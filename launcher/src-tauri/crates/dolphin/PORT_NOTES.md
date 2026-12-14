@@ -236,7 +236,7 @@ them did. They now hold a CLOSED event's keys (`{type, instanceId, dolphinType, 
 playback, `{type, dolphinType, instanceId, exitCode}` for Configure's) and a mark's
 (`{path, startFrame, endFrame, position}`, replay_marks.ts).
 
-`tests/golden/launch.golden.ts` / `tests/golden_launch.rs` (37 steps, the same harness as the
+`tests/golden/launch.golden.ts` / `tests/golden_launch.rs` (42 steps, the same harness as the
 manager golden plus the comm files' text and the stand-in's arguments, raw command line
 (`GetCommandLineW`), environment and working folder from its `--out` file) run on a made-up installed Project+ v3.2.1 that both sides put in
 place (`installed()`): the stand-in as both Dolphins in Settings, `Wii/sd.raw` a FAT card with
@@ -249,13 +249,17 @@ throws. Nothing is downloaded.
   plugin files, settings written); Play again while it starts; its close (CLOSED, settings taken
   back); with the test mode's harness port and extra arguments; its close; without the game; its
   close; a crash with 3221225477 (the CLOSED code as Windows gives it, the crash log kept).
-- Replays (8): a replay with the disc (the comm file, the stars hook's marks written into it); a
+- Replays (12): a replay with the disc (the comm file, the stars hook's marks written into it); a
   second request queued (commandId c2) in the same Dolphin; its close; a replay without a commandId
   (play's random id, scrubbed as "<random>", in the comm file, the status and the stars' write) and
   its close; play anyway answered yes and
   no (the message box, the comm file written again or not); a playback Dolphin closed by the
-  manager.
-- Renders (2): ended (the video, RENDER_PROGRESS events, the render folder gone) and failed.
+  manager; a status file whose fields are of other types (`error` 7, `needsPlayAnyway` "yes",
+  `state` 5: the PLAYBACK_STATUS event as the file has it, "Replay refused: 7" and the question with
+  "7") and one that is a list (its event), each closed by the manager. The stand-in's `--status`
+  writes such a file.
+- Renders (3): ended (the video, RENDER_PROGRESS events, the render folder gone), failed, and failed
+  with a status whose `error` is the number 7 (the job's error "7").
 - EmissaryRecomp fallbacks (6): Play with "Play Project+ with: EmissaryRecomp" not set up (Dolphin
   plays, `emissaryFallback: notInstalled`); an EmissaryRecomp not made for this computer
   (`unavailable` and the warning); a replay in Dolphin ("it isn't made for this computer"); the
@@ -337,11 +341,15 @@ Every method, setup.ts, ipc.ts and the traits are ported, and the launch paths h
   the shutdown (`is_netplay_running`, `close_netplay_for_quit`, its failure logged "Could not close
   the netplay Dolphin on quit:"), `start_snapshot_makers` 60 s after ready, and
   `dolphin::setup::setup` with a `DolphinIpcHost`.
-- **project_punch**: `PunchDolphin::pplus_release_version` answers a `String`, but the original's
-  `pplusReleaseVersion()` throws when the test mode file cannot be read; the impl answers the pinned
-  release's version then. A `Result` there would carry the error. Not done: `ProjectPunch::state`
-  reads it and answers a state, not a `Result`, so the change goes through project_punch's state
-  and its handlers (only a broken test mode file meets it).
+- **project_punch**: `PunchDolphin::pplus_release_version` answers a `String`; the original's
+  `pplusReleaseVersion()` would throw `readTestMode`'s TestModeError for a malformed
+  `PPO_PPLUS_RELEASE` (or `PPO_DOLPHIN_EXTRA_ARGS`, `PPO_*_PORT`) in test mode, and the impl
+  answers the pinned release's version then. Not a difference a launcher can meet, so the trait is
+  left as it is: the variables are read once more at start, before anything else (main.ts's
+  top-level `readTestMode`, whose throw stops the Electron launcher before its first window; here
+  `ppo_platform::startup`'s `read_test_mode(&env, packaged)?`, which stops the app the same way),
+  and nothing sets them afterwards (main.ts only copies staging-env.json's `PPO_*` keys, before
+  that read). A launcher that got past its start reads them as valid every time.
 - **settings, game_assets**: `DolphinError` now has the class's `name` (`for_others::dolphin_error`
   keeps `DiskSpaceError`; `DolphinError::js_string()` is the original's `${err}`, and
   `IpcError::from(DolphinError)` keeps the name). Left to those crates: settings/src/setup.rs's
@@ -433,8 +441,11 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
 
 ## Deviations
 
-- instance.rs: stdout is read and dropped (Node buffers it); a status file that is an array or has
-  wrong types reads as no status. Dolphin, EmissaryRecomp and the snapshot makers are started by
+- instance.rs: stdout is read and dropped (Node buffers it). (A status file that is an array or has
+  fields of other types is a status since 12-14, as the original's parsed object: dolphin_base's
+  `ReplayPlaybackStatus::from_raw` keeps the value and the fields of their type, play anyway's
+  question reads `needsPlayAnyway` by its truthiness and its text writes any `error` as `String()`
+  does; launch.json's "a status whose fields are of other types", "a status that is a list".) Dolphin, EmissaryRecomp and the snapshot makers are started by
   dolphin_base's `node_spawn` (libuv's command line, environment block, flags and global job, checked
   against Node's own spawns in dolphin_base's `spawn.json`; `launch.json` keeps each start's raw
   command line). libuv 1.46 assigns the job after CreateProcessW too (it does not create the process

@@ -23,7 +23,8 @@
 //!   `{commandId, playing: true}`, or with `--refuse <error>`, `{commandId, needsPlayAnyway: true,
 //!   error}` for an id that does not end in `+anyway`; with `--render ended|error`, a `render` request
 //!   is answered `{commandId, state}` (`ended` writes "video" to its `output` first; `error` adds an
-//!   `error` text).
+//!   `error` text); with `--status <text>`, every id is answered with that text as it is, each
+//!   `$id` in it replaced by the id.
 
 use std::io::Write;
 use std::path::Path;
@@ -95,6 +96,7 @@ fn main() {
     let mut play: Option<String> = None;
     let mut refuse: Option<String> = None;
     let mut render: Option<String> = None;
+    let mut status_text: Option<String> = None;
     let mut i = 0;
     while i + 1 < own.len() + 1 && i < own.len() {
         let value = own.get(i + 1).cloned().unwrap_or_default();
@@ -114,6 +116,7 @@ fn main() {
             "--play" => play = Some(value),
             "--refuse" => refuse = Some(value),
             "--render" => render = Some(value),
+            "--status" => status_text = Some(value),
             _ => {}
         }
         i += 2;
@@ -221,9 +224,13 @@ fn main() {
                         }
                         _ => serde_json::json!({ "commandId": id, "playing": true }),
                     };
+                    let text = match &status_text {
+                        Some(text) => text.replace("$id", &id),
+                        None => status.to_string(),
+                    };
                     let file = format!("{comm}.status.json");
                     let tmp = format!("{file}.tmp");
-                    let _ = std::fs::write(&tmp, status.to_string());
+                    let _ = std::fs::write(&tmp, text);
                     let _ = std::fs::rename(&tmp, &file);
                     answered = id;
                 }

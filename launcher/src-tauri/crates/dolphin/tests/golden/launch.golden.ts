@@ -475,6 +475,34 @@ async function playback() {
     await until(() => closed());
     return { open: manager.isPlaybackOpen("p1"), busy: manager.isBusy() };
   });
+
+  // A status file is taken as it was parsed: fields of other types, and a list.
+  standIn("--play", go, "--status", '{"error":7,"commandId":"$id","needsPlayAnyway":"yes","index":"two","state":5}');
+  answers.push(1);
+  await step("playback: a status whose fields are of other types", async () => {
+    const before = dialogs.length;
+    await manager.launchPlaybackDolphin("p1", { mode: "normal", replay: at("r.brep"), commandId: "c5" } as any, {});
+    await ran();
+    await until(() => dialogs.length > before && statusOf("c5"));
+    return { open: manager.isPlaybackOpen("p1") };
+  });
+  await step("playback: closed by the manager again", async () => {
+    manager.closePlaybackDolphin("p1");
+    await until(() => closed());
+    return { open: manager.isPlaybackOpen("p1"), busy: manager.isBusy() };
+  });
+  standIn("--play", go, "--status", '["$id",{"commandId":"$id"}]');
+  await step("playback: a status that is a list", async () => {
+    await manager.launchPlaybackDolphin("p1", { mode: "normal", replay: at("r.brep"), commandId: "c6" } as any, {});
+    await ran();
+    await until(() => ofType("PLAYBACK_STATUS").some((e: any) => Array.isArray(e.status)));
+    return { open: manager.isPlaybackOpen("p1") };
+  });
+  await step("playback: closed by the manager a third time", async () => {
+    manager.closePlaybackDolphin("p1");
+    await until(() => closed());
+    return { open: manager.isPlaybackOpen("p1"), busy: manager.isBusy() };
+  });
 }
 
 async function render() {
@@ -499,6 +527,13 @@ async function render() {
   standIn("--play", go, "--render", "error");
   await step("render: a job that fails", async () => {
     manager.renders.add([job("a failed clip")] as any);
+    await ran();
+    await until(() => finished() && !manager.renders.busy && closed());
+    return { jobs: manager.renders.jobs(), open: manager.isPlaybackOpen("render") };
+  });
+  standIn("--play", go, "--render", "error", "--status", '{"commandId":"$id","state":"error","error":7}');
+  await step("render: a job whose status has a number for its error", async () => {
+    manager.renders.add([job("a clip with a number")] as any);
     await ran();
     await until(() => finished() && !manager.renders.busy && closed());
     return { jobs: manager.renders.jobs(), open: manager.isPlaybackOpen("render") };

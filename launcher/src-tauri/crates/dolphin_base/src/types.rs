@@ -405,11 +405,51 @@ impl<'de> Deserialize<'de> for ReplayPlaybackStatus {
 }
 
 impl ReplayPlaybackStatus {
-    /// The status file's parsed object as the original has it: its fields, and the object itself kept (`raw`).
-    pub fn from_raw(value: serde_json::Value) -> Result<Self, serde_json::Error> {
-        let mut status: ReplayPlaybackStatus = serde_json::from_value(value.clone())?;
+    /// The status file's parsed value as the original has it (`status as ReplayPlaybackStatus`, no
+    /// check of its fields): the object itself kept (`raw`), and each field this type reads that is
+    /// of its type. A field of another type is `None` here (its raw value is still in `raw`: see
+    /// [`Self::raw_field`]); an array has none of the fields (`status.commandId` of an array is
+    /// undefined).
+    pub fn from_raw(value: serde_json::Value) -> Self {
+        let mut status = match &value {
+            serde_json::Value::Object(map) => {
+                let mut fit = serde_json::Map::new();
+                for (key, item) in map {
+                    let one = serde_json::Value::Object(serde_json::Map::from_iter([(key.clone(), item.clone())]));
+                    if serde_json::from_value::<ReplayPlaybackStatus>(one).is_ok() {
+                        fit.insert(key.clone(), item.clone());
+                    }
+                }
+                serde_json::from_value(serde_json::Value::Object(fit)).unwrap_or_default()
+            }
+            _ => ReplayPlaybackStatus::default(),
+        };
         status.raw = Some(value);
-        Ok(status)
+        status
+    }
+
+    /// `status[key]` as the original reads it: the raw object's value (`None`: undefined); a status
+    /// made here gives its field's value.
+    pub fn raw_field(&self, key: &str) -> Option<serde_json::Value> {
+        match &self.raw {
+            Some(serde_json::Value::Object(map)) => map.get(key).cloned(),
+            Some(_) => None,
+            None => match serde_json::to_value(self) {
+                Ok(serde_json::Value::Object(map)) => map.get(key).cloned(),
+                _ => None,
+            },
+        }
+    }
+
+    /// `!!status.needsPlayAnyway`.
+    pub fn asks_play_anyway(&self) -> bool {
+        js_truthy(self.raw_field("needsPlayAnyway").as_ref())
+    }
+
+    /// `status.error` as text where the original writes it into a text (`${status.error ?? ""}`),
+    /// `None` for null and undefined.
+    pub fn error_text(&self) -> Option<String> {
+        self.raw_field("error").filter(|e| !e.is_null()).map(|e| js_string_of(&e))
     }
 }
 
@@ -790,22 +830,38 @@ impl DolphinTypeValue {
 
     /// `String(dolphinType)` / `${dolphinType}`.
     pub fn js_string(&self) -> String {
-        fn text(value: &serde_json::Value, top: bool) -> String {
-            match value {
-                serde_json::Value::Null if top => "null".to_owned(),
-                serde_json::Value::Null => String::new(),
-                serde_json::Value::Bool(b) => b.to_string(),
-                serde_json::Value::Number(n) => crate::js::number_to_string(n.as_f64().unwrap_or(f64::NAN)),
-                serde_json::Value::String(s) => s.clone(),
-                serde_json::Value::Array(items) => items.iter().map(|v| text(v, false)).collect::<Vec<_>>().join(","),
-                serde_json::Value::Object(_) => "[object Object]".to_owned(),
-            }
-        }
         match self {
             DolphinTypeValue::Known(t) => t.as_str().to_owned(),
             DolphinTypeValue::Other(None) => "undefined".to_owned(),
-            DolphinTypeValue::Other(Some(v)) => text(v, true),
+            DolphinTypeValue::Other(Some(v)) => js_string_of(v),
         }
+    }
+}
+
+/// `String(value)` of a parsed JSON value (an array's items joined by ",", null in it as "").
+pub fn js_string_of(value: &serde_json::Value) -> String {
+    fn text(value: &serde_json::Value, top: bool) -> String {
+        match value {
+            serde_json::Value::Null if top => "null".to_owned(),
+            serde_json::Value::Null => String::new(),
+            serde_json::Value::Bool(b) => b.to_string(),
+            serde_json::Value::Number(n) => crate::js::number_to_string(n.as_f64().unwrap_or(f64::NAN)),
+            serde_json::Value::String(s) => s.clone(),
+            serde_json::Value::Array(items) => items.iter().map(|v| text(v, false)).collect::<Vec<_>>().join(","),
+            serde_json::Value::Object(_) => "[object Object]".to_owned(),
+        }
+    }
+    text(value, true)
+}
+
+/// JavaScript's truthiness of a parsed JSON value (`None`: undefined).
+pub fn js_truthy(value: Option<&serde_json::Value>) -> bool {
+    match value {
+        None | Some(serde_json::Value::Null) => false,
+        Some(serde_json::Value::Bool(b)) => *b,
+        Some(serde_json::Value::Number(n)) => n.as_f64().is_some_and(|f| f != 0.0 && !f.is_nan()),
+        Some(serde_json::Value::String(s)) => !s.is_empty(),
+        Some(_) => true,
     }
 }
 

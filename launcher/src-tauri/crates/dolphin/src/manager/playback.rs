@@ -577,7 +577,7 @@ impl DolphinManager {
             let host = self.0.host.clone();
             let asked = playback_instance.downgrade();
             playback_instance.set_on_needs_play_anyway(Some(Arc::new(move |status: ReplayPlaybackStatus| {
-                LOG.info(format!("Replay refused: {}", status.error.clone().unwrap_or_default()));
+                LOG.info(format!("Replay refused: {}", status.error_text().unwrap_or_default()));
                 let answer = host.show_message_box(MessageBoxOptions {
                     kind: "question".to_owned(),
                     buttons: vec!["Play anyway".to_owned(), "Cancel".to_owned()],
@@ -585,7 +585,7 @@ impl DolphinManager {
                     cancel_id: 1,
                     title: Some("Replay".to_owned()),
                     message: "This replay may not play as it was played.".to_owned(),
-                    detail: format!("{}\n\nPlay it anyway?", status.error.clone().unwrap_or_else(|| "It was recorded with another version.".to_owned())),
+                    detail: format!("{}\n\nPlay it anyway?", status.error_text().unwrap_or_else(|| "It was recorded with another version.".to_owned())),
                     on_window: false,
                 });
                 let asked = asked.clone();

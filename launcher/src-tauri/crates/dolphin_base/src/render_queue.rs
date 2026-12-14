@@ -580,8 +580,9 @@ impl Inner {
             }
             if let Some(status) = status.as_ref().filter(|s| s.command_id.as_deref() == Some(command_id)) {
                 if status.state == Some(ReplayPlaybackState::Error) {
-                    let error = status.error.clone().filter(|e| !e.is_empty());
-                    return Err(DolphinError::new(error.unwrap_or_else(|| "Dolphin could not render it.".to_string())));
+                    // `new Error(status.error || "...")`: a truthy error of any type, as text.
+                    let error = status.raw_field("error").filter(|e| crate::types::js_truthy(Some(e)));
+                    return Err(DolphinError::new(error.map_or_else(|| "Dolphin could not render it.".to_string(), |e| crate::types::js_string_of(&e))));
                 }
                 if status.state == Some(ReplayPlaybackState::Ended) {
                     return Ok(true);

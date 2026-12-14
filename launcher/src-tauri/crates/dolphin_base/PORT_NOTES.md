@@ -166,7 +166,12 @@ replay folder for `get_online_settings`.
     object (`ReplayPlaybackStatus::from_raw` keeps it in `raw`, which its
     `Serialize` writes, as the PLAYBACK_STATUS event does); only a status made
     without `raw` (the tests' doubles) is written from the type's fields, in
-    its key order;
+    its key order. Since 12-14 `from_raw` takes any parsed value (a list, fields of other types:
+    each field this type reads that is not of its type is `None`, its value still in `raw`), and a
+    failed render's error is `status.error || "Dolphin could not render it."` over the raw value
+    (`error` 7 is "7"; ppo-dolphin's launch.json). Left: a status of the job's `commandId` whose
+    `index` or `rendered` is not a number counts as 0 in the progress here; the original computes
+    with the value as JavaScript does (a text gives NaN or a joined text);
   - a name cut at 150 UTF-16 units inside a pair has U+FFFD where the
     original's string has half the pair (the file's name is the same: Node
     writes U+FFFD too).

@@ -732,7 +732,7 @@ impl PlaybackDolphinInstance {
             return None;
         }
         // (Handed on as the object it is, its keys and fields as the file has them: the original's `status as ReplayPlaybackStatus`.)
-        let status = ReplayPlaybackStatus::from_raw(parsed).ok()?;
+        let status = ReplayPlaybackStatus::from_raw(parsed);
         let changed = {
             let mut state = self.0.state.lock().unwrap();
             if text != state.last_status_text {
@@ -779,7 +779,7 @@ impl PlaybackDolphinInstance {
                             return;
                         };
                         if status.command_id.as_deref() != Some(id.as_str())
-                            || !status.needs_play_anyway.unwrap_or(false)
+                            || !status.asks_play_anyway()
                             || state.asked_for.contains(&id)
                         {
                             return;

@@ -521,6 +521,39 @@ async fn playback(r: &mut Run) {
     r.until(|r| r.closed()).await;
     let o = Ok(json!({ "open": m.is_playback_open("p1"), "busy": m.is_busy() }));
     r.record("playback: closed by the manager", o);
+
+    // A status file is taken as it was parsed: fields of other types, and a list.
+    r.stand_in(&["--play", &go, "--status", r#"{"error":7,"commandId":"$id","needsPlayAnyway":"yes","index":"two","state":5}"#]);
+    r.host.answers.lock().unwrap().push_back(1);
+    let before = r.host.dialogs.lock().unwrap().len();
+    let o = match m.launch_playback_dolphin("p1", comm(json!({ "mode": "normal", "replay": r.at(&["r.brep"]), "commandId": "c5" })), None, None).await {
+        Ok(()) => {
+            r.ran().await;
+            let host = r.host.clone();
+            r.until(move |r| host.dialogs.lock().unwrap().len() > before && r.status_of("c5")).await;
+            Ok(json!({ "open": m.is_playback_open("p1") }))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("playback: a status whose fields are of other types", o);
+    m.close_playback_dolphin("p1");
+    r.until(|r| r.closed()).await;
+    let o = Ok(json!({ "open": m.is_playback_open("p1"), "busy": m.is_busy() }));
+    r.record("playback: closed by the manager again", o);
+    r.stand_in(&["--play", &go, "--status", r#"["$id",{"commandId":"$id"}]"#]);
+    let o = match m.launch_playback_dolphin("p1", comm(json!({ "mode": "normal", "replay": r.at(&["r.brep"]), "commandId": "c6" })), None, None).await {
+        Ok(()) => {
+            r.ran().await;
+            r.until(|r| r.of_type("PLAYBACK_STATUS").iter().any(|e| e["status"].is_array())).await;
+            Ok(json!({ "open": m.is_playback_open("p1") }))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("playback: a status that is a list", o);
+    m.close_playback_dolphin("p1");
+    r.until(|r| r.closed()).await;
+    let o = Ok(json!({ "open": m.is_playback_open("p1"), "busy": m.is_busy() }));
+    r.record("playback: closed by the manager a third time", o);
 }
 
 async fn render(r: &mut Run) {
@@ -554,6 +587,12 @@ async fn render(r: &mut Run) {
     r.until(finished).await;
     let o = Ok(json!({ "jobs": r.manager.renders().jobs(), "open": r.manager.is_playback_open("render") }));
     r.record("render: a job that fails", o);
+    r.stand_in(&["--play", &go, "--render", "error", "--status", r#"{"commandId":"$id","state":"error","error":7}"#]);
+    r.manager.renders().add(vec![job(r, "a clip with a number")]).unwrap();
+    r.ran().await;
+    r.until(finished).await;
+    let o = Ok(json!({ "jobs": r.manager.renders().jobs(), "open": r.manager.is_playback_open("render") }));
+    r.record("render: a job whose status has a number for its error", o);
 }
 
 /// "Play Project+ with: EmissaryRecomp" when it can't play: Dolphin plays, and the answer or the log says why.
