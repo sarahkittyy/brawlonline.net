@@ -1,0 +1,14 @@
+//! Other Games' files (launcher/src/dolphin/mods, without the manager and its endpoints): what a
+//! mod build is (the hashes of its disc, SD card and codes, which both players' launchers must
+//! compute alike), Gecko code files and Dolphin's game ini sections, Wii and GameCube saves, SD
+//! card listings and Dolphin's command lines for a room.
+//!
+//! One module per TypeScript file, with its name; see PORT_NOTES.md for what is here and what is not.
+
+pub mod hash;
+pub mod serde_js;
+
+pub mod controllers;
+pub mod online_release;
+pub mod plus_family;
+pub mod types;
