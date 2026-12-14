@@ -51,28 +51,34 @@ pub trait HttpFetch: Send + Sync {
     fn fetch(&self, request: HttpRequest) -> BoxFuture<'_, Result<HttpResponse, String>>;
 }
 
-/// Node's `fetch`.
-pub struct NodeHttp {
-    client: reqwest::Client,
-}
-
-impl Default for NodeHttp {
-    fn default() -> Self {
-        NodeHttp { client: ppo_accounts::fetch::fetch_client() }
-    }
-}
+/// Node's `fetch` (`ppo_common::node_fetch`, ppo-http's undici: the request as Node's fetch writes it, the
+/// headers in the original's order and case; `AbortSignal.timeout(ms)` over the answer and its body).
+#[derive(Default)]
+pub struct NodeHttp;
 
 impl HttpFetch for NodeHttp {
     fn fetch(&self, request: HttpRequest) -> BoxFuture<'_, Result<HttpResponse, String>> {
         Box::pin(async move {
-            use ppo_accounts::fetch::{fetch, read_body, Body, Deadline};
-            // (no signal: a deadline that never comes in time to matter; the longest a JavaScript timer
-            // takes, as a longer one is cut to 1 ms there and in `Deadline::after_ms`)
-            let mut deadline = Deadline::after_ms(request.timeout_ms.map_or(f64::from(i32::MAX), |ms| ms as f64));
-            let body = request.body.map(Body::Text);
-            let response = fetch(&self.client, &request.url, request.method, &request.headers, body, &mut deadline).await.map_err(|err| err.message)?;
-            let status = response.status().as_u16();
-            let body = read_body(response, &mut deadline).await.map_err(|err| err.message);
+            use ppo_common::node_fetch::{HeadersInit, NodeFetch, RequestBody, RequestInit, Signal};
+            let init = RequestInit {
+                method: Some(request.method.to_owned()),
+                headers: HeadersInit::List(request.headers),
+                body: request.body.map(RequestBody::Text),
+                signal: request.timeout_ms.map(Signal::timeout),
+                ..RequestInit::default()
+            };
+            let response = NodeFetch.request(&request.url, init).await.map_err(|err| err.message().to_owned())?;
+            let status = response.status;
+            let body = async {
+                let mut all = Vec::new();
+                if let Some(mut body) = response.body {
+                    while let Some(piece) = body.chunk().await? {
+                        all.extend_from_slice(&piece);
+                    }
+                }
+                Ok::<_, ppo_common::fetch_error::JsError>(all)
+            };
+            let body = body.await.map_err(|err| err.message().to_owned());
             Ok(HttpResponse { status, body })
         })
     }

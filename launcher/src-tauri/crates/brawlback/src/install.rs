@@ -661,29 +661,16 @@ pub trait PageFetch: Send + Sync {
     fn fetch_manual<'a>(&'a self, url: &'a str) -> BoxFuture<'a, InstallResult<Response>>;
 }
 
-/// The page fetch of the launcher: reqwest without redirects.
+/// The page fetch of the launcher: Node's fetch with `redirect: "manual"` (`ppo_common::node_fetch`, ppo-http's
+/// undici: the 3xx handed on with its `location`, the request and its errors as Node's).
 pub struct NodePageFetch;
 
 impl PageFetch for NodePageFetch {
     fn fetch_manual<'a>(&'a self, url: &'a str) -> BoxFuture<'a, InstallResult<Response>> {
         Box::pin(async move {
-            let client = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).build().map_err(|e| InstallError::of(ErrorKind::Type, e.to_string()))?;
-            let response = client
-                .get(url)
-                .header("accept", "*/*")
-                .header("accept-language", "*")
-                .header("sec-fetch-mode", "cors")
-                .header("user-agent", "node")
-                .send()
-                .await
-                .map_err(|_| InstallError::of(ErrorKind::Type, "fetch failed"))?;
-            Ok(Response {
-                status: response.status().as_u16(),
-                status_text: response.status().canonical_reason().unwrap_or("").into(),
-                url: url.into(),
-                headers: response.headers().iter().map(|(k, v)| (k.as_str().to_string(), v.to_str().unwrap_or("").to_string())).collect(),
-                body: None,
-            })
+            use ppo_common::node_fetch::{NodeFetch, Redirect, RequestInit};
+            let answer = NodeFetch.request(url, RequestInit { redirect: Redirect::Manual, ..RequestInit::default() }).await?;
+            Ok(Response { status: answer.status, status_text: answer.status_text, url: answer.url, headers: answer.headers, body: answer.body })
         })
     }
 }

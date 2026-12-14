@@ -363,22 +363,23 @@ impl SignInListener {
 /// One connection to the listener from this computer (`http.get` with `agent: false` and a 25 s
 /// timeout); whether it got through.
 async fn try_once(port: u16) -> bool {
-    let attempt = async {
-        let mut stream = TcpStream::connect(("127.0.0.1", port)).await.ok()?;
-        let request = format!("GET {WARM_UP_PATH} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
-        stream.write_all(request.as_bytes()).await.ok()?;
-        let mut head = Vec::new();
-        let mut buffer = [0u8; 1024];
-        while find(&head, b"\r\n\r\n").is_none() {
-            let n = stream.read(&mut buffer).await.ok()?;
-            if n == 0 {
-                return None;
-            }
-            head.extend_from_slice(&buffer[..n]);
-        }
-        Some(())
+    // `http.get({ host: "127.0.0.1", port, path, agent: false, timeout: WARM_UP_TRY_MS })` (ppo-http's Node http:
+    // `Host`, `Connection: close`, as Node writes them); a response of any kind is a connection that got through.
+    use ppo_http::node_http::{Agent, NodeHttp, Options, Outcome};
+    static HTTP: std::sync::OnceLock<NodeHttp> = std::sync::OnceLock::new();
+    let http = HTTP.get_or_init(|| NodeHttp::new(ppo_http::Trust::default()));
+    let options = Options {
+        secure: false,
+        host: "127.0.0.1".into(),
+        port: Some(port),
+        method: None,
+        path: WARM_UP_PATH.into(),
+        headers: Vec::new(),
+        agent: Agent::None,
+        timeout: Some(Duration::from_millis(WARM_UP_TRY_MS)),
+        body: None,
     };
-    matches!(tokio::time::timeout(Duration::from_millis(WARM_UP_TRY_MS), attempt).await, Ok(Some(())))
+    matches!(http.request(&options).await, Ok(Outcome::Response { .. }))
 }
 
 fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
