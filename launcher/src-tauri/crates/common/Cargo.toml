@@ -39,8 +39,9 @@ chrono-tz = "0.10"
 iana-time-zone = "0.1"
 
 [target.'cfg(windows)'.dependencies]
-# os.networkInterfaces() (node_os.rs): GetAdaptersAddresses.
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock"] }
+# os.networkInterfaces() (node_os.rs): GetAdaptersAddresses. node_spawn.rs: libuv's CreateProcessW
+# (its command line, environment block, pipes and job object).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_Security", "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Environment", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_IO", "Win32_System_Threading"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
