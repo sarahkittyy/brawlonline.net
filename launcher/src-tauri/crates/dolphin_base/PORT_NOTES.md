@@ -13,21 +13,21 @@ This file is kept current with every commit of the crate.
 | TypeScript | Rust | Tests ported / total | Golden cases |
 | --- | --- | --- | --- |
 | `dolphin/config/ini_file.ts` | `src/config/ini_file.rs` | 13 / 13 (`ini_file.test.ts`; the LF and CRLF halves of one `it.each` are two tests) | `ini_file.json`: 152 INI texts, each loaded, saved, reloaded and put through 7 lists of edits; one file of bytes that are not UTF-8; 240 lines for `splitInterleavedLine` |
-| `dolphin/config/config.ts` | `src/config/config.rs` | not yet | not yet |
+| `dolphin/config/config.ts` | `src/config/config.rs` | 15 / 15 (`config.test.ts`) | `config.json`: 95 files, 2-5 writes each (`setOnlineSettings`, `addGamePath`, `setDefaultIso`, `setChatKey`), the file after each write, `getOnlineSettings` and `getChatKey` of the result |
 | `dolphin/types.ts` | `src/types.rs` | none in the original | not yet |
-| `dolphin/hand_off_target.ts` | `src/hand_off_target.rs` | not yet | not yet |
-| `dolphin/room_handoff.ts` | `src/room_handoff.rs` | not yet | not yet |
-| `dolphin/input_delay_handoff.ts` | `src/input_delay_handoff.rs` | not yet | not yet |
-| `dolphin/quit_if_idle.ts` | `src/quit_if_idle.rs` | not yet | not yet |
-| `dolphin/last_online_delay.ts` | `src/last_online_delay.rs` | not yet | not yet |
-| `dolphin/crash_log.ts` | `src/crash_log.rs` | not yet | not yet |
-| `dolphin/netplay_args.ts` | `src/netplay_args.rs` | not yet | not yet |
-| `dolphin/playback_textures.ts` | `src/playback_textures.rs` | not yet | not yet |
-| `dolphin/spawn_refused.ts` | `src/spawn_refused.rs` | not yet | not yet |
-| `dolphin/brawl_online_build.ts` | `src/brawl_online_build.rs` | not yet | not yet |
+| `dolphin/hand_off_target.ts` | `src/hand_off_target.rs` | 2 / 2 | `leaves.json`: 111 codes |
+| `dolphin/room_handoff.ts` | `src/room_handoff.rs` | 17 / 17 | `leaves.json`: 1665 `writeRoomRequest` calls (file text or error), 21 status files |
+| `dolphin/input_delay_handoff.ts` | `src/input_delay_handoff.rs` | 5 / 5 | `leaves.json`: 196 requests (file text or error) |
+| `dolphin/quit_if_idle.ts` | `src/quit_if_idle.rs` | 11 / 11 | `leaves.json`: 3 requests (file text, log lines) |
+| `dolphin/last_online_delay.ts` | `src/last_online_delay.rs` | 2 / 2 | `leaves.json`: 19 statuses |
+| `dolphin/crash_log.ts` | `src/crash_log.rs` | 4 / 4 | `leaves.json`: 8 exits |
+| `dolphin/netplay_args.ts` | `src/netplay_args.rs` | 13 / 13 | `leaves.json`: 180 netplay and playback command lines, 10 render ones |
+| `dolphin/playback_textures.ts` | `src/playback_textures.rs` | 5 / 5 | none |
+| `dolphin/spawn_refused.ts` | `src/spawn_refused.rs` | 5 / 5 | `leaves.json`: 72 failures |
+| `dolphin/brawl_online_build.ts` | `src/brawl_online_build.rs` | 6 / 6 | `leaves.json`: 32 versions, each under 8 launcher versions, with both messages |
 | `dolphin/brawl_disc.ts` | `src/brawl_disc.rs` | none in the original | none (two constants) |
-| `dolphin/setup_progress.ts` | `src/setup_progress.rs` | not yet | none |
-| `dolphin/repeat_play.ts` | `src/repeat_play.rs` | not yet | none |
+| `dolphin/setup_progress.ts` | `src/setup_progress.rs` | 5 / 5 | none |
+| `dolphin/repeat_play.ts` | `src/repeat_play.rs` | 5 / 5 | `leaves.json`: 7 `repeatsStart` calls |
 
 Helpers the port stands on, written here until `ppo-common` has them:
 
