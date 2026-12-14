@@ -3,8 +3,8 @@
 Status: ported (Windows). macOS and Linux system code is written but has never been compiled or
 run (see [What is left](#what-is-left)).
 
-`cargo test -p ppo-accounts`: 43 tests pass (15 unit tests, 17 of accounts.test.ts, 6 wire, 1
-endpoints, 3 beside the real Electron, 1 prefetch order).
+`cargo test -p ppo-accounts`: 44 tests pass (15 unit tests, 17 of accounts.test.ts, 6 wire, 1
+endpoints, 3 beside the real Electron, 1 prefetch order, 1 session race).
 
 ## What is ported
 
@@ -47,6 +47,9 @@ endpoints, 3 beside the real Electron, 1 prefetch order).
   `tests/golden/prefetch_order.probe.ts` (not a golden: it prints a tally) runs the original the
   same way: 40 runs of 40 in that order. With the two requests spawned as two plain tasks the
   test failed (both orders seen).
+- `tests/session_race.rs`: `set` and `delete` at once, 200 times: every run ends as one of the
+  original's outcomes (tests/golden/session_race.probe.ts, run 400 times), and a failed rename
+  does come (with the former one-save-at-a-time lock it never did: 2000 runs, the test failed).
 - Unit tests: os_crypt's arithmetic (Windows AES-GCM, the CBC forms, Chromium's two fixed Linux
   keys), DPAPI, Local State's JSON and base64 as Chromium writes and reads them, Linux's desktop
   detection (28 environments), keyring choice and v10/v11 values, the session file's key order,
@@ -140,8 +143,12 @@ The crate needs no other module's code: settings, Dolphin and the window are not
   `requestPasswordReset`). `twitchStreams` answers `undefined` (no list) when the server's body has
   no `streams`, `setRoomName` and `adminRenameRoom` `undefined` when it has no `name`.
 - Two writes of `sessions.json` at once (a login while another account's 401 is forgotten) share
-  the one `sessions.json.tmp`: the second rename can fail and that call answers an internal error.
-  (The port does not reproduce this: see Deviations.)
+  the one `sessions.json.tmp`: the second rename can fail (ENOENT, `rename '<tmp>' -> '<file>'`)
+  and that call answers an internal error; the file holds both changes. The port's saves are the
+  same unsynchronized steps (mkdir, writeFile, rename, each on a worker thread, the text made after
+  the mkdir). Which call fails, if one does, is the threads' race in both: 200 runs in a folder on
+  E: gave both answered 166, `set` failed 16, `delete` 18 with the original
+  (tests/golden/session_race.probe.ts) and 169, 11, 20 here (tests/session_race.rs).
 - A stored token the session store cannot read (an `enc:` one where there is no cipher, as on a
   Mac in test mode after a run without it, an unknown encoding, a value that is no text) is kept in
   the file forever and logs a warning at every call for that account. An empty token (`plain:`)
@@ -153,8 +160,6 @@ The crate needs no other module's code: settings, Dolphin and the window are not
 
 Each is a bug of the port until fixed or decided.
 
-- `sessions.json` is written one save at a time; the original's concurrent saves can fail on the
-  shared `.tmp` file (above).
 - Windows: a value of "v10" and 3 to 14 bytes more makes Chromium end the Electron process
   (`out_of_range` in `-fno-exceptions` mode, seen with the launcher's Electron); here it is a value
   that does not decrypt (warning line, no session).

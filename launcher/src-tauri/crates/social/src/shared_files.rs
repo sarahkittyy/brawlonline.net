@@ -68,7 +68,7 @@ fn write_private(file: &Path, contents: &str, exclusive: bool) -> io::Result<()>
 
 /// `writeFile(file, contents, { mode: 0o600 })` with Node's error: `open` names the file,
 /// `write` does not.
-fn write_private_node(file: &Path, contents: &str) -> Result<(), NodeError> {
+pub fn write_private_node(file: &Path, contents: &str) -> Result<(), NodeError> {
     let mut options = fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);
     #[cfg(unix)]
@@ -215,7 +215,7 @@ pub fn hidden_file_contents(uids: &[String]) -> String {
 /// `mkdir(dir, { recursive: true })` of fs/promises, with Node's error: the folders that are not
 /// there are made from the top down; a call that fails names the folder it was making (Node's
 /// MKDirpAsync), and a file in the way of a folder above is ENOTDIR.
-fn mkdir_recursive(dir: &Path) -> Result<(), NodeError> {
+pub fn mkdir_recursive(dir: &Path) -> Result<(), NodeError> {
     let error = |code: &str, path: &Path| NodeError {
         code: code.to_owned(),
         message: format!("{code}: {}, mkdir '{}'", node_error::description(code), path.to_string_lossy()),
@@ -251,7 +251,7 @@ fn mkdir_recursive(dir: &Path) -> Result<(), NodeError> {
 
 /// `fs.rename` as libuv does it: on Windows `MoveFileExW` with `MOVEFILE_REPLACE_EXISTING` (Rust's
 /// own rename replaces an empty folder, which libuv refuses).
-fn rename(from: &Path, to: &Path) -> io::Result<()> {
+pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;

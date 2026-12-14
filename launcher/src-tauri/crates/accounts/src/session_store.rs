@@ -4,6 +4,7 @@ use crate::types::Js;
 use ppo_common::node_error::NodeError;
 use ppo_core::Scope;
 use ppo_social::js::json_stringify_pretty;
+use ppo_social::shared_files;
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -28,14 +29,11 @@ pub struct SessionStore {
     file_path: PathBuf,
     cipher: Option<Arc<dyn Cipher>>,
     cache: Mutex<Option<Map<String, Value>>>,
-    /// One write of the file at a time. (The TypeScript's writes are not kept apart: two at once
-    /// share the `.tmp` file, and the one whose rename comes second fails.)
-    saving: tokio::sync::Mutex<()>,
 }
 
 impl SessionStore {
     pub fn new(file_path: impl Into<PathBuf>, cipher: Option<Arc<dyn Cipher>>) -> Self {
-        Self { file_path: file_path.into(), cipher, cache: Mutex::new(None), saving: tokio::sync::Mutex::new(()) }
+        Self { file_path: file_path.into(), cipher, cache: Mutex::new(None) }
     }
 
     pub fn default_path(user_data_dir: &Path) -> PathBuf {
@@ -75,23 +73,15 @@ impl SessionStore {
     pub async fn set_js(&self, uid: &str, token: &Js) -> Result<(), String> {
         self.load(|_| ());
         let encoded = self.encode(token)?;
-        let text = {
-            let mut cache = self.cache.lock().unwrap();
-            let sessions = cache.as_mut().expect("loaded");
-            js_set(sessions, uid, Value::String(encoded));
-            file_text(sessions)
-        };
-        self.save(text).await
+        js_set(self.cache.lock().unwrap().as_mut().expect("loaded"), uid, Value::String(encoded));
+        self.save().await
     }
 
     pub async fn delete(&self, uid: &str) -> Result<(), String> {
-        let text = self.load(|sessions| {
-            // (shift_remove: the other accounts keep their order)
-            sessions.shift_remove(uid).map(|_| file_text(sessions))
-        });
-        match text {
-            Some(text) => self.save(text).await,
-            None => Ok(()),
+        // (shift_remove: the other accounts keep their order)
+        match self.load(|sessions| sessions.shift_remove(uid).is_some()) {
+            true => self.save().await,
+            false => Ok(()),
         }
     }
 
@@ -134,31 +124,35 @@ impl SessionStore {
         f(cache.get_or_insert_with(|| read_session_file(&self.file_path)))
     }
 
-    async fn save(&self, text: String) -> Result<(), String> {
-        let _one_at_a_time = self.saving.lock().await;
+    /// `_save`: `mkdir(dir, { recursive: true })`, `writeFile(tmp, JSON.stringify(...), { mode: 0o600 })`,
+    /// `rename(tmp, file)`, each a step of its own on a worker thread (Node's thread pool), with
+    /// Node's error texts. The text is made from the sessions as they are once the folder is made
+    /// (the original's `JSON.stringify` runs after `await mkdir`), so it holds what other calls
+    /// changed meanwhile. Saves are not kept apart, as in the original: two at once share the one
+    /// `.tmp` file, and when the first rename has taken it the second fails (ENOENT, `rename`).
+    async fn save(&self) -> Result<(), String> {
         let dir = match self.file_path.parent() {
             Some(dir) if !dir.as_os_str().is_empty() => dir.to_path_buf(),
             _ => PathBuf::from("."),
         };
-        tokio::fs::create_dir_all(&dir).await.map_err(|err| NodeError::from_io(&err, "mkdir", &dir).message)?;
+        blocking(move || shared_files::mkdir_recursive(&dir)).await?;
+        let text = file_text(self.cache.lock().unwrap().as_ref().expect("loaded"));
         let mut tmp = self.file_path.clone().into_os_string();
         tmp.push(".tmp");
         let tmp = PathBuf::from(tmp);
-        write_private(&tmp, text.as_bytes()).await.map_err(|err| NodeError::from_io(&err, "open", &tmp).message)?;
-        tokio::fs::rename(&tmp, &self.file_path).await.map_err(|err| NodeError::from_io_dest(&err, "rename", &tmp, &self.file_path).message)
+        let path = tmp.clone();
+        blocking(move || shared_files::write_private_node(&path, &text)).await?;
+        let file = self.file_path.clone();
+        blocking(move || shared_files::rename(&tmp, &file).map_err(|err| NodeError::from_io_dest(&err, "rename", &tmp, &file))).await
     }
 }
 
-/// `writeFile(path, data, { mode: 0o600 })`: a new file is the user's alone to read.
-async fn write_private(path: &Path, data: &[u8]) -> std::io::Result<()> {
-    use tokio::io::AsyncWriteExt;
-    let mut options = tokio::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    options.mode(0o600);
-    let mut file = options.open(path).await?;
-    file.write_all(data).await?;
-    file.flush().await
+/// One file system call on tokio's blocking pool; an error is Node's message.
+async fn blocking(call: impl FnOnce() -> Result<(), NodeError> + Send + 'static) -> Result<(), String> {
+    match tokio::task::spawn_blocking(call).await {
+        Ok(result) => result.map_err(|err| err.message),
+        Err(err) => Err(err.to_string()),
+    }
 }
 
 /// `JSON.stringify({ version: 1, sessions }, null, 2)`.
