@@ -31,7 +31,9 @@ Windows, `code` when it rests on reading the code and documentation only. macOS 
 | `src/shell.rs` | the channels the shell answers itself (`shell::owns`) |
 | `src/legacy_storage.rs`, `src/leveldb.rs` | `takeLegacyLocalStorage`: the Electron profile's localStorage carried over, and app_scheme.ts's file:// move (section 8) |
 | `src/host.rs` | routing; `sidecar_call`, `open_replay_file`, `app_settings` |
-| `src/env.rs` | development, START_MINIMIZED, the folders |
+| `src/env.rs` | development, START_MINIMIZED, the folders; a build for the installer (`PPO_PACKAGED=1`: Rust backend, page and icons in `resources`) |
+| `../packaging/win/` | the Windows package and installer (section "Packaging (23)") |
+| `tests/package_update_feed.rs` | the update engine against a made package's feed (ignored by default) |
 | `src/life.rs`, `src/links.rs`, `src/single_instance.rs`, `src/shutdown.rs`, `src/applog.rs` | the life of the app (section 7) |
 | `src/sidecar.rs`, `src/tauri/sidecar/` | the old main process while it runs beside this one |
 | `src/host/` | what the crates' setups ask of the app (section 9): `services.rs` gathers them |
@@ -1011,3 +1013,280 @@ Crates' differences (not edited here):
   `PPO_DOLPHIN_EXTRA_ARGS`) looks up the production matchmaking name (`mm6.brawlonline.net`) and
   tries NAT-PMP: the original does the same; not a port difference, noted because test profiles reach
   for production there.
+
+## Packaging (23)
+
+Windows only. The installer is electron-builder's own NSIS installer, made from the same
+`electron-builder.json` and `.erb/scripts/installer.nsh` as the Electron launcher's, around a
+prepackaged folder that holds the Tauri program instead of Electron (`electron-builder --prepackaged`,
+called from `packaging/win/package.mjs`). Nothing was installed or uninstalled on the PC it was made
+on: the proof below is unpacking, comparing, running the folder in place and the update engine
+against a local feed.
+
+### What makes a packaged build
+
+- `env.rs` `is_packaged_build()`: `PPO_PACKAGED=1` when the program is compiled (as before, it makes
+  `app.isPackaged` true). New: such a build always routes to Rust (`backend()` answers `Rust` whatever
+  `PPO_BACKEND` says: the sidecar is not shipped), and finds the page and its bridge in
+  `<resources>\dist\renderer` and `<resources>\dist\tauri\bridge.js`, the window icons in
+  `<resources>\assets` (util.ts `getAssetPath`). An unpackaged build (and `PPO_PRETEND_PACKAGED=1`)
+  is unchanged: `mixed` by default, the checkout's `release\app\dist` and `assets`.
+- Also baked in at build time, as Electron's webpack does: `NODE_ENV=production` (package.mjs sets
+  it), no `DEBUG_PROD`, no `START_MINIMIZED`. The version is `tauri.conf.json`'s, which reads
+  `release\app\package.json` (CI's stamp-version.sh writes it); `--version` passes `TAURI_CONFIG`.
+
+### How to build (exact commands)
+
+From `launcher\` (PowerShell; `npm run` needs a short PATH on this PC, else call node directly):
+
+```
+$env:CARGO_TARGET_DIR = "E:/brawl-online-testing/tauri-launcher/target"   # this PC only
+npm run tauri:package:win
+#   = node src-tauri/packaging/win/package.mjs --build
+#     [--out <dir>] [--dolphin <dir>] [--plugins <dir>] [--version <v>] [--webview2 <file>]
+```
+
+`--build` runs, in order: the bridge and the page (`webpack.config.tauri.bridge.ts` and
+`webpack.config.renderer.prod.ts` with `--output-path <out>\dist\...`, so the checkout's
+`release\app\dist` is not touched), `i18next-auto-keys convert` into `<out>\dist\renderer\i18n`, and
+`cargo build --release -p brawl-online-launcher` with `PPO_PACKAGED=1 NODE_ENV=production`. Then the
+folder (`<out>\win-unpacked`) and the installer. The output, default `release\build\tauri` (ignored
+by git): `Brawl-Online-Setup-<version>.exe`, `latest.yml`, `builder-debug.yml`, `win-unpacked\`,
+`dist\`, `cache\MicrosoftEdgeWebview2Setup.exe`. `--folder` / `--installer` do one half each (CI
+signs the folder's programs between them). The bundled Dolphin and plugin come from
+`release\dolphin` and `release\plugins` as for electron-builder, or `--dolphin`/`--plugins`.
+
+What `package.mjs` does to the folder, step by step:
+1. `brawl-online.exe` copied as `Brawl Online.exe`.
+2. `resources\`: electron-builder.json's `extraResources` read from the file (LICENSE, NOTICE,
+   `assets\icon.png`, `assets\icon.ico`, `dolphin\` without `*.md`, `plugins\PPOnline.rel` and
+   `.json`); the page (`dist\renderer`, without `.map`/`.md`) and `dist\tauri\bridge.js`;
+   `app-update.yml` (electron-builder's PublishManager writes it after packing, which a prepackaged
+   folder skips: same YAML writer, `provider`, `url`, `updaterCacheDirName:
+   brawl-online-launcher-updater`, and `publisherName` when signing is configured).
+3. The program's resources: tauri-build's version resource, manifest and icon group 32512 are taken
+   out; an empty en-US version resource and Electron 34's application manifest (without
+   `<dpiAware>`, below) are put in (the `resedit` package); then electron-builder's own `editWindowsResources` (the code
+   `signAndEditResources` runs on electron.exe) writes the icon and FileDescription, ProductName,
+   LegalCopyright, InternalName, OriginalFilename (empty), CompanyName, FileVersion and
+   ProductVersion as for the Electron program.
+4. `elevate.exe` is copied by electron-builder itself (its NSIS target does it for the Electron
+   framework, also for a prepackaged folder).
+
+The installer: `electron-builder` (programmatic `build`, `prepackaged: <out>\win-unpacked`, target
+nsis x64, `publish: "never"`) with electron-builder.json as it is plus: `extraMetadata.version`, no
+`afterPack`/`afterSign` (packing hooks), `directories.output`, and `nsis.include` =
+`packaging/win/installer.nsh`, which `!include`s `.erb/scripts/installer.nsh` unchanged and adds the
+WebView2 step (below). electron-builder writes `latest.yml` itself (same fields as production's:
+`version`, `files[url, sha512]`, `path`, `sha512`, `releaseDate`; no `size`, no blockmap:
+`nsis.differentialPackage` is false, as for the Electron build).
+
+### WebView2
+
+Before anything is installed or removed (NSIS `preInit`, the outer installer only), the runtime's
+`pv` is read as Microsoft documents (`HKLM` and `HKCU` `Software\Microsoft\EdgeUpdate\Clients\
+{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`, 32-bit view). If there is none, Microsoft's Evergreen
+bootstrapper, **carried in the installer** (~2 MB), is run: `/install` with its own progress window
+in a wizard install, `/silent /install` in a silent one (an update, under the "Updating Brawl
+Online..." banner the update shows anyway). Carried, not downloaded by the installer: the bootstrapper
+downloads the runtime itself, so the internet is needed either way, and carrying it needs no NSIS
+download plugin and always starts the same Microsoft-signed file (package.mjs downloads it once from
+`https://go.microsoft.com/fwlink/p/?LinkId=2124703` and refuses it unless Windows says its signature
+is valid and from Microsoft Corporation). Without admin rights the bootstrapper installs the runtime
+for the current user.
+
+If the runtime is still missing afterwards (offline, a policy, a failed bootstrapper), the installer
+writes "the WebView2 runtime is missing and its installer (exit code N) did not install it: stopped"
+to `%TEMP%\Brawl Online update.log`, shows a message box (answered OK in silent mode), exits with
+error level 2 and changes nothing: an Electron launcher updating itself comes back on its old version
+(and copies that log into main.log, app_updater.ts); a fresh install installs nothing. The line found
+or installed ("the WebView2 runtime 1xx is installed" / "...was missing: installed ...") is written to
+the update's log after the files are unpacked (`customFiles_x64`). The message box's text is the
+port's own: the owner should word it. If the runtime disappears later, the launcher cannot make its
+window: `window.rs` logs "The main window did not open" to stderr only and exits with code 1, so the
+player sees nothing (an error box there would be the app's own addition: open decision).
+
+Not tested here: this PC has the runtime, and nothing may be installed on it. The script path that
+finds the runtime was not run either (no installer was run).
+
+### The package against the Electron build
+
+Compared with the released 0.2.48 Electron installer (`%LOCALAPPDATA%\brawl-online-launcher-updater\
+installer.exe`, copied read-only), both unpacked with 7-Zip 15.05 (the last version that writes
+`[NSIS].nsi`; `7z x -tNsis`), the installed folder from `$PLUGINSDIR\app-64.7z`, the uninstaller
+from `$R0`. The Tauri package was made with that release's own Dolphin and plugin
+(`--dolphin`/`--plugins`) and `--version 0.2.49`.
+
+| | Electron 0.2.48 | Tauri 0.2.49 (unsigned) |
+|---|---|---|
+| installer | 105,236,336 bytes | 43,042,030 bytes |
+| installed folder | 3,805 files, 398,732,853 bytes | 3,145 files, 159,515,140 bytes |
+
+- Identical files: 2,819 (88.5 MB: LICENSE, NOTICE, assets, the whole bundled Dolphin, the plugin).
+- Different: `Brawl Online.exe` (the program; 190.7 MB against 64.9 MB), `resources\app-update.yml`
+  (no `publisherName` in an unsigned build), `resources\elevate.exe` (the same file unsigned: the
+  release's is signed).
+- Gone: Chromium's and Electron's files (`chrome_100_percent.pak`, `chrome_200_percent.pak`,
+  `d3dcompiler_47.dll`, `ffmpeg.dll`, `icudtl.dat`, `libEGL.dll`, `libGLESv2.dll`,
+  `LICENSE.electron.txt`, `LICENSES.chromium.html`, `locales\` (55 files), `resources.pak`,
+  `snapshot_blob.bin`, `v8_context_snapshot.bin`, `vk_swiftshader.dll`, `vk_swiftshader_icd.json`,
+  `vulkan-1.dll`), `resources\app.asar` and `resources\app.asar.unpacked\` (912 files).
+- New: `resources\dist\renderer\` (322 files, the page) and `resources\dist\tauri\bridge.js`. No
+  WebView2Loader.dll (linked in). The web view's profile is under userData (`webview\`), not here.
+- `Brawl Online.exe`'s resources: the same icon group 1 and seven icons (same sizes), the same
+  version strings and fixed info (version aside), en-US, as Electron's. Left out: Electron's own
+  `SquirrelAwareVersion` string, `INTEGRITY/ELECTRONASAR` and Electron's string and cursor tables.
+  The order of the version strings differs (electron-builder's tool appends the ones it sets). The
+  manifest is Electron's but for `<dpiAware>true/pm</dpiAware>`: tao (Tauri's windowing) sets its
+  own DPI awareness at start, which a manifest setting would override, so the program keeps what it
+  ran with during the port. Not compared on a second screen with another scale factor.
+- The installer's `[NSIS].nsi` (7,807 lines against 7,572) and the uninstaller's: with the version,
+  label, function and variable numbers made the same, the uninstaller's script is **identical**, and
+  the installer's differs only by the WebView2 step in `.onInit` (one variable, the registry reads,
+  the bootstrapper, its log and message lines) and its log line in the install section, plus the
+  sizes (`AddSize` 102905 against 40316 KB, `SectionSetSize`, the length of one `WriteRegBin`). So the same: the uninstall key
+  (`Software\Microsoft\Windows\CurrentVersion\Uninstall\0001c8fc-61b6-580f-8a5e-931bc8a44cf5`,
+  electron-builder's GUID from the appId, and `Software\0001c8fc-...` with InstallLocation,
+  KeepShortcuts, ShortcutName) and its values (DisplayName "Brawl Online <version>", DisplayVersion,
+  DisplayIcon `<exe>,0`, Publisher, Comments, UninstallString, QuietUninstallString, NoModify,
+  NoRepair, EstimatedSize), per-user by default with the all-users choice (oneClick false,
+  allowElevation), the install folder (`%LOCALAPPDATA%\Programs\Brawl Online`), the `.brep`
+  association (`brep`, "Brawl Online replay", "Open with Brawl Online", `"<exe>" "%1"`), the
+  shortcuts (`$DESKTOP` and `$SMPROGRAMS\Brawl Online.lnk`, target and working folder the install
+  folder, AppUserModelID `net.brawlonline.launcher`, no link tracking), the switches (`--updated`,
+  `/S`, `--force-run`, `--keep-shortcuts`, `/NODESKTOPSHORTCUT`, `/NOSTARTMENUSHORTCUT`,
+  `--delete-app-data`, `/D=`), installer.nsh's update behaviour (`BRAWL_ONLINE_UPDATE_DIR`, the
+  player's files kept, closing the launcher, the update log), and the uninstaller (leaves the
+  profile unless the player answers Yes; an update's never deletes it). `brawlonline:` links are not
+  the installer's in either build: the launcher registers them when it runs (ppo-platform's
+  url-scheme, as `setAsDefaultProtocolClient`; not run here: test mode does not register).
+- The installers' own version resources: the same strings but for the version.
+- Signatures: here nothing is signed (`NotSigned`: installer, uninstaller, program, elevate.exe);
+  the release's installer is signed `CN=Sarah Ohlin`.
+
+### The packaged program run in place
+
+`out\win-unpacked\Brawl Online.exe` started from its folder (no install) with `PPO_TEST_MODE=1`, a
+new `PPO_USER_DATA_DIR` under package23 (test mode's userData; the legacy profile move is skipped
+with it), `PPO_BACKEND=node` (to see it ignored), every server at the closed port 39, port 9363 for
+the page's debugging. Twice (the first build and the final one): the process's children were only
+`msedgewebview2.exe`, no Electron and no Node; the page was `app://launcher/index.html#/landing`
+(screenshot: the setup page); main.log was written by the program itself (no sidecar), with the
+packaged paths: "Running migrations in <folder>\resources\app.asar\dist\migrations" (the original's
+packaged line), "The bundled Dolphin (<folder>\resources\dolphin) is 0.2.48, not the launcher's"
+(expected: the 0.2.48 release's Dolphin with a 0.2.49 program; CI stamps both), "Not registering
+brawlonline:// links (unpackaged or test mode)". The page's corner said v0.1.0: the page's version
+comes from its own build (`release\app\package.json`, not stamped here). Closed with `taskkill /PID`
+(WM_CLOSE): it quit normally ("Worker pool terminated"), and none of its children was left.
+
+### The update engine against the feed
+
+`tests/package_update_feed.rs` (ignored by default; how to run it is in its header): a raw server on
+127.0.0.1 serves `latest.yml` and the installer as `.../updates/launcher/`; the ported engine runs as
+a packaged launcher of 0.2.48 (the Electron launcher's version) with autoDownload. Result:
+- With the package's `app-update.yml` (unsigned: no publisherName): update-available 0.2.49, the
+  installer downloaded into `<cache>\brawl-online-launcher-updater\pending\` with
+  `update-info.json`, its SHA-512 checked as it came in, byte for byte the served file; the
+  signature check is skipped (electron-updater skips it without a publisherName).
+- With the installed Electron launcher's `app-update.yml` (`publisherName: [Sarah Ohlin]`): the
+  download is refused as electron-updater refuses it: `ERR_UPDATER_INVALID_SIGNATURE`, "New version
+  0.2.49 is not signed by the application owner: publisherNames: Sarah Ohlin, raw info:
+  {"Status":2,...is not digitally signed...}", and the file is removed from pending. **So every
+  installed (signed) launcher refuses an unsigned Tauri installer**: CI must sign it with the same
+  certificate (subject CN exactly "Sarah Ohlin").
+- Run with this PC's very long PATH, cmd.exe found neither `chcp` nor `powershell.exe` and the engine
+  skipped the signature check ("as electron-updater does") and accepted the file: the same as electron-updater on such a PC (not a
+  packaging matter; noted for bug reports). With PowerShell 7's PSModulePath inherited, Windows
+  PowerShell cannot load Get-AuthenticodeSignature (the engine clears it, `set "PSModulePath="`).
+- The install step was not run.
+
+### What CI must do (a draft; `.github/workflows` is not edited)
+
+The Windows job as today up to "Rank badges", then, in place of "Package (NSIS)":
+
+```yaml
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Package (Tauri, NSIS)
+        working-directory: launcher
+        shell: bash
+        env:
+          PPO_PLUGIN_PATH: ${{ runner.temp }}/plugin/PPOnline.rel
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: |
+          npm run stage:plugin
+          # the same WIN_SIGN_* checks as today's step, then:
+          node src-tauri/packaging/win/package.mjs --build --folder
+      - name: Sign the package's programs
+        if: ${{ vars.WIN_SIGN_ACCOUNT != '' }}
+        shell: pwsh
+        run: |
+          # What electron-builder signs in an Electron folder and does not in a prepackaged one:
+          # Brawl Online.exe and every .exe under resources (Dolphin.exe, DolphinTool.exe; elevate.exe
+          # is signed by electron-builder in the next step). The same Artifact Signing account and
+          # profile, through the TrustedSigning module electron-builder uses.
+          Install-Module -Name TrustedSigning -Force -Scope CurrentUser
+          $files = @(Get-ChildItem "launcher\release\build\tauri\win-unpacked" -Recurse -File -Filter *.exe |
+            Where-Object Name -ne "elevate.exe" | ForEach-Object FullName)
+          Invoke-TrustedSigning -Endpoint $env:WIN_SIGN_ENDPOINT -CodeSigningAccountName $env:WIN_SIGN_ACCOUNT `
+            -CertificateProfileName $env:WIN_SIGN_PROFILE -Files ($files -join ",") -FileDigest SHA256 `
+            -TimestampRfc3161 http://timestamp.acs.microsoft.com -TimestampDigest SHA256
+      - name: Installer (Tauri)
+        working-directory: launcher
+        shell: bash
+        run: node src-tauri/packaging/win/package.mjs --installer   # signs elevate.exe, the uninstaller, the installer
+      - name: Check the package
+        working-directory: launcher/release/build/tauri
+        run: |  # as today, with win-unpacked here; then latest.yml and the .exe to $RUNNER_TEMP/out-win
+```
+
+and "Check the signatures" over `release\build\tauri` (every .exe valid, CN exactly
+`WIN_SIGN_PUBLISHER`). `package.mjs` reads `WIN_SIGN_ACCOUNT`, `WIN_SIGN_ENDPOINT`,
+`WIN_SIGN_PROFILE`, `WIN_SIGN_PUBLISHER` itself (electron-builder's `azureSignOptions`, and
+`publisherName` in app-update.yml). `.github/scripts/check-package.sh win-unpacked` expects
+Electron's files; it needs a Tauri variant (the program, `resources\dist\renderer\index.html`,
+`dist\tauri\bridge.js`, `app-update.yml`, `elevate.exe`, the Dolphin). Publishing is unchanged:
+`latest.yml` and `Brawl-Online-Setup-<version>.exe` to the same feed. The Rust toolchain on the
+runner (MSVC, as the Dolphin build has) and a Cargo cache are new. The `--folder` step's
+`NODE_OPTIONS=--max-old-space-size=8192` is already in the job.
+
+### To test on another machine before a release (none of it was done)
+
+1. A real install of the Tauri installer by hand over an existing Electron install (same folder,
+   shortcuts kept, the `.brep` association and `brawlonline:` links working, the profile carried
+   over: login, settings, page storage, replays; the player's own files in the install folder kept).
+2. The Electron launcher updating itself into the Tauri build through a staging feed (signed with
+   the real certificate, or an Electron launcher whose app-update.yml has no publisherName):
+   `--updated --force-run` from "Restart to update" and `--updated /S` on quit, the banner, the new
+   launcher starting, `%TEMP%\Brawl Online update.log`; then the Tauri launcher updating itself to a
+   later Tauri build the same way.
+3. Uninstall from Settings > Apps: files, shortcuts, keys removed; the profile kept on No and removed
+   on Yes.
+4. A Windows 10 without the WebView2 runtime: online (the bootstrapper's window, then the launcher)
+   and offline (the message, nothing installed; as an update: the old launcher back with the log
+   line). A per-machine ("all users") install, where the bootstrapper runs unelevated (per user).
+5. Large-scale display and a second screen with another scale factor (the manifest difference above).
+
+### macOS and Linux (no work done)
+
+**macOS**: the original ships a dmg (and a zip) per arch, signed with the Developer ID and
+notarized (CI's macos job; `electron-builder.json` `mac`/`dmg`), and updates through
+electron-updater's MacUpdater, which hands the zip to Squirrel.Mac (`MAC_SELF_UPDATE`;
+`latest-mac.yml`). The Tauri app has never been built on macOS: missing are the app bundle
+(Info.plist with the `brawlonline` scheme and the `.brep` document type, the icns, entitlements,
+hardened runtime), the bundle layout for `resources` (`Contents/Resources`, where `ppo-platform`
+looks), signing and notarizing, the dmg, the zip in the feed, and an install step for updates
+(Squirrel.Mac's framework, Tauri's updater plugin, or a bundle swap: `crates/main/PORT_NOTES.md`).
+**Linux**: the original ships an AppImage per arch (x64 on GitHub's runners, arm64 on its own,
+`latest-linux.yml` / `latest-linux-arm64.yml`, the Steam wrapper of `afterPack`) and the ported
+engine updates it (`APPIMAGE`, `mv -f`). Missing for Tauri: any Linux build of the app (WebKitGTK,
+never compiled), an AppImage with the same name and desktop entry (`StartupWMClass`, the scheme and
+MIME type), `resources` beside the program inside the AppImage, the Steam wrapper, and the feed files.
+
+### Next step
+
+Run the five checks above on another Windows PC (a VM with Windows 10 without WebView2 for 4); then
+the CI job (a branch of client.yml with the draft above, publishing to staging's feed only). Owner's
+choices: the WebView2 message's wording, an error box when the window cannot be made, whether the
+Tauri build should declare per-monitor v1 as Electron does.

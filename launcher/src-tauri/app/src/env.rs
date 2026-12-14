@@ -25,6 +25,9 @@ pub struct AppEnv {
     /// The windowless Electron main process: dist/sidecar, and the Electron that runs it.
     pub sidecar_dir: PathBuf,
     pub electron: PathBuf,
+    /// util.ts `getAssetPath()`: the window's icons. The checkout's `assets`, or the install's
+    /// `resources\assets` (electron-builder.json's extraResources) in a build for the installer.
+    pub assets_dir: PathBuf,
     /// Electron's `userData`: settings, sessions, the replay database, logs.
     pub user_data_dir: PathBuf,
     /// The extracted game assets the page shows as game-asset://cache/ (game_assets/setup.ts cacheRoot).
@@ -64,7 +67,16 @@ fn env_path(name: &str) -> Option<PathBuf> {
 /// can be told to behave as one (`PPO_PRETEND_PACKAGED=1`), to try what only an installed launcher
 /// does: the single instance lock, the profile folder's name.
 pub fn is_packaged() -> bool {
-    option_env!("PPO_PACKAGED") == Some("1") || std::env::var("PPO_PRETEND_PACKAGED").as_deref() == Ok("1")
+    is_packaged_build() || std::env::var("PPO_PRETEND_PACKAGED").as_deref() == Ok("1")
+}
+
+/// A build made for the installer (`PPO_PACKAGED=1` at build time: packaging/win/package.mjs). It
+/// runs from an install folder with no checkout and no Electron beside it: the page and its bridge
+/// are in `resources\dist`, the icons in `resources\assets`, and the old main process (the sidecar)
+/// is not shipped, so every call is answered in Rust whatever `PPO_BACKEND` says. A build that only
+/// pretends (`PPO_PRETEND_PACKAGED=1`) keeps the checkout's files and the chosen backend.
+pub fn is_packaged_build() -> bool {
+    option_env!("PPO_PACKAGED") == Some("1")
 }
 
 /// What the Electron launcher's build wrote into its code as it was when built
@@ -89,8 +101,12 @@ pub fn development_settings(packaged: bool) -> (bool, bool) {
     )
 }
 
-/// `PPO_BACKEND`, which is asked for before the rest is known.
+/// `PPO_BACKEND`, which is asked for before the rest is known. Always `Rust` in a build made for
+/// the installer (`is_packaged_build`): it has no sidecar to fall back on.
 pub fn backend() -> Backend {
+    if is_packaged_build() {
+        return Backend::Rust;
+    }
     match std::env::var("PPO_BACKEND").unwrap_or_default().as_str() {
         "node" => Backend::Node,
         "rust" => Backend::Rust,
@@ -105,7 +121,12 @@ impl AppEnv {
         let launcher_dir = env_path("PPO_LAUNCHER_DIR")
             .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")));
         let launcher_dir = std::path::absolute(&launcher_dir).unwrap_or(launcher_dir);
-        let dist = launcher_dir.join("release").join("app").join("dist");
+        let (dist, assets_dir) = if is_packaged_build() {
+            let resources = &prepared.app.paths.resources;
+            (resources.join("dist"), resources.join("assets"))
+        } else {
+            (launcher_dir.join("release").join("app").join("dist"), launcher_dir.join("assets"))
+        };
         let user_data_dir = prepared.app.paths.user_data.clone();
         let asset_cache_root = env_path("PPO_ASSET_CACHE").unwrap_or_else(|| user_data_dir.join("game-assets"));
         let electron_dist = launcher_dir.join("node_modules").join("electron").join("dist");
@@ -123,6 +144,7 @@ impl AppEnv {
             renderer_dir: dist.join("renderer"),
             bridge_script: dist.join("tauri").join("bridge.js"),
             sidecar_dir: dist.join("sidecar"),
+            assets_dir,
             electron,
             launcher_dir,
             user_data_dir,

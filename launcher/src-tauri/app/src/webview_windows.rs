@@ -274,9 +274,8 @@ fn attach_as(kind: Kind, window: &WebviewWindow, host: Arc<Host>, page: String, 
 
 /// The window's own icon (util.ts `getWindowIcon`: assets/icon.ico, whose title bar and taskbar
 /// sizes are the ball alone). Left as the program's where the assets are not next to the build.
-// TODO(port): from ppo-platform (`getAssetPath`: the packaged launcher's resources folder).
 unsafe fn set_icon(hwnd: HWND, host: &Host) {
-    let file = host.env.launcher_dir.join("assets").join("icon.ico");
+    let file = host.env.assets_dir.join("icon.ico");
     if !file.is_file() {
         return;
     }

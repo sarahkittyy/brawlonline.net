@@ -274,10 +274,9 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
 /// The window icon on Linux (util.ts `getWindowIcon`: assets/icon.png; Windows has the .ico's own
 /// sizes, set in webview_windows.rs; macOS uses the bundle's icon). None where the assets aren't
 /// next to the build.
-// TODO(port): from ppo-platform (`getAssetPath`: the packaged launcher's resources folder).
 #[cfg(all(unix, not(target_os = "macos")))]
 pub fn window_icon(host: &Host) -> Option<tauri::image::Image<'static>> {
-    let bytes = std::fs::read(host.env.launcher_dir.join("assets").join("icon.png")).ok()?;
+    let bytes = std::fs::read(host.env.assets_dir.join("icon.png")).ok()?;
     tauri::image::Image::from_bytes(&bytes).ok()
 }
 
