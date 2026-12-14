@@ -34,6 +34,7 @@ Windows, `code` when it rests on reading the code and documentation only. macOS 
 | `src/env.rs` | development, START_MINIMIZED, the folders |
 | `src/life.rs`, `src/links.rs`, `src/single_instance.rs`, `src/shutdown.rs`, `src/applog.rs` | the life of the app (section 7) |
 | `src/sidecar.rs`, `src/tauri/sidecar/` | the old main process while it runs beside this one |
+| `src/host/` | what the crates' setups ask of the app (section 9): `services.rs` gathers them |
 | `src/tauri/bridge/zoom_wheel.ts` | Ctrl + wheel, told to the shell |
 | `tools/parity/probes/webview.js`, `game_asset.js` | page-side probes |
 | `tools/parity/input.mjs`, `dialog.mjs`, `drop.mjs`, `drag.mjs`, `winput.ps1` | checks with real keys, the real mouse and system windows |
@@ -398,6 +399,102 @@ sidecar's Electron starts on the profile (its notes).
 sessionStorage, caches. Chromium's code cache, GPU cache and `Preferences` of the Electron profile
 are the engine's, not the player's.
 
+## 9. Host services (work package 22a)
+
+What the crates' `setup` functions ask of the app: the parts of Electron and Node the TypeScript
+took from `app`, `process`, `shell`, `dialog`, `safeStorage`, `BrowserWindow`, `net`,
+`nativeImage`, `os`, `screen` and `Notification`. Each is in `app/src/host/`, gathered by
+`HostServices` (`host/services.rs`, made in `main.rs` and kept as `Host::services`; the app handle
+is given in Tauri's setup, `whenReady` is set just before `life::after_ready`). Nothing here calls
+a crate's `setup` yet (work package 22b, plan at the end of this section); the sidecar still
+answers every module and `PPO_BACKEND=mixed` is unchanged.
+
+Measured against Electron 34.5.8 on this PC (Windows 11 22631, four screens, one of them at
+150 %) with `app/tests/golden/host_services.probe.js` (`answers`, `message-box`, `hand-over`) and
+`app/tests/fixtures/native_image/native_image.probe.js`, both run as
+`node_modules/electron/dist/electron.exe <probe> <mode> <out folder>`.
+
+"State": **done** (as Electron on Windows), **differs** (done, with what an outsider could tell
+under "Differences that remain"), **22b** (needs the crates' own objects, so it is assembled where
+the setups are called). "Proof": **unit** = `cargo test -p brawl-online-launcher`, **golden** =
+compared with what the real Electron did, **run** = tried in the running Tauri launcher on a
+scratch profile next to the Electron probe's result (`PPO_TRY_HOST_SERVICES`, below), **code** =
+by reading only.
+
+| # | What the setup takes | Crates | Electron / Node behind it | App code | State | Proof |
+|---|---|---|---|---|---|---|
+| 1 | `env: Fn(&str) -> Option<String>` | accounts, brawlback, dolphin (`DolphinHost::env`), dolphin_games, game_assets, project_punch, main (`AppForMain::env`) | `process.env[name]` | `process::process_env` | done | unit |
+| 2 | `platform` (`"win32"`...; `ppo_core::Platform` for settings) | brawlback, main, settings | `process.platform` | `process::platform`, `AppInfo::platform` | done | unit |
+| 3 | `arch`, `under_arm64_translation` | main, emissary | `process.arch`, `app.runningUnderARM64Translation` | `process::arch`, `running_under_arm64_translation` (IsWow64Process2; macOS `sysctl.proc_translated`, not built) | done | unit; run (x64, false, as Electron) |
+| 4 | `AppInfo` (name, version, packaged, locale, userData, logs, downloads, home, temp, resources, cwd) and the `user_data` strings | accounts, settings (`SettingsManager::new`), dolphin (`DolphinManager::new`), brawlback, game_assets, social, replays | `app.getName/getVersion/isPackaged/getLocale/getPath`, `process.cwd()` | `env.rs` `AppEnv::app_info` (`ppo_platform::startup`), `HostServices::user_data/locale/cwd/is_packaged` | done | unit; run (locale `en-US` as Electron's) |
+| 5 | `test_mode_active`, emissary's `testing` | accounts, emissary | `readTestMode(...).active`, `test.active \|\| !app.isPackaged` | `HostServices::test_mode_active`, `emissary_testing` | done | unit |
+| 6 | `is_development` | replays | webpack's `NODE_ENV === "development"` | `HostServices::is_development` (env.rs's build setting) | done | code |
+| 7 | `migrations_folder` | replays | the folder `createDatabase` runs (`resources/app.asar/dist/migrations` packaged, `release/app/dist/migrations` for a production build from the checkout, else `src/database/migrations`) | `process::migrations_folder` | done | unit |
+| 8 | `when_ready` (`Fn -> BoxFuture`, or one `BoxFuture`) | brawlback, game_assets; the two `whenReady` timers of `installModules` | `app.whenReady()` | `ready.rs` `WhenReady` (`set` in Tauri's setup) | done | unit |
+| 9 | `open_path: Fn(String) -> BoxFuture<String>` | dolphin_mods, dolphin_games, dolphin (`DolphinIpcHost::open_path`), main (`InstallOps::open_path`) | `shell.openPath` | `shell_ops::open_path`: ShellExecuteExW with SEE_MASK_NOASYNC, a folder with "explore" and itself as the folder, a file with its parent; "" or "Failed to open path" | done | unit (helpers); run (a missing file: Windows' own box titled with the path, OK button, no owner, 572 x 140, answer "Failed to open path", as Electron) |
+| 10 | `open_external: OpenUrl` | brawlback | `shell.openExternal` | `shell_ops::open_external`: ShellExecuteW "open" of the quoted, escaped URL; "Failed to open: <system text>" | done | unit (escaping); code (it opens the browser) |
+| 11 | `trash_item: TrashItem` | replays | `shell.trashItem` | `shell_ops::trash_item`: IFileOperation with Electron's flags and progress sink (an item that would be deleted for good stops it), Electron's error texts | done | unit (the texts Electron gave: "Failed to parse path" for a missing or relative path, "Failed to perform delete operation" for ""); an ignored test moves a real file to the Recycle Bin |
+| 12 | `show_item_in_folder` | main (`AppForMain`) | `shell.showItemInFolder` | `shell_ops::show_item_in_folder`: SHOpenFolderAndSelectItems, ShellExecute "open" of the folder when the item is missing | done | code |
+| 13 | `safe_storage: Option<Arc<dyn Cipher>>` | brawlback | `safeStorage` (none on macOS in test mode) | `HostServices::safe_storage` = `ppo_accounts::safe_storage::SafeStorage::for_app` | done | ppo-accounts' own tests; code |
+| 14 | `windows: Arc<dyn HandOverWindows>` | brawlback (`TransitionWindow`) | `new BrowserWindow({...})`, `loadURL(data:)`, `showInactive`, `destroy`, `screen.getDisplayNearestPoint` | `hand_over.rs` | done | unit (DIP math, the failed-load text); run (below) |
+| 15 | `DolphinHost::show_message_box` | dolphin | `dialog.showMessageBox([window,] options)` | `message_box.rs` (TaskDialogIndirect as Chromium's message_box_win.cc), `HostServices::show_message_box` | differs (which box has a window: row note) | unit (the plan of each box); run (below) |
+| 16 | `DolphinHost::search_game_art_host` | dolphin (search game pictures) | `net.fetch`, `nativeImage.createFromBuffer`, `resize({quality: "best"})`, `toPNG()` | `art.rs`: `ppo-http`'s Electron net session; JPEG through libjpeg-turbo's decoder (mozjpeg-sys, C only), PNG through `image`/`png`, Chromium's fixed-point Lanczos3 convolver ported, skcms's unpremultiply | differs (PNG bytes) | golden: 25 inputs, every pixel of the 16 pictures equal to Electron's, scaled or not; empty for the other 9 as Electron |
+| 17 | `AppForMain::show_save_dialog` | main | `dialog.showSaveDialog` | `save_dialog.rs`: IFileSaveDialog, FOS_FORCEFILESYSTEM \| FOS_PATHMUSTEXIST \| FOS_OVERWRITEPROMPT, filters, default name and folder | done | unit (filters); code (a pick needs a person) |
+| 18 | `AppForMain` system values: `cpus`, `total_memory`, `date_string`, `displays`, `operating_system`, `temp_dir`, `home_dir`, `logs_path`, `downloads_path`, `version`, `is_packaged`, `user_data` | main (system.txt, logs archive) | `os.cpus()`, `os.totalmem()`, `Date#toString()`, `screen.getAllDisplays()`/`getDisplayMatching`, `os.release()`, `os.tmpdir()`, `app.getPath` | `system.rs`, `services.rs` `MainApp` | done | unit; an ignored test holds this PC's Electron answers (CPU model with its trailing spaces, 16 CPUs, memory, the four screens with size, frequency and scale, zone names) and passes when run by hand here (`-- --ignored`) |
+| 19 | `AppForMain::gpu_device`, `gpu_feature_status`, `electron_version` | main | `app.getGPUInfo("basic")`, `app.getGPUFeatureStatus()`, `process.versions.electron` | `MainApp`: null, none, the WebView2 runtime's version | differs | code |
+| 20 | `AppForMain::switch_value` | main | `app.commandLine.getSwitchValue` | `process::switch_value` (Chromium's parsing: last wins, stops at `--`, Windows `-`/`/` and any case) | done | unit |
+| 21 | `EngineApp` (`before_quit_for_update`, `quit`, `show_notification`) | main (update engine) | electron-updater's `app.emit("before-quit-for-update")`, `app.quit()`, `new Notification({title, body}).show()` | `services.rs` `UpdaterApp` (`life::quit` with `for_update`), `notification.rs` (a WinRT toast, ToastText02, with the launcher's AppUserModelID) | done | unit (the update's quit, the toast XML); code (a toast was not shown) |
+| 22 | `InstallOps` | main (update engine) | `child_process.spawn/execFileSync`, `fs.unlinkSync/renameSync`, `shell.openPath` | `services.rs` `AppInstallOps` (ppo-main's `SystemOps`, `shell_ops::open_path_now`) | done | code |
+| 23 | `DolphinIpcHost` (`open_path`, `install_rosetta`) | dolphin (`setup`) | `shell.openPath`, `installRosettaElevated` | `dolphin_host.rs` (the crate's own `install_rosetta`) | done | code |
+| 24 | the Hardware Acceleration warning | main.ts | `log.warn(...)` | `HostServices::log_hardware_acceleration` | done | code (the sidecar still writes it until 22b) |
+| 25 | `EngineEnv`, `UpdaterEnv`, `NetworkEnv`, `IsoChecker` | main | `app`, `process`, `os`, `dns`, electron-updater's paths | assembled from rows 1 to 4 where `ppo_main::setup::setup` is called | 22b | — |
+| 26 | the crates' traits over each other (`BrawlbackDolphin`, `GamesMods`, `SpectateSettings`, ...) | all | the TypeScript objects passed between `setup` calls | the 22b plan below | 22b | — |
+| 27 | `game-asset://` answers and its cache folder | game_assets | `protocol.handle` in game_assets/setup.ts | `protocols.rs`, `env.rs` today; `GameAssets::handle_game_asset_protocol`, `cache_dir()` in 22b | 22b | — |
+
+Row 15's note: `MessageBoxOptions` does not say whether the original passed a window.
+`confirmAdoptGameFiles` passes the focused or first window, the replay's play-anyway question
+none. `AppDolphinHost` tells them apart by the title (only the replay question has one) until the
+crate says it (see "Needs from others").
+
+### Tests and the end check
+
+`cargo test -p brawl-online-launcher`: 75 pass, 2 ignored (this PC's answers, and moving a real
+file to the Recycle Bin); with the first run by hand on this PC, 76 pass. The end check: the Tauri
+launcher (debug build, `PPO_BACKEND` unset, so `mixed`) started once on a new scratch profile with
+the servers at a closed local port and no `PPO_TRY_HOST_SERVICES`: the window showed with the
+page, the sidecar (three electron.exe) and six msedgewebview2.exe ran under it, main.log had the
+modules' usual lines (the closed port's and the missing Dolphin's errors among them, from the
+sidecar); a WM_CLOSE to its window ended it within the 60 s waited for, main.log ending with
+"Worker pool terminated", and none of its child processes was left.
+
+### How the window-level services were checked
+
+A run from the checkout with `PPO_TRY_HOST_SERVICES=message-box,hand-over,open-path`
+(`host/try_services.rs`, never in a packaged build) shows each one after the window and logs each
+answer to stderr. The run used a scratch profile (`PPO_USER_DATA_DIR` under
+`E:\brawl-online-testing\tauri-launcher\host22a\`), the servers pointed at a closed local port
+(`PPO_ACCOUNTS_URL`, `PPO_WEBSITE_URL`, `PPO_UPDATES_URL`, `PPO_PPLUS_VERSIONS_URL`,
+`PPO_BRAWLBACK_SERVER` = `http://127.0.0.1:9`, `PPO_MM_HOST=127.0.0.1`), the main window on the
+primary screen; the windows were listed with their class, owner, styles and size by a script
+(EnumWindows, GetWindowLong, GetWindowRect), the boxes answered with a posted WM_COMMAND IDCANCEL,
+and the launcher stopped by its PID (its sidecar and web view processes ended with it).
+
+| Item | Electron 34 (probe) | Tauri (try run) |
+|---|---|---|
+| Adopt box (on the window) | `#32770` owned by the window, titled with the app name ("Brawl Online-dev" unpackaged), 366 x 207; "Use these files" a default command link (style 0x5000200F), Cancel 0x50000000; IDCANCEL answers 1 | the same: owned by the main window, same title, size, button styles; answer 1 |
+| Replay box (no window) | `#32770`, no owner, titled "Replay", 366 x 237; "Play anyway" has the default style although `defaultId` is 1 (message_box_win.cc's quirk); IDCANCEL answers 1 | the same |
+| Hand-over window | `Chrome_WidgetWin_1`, 340 x 92, style 0x14C00000, ex style 0x08000108 (NOACTIVATE, TOPMOST, WINDOWEDGE), not the foreground window, titled with the app name | Tauri's window class, 340 x 92 where `TransitionWindow` put it (the middle of the work area of the screen under the pointer: 1110, 654 on the primary screen), style 0x14C00000, ex style 0x08000108, not the foreground window, same title; the page drawn (logo ring, "Brawlback", "vs Player 2", "Starting Dolphin..."), then "Connecting..." and closed after 15 s; no load error logged |
+| `shell.openPath` of a missing file | Windows' box titled with the path (OK only, no owner), then "Failed to open path" | the same box (572 x 140), then "Failed to open path" |
+
+Found while checking: a screen's DIP size depends on where it is. Chromium scales the screen's
+pixel rectangle in the virtual screen and encloses it, so the 1920 x 1080 screen at pixel
+(3640, 139) at 150 % is 1281 x 721 DIPs, not 1280 x 720 (`system::dip_length`, used for the
+displays and the hand-over window's work area). wry's page-load event never comes for the hand-over page, because WebView2
+gives an empty `Source` for a data: URL that long and wry drops an event whose address does not
+parse. `hand_over.rs` follows the navigation with WebView2's own NavigationStarting and
+NavigationCompleted instead. tao also gives the window a system menu, WS_EX_APPWINDOW and
+WS_EX_ACCEPTFILES, which Electron's has not; they are taken off.
+
 ## Differences that remain
 
 Each of these is also under "Open decisions" where a choice is needed.
@@ -443,6 +540,24 @@ Each of these is also under "Open decisions" where a choice is needed.
 16. **The page's storage, carried over** (section 8): its own log line at the first start, a
     lone surrogate in a stored key or value arrives as U+FFFD, and storage the Electron launcher
     writes after this launcher's first start on the profile is not carried again.
+17. **The search game picture's file** (section 9, row 16): its pixels are Electron's, but the PNG
+    is written by another encoder and zlib, so its bytes, and the 12 hex of their SHA-256 in its
+    file name, differ; a picture read from a PNG with a gAMA chunk gets an sRGB chunk where
+    Electron writes Skia's ICC profile. Seen by whoever opens the file; the game draws the same
+    banner.
+18. **system.txt's GPU lines and "Electron" version** (row 19): there is no Chromium GPU process
+    to ask, so the GPU device list is null and the feature status absent (as Electron writes them
+    when `getGPUInfo` fails), and the version given where Electron's stood is the WebView2
+    runtime's (158...). Seen in a bug report's logs archive.
+19. **Which message box has a window** is decided by the title until ppo-dolphin says it
+    (row 15). The two boxes of today come out as in Electron; a new box with a title would come
+    out without a window.
+20. **A hand-over page that fails to load** rejects with Electron's ERR_FAILED (-2) text whatever
+    the failure was (WebView2's error codes are not Chromium's). The page is a data: URL that does
+    not fail; a replaced load still gives ERR_ABORTED (-3), a closed window ERR_FAILED (-2), as
+    Electron.
+21. **Message box, save dialog and toast on macOS and Linux** are `rfd`'s and a no-op, not
+    Chromium's (never built; see "Not verified").
 
 ## Not verified
 
@@ -467,6 +582,12 @@ Each of these is also under "Open decisions" where a choice is needed.
 - Pinch, swipe, IME, the spellchecker's marks, autofill: by setting or default only.
 - Two screens, a change of DPI, a system language other than en-US.
 - START_MINIMIZED against Electron (it needs an Electron build made with the variable).
+- Section 9 on macOS and Linux: every `cfg(not(windows))` part of `app/src/host/` (`open` for the
+  shell calls, `rfd` boxes and save dialog, Tauri's screens for the hand-over window, no toast,
+  `sysctl.proc_translated`) was written from documentation and never compiled.
+- Section 9 rows not run against Electron: `openExternal` (it opens the browser), the save
+  dialog (a person picks), `showItemInFolder`, the update toast, `InstallOps`; the system answers
+  on another PC (the ignored test holds this PC's).
 
 ## Needs from others
 
@@ -484,6 +605,15 @@ Each of these is also under "Open decisions" where a choice is needed.
   The WebView2 runtime has to be on the PC (Windows 11 has it; Windows 10 needs the bootstrapper).
 - **`Cargo.lock`** is changed by this package's dependencies (`windows-core`, `rfd`, the windows
   crate's features; work package 24: `crc`, `snap`) and was left uncommitted, as the contract says.
+- **ppo-dolphin (work package 22a)**: `manager::MessageBoxOptions` needs a field saying whether
+  the box belongs to the launcher's window (`confirmAdoptGameFiles` passes one, the replay's
+  play-anyway question none), e.g. `pub on_window: bool`; `AppDolphinHost` then reads it instead of
+  the title. The crate's dolphin-side traits of other crates (listed in the 22b plan's open
+  points) are not implemented for `DolphinManager` yet.
+- **`Cargo.lock` (22a)**: `mozjpeg` 0.10 (`mozjpeg-sys` built from C, no NASM), `image` and `png`,
+  and the windows crate's `Win32_System_Registry`, `Win32_System_SystemInformation`,
+  `Win32_System_Threading`, `Win32_System_Time`, `Win32_UI_Controls`, `Data_Xml_Dom`,
+  `UI_Notifications` features; left uncommitted.
 - **The coordinator (`PORTING.md`)**: work package 24 closes "The app: the first start does not move
   the old file:// localStorage" under "Deviations to remove" and the open question "The profile's
   web storage"; the new open decisions are 14 and 15 above. `PORTING.md` was not edited by the
@@ -491,7 +621,7 @@ Each of these is also under "Open decisions" where a choice is needed.
 
 ### What `transition_window.ts` needs from the shell
 
-Listed, not ported: a window with no frame, not resizable, not movable, not focusable, not in the
+Ported in work package 22a (section 9, row 14, `app/src/host/hand_over.rs`). What was listed before: a window with no frame, not resizable, not movable, not focusable, not in the
 taskbar, above everything (Electron's "screen-saver" level), placed on the work area of the screen
 nearest the pointer, background `#171a2e`, JavaScript off, loading a `data:text/html` URL, shown
 without taking the keyboard when ready, destroyed on request, and a 90 s timer that destroys it.
@@ -598,3 +728,67 @@ frame and no drag region cannot be moved by the player anyway), and the screen n
 15. **This launcher's own log line** at the first start ("Moving N localStorage entries from the
     Electron launcher's profile", info level, so in main.log only in test mode and development):
     keep, or drop to keep main.log line for line the Electron launcher's.
+
+## Plan for work package 22b: `installModules` in Rust
+
+`src/main/install_modules.ts`, line by line, with the Rust call that replaces it, in the same
+order, in one function of the app (`install_modules(host, registry, events) -> Modules`, called
+from `main.rs` where the sidecar is started today, also in a second start). `s` is
+`host.services` (section 9); `reg` the `Registry`, `ev` the `Events`. "Adapter" is a small
+implementation of a crate's trait over another crate's object; where none exists yet it is named
+under "Open points".
+
+| Line | TypeScript | Rust | Host service | Crate trait implementations given |
+|---|---|---|---|---|
+| 26 | `new SettingsManager()` | `let settings = ppo_settings::SettingsManager::new(&s.app_info, ev.clone())?` | row 4 (`AppInfo`) | — |
+| 27 | `new AppUpdater(settingsManager)` | `let engine = ppo_main::update_engine::AutoUpdater::new(EngineEnv{..}, s.engine_app(), s.install_ops(), signature); let updater = ppo_main::app_updater::AppUpdater::new(Arc::new(engine.clone()), updater_settings, UpdaterEnv{..})` | rows 1 to 4 (EngineEnv: platform, arch, version, app name, packaged, userData, `update_engine::app_cache_dir`, `<resources>/app-update.yml`, `os.release()`, the locale as Accept-Language, clock, random bytes, the log; UpdaterEnv: exec path, `os.tmpdir()`, `PPO_UPDATES_URL`), 21, 22 | `EngineApp` = `s.engine_app()`, `InstallOps` = `s.install_ops()`; `UpdaterSettings` for `SettingsManager`: adapter |
+| 28 | `new DolphinManager(settingsManager)` | `let dolphin = ppo_dolphin::manager::DolphinManager::new(settings.clone(), s.app_info.clone(), Arc::new(AppDolphinHost(s.clone())))` | 1, 15, 16 | `DolphinHost` = `host/dolphin_host.rs` |
+| 29 | `dolphinManager.setLaunchGate(() => appUpdater.assertUpToDate())` | `dolphin.set_launch_gate(Arc::new(move \|\| { let u = updater.clone(); async move { u.assert_up_to_date().await.map_err(..) }.boxed() }))` | — | the error turned into the manager's (`ManagerResult`) |
+| 30 | `appUpdater.setBusyCheck(() => dolphinManager.isBusy())` | `updater.set_busy_check(move \|\| dolphin.is_busy())` | — | — |
+| 31 | `setupDolphinIpc({ dolphinManager })` | `ppo_dolphin::setup::setup(&mut reg, ev.clone(), dolphin.clone(), Arc::new(AppDolphinHost(s.clone())))` | 9, 23 | `DolphinIpcHost` = `host/dolphin_host.rs` |
+| 32 | `setupProjectPunchIpc({ dolphinManager })` | `ppo_project_punch::setup::setup(&mut reg, ev.clone(), PunchSetup{ dolphin, env: s.env(), is_packaged, fetch: None, other_pplus_build })` | 1, 4 | `PunchDolphin` for `DolphinManager`: adapter |
+| 33 | `setupAccountsIpc()` | `let accounts = ppo_accounts::setup::setup(&mut reg, ev.clone(), AccountsSetup{ app: s.app_info.clone(), env: s.env(), test_mode_active: s.test_mode_active })` | 1, 4, 5 | — |
+| 36-41 | `app.whenReady().then(prefetchAtStart(activeId))` | `spawn(s.ready.wait().then(move \|_\| if let Some(uid) = active_id(&settings) { accounts.accounts_manager.prefetch_at_start(&uid) }))` | 8 | — |
+| 42 | `setupSocialIpc({...})` | `let social = ppo_social::setup::setup(&mut reg, ev.clone(), SocialSetup{ accounts_api, user_data, session_token, netplay_online_dir })` | 4 | `session_token` from the accounts manager, `netplay_online_dir` from the Dolphin manager: closures |
+| 43 | `setupDiscordIpc({ dolphinManager })` | `let discord = ppo_social::discord::setup::setup(&mut reg, DiscordSetup{..})`; WillQuit step `discord.close()` | — | eight closures over the Dolphin manager and the replay reader |
+| 44 | `setupSpectateIpc({...})` | `ppo_spectate::setup::setup(&mut reg, ev.clone(), SpectateSetup{ accounts_api, session_token, dolphin, settings })?` | — | `SpectateDolphin`, `SpectateSettings`: adapters |
+| 45 | `setupReplaysIpc({...})` | `let replays = ppo_replays::setup::setup(&mut reg, ev.clone(), ReplaysSetup{ user_data, locale, is_development, migrations_folder, trash_item, highlight_settings, replay_folders, manual_clips, save_manual_clips, root_slp_path, spectate_dir, room_watch_dir })`; Quit step `replays.quit().await`; the Dolphin manager's replay path rebaser and playback status | 4, 6, 7, 11 | settings and Dolphin folders: closures |
+| 46 | `setupSettingsIpc({...})` | `ppo_settings::setup::setup(&mut reg, SettingsSetup{ settings_manager, dolphin_manager, with_own_replay_folder, set_auto_install_on_app_quit: move \|v\| engine.set_auto_install_on_app_quit(v), platform })`; WillQuit step: the save on its way | 2 | `DolphinManagerForSettings` for `DolphinManager`: adapter |
+| 47 | `setupModsIpc({...})` | `let mods = ppo_dolphin_mods::setup::setup(&mut reg, ev.clone(), ModsSetup{ settings, dolphin, dolphin_setup, accounts, open_path: s.open_path(), base: None })` | 9 | `ModsSettings` (exists for `SettingsManager`); `ModsDolphin`, `ModsDolphinSetup`, `ModsAccounts`: adapters |
+| 48 | `setupGamesIpc({...})` | `let games = ppo_dolphin_games::setup::setup(&mut reg, ev.clone(), GamesSetup{ dolphin, mods, site: accounts_api, open_path: s.open_path(), env: s.env(), is_packaged, base: None })`; after ready `games.when_ready()` | 1, 4, 8, 9 | `GamesDolphin`, `GamesMods`: adapters |
+| 50 | snapshot makers 60 s after ready | `spawn(s.ready.wait().then(\|_\| sleep(60 s)).then(move \|_\| dolphin.start_snapshot_makers()))` | 8 | — |
+| 51 | `isoGameDataReader(dolphinManager)` | `let game_data = ppo_main::check_iso::iso_game_data_reader(dolphin_for_game_data); let iso_checker = Arc::new(IsoChecker::new(s.user_data(), ev.clone()))` | 4 | `GameDataDolphin`: adapter |
+| 52-69 | `setupGameAssetsIpc({...})` | `let assets = ppo_game_assets::setup::setup(&mut reg, ev.clone(), GameAssetsSetup{ is_packaged, cwd: s.cwd(), user_data, env: s.env(), when_ready: s.ready.wait(), iso_path, dolphin_manager, check_iso: iso_checker.check_iso(path, game_data), find_game_card })`; `protocols.rs` answers `game-asset://` with `assets.handle_game_asset_protocol(url)`, `env.rs`'s cache folder is `assets.cache_dir()` | 1, 4, 8, 27 | `DolphinManagerForGameAssets`: adapter; `find_game_card` = `mods.builds()` and `ppo_dolphin_mods::plus_family::identify_plus_family_card(build, dolphin.netplay_launcher_dol())` |
+| 70-74 | `setupEmissaryIpc({...})` | `let emissary = ppo_emissary::setup::setup(&mut reg, ev.clone(), EmissarySetup{ dolphin, settings, check_iso, testing: s.emissary_testing(), under_arm64_translation: s.under_arm64_translation() })` | 3, 5 | `EmissarySettings` (exists); `EmissaryDolphin`: adapter; `check_iso` maps `IsoValidity` to `bool` as setup.ts |
+| 75 | `dolphinManager.setEmissary(emissary)` | `dolphin.set_emissary(Arc::new(move \|\| emissary.emissary()))` | — | — |
+| 76 | `setupBrawlbackIpc({...})` | `let brawlback = ppo_brawlback::setup::setup(&mut reg, ev.clone(), BrawlbackSetup{ dolphin, settings, social, windows: s.hand_over_windows()?, user_data, is_packaged, when_ready: s.ready.as_fn(), safe_storage: s.safe_storage(), open_external: s.open_external(), env: s.env(), platform: s.platform() })`; WillQuit step `brawlback.quit()` | 1, 2, 4, 8, 10, 13, 14 | `BrawlbackSettings` (exists for `SettingsManager`), `BrawlbackSocial` (exists for `SocialClient`); `BrawlbackDolphin`: adapter |
+| 77 | `new BrowserWindowManager()` | the app's `browser_windows.rs` (already) | — | — |
+| 78 | `setupMainIpc({...})` | `let update_events = ppo_main::setup::setup(&mut reg, ev.clone(), MainSetup{ dolphin_manager, settings, accounts, app_updater: updater.clone(), app: s.app_for_main(), iso_checker, network: Arc::new(NetworkEnv{..}) })`; `engine.set_listener(..)` to `update_events`; `updater.verify_pending_update()` before `note_launch_version`, `start_periodic_checks()` after the window (section 7 rows 34, 36) | 17 to 20 | `DolphinManagerForMain`, `SettingsForMain`, `AccountsForMain`: adapters |
+
+Then, as section 7's "What each crate registers at the switch-over" lists: the quit steps,
+`s.log_hardware_acceleration(setting)` before the start lines, `writes_log_file` true, and the
+sidecar removed once `PPO_BACKEND=rust` is the default.
+
+### Open points
+
+- **Adapters nobody has written yet**: `UpdaterSettings`, `PunchDolphin`, `SpectateDolphin`,
+  `SpectateSettings`, `DolphinManagerForSettings` (only a test one in ppo-settings), `ModsDolphin`,
+  `ModsDolphinSetup`, `ModsAccounts`, `GamesDolphin`, `GamesMods`, `GameDataDolphin`,
+  `DolphinManagerForGameAssets`, `EmissaryDolphin`, `BrawlbackDolphin`, `DolphinManagerForMain`,
+  `SettingsForMain`, `AccountsForMain`, and `LaunchVersionSettings` for `SettingsManager` (only a
+  test one in ppo-platform). Most are over `ppo_dolphin::DolphinManager`, which is still being
+  finished: either the crates that define them implement them for the real types (as
+  ppo-brawlback did for `SettingsManager` and `SocialClient`), or 22b writes them in the app. The
+  first keeps the app small and lets each crate test its own.
+- **`NetworkEnv`** (STUN servers, DNS lookup, NAT targets, gateway programs, the PC's addresses,
+  `countHops`) and the update engine's `SignatureCheck` (ppo-main's `update_signature`) and `UpdaterLog`: built from ppo-main's own
+  parts; nothing of Electron is in them, but no code puts them together yet.
+- **`MessageBoxOptions` has no window flag** (row 15): the title stands in until ppo-dolphin adds one.
+- **`PunchSetup::other_pplus_build`**: the mods manager's lookup, a closure 22b writes.
+- **Order at start**: setup.ts's `whenReady` work (games' `when_ready`, prefetch, snapshot makers)
+  hangs on `s.ready`, which is set in Tauri's setup before `life::after_ready`, as Electron's ready
+  comes before `createWindow`. The setups themselves run before the window, as `installModules`
+  runs before `app.whenReady()` in main.ts.
+- **One `Registry` and `Events`**: the crates register on the one the window's `Host` routes to;
+  with `PPO_BACKEND=mixed` a channel answered by a crate must no longer go to the sidecar (the
+  routing of `host.rs`).
