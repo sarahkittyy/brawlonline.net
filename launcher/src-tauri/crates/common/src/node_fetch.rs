@@ -16,8 +16,8 @@
 
 use crate::download::{Body, BoxFuture, FetchResponse, Transport};
 use crate::fetch_error::JsError;
-use ppo_http::undici::{Fetch, HeadersInit};
-pub use ppo_http::undici::{Body as RequestBody, Cache, Redirect, RequestInit};
+use ppo_http::undici::Fetch;
+pub use ppo_http::undici::{Body as RequestBody, Cache, HeadersInit, Redirect, RequestInit};
 pub use ppo_http::{AbortController, Signal};
 use std::sync::OnceLock;
 
