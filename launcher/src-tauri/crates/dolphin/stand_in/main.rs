@@ -16,6 +16,13 @@
 //! - `--exit <code>`: its exit code (0 by default).
 //! - `--edit <file>` with `--from <text> --to <text>` (several): replaces those texts in the file
 //!   when it starts, as Dolphin writes its settings.
+//! - `--out` is not written by a run that answers `--version` (the launcher's version probe).
+//! - `--play <file>`: a playback Dolphin, until the file exists: each new `commandId` of the comm
+//!   file (`-i <comm>`, else `BRAWL_ONLINE_REPLAY_COMM`) is answered in `<comm>.status.json` with
+//!   `{commandId, playing: true}`, or with `--refuse <error>`, `{commandId, needsPlayAnyway: true,
+//!   error}` for an id that does not end in `+anyway`; with `--render ended|error`, a `render` request
+//!   is answered `{commandId, state}` (`ended` writes "video" to its `output` first; `error` adds an
+//!   `error` text).
 
 use std::io::Write;
 use std::path::Path;
@@ -48,7 +55,11 @@ fn main() {
         .and_then(|exe| std::fs::read_to_string(exe.with_file_name("stand-in.args")).ok())
         .map(|text| text.lines().map(str::to_owned).filter(|line| !line.is_empty()).collect())
         .unwrap_or_default();
-    own.extend(all[..split].iter().cloned());
+    // (Without a `--`, a copy with such a file has only the launcher's arguments: `--version` among them is
+    // the launcher's probe, not the stand-in's own option.)
+    if split < all.len() || own.is_empty() {
+        own.extend(all[..split].iter().cloned());
+    }
     let own = &own[..];
     let mut out = None;
     let mut stderr = Vec::new();
@@ -61,6 +72,9 @@ fn main() {
     let mut edit: Option<String> = None;
     let mut from: Vec<String> = Vec::new();
     let mut to: Vec<String> = Vec::new();
+    let mut play: Option<String> = None;
+    let mut refuse: Option<String> = None;
+    let mut render: Option<String> = None;
     let mut i = 0;
     while i + 1 < own.len() + 1 && i < own.len() {
         let value = own.get(i + 1).cloned().unwrap_or_default();
@@ -71,16 +85,21 @@ fn main() {
             "--answer" => answer = value,
             "--linger" => linger = Some(value),
             "--sleep" => sleep_ms = value.parse().unwrap_or(0),
-            "--exit" => exit = value.parse().unwrap_or(0),
+            // (A Windows exit code is a DWORD: 3221225477 is the process's 0xC0000005.)
+            "--exit" => exit = value.parse::<i64>().map(|c| c as u32 as i32).unwrap_or(0),
             "--version" => version = Some(value),
             "--edit" => edit = Some(value),
             "--from" => from.push(value),
             "--to" => to.push(value),
+            "--play" => play = Some(value),
+            "--refuse" => refuse = Some(value),
+            "--render" => render = Some(value),
             _ => {}
         }
         i += 2;
     }
-    if let Some(out) = out {
+    let probe = version.is_some() && all.iter().any(|a| a == "--version");
+    if let Some(out) = out.filter(|_| !probe) {
         let argv: Vec<String> = all.iter().map(|a| json_string(a)).collect();
         let env: Vec<String> = std::env::vars_os()
             .map(|(k, v)| format!("[{},{}]", json_string(&k.to_string_lossy()), json_string(&v.to_string_lossy())))
@@ -137,6 +156,51 @@ fn main() {
             }
             if started.elapsed() > Duration::from_secs(120) {
                 break;
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
+        std::process::exit(exit);
+    }
+    if let Some(until) = play {
+        // The comm file: `-i <file>` among the launcher's arguments, else BRAWL_ONLINE_REPLAY_COMM.
+        let comm = all
+            .iter()
+            .position(|a| a == "-i")
+            .and_then(|i| all.get(i + 1).cloned())
+            .or_else(|| std::env::var("BRAWL_ONLINE_REPLAY_COMM").ok());
+        let started = Instant::now();
+        let mut answered = String::new();
+        while !Path::new(&until).exists() && started.elapsed() < Duration::from_secs(120) {
+            if let Some(comm) = &comm {
+                let request = std::fs::read_to_string(comm)
+                    .ok()
+                    .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+                    .unwrap_or_default();
+                let id = request["commandId"].as_str().map(str::to_owned);
+                if let Some(id) = id.filter(|id| *id != answered) {
+                    let status = match &refuse {
+                        _ if request["mode"] == "render" && render.is_some() => {
+                            let state = render.clone().unwrap_or_default();
+                            if state == "ended" {
+                                if let Some(output) = request["output"].as_str() {
+                                    let _ = std::fs::write(output, "video");
+                                }
+                                serde_json::json!({ "commandId": id, "state": state })
+                            } else {
+                                serde_json::json!({ "commandId": id, "state": state, "error": "The stand-in could not render it." })
+                            }
+                        }
+                        Some(error) if !id.ends_with("+anyway") => {
+                            serde_json::json!({ "commandId": id, "needsPlayAnyway": true, "error": error })
+                        }
+                        _ => serde_json::json!({ "commandId": id, "playing": true }),
+                    };
+                    let file = format!("{comm}.status.json");
+                    let tmp = format!("{file}.tmp");
+                    let _ = std::fs::write(&tmp, status.to_string());
+                    let _ = std::fs::rename(&tmp, &file);
+                    answered = id;
+                }
             }
             std::thread::sleep(Duration::from_millis(25));
         }

@@ -3285,7 +3285,7 @@
   },
   {
    "step": "set-up: switched to a mod, its files in place",
-   "result": "no version printed",
+   "result": "0.1.0",
    "events": [
     {
      "type": "DOWNLOAD_START",
@@ -3356,7 +3356,7 @@
     {
      "type": "DOWNLOAD_COMPLETE",
      "dolphinType": "netplay",
-     "dolphinVersion": "no version printed"
+     "dolphinVersion": "0.1.0"
     }
    ],
    "log": [
@@ -3455,12 +3455,12 @@
   },
   {
    "step": "set-up: the playback Dolphin",
-   "result": "no version printed",
+   "result": "0.1.0",
    "events": [
     {
      "type": "DOWNLOAD_COMPLETE",
      "dolphinType": "playback",
-     "dolphinVersion": "no version printed"
+     "dolphinVersion": "0.1.0"
     }
    ],
    "log": [

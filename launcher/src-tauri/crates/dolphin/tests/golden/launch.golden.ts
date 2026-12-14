@@ -1,0 +1,475 @@
+/* eslint-disable no-console, simple-import-sort/imports, import/first, no-await-in-loop, no-restricted-syntax, @typescript-eslint/no-explicit-any */
+/**
+ * The launch paths of the real DolphinManager (manager.ts) on a made-up installed Project+ v3.2.1, so that nothing is
+ * downloaded: `<netplay>/User/Wii/sd.raw` a FAT card with a `/Project+` folder, the two launcher DOLs, the
+ * `pplus/pplus.json` marker of v3.2.1 and `pplus/NetplaySave` with a Brawl save (banner and autosv0), the plugin a
+ * file named by PPO_PLUGIN_PATH, and the crate's stand-in program as both Dolphins (Settings' paths, answering
+ * `--version 0.1.0`). The stand-in writes its command line, its environment's BRAWL_ONLINE_* variables and its working
+ * folder ("<own>": this process's) to `bin/run.json`; as a playback Dolphin it answers the comm file's requests in
+ * the status file (stand_in/main.rs).
+ *
+ * Each step has, as manager.golden.ts: the answer or the error, the events in order, the log lines, the message
+ * boxes, the stand-ins called, some settings, and every file under the scratch folder with its text (a FAT card as
+ * its files' paths and texts).
+ *
+ * Made on Windows. Needs the stand-in built first:
+ *
+ *   cd launcher/src-tauri && cargo build -p ppo-dolphin --bin ppo-dolphin-stand-in
+ *   cd .. && node src-tauri/tools/golden/run.js src-tauri/crates/dolphin/tests/golden/launch.golden.ts > src-tauri/crates/dolphin/tests/golden/launch.json
+ */
+import fs from "fs";
+import Module from "module";
+import path from "path";
+
+Object.defineProperty(process, "type", { value: "browser" });
+
+const STAND_IN =
+  process.env.PPO_STAND_IN ?? "E:\\brawl-online-testing\\tauri-launcher\\target\\debug\\ppo-dolphin-stand-in.exe";
+const SCRATCH = process.env.PPO_DOLPHIN_SCRATCH ?? "E:\\brawl-online-testing\\tauri-launcher\\dolphin_d";
+fs.mkdirSync(SCRATCH, { recursive: true });
+const dir = fs.mkdtempSync(path.join(SCRATCH, "launch-"));
+const at = (...parts: string[]) => path.join(dir, ...parts);
+
+const logged: string[] = [];
+const logOf = (scope: string) => {
+  const log: Record<string, unknown> = {};
+  for (const level of ["error", "warn", "info", "verbose", "debug", "silly"]) {
+    log[level] = (...args: unknown[]) => {
+      logged.push(`${level} (${scope}): ${args.map((a) => (a instanceof Error ? String(a) : a)).join(" ")}`);
+    };
+  }
+  return log;
+};
+const fakeLog = { ...logOf(""), scope: (name: string) => logOf(name) };
+
+// AppInfo::for_tests's folders.
+const paths: Record<string, string> = {
+  userData: at("userData"),
+  appData: dir,
+  logs: at("userData", "logs"),
+  temp: at("temp"),
+  home: at("home"),
+  desktop: at("home", "Desktop"),
+  documents: at("home", "Documents"),
+  downloads: at("home", "Downloads"),
+  videos: at("home", "Videos"),
+  exe: at("app", "Brawl Online.exe"),
+};
+const app = {
+  isPackaged: false,
+  getPath: (name: string) => paths[name],
+  getVersion: () => "0.1.0",
+  getName: () => "Brawl Online-dev",
+  getLocale: () => "en-US",
+  whenReady: async () => undefined,
+  on: () => undefined,
+};
+const dialogs: unknown[] = [];
+const answers: number[] = [];
+let store: Record<string, unknown> = {};
+
+const originalLoad = (Module as any)._load;
+(Module as any)._load = function load(request: string, ...rest: unknown[]) {
+  if (request === "electron-log") {
+    return { __esModule: true, default: fakeLog };
+  }
+  if (request === "electron-settings") {
+    const setAt = (key: string, value: unknown) => {
+      const parts = key.split(".");
+      let o: any = store;
+      for (const p of parts.slice(0, -1)) {
+        o[p] = o[p] ?? {};
+        o = o[p];
+      }
+      o[parts[parts.length - 1]] = value;
+    };
+    return {
+      __esModule: true,
+      default: {
+        configure: () => undefined,
+        getSync: () => structuredClone(store),
+        setSync: setAt,
+        set: async (key: string, value: unknown) => setAt(key, value),
+      },
+    };
+  }
+  if (request === "electron") {
+    return {
+      app,
+      net: {},
+      shell: {},
+      protocol: { handle: () => undefined },
+      ipcMain: { handle: () => undefined, on: () => undefined, removeHandler: () => undefined },
+      ipcRenderer: {},
+      BrowserWindow: { getFocusedWindow: () => null, getAllWindows: () => [] },
+      dialog: {
+        showMessageBox: async (...args: any[]) => {
+          const options = args[args.length - 1];
+          dialogs.push(options);
+          return { response: answers.shift() ?? 0 };
+        },
+      },
+    };
+  }
+  return originalLoad.call(this, request, ...rest);
+};
+
+// Nothing here reaches a server: a fetch is a bug of the script.
+globalThis.fetch = (async (url: unknown) => {
+  throw new Error(`the script fetched ${String(url)}`);
+}) as any;
+
+import { DolphinManager } from "@dolphin/manager";
+import { SettingsManager } from "@settings/settings_manager";
+import { FatImage } from "@brawl_assets/fat32";
+import { Fat32Volume } from "@brawl_assets/fat32_writer";
+import { makeEmptyFat32Image } from "@brawl_assets/testing/fat_image";
+
+// --- what is told ------------------------------------------------------------------------------------------------
+const escaped = JSON.stringify(dir).slice(1, -1);
+const scrub = (s: string) =>
+  s
+    .split(escaped)
+    .join("<tmp>")
+    .split(dir)
+    .join("<tmp>")
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<uuid>")
+    .replace(/\b\d+ ms\b/g, "N ms")
+    .replace(/\b\d+\.\d s\b/g, "N s")
+    .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g, "<time>")
+    .replace(/\d{4}-\d{2}-\d{2}-\d{6}/g, "<date>")
+    .replace(/playback-comms-[0-9a-f]{24}/g, "playback-comms-<id>")
+    .replace(/render-[0-9a-z]+-(\d+)/g, "render-<t>-$1");
+const told = (value: unknown): any => (value === undefined ? null : JSON.parse(scrub(JSON.stringify(value))));
+
+/** A FAT card's files, sorted by path, with their texts. */
+async function cardFiles(file: string): Promise<unknown[] | null> {
+  let image: FatImage;
+  try {
+    image = await FatImage.open(file);
+  } catch {
+    return null;
+  }
+  const out: unknown[] = [];
+  const walk = async (d: string) => {
+    const entries = (await image.readdir(d)).filter((e) => e.name !== "." && e.name !== "..");
+    for (const e of entries.sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const p = `${d === "/" ? "" : d}/${e.name}`;
+      if (e.isDirectory) {
+        out.push([`${p}/`]);
+        await walk(p);
+      } else {
+        out.push([p, scrub((await image.readFile(p)).toString("utf8"))]);
+      }
+    }
+  };
+  try {
+    await walk("/");
+  } finally {
+    await image.close();
+  }
+  return out;
+}
+
+async function listing(): Promise<unknown> {
+  const out: unknown[] = [];
+  const walk = async (d: string, rel: string) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const p = rel ? `${rel}/${e.name}` : e.name;
+      if (p === "bin" || p === "userData/Settings" || p === "temp") {
+        continue;
+      }
+      if (e.isDirectory()) {
+        if (p !== "userData") {
+          out.push([`${p}/`]);
+        }
+        await walk(path.join(d, e.name), p);
+      } else if (e.name.endsWith(".exe")) {
+        out.push([scrub(p), "<binary>"]);
+      } else {
+        const card = e.name.endsWith(".raw") ? await cardFiles(path.join(d, e.name)) : null;
+        out.push([scrub(p), card ? { card } : scrub(fs.readFileSync(path.join(d, e.name), "utf8"))]);
+      }
+    }
+  };
+  await walk(dir, "");
+  return out;
+}
+
+const SETTING_KEYS = ["rootSlpPath", "isoPath", "enableMusic", "disableChat", "potatoMode", "enableNetplayReplays"];
+
+let settings: SettingsManager;
+let manager: DolphinManager;
+const events: unknown[] = [];
+const calls: string[] = [];
+const steps: unknown[] = [];
+
+async function step(name: string, run: () => Promise<unknown>) {
+  let outcome: Record<string, unknown>;
+  try {
+    outcome = { result: told(await run()) };
+  } catch (err: any) {
+    outcome = { error: { name: err?.name ?? null, message: scrub(String(err?.message ?? err)) } };
+  }
+  const s = settings.get().settings as any;
+  steps.push({
+    step: name,
+    ...outcome,
+    events: told(events.splice(0)),
+    log: told(logged.splice(0)),
+    dialogs: told(dialogs.splice(0)),
+    calls: calls.splice(0),
+    settings: told(Object.fromEntries(SETTING_KEYS.map((k) => [k, s[k] ?? null]))),
+    tree: await listing(),
+  });
+}
+
+function write(p: string, content: string | Buffer = "x") {
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, content);
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Waits until `check` holds, a minute at most. */
+async function until(check: () => boolean) {
+  for (let i = 0; i < 2400 && !check(); i += 1) {
+    await sleep(25);
+  }
+}
+
+/** The stand-in's arguments for its next start. */
+function standIn(...args: string[]) {
+  write(at("bin", "stand-in.args"), ["--version", "0.1.0", "--out", at("bin", "run.json"), ...args].join("\n"));
+}
+
+/** How the stand-in was started last (and that file gone). */
+async function ran(): Promise<unknown> {
+  const file = at("bin", "run.json");
+  await until(() => fs.existsSync(file));
+  const run = JSON.parse(fs.readFileSync(file, "utf8"));
+  fs.rmSync(file);
+  return {
+    argv: run.argv,
+    env: run.env.filter(([name]: [string]) => name.startsWith("BRAWL_ONLINE")),
+    cwd: run.cwd === process.cwd() ? "<own>" : run.cwd,
+  };
+}
+
+/** Whether the playback comm file (`userData/temp/playback-comms-*.json`) has all these texts. */
+const commHas = (...texts: string[]) => {
+  const temp = at("userData", "temp");
+  return (fs.existsSync(temp) ? fs.readdirSync(temp) : [])
+    .filter((name) => /^playback-comms-[0-9a-f]+\.json$/.test(name))
+    .some((name) => {
+      const text = fs.readFileSync(path.join(temp, name), "utf8");
+      return texts.every((t) => text.includes(t));
+    });
+};
+
+const ofType = (type: string) => events.filter((e: any) => e.type === type);
+
+/** A FAT card with these files. */
+async function makeCard(file: string, files: [string, string][]) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  await makeEmptyFat32Image(file);
+  const vol = await Fat32Volume.open(file, { writable: true });
+  for (const [sdPath, text] of files) {
+    await vol.writeFile(sdPath, Buffer.from(text));
+  }
+  await vol.close();
+}
+
+/** A fresh scratch folder (but the stand-in), Settings and manager, with Project+ v3.2.1 installed. */
+async function installed() {
+  for (const name of fs.readdirSync(dir)) {
+    if (name !== "bin") {
+      fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+    }
+  }
+  store = {};
+  app.isPackaged = false;
+  settings = new SettingsManager();
+  manager = new DolphinManager(settings);
+  manager.events.subscribe((event: unknown) => events.push(event));
+  await settings.updateSetting("netplayDolphinPath", at("bin", "Dolphin.exe"));
+  await settings.updateSetting("playbackDolphinPath", at("bin", "Dolphin.exe"));
+  const netplay = at("userData", "netplay");
+  await makeCard(path.join(netplay, "User", "Wii", "sd.raw"), [["/Project+/pf/info.txt", "Project+ v3.2.1"]]);
+  write(path.join(netplay, "User", "Launcher", "Project+ Netplay Launcher.dol"), "netplay dol");
+  write(path.join(netplay, "User", "Launcher", "Project+ Offline Launcher.dol"), "offline dol");
+  write(path.join(netplay, "pplus", "pplus.json"), JSON.stringify({ version: "v3.2.1" }));
+  const save = path.join(netplay, "pplus", "NetplaySave", "title", "00010000", "52534245", "data");
+  write(path.join(save, "banner.bin"), "b".repeat(0x72a0));
+  write(path.join(save, "autosv0.bin"), "save");
+  write(at("disc.iso"), "disc");
+  logged.splice(0);
+  events.splice(0);
+}
+
+const state = () => ({
+  running: manager.isNetplayRunning(),
+  busy: manager.isBusy(),
+  message: manager.netplayOpenMessage(),
+});
+
+async function play() {
+  await installed();
+  const go = at("bin", "go-play");
+  standIn("--linger", go);
+  await step("play: no disc set", () => manager.launchNetplayDolphin({ bootGame: true }));
+  await settings.updateSetting("isoPath", at("disc.iso"));
+  await step("play: the game starts", async () => {
+    const result = await manager.launchNetplayDolphin({ bootGame: true });
+    return { result, run: await ran(), ...state() };
+  });
+  await step("play: again while it starts", () => manager.launchNetplayDolphin({ bootGame: true }));
+  await step("play: it closes", async () => {
+    write(go);
+    await until(() => ofType("CLOSED").length > 0);
+    fs.rmSync(go);
+    return state();
+  });
+
+  // The settings Dolphin.ini and the online folder get, test mode's command line.
+  await settings.updateSetting("launchGameOnPlay", true);
+  await settings.updateSetting("enableMusic", false);
+  await settings.updateSetting("disableChat", true);
+  await settings.updateSetting("potatoMode", true);
+  await settings.updateSetting("enableRankDisplay", true);
+  await settings.updateSetting("redFlashLCancel", true);
+  await settings.updateSetting("inputDelay", 5);
+  await settings.updateSetting("quickChat", ["gg", "one more?"]);
+  await settings.updateSetting("inputDisplay", { enabled: true, x: 12, y: 34, width: 200 });
+  process.env.PPO_HARNESS_PORT = "20817";
+  process.env.PPO_DOLPHIN_EXTRA_ARGS = JSON.stringify(["-C", "Dolphin.Core.Extra=1"]);
+  await step("play: the Play button's setting, the settings and test mode", async () => {
+    const result = await manager.launchNetplayDolphin();
+    return { result, run: await ran(), ...state() };
+  });
+  await step("play: it closes again", async () => {
+    write(go);
+    await until(() => ofType("CLOSED").length > 0);
+    fs.rmSync(go);
+    return state();
+  });
+  delete process.env.PPO_HARNESS_PORT;
+  delete process.env.PPO_DOLPHIN_EXTRA_ARGS;
+
+  await settings.updateSetting("launchGameOnPlay", false);
+  await step("play: Dolphin without the game", async () => {
+    const result = await manager.launchNetplayDolphin();
+    return { result, run: await ran(), ...state() };
+  });
+  await step("play: Dolphin without the game closes", async () => {
+    write(go);
+    await until(() => ofType("CLOSED").length > 0);
+    fs.rmSync(go);
+    return state();
+  });
+
+  write(at("userData", "netplay", "User", "Logs", "dolphin.log"), "the crashed run");
+  standIn("--exit", "3221225477");
+  await step("play: a crash with a Windows code past 2^31", async () => {
+    const result = await manager.launchNetplayDolphin({ bootGame: true });
+    await until(() => ofType("CLOSED").length > 0);
+    await until(() => logged.some((l) => l.includes("Kept the crashed run's log")));
+    return { result, run: await ran(), ...state() };
+  });
+}
+
+async function playback() {
+  await installed();
+  await settings.updateSetting("isoPath", at("disc.iso"));
+  manager.replayMarks = async (replays: string[]) =>
+    replays.map((p, i) => ({ startFrame: 10 * i, endFrame: 10 * i + 5, position: i + 1, path: p }));
+  const go = at("bin", "go-playback");
+  standIn("--play", go);
+  const statusOf = (id: string) => ofType("PLAYBACK_STATUS").some((e: any) => e.status?.commandId === id);
+  await step("playback: a replay with a disc", async () => {
+    await manager.launchPlaybackDolphin("p1", { mode: "normal", replay: at("r.brep"), commandId: "c1" } as any, {});
+    const run = await ran();
+    await until(() => statusOf("c1") && commHas('"c1"', '"marks"'));
+    return { run, open: manager.isPlaybackOpen("p1"), busy: manager.isBusy() };
+  });
+  await step("playback: two replays in the same Dolphin", async () => {
+    const queue = [
+      { path: at("a.brep"), startFrame: 0, endFrame: 100 },
+      { path: at("b.brep"), startFrame: 0, endFrame: 100 },
+    ];
+    await manager.launchPlaybackDolphin("p1", { mode: "queue", queue, commandId: "c2" } as any, {});
+    await until(() => statusOf("c2") && commHas('"c2"', '"marks"'));
+    return { open: manager.isPlaybackOpen("p1") };
+  });
+  await step("playback: it closes", async () => {
+    write(go);
+    await until(() => ofType("CLOSED").length > 0);
+    fs.rmSync(go);
+    return { open: manager.isPlaybackOpen("p1"), busy: manager.isBusy() };
+  });
+
+  standIn("--play", go, "--refuse", "Recorded on Project+ v3.0.");
+  answers.push(0);
+  await step("playback: played anyway", async () => {
+    await manager.launchPlaybackDolphin("p1", { mode: "normal", replay: at("r.brep"), commandId: "c3" } as any, {});
+    await ran();
+    await until(() => statusOf("c3+anyway") && commHas('"c3+anyway"', '"marks"'));
+    return { open: manager.isPlaybackOpen("p1") };
+  });
+  answers.push(1);
+  await step("playback: not played anyway", async () => {
+    await manager.launchPlaybackDolphin("p1", { mode: "normal", replay: at("r.brep"), commandId: "c4" } as any, {});
+    await until(() => dialogs.length > 0 && statusOf("c4") && commHas('"c4"', '"marks"'));
+    return { open: manager.isPlaybackOpen("p1") };
+  });
+  await step("playback: closed by the manager", async () => {
+    manager.closePlaybackDolphin("p1");
+    await until(() => ofType("CLOSED").length > 0);
+    return { open: manager.isPlaybackOpen("p1"), busy: manager.isBusy() };
+  });
+}
+
+async function render() {
+  await installed();
+  await settings.updateSetting("isoPath", at("disc.iso"));
+  const go = at("bin", "go-render");
+  const job = (name: string) => ({
+    name,
+    music: false,
+    playAnyway: false,
+    resolution: 720,
+    pieces: [{ release: null, items: [{ path: at("r.brep"), startFrame: 60, endFrame: 300 }] }],
+  });
+  const finished = () => manager.renders.jobs().every((j) => ["done", "error", "cancelled"].includes(j.state));
+  standIn("--play", go, "--render", "ended");
+  await step("render: a job to its end", async () => {
+    const added = manager.renders.add([job("a clip")] as any);
+    const run = await ran();
+    await until(() => finished() && !manager.renders.busy && ofType("CLOSED").length > 0);
+    return { added, run, jobs: manager.renders.jobs(), open: manager.isPlaybackOpen("render") };
+  });
+  standIn("--play", go, "--render", "error");
+  await step("render: a job that fails", async () => {
+    manager.renders.add([job("a failed clip")] as any);
+    await ran();
+    await until(() => finished() && !manager.renders.busy && ofType("CLOSED").length > 0);
+    return { jobs: manager.renders.jobs(), open: manager.isPlaybackOpen("render") };
+  });
+}
+
+(async () => {
+  process.env.PPO_PLUGIN_PATH = at("bin", "PPOnline.rel");
+  process.env.PPO_DOLPHIN_USER_TEMPLATE = at("bin", "template");
+  fs.mkdirSync(at("bin"), { recursive: true });
+  fs.copyFileSync(STAND_IN, at("bin", "Dolphin.exe"));
+  write(at("bin", "PPOnline.rel"), "the plugin");
+  write(at("bin", "template", "Config", "Dolphin.ini"), "[General]\n");
+  await play();
+  await playback();
+  await render();
+  console.log(JSON.stringify({ steps }, null, 1));
+  fs.rmSync(dir, { recursive: true, force: true });
+  process.exit(0);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -867,7 +867,8 @@ impl PlaybackDolphinInstance {
         if !(parsed.is_object() || parsed.is_array()) {
             return None;
         }
-        let status: ReplayPlaybackStatus = serde_json::from_value(parsed).ok()?;
+        // (Handed on as the object it is, its keys and fields as the file has them: the original's `status as ReplayPlaybackStatus`.)
+        let status = ReplayPlaybackStatus::from_raw(parsed).ok()?;
         let changed = {
             let mut state = self.0.state.lock().unwrap();
             if text != state.last_status_text {

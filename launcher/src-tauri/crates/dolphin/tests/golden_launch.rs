@@ -1,0 +1,547 @@
+//! The steps of tests/golden/launch.golden.ts on the Rust manager: the launch paths on a made-up installed
+//! Project+ v3.2.1 with the stand-in as both Dolphins; the same answers or errors, events, log lines, message
+//! boxes, settings, files (a FAT card as its files) and the stand-in's command line, BRAWL_ONLINE_* environment
+//! and working folder (see the script).
+
+use futures::future::BoxFuture;
+use futures::FutureExt;
+use ppo_brawl_assets::fat32::FatImage;
+use ppo_brawl_assets::fat32_writer::Fat32Volume;
+use ppo_brawl_assets::testing::fat_image::{make_empty_fat32_image, EmptyFat32};
+use ppo_common::node_path::join;
+use ppo_core::AppInfo;
+use ppo_dolphin::manager::{DolphinHost, DolphinManager, MessageBoxOptions};
+use ppo_dolphin_base::render_queue::{RenderJob, RenderJobPiece};
+use ppo_ipc::{Events, RecordedEvents};
+use ppo_settings::SettingsManager;
+use regex::Regex;
+use serde_json::{json, Value};
+use std::collections::{HashMap, VecDeque};
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+#[derive(Default)]
+struct Host {
+    env: Mutex<HashMap<String, String>>,
+    answers: Mutex<VecDeque<u32>>,
+    dialogs: Mutex<Vec<Value>>,
+}
+
+impl DolphinHost for Host {
+    fn env(&self, name: &str) -> Option<String> {
+        self.env.lock().unwrap().get(name).cloned()
+    }
+
+    fn show_message_box(&self, o: MessageBoxOptions) -> BoxFuture<'static, u32> {
+        // (As the script records the options object: `title` only when given.)
+        let mut d = serde_json::Map::new();
+        d.insert("type".into(), json!(o.kind));
+        d.insert("buttons".into(), json!(o.buttons));
+        d.insert("defaultId".into(), json!(o.default_id));
+        d.insert("cancelId".into(), json!(o.cancel_id));
+        if let Some(title) = o.title {
+            d.insert("title".into(), json!(title));
+        }
+        d.insert("message".into(), json!(o.message));
+        d.insert("detail".into(), json!(o.detail));
+        self.dialogs.lock().unwrap().push(Value::Object(d));
+        let answer = self.answers.lock().unwrap().pop_front().unwrap_or(0);
+        async move { answer }.boxed()
+    }
+}
+
+const SETTING_KEYS: [&str; 6] = ["rootSlpPath", "isoPath", "enableMusic", "disableChat", "potatoMode", "enableNetplayReplays"];
+
+struct Run {
+    dir: String,
+    host: Arc<Host>,
+    log: Arc<ppo_core::log::Captured>,
+    manager: DolphinManager,
+    settings: SettingsManager,
+    events: Arc<Mutex<Vec<Value>>>,
+    /// Every log line since the step began (the script's `logged`, for waits).
+    lines: Vec<String>,
+    steps: Vec<Value>,
+}
+
+fn write(p: &str, content: &str) {
+    std::fs::create_dir_all(Path::new(p).parent().unwrap()).unwrap();
+    std::fs::write(p, content).unwrap();
+}
+
+type Outcome = Result<Value, ppo_dolphin_install::InstallError>;
+
+fn card_files(file: &Path, scrub: &dyn Fn(&str) -> String) -> Option<Vec<Value>> {
+    let mut image = FatImage::open(file).ok()?;
+    fn walk(image: &mut FatImage, d: &str, out: &mut Vec<Value>, scrub: &dyn Fn(&str) -> String) {
+        let mut entries: Vec<_> = image.readdir(d).unwrap().into_iter().filter(|e| e.name != "." && e.name != "..").collect();
+        entries.sort_by(|a, b| a.name.encode_utf16().cmp(b.name.encode_utf16()));
+        for e in entries {
+            let p = format!("{}/{}", if d == "/" { "" } else { d }, e.name);
+            if e.is_directory {
+                out.push(json!([format!("{p}/")]));
+                walk(image, &p, out, scrub);
+            } else {
+                let data = image.read_file(&p).unwrap();
+                out.push(json!([p, scrub(&String::from_utf8_lossy(&data))]));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(&mut image, "/", &mut out, scrub);
+    image.close().unwrap();
+    Some(out)
+}
+
+impl Run {
+    fn at(&self, parts: &[&str]) -> String {
+        let mut all = vec![self.dir.as_str()];
+        all.extend_from_slice(parts);
+        join(&all)
+    }
+
+    fn scrub(&self, s: &str) -> String {
+        let escaped = serde_json::to_string(&self.dir).unwrap();
+        let escaped = &escaped[1..escaped.len() - 1];
+        let s = s.replace(escaped, "<tmp>").replace(&self.dir, "<tmp>");
+        let s = Regex::new("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}").unwrap().replace_all(&s, "<uuid>");
+        let s = Regex::new(r"\b\d+ ms\b").unwrap().replace_all(&s, "N ms");
+        let s = Regex::new(r"\b\d+\.\d s\b").unwrap().replace_all(&s, "N s");
+        let s = Regex::new(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z").unwrap().replace_all(&s, "<time>");
+        let s = Regex::new(r"\d{4}-\d{2}-\d{2}-\d{6}").unwrap().replace_all(&s, "<date>");
+        let s = Regex::new("playback-comms-[0-9a-f]{24}").unwrap().replace_all(&s, "playback-comms-<id>");
+        Regex::new(r"render-[0-9a-z]+-(\d+)").unwrap().replace_all(&s, "render-<t>-$1").into_owned()
+    }
+
+    fn told(&self, v: &Value) -> Value {
+        /// `JSON.stringify` drops a key whose value is `undefined` (the bridge's `{"$ppo": "undefined"}`).
+        fn drop_undefined(v: &mut Value) {
+            match v {
+                Value::Object(map) => {
+                    map.retain(|_, v| *v != json!({ "$ppo": "undefined" }));
+                    map.values_mut().for_each(drop_undefined);
+                }
+                Value::Array(items) => items.iter_mut().for_each(drop_undefined),
+                _ => {}
+            }
+        }
+        let mut v: Value = serde_json::from_str(&self.scrub(&serde_json::to_string(v).unwrap())).unwrap();
+        drop_undefined(&mut v);
+        v
+    }
+
+    fn listing(&self) -> Value {
+        fn walk(run: &Run, d: &Path, rel: &str, out: &mut Vec<Value>) {
+            let mut entries: Vec<_> = std::fs::read_dir(d).unwrap().map(|e| e.unwrap()).collect();
+            entries.sort_by_key(|e| e.file_name().to_string_lossy().into_owned());
+            for e in entries {
+                let name = e.file_name().to_string_lossy().into_owned();
+                let p = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
+                if p == "bin" || p == "userData/Settings" || p == "temp" {
+                    continue;
+                }
+                if e.file_type().unwrap().is_dir() {
+                    if p != "userData" {
+                        out.push(json!([format!("{p}/")]));
+                    }
+                    walk(run, &e.path(), &p, out);
+                } else if name.ends_with(".exe") {
+                    out.push(json!([run.scrub(&p), "<binary>"]));
+                } else {
+                    let card = if name.ends_with(".raw") { card_files(&e.path(), &|s| run.scrub(s)) } else { None };
+                    let content = match card {
+                        Some(card) => json!({ "card": card }),
+                        None => json!(run.scrub(&String::from_utf8_lossy(&std::fs::read(e.path()).unwrap()))),
+                    };
+                    out.push(json!([run.scrub(&p), content]));
+                }
+            }
+        }
+        let mut out = Vec::new();
+        walk(self, Path::new(&self.dir), "", &mut out);
+        Value::Array(out)
+    }
+
+    fn take_log(&mut self) {
+        for line in self.log.take() {
+            self.lines.push(format!("{} ({}): {}", line.level.name(), line.scope, line.text));
+        }
+    }
+
+    fn record(&mut self, name: &str, outcome: Outcome) {
+        let mut step = serde_json::Map::new();
+        step.insert("step".into(), json!(name));
+        match outcome {
+            Ok(v) => step.insert("result".into(), self.told(&v)),
+            Err(e) => step.insert("error".into(), json!({ "name": e.name(), "message": self.scrub(&e.message) })),
+        };
+        let events = Value::Array(std::mem::take(&mut *self.events.lock().unwrap()));
+        step.insert("events".into(), self.told(&events));
+        self.take_log();
+        let log: Vec<Value> = std::mem::take(&mut self.lines).into_iter().map(Value::String).collect();
+        step.insert("log".into(), self.told(&Value::Array(log)));
+        let dialogs = Value::Array(std::mem::take(&mut *self.host.dialogs.lock().unwrap()));
+        step.insert("dialogs".into(), self.told(&dialogs));
+        step.insert("calls".into(), json!([]));
+        let value = self.settings.get_value();
+        let settings: serde_json::Map<String, Value> =
+            SETTING_KEYS.iter().map(|k| (k.to_string(), value["settings"].get(*k).cloned().unwrap_or(Value::Null))).collect();
+        step.insert("settings".into(), self.told(&Value::Object(settings)));
+        step.insert("tree".into(), self.listing());
+        self.steps.push(Value::Object(step));
+    }
+
+    /// Waits until `check` holds, a minute at most.
+    async fn until(&mut self, check: impl Fn(&Run) -> bool) {
+        for _ in 0..2400 {
+            self.take_log();
+            if check(self) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+    }
+
+    fn of_type(&self, t: &str) -> Vec<Value> {
+        self.events.lock().unwrap().iter().filter(|e| e["type"] == t).cloned().collect()
+    }
+
+    fn closed(&self) -> bool {
+        !self.of_type("CLOSED").is_empty()
+    }
+
+    /// Whether the playback comm file (`userData/temp/playback-comms-*.json`) has all these texts.
+    fn comm_has(&self, texts: &[&str]) -> bool {
+        let Ok(entries) = std::fs::read_dir(self.at(&["userData", "temp"])) else { return false };
+        let name = Regex::new(r"^playback-comms-[0-9a-f]+\.json$").unwrap();
+        entries.flatten().filter(|e| name.is_match(&e.file_name().to_string_lossy())).any(|e| {
+            let text = std::fs::read_to_string(e.path()).unwrap_or_default();
+            texts.iter().all(|t| text.contains(t))
+        })
+    }
+
+    fn status_of(&self, id: &str) -> bool {
+        self.of_type("PLAYBACK_STATUS").iter().any(|e| e["status"]["commandId"] == id)
+    }
+
+    /// The stand-in's arguments for its next start.
+    fn stand_in(&self, args: &[&str]) {
+        let out = self.at(&["bin", "run.json"]);
+        let mut all = vec!["--version", "0.1.0", "--out", &out];
+        all.extend_from_slice(args);
+        write(&self.at(&["bin", "stand-in.args"]), &all.join("\n"));
+    }
+
+    /// How the stand-in was started last (and that file gone).
+    async fn ran(&mut self) -> Value {
+        let file = self.at(&["bin", "run.json"]);
+        let f = file.clone();
+        self.until(move |_| Path::new(&f).exists()).await;
+        let run: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+        std::fs::remove_file(&file).unwrap();
+        let env: Vec<Value> =
+            run["env"].as_array().unwrap().iter().filter(|e| e[0].as_str().unwrap().starts_with("BRAWL_ONLINE")).cloned().collect();
+        let own = std::env::current_dir().unwrap().to_string_lossy().into_owned();
+        let cwd = if run["cwd"] == own.as_str() { json!("<own>") } else { run["cwd"].clone() };
+        json!({ "argv": run["argv"], "env": env, "cwd": cwd })
+    }
+
+    fn state(&self) -> Value {
+        json!({
+            "running": self.manager.is_netplay_running(),
+            "busy": self.manager.is_busy(),
+            "message": self.manager.netplay_open_message(),
+        })
+    }
+
+    fn merged(&self, a: Value) -> Value {
+        let mut a = a;
+        if let (Value::Object(a), Value::Object(b)) = (&mut a, self.state()) {
+            a.extend(b);
+        }
+        a
+    }
+
+    /// A fresh scratch folder (but the stand-in), Settings and manager, with Project+ v3.2.1 installed.
+    async fn installed(&mut self) {
+        for e in std::fs::read_dir(&self.dir).unwrap() {
+            let e = e.unwrap();
+            if e.file_name() != "bin" {
+                let p = e.path();
+                if p.is_dir() {
+                    std::fs::remove_dir_all(p).unwrap();
+                } else {
+                    std::fs::remove_file(p).unwrap();
+                }
+            }
+        }
+        let app = AppInfo::for_tests(&self.dir);
+        self.settings = SettingsManager::new(&app, Events::new(RecordedEvents::new())).unwrap();
+        self.manager = DolphinManager::new(self.settings.clone(), app, self.host.clone());
+        let events = self.events.clone();
+        std::mem::forget(self.manager.subscribe(move |e| events.lock().unwrap().push(serde_json::to_value(e).unwrap())));
+        let exe = self.at(&["bin", "Dolphin.exe"]);
+        self.settings.update_setting("netplayDolphinPath", &exe).await.unwrap();
+        self.settings.update_setting("playbackDolphinPath", &exe).await.unwrap();
+        let netplay = self.at(&["userData", "netplay"]);
+        let card = join(&[&netplay, "User", "Wii", "sd.raw"]);
+        std::fs::create_dir_all(Path::new(&card).parent().unwrap()).unwrap();
+        make_empty_fat32_image(&card, EmptyFat32::default()).unwrap();
+        let mut vol = Fat32Volume::open_with(&card, true).unwrap();
+        vol.write_file("/Project+/pf/info.txt", b"Project+ v3.2.1").unwrap();
+        vol.close().unwrap();
+        write(&join(&[&netplay, "User", "Launcher", "Project+ Netplay Launcher.dol"]), "netplay dol");
+        write(&join(&[&netplay, "User", "Launcher", "Project+ Offline Launcher.dol"]), "offline dol");
+        write(&join(&[&netplay, "pplus", "pplus.json"]), r#"{"version":"v3.2.1"}"#);
+        let save = join(&[&netplay, "pplus", "NetplaySave", "title", "00010000", "52534245", "data"]);
+        write(&join(&[&save, "banner.bin"]), &"b".repeat(0x72a0));
+        write(&join(&[&save, "autosv0.bin"]), "save");
+        write(&self.at(&["disc.iso"]), "disc");
+        self.log.take();
+        self.lines.clear();
+        self.events.lock().unwrap().clear();
+    }
+
+    async fn set(&self, key: &str, value: Value) {
+        self.settings.update_setting(key, value).await.unwrap();
+    }
+}
+
+/// The stand-in lingering on `go` goes; the step waits for its CLOSED event.
+async fn close(r: &mut Run, name: &str, go: String) {
+    write(&go, "x");
+    r.until(|r| r.closed()).await;
+    std::fs::remove_file(&go).unwrap();
+    let o = Ok(r.state());
+    r.record(name, o);
+}
+
+async fn play(r: &mut Run) {
+    r.installed().await;
+    let go = r.at(&["bin", "go-play"]);
+    r.stand_in(&["--linger", &go]);
+    let m = r.manager.clone();
+    let o = m.launch_netplay_dolphin(Some(true)).await.map(|v| json!(v));
+    r.record("play: no disc set", o);
+    r.set("isoPath", json!(r.at(&["disc.iso"]))).await;
+    let o = m.launch_netplay_dolphin(Some(true)).await;
+    let o = match o {
+        Ok(result) => {
+            let run = r.ran().await;
+            Ok(r.merged(json!({ "result": result, "run": run })))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("play: the game starts", o);
+    let o = m.launch_netplay_dolphin(Some(true)).await.map(|v| json!(v));
+    r.record("play: again while it starts", o);
+    close(r, "play: it closes", go.clone()).await;
+
+    r.set("launchGameOnPlay", json!(true)).await;
+    r.set("enableMusic", json!(false)).await;
+    r.set("disableChat", json!(true)).await;
+    r.set("potatoMode", json!(true)).await;
+    r.set("enableRankDisplay", json!(true)).await;
+    r.set("redFlashLCancel", json!(true)).await;
+    r.set("inputDelay", json!(5)).await;
+    r.set("quickChat", json!(["gg", "one more?"])).await;
+    r.set("inputDisplay", json!({ "enabled": true, "x": 12, "y": 34, "width": 200 })).await;
+    {
+        let mut env = r.host.env.lock().unwrap();
+        env.insert("PPO_HARNESS_PORT".into(), "20817".into());
+        env.insert("PPO_DOLPHIN_EXTRA_ARGS".into(), r#"["-C","Dolphin.Core.Extra=1"]"#.into());
+    }
+    let o = match m.launch_netplay_dolphin(None).await {
+        Ok(result) => {
+            let run = r.ran().await;
+            Ok(r.merged(json!({ "result": result, "run": run })))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("play: the Play button's setting, the settings and test mode", o);
+    close(r, "play: it closes again", go.clone()).await;
+    {
+        let mut env = r.host.env.lock().unwrap();
+        env.remove("PPO_HARNESS_PORT");
+        env.remove("PPO_DOLPHIN_EXTRA_ARGS");
+    }
+
+    r.set("launchGameOnPlay", json!(false)).await;
+    let o = match m.launch_netplay_dolphin(None).await {
+        Ok(result) => {
+            let run = r.ran().await;
+            Ok(r.merged(json!({ "result": result, "run": run })))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("play: Dolphin without the game", o);
+    close(r, "play: Dolphin without the game closes", go.clone()).await;
+
+    write(&r.at(&["userData", "netplay", "User", "Logs", "dolphin.log"]), "the crashed run");
+    r.stand_in(&["--exit", "3221225477"]);
+    let o = match m.launch_netplay_dolphin(Some(true)).await {
+        Ok(result) => {
+            r.until(|r| r.closed()).await;
+            r.until(|r| r.lines.iter().any(|l| l.contains("Kept the crashed run's log"))).await;
+            let run = r.ran().await;
+            Ok(r.merged(json!({ "result": result, "run": run })))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("play: a crash with a Windows code past 2^31", o);
+}
+
+fn comm(v: Value) -> serde_json::Map<String, Value> {
+    let Value::Object(map) = v else { unreachable!() };
+    map
+}
+
+async fn playback(r: &mut Run) {
+    r.installed().await;
+    r.set("isoPath", json!(r.at(&["disc.iso"]))).await;
+    r.manager.set_replay_marks(Some(Arc::new(|replays: Vec<String>| {
+        let marks = replays
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let i = i as f64;
+                serde_json::from_value(json!({ "startFrame": 10.0 * i, "endFrame": 10.0 * i + 5.0, "position": i + 1.0, "path": p }))
+                    .unwrap()
+            })
+            .collect();
+        async move { Ok(marks) }.boxed()
+    })));
+    let go = r.at(&["bin", "go-playback"]);
+    r.stand_in(&["--play", &go]);
+    let m = r.manager.clone();
+    let o = match m.launch_playback_dolphin("p1", comm(json!({ "mode": "normal", "replay": r.at(&["r.brep"]), "commandId": "c1" })), None, None).await {
+        Ok(()) => {
+            let run = r.ran().await;
+            r.until(|r| r.status_of("c1") && r.comm_has(&["\"c1\"", "\"marks\""])).await;
+            Ok(json!({ "run": run, "open": m.is_playback_open("p1"), "busy": m.is_busy() }))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("playback: a replay with a disc", o);
+    let queue = json!([
+        { "path": r.at(&["a.brep"]), "startFrame": 0, "endFrame": 100 },
+        { "path": r.at(&["b.brep"]), "startFrame": 0, "endFrame": 100 },
+    ]);
+    let o = match m.launch_playback_dolphin("p1", comm(json!({ "mode": "queue", "queue": queue, "commandId": "c2" })), None, None).await {
+        Ok(()) => {
+            r.until(|r| r.status_of("c2") && r.comm_has(&["\"c2\"", "\"marks\""])).await;
+            Ok(json!({ "open": m.is_playback_open("p1") }))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("playback: two replays in the same Dolphin", o);
+    write(&go, "x");
+    r.until(|r| r.closed()).await;
+    std::fs::remove_file(&go).unwrap();
+    let o = Ok(json!({ "open": m.is_playback_open("p1"), "busy": m.is_busy() }));
+    r.record("playback: it closes", o);
+
+    r.stand_in(&["--play", &go, "--refuse", "Recorded on Project+ v3.0."]);
+    r.host.answers.lock().unwrap().push_back(0);
+    let o = match m.launch_playback_dolphin("p1", comm(json!({ "mode": "normal", "replay": r.at(&["r.brep"]), "commandId": "c3" })), None, None).await {
+        Ok(()) => {
+            r.ran().await;
+            r.until(|r| r.status_of("c3+anyway") && r.comm_has(&["\"c3+anyway\"", "\"marks\""])).await;
+            Ok(json!({ "open": m.is_playback_open("p1") }))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("playback: played anyway", o);
+    r.host.answers.lock().unwrap().push_back(1);
+    let o = match m.launch_playback_dolphin("p1", comm(json!({ "mode": "normal", "replay": r.at(&["r.brep"]), "commandId": "c4" })), None, None).await {
+        Ok(()) => {
+            let host = r.host.clone();
+            r.until(move |r| !host.dialogs.lock().unwrap().is_empty() && r.status_of("c4") && r.comm_has(&["\"c4\"", "\"marks\""])).await;
+            Ok(json!({ "open": m.is_playback_open("p1") }))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("playback: not played anyway", o);
+    m.close_playback_dolphin("p1");
+    r.until(|r| r.closed()).await;
+    let o = Ok(json!({ "open": m.is_playback_open("p1"), "busy": m.is_busy() }));
+    r.record("playback: closed by the manager", o);
+}
+
+async fn render(r: &mut Run) {
+    r.installed().await;
+    r.set("isoPath", json!(r.at(&["disc.iso"]))).await;
+    let go = r.at(&["bin", "go-render"]);
+    let job = |r: &Run, name: &str| RenderJob {
+        name: name.into(),
+        music: false,
+        play_anyway: false,
+        resolution: 720,
+        pieces: vec![RenderJobPiece {
+            release: None,
+            items: vec![serde_json::from_value(json!({ "path": r.at(&["r.brep"]), "startFrame": 60, "endFrame": 300 })).unwrap()],
+        }],
+        whole_match: None,
+    };
+    let finished = |r: &Run| {
+        let queue = r.manager.renders();
+        queue.jobs().iter().all(|j| ["done", "error", "cancelled"].contains(&json!(j.state).as_str().unwrap())) && !queue.busy() && r.closed()
+    };
+    r.stand_in(&["--play", &go, "--render", "ended"]);
+    let added = r.manager.renders().add(vec![job(r, "a clip")]);
+    let run = r.ran().await;
+    r.until(finished).await;
+    let o = Ok(json!({ "added": added, "run": run, "jobs": r.manager.renders().jobs(), "open": r.manager.is_playback_open("render") }));
+    r.record("render: a job to its end", o);
+    r.stand_in(&["--play", &go, "--render", "error"]);
+    r.manager.renders().add(vec![job(r, "a failed clip")]);
+    r.ran().await;
+    r.until(finished).await;
+    let o = Ok(json!({ "jobs": r.manager.renders().jobs(), "open": r.manager.is_playback_open("render") }));
+    r.record("render: a job that fails", o);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_launch_paths_do_what_the_typescript_did() {
+    let golden: Value = serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/launch.json")).unwrap()).unwrap();
+    let tmp = tempfile::Builder::new().prefix("launch-").tempdir().unwrap();
+    let dir = tmp.path().to_string_lossy().into_owned();
+    let app = AppInfo::for_tests(&dir);
+    let settings = SettingsManager::new(&app, Events::new(RecordedEvents::new())).unwrap();
+    let host = Arc::new(Host::default());
+    let mut run = Run {
+        dir: dir.clone(),
+        host: host.clone(),
+        log: ppo_core::log::capture(),
+        manager: DolphinManager::new(settings.clone(), app, host.clone()),
+        settings,
+        events: Arc::new(Mutex::new(Vec::new())),
+        lines: Vec::new(),
+        steps: Vec::new(),
+    };
+    std::fs::create_dir_all(run.at(&["bin"])).unwrap();
+    std::fs::copy(env!("CARGO_BIN_EXE_ppo-dolphin-stand-in"), run.at(&["bin", "Dolphin.exe"])).unwrap();
+    write(&run.at(&["bin", "PPOnline.rel"]), "the plugin");
+    write(&run.at(&["bin", "template", "Config", "Dolphin.ini"]), "[General]\n");
+    {
+        let mut env = host.env.lock().unwrap();
+        env.insert("PPO_PLUGIN_PATH".into(), run.at(&["bin", "PPOnline.rel"]));
+        env.insert("PPO_DOLPHIN_USER_TEMPLATE".into(), run.at(&["bin", "template"]));
+    }
+    play(&mut run).await;
+    playback(&mut run).await;
+    render(&mut run).await;
+
+    let want = golden["steps"].as_array().unwrap();
+    let mut wrong = Vec::new();
+    for (got, want) in run.steps.iter().zip(want) {
+        for key in ["step", "result", "error", "events", "log", "dialogs", "calls", "settings", "tree"] {
+            if got.get(key) != want.get(key) {
+                wrong.push(format!("step {}, {key}:\n  got  {}\n  want {}", want["step"], got.get(key).map(|v| v.to_string()).unwrap_or_default(), want.get(key).map(|v| v.to_string()).unwrap_or_default()));
+            }
+        }
+    }
+    assert_eq!(run.steps.len(), want.len(), "{}", wrong.join("\n"));
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

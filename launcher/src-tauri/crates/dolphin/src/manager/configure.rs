@@ -23,10 +23,10 @@ pub struct ConfigureOptions {
     pub on_close: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
-/// The `exitCode` a CLOSED event carries: dolphin_base's `i32` (a Windows code above `i32::MAX`
-/// wraps: PORT_NOTES.md, "Needs from others").
-pub(crate) fn closed_code(code: Option<i64>) -> Option<i32> {
-    code.map(|code| code as i32)
+/// The `exitCode` a CLOSED event carries: the process's code as Node gives it (a Windows code is a
+/// DWORD: a crash's 3221225477 stays that number).
+pub(crate) fn closed_code(code: Option<i64>) -> Option<i64> {
+    code
 }
 
 impl DolphinManager {
