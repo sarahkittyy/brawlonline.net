@@ -712,8 +712,11 @@ fn a_stamps_numbers_are_nodes() {
     set_mtime(&old, "999999999999999900");
     let folder = scratch.path(&["folder"]);
     std::fs::create_dir_all(join(&[&folder, "inside"])).unwrap();
-    let windows = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".to_string());
-    let paths = vec![file, old, folder, scratch.dir(), join(&[&windows, "System32"]), join(&[&windows, "win.ini"])];
+    let mut paths = vec![file, old, folder, scratch.dir()];
+    if cfg!(windows) {
+        let windows = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".to_string());
+        paths.extend([join(&[&windows, "System32"]), join(&[&windows, "win.ini"])]);
+    }
     let script = "const fs = require('fs'); console.log(JSON.stringify(JSON.parse(process.argv[1]).map((p) => { const s = fs.statSync(p); return [s.size, s.mtimeMs]; })));";
     let output = std::process::Command::new(electron)
         .env("ELECTRON_RUN_AS_NODE", "1")
