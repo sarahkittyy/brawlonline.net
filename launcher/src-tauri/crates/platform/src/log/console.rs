@@ -43,7 +43,7 @@ impl ConsoleTransport {
         // console.error and console.warn write to stderr, console.info and console.debug to stdout.
         let use_stderr = message.level == "error" || message.level == "warn";
         let is_tty = if use_stderr { std::io::stderr().is_terminal() } else { std::io::stdout().is_terminal() };
-        let mut line = console_line(&local_time(message.date), &message.level, message.scope.as_deref(), label_length, &message.data, is_tty);
+        let mut line = console_line(&local_time(message.date), &message.level, message.scope.as_deref(), label_length, message.console_data.as_ref().unwrap_or(&message.data), is_tty);
         line.push('\n');
         let written = if use_stderr {
             std::io::stderr().lock().write_all(line.as_bytes())

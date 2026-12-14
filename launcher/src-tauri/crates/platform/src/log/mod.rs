@@ -58,6 +58,16 @@ pub struct Message {
     /// `message.date`, in milliseconds since 1970.
     pub date: i64,
     pub data: Vec<Arg>,
+    /// What the console transport writes, when that is not `data`: it copies each argument's own
+    /// fields before the pass through JSON, so a Map or a Set (the page can send them) is `{}` on
+    /// the console while main.log has its entries.
+    pub console_data: Option<Vec<Arg>>,
+}
+
+impl Message {
+    pub fn new(level: impl Into<String>, scope: Option<String>, date: i64, data: Vec<Arg>) -> Self {
+        Self { level: level.into(), scope, date, data, console_data: None }
+    }
 }
 
 /// How the log is set up at start (main.ts).
@@ -142,7 +152,7 @@ impl Log {
                     if let Some(console) = &self.console {
                         let mut data = vec![Arg::text(format!("electron-log.transports.file: {problem}"))];
                         data.extend(error.map(|message| Arg::Error(format!("Error: {message}"))));
-                        console.write(&Message { level: "error".into(), scope: None, date: time::now_millis(), data }, label_length);
+                        console.write(&Message::new("error", None, time::now_millis(), data), label_length);
                     }
                 };
                 file.write(message, label_length, &report);
@@ -153,7 +163,7 @@ impl Log {
     /// A log call with several arguments (`log.error("Could not ...:", err)`).
     pub fn log(&self, level: Level, scope: &str, data: Vec<Arg>) {
         self.note_scope(scope);
-        let message = Message { level: level.name().to_string(), scope: Some(scope.to_string()), date: time::now_millis(), data };
+        let message = Message::new(level.name(), Some(scope.to_string()), time::now_millis(), data);
         self.process_message(&message, level.name());
     }
 }

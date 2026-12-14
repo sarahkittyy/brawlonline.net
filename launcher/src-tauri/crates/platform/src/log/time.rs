@@ -103,6 +103,48 @@ pub fn to_iso_string(millis: f64) -> Option<String> {
     Some(format!("{year}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z", t.month, t.day, t.hour, t.minute, t.second, t.millisecond))
 }
 
+/// `Date.parse(text)` for the text `toISOString` writes (`2026-12-13T10:04:05.678Z`, and its
+/// six-digit years with a sign): the only form the page's logger sends. `None` for any other text.
+pub fn parse_iso_string(text: &str) -> Option<i64> {
+    let (sign, year, rest) = match text.as_bytes().first()? {
+        b'+' => (1, text.get(1..7)?, text.get(7..)?),
+        b'-' => (-1, text.get(1..7)?, text.get(7..)?),
+        _ => (1, text.get(0..4)?, text.get(4..)?),
+    };
+    let bytes = rest.as_bytes();
+    let shape = b"-00-00T00:00:00.000Z";
+    if bytes.len() != shape.len() {
+        return None;
+    }
+    for (byte, shape) in bytes.iter().zip(shape) {
+        let fits = if *shape == b'0' { byte.is_ascii_digit() } else { byte == shape };
+        if !fits {
+            return None;
+        }
+    }
+    if !year.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let number = |from: usize, to: usize| rest[from..to].parse::<i64>().ok();
+    let year = sign * year.parse::<i64>().ok()?;
+    let (month, day, hour, minute, second, ms) = (number(1, 3)?, number(4, 6)?, number(7, 9)?, number(10, 12)?, number(13, 15)?, number(16, 19)?);
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) || hour > 24 || minute > 59 || second > 59 {
+        return None;
+    }
+    if hour == 24 && (minute, second, ms) != (0, 0, 0) {
+        return None;
+    }
+    // A civil date to days since 1970 (Howard Hinnant's algorithm).
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let doy = (153 * (if month > 2 { month - 3 } else { month + 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    let millis = ((days * 24 + hour) * 60 + minute) * 60_000 + second * 1000 + ms;
+    (millis.abs() <= 8_640_000_000_000_000).then_some(millis)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -115,6 +157,19 @@ mod tests {
         assert_eq!(to_iso_string(951_782_400_000.0).unwrap(), "2000-02-29T00:00:00.000Z");
         assert_eq!(to_iso_string(253_402_300_800_000.0).unwrap(), "+010000-01-01T00:00:00.000Z");
         assert_eq!(to_iso_string(f64::NAN), None);
+    }
+
+    #[test]
+    fn reads_the_dates_javascript_writes() {
+        for millis in [0i64, 1_797_156_245_678, -1, 951_782_400_000, 253_402_300_800_000, -62_198_755_200_000, 1_709_251_199_999] {
+            let text = to_iso_string(millis as f64).unwrap();
+            assert_eq!(parse_iso_string(&text), Some(millis), "{text}");
+        }
+        assert_eq!(parse_iso_string("2026-12-13T09:04:07.234Z"), Some(1_797_152_647_234));
+        assert_eq!(parse_iso_string("2026-13-13T09:04:07.234Z"), None);
+        assert_eq!(parse_iso_string("2026-12-13 09:04:07.234Z"), None);
+        assert_eq!(parse_iso_string("yesterday"), None);
+        assert_eq!(parse_iso_string(""), None);
     }
 
     #[test]

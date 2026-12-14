@@ -1,0 +1,330 @@
+//! main.log and the console, byte for byte as electron-log 5.4.3 wrote them under the launcher's
+//! Electron: tests/golden/electron_log.json is made by tests/golden/electron_log.golden.js.
+
+use ppo_platform::log::file::{archive_path, FileTransport, EOL};
+use ppo_platform::log::format::{console_line, file_line};
+use ppo_platform::log::renderer::{self, Outcome};
+use ppo_platform::log::time::local_time;
+use ppo_platform::log::{compare_levels, Arg, LocalTime, Log, LogOptions, Message, MAIN_SCOPE_LABEL_LENGTH};
+use serde_json::Value;
+use std::path::PathBuf;
+
+fn golden() -> Value {
+    serde_json::from_str(include_str!("golden/electron_log.json")).expect("electron_log.json")
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("ppo-platform").join(format!("{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("a scratch folder");
+    dir
+}
+
+fn text<'a>(value: &'a Value, key: &str) -> &'a str {
+    value[key].as_str().unwrap_or_else(|| panic!("{key} in {value}"))
+}
+
+fn time_of(value: &Value) -> LocalTime {
+    let field = |name: &str| value[name].as_u64().unwrap() as u32;
+    LocalTime {
+        year: field("year") as i32,
+        month: field("month"),
+        day: field("day"),
+        hour: field("hour"),
+        minute: field("minute"),
+        second: field("second"),
+        millisecond: field("millisecond"),
+    }
+}
+
+fn clock(t: &LocalTime) -> String {
+    format!("{:02}:{:02}:{:02}.{:03}", t.hour, t.minute, t.second, t.millisecond)
+}
+
+fn stamp(t: &LocalTime) -> String {
+    format!("[{}-{:02}-{:02} {}]", t.year, t.month, t.day, clock(t))
+}
+
+/// The golden file's text for this PC: its times were written in the time zone of the PC that made
+/// it, the line ends are Windows's and the console's mark is Windows's `>`.
+fn here(expected: &str, golden_time: &LocalTime, millis: i64, golden_eol: &str) -> String {
+    let local = local_time(millis);
+    let mut text = expected.to_string();
+    if local != *golden_time {
+        text = text.replace(&stamp(golden_time), &stamp(&local)).replace(&clock(golden_time), &clock(&local));
+    }
+    if let Some(body) = text.strip_suffix(golden_eol) {
+        text = format!("{body}{EOL}");
+    }
+    text
+}
+
+fn console_here(expected: &str, golden_time: &LocalTime, millis: i64) -> String {
+    let text = here(expected, golden_time, millis, "\u{0}");
+    if cfg!(windows) {
+        text
+    } else {
+        text.replacen(" >", " ›", 1)
+    }
+}
+
+fn arg(value: &Value) -> Arg {
+    match text(value, "$arg") {
+        "undefined" => Arg::Undefined,
+        "error" => Arg::Error(text(value, "stack").to_string()),
+        "bigint" => Arg::BigInt(text(value, "v").to_string()),
+        "json" => Arg::Json(value["v"].clone()),
+        other => panic!("{other}"),
+    }
+}
+
+fn differences(found: Vec<(String, String, String)>) {
+    for (name, expected, actual) in &found {
+        eprintln!("--- {name}\nexpected: {expected:?}\nactual:   {actual:?}\n\n{expected}\n{actual}");
+    }
+    assert!(found.is_empty(), "{} cases differ: {:?}", found.len(), found.iter().map(|d| &d.0).collect::<Vec<_>>());
+}
+
+#[test]
+fn the_main_process_lines_are_electron_logs() {
+    let golden = golden();
+    assert_eq!(text(&golden, "electronLog"), "5.4.3");
+    let time = time_of(&golden["time"]);
+    let eol = text(&golden, "eol");
+    let cases = golden["cases"].as_array().unwrap();
+    assert!(cases.len() >= 100, "{} cases", cases.len());
+    let mut found = Vec::new();
+    let mut written = 0;
+    for case in cases {
+        let name = text(case, "name");
+        let level = text(case, "level");
+        let scope = case["scope"].as_str();
+        let label_length = case["labelLength"].as_u64().unwrap() as usize;
+        let args: Vec<Arg> = case["args"].as_array().unwrap().iter().map(arg).collect();
+
+        // The file: the line, or nothing below the file's level.
+        let expected = text(case, "file");
+        let actual = if compare_levels(text(case, "fileLevel"), level) {
+            written += 1;
+            format!("{}{eol}", file_line(&time, level, scope, label_length, &args))
+        } else {
+            String::new()
+        };
+        if actual != expected {
+            found.push((format!("{name} (file)"), expected.to_string(), actual));
+        }
+
+        // The console: every line.
+        let expected = console_here(case["console"][0].as_str().unwrap(), &time, 0);
+        let expected = expected.replace(&clock(&local_time(0)), &clock(&time));
+        let actual = console_line(&time, level, scope, label_length, &args, false);
+        if actual != expected {
+            found.push((format!("{name} (console)"), expected, actual));
+        }
+        let expected = console_here(case["consoleAnsi"][0].as_str().unwrap(), &time, 0).replace(&clock(&local_time(0)), &clock(&time));
+        let actual = console_line(&time, level, scope, label_length, &args, true);
+        if actual != expected {
+            found.push((format!("{name} (console on a terminal)"), expected, actual));
+        }
+    }
+    assert!(written >= 100 && written < cases.len(), "{written} of {} cases are in the file", cases.len());
+    differences(found);
+}
+
+fn log_in(dir: &std::path::Path) -> Log {
+    let log = Log::new(&LogOptions { file: dir.join("logs").join("main.log"), write_file: true, file_level: ppo_core::log::Level::Info, console: false });
+    assert_eq!(log.label_length(), MAIN_SCOPE_LABEL_LENGTH);
+    log
+}
+
+fn read(path: &std::path::Path) -> String {
+    std::fs::read_to_string(path).unwrap_or_default()
+}
+
+#[test]
+fn the_pages_messages_are_written_as_the_main_process_wrote_them() {
+    let golden = golden();
+    let eol = text(&golden, "eol");
+    let dir = scratch("page-messages");
+    let log = log_in(&dir);
+    let file = log.file().unwrap().path().to_path_buf();
+    let cases = golden["rendererCases"].as_array().unwrap();
+    assert!(cases.len() >= 15);
+    let mut found = Vec::new();
+    for case in cases {
+        let name = text(case, "name");
+        let millis = case["millis"].as_i64().unwrap();
+        let time = time_of(&case["time"]);
+        log.file().unwrap().set_level(text(case, "fileLevel"));
+        let before = read(&file);
+        assert_eq!(log.renderer_message(&case["message"]), Outcome::Logged, "{name}");
+        let after = read(&file);
+        assert_eq!(log.label_length(), case["labelLength"].as_u64().unwrap() as usize, "{name}");
+        let actual = after[before.len()..].to_string();
+        let expected = here(text(case, "file"), &time, millis, eol);
+        if actual != expected {
+            found.push((format!("{name} (file)"), expected, actual));
+        }
+
+        let (message, _) = renderer::log_message(&case["message"], 0).unwrap();
+        assert_eq!(message.date, millis, "{name}");
+        let data = message.console_data.as_ref().unwrap_or(&message.data);
+        let actual = console_line(&local_time(millis), &message.level, message.scope.as_deref(), log.label_length(), data, false);
+        let expected = console_here(case["console"][0].as_str().unwrap(), &time, millis);
+        if actual != expected {
+            found.push((format!("{name} (console)"), expected, actual));
+        }
+    }
+    differences(found);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A line without its date, which for these is the moment the main process got the message.
+fn undated(lines: &str) -> String {
+    assert!(lines.starts_with('[') && lines.as_bytes()[24] == b']', "{lines}");
+    lines[25..].to_string()
+}
+
+#[test]
+fn the_pages_error_reports_are_written_as_the_main_process_wrote_them() {
+    let golden = golden();
+    let eol = text(&golden, "eol");
+    let dir = scratch("page-errors");
+    let log = log_in(&dir);
+    log.file().unwrap().set_level("silly");
+    // The golden file's run had logged under this scope by then.
+    log.note_scope("a_scope_longer_than_any_of_the_main_process");
+    let file = log.file().unwrap().path().to_path_buf();
+    let mut found = Vec::new();
+    for case in golden["errorCases"].as_array().unwrap() {
+        let name = text(case, "name");
+        let before = read(&file);
+        assert_eq!(log.renderer_message(&case["message"]), Outcome::Logged, "{name}");
+        let actual = undated(&read(&file)[before.len()..]);
+        let expected = undated(&here(text(case, "file"), &LocalTime { year: 0, month: 0, day: 0, hour: 0, minute: 0, second: 0, millisecond: 0 }, 0, eol));
+        if actual != expected {
+            found.push((name.to_string(), expected, actual));
+        }
+    }
+    differences(found);
+
+    // With showDialog the app is told to show electron-log's error box; not for a rejection.
+    let mut message = golden["errorCases"][0]["message"].clone();
+    message["showDialog"] = Value::Bool(true);
+    assert_eq!(
+        log.renderer_message(&message),
+        Outcome::ErrorBox { title: "A JavaScript error occurred in the renderer process".into(), content: "Error: boom\n    at page.js:1:1".into() }
+    );
+    let mut message = golden["errorCases"][1]["message"].clone();
+    message["showDialog"] = Value::Bool(true);
+    assert_eq!(log.renderer_message(&message), Outcome::Logged);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_full_log_becomes_the_old_log() {
+    let golden = golden();
+    let eol = text(&golden, "eol");
+    let time = time_of(&golden["time"]);
+    let millis = golden["fixedMillis"].as_i64().unwrap();
+    let rotation = &golden["rotation"];
+    let dir = scratch("rotation");
+    let path = dir.join("rotation").join("main.log");
+    let transport = FileTransport::with_max_size(path.clone(), "silly", rotation["maxSize"].as_u64().unwrap());
+    let label_length = rotation["labelLength"].as_u64().unwrap() as usize;
+    for line in rotation["lines"].as_array().unwrap() {
+        let message = Message { level: "info".into(), scope: Some("dolphin/manager".into()), date: millis, data: vec![Arg::text(line.as_str().unwrap())], console_data: None };
+        transport.write(&message, label_length, &|problem, error| panic!("{problem}: {error:?}"));
+    }
+    let localize = |expected: &str| {
+        let local = local_time(millis);
+        expected.replace(&stamp(&time), &stamp(&local)).replace(eol, EOL)
+    };
+    assert_eq!(read(&path), localize(text(rotation, "main")));
+    assert_eq!(read(&archive_path(&path)), localize(text(rotation, "old")));
+    assert_eq!(archive_path(&path).file_name().unwrap(), "main.old.log");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_log_that_cannot_take_its_old_name_keeps_its_end() {
+    let golden = golden();
+    let eol = text(&golden, "eol");
+    let time = time_of(&golden["time"]);
+    let millis = golden["fixedMillis"].as_i64().unwrap();
+    let dir = scratch("blocked");
+    let path = dir.join("blocked").join("main.log");
+    // main.old.log's name is a folder with something in it.
+    std::fs::create_dir_all(archive_path(&path).join("inside")).unwrap();
+    let transport = FileTransport::with_max_size(path.clone(), "silly", golden["blocked"]["maxSize"].as_u64().unwrap());
+    let label_length = golden["rotation"]["labelLength"].as_u64().unwrap() as usize;
+    let reports = std::cell::RefCell::new(Vec::new());
+    for line in golden["rotation"]["lines"].as_array().unwrap() {
+        let message = Message::new("info", Some("dolphin/manager".into()), millis, vec![Arg::text(line.as_str().unwrap())]);
+        transport.write(&message, label_length, &|problem, _| reports.borrow_mut().push(problem.to_string()));
+    }
+    let expected = text(&golden["blocked"], "main").replace(&stamp(&time), &stamp(&local_time(millis))).replace(eol, EOL);
+    assert_eq!(read(&path), expected);
+    assert!(!reports.borrow().is_empty());
+    assert!(reports.borrow().iter().all(|problem| problem == "Could not rotate log"), "{:?}", reports.borrow());
+    assert!(archive_path(&path).is_dir());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_pages_question_is_answered_as_the_main_process_answered_it() {
+    let golden = golden();
+    let eol = text(&golden, "eol");
+    let dir = scratch("page-question");
+    let log = log_in(&dir);
+    log.file().unwrap().set_level("silly");
+    log.note_scope("a_scope_longer_than_any_of_the_main_process");
+    let file = log.file().unwrap().path().to_path_buf();
+    let invokes = golden["invokes"].as_array().unwrap();
+    assert_eq!(invokes.len(), 4);
+    for case in invokes {
+        let before = read(&file);
+        let answer = log.renderer_invoke(&case["payload"]);
+        assert_eq!(serde_json::to_string(&answer).unwrap(), serde_json::to_string(&case["answer"]).unwrap(), "{}", case["payload"]);
+        let written = read(&file)[before.len()..].to_string();
+        let expected = text(case, "file");
+        if expected.is_empty() {
+            assert_eq!(written, "");
+        } else {
+            assert_eq!(undated(&written), undated(&expected.replace(eol, EOL)));
+        }
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_log_is_where_every_scope_writes() {
+    use ppo_core::log::{Level, Line, Sink};
+    let dir = scratch("sink");
+    // A released launcher's file takes warnings and errors.
+    let options = LogOptions { file: dir.join("logs").join("main.log"), write_file: true, file_level: ppo_platform::log::file_level(false, false), console: false };
+    let log = Log::new(&options);
+    let file = log.file().unwrap().path().to_path_buf();
+    assert!(!file.exists(), "the file is made with its first line");
+    log.write(&Line { level: Level::Info, scope: "accounts", text: "not in the file".into() });
+    // electron-log makes the file when a line first passes the level.
+    assert!(!file.exists());
+    let before = local_time(ppo_platform::log::time::now_millis());
+    log.write(&Line { level: Level::Warn, scope: "dolphin/manager", text: "Dolphin exit code: 0".into() });
+    log.write(&Line { level: Level::Error, scope: "", text: "Could not clear temp folder on startup due to:\n      EBUSY".into() });
+    let text = read(&file);
+    let lines: Vec<&str> = text.split(EOL).collect();
+    assert_eq!(lines.len(), 3, "{text:?}");
+    assert_eq!(&lines[0][25..], " [warn]  (dolphin/manager)              Dolphin exit code: 0");
+    // A line break inside a text is written as it is; only the line's own end is the system's.
+    assert_eq!(&lines[1][25..], format!(" [error]{} Could not clear temp folder on startup due to:\n      EBUSY", " ".repeat(31)));
+    assert_eq!(lines[2], "");
+    assert_eq!(&lines[0][..12], &stamp(&before)[..12]);
+
+    // The sidecar's time: this process leaves main.log to the old main process.
+    let quiet = Log::new(&LogOptions { file: dir.join("quiet").join("main.log"), write_file: false, ..options });
+    assert!(quiet.file().is_none());
+    quiet.write(&Line { level: Level::Error, scope: "accounts", text: "nowhere".into() });
+    assert!(!dir.join("quiet").exists());
+    let _ = std::fs::remove_dir_all(dir);
+}

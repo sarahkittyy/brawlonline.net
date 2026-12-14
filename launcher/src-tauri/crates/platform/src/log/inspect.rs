@@ -425,7 +425,7 @@ fn group_array_elements(ctx: &Ctx, output: Vec<String>, value: &Js) -> Vec<Strin
 }
 
 /// `String(value)`.
-fn to_js_string(value: &Js) -> String {
+pub(crate) fn to_js_string(value: &Js) -> String {
     match value {
         Js::Undefined => "undefined".to_string(),
         Js::Null => "null".to_string(),
@@ -454,7 +454,7 @@ fn to_number(value: &Js) -> f64 {
 }
 
 /// `JSON.stringify(value)`; `undefined` for what has no JSON.
-fn json_stringify(value: &Js) -> Option<String> {
+pub(crate) fn json_stringify(value: &Js) -> Option<String> {
     Some(match value {
         Js::Undefined => return None,
         Js::Null => "null".to_string(),
