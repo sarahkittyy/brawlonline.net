@@ -113,6 +113,33 @@ impl GamesHandle {
         *store = Some((now, games.clone()));
         games
     }
+
+    /// setup.ts's `void app.whenReady().then(...)`: the app calls this once it is ready (Electron's
+    /// `ready`). The card migration, then the games here told to the mods manager, then the saves
+    /// of games installed before the catalog had them; it returns at once.
+    pub fn when_ready(&self) {
+        let h = self.clone();
+        let (dolphin, mods) = (self.inner.dolphin.clone(), self.inner.mods.clone());
+        tokio::spawn(async move {
+            let ready: Result<(), String> = async {
+                // One SD card per game first (a game that was the player's own copy is not whole after it).
+                dolphin.start_card_migration().await?;
+                mods.set_catalog_games(h.games().installed().await, None).await.map_err(|e| e.js_string())?;
+                // Games installed before the catalog had their save get it.
+                let games = h.games();
+                tokio::spawn(async move {
+                    if let Err(err) = games.fetch_saves().await {
+                        LOG.warn(format!("the games' saves could not be downloaded: {err}"));
+                    }
+                });
+                Ok(())
+            }
+            .await;
+            if let Err(err) = ready {
+                LOG.warn(format!("the downloaded games could not be listed: {err}"));
+            }
+        });
+    }
 }
 
 fn truthy(v: Option<&Value>) -> bool {
@@ -166,30 +193,8 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GamesSetup) -> Games
         let games = h.games();
         Box::pin(async move { games.newest_release(&id).await })
     }));
-    // The games already here are in the list before the page is opened (`app.whenReady()`: the
-    // app is ready when the endpoints are set up).
-    {
-        let (h, dolphin, mods) = (handle.clone(), dolphin.clone(), mods.clone());
-        tokio::spawn(async move {
-            let ready: Result<(), String> = async {
-                // One SD card per game first (a game that was the player's own copy is not whole after it).
-                dolphin.start_card_migration().await?;
-                mods.set_catalog_games(h.games().installed().await, None).await.map_err(|e| e.js_string())?;
-                // Games installed before the catalog had their save get it.
-                let games = h.games();
-                tokio::spawn(async move {
-                    if let Err(err) = games.fetch_saves().await {
-                        LOG.warn(format!("the games' saves could not be downloaded: {err}"));
-                    }
-                });
-                Ok(())
-            }
-            .await;
-            if let Err(err) = ready {
-                LOG.warn(format!("the downloaded games could not be listed: {err}"));
-            }
-        });
-    }
+    // The games already here are in the list before the page is opened: `app.whenReady().then(...)`
+    // is `GamesHandle::when_ready`, which the app calls once it is ready.
 
     let (h, m) = (handle.clone(), mods.clone());
     registry.handle(GAMES_GET_STATE, move |payload: Value| {

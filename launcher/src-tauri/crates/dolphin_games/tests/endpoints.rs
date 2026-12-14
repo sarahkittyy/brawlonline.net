@@ -117,7 +117,7 @@ async fn every_channel_answers_as_setup_ts_does() {
     let o = opened.clone();
     let recorded = RecordedEvents::new();
     let mut registry = Registry::new();
-    setup(
+    let handle = setup(
         &mut registry,
         Events::new(recorded.clone()),
         GamesSetup {
@@ -142,7 +142,11 @@ async fn every_channel_answers_as_setup_ts_does() {
     assert!(dolphin.releases.lock().unwrap().is_some());
     assert!(mods.newest.lock().unwrap().is_some());
 
-    // The start: the card migration, then the games here (none) told to the mods manager.
+    // The start, once the app is ready: the card migration, then the games here (none) told to the
+    // mods manager.
+    tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+    assert!(calls.all().is_empty());
+    handle.when_ready();
     for _ in 0..100 {
         if calls.all().len() >= 2 {
             break;

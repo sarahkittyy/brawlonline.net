@@ -27,13 +27,7 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
 | `card_files_testing.ts` | `src/card_files_testing.rs` | (helper) | - |
 | `games.ts` | `src/games.rs` | 29 / 29 (games.test.ts: "the games on this computer" 13 in `tests/games_local.rs`; "a game from its makers' download" 7, "a game from its makers' card file" 3, "a game listed by its files" 6 in `tests/games_sources.rs`) | `tests/golden/games.json.gz`: 95 steps on one scratch folder through a fetch stand-in (fixed clock): installs from a pack list (with save), chunks in parts, a makers' zip, a card-only game, a makers' card file, an update over the release before, two installs at once, a cancel mid-download and the try after it, a launcher of the wrong sha, too little disk space, the catalog down, older releases for replays (reasons "replay", "download", another text and none, unknown releases), stray, damaged, `null` and partial folders beside the games and the releases, `installed`/`state`/`busy`/`releases`/`onDisk`/`newestRelease`, `fetchSaves`, `remove`/`removeRelease`, `adoptOwnCopies` with the player's own copies and cards; answers or errors, states sent, games told, log lines, requests and the tree on disk after each step |
 | `ipc.ts` | `src/ipc.rs` | (channel names) | - |
-| `setup.ts` | `src/setup.rs` | no TS tests; `tests/endpoints.rs` (every channel, the start, the event, the stand-ins' calls) | no golden of the real setup.ts |
-
-## What is left
-
-- An endpoints golden running the real setup.ts (as crates/replays/tests/golden/endpoints.golden.ts
-  does): `tests/endpoints.rs` checks the answers against what setup.ts says, not against its run.
-
+| `setup.ts` | `src/setup.rs` | no TS tests; `tests/endpoints.rs` (every channel, the start, the event, the stand-ins' calls) | `tests/golden/endpoints.json.gz`: the real setup.ts with Electron, the two managers and `fetch` stood in for, 101 steps and 5 setups: every channel (`refresh` true, false and absent; installs refused while a room or a mod plays the game; installs, an update, unknown and bad ids; older releases with `reason` absent, "download", null, other texts, a number, an object, "", 0, true, an array; a kept release whose installed.json is null; `openPath` answering "" and an error; removals while the mods manager fails), both hooks given the managers, the start at `whenReady` (and its failure), a move of the game files' folder, the catalog down, test mode with `PPO_GAMES_CATALOG` and the cases where it does not apply; answers as the bridge sends them or the rejection's text, events, calls of the managers (arguments as the bridge would carry them), URLs fetched, folders opened, log lines and the tree on disk |
 
 ## Needs from others
 
@@ -53,6 +47,9 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
   throws a TypeError for a release folder whose installed.json is `null`); `KeptRelease.reason`
   and `.at` are JSON values (whatever installed.json holds). The Dolphin manager's
   `GameReleasesFn` maps the error to its own.
+- The app calls `GamesHandle::when_ready()` (the handle `setup` returns) once it is ready, as
+  setup.ts's `app.whenReady().then(...)`: the card migration, the games told to the mods manager,
+  the saves. Until then none of it runs.
 - `GamesSetup::open_path`: Electron's `shell.openPath(path)` ("" or the error text).
 - `GamesSetup::env` / `is_packaged`: `process.env` and `app.isPackaged` for `readTestMode` and
   `PPO_GAMES_CATALOG`.
@@ -69,6 +66,10 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
   being installed as they are when its disk reads end, while the download goes on: which progress
   a state shows is timing, and two runs of games.golden.ts differ there. games.rs checks the
   number of states sent, the rest of each, and the last state of each step whole.
+- setup.ts's store has the computer's clock: progress reaches the page at most every 200 ms, so
+  how many states a download sends is timing too, and the times in installed.json, `at` and the
+  log's seconds are the clock's. endpoints.rs checks each kind of state sent and the last one
+  whole, with times written "<time>" and seconds "N s".
 
 ## Looks wrong in the original
 
@@ -85,8 +86,6 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
 
 - One download at a time: the original chains each install on a promise; here a fair tokio mutex
   is taken in the order asked (same order, same queue shown).
-- `app.whenReady().then(...)` in setup.ts: the start (card migration, the games told to the mods
-  manager, the saves) is spawned when `setup` runs, the app being ready by then in Tauri.
 - The log line of a save that cannot be inflated past its size says "unexpected end of file"
   where Node's text is its own (log only).
 - `rm(path, { force: true })` of a folder (an old launcher file that is a folder) answers a

@@ -7,8 +7,9 @@ mod common;
 
 mod blobs;
 mod cards;
-mod games;
 mod catalog;
+mod endpoints;
+mod games;
 
 /// A golden file of this folder, parsed (gunzipped first when its name ends in `.gz`).
 pub fn golden(name: &str) -> serde_json::Value {
