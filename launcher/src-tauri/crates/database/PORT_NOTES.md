@@ -48,6 +48,8 @@ Golden files, all made by the TypeScript (`tests/golden/*.golden.ts`, see "Golde
   the tables after the deletes, each value with its SQLite type.
 - `filled.sqlite.gz`: the database of `queries.win32`, made through the real `createDatabase`, plus
   two `highlight_cache` rows.
+- `game_filter.json` (`game_filter.golden.ts`): the builds and the 10 filters of `gameFilterOf`
+  that `filters/game_filter.test.ts` takes from the catalogue.
 
 ## How callers use it
 
@@ -101,6 +103,7 @@ From `launcher/`:
 ```
 node src-tauri/tools/golden/run.js src-tauri/crates/database/tests/golden/schema.golden.ts
 node src-tauri/tools/golden/run.js src-tauri/crates/database/tests/golden/queries.golden.ts
+node src-tauri/tools/golden/run.js src-tauri/crates/database/tests/golden/game_filter.golden.ts
 ```
 
 `support.ts` finds better-sqlite3 and kysely from `src/database` (a script outside `src/` cannot
@@ -126,14 +129,15 @@ See the end of this file.
 
 ## Needs from others
 
-- `ppo_common::chunk` (`@common/chunk`): private copy in `player_repository.rs`.
-- Node's text for a file system error ("EBUSY: resource busy or locked, rename 'a' -> 'b'"):
-  private in `create_database.rs` (`NodeFsError`, `node_code`); ppo-common has `node_error.rs` now.
 - `gameFilterOf` (`@common/game_stages`): the replays package builds the game filter with it; this
-  crate only takes the filter.
+  crate only takes the filter. The test of the game filter reads what the TypeScript's
+  `gameFilterOf` gave from `tests/golden/game_filter.json`.
 - The app: `create_database` needs the migrations folder for its log line (`app.getAppPath()` +
   `src/database/migrations` in dev, `process.resourcesPath` + `migrations` when packaged), and
   `ppo_core::AppInfo` has no app path.
+
+Taken from ppo-common: `chunk::chunk` (`@common/chunk`) and `node_error::NodeError` (Node's text
+for a failed rename or delete, in the log lines of the backup).
 
 ## Looks wrong in the original
 
@@ -160,17 +164,24 @@ See the end of this file.
 
 ## Test cases of the TypeScript
 
-| Test file | Cases ported / total |
-| --- | --- |
-| `tests/database.test.ts` | 0 / 5 |
-| `tests/unique_constraint.test.ts` | 0 / 2 |
-| `tests/player_repository_search.test.ts` | 0 / 3 |
-| `tests/game_repository_filters.test.ts` | 0 / 45 |
-| `filters/apply.test.ts` | 0 / 17 |
-| `filters/game_filter.test.ts` | 0 / 7 |
+Each case has a Rust test of its name (in snake_case, a module for each `describe`) with its
+assertions.
+
+| Test file | Rust | Cases ported / total |
+| --- | --- | --- |
+| `tests/database.test.ts` | `tests/database.rs` | 5 / 5 |
+| `tests/unique_constraint.test.ts` | `tests/unique_constraint.rs` | 2 / 2 |
+| `tests/player_repository_search.test.ts` | `tests/player_repository_search.rs` | 3 / 3 |
+| `tests/game_repository_filters.test.ts` | `tests/game_repository_filters.rs` | 45 / 45 |
+| `filters/apply.test.ts` | `tests/apply.rs` | 17 / 17 |
+| `filters/game_filter.test.ts` | `tests/game_filter.rs` | 7 / 7 |
+
+`tests/init_test_db.ts` and `tests/mocks.ts` are `tests/common/mod.rs`. Where the original only
+expects a failure (`rejects.toThrow()`), the Rust test also names SQLite's message. Three cases of
+"Filter Negation" assert nothing in the original when no row comes back; the Rust tests also name
+the rows.
 
 ## Left to do
 
-- The test cases above, under their names.
 - A database made by this crate, checked by the TypeScript (`tests/golden/check_rust_db.ts`).
 - `filled.sqlite.gz` opened and read by the Rust side.

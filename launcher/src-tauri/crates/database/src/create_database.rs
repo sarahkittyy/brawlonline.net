@@ -2,6 +2,7 @@ use std::fmt;
 use std::io;
 use std::path::Path;
 
+use ppo_common::node_error::NodeError;
 use ppo_core::Scope;
 use tokio::sync::oneshot;
 
@@ -242,72 +243,23 @@ fn rm_force(path: &str) -> Result<(), NodeFsError> {
     }
 }
 
-/// A failed file operation as Node's error reads in a log line:
+/// A failed file operation as it reads in the original's log line (`${err}` of Node's error):
 /// "Error: EBUSY: resource busy or locked, rename 'a' -> 'b'".
-// TODO(port): use ppo_common's Node-style file errors, if src/utils' port gets one.
 #[derive(Debug)]
 struct NodeFsError(String);
 
 impl NodeFsError {
     fn of(err: &io::Error, syscall: &str, path: &str, dest: Option<&str>) -> Self {
-        let (code, description) = node_code(err);
-        let target = match dest {
-            Some(dest) => format!("'{path}' -> '{dest}'"),
-            None => format!("'{path}'"),
+        let error = match dest {
+            Some(dest) => NodeError::from_io_dest(err, syscall, path, dest),
+            None => NodeError::from_io(err, syscall, path),
         };
-        NodeFsError(format!("Error: {code}: {description}, {syscall} {target}"))
+        NodeFsError(format!("Error: {error}"))
     }
 }
 
 impl fmt::Display for NodeFsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
-    }
-}
-
-/// libuv's name and text for a system error.
-fn node_code(err: &io::Error) -> (&'static str, &'static str) {
-    const EPERM: (&str, &str) = ("EPERM", "operation not permitted");
-    const ENOENT: (&str, &str) = ("ENOENT", "no such file or directory");
-    const EACCES: (&str, &str) = ("EACCES", "permission denied");
-    const EBUSY: (&str, &str) = ("EBUSY", "resource busy or locked");
-    const EEXIST: (&str, &str) = ("EEXIST", "file already exists");
-    const EXDEV: (&str, &str) = ("EXDEV", "cross-device link not permitted");
-    const ENOTDIR: (&str, &str) = ("ENOTDIR", "not a directory");
-    const EISDIR: (&str, &str) = ("EISDIR", "illegal operation on a directory");
-    const ENOSPC: (&str, &str) = ("ENOSPC", "no space left on device");
-    const EROFS: (&str, &str) = ("EROFS", "read-only file system");
-    const ENOTEMPTY: (&str, &str) = ("ENOTEMPTY", "directory not empty");
-    const UNKNOWN: (&str, &str) = ("UNKNOWN", "unknown error");
-    let raw = err.raw_os_error().unwrap_or(-1);
-    if cfg!(windows) {
-        // libuv's uv_translate_sys_error.
-        match raw {
-            2 | 3 | 123 | 161 => ENOENT,
-            5 => EPERM,
-            32 | 33 => EBUSY,
-            17 => EXDEV,
-            19 => EROFS,
-            39 | 112 => ENOSPC,
-            80 | 183 => EEXIST,
-            145 => ENOTEMPTY,
-            267 => ENOTDIR,
-            _ => UNKNOWN,
-        }
-    } else {
-        match raw {
-            1 => EPERM,
-            2 => ENOENT,
-            13 => EACCES,
-            16 => EBUSY,
-            17 => EEXIST,
-            18 => EXDEV,
-            20 => ENOTDIR,
-            21 => EISDIR,
-            28 => ENOSPC,
-            30 => EROFS,
-            39 | 66 => ENOTEMPTY,
-            _ => UNKNOWN,
-        }
     }
 }

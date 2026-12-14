@@ -1,0 +1,140 @@
+{
+ "files": [
+  [
+   "old-pplus",
+   null
+  ],
+  [
+   "pplus",
+   "Project+:0123456789abcdef0123456789abcdef"
+  ],
+  [
+   "cobalt",
+   "Cobalt:ddf5a650825fa98d7a81d83351f091aa"
+  ],
+  [
+   "cobalt-offline",
+   "Cobalt:76f206408cd31b2404112978161fe302"
+  ],
+  [
+   "cobalt-1.34",
+   "Cobalt:fe22b89a8cf4cdaac89bc39227111c9f"
+  ],
+  [
+   "cobalt-older",
+   "Cobalt:00000000000000000000000000000000"
+  ],
+  [
+   "pex",
+   "P+Ex:812d2df3a26681ce57c335c54e675a8a"
+  ],
+  [
+   "pex-older",
+   "P+Ex:00000000000000000000000000000000"
+  ],
+  [
+   "rex",
+   "rex_:747b3fc31200c2aea36293fa91b2c657"
+  ],
+  [
+   "raturdays",
+   "rex_:e63ae1cefbd553d066dc045ac945e209"
+  ],
+  [
+   "rex-older",
+   "rex_:00000000000000000000000000000000"
+  ]
+ ],
+ "filters": {
+  "pplus": {
+   "type": "game",
+   "pplus": true,
+   "builds": [],
+   "folders": []
+  },
+  "cobalt-1.35": {
+   "type": "game",
+   "pplus": false,
+   "builds": [
+    "Cobalt:ddf5a650825fa98d7a81d83351f091aa",
+    "Cobalt:76f206408cd31b2404112978161fe302"
+   ],
+   "folders": []
+  },
+  "pex-1.8": {
+   "type": "game",
+   "pplus": false,
+   "builds": [
+    "P+Ex:812d2df3a26681ce57c335c54e675a8a",
+    "P+Ex:1107eae3a660b2b98e6e2d535ef8730a"
+   ],
+   "folders": [
+    "P+Ex"
+   ]
+  },
+  "cobalt-1.34": {
+   "type": "game",
+   "pplus": false,
+   "builds": [
+    "Cobalt:fe22b89a8cf4cdaac89bc39227111c9f",
+    "Cobalt:ee8a6422b0cd2077861a51574b09e742"
+   ],
+   "folders": []
+  },
+  "rex-0.5": {
+   "type": "game",
+   "pplus": false,
+   "builds": [
+    "rex_:747b3fc31200c2aea36293fa91b2c657",
+    "rex_:2ca73eed0dbd9a83044d040a74bede71"
+   ],
+   "folders": []
+  },
+  "rex-raturdays-1.2.0": {
+   "type": "game",
+   "pplus": false,
+   "builds": [
+    "rex_:e63ae1cefbd553d066dc045ac945e209",
+    "rex_:3c1e0089c85df1b730f38df65c3f89f0"
+   ],
+   "folders": []
+  },
+  "pplus,rex-0.5": {
+   "type": "game",
+   "pplus": true,
+   "builds": [
+    "rex_:747b3fc31200c2aea36293fa91b2c657",
+    "rex_:2ca73eed0dbd9a83044d040a74bede71"
+   ],
+   "folders": []
+  },
+  "cobalt-1.35,rex-0.5": {
+   "type": "game",
+   "pplus": false,
+   "builds": [
+    "Cobalt:ddf5a650825fa98d7a81d83351f091aa",
+    "Cobalt:76f206408cd31b2404112978161fe302",
+    "rex_:747b3fc31200c2aea36293fa91b2c657",
+    "rex_:2ca73eed0dbd9a83044d040a74bede71"
+   ],
+   "folders": []
+  },
+  "vbrawl-v4": {
+   "type": "game",
+   "pplus": false,
+   "builds": [
+    "vBrawl:674a794ad300efdf60d8ee38928479a0",
+    "vBrawl:296052b5635553021f3a666c5370d826"
+   ],
+   "folders": [
+    "vBrawl"
+   ]
+  },
+  "no-such-game": {
+   "type": "game",
+   "pplus": false,
+   "builds": [],
+   "folders": []
+  }
+ }
+}

@@ -90,3 +90,19 @@ pub fn scratch(name: &str) -> PathBuf {
     dir
 }
 pub mod queries;
+
+/// Filters as a test of the TypeScript writes them (`{ type: "duration", minFrames: 100 }`).
+pub fn filters(list: serde_json::Value) -> Vec<ppo_database::filters::types::ReplayFilter> {
+    serde_json::from_value(list).unwrap()
+}
+
+/// `query.selectAll(["file", "game"]).execute()` of the filter tests: the rows as JavaScript objects
+/// (`_id` is the game's, the later of the two columns of that name).
+pub fn filtered_rows(db: &Connection, list: serde_json::Value) -> Vec<serde_json::Map<String, serde_json::Value>> {
+    all_objects(db, &ppo_database::filters::apply::select_all_filtered(&filters(list))).unwrap()
+}
+
+/// The `name` of each row.
+pub fn names_of(rows: &[serde_json::Map<String, serde_json::Value>]) -> Vec<String> {
+    rows.iter().map(|row| row["name"].as_str().unwrap().to_owned()).collect()
+}

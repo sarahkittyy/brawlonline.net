@@ -1,4 +1,5 @@
 use indexmap::IndexMap;
+use ppo_common::chunk::chunk;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
@@ -9,15 +10,7 @@ use crate::sqlite::{self, Param, Statement};
 use super::file_repository::insert_returning_all;
 
 // SQLite has a limit of 999 parameters per query
-const SQLITE_PARAM_LIMIT_BATCH_SIZE: usize = 500;
-
-// TODO(port): use ppo_common::chunk::chunk (src/common/chunk.ts) once that crate is in the tree.
-fn chunk<T: Clone>(items: &[T], chunk_size: usize) -> Vec<Vec<T>> {
-    if chunk_size == 0 {
-        return Vec::new();
-    }
-    items.chunks(chunk_size).map(<[T]>::to_vec).collect()
-}
+const SQLITE_PARAM_LIMIT_BATCH_SIZE: i64 = 500;
 
 /// A player of the replays (by connect code): the name and character of their most games.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
