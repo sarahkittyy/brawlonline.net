@@ -25,15 +25,29 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
 | `pack.ts` | `src/pack.rs` | 4 / 4 (pack.test.ts) + 7 / 7 ("a card from a pack" of games.test.ts) | none yet |
 | `card_files.ts` | `src/card_files.rs` | 8 / 8, each on FAT16 and FAT32 (16 runs) | none yet |
 | `card_files_testing.ts` | `src/card_files_testing.rs` | (helper) | - |
+| `games.ts` | `src/games.rs` | 29 / 29 (games.test.ts: "the games on this computer" 13 in `tests/games_local.rs`; "a game from its makers' download" 7, "a game from its makers' card file" 3, "a game listed by its files" 6 in `tests/games_sources.rs`) | none |
+| `ipc.ts` | `src/ipc.rs` | (channel names) | - |
+| `setup.ts` | `src/setup.rs` | no TS tests; `tests/endpoints.rs` (every channel, the start, the event, the stand-ins' calls) | no golden of the real setup.ts |
 
 ## What is left
 
-`games.ts`, `ipc.ts`, `setup.ts`; golden files.
+- An endpoints golden running the real setup.ts (as crates/replays/tests/golden/endpoints.golden.ts
+  does): `tests/endpoints.rs` checks the answers against what setup.ts says, not against its run.
+- A catalog golden (parseCatalog over many made-wrong catalogs).
 
 ## Needs from others
 
 - `CardCodeset` (mods/types.ts) is defined here (`types::CardCodeset`, same two fields): the mods
   manager imports this crate's `InstalledGame`, so this crate cannot depend on ppo-dolphin-mods.
+  `games::CatalogNewest` (mods/online_release.ts) likewise.
+- `setup::GamesDolphin` (the Dolphin manager): `netplayFolder()`, `runningCatalogId()`,
+  `gameReleases = hook` (`set_game_releases`), `await startCardMigration()`.
+- `setup::GamesMods` (the mods manager): `setCatalogGames(list, removed)`,
+  `playerCardsOf({ cardRoot, launcherSha256 })`, `runningCatalogId()`, `catalogNewest = hook`
+  (`set_catalog_newest`).
+- `GamesSetup::open_path`: Electron's `shell.openPath(path)` ("" or the error text).
+- `GamesSetup::env` / `is_packaged`: `process.env` and `app.isPackaged` for `readTestMode` and
+  `PPO_GAMES_CATALOG`.
 
 ## How other crates use this
 
@@ -47,6 +61,17 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
   an entry whose id has spaces around it goes after the others. Ported as it is.
 
 ## Deviations
+
+- One download at a time: the original chains each install on a promise; here a fair tokio mutex
+  is taken in the order asked (same order, same queue shown).
+- `app.whenReady().then(...)` in setup.ts: the start (card migration, the games told to the mods
+  manager, the saves) is spawned when `setup` runs, the app being ready by then in Tauri.
+- `games_installRelease` with a `reason` other than "download" keeps it as "replay" (the original
+  writes whatever text the page sent into installed.json; the page only sends the two).
+- The log line of a save that cannot be inflated past its size says "unexpected end of file"
+  where Node's text is its own (log only).
+- `rm(path, { force: true })` of a folder (an old launcher file that is a folder) answers a
+  SystemError named error with Node's EISDIR text.
 
 - `card_files_testing` deflates with flate2, so its lists and packs are not Node's bytes (test
   helper only; what they hold is the same).

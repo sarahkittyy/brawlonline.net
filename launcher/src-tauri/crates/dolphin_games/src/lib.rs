@@ -11,8 +11,10 @@ pub mod card_files_testing;
 pub mod catalog;
 pub mod error;
 pub mod games;
+pub mod ipc;
 mod file;
 pub mod pack;
+pub mod setup;
 pub mod types;
 
 pub use error::{GamesError, GamesResult};

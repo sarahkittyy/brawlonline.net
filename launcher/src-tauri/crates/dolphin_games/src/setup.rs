@@ -1,0 +1,294 @@
+//! games/setup.ts: the games store, its endpoints, and the games manager told what is on this computer.
+//!
+//! What setup.ts took from the Dolphin manager and the mods manager is taken here as the calls it
+//! made of them: the `GamesDolphin` and `GamesMods` traits, each method with the TypeScript call it
+//! stands for (PORT_NOTES.md "Needs from others"); Electron's `shell.openPath` is `open_path`.
+
+use crate::games::{CatalogNewest, Games, GamesOptions, GAMES_FOLDER};
+use crate::ipc::*;
+use crate::types::{InstalledGame, KeptRelease, KeptReleaseReason};
+use crate::{GamesError, GamesResult};
+use futures::future::BoxFuture;
+use ppo_common::node_path;
+use ppo_common::test_mode::read_test_mode;
+use ppo_core::Scope;
+use ppo_ipc::{Events, IpcError, Registry, Success};
+use serde_json::{json, Value};
+use std::sync::{Arc, Mutex};
+
+const LOG: Scope = Scope::new("dolphin/games");
+
+/// Where the catalog is, beside the launcher's other downloads on the site.
+pub fn catalog_url_for(site: &str) -> String {
+    format!("{}/downloads/games/catalog.json", site.trim_end_matches('/'))
+}
+
+/// A mod's catalog game's newest release (`mods.catalogNewest`).
+pub type CatalogNewestHook = Arc<dyn Fn(String) -> BoxFuture<'static, Option<CatalogNewest>> + Send + Sync>;
+/// The older releases kept for replays (`dolphinManager.gameReleases`).
+pub type GameReleasesHook = Arc<dyn Fn() -> BoxFuture<'static, Vec<KeptRelease>> + Send + Sync>;
+
+/// What setup.ts calls of the Dolphin manager.
+pub trait GamesDolphin: Send + Sync {
+    /// `dolphinManager.netplayFolder()`
+    fn netplay_folder(&self) -> String;
+    /// `dolphinManager.runningCatalogId()`: the catalog game a room plays now, if any.
+    fn running_catalog_id(&self) -> Option<String>;
+    /// `dolphinManager.gameReleases = hook`
+    fn set_game_releases(&self, hook: GameReleasesHook);
+    /// `await dolphinManager.startCardMigration()`; its error as `String(err)`.
+    fn start_card_migration(&self) -> BoxFuture<'static, Result<(), String>>;
+}
+
+/// What setup.ts calls of the mods manager.
+pub trait GamesMods: Send + Sync {
+    /// `await mods.setCatalogGames(list, removed)`
+    fn set_catalog_games(&self, list: Vec<InstalledGame>, removed: Option<String>) -> BoxFuture<'static, GamesResult<()>>;
+    /// `mods.playerCardsOf({ cardRoot, launcherSha256 })`
+    fn player_cards_of(&self, card_root: Option<String>, launcher_sha256: Option<String>) -> BoxFuture<'static, GamesResult<Vec<String>>>;
+    /// `mods.runningCatalogId()`
+    fn running_catalog_id(&self) -> Option<String>;
+    /// `mods.catalogNewest = hook`
+    fn set_catalog_newest(&self, hook: CatalogNewestHook);
+}
+
+/// What `setupGamesIpc` took, and what it read of Electron and the process.
+pub struct GamesSetup {
+    pub dolphin: Arc<dyn GamesDolphin>,
+    pub mods: Arc<dyn GamesMods>,
+    /// The site the launcher's services are on (staging's, in staging).
+    pub site: String,
+    /// `shell.openPath(path)`: "" when it opened, else the error text.
+    pub open_path: Arc<dyn Fn(String) -> BoxFuture<'static, String> + Send + Sync>,
+    /// `process.env`
+    pub env: Arc<dyn Fn(&str) -> Option<String> + Send + Sync>,
+    /// `app.isPackaged`
+    pub is_packaged: bool,
+    /// The store's other options (tests: `fetch`); `root`, `catalogUrl` and the callbacks are set here.
+    pub base: Option<GamesOptions>,
+}
+
+/// The store of the game files' folder now (`games()`): one store per folder.
+#[derive(Clone)]
+pub struct GamesHandle {
+    inner: Arc<HandleInner>,
+}
+
+struct HandleInner {
+    dolphin: Arc<dyn GamesDolphin>,
+    mods: Arc<dyn GamesMods>,
+    catalog_url: String,
+    events: Events,
+    base: Option<GamesOptions>,
+    store: Mutex<Option<(String, Games)>>,
+}
+
+impl GamesHandle {
+    pub fn games(&self) -> Games {
+        let i = &self.inner;
+        let now = node_path::join(&[&i.dolphin.netplay_folder(), GAMES_FOLDER]);
+        let mut store = i.store.lock().unwrap();
+        if let Some((root, games)) = store.as_ref() {
+            if *root == now {
+                return games.clone();
+            }
+        }
+        let mut options = i.base.clone().unwrap_or_else(|| GamesOptions::new(String::new, String::new()));
+        let r = now.clone();
+        options.root = Arc::new(move || r.clone());
+        options.catalog_url = i.catalog_url.clone();
+        if options.free_bytes.is_none() {
+            options.free_bytes = Some(Arc::new(|folder| ppo_dolphin_install::disk_space::free_disk_bytes_boxed(&folder)));
+        }
+        // warn: main.log keeps warn and up in packaged builds; installs, updates and failures belong in bug reports.
+        options.log = Some(Arc::new(|message| LOG.warn(message)));
+        let events = i.events.clone();
+        options.on_change = Some(Arc::new(move |state| events.emit(GAMES_STATE, state)));
+        let mods = i.mods.clone();
+        options.on_installed = Some(Arc::new(move |list, removed| mods.set_catalog_games(list, removed)));
+        // The player's own copies of a game are where its download copies from (bug #670), never the game itself.
+        let mods = i.mods.clone();
+        options.player_cards = Some(Arc::new(move |game| mods.player_cards_of(game.card.root.clone(), game.launcher.as_ref().map(|l| l.sha256.clone()))));
+        let games = Games::new(options);
+        *store = Some((now, games.clone()));
+        games
+    }
+}
+
+fn truthy(v: Option<&Value>) -> bool {
+    match v {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(b)) => *b,
+        Some(Value::Number(n)) => n.as_f64().is_some_and(|f| f != 0.0 && !f.is_nan()),
+        Some(Value::String(s)) => !s.is_empty(),
+        Some(_) => true,
+    }
+}
+
+/// A payload's field as the text the store is given (anything else: `String(value)` of it).
+fn text(payload: &Value, key: &str) -> String {
+    match payload.get(key) {
+        Some(Value::String(s)) => s.clone(),
+        None => "undefined".to_owned(),
+        Some(Value::Null) => "null".to_owned(),
+        Some(v) => v.to_string(),
+    }
+}
+
+/// `{ ok: true, state } | { ok: false, cancelled, message }`
+fn install_answer(result: GamesResult<crate::types::GamesState>) -> Value {
+    match result {
+        Ok(state) => json!({ "ok": true, "state": state }),
+        Err(err) => json!({ "ok": false, "cancelled": err.is_cancelled(), "message": err.message }),
+    }
+}
+
+/// setup.ts.
+pub fn setup(registry: &mut Registry, events: Events, deps: GamesSetup) -> GamesHandle {
+    let GamesSetup { dolphin, mods, site, open_path, env, is_packaged, base } = deps;
+    let test_active = read_test_mode(&|k| env(k), is_packaged).map(|t| t.active).unwrap_or(false);
+    // Another catalog, to try a store before it is published (`PPO_GAMES_CATALOG=http://127.0.0.1:8787/catalog.json`).
+    let catalog_url = env("PPO_GAMES_CATALOG")
+        .map(|v| ppo_common::js::trim(&v).to_owned())
+        .filter(|v| test_active && !v.is_empty())
+        .unwrap_or_else(|| catalog_url_for(&site));
+    let handle = GamesHandle { inner: Arc::new(HandleInner { dolphin: dolphin.clone(), mods: mods.clone(), catalog_url, events, base, store: Mutex::new(None) }) };
+
+    // Replays of an older release play on it where it is kept (games.ts `releases`).
+    let h = handle.clone();
+    dolphin.set_game_releases(Arc::new(move || {
+        let games = h.games();
+        Box::pin(async move { games.releases(None).await })
+    }));
+    // A mod plays online on its catalog game's newest release (mods/online_release.ts).
+    let h = handle.clone();
+    mods.set_catalog_newest(Arc::new(move |id| {
+        let games = h.games();
+        Box::pin(async move { games.newest_release(&id).await })
+    }));
+    // The games already here are in the list before the page is opened (`app.whenReady()`: the
+    // app is ready when the endpoints are set up).
+    {
+        let (h, dolphin, mods) = (handle.clone(), dolphin.clone(), mods.clone());
+        tokio::spawn(async move {
+            let ready: Result<(), String> = async {
+                // One SD card per game first (a game that was the player's own copy is not whole after it).
+                dolphin.start_card_migration().await?;
+                mods.set_catalog_games(h.games().installed().await, None).await.map_err(|e| e.js_string())?;
+                // Games installed before the catalog had their save get it.
+                let games = h.games();
+                tokio::spawn(async move {
+                    if let Err(err) = games.fetch_saves().await {
+                        LOG.warn(format!("the games' saves could not be downloaded: {err}"));
+                    }
+                });
+                Ok(())
+            }
+            .await;
+            if let Err(err) = ready {
+                LOG.warn(format!("the downloaded games could not be listed: {err}"));
+            }
+        });
+    }
+
+    let (h, m) = (handle.clone(), mods.clone());
+    registry.handle(GAMES_GET_STATE, move |payload: Value| {
+        let (h, m) = (h.clone(), m.clone());
+        async move {
+            let refresh = truthy(payload.get("refresh"));
+            let state = h.games().state(refresh).await?;
+            if refresh {
+                // The page opened: files deleted since are seen (the games manager's list says they are missing).
+                let games = h.games();
+                tokio::spawn(async move {
+                    let list = games.installed().await;
+                    if let Err(err) = m.set_catalog_games(list, None).await {
+                        LOG.warn(format!("the downloaded games could not be listed: {err}"));
+                    }
+                });
+            }
+            Ok(serde_json::to_value(state)?)
+        }
+    });
+
+    let (h, d, m) = (handle.clone(), dolphin.clone(), mods.clone());
+    registry.handle(GAMES_INSTALL, move |payload: Value| {
+        let (h, d, m) = (h.clone(), d.clone(), m.clone());
+        async move {
+            let id = text(&payload, "id");
+            // Its files are open in Dolphin while a room or online mod plays it.
+            if m.running_catalog_id().as_deref() == Some(id.as_str()) || d.running_catalog_id().as_deref() == Some(id.as_str()) {
+                return Ok(install_answer(Err(GamesError::error("Close the game first."))));
+            }
+            Ok(install_answer(h.games().install(&id).await))
+        }
+    });
+
+    let h = handle.clone();
+    registry.handle(GAMES_INSTALL_RELEASE, move |payload: Value| {
+        let h = h.clone();
+        async move {
+            let reason = match payload.get("reason").and_then(Value::as_str) {
+                Some("download") => KeptReleaseReason::Download,
+                _ => KeptReleaseReason::Replay,
+            };
+            Ok(install_answer(h.games().install_release(&text(&payload, "id"), &text(&payload, "release"), reason).await))
+        }
+    });
+
+    let h = handle.clone();
+    registry.handle(GAMES_CANCEL, move |_: Value| {
+        let h = h.clone();
+        async move {
+            h.games().cancel();
+            Ok(Success::OK)
+        }
+    });
+
+    let (h, d, m) = (handle.clone(), dolphin.clone(), mods.clone());
+    registry.handle(GAMES_REMOVE, move |payload: Value| {
+        let (h, d, m) = (h.clone(), d.clone(), m.clone());
+        async move {
+            let id = text(&payload, "id");
+            if m.running_catalog_id().as_deref() == Some(id.as_str()) || d.running_catalog_id().as_deref() == Some(id.as_str()) {
+                return Err(IpcError::new("Close the game first."));
+            }
+            h.games().remove(&id).await?;
+            Ok(Success::OK)
+        }
+    });
+
+    let h = handle.clone();
+    registry.handle(GAMES_REMOVE_RELEASE, move |payload: Value| {
+        let h = h.clone();
+        async move {
+            // (a replay plays on a copy of its card, _preparePlusFamilySdCard: nothing of it is open)
+            h.games().remove_release(&text(&payload, "id"), &text(&payload, "release")).await?;
+            Ok(Success::OK)
+        }
+    });
+
+    let h = handle.clone();
+    registry.handle(GAMES_ON_DISK, move |_: Value| {
+        let h = h.clone();
+        async move { Ok(h.games().on_disk().await) }
+    });
+
+    let h = handle.clone();
+    registry.handle(GAMES_OPEN_FOLDER, move |payload: Value| {
+        let (h, open_path) = (h.clone(), open_path.clone());
+        async move {
+            let id = text(&payload, "id");
+            if !crate::catalog::is_game_id(&id) {
+                return Err(IpcError::new("Not a game."));
+            }
+            let error = open_path(h.games().folder(&id)).await;
+            if !error.is_empty() {
+                return Err(IpcError::new(error));
+            }
+            Ok(Success::OK)
+        }
+    });
+
+    handle
+}
