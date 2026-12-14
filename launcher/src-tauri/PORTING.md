@@ -92,7 +92,15 @@ Three kinds of proof. A work package is done when all that apply are in the repo
    script run as `node_modules/electron/dist/electron.exe <script.js>`: see
    `crates/platform/tests/golden`. The pre-commit hook reformats committed scripts with prettier.
    A script that opens a socket to 127.0.0.1 calls `net.setDefaultAutoSelectFamily(false)` first:
-   on this PC Node otherwise gives the connection up after 250 ms.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
+   on this PC Node otherwise gives the connection up after 250 ms. Run `eslint --fix` on a golden
+   script before committing it, or lint-staged leaves the tree changed; eslint refuses number
+   literals that lose precision and a literal U+2028 in a string. A golden file cannot hold a lone
+   surrogate: write `toWellFormed()` text. Code that logs or starts a worker needs `electron-log`,
+   `threads` and `utils/register_worker` replaced before it is imported: see
+   `crates/replays/tests/golden/_mocks.ts` and `crates/database/tests/golden/support.ts`; a script
+   whose code leaves a timer running must exit by itself. Code that reads local time: the ported
+   function takes the time zone and the script sets `process.env.TZ`. Answers that depend on the
+   file system's case rules are Windows answers: the Rust test is `#[cfg(windows)]`.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
    are compared byte for byte, or field by field where bytes hold a time.
 
 3. **Parity probes** for endpoints, once the module is switched: `tools/parity/probes/<module>.js`
@@ -232,6 +240,15 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
 - `ppo-social`: request header names go out lower-case in hyper's order; a wrong-typed payload
   field is refused at the endpoint where the original threw a `TypeError` deeper in; a rejected
   `pollHidden` is logged where the original left an unhandled rejection.
+- `ppo-replays`: the highlights worker is a queue of blocking jobs, not a thread with the
+  original's "highlights worker: ..." log line and two-minute idle timer; a cache row whose
+  `result` is not JSON logs the port's own text, not V8's; a kept game's name cut inside a
+  surrogate pair has U+FFFD.
+- Copies to fold into one: `ppo-replays` has private `js`, `js_date`, `node_path`, `node_fs`,
+  `zlib` and a `pplus_releases` piece (belong in `ppo-common`), `FolderMove` and `safeFileName`
+  (belong to the dolphin crates); `ppo-social` has a private `js`. `ppo-dolphin-base`'s
+  `PlaybackMark` writes its keys in another order than `replay_marks.ts`, and its `SavedClip`
+  duplicates `ppo-replays`'.
 
 ## Open questions
 
@@ -267,11 +284,11 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 5 | platform | start of `main/main.ts`, electron-log, url scheme, bootstrap | `ppo-platform` | ported (Windows; macOS/Linux system code never built) |
 | 6 | the window | window, web view behaviour, menus, dialogs, drag and drop | `app`, `src/tauri/bridge` | doing |
 | 7 | social | `social/`, `social/discord/` | `ppo-social` | ported (Windows) |
-| 8 | replays 1: the files | `replays/` format, stats, highlights | `ppo-replays` | doing |
+| 8 | replays 1: the files | `replays/` format, stats, highlights | `ppo-replays` | ported (Windows) |
 | 9 | settings | `settings/` | `ppo-settings` | doing |
 | 10 | accounts | `accounts/` | `ppo-accounts` | doing |
 | 11 | game_assets | `game_assets/` | `ppo-game-assets` | todo (after 2) |
-| 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | todo (after 3, 8) |
+| 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | doing |
 | 13 | spectate | `spectate/` | `ppo-spectate` | doing |
 | 14 | dolphin install | `dolphin/install/` | `ppo-dolphin-install` | todo (after 2, 4) |
 | 15 | dolphin mods | `dolphin/mods/` | `ppo-dolphin-mods` | todo (after 14) |
