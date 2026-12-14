@@ -467,8 +467,19 @@ impl PPlusVersions {
 
     /// A release's manifest (on disk once fetched; checked against the index's sha256).
     pub async fn manifest(&self, release: &str) -> InstallResult<ReleaseManifest> {
+        let cached = self.cached_manifest(release).await;
+        self.manifest_after_read(release, cached).await
+    }
+
+    /// `manifest`'s first step: the copy on disk, `None` when it cannot be read.
+    async fn cached_manifest(&self, release: &str) -> Option<Vec<u8>> {
         let file = node_path::join(&[&self.inner.root, "releases", &format!("{release}.json")]);
-        let cached = fsx::read_file(&file).await.ok();
+        fsx::read_file(&file).await.ok()
+    }
+
+    /// `manifest` from its second step on.
+    async fn manifest_after_read(&self, release: &str, cached: Option<Vec<u8>>) -> InstallResult<ReleaseManifest> {
+        let file = node_path::join(&[&self.inner.root, "releases", &format!("{release}.json")]);
         let index = self.index(false).await;
         let entry = index.as_ref().and_then(|index| index.releases.iter().find(|r| r.release == release));
         if let Some(cached) = &cached {
@@ -500,15 +511,22 @@ impl PPlusVersions {
     pub async fn plan(&self, release: &str) -> InstallResult<Plan> {
         // Promise.all: both are read at once, and the failure that comes first is the one thrown.
         let order = AtomicUsize::new(0);
-        let read = |release: &str| {
+        let read = |release: &str, cached: Option<Vec<u8>>| {
             let release = release.to_owned();
             let order = &order;
             async move {
-                let result = self.manifest(&release).await;
+                let result = self.manifest_after_read(&release, cached).await;
                 (result, order.fetch_add(1, Ordering::Relaxed))
             }
         };
-        let ((current, current_at), (target, target_at)) = futures::join!(read(&self.inner.current_release), read(release));
+        // Both copies on disk are read before either manifest goes on. In Node the two readFile calls
+        // start together and take the same trips to the thread pool, so the second manifest asks for
+        // the index before the first has put one in the cache: with no index cached, both fetch it
+        // (and, offline, both log that they could not). Two tokio reads keep no such order: the
+        // second could end after the first manifest had already read the index from disk.
+        let (current_cached, target_cached) = futures::join!(self.cached_manifest(&self.inner.current_release), self.cached_manifest(release));
+        let ((current, current_at), (target, target_at)) =
+            futures::join!(read(&self.inner.current_release, current_cached), read(release, target_cached));
         let (current, target) = match (current, target) {
             (Ok(current), Ok(target)) => (current, target),
             (Err(first), Err(second)) => return Err(if current_at < target_at { first } else { second }),
