@@ -11,6 +11,7 @@ use crate::error::DatabaseError;
 use crate::migrate_to_latest::{migrate_with, MigrationStatus};
 use crate::migrations;
 use crate::sqlite::{all, Statement};
+use crate::start::{FirstAwait, MAIN_LOOP};
 
 /// `import log from "electron-log"`: the unscoped log.
 const LOG: Scope = Scope::new("");
@@ -23,8 +24,12 @@ const DATABASE_USER_VERSION: i64 = 2;
 
 /// Apply SQLite PRAGMA settings for optimal performance.
 /// These settings significantly improve bulk insert and query performance.
-fn apply_pragma_settings(db: &Database) {
+///
+/// The line is logged at once; the first statement is the original's first `await`, and waits for
+/// the driver's start (start.rs).
+fn apply_pragma_settings(db: &Database, first_await: &mut FirstAwait) {
     LOG.info("Applying SQLite PRAGMA settings for performance optimization");
+    first_await.reached();
 
     let pragma = |sql: &'static str| db.call_blocking(move |db| all(db, &Statement::raw(sql), |_, _| Ok(())).map(|_| ()));
     let apply = || -> Result<(), DatabaseError> {
@@ -71,15 +76,19 @@ fn apply_pragma_settings(db: &Database) {
 /// `migrations_folder` is only written to the log ("Running migrations in ..."): the Electron
 /// launcher ran its migrations from that folder, this one has them compiled in.
 ///
-/// The work is done on a thread of its own, so this can be awaited from an async task.
+/// The work is done on a thread of its own, so this can be awaited from an async task. An app that
+/// called [`crate::start::expect_create`] is let go on once this call has done what the original did
+/// before its first `await`; what comes after waits at [`crate::start`]'s gates while the app holds
+/// them.
 pub async fn create_database(database_path: Option<&Path>, migrations_folder: &Path) -> Result<Database, DatabaseError> {
     let database_path = database_path.map(Path::to_path_buf);
     let migrations_folder = migrations_folder.to_path_buf();
+    let first_await = FirstAwait::take();
     let (answer, receiver) = oneshot::channel();
     std::thread::Builder::new()
         .name("replay-database-open".to_string())
         .spawn(move || {
-            let _ = answer.send(create_database_blocking(database_path.as_deref(), &migrations_folder));
+            let _ = answer.send(create_database_with(database_path.as_deref(), &migrations_folder, first_await));
         })
         .map_err(|err| DatabaseError::Error(err.to_string()))?;
     receiver.await.unwrap_or_else(|_| Err(DatabaseError::error("the database could not be opened")))
@@ -87,18 +96,23 @@ pub async fn create_database(database_path: Option<&Path>, migrations_folder: &P
 
 /// [`create_database`] for a caller that is not async: waits on this thread.
 pub fn create_database_blocking(database_path: Option<&Path>, migrations_folder: &Path) -> Result<Database, DatabaseError> {
-    match init_database_and_run_migrations(database_path, migrations_folder, false) {
+    create_database_with(database_path, migrations_folder, FirstAwait::none())
+}
+
+fn create_database_with(database_path: Option<&Path>, migrations_folder: &Path, mut first_await: FirstAwait) -> Result<Database, DatabaseError> {
+    match init_database_and_run_migrations(database_path, migrations_folder, false, &mut first_await) {
         Ok(database) => return Ok(database),
         Err(err) => LOG.warn(format!("Error creating database: {err}. Force retrying...")),
     }
 
-    init_database_and_run_migrations(database_path, migrations_folder, true)
+    init_database_and_run_migrations(database_path, migrations_folder, true, &mut first_await)
 }
 
 fn init_database_and_run_migrations(
     database_path: Option<&Path>,
     migrations_folder: &Path,
     force: bool,
+    first_await: &mut FirstAwait,
 ) -> Result<Database, DatabaseError> {
     // `if (databasePath)`: an empty path is none.
     let database_path = database_path.map(|path| path.to_string_lossy().into_owned()).filter(|path| !path.is_empty());
@@ -110,14 +124,14 @@ fn init_database_and_run_migrations(
         match user_version {
             None => {
                 LOG.warn("Database is corrupted or unreadable. Recreating database.");
-                backup_and_recreate_database(&database_path)?;
+                backup_and_recreate_database(&database_path, first_await)?;
             }
             Some(user_version) => {
                 LOG.info(format!(
                     "Current database user version is {user_version}. Latest version is {DATABASE_USER_VERSION}."
                 ));
                 if user_version != DATABASE_USER_VERSION || force {
-                    backup_and_recreate_database(&database_path)?;
+                    backup_and_recreate_database(&database_path, first_await)?;
                 }
             }
         }
@@ -131,7 +145,7 @@ fn init_database_and_run_migrations(
 
     let ready = (|| {
         // Apply performance optimizations via PRAGMA settings
-        apply_pragma_settings(&database);
+        apply_pragma_settings(&database, first_await);
 
         LOG.info(format!("Running migrations in {}", migrations_folder.to_string_lossy()));
 
@@ -186,10 +200,13 @@ fn get_database_user_version(database_path: &str) -> Option<i64> {
     }
 }
 
-fn backup_and_recreate_database(database_path: &str) -> Result<(), DatabaseError> {
+fn backup_and_recreate_database(database_path: &str, first_await: &mut FirstAwait) -> Result<(), DatabaseError> {
     // We want to hard-reset/re-index the database
     let backup_database_path = format!("{database_path}.bak");
     LOG.info(format!("Backing up database to: {backup_database_path}"));
+    // `await rm(...)`: the original's first `await`, answered on the main process's loop (start.rs).
+    first_await.reached();
+    MAIN_LOOP.pass();
 
     let backup = || -> Result<(), NodeFsError> {
         // Delete the existing backup if necessary

@@ -53,13 +53,15 @@ impl std::fmt::Debug for Database {
 impl Database {
     /// Opens `source` (a file's path, or ":memory:") on a thread of its own:
     /// `new Kysely({ dialect: new SqliteWorkerDialect({ source }) })`. Like it, this does not
-    /// fail: a database that cannot be opened fails each call.
+    /// fail: a database that cannot be opened fails each call. The file is opened when the driver
+    /// may start ([`crate::start::DRIVER`]: at once unless the app holds it), and calls wait for it.
     pub fn open(source: &str) -> Database {
         let (jobs, queue) = mpsc::channel::<Job>();
         let source = source.to_string();
         thread::Builder::new()
             .name("replay-database".to_string())
             .spawn(move || {
+                crate::start::DRIVER.pass();
                 let mut worker = match open_connection(&source) {
                     Ok(connection) => Worker::Open(connection),
                     Err(error) => Worker::Failed(error),

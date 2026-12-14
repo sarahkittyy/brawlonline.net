@@ -172,6 +172,32 @@ Two things about the connection that are easy to lose (`database.rs`, `open_conn
   for; with the switch on, every golden answer is the same.
 - Statements are prepared for each run, not cached, as the worker did.
 
+## When the opening goes on (`start.rs`)
+
+The original's `createDatabase` ran its first steps on the main process's thread before
+`setupReplaysIpc` returned ("Using database at", the `user_version` read, the version line, then
+"Backing up database to" or "Applying SQLite PRAGMA settings..."), and everything after its first
+`await` on Node's event loop, which Electron turns only once the app is ready: the backup's `rm`
+and `rename`, and the driver's start. kysely-generic-sqlite starts its driver on the first query
+with `import('kysely')`, a dynamic import of kysely's ES module build (about 200 files read through
+the loop), and only after it starts kysely-sqlite-worker's thread, which opens the file. In a
+second start of the launcher (`app.quit()` asked before ready), the process ended while that import
+was still being read: a probe on the file reads and on `worker_threads` (2026-12-14, three second
+starts) saw in each the import's 211 file reads begun and one of them answered when the process
+ended, and no worker made. So its main.log has
+"Applying SQLite PRAGMA settings..." and nothing of the database after it, and the file is never
+opened by the worker.
+
+Here the opening runs on a thread of its own, so the app says what it waits for:
+`start::expect_create()` before the setup that calls `create_database` and `CreateStarted::wait`
+after it (the first steps' lines come before the next module's, as in the original);
+`start::MAIN_LOOP` (the backup's file calls) and `start::DRIVER` (the connection is opened, and
+statements run, only once it is released: `Database::open`'s thread waits for it) are held by the
+app from its start and released when the app is ready; a second start never releases `DRIVER`
+(app PORT_NOTES, "Closing (22d)"). Unheld, nothing waits (tests, tools). `tests/start.rs`: the lines
+before each first `await`, nothing after it and the file not opened while held (Windows: a file
+SQLite has open cannot be renamed), the backup not made while `MAIN_LOOP` is held, all of it after.
+
 ## Golden files: how they are made
 
 From `launcher/`:

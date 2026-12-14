@@ -25,6 +25,7 @@ pub mod migrations;
 pub mod repositories;
 pub mod schema;
 pub mod sqlite;
+pub mod start;
 pub mod utils;
 
 pub use create_database::{create_database, create_database_blocking};
