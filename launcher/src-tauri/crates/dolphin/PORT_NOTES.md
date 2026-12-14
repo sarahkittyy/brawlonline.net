@@ -502,7 +502,16 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
 - The card migration: a file of a copy's manifest whose path or hash is not text fails the copy with
   "A file of the copy's manifest has no path or hash" (the original compares whatever is there).
 - The snapshot maker's NAND copy follows links (Node's `cp` copies a link as a link); a spawn failure's
-  message is built from the error's code as Node words it.
+  message is built from the error's code as Node words it. (Its start is the original's since
+  part C: dolphin_base's `node_spawn` with the same options, the executable's folder as the working
+  folder, the environment plus BRAWL_ONLINE_SNAPSHOT_MAKER, every stdio ignored, `windowsHide`, then
+  below-normal priority.) Not made the same yet: Node 20's `cp` makes a new link at the copy
+  (`symlink(path.resolve(dirname(src), readlink(src)), dest)`; libuv takes a junction for a link
+  too), which on Windows needs the symbolic-link right (Developer Mode or an administrator) and
+  otherwise fails the copy with EPERM, so the maker of that build is not started; the port copies
+  what the link points to. An outsider sees it only with a link or junction inside the Wii folder:
+  there the original's Windows launcher without that right logs the copy's EPERM and makes no
+  snapshot, the port makes one. No test: making a link needs that right on the test machine.
 - for_others.rs: a mod build given as JSON (`ModsDolphin::launch_mods_dolphin`,
   `ModsDolphinSetup::launch_plus_family_dolphin`) that does not read as dolphin_mods' `ModBuild`
   fails with a TypeError "Not a mod build: ..." (the original reads its fields as they are), and
