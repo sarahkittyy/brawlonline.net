@@ -119,7 +119,8 @@ Three kinds of proof. A work package is done when all that apply are in the repo
    Windows, Rust's `metadata.len()` 4096. Close a database before its `TempDir` is dropped. Connections to 127.0.0.1 are at times
    held up for seconds on this PC (for every program): a test's fake server is better behind a
    named pipe on Windows, as `crates/social/tests/common/mod.rs` does, and a test's waits give up
-   after a minute, not seconds. A golden script whose only live handle is an `unref()`ed timer
+   after a minute, not seconds (a client that takes a base URL over TCP keeps 127.0.0.1 and
+   tries a connection again when it is not made). A golden script whose only live handle is an `unref()`ed timer
    exits with code 0 and an empty file. Write U+2028 and U+FEFF in a script as `\u` escapes.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
    are compared byte for byte, or field by field where bytes hold a time.
 
@@ -296,6 +297,13 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   `protocols.rs` still gives its own `game-asset://` answer and `env.rs` its own cache root
   (no development case, `PPO_ASSET_CACHE` not trimmed): the switch-over calls
   `GameAssets::handle_game_asset_protocol` and `cache_dir()` instead.
+- `ppo-accounts`: `sessions.json` is saved one write at a time (the original's simultaneous
+  saves race on one `.tmp` file and the loser answers an error); a "v10" value of 3 to 14 bytes
+  fails to decrypt (it ends Electron's process); KWallet is not ported, so on KDE tokens are
+  stored plain and Electron's "v11" tokens are not read (those players log in once more); the
+  two start-up prefetch requests may reach the server in either order. At the switch-over
+  `ppo_accounts::setup` must run before the sidecar's Electron starts on the same profile, or
+  that Electron can write its own key over this one when it quits.
 - Copies to fold into one: `ppo-brawl-assets`' `node_path.rs` (`join`, `dirname`, `os.tmpdir()`,
   `mkdtemp`: `ppo-common` lacks them); `ppo-dolphin-base`'s `from_others.rs` and its own Node path, errno,
   tmpdir, number and date helpers (belong in `ppo-common`); `ppo-replays` has private `js`, `js_date`, `node_path`, `node_fs`,
@@ -353,7 +361,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 7 | social | `social/`, `social/discord/` | `ppo-social` | ported (Windows) |
 | 8 | replays 1: the files | `replays/` format, stats, highlights | `ppo-replays` | ported (Windows) |
 | 9 | settings | `settings/` | `ppo-settings` | ported (Windows) |
-| 10 | accounts | `accounts/` | `ppo-accounts` | doing |
+| 10 | accounts | `accounts/` | `ppo-accounts` | ported (Windows; macOS/Linux keyring code never built) |
 | 11 | game_assets | `game_assets/` | `ppo-game-assets` | ported (Windows) |
 | 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | ported (Windows) |
 | 13 | spectate | `spectate/` | `ppo-spectate` | doing |
