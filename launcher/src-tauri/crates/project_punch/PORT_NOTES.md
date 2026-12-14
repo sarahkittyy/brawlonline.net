@@ -38,6 +38,13 @@ comes from below, with `String(err)`. `api.ts` is the page's half: not ported.
 - The bytes of P+'s card images: the FAT writers put the clock in the entries (their files are
   compared, and every file on Project Punch's card).
 - The `signal` the original hands the download's fetch (the port's abort is a select).
+- A state the install asks for without waiting (`void this.emit()`) reads `job` and `lastError`
+  after its three file calls, so which values it carries depends on how many file calls the install
+  makes meanwhile: none for a damaged download (the progress state carries the error), seven, one
+  after the other, before a zip that cannot be read is recorded (the progress state has none). The
+  port makes the same trips there (`write_file_in_three_calls`, and `read_zip` opens, asks the size
+  of and closes the zip's file around the read); with two, the endpoints golden at times sent one
+  kind of state fewer (steps 47, 61, 63).
 
 ## Looks wrong in the original
 

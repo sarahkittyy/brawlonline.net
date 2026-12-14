@@ -680,7 +680,7 @@ impl ProjectPunch {
         if data.len() as f64 != release.size || release.sha256.as_ref().is_some_and(|s| sha256(&data) != *s) {
             return Err(PpError::punch("Project Punch's download is damaged (its size or sha256 does not match). Try again."));
         }
-        tokio::fs::write(&file, &data).await.map_err(|e| io(&e, "open", &file))?;
+        write_file_in_three_calls(&file, data).await?;
         Ok(file)
     }
 
@@ -790,8 +790,48 @@ async fn rm_file(path: &str) -> PpResult<()> {
     }
 }
 
+// The file calls after the download's last progress, one after the other as the original's.
+//
+// A state asked for with `void this.emit()` (a progress, a new phase) reads `job`, `lastError` and
+// the release only after its three file calls (the manifest's read, the card's stat, P+'s card's
+// stat), each a trip through Node's thread pool. Between the download's last progress and the
+// install recording a zip that cannot be read, the original makes at least seven such trips, one
+// after the other: `writeFile` of the zip (open, write, close), node-stream-zip's open (open,
+// fstat, a read of the end) and its `close()`. So that progress state is made before the error is
+// set and is sent with `error: null`, and only then the state with the error; where the error
+// comes with no file call between (a damaged download), the progress state carries it. The port
+// made two trips there (the whole write, the whole zip read in one blocking call) and the progress
+// state at times read the error already. These two keep the original's trips: the write as three,
+// and the zip's file opened, its size asked and closed around the read.
+
+/// `fs.promises.writeFile(file, data)`: open, write, close, each a blocking call of its own.
+async fn write_file_in_three_calls(file: &str, data: Vec<u8>) -> PpResult<()> {
+    use tokio::io::AsyncWriteExt;
+    let mut f = tokio::fs::File::create(file).await.map_err(|e| io(&e, "open", file))?;
+    f.write_all(&data).await.map_err(|e| io(&e, "write", file))?;
+    f.flush().await.map_err(|e| io(&e, "write", file))?;
+    let f = f.into_std().await;
+    let _ = tokio::task::spawn_blocking(move || drop(f)).await;
+    Ok(())
+}
+
 /// The release's files out of its zip: entries under `Project+/`, our plugin left out.
 async fn read_zip(file: String, version: String) -> PpResult<Written> {
+    // node-stream-zip's open and fstat (the read below reports their failures, as it did).
+    let handle = match tokio::fs::File::open(&file).await {
+        Ok(f) => {
+            let _ = f.metadata().await;
+            Some(f.into_std().await)
+        }
+        Err(_) => None,
+    };
+    let read = read_zip_blocking(file, version).await;
+    // `await zip.close()`.
+    let _ = tokio::task::spawn_blocking(move || drop(handle)).await;
+    read
+}
+
+async fn read_zip_blocking(file: String, version: String) -> PpResult<Written> {
     tokio::task::spawn_blocking(move || {
         let read = || -> PpResult<Written> {
             let zip = StreamZip::open(&file)?;
