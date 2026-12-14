@@ -7,6 +7,7 @@ mod support;
 #[path = "../ported/zip.rs"]
 mod zip;
 
+mod brawl_save;
 mod install_trees;
 mod remote_zip;
 mod sd_cards;
@@ -73,3 +74,7 @@ pub fn whole_numbers(v: serde_json::Value) -> serde_json::Value {
         other => other,
     }
 }
+
+/// Held by the tests that fix the crate's clock (one clock for the process, and the tests of this
+/// binary run at once).
+pub static CLOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());

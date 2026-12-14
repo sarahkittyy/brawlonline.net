@@ -24,7 +24,7 @@ One Rust module per TypeScript file, with the file's name. Kept current with eve
 | `download.ts` | `src/download.rs` | no test file | none yet |
 | `execute_command.ts` | `src/execute_command.rs` | no test file | none yet |
 | `fetch_latest_version.ts` | `src/fetch_latest_version.rs` | no test file | none |
-| `brawl_save.ts` | `src/brawl_save.rs` | 16 / 16 | none yet |
+| `brawl_save.ts` | `src/brawl_save.rs` | 16 / 16 | `brawl_save.json`: 142 steps |
 | `pplus_builds.ts` (+ `pplus_build_fingerprints.json`, read from `src/`) | `src/pplus_builds.rs` | 13 / 13 (the 3 of `setAsideProjectPlusCard` are in `tests/ported/pplus_release.rs`, with the file the functions are in) | none yet |
 | `pplus_card_update.ts` (+ `pplus_card_updates.json`, read from `src/`) | `src/pplus_card_update.rs` | 6 / 6 | none yet |
 | `sd_card.ts` | `src/sd_card.rs` | 26 / 26 | `sd_cards.json`: 75 steps |
@@ -78,9 +78,17 @@ each: the answer or error, log lines, progress calls, every file left by SHA-256
 the kept originals) and the JSON files' text. The FAT entries' times come from the crate's clock
 (`clock::open_writable`), as the original's come from its `Date`.
 
+`brawl_save.json` (from `tests/golden/brawl_save.golden.ts`, the clock fixed): `ensureBrawlSave`
+from 9 starting saves (none, an empty folder, good, without unlocks, a short autosv0, no autosv1,
+a banner of another size, BANNER.BIN, files without a banner) by 5 template lists (good; missing,
+empty then good; another banner size then no banner; a short autosv1; none) by 3 option sets
+(default, brokenOnly, withUnlocks), and backups where the time's folder names are taken and into a
+given folder: every file left by SHA-256, answers and log lines. Then `lacksUnlocksOf` over 40
+saves, `isUsableBrawlSave` over 8 lists, `nandRootFor` over 30 inputs and `brawlSaveDir`.
+
 ## What is left
 
-Golden files for the files that have none (`pplus_release`, `pplus_versions`, `brawl_save`,
+Golden files for the files that have none (`pplus_release`, `pplus_versions`,
 `paths`, `pplus_card_update`, `pplus_builds`, `download`, `execute_command`,
 `fetch_latest_version`); their ported tests pass. `pplus_builds_cli.ts` is not ported (see above).
 

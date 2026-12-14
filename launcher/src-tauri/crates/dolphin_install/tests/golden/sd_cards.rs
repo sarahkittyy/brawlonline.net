@@ -121,7 +121,7 @@ impl Ctx {
     }
 
     fn compare(&self) {
-        let expected = golden("sd_cards.json");
+    let expected = golden("sd_cards.json");
         let expected = expected["steps"].as_array().unwrap();
         for (i, want) in expected.iter().enumerate() {
             let got = self.steps.get(i).unwrap_or_else(|| panic!("no step {}", want["name"]));
@@ -393,6 +393,7 @@ fn state_json(state: Option<InPlaceState>) -> Value {
 #[tokio::test]
 async fn sd_cards_match_the_typescript() {
     let expected = golden("sd_cards.json");
+    let _clock = crate::CLOCK.lock().unwrap_or_else(|e| e.into_inner());
     clock::fix_for_tests(Some(expected["clock"].as_i64().unwrap()));
     let mut c = Ctx { root: TempDir::new("sd-cards-"), steps: Vec::new() };
     let cards = make_cards(&c);
