@@ -107,6 +107,7 @@ import type { FakeBrawlback } from "../../../../../src/dolphin/brawlback/testing
 import { until } from "../../../../../src/dolphin/brawlback/testing";
 import type { BrawlbackState } from "../../../../../src/dolphin/brawlback/types";
 import { DolphinEventType, DolphinLaunchType } from "../../../../../src/dolphin/types";
+import { encode } from "../../../../../src/tauri/codec";
 
 /** testing.ts' startFakeBrawlback, its `import()` made as Node makes it, on a fixed port (manager.golden.ts). */
 async function startFakeBrawlback(): Promise<FakeBrawlback> {
@@ -142,11 +143,17 @@ globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: Parameters
   return realFetch(input, init);
 }) as typeof fetch;
 
-/** The state as recorded: the job without its byte counts, no room list. */
+/**
+ * What reaches the page (an answer, an event's payload) in the bridge's form (codec.ts encode), which keeps a key
+ * whose value is undefined as Electron's clone does (JSON.stringify drops it).
+ */
+const forPage = (value: unknown): unknown => (value === undefined ? undefined : encode(value));
+
+/** The state as recorded (in the bridge's form): the job without its byte counts, no room list. */
 function shown(state: BrawlbackState): unknown {
-  const copy = JSON.parse(JSON.stringify(state)) as Record<string, unknown>;
-  const job = copy.job as { kind: string; phase: string } | null;
-  copy.job = job ? { kind: job.kind, phase: job.phase } : null;
+  const copy = encode(state) as Record<string, unknown>;
+  const job = state.job as Record<string, unknown> | null;
+  copy.job = job ? encode(Object.fromEntries(["kind", "phase"].filter((k) => k in job).map((k) => [k, job[k]]))) : null;
   delete copy.rooms;
   return copy;
 }
@@ -360,7 +367,7 @@ async function main() {
     const out: unknown[] = [];
     for (const [channel, payload] of sent.splice(0, sent.length)) {
       if (channel !== "brawlback_state") {
-        out.push([channel, payload]);
+        out.push([channel, forPage(payload)]);
         continue;
       }
       lastRaw = payload as BrawlbackState;
@@ -424,7 +431,9 @@ async function main() {
         if (step.channel === "brawlback_getState") {
           answer = shown(answer as BrawlbackState);
         } else if (state) {
-          answer = { ...(answer as object), state: shown(state) };
+          answer = { ...(encode(answer) as object), state: shown(state) };
+        } else {
+          answer = forPage(answer);
         }
       } else if (step.op === "wait") {
         // (Nothing to do: the condition below.)
@@ -453,7 +462,7 @@ async function main() {
       }
       await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
       if (step.until === "roomsListed") {
-        rooms = seen().states.find((s) => s.rooms !== null)?.rooms;
+        rooms = forPage(seen().states.find((s) => s.rooms !== null)?.rooms);
       }
     } catch (err) {
       answer = { thrown: String(err) };
