@@ -1,0 +1,133 @@
+//! For the ports' tests: JSON compared as JavaScript sees it, an object's key order included.
+//!
+//! The workspace builds serde_json with `preserve_order`, so a `Value`'s object keeps its keys in
+//! the order they were written; but `Value == Value` (and `assert_eq!` on values) compares objects
+//! as maps, without regard to that order. The page sees the order (`Object.keys`, `JSON.stringify`,
+//! iteration), and so does whoever reads a file, a request body or a log line: a golden file's
+//! order is the original's, and these compare it.
+
+use serde_json::Value;
+
+/// Where `got` first differs from `want` (a path such as `$.games[2].name`, and what differs),
+/// comparing every object's keys in order and every number by its kind and its text (serde_json
+/// keeps `1` and `1.0` apart; `-0.0` and `0.0` are equal doubles but differ here). `None`: the same.
+pub fn json_difference(got: &Value, want: &Value) -> Option<String> {
+    difference_at("$", got, want)
+}
+
+fn difference_at(path: &str, got: &Value, want: &Value) -> Option<String> {
+    match (got, want) {
+        (Value::Object(a), Value::Object(b)) => {
+            let keys_a: Vec<&String> = a.keys().collect();
+            let keys_b: Vec<&String> = b.keys().collect();
+            if keys_a != keys_b {
+                let what = if a.len() == b.len() && a.keys().all(|key| b.contains_key(key)) { "keys in another order" } else { "other keys" };
+                return Some(format!("{path}: {what}: got {keys_a:?}, want {keys_b:?}"));
+            }
+            a.iter().find_map(|(key, value)| difference_at(&format!("{path}.{key}"), value, &b[key]))
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            if a.len() != b.len() {
+                return Some(format!("{path}: {} items, want {}", a.len(), b.len()));
+            }
+            a.iter().zip(b).enumerate().find_map(|(i, (x, y))| difference_at(&format!("{path}[{i}]"), x, y))
+        }
+        (Value::Number(a), Value::Number(b)) if a == b && a.to_string() == b.to_string() => None,
+        (a, b) if !a.is_object() && !a.is_array() && !a.is_number() && a == b => None,
+        _ => Some(format!("{path}: got {got}, want {want}")),
+    }
+}
+
+/// Whether `got` is `want` with every object's keys in the same order (see `json_difference`).
+pub fn same_json(got: &Value, want: &Value) -> bool {
+    json_difference(got, want).is_none()
+}
+
+/// `same_json` for `Option`s of values (a field or a step that may be absent).
+pub fn same_json_opt(got: Option<&Value>, want: Option<&Value>) -> bool {
+    match (got, want) {
+        (Some(a), Some(b)) => same_json(a, b),
+        (None, None) => true,
+        _ => false,
+    }
+}
+
+/// Panics, naming `what` and the first difference, unless `got` is `want` key order included.
+#[track_caller]
+pub fn assert_same_json(got: &Value, want: &Value, what: impl std::fmt::Display) {
+    if let Some(difference) = json_difference(got, want) {
+        panic!("{what}: {difference}\n  got  {got}\n  want {want}");
+    }
+}
+
+/// For text the launcher writes (a file, a request body, a log line) whose golden holds the parsed
+/// value: the text reads as `want`, key order included, and is what `JSON.stringify(value, null,
+/// indent)` writes of it (`indent` 0: no indent), so its numbers are JavaScript's
+/// (`js_json::is_stringify_text`, PORTING.md "Numbers in text").
+#[track_caller]
+pub fn assert_json_text(text: &str, indent: usize, want: &Value, what: impl std::fmt::Display) {
+    let got: Value = serde_json::from_str(text).unwrap_or_else(|err| panic!("{what}: not JSON ({err}): {text}"));
+    assert_same_json(&got, want, &what);
+    assert!(crate::js_json::is_stringify_text(text, indent), "{what}: not JSON.stringify's text (indent {indent}): {text}");
+}
+
+/// `value` with every object's keys sorted, at every depth: for comparing a part whose key order
+/// the original does not fix (a test applies it to both sides, and says why the order is free).
+pub fn without_key_order(value: &Value) -> Value {
+    match value {
+        Value::Object(map) => {
+            let mut entries: Vec<(&String, &Value)> = map.iter().collect();
+            entries.sort_by(|a, b| a.0.cmp(b.0));
+            Value::Object(entries.into_iter().map(|(key, item)| (key.clone(), without_key_order(item))).collect())
+        }
+        Value::Array(items) => Value::Array(items.iter().map(without_key_order).collect()),
+        other => other.clone(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// The reason for this module: serde_json's `==` takes two objects with the same entries in
+    /// another order as equal, even with `preserve_order`, whose objects do keep the order.
+    #[test]
+    fn values_equal_by_serde_json_ignore_key_order() {
+        let (a, b) = (json!({ "a": 1, "b": 2 }), json!({ "b": 2, "a": 1 }));
+        assert!(a == b);
+        assert_ne!(a.to_string(), b.to_string());
+        assert!(!same_json(&a, &b));
+        assert_eq!(json_difference(&a, &b).unwrap(), "$: keys in another order: got [\"a\", \"b\"], want [\"b\", \"a\"]");
+    }
+
+    #[test]
+    fn order_is_compared_at_every_depth() {
+        let got = json!({ "list": [{ "x": { "p": 1, "q": 2 } }] });
+        let want = json!({ "list": [{ "x": { "q": 2, "p": 1 } }] });
+        assert!(got == want);
+        assert_eq!(json_difference(&got, &want).unwrap(), "$.list[0].x: keys in another order: got [\"p\", \"q\"], want [\"q\", \"p\"]");
+        assert!(same_json(&without_key_order(&got), &without_key_order(&want)));
+        assert!(same_json(&got, &got.clone()));
+    }
+
+    #[test]
+    fn numbers_are_compared_by_kind_and_text() {
+        assert!(!same_json(&json!(1), &json!(1.0)));
+        assert!(json!(-0.0) == json!(0.0));
+        assert!(!same_json(&json!(-0.0), &json!(0.0)));
+        assert!(same_json(&json!(0.5), &json!(0.5)));
+        assert!(!same_json(&json!({ "a": 1 }), &json!({ "a": 1, "b": null })));
+        assert!(same_json_opt(None, None));
+        assert!(!same_json_opt(Some(&json!(null)), None));
+    }
+
+    #[test]
+    fn written_text_is_checked_for_order_and_numbers() {
+        assert_json_text("{\"b\":1,\"a\":[0.5]}", 0, &json!({ "b": 1, "a": [0.5] }), "text");
+        let order = std::panic::catch_unwind(|| assert_json_text("{\"a\":[0.5],\"b\":1}", 0, &json!({ "b": 1, "a": [0.5] }), "text"));
+        assert!(order.is_err());
+        let number = std::panic::catch_unwind(|| assert_json_text("{\"b\":1.0}", 0, &json!({ "b": 1.0 }), "text"));
+        assert!(number.is_err());
+    }
+}

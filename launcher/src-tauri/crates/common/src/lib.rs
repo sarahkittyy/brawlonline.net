@@ -66,3 +66,6 @@ pub mod node_zlib;
 
 #[cfg(test)]
 pub(crate) mod test_support;
+
+// For the ports' tests (theirs too, so not behind cfg(test)): JSON compared key order included.
+pub mod testing;
