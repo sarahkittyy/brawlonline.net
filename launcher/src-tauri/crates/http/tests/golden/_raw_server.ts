@@ -69,7 +69,7 @@ export function testCertificate(): { key: string; cert: string } {
 }
 
 /** Where a request that has arrived in `buffer` ends, or -1 while it is incomplete. */
-function requestEnd(buffer: Buffer): number {
+export function requestEnd(buffer: Buffer): number {
   const headEnd = buffer.indexOf("\r\n\r\n", 0, "latin1");
   if (headEnd < 0) {
     return -1;
@@ -120,16 +120,19 @@ export class RawServer {
   private conns = 0;
 
   /** Listens on each of `ports` (plain, or TLS with ALPN recorded). */
-  async listen(ports: number[], secure: { key: string; cert: string } | null): Promise<void> {
+  async listen(ports: number[], secure: { key: string; cert: string } | null, noAlpn = false): Promise<void> {
     for (const [index, port] of ports.entries()) {
       const server = secure
         ? tls.createServer({
             key: secure.key,
             cert: secure.cert,
-            ALPNCallback: ({ protocols }) => {
-              this.alpn.push([...protocols]);
-              return protocols.includes("http/1.1") ? "http/1.1" : undefined;
-            },
+            // (without a callback the server answers no ALPN at all: the client speaks HTTP/1.1)
+            ALPNCallback: noAlpn
+              ? undefined
+              : ({ protocols }) => {
+                  this.alpn.push([...protocols]);
+                  return protocols.includes("http/1.1") ? "http/1.1" : undefined;
+                },
           })
         : net.createServer();
       server.on(secure ? "secureConnection" : "connection", (socket: net.Socket) => this.serve(socket, index));

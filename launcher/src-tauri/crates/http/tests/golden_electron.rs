@@ -17,6 +17,7 @@ async fn run(session: &NetSession, api: Api, call: &Value, base: u16, secure: bo
         method: call["method"].as_str().map(str::to_owned),
         headers: call["headers"].as_array().map(|a| a.iter().map(|p| (p[0].as_str().unwrap().to_owned(), p[1].as_str().unwrap().to_owned())).collect()).unwrap_or_default(),
         body: call["body"].as_str().map(|b| if call["bodyKind"] == "bytes" { from_latin1(b) } else { b.as_bytes().to_vec() }),
+        text: call["body"].is_string() && call["bodyKind"] != "bytes",
         redirect: match call["redirect"].as_str() {
             Some("manual") => Redirect::Manual,
             Some("error") => Redirect::Error,
@@ -107,11 +108,8 @@ async fn golden_electron_net() {
         if got["results"] != case["results"] {
             failures.push(format!("{name}: results\n  got  {}\n  want {}", got["results"], case["results"]));
         }
-        if secure {
-            // Chromium offers h2 too; this client offers http/1.1 only (PORT_NOTES.md, "Deviations").
-            let want: Vec<Value> = case["alpn"].as_array().unwrap().clone();
-            assert!(want.iter().all(|a| *a == json!(["h2", "http/1.1"])), "{name}: {want:?}");
-            assert!(alpn.iter().all(|a| a.as_deref() == Some(&["http/1.1".to_owned()][..])), "{name}: {alpn:?}");
+        if secure && json!(alpn) != case["alpn"] {
+            failures.push(format!("{name}: ALPN\n  got  {alpn:?}\n  want {}", case["alpn"]));
         }
     }
     assert!(failures.is_empty(), "{} of {} cases differ:\n{}", failures.len(), golden["cases"].as_array().unwrap().len(), failures.join("\n"));

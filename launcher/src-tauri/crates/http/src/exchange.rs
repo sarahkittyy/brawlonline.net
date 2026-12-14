@@ -56,13 +56,18 @@ pub struct Dialer {
 /// Sends `head` (and the body) and reads the answer's head. `reuse`: whether an idle connection may carry it.
 pub async fn send(dialer: &Dialer, origin: &Origin, head: &[u8], body: &Wire, reuse: bool) -> Result<(Conn, Head), SendError> {
     let pooled = if reuse { dialer.pool.take(&origin.key()) } else { None };
-    let mut conn = match pooled {
+    let conn = match pooled {
         Some(conn) => conn,
         None => {
             let tls = origin.secure.then_some(&dialer.tls);
             Reader::new(connect(&origin.host, origin.port, tls, dialer.connect_timeout).await.map_err(SendError::Connect)?)
         }
     };
+    send_on(conn, head, body).await
+}
+
+/// Sends `head` (and the body) on `conn` and reads the answer's head.
+pub async fn send_on(mut conn: Conn, head: &[u8], body: &Wire) -> Result<(Conn, Head), SendError> {
     let mut bytes = head.to_vec();
     match body {
         Wire::None => {}

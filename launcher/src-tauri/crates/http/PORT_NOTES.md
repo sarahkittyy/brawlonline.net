@@ -91,7 +91,38 @@ origins; `net.fetch` manual is `Redirect was cancelled`, error mode `Attempted t
 policy was 'error'`; `net.request` emits `redirect` (status, new method, URL, the answer's headers by
 lower-case name). `net.fetch`'s answer has `url` "" and `redirected` false. Errors are `net::ERR_...`
 (`EMPTY_RESPONSE`, `INVALID_HTTP_RESPONSE`, `CONNECTION_REFUSED`, `CONTENT_LENGTH_MISMATCH`,
-`CONTENT_DECODING_FAILED`). Chromium offers ALPN `h2, http/1.1`.
+`CONTENT_DECODING_FAILED`). Chromium offers ALPN `h2, http/1.1` (and so does the port: below).
+`net.fetch` types a text body without a `Content-Type` as `text/plain;charset=UTF-8` (a sorted caller header);
+`net.request` does not.
+
+**Electron net over HTTP/2** (`electron_h2.json`, 127 cases; `h2.rs`, `hpack.rs`): when the server picks h2,
+the connection starts with the preface, SETTINGS `HEADER_TABLE_SIZE 65536, ENABLE_PUSH 0, INITIAL_WINDOW_SIZE
+6291456, MAX_HEADER_LIST_SIZE 262144` in that order, and WINDOW_UPDATE 15663105 on stream 0; the SETTINGS ACK
+goes when the server's SETTINGS are read (before or after the first HEADERS: both happen). A request is one
+HEADERS (END_HEADERS, PRIORITY; END_STREAM without a body) with priority exclusive, weight 110 (IDLE), on
+the latest still-open stream or 0; fields `:method`, `:authority`, `:scheme`, `:path`, then the HTTP/1.1
+lines without `Host` and `Connection`, lower-cased, in the same order (content-length, the caller's,
+sec-fetch-*, user-agent, accept-encoding, accept-language, range, cookie), then `priority: u=4, i`. HPACK is
+quiche's: indexed when in a table, `:path` (and `:method`, `:scheme` values not in the static table) as a
+literal without indexing, every other field a literal with incremental indexing, Huffman when strictly
+shorter, the cookie split into its crumbs; the raw header blocks are byte for byte Chromium's in every case.
+A body goes in DATA frames read in pieces of 16375 bytes, each piece split by the peer's windows (35 + 16340
+when the window had 35 left). One connection per origin carries the requests (redirects on it are new
+streams; three at once are streams 1, 3, 5 each depending on the one before). Answers: `statusText`/
+`statusMessage` "", `httpVersion` "1.1", rawHeaders as sent, `net.fetch` joins a repeated Set-Cookie with
+", " (HTTP/1.1 keeps them apart); a 1xx and trailers are dropped; a `content-length` the body does not
+reach is not an error. A RST_STREAM of any code before or during the answer is `net::ERR_HTTP2_PROTOCOL_ERROR`,
+except REFUSED_STREAM before the head (sent again on the same connection) and HTTP_1_1_REQUIRED (sent again
+over HTTP/1.1 on a new connection offering ALPN `http/1.1` only, for that origin from then on); a GOAWAY
+whose last stream is below the request's sends it again on a new connection, and after a GOAWAY the next
+request takes a new connection; a frame longer than 16384 bytes ends the connection with GOAWAY (last 0,
+PROTOCOL_ERROR, `Framer error: 2 (INVALID_CONTROL_FRAME).`) and `net::ERR_HTTP2_PROTOCOL_ERROR`; a connection
+that ends before the answer is `net::ERR_CONNECTION_CLOSED`. An abort sends RST_STREAM CANCEL. `net.fetch`
+holds back an answer whose type is missing or `text/plain` until 1024 bytes or the body's end (the network
+service's type sniffing): an abort meanwhile rejects the fetch itself; with another type (`application/json`)
+the answer comes at once and an abort ends its body with `AbortError: The operation was aborted`
+(`ABORT_ERR`, cause `Premature close`). A server that offers only `http/1.1`, or no ALPN at all, gets the
+HTTP/1.1 request of `electron_net.json`.
 
 ## Why not hyper or reqwest
 
@@ -99,6 +130,17 @@ hyper (and reqwest on it) stores headers in `http::HeaderMap`: names are lower-c
 grouped, and hyper writes its own `host` and order; reqwest adds `accept: */*` to every request and cannot
 leave it out. A server sees all of that. The request here is a byte string built as the stack builds it,
 written over tokio's `TcpStream` or rustls' `TlsStream`; the answer is read by `parse.rs` (llhttp's rules).
+
+## HTTP/2: frames written by hand, not the `h2` crate
+
+The `h2` crate (0.4) writes the pseudo-headers as `:method, :scheme, :authority, :path` (Chromium:
+`:method, :authority, :scheme, :path`), has no way to put a priority in HEADERS (Chromium sends one on every
+request), takes headers through `http::HeaderMap` (grouped by name, its own order), and makes its own HPACK
+choices (which fields it indexes, never Huffman-or-not by length as quiche does). A server sees each of these:
+the field order and priority in its decoded frames, the HPACK choices in the header block's bytes (and in its
+dynamic table). So `h2.rs` writes and reads the frames itself (one task per connection owning the write half
+and the HPACK encoder, a reader task handing it frames), and `hpack.rs` is a port of quiche's `HpackEncoder`
+with its default policy; `huffman.rs` is RFC 7541's code table (taken from the `h2` crate's generated copy).
 
 ## Proof
 
@@ -114,12 +156,27 @@ written over tokio's `TcpStream` or rustls' `TlsStream`; the answer is read by `
   must give the same bytes for every request (ports masked as `<pN>`), the same connection numbers (reuse),
   the same ALPN for the Node stacks, and the same answers and errors. `PPO_HTTP_CASE=<part of a name>`
   runs only the matching cases of the Node file.
-- `cargo test -p ppo-http`: 1 unit test (errno names), `golden_electron_net` (91 cases),
-  `golden_node_stacks` (155 cases): all pass.
+- `tests/golden/electron_h2.golden.ts` runs Electron 34 the same way against `tests/golden/_h2_server.ts`: TLS
+  on 127.0.0.1 (ports from 19400), h2 picked through ALPN (or http/1.1, or no ALPN, for the fallback cases),
+  which records every frame the client sends decoded (the preface; type, flags, stream; SETTINGS pairs in
+  order; WINDOW_UPDATE increments; HEADERS as ordered fields after its own HPACK decoder, with how each field
+  was represented and the raw header block in hex; priorities; DATA lengths and bytes; RST_STREAM, GOAWAY with
+  its debug text, PING) and answers each stream as the case scripts (heads, pieces, CONTINUATION, trailers,
+  1xx, resets, GOAWAY, a dropped connection, bytes that are not HTTP/2). `tests/golden_h2.rs` makes the same
+  calls through `NetSession` against `tests/common/h2_server.rs` (the same server in Rust, with its own HPACK
+  decoder) and compares every frame (raw header blocks included, when the port is the script's 19400), the
+  ALPN offered, the HTTP/1.1 fallback requests byte for byte and every answer and error. The client's SETTINGS
+  ACK is compared by count per connection, not by position. `PPO_HTTP_CASE=<part of a name>` runs only the
+  matching cases (in the script and in the test).
+- `cargo test -p ppo-http`: 2 unit tests (errno names, an HPACK round trip), `golden_electron_net` (91 cases,
+  now also comparing the ALPN offered: `h2, http/1.1`), `golden_electron_h2` (127 cases), `golden_node_stacks`
+  (155 cases): all pass.
 
 Making the files again: `node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/node_stacks.golden.ts > src-tauri/crates/http/tests/golden/node_stacks.json`
 (about 2 minutes) and `node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/electron_net.golden.ts <empty scratch folder> > src-tauri/crates/http/tests/golden/electron_net.json`
-(about 3 minutes), from `launcher/`.
+(about 3 minutes), and `node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/electron_h2.golden.ts <empty scratch folder> > src-tauri/crates/http/tests/golden/electron_h2.json`
+(about 4 minutes), from `launcher/`. Never run a golden script and `cargo test -p ppo-http` at once: they
+listen on the same ports.
 
 ## How each existing client switches
 
@@ -166,12 +223,30 @@ half; nothing here touches the other crates.
   sends GREASE values, rustls none), the key shares. A server that fingerprints TLS (JA3/JA4) tells the
   port from Node's OpenSSL 3.0 and from Chromium's BoringSSL. The Node stacks use ring's provider (no
   post-quantum key share, like Node 20); the Chromium one uses aws-lc-rs' (X25519MLKEM768 offered first, as
-  Chrome 131+). ALPN is the Node stacks' (`http/1.1` for fetch, none for https); Chromium's
-  `h2, http/1.1` is NOT offered: offering h2 would require speaking it.
-- **No HTTP/2 for Electron's net.** Chromium speaks HTTP/2 to any server that picks it over TLS (GitHub,
-  and nginx with http2 on). The port speaks HTTP/1.1 there, so such a server sees an HTTP/1.1 client with
-  Chromium's header case and order where the original was an h2 client (pseudo-headers, HPACK, SETTINGS).
-  Which of the launcher's hosts speak h2 was not checked (no real server may be contacted here).
+  Chrome 131+). ALPN is each stack's (`http/1.1` for fetch, none for https, `h2, http/1.1` for Chromium).
+- **HTTP/2 for Electron's net** (what the golden run cannot show or does not cover):
+  - TCP write timing: Chromium writes a request's frames, then reads; here a reader task reads all the time.
+    Where that shows (a body held up by the server's window), the port waits 20 ms for window updates before
+    sending on, which gives Chromium's DATA sizes when the server answers promptly; a slower server can see
+    other DATA sizes than Chromium would send it (the bytes and order are the same).
+  - The GOAWAY this side sends when the server breaks the protocol: only the frame-too-long case is compared
+    (`Framer error: 2 (INVALID_CONTROL_FRAME).`); for a bad header block, a PUSH_PROMISE, a DATA before the
+    head, a bad padding the port sends GOAWAY with the code and an empty debug text, Chromium its own texts.
+  - Receive windows: a WINDOW_UPDATE is sent when half of the stream's (6 MB) or the connection's (15 MB)
+    window has been read; Chromium also sends smaller ones after a time. No answer in the launcher comes near.
+  - Chromium's PING health checks of a session that has been idle, and its closing of idle sessions, are not
+    done: a connection is kept until the server ends it or the session is dropped.
+  - Retries: a refused stream or one past a GOAWAY is sent again at most 3 times; a reused connection that
+    closes before answering is not retried on a new one (Chromium retries a request on a session that was
+    already in use).
+  - The origins that asked for HTTP/1.1 are remembered in memory only (Chromium keeps them in the profile's
+    Network Persistent State, with its other knowledge of servers, so after a restart it remembers them).
+  - Every request is IDLE priority (weight 110, `u=4, i`): what both `net` APIs send in the launcher's calls;
+    another priority (`net.request`'s `priority` option) is not offered.
+  - The type sniffing that holds a `net.fetch` answer back is applied to no type and `text/plain` (proved),
+    and to `application/octet-stream`, `unknown/unknown`, `application/unknown`, `*/*` and not with
+    `X-Content-Type-Options: nosniff` (from Chromium's rules, not run); it is applied over HTTP/1.1 too, where
+    no case of `electron_net.json` shows it.
 - **Root certificates.** Node's bundled list (Node 20.19.1's copy of NSS) vs webpki-roots' (a newer copy
   of the same Mozilla list): a CA added or removed between the two is trusted by one only. TLS error texts
   are rustls' (Node: OpenSSL's text and code; Chromium: `net::ERR_CERT_...`, mapped to
@@ -202,11 +277,7 @@ half; nothing here touches the other crates.
 
 ## What is left (with the next step)
 
-1. HTTP/2 for `electron_net` over TLS: offer `h2, http/1.1`, and on `h2` speak it with the `h2` crate
-   (already in Cargo.lock) with Chromium's SETTINGS (header table 65536, push off, initial window 6291456,
-   max header list 262144), its connection window update (15663105) and pseudo-header order
-   `:method, :authority, :scheme, :path`; golden: an h2 server in the Electron runner (Node's `http2`
-   module records the frames and headers' order) and a Rust h2 server in the test.
+1. (done) HTTP/2 for `electron_net`: above, proved by `electron_h2.json`.
 2. Switch the clients (list above), one crate at a time, each with its golden tests rerun.
 3. `ppo-main`'s update engine through `NetSession` (it keeps its own golden files; the header lines in its
    PORT_NOTES change from "Differences" to proved).

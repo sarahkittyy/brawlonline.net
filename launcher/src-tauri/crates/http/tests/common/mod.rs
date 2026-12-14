@@ -7,6 +7,8 @@ use ring::rand::SystemRandom;
 use ring::signature::{EcdsaKeyPair, KeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 use serde_json::Value;
+
+pub mod h2_server;
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -191,6 +193,11 @@ pub async fn free_ports(from: u16, count: u16) -> u16 {
 
 impl RawServer {
     pub async fn listen(ports: &[u16], tls: Option<(CertificateDer<'static>, PrivateKeyDer<'static>)>) -> RawServer {
+        Self::listen_alpn(ports, tls, true).await
+    }
+
+    /// `alpn`: false for a TLS server that answers no ALPN at all (and records none).
+    pub async fn listen_alpn(ports: &[u16], tls: Option<(CertificateDer<'static>, PrivateKeyDer<'static>)>, alpn: bool) -> RawServer {
         let state = Arc::new(Mutex::new(State::default()));
         let mut listeners = Vec::new();
         let config = tls.map(|(cert, key)| {
@@ -238,13 +245,15 @@ impl RawServer {
                                 let Ok(start) = acceptor.await else { return };
                                 let offered: Option<Vec<String>> = start.client_hello().alpn().map(|list| list.map(|p| String::from_utf8_lossy(p).into_owned()).collect());
                                 let mut config = (*config).clone();
-                                if !offered.as_ref().is_some_and(|o| o.iter().any(|p| p == "http/1.1")) {
+                                if !alpn || !offered.as_ref().is_some_and(|o| o.iter().any(|p| p == "http/1.1")) {
                                     config.alpn_protocols.clear();
                                 }
                                 let Ok(stream) = start.into_stream(Arc::new(config)).await else { return };
                                 let conn = {
                                     let mut s = state2.lock().unwrap();
-                                    s.alpn.push(offered);
+                                    if alpn {
+                                        s.alpn.push(offered);
+                                    }
                                     s.conns += 1;
                                     s.conns - 1
                                 };

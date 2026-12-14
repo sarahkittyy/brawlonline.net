@@ -9,16 +9,22 @@
 //! Range), `Accept-Language` (the app's locale); `net.fetch` moves a Range after these and sends the session's
 //! cookies last (`net.request` neither sends nor keeps cookies: `useSessionCookies` is off).
 //!
-//! Not as Chromium: ALPN offers `http/1.1` only (Chromium offers `h2, http/1.1` and speaks HTTP/2 when the
-//! server picks it), no proxy, no HTTP cache, cookies kept in memory only (PORT_NOTES.md, "Deviations").
+//! Over TLS, ALPN offers `h2, http/1.1`; when the server picks h2 the request goes over HTTP/2 (`h2.rs`,
+//! tests/golden/electron_h2.json): the same lines lower-cased after `:method`, `:authority`, `:scheme`,
+//! `:path`, then `priority: u=4, i`, on one connection per origin with concurrent streams. A server that
+//! answers HTTP_1_1_REQUIRED is asked over HTTP/1.1, with ALPN `http/1.1` only, from then on.
+//!
+//! Not as Chromium: no proxy, no HTTP cache, cookies kept in memory only (PORT_NOTES.md, "Deviations").
 
-use crate::conn::{tls_config, ConnectError, Pool, Stream, Trust};
+use crate::conn::{connect, tls_config, ConnectError, Pool, Stream, Trust};
 use crate::decode::{Codings, Decoders};
 use crate::error::HttpError;
-use crate::exchange::{send, Dialer, Origin, RawBody, SendError, Wire};
-use crate::parse::{BodyError, ReadError, Reader};
+use crate::exchange::{send, send_on, Dialer, Origin, RawBody, SendError, Wire};
+use crate::h2;
+use crate::parse::{BodyError, Head, ReadError, Reader};
 use crate::signal::{aborted, Signal};
 use crate::undici::{fetch_headers, Redirect};
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use url::Url;
@@ -49,6 +55,11 @@ pub struct NetSession {
     pub user_agent: String,
     pub accept_language: String,
     cookies: Mutex<Vec<Cookie>>,
+    /// The HTTP/2 connection of each origin (`https://host:port`).
+    h2: tokio::sync::Mutex<HashMap<String, h2::Connection>>,
+    /// Origins that answered HTTP_1_1_REQUIRED (Chromium's HttpServerProperties).
+    http11: Mutex<HashSet<String>>,
+    tls_http11: Arc<rustls::ClientConfig>,
 }
 
 /// A call of `net.fetch` or `net.request`.
@@ -57,6 +68,8 @@ pub struct NetCall {
     pub method: Option<String>,
     pub headers: Vec<(String, String)>,
     pub body: Option<Vec<u8>>,
+    /// The body was given as text (`net.fetch` types it `text/plain;charset=UTF-8` when no Content-Type is set).
+    pub text: bool,
     pub redirect: Redirect,
     pub signal: Option<Signal>,
 }
@@ -82,10 +95,61 @@ pub struct NetResponse {
     pub raw_headers: Vec<(String, String)>,
     /// `net.request`'s `redirect` events, in order.
     pub redirects: Vec<RedirectEvent>,
-    raw: Option<RawBody>,
+    raw: Option<Body>,
     decoders: Option<Decoders>,
     signal: Option<Signal>,
     ended: bool,
+    api: Api,
+    /// What was read before the answer was handed on (the type sniffing), in order; an empty piece is the end.
+    sniffed: std::collections::VecDeque<Result<Vec<u8>, HttpError>>,
+}
+
+/// An answer's body as it comes off the connection.
+enum Body {
+    H1(RawBody),
+    H2(h2::Opened),
+}
+
+impl Body {
+    async fn next(&mut self) -> Result<Option<Vec<u8>>, HttpError> {
+        match self {
+            Body::H1(raw) => raw.next().await.map_err(|err| match err {
+                BodyError::LengthMismatch => net_error("ERR_CONTENT_LENGTH_MISMATCH"),
+                BodyError::Closed => net_error("ERR_INCOMPLETE_CHUNKED_ENCODING"),
+                BodyError::Refused(_) => net_error("ERR_INVALID_CHUNKED_ENCODING"),
+                BodyError::Io(_) => net_error("ERR_CONNECTION_RESET"),
+            }),
+            Body::H2(opened) => match opened.next().await {
+                h2::Event::Data(data) => {
+                    opened.consumed(data.len());
+                    Ok(Some(data))
+                }
+                h2::Event::End => Ok(None),
+                // (a second head after the answer's is not passed on as one: trailers are dropped by the session)
+                h2::Event::Head { .. } => Ok(Some(Vec::new())),
+                h2::Event::Failed(failure) => Err(h2_error(&failure)),
+            },
+        }
+    }
+
+    async fn drain(&mut self) {
+        while let Ok(Some(_)) = self.next().await {}
+    }
+}
+
+/// How a request goes: HTTP/1.1 (on this connection, or one from the pool or a new one) or HTTP/2.
+enum Transport {
+    H1(Option<crate::conn::Conn>),
+    H2(h2::Connection),
+}
+
+/// An HTTP/2 request that did not get an answer's head.
+enum H2Outcome {
+    /// Not taken by the server: sent again on a new connection.
+    Retry,
+    /// The server asked for HTTP/1.1: sent again over it.
+    Http11,
+    Failed(HttpError),
 }
 
 fn latin1(bytes: &[u8]) -> String {
@@ -96,9 +160,84 @@ fn net_error(name: &str) -> HttpError {
     HttpError::error(format!("net::{name}"))
 }
 
+/// A stream's end as Chromium reports it (tests/golden/electron_h2.json): any reset, and any break of the
+/// protocol, is ERR_HTTP2_PROTOCOL_ERROR; the connection's end is CLOSED when it ended cleanly, RESET when not.
+fn h2_error(failure: &h2::Failure) -> HttpError {
+    match failure {
+        h2::Failure::Closed => net_error("ERR_CONNECTION_CLOSED"),
+        h2::Failure::Reset(_) | h2::Failure::Protocol(_) => net_error("ERR_HTTP2_PROTOCOL_ERROR"),
+        h2::Failure::ConnectionReset => net_error("ERR_CONNECTION_RESET"),
+        h2::Failure::Retry | h2::Failure::Http11Required => net_error("ERR_HTTP2_PROTOCOL_ERROR"),
+    }
+}
+
+/// `net.fetch`'s headers of an HTTP/2 answer: by lower-case name, sorted, repeats joined with ", " (Set-Cookie
+/// too, where an HTTP/1.1 answer keeps each Set-Cookie apart: tests/golden/electron_h2.json, "cookies").
+fn h2_fetch_headers(head: &Head) -> Vec<(String, String)> {
+    let mut list: Vec<(String, String)> = Vec::new();
+    for (name, value) in &head.headers {
+        let lower = latin1(name).to_ascii_lowercase();
+        match list.iter_mut().find(|(n, _)| *n == lower) {
+            Some(entry) => {
+                entry.1.push_str(", ");
+                entry.1.push_str(&latin1(value));
+            }
+            None => list.push((lower, latin1(value))),
+        }
+    }
+    list.sort_by(|a, b| a.0.cmp(&b.0));
+    list
+}
+
+fn send_error(err: SendError) -> HttpError {
+    match err {
+        SendError::Connect(ConnectError::NotFound) => net_error("ERR_NAME_NOT_RESOLVED"),
+        SendError::Connect(ConnectError::Timeout) => net_error("ERR_CONNECTION_TIMED_OUT"),
+        SendError::Connect(ConnectError::Connect(_, err)) => match err.kind() {
+            std::io::ErrorKind::ConnectionRefused => net_error("ERR_CONNECTION_REFUSED"),
+            std::io::ErrorKind::TimedOut => net_error("ERR_CONNECTION_TIMED_OUT"),
+            _ => net_error("ERR_CONNECTION_FAILED"),
+        },
+        SendError::Connect(ConnectError::Tls(_)) => net_error("ERR_CERT_AUTHORITY_INVALID"),
+        SendError::Read(ReadError::Closed) => net_error("ERR_EMPTY_RESPONSE"),
+        SendError::Read(ReadError::Refused(_)) => net_error("ERR_INVALID_HTTP_RESPONSE"),
+        SendError::Read(ReadError::Io(_)) => net_error("ERR_CONNECTION_RESET"),
+    }
+}
+
+fn target(url: &Url) -> String {
+    let mut target = url.path().to_owned();
+    if let Some(query) = url.query() {
+        target.push('?');
+        target.push_str(query);
+    }
+    target
+}
+
+/// Whether the network service sniffs the answer's type before handing it on: no type, or one that says
+/// nothing (`text/plain`, `application/octet-stream`, `unknown/unknown`, `application/unknown`, `*/*`), unless
+/// a type is given with `X-Content-Type-Options: nosniff`.
+fn sniffed_type(head: &Head) -> bool {
+    let value = head.values("content-type").next().map(latin1).unwrap_or_default();
+    let essence = value.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+    if essence.is_empty() {
+        return true;
+    }
+    if head.values("x-content-type-options").any(|v| latin1(v).trim().eq_ignore_ascii_case("nosniff")) {
+        return false;
+    }
+    matches!(essence.as_str(), "text/plain" | "application/octet-stream" | "unknown/unknown" | "application/unknown" | "*/*")
+}
+
 impl NetResponse {
     /// The next piece of the body (unpacked), None at its end.
     pub async fn chunk(&mut self) -> Result<Option<Vec<u8>>, HttpError> {
+        if let Some(first) = self.sniffed.pop_front() {
+            return match first {
+                Ok(piece) if piece.is_empty() => Ok(None),
+                other => other.map(Some),
+            };
+        }
         loop {
             if self.ended {
                 return Ok(None);
@@ -108,14 +247,18 @@ impl NetResponse {
             };
             let piece = tokio::select! {
                 piece = raw.next() => piece,
-                reason = aborted(&mut self.signal) => return Err(reason.error()),
+                _ = aborted(&mut self.signal) => {
+                    self.raw = None;
+                    return Err(match self.api {
+                        // net.fetch's body is a Node stream: an abort ends it as stream.finished reports it.
+                        Api::Fetch => HttpError::new("AbortError", "The operation was aborted")
+                            .with_code("ABORT_ERR")
+                            .with_cause(HttpError::error("Premature close").with_code("ERR_STREAM_PREMATURE_CLOSE")),
+                        Api::Request => HttpError::abort(),
+                    });
+                }
             };
-            let piece = piece.map_err(|err| match err {
-                BodyError::LengthMismatch => net_error("ERR_CONTENT_LENGTH_MISMATCH"),
-                BodyError::Closed => net_error("ERR_INCOMPLETE_CHUNKED_ENCODING"),
-                BodyError::Refused(_) => net_error("ERR_INVALID_CHUNKED_ENCODING"),
-                BodyError::Io(_) => net_error("ERR_CONNECTION_RESET"),
-            })?;
+            let piece = piece?;
             let decode_failed = |_| net_error("ERR_CONTENT_DECODING_FAILED");
             let out = match (piece, self.decoders.as_mut()) {
                 (Some(piece), None) => piece,
@@ -176,10 +319,21 @@ impl NetSession {
     /// A session with the user agent and `Accept-Language` Chromium would send for it.
     pub fn new(user_agent: &str, accept_language: &str, trust: Trust) -> Self {
         NetSession {
-            dialer: Dialer { pool: Arc::new(Pool::default()), tls: tls_config(&trust, &[b"http/1.1"]), connect_timeout: Duration::from_secs(240) },
+            dialer: Dialer { pool: Arc::new(Pool::default()), tls: tls_config(&trust, &[b"h2", b"http/1.1"]), connect_timeout: Duration::from_secs(240) },
             user_agent: user_agent.to_owned(),
             accept_language: accept_language.to_owned(),
             cookies: Mutex::default(),
+            h2: tokio::sync::Mutex::default(),
+            http11: Mutex::default(),
+            tls_http11: tls_config(&trust, &[b"http/1.1"]),
+        }
+    }
+
+    /// Forgets an HTTP/2 connection that can take no more streams.
+    async fn drop_h2(&self, origin: &Origin, conn: &h2::Connection) {
+        let mut sessions = self.h2.lock().await;
+        if sessions.get(&origin.key()).is_some_and(|c| c.same(conn)) {
+            sessions.remove(&origin.key());
         }
     }
 
@@ -227,20 +381,21 @@ impl NetSession {
         }
     }
 
-    /// The request's head as Chromium writes it.
-    fn head(&self, api: Api, method: &str, url: &Url, headers: &[(String, String)], body: &Option<Vec<u8>>) -> Vec<u8> {
-        let mut target = url.path().to_owned();
-        if let Some(query) = url.query() {
-            target.push('?');
-            target.push_str(query);
-        }
-        let mut out = format!("{method} {target} HTTP/1.1\r\nHost: {}\r\nConnection: keep-alive\r\n", host_header(url));
+    /// The request's header lines after `Host` and `Connection`, in Chromium's order and case (HTTP/1.1; HTTP/2
+    /// sends them lower-cased after the pseudo-headers, then `priority`).
+    fn lines(&self, api: Api, method: &str, url: &Url, headers: &[(String, String)], body: &Option<Vec<u8>>, text: bool) -> Vec<(String, String)> {
+        let mut out: Vec<(String, String)> = Vec::new();
         match body {
-            Some(body) => out.push_str(&format!("Content-Length: {}\r\n", body.len())),
-            None if matches!(method, "POST" | "PUT") => out.push_str("Content-Length: 0\r\n"),
+            Some(body) => out.push(("Content-Length".into(), body.len().to_string())),
+            None if matches!(method, "POST" | "PUT") => out.push(("Content-Length".into(), "0".into())),
             None => {}
         }
-        let list = caller_headers(api, headers);
+        let mut given = headers.to_vec();
+        // The Fetch API types a text body that has no Content-Type (tests/golden/electron_h2.json, "PATCH with a body").
+        if api == Api::Fetch && text && body.is_some() && !given.iter().any(|(n, _)| n.eq_ignore_ascii_case("content-type")) {
+            given.push(("content-type".into(), "text/plain;charset=UTF-8".into()));
+        }
+        let list = caller_headers(api, &given);
         let has = |name: &str| list.iter().any(|(n, _)| n.eq_ignore_ascii_case(name));
         let mut range = None;
         for (name, value) in &list {
@@ -248,28 +403,109 @@ impl NetSession {
                 range = Some(value.clone());
                 continue;
             }
-            out.push_str(&format!("{name}: {value}\r\n"));
+            out.push((name.clone(), value.clone()));
         }
-        out.push_str("Sec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\n");
+        for (name, value) in [("Sec-Fetch-Site", "none"), ("Sec-Fetch-Mode", "no-cors"), ("Sec-Fetch-Dest", "empty")] {
+            out.push((name.into(), value.into()));
+        }
         if !has("user-agent") {
-            out.push_str(&format!("User-Agent: {}\r\n", self.user_agent));
+            out.push(("User-Agent".into(), self.user_agent.clone()));
         }
         if !has("accept-encoding") {
-            out.push_str(if has("range") { "Accept-Encoding: identity\r\n" } else { "Accept-Encoding: gzip, deflate, br, zstd\r\n" });
+            out.push(("Accept-Encoding".into(), if has("range") { "identity" } else { "gzip, deflate, br, zstd" }.into()));
         }
         if !has("accept-language") {
-            out.push_str(&format!("Accept-Language: {}\r\n", self.accept_language));
+            out.push(("Accept-Language".into(), self.accept_language.clone()));
         }
         if let Some(range) = range {
-            out.push_str(&format!("Range: {range}\r\n"));
+            out.push(("Range".into(), range));
         }
         if api == Api::Fetch {
             if let Some(cookie) = self.cookie_header(url) {
-                out.push_str(&format!("Cookie: {cookie}\r\n"));
+                out.push(("Cookie".into(), cookie));
             }
+        }
+        out
+    }
+
+    /// The request's head as Chromium writes it over HTTP/1.1.
+    fn head(&self, method: &str, url: &Url, lines: &[(String, String)]) -> Vec<u8> {
+        let mut out = format!("{method} {} HTTP/1.1\r\nHost: {}\r\nConnection: keep-alive\r\n", target(url), host_header(url));
+        for (name, value) in lines {
+            out.push_str(&format!("{name}: {value}\r\n"));
         }
         out.push_str("\r\n");
         out.into_bytes()
+    }
+
+    /// The request's header list as Chromium sends it over HTTP/2: `:method`, `:authority`, `:scheme`, `:path`,
+    /// the lines lower-cased, then `priority` (net's requests are IDLE: urgency 4, incremental).
+    fn h2_fields(method: &str, url: &Url, lines: &[(String, String)]) -> Vec<(String, String)> {
+        let mut fields = vec![
+            (":method".to_owned(), method.to_owned()),
+            (":authority".to_owned(), host_header(url)),
+            (":scheme".to_owned(), url.scheme().to_owned()),
+            (":path".to_owned(), target(url)),
+        ];
+        fields.extend(lines.iter().map(|(n, v)| (n.to_ascii_lowercase(), v.clone())));
+        fields.push(("priority".to_owned(), "u=4, i".to_owned()));
+        fields
+    }
+
+    /// A connection for `origin`: an HTTP/2 one already open, an idle HTTP/1.1 one, or a new one, HTTP/2 when
+    /// the server picks h2 through ALPN.
+    async fn transport(&self, origin: &Origin) -> Result<Transport, SendError> {
+        let key = origin.key();
+        if !origin.secure {
+            return Ok(Transport::H1(None));
+        }
+        // One connection attempt at a time per origin: a request made while the first connection is being
+        // made waits for it and takes its HTTP/2 session (Chromium's SpdySessionPool).
+        let mut sessions = self.h2.lock().await;
+        if let Some(conn) = sessions.get(&key) {
+            if conn.usable() {
+                return Ok(Transport::H2(conn.clone()));
+            }
+            sessions.remove(&key);
+        }
+        if let Some(conn) = self.dialer.pool.take(&key) {
+            return Ok(Transport::H1(Some(conn)));
+        }
+        let old = self.http11.lock().unwrap().contains(&key);
+        let tls = if old { &self.tls_http11 } else { &self.dialer.tls };
+        let stream = connect(&origin.host, origin.port, Some(tls), self.dialer.connect_timeout).await.map_err(SendError::Connect)?;
+        let picked_h2 = matches!(&stream, Stream::Tls(tls) if tls.get_ref().1.alpn_protocol() == Some(b"h2"));
+        if picked_h2 {
+            let conn = h2::Connection::start(stream);
+            sessions.insert(key, conn.clone());
+            return Ok(Transport::H2(conn));
+        }
+        Ok(Transport::H1(Some(Reader::new(stream))))
+    }
+
+    /// The request over HTTP/2 on `conn`: its answer's head and the stream for the body.
+    async fn h2_exchange(&self, conn: &h2::Connection, method: &str, url: &Url, lines: &[(String, String)], body: &Option<Vec<u8>>) -> Result<(Head, h2::Opened), H2Outcome> {
+        let fields = Self::h2_fields(method, url, lines);
+        let body = match body {
+            Some(body) => Some(body.clone()),
+            // Chromium ends a POST or PUT without a body with its HEADERS too (content-length: 0).
+            None => None,
+        };
+        let Some(mut opened) = conn.open(fields, body, h2::Priority { weight: 110 }).await else {
+            return Err(H2Outcome::Retry);
+        };
+        loop {
+            match opened.next().await {
+                h2::Event::Head { status, headers } => {
+                    let head = Head { major: 2, minor: 0, status, reason: Vec::new(), headers };
+                    return Ok((head, opened));
+                }
+                h2::Event::Data(_) | h2::Event::End => return Err(H2Outcome::Failed(net_error("ERR_HTTP2_PROTOCOL_ERROR"))),
+                h2::Event::Failed(h2::Failure::Retry) => return Err(H2Outcome::Retry),
+                h2::Event::Failed(h2::Failure::Http11Required) => return Err(H2Outcome::Http11),
+                h2::Event::Failed(failure) => return Err(H2Outcome::Failed(h2_error(&failure))),
+            }
+        }
     }
 
     /// `net.fetch(url, init)` (Api::Fetch) or `net.request` (Api::Request): the answer once its head is there,
@@ -292,29 +528,48 @@ impl NetSession {
         let mut headers = call.headers.clone();
         let mut body = call.body.clone();
         let mut count = 0;
+        let mut retries = 0;
         loop {
-            let head_bytes = self.head(api, &method, &current, &headers, &body);
+            let lines = self.lines(api, &method, &current, &headers, &body, call.text);
             let origin = Origin::of(&current);
             let wire = body.clone().map_or(Wire::None, Wire::Bytes);
-            let (conn, head) = send(&self.dialer, &origin, &head_bytes, &wire, true).await.map_err(|err| match err {
-                SendError::Connect(ConnectError::NotFound) => net_error("ERR_NAME_NOT_RESOLVED"),
-                SendError::Connect(ConnectError::Timeout) => net_error("ERR_CONNECTION_TIMED_OUT"),
-                SendError::Connect(ConnectError::Connect(_, err)) => match err.kind() {
-                    std::io::ErrorKind::ConnectionRefused => net_error("ERR_CONNECTION_REFUSED"),
-                    std::io::ErrorKind::TimedOut => net_error("ERR_CONNECTION_TIMED_OUT"),
-                    _ => net_error("ERR_CONNECTION_FAILED"),
+            let sent = match self.transport(&origin).await.map_err(send_error)? {
+                Transport::H1(conn) => {
+                    let head_bytes = self.head(&method, &current, &lines);
+                    let sent = match conn {
+                        Some(conn) => send_on(conn, &head_bytes, &wire).await,
+                        None => send(&self.dialer, &origin, &head_bytes, &wire, true).await,
+                    };
+                    let (conn, head) = sent.map_err(send_error)?;
+                    let framing = Reader::<Stream>::framing(&head, &method).map_err(|_| net_error("ERR_INVALID_HTTP_RESPONSE"))?;
+                    let keep = if head.keep_alive() { USED_IDLE } else { Duration::ZERO };
+                    (head, Body::H1(RawBody::new(conn, framing, self.dialer.pool.clone(), &origin, keep)))
+                }
+                Transport::H2(conn) => match self.h2_exchange(&conn, &method, &current, &lines, &body).await {
+                    Ok((head, opened)) => (head, Body::H2(opened)),
+                    Err(outcome) => {
+                        // A refused stream is sent again on the same connection when it still takes streams
+                        // (REFUSED_STREAM); after a GOAWAY or HTTP_1_1_REQUIRED on another.
+                        if matches!(outcome, H2Outcome::Http11) || !conn.usable() {
+                            self.drop_h2(&origin, &conn).await;
+                        }
+                        retries += 1;
+                        match outcome {
+                            H2Outcome::Retry if retries <= 3 => continue,
+                            H2Outcome::Http11 if retries <= 3 => {
+                                self.http11.lock().unwrap().insert(origin.key());
+                                continue;
+                            }
+                            H2Outcome::Failed(err) => return Err(err),
+                            _ => return Err(net_error("ERR_HTTP2_PROTOCOL_ERROR")),
+                        }
+                    }
                 },
-                SendError::Connect(ConnectError::Tls(_)) => net_error("ERR_CERT_AUTHORITY_INVALID"),
-                SendError::Read(ReadError::Closed) => net_error("ERR_EMPTY_RESPONSE"),
-                SendError::Read(ReadError::Refused(_)) => net_error("ERR_INVALID_HTTP_RESPONSE"),
-                SendError::Read(ReadError::Io(_)) => net_error("ERR_CONNECTION_RESET"),
-            })?;
+            };
+            let (head, mut raw) = sent;
             if api == Api::Fetch {
                 self.keep_cookies(&current, &head);
             }
-            let framing = Reader::<Stream>::framing(&head, &method).map_err(|_| net_error("ERR_INVALID_HTTP_RESPONSE"))?;
-            let keep = if head.keep_alive() { USED_IDLE } else { Duration::ZERO };
-            let mut raw = RawBody::new(conn, framing, self.dialer.pool.clone(), &origin, keep);
             let location = head.values("location").next().map(latin1);
             if let (true, Some(location)) = (matches!(head.status, 301 | 302 | 303 | 307 | 308), location) {
                 if call.redirect == Redirect::Error {
@@ -361,18 +616,48 @@ impl NetSession {
                 let encoding: Vec<String> = head.values("content-encoding").map(latin1).collect();
                 (!encoding.is_empty()).then(|| Decoders::for_encoding(&encoding.join(","), Codings::Chromium)).flatten()
             };
-            return Ok(Some(NetResponse {
+            let mut response = NetResponse {
                 status: head.status,
                 status_text: latin1(&head.reason),
-                http_version: format!("{}.{}", head.major, head.minor),
-                headers: fetch_headers(&head),
+                // (Chromium writes an HTTP/2 answer's status line as HTTP/1.1's: net.request's httpVersion is "1.1")
+                http_version: if head.major == 2 { "1.1".to_owned() } else { format!("{}.{}", head.major, head.minor) },
+                headers: if head.major == 2 { h2_fetch_headers(&head) } else { fetch_headers(&head) },
                 raw_headers: head.headers.iter().map(|(n, v)| (latin1(n), latin1(v))).collect(),
                 redirects: redirects.clone(),
                 raw: Some(raw),
                 decoders,
-                signal: call.signal.clone(),
+                signal: None,
                 ended: false,
-            }));
+                api,
+                sniffed: std::collections::VecDeque::new(),
+            };
+            // The network service sniffs the type of an answer whose type is missing or text/plain (and a few
+            // more) before it hands the answer on: up to 1024 bytes, or the body's end or failure, are read
+            // first. An abort meanwhile rejects the fetch itself (tests/golden/electron_h2.json, "aborted in the
+            // body" with and without a type).
+            if api == Api::Fetch && !null_body && sniffed_type(&head) {
+                let mut have = 0;
+                let mut sniffed = std::collections::VecDeque::new();
+                while have < 1024 {
+                    match response.chunk().await {
+                        Ok(Some(piece)) => {
+                            have += piece.len();
+                            sniffed.push_back(Ok(piece));
+                        }
+                        Ok(None) => {
+                            sniffed.push_back(Ok(Vec::new()));
+                            break;
+                        }
+                        Err(err) => {
+                            sniffed.push_back(Err(err));
+                            break;
+                        }
+                    }
+                }
+                response.sniffed = sniffed;
+            }
+            response.signal = call.signal.clone();
+            return Ok(Some(response));
         }
     }
 }
