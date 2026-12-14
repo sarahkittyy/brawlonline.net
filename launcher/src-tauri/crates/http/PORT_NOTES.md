@@ -246,10 +246,12 @@ Switched (package 27, 2026-12-14), each with its tests run:
 | ppo-social | 48dd70ca6 | `undici::Fetch` (`node_fetch::global()`, or the deps' own): `request` with `Signal::timeout(10_000)`, the stream with an `AbortController` and the idle timer; the tests reach their pipe through `Fetch::with_socket_path` | `wire.json` (26 requests, each line in order and case; it failed on reqwest's lower-cased, reordered names) |
 | ppo-main (update engine) | 79ca1d302 | `electron_net::NetSession` for the session "electron-updater", `Api::Request` with electron-updater's `setHeader` order; the feed `Redirect::Follow`, the download `Redirect::Manual` (the event's URL asked again by hand); `closeAllConnections` is a new session; reqwest and hyper gone | `update_engine_live.json` (heads real Electron sent; now compared line by line: it failed on reqwest's case, order, extra `accept` and missing zstd) |
 | ppo-accounts | ee3604fb7 | `undici::Fetch` (`node_fetch::global()`, or `Client::with_http`'s): `Signal::timeout` for the 15 s and 5 min limits; its own redirect loop, header checks and reqwest gone | `wire.json` (each request's lines; the reqwest client already matched them; the move found the empty-PUT 308 case below) |
-| ppo-spectate | (this change) | `undici::Fetch` (`node_fetch::global()`, or the deps' own): the list's GET, the watch stream with an `AbortController` (stop, idle timer, end), the chat's GET/POST; ppo-social's `fetch_client()` and reqwest gone from both crates | `client.json`, `chat.json` (each request's lines in order and case; both failed on reqwest's lower-cased, reordered names) |
+| ppo-spectate | 9c4f5120c | `undici::Fetch` (`node_fetch::global()`, or the deps' own): the list's GET, the watch stream with an `AbortController` (stop, idle timer, end), the chat's GET/POST; ppo-social's `fetch_client()` and reqwest gone from both crates | `client.json`, `chat.json` (each request's lines in order and case; both failed on reqwest's lower-cased, reordered names) |
+| app (`host/art.rs`, ppo-dolphin's `search_game_art` host) | 2da0923ba | `AppArtHost::fetch` is `NetSession::call(Api::Fetch, url, NetCall { signal: Some(Signal::timeout(8000)), .. })` in a session with the launcher's user agent and locale (Electron's default session) | `electron_net.json`'s `net.fetch` cases (default session); no golden of the art host itself |
 
-Not switched (other packages' crates; the lines below are each one's next step):
-`search_game_art` in ppo-dolphin, and ppo-brawlback's `PageFetch`.
+Every client is switched. ppo-brawlback's `install::PageFetch` remains a trait of its own beside ppo-dolphin-install's
+`Fetch` (the original has one `fetchFn` for both), but its launcher implementation (`NodePageFetch`) is already Node's
+fetch with `redirect: "manual"` through `NodeFetch::request`, so its requests are Node's.
 ppo-game-assets' `net_fetch.rs` and ppo-database make no network requests (file:// and none).
 
 - `ppo-common`: add `ppo-http = { path = "../http" }` and `impl From<ppo_http::HttpError> for
@@ -282,7 +284,7 @@ ppo-game-assets' `net_fetch.rs` and ppo-database make no network requests (file:
   ..)` with the headers in electron-updater's `setHeader` order; the feed with `Redirect::Follow`, the
   download with `Redirect::Manual` (the event gives the next URL, asked again by hand as now). This removes
   its extra `accept`, the lower case and order, and the missing zstd.
-- `search_game_art` (in `ppo-dolphin`, not ported yet): `NetSession` for the default session,
+- `search_game_art` (done in the app's `host/art.rs`): `NetSession` for the default session,
   `call(Api::Fetch, url, NetCall { signal: Some(Signal::timeout(8000)), .. })`.
 
 **`head_only`** (`node_http::Options`): the answer is handed on at its head, with no body read, for a caller
@@ -374,12 +376,13 @@ times on this PC); no launcher call uses it.
 ## What is left (with the next step)
 
 1. (done) HTTP/2 for `electron_net`: above, proved by `electron_h2.json`.
-2. Switch the remaining clients, one crate at a time, each with its golden tests rerun:
-   - ppo-dolphin `search_game_art` (host trait `SearchGameArtHost` in ppo-dolphin-base): the host's fetch
-     becomes `NetSession::call(Api::Fetch, url, NetCall { signal: Some(Signal::timeout(8000)), .. })`.
-   - ppo-brawlback `install::PageFetch`: kept because `ppo_dolphin_install::fetch::Request` has no redirect
-     mode; next: add `redirect: Redirect` to that `Request` (default Follow) and let `latest_release` use the
-     one `Fetch`.
+2. (done) Every client goes through this crate. Left as structure only (no byte on the wire differs):
+   ppo-brawlback's `install::PageFetch`, kept because `ppo_dolphin_install::fetch::Fetch` has no redirect mode;
+   next: an added default method `fetch_manual(request)` on that trait (overridden by its `NodeFetch` with
+   `Redirect::Manual`, by `WithLocalFiles` and brawlback's `LocalFiles` by delegation), then `latest_release`
+   takes the one `Fetch` and `BrawlbackOptions::page_fetch` goes (tests: brawlback.rs, install_golden.rs,
+   manager_golden.rs, updates.rs implement `PageFetch` on their stand-ins). A golden of the art host's own
+   request (the app's `AppArtHost` beside real Electron's `net.fetch`) would also be new.
 3. (done) `ppo-main`'s update engine through `NetSession`.
 4. Within this crate, if wanted: HTTP/2 cases for a server's SETTINGS other than
    `MAX_CONCURRENT_STREAMS 100` (a smaller header table, a larger frame size, a stream limit of 1 with three
