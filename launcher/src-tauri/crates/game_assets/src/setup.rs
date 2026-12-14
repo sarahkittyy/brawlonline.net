@@ -16,7 +16,8 @@ use ppo_common::types::IsoValidity;
 use ppo_core::Scope;
 use ppo_dolphin_base::types::{DolphinEvent, DolphinLaunchType};
 use ppo_dolphin_base::{DolphinError, DolphinResult};
-use ppo_ipc::{Empty, Events, IpcError, IpcResult, Registry};
+use ppo_common::js_payload;
+use ppo_ipc::{Events, IpcError, IpcResult, Registry};
 use serde_json::Value;
 
 use crate::extractor::{disc_input, extract_game_assets, fill_missing_game_assets, game_assets_need_fill, thrown};
@@ -306,11 +307,13 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GameAssetsSetup) -> 
         events.emit(GAME_ASSETS_STATE_CHANGED_EVENT, StateAnswer { state: state.clone() });
     });
 
-    registry.handle(GET_GAME_ASSETS_STATE, {
+    // (Each endpoint takes the bridge's value, any payload, as the original's handler; utils/ipc.ts
+    // then rejects for a BigInt in it, after the handler: ppo_common::js_payload::hashed.)
+    registry.handle_wire(GET_GAME_ASSETS_STATE, {
         let manager = manager.clone();
-        move |_: Empty| {
+        move |payload: Value| {
             let manager = manager.clone();
-            async move { Ok(StateAnswer { state: manager.get_state() }) }
+            async move { js_payload::hashed(&js_payload::of(&payload), StateAnswer { state: manager.get_state() }) }
         }
     });
     let stage_icons = GameStageIcons::new(
@@ -329,7 +332,13 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GameAssetsSetup) -> 
     registry.handle_wire(GET_GAME_STAGE_ICONS, move |payload: Value| {
         let stage_icons = stage_icons.clone();
         async move {
-            let game = match JsValue::from_wire(&payload) {
+            let answer = stage_icons_answer(&stage_icons, &payload).await?;
+            js_payload::hashed(&js_payload::of(&payload), answer)
+        }
+    });
+    async fn stage_icons_answer(stage_icons: &Arc<GameStageIcons>, payload: &Value) -> IpcResult<GameStageIconsAnswer> {
+        {
+            let game = match JsValue::from_wire(payload) {
                 JsValue::Undefined => {
                     return Err(IpcError::named("TypeError", "Cannot destructure property 'game' of 'undefined' as it is undefined."))
                 }
@@ -352,12 +361,15 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GameAssetsSetup) -> 
                 }
             }
         }
-    });
-    registry.handle(EXTRACT_GAME_ASSETS, {
+    }
+    registry.handle_wire(EXTRACT_GAME_ASSETS, {
         let manager = manager.clone();
-        move |_: Empty| {
+        move |payload: Value| {
             let refresh = manager.refresh(true);
-            async move { Ok(StateAnswer { state: refresh.await? }) }
+            async move {
+                let answer = StateAnswer { state: refresh.await? };
+                js_payload::hashed(&js_payload::of(&payload), answer)
+            }
         }
     });
 

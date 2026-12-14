@@ -111,7 +111,9 @@ impl GameStageIcons {
             return Ok(Value::Null);
         }
         let key = if !value.truthy() || is_zero_bigint(game) { PPLUS_ONLINE_GAME.to_string() } else { string_of(&value) };
-        if knows_game_stages(key.as_str()) || OBJECT_PROTOTYPE_KEYS.contains(&key.as_str()) {
+        // (A truthy value whose text is "" (`[]`, `[null]`) is looked up as "": no table's name. Only
+        // a falsy game is Project+'s.)
+        if !key.is_empty() && (knows_game_stages(key.as_str()) || OBJECT_PROTOTYPE_KEYS.contains(&key.as_str())) {
             (self.find_card)(game.clone()).await?;
         }
         Ok(Value::Null)

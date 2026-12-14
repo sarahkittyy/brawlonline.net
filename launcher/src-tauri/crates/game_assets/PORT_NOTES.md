@@ -105,4 +105,8 @@ the development case (`<cwd>/.asset-cache` when not packaged and `PPO_USER_DATA_
   that is falsy (absent included: Project+'s table) or whose text is a table's name or a name every object has
   (`["rex-0.5"]`, `"constructor"`) is asked for, then answered null; no payload and null reject with V8's
   destructuring texts. The service golden compares the calls of those steps too: two differed before.)
+- (Removed: `gameAssets_getState` and `gameAssets_extract` refused a payload that is not an object with the
+  registry's text, none of the three rejected for a BigInt in the payload (utils/ipc.ts's hash), and a truthy game
+  whose text is "" (`[]`) asked `findGameCard` as Project+'s. tests/golden_payload.rs (payload.golden.ts,
+  tools/golden/payload_cases.ts): the 3 channels given 64 odd payloads; 19 differed before.)
 - The scheme's privileges (`GAME_ASSET_SCHEME_PRIVILEGES`) are the web view's to give: not in this crate.
