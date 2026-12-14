@@ -146,9 +146,21 @@ pub(crate) async fn read_json(file: &str) -> Option<serde_json::Value> {
     ppo_settings::js_json::parse(&read_text(file).await.ok()?).ok().map(|v| v.to_plain())
 }
 
-/// `JSON.stringify(value, null, 2)`.
+/// `JSON.stringify(value, null, 2)`: numbers as JavaScript writes them (serde_json's writer gives
+/// `1.0` for an f64 1, `5e-6` for 0.000005, `-0.0` for -0).
 pub(crate) fn json_pretty(value: &serde_json::Value) -> String {
-    serde_json::to_string_pretty(value).expect("a JSON value")
+    ppo_common::js_json::stringify_value_pretty(value, 2)
+}
+
+#[cfg(test)]
+mod json_tests {
+    /// Node: `JSON.stringify({ a: 0.000005, b: 1, c: 0, d: [1734048000123.0312] }, null, 2)`.
+    #[test]
+    fn json_pretty_writes_javascripts_numbers() {
+        let value = serde_json::json!({ "a": 0.000005, "b": 1.0, "c": -0.0, "d": [1734048000123.03125] });
+        assert_eq!(super::json_pretty(&value), "{\n  \"a\": 0.000005,\n  \"b\": 1,\n  \"c\": 0,\n  \"d\": [\n    1734048000123.0312\n  ]\n}");
+        assert_eq!(serde_json::to_string_pretty(&value).unwrap(), "{\n  \"a\": 5e-6,\n  \"b\": 1.0,\n  \"c\": -0.0,\n  \"d\": [\n    1734048000123.0312\n  ]\n}");
+    }
 }
 
 /// Runs file work that blocks (the FAT reader and writer are synchronous) off the async threads.
