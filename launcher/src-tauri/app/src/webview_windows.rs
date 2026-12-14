@@ -28,8 +28,8 @@ use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, SetFocus, ToUnicode, VK_CONTROL, VK_F1, VK_F24, VK_MENU, VK_SHIFT};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SHCreateMemStream, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DefWindowProcW, IsIconic, LoadImageW, PostMessageW, SendMessageW, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_LOADFROMFILE, MINMAXINFO,
-    SC_KEYMENU, SM_CXICON, SM_CXSMICON, SM_CYICON, SM_CYSMICON, SWP_NOSIZE, WINDOWPOS, WM_APP, WM_EXITSIZEMOVE, WM_GETMINMAXINFO,
+    DefWindowProcW, EndMenu, IsIconic, LoadImageW, PostMessageW, SendMessageW, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_LOADFROMFILE,
+    MINMAXINFO, SC_CLOSE, SC_KEYMENU, WM_CLOSE, SM_CXICON, SM_CXSMICON, SM_CYICON, SM_CYSMICON, SWP_NOSIZE, WINDOWPOS, WM_APP, WM_EXITSIZEMOVE, WM_GETMINMAXINFO,
     WM_MOVING, WM_NCDESTROY, WM_SETFOCUS, WM_SETICON, WM_SYSCOMMAND, WM_WINDOWPOSCHANGING,
 };
 
@@ -452,6 +452,15 @@ unsafe extern "system" fn chrome_proc(hwnd: HWND, message: u32, wparam: WPARAM, 
             if !chrome.own_menu_key.replace(false) && lparam.0 == 0 {
                 return LRESULT(0);
             }
+        }
+        // Close from outside the window (the taskbar's "Close window", Alt+F4, the system menu)
+        // while Alt has the menu bar in the system's menu mode: Windows' own handling ignores it
+        // there, so the window stayed open where Electron's (its bar is Chromium's) closes. The
+        // menu mode is ended and the window closes as `SC_CLOSE` closes it.
+        WM_SYSCOMMAND if (wparam.0 & 0xfff0) == SC_CLOSE as usize && chrome.menu_bar_shown.get() => {
+            let _ = EndMenu();
+            let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+            return LRESULT(0);
         }
         MENU_CLOSED => {
             chrome.menu_closed();

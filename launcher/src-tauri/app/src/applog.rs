@@ -147,6 +147,8 @@ fn windows_error_box(title: &str, content: &str) {
         width: u32,
     }
     const TDF_SIZE_TO_CONTENT: u32 = 0x0100_0000;
+    // Electron's box closes with Escape, its X button and WM_CLOSE (seen with the Electron launcher).
+    const TDF_ALLOW_DIALOG_CANCELLATION: u32 = 0x0008;
     const TDCBF_OK_BUTTON: u32 = 1;
     // TD_ERROR_ICON: MAKEINTRESOURCEW(-2).
     const TD_ERROR_ICON: PCWSTR = PCWSTR(0xFFFE as *const u16);
@@ -161,7 +163,7 @@ fn windows_error_box(title: &str, content: &str) {
             let mut config: TaskDialogConfig = std::mem::zeroed();
             config.size = std::mem::size_of::<TaskDialogConfig>() as u32;
             config.instance = GetModuleHandleW(None).ok()?.into();
-            config.flags = TDF_SIZE_TO_CONTENT;
+            config.flags = TDF_SIZE_TO_CONTENT | TDF_ALLOW_DIALOG_CANCELLATION;
             config.common_buttons = TDCBF_OK_BUTTON;
             config.window_title = w!("Error");
             config.main_icon = TD_ERROR_ICON;

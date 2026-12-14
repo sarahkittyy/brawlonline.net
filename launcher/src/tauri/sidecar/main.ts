@@ -198,6 +198,12 @@ invokeHandlers.set("sidecar:openReplayFile", async (_event, payload) => {
     filePath: string;
     startFrame?: number;
   };
+  // A failure goes back whole, for the Tauri side to log as main.ts logs it (its stack, not only its message).
+  return openReplayFile(filePath, startFrame).catch((err: unknown) =>
+    err instanceof Error ? { errorStack: err.stack ?? `${err}` } : { thrown: String(err) },
+  );
+});
+async function openReplayFile(filePath: string, startFrame?: number) {
   // Ensure playback dolphin is actually installed
   await dolphinManager.installDolphin(DolphinLaunchType.PLAYBACK);
 
@@ -218,7 +224,7 @@ invokeHandlers.set("sidecar:openReplayFile", async (_event, payload) => {
     );
   }
   return { playing };
-});
+}
 
 // main.ts `before-quit`, for a quit the Tauri side starts: it asks this before it closes its windows
 // (in the Electron launcher the windows closed after `before-quit` let the quit through).

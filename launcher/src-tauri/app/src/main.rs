@@ -80,10 +80,14 @@ fn main() {
         Ok(started) => started,
         Err(err) => {
             // A test switch with a bad value: `readTestMode` threw at the top of main.ts, which
-            // Electron shows in this box. (Electron then stayed, with nothing running; this ends.)
+            // Electron shows in this box. Electron then stays, with no window and nothing running,
+            // until it is stopped from outside (seen with the Electron launcher; PORT_NOTES.md,
+            // "Looks wrong in the original"): so does this.
             log::error!("{err}");
             applog::error_box("A JavaScript error occurred in the main process", &format!("Uncaught Exception:\nError: {err}"));
-            std::process::exit(1);
+            loop {
+                std::thread::park();
+            }
         }
     };
     let app_log = applog::AppLog::install(platform_log.clone(), !writes_log_file);

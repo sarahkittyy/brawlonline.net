@@ -228,6 +228,13 @@ impl Host {
     // TODO(port): the playing is the dolphin and replays modules' (the "sidecar:openReplayFile" handler).
     pub async fn open_replay_file(&self, file: &str) -> Result<(), ReplayOpenError> {
         let answer = self.sidecar_call("sidecar:openReplayFile", json!({ "filePath": file })).await.map_err(ReplayOpenError::Error)?;
+        // What it threw, sent back whole: an Error's stack, else the thrown value's text.
+        if let Some(stack) = answer["errorStack"].as_str() {
+            return Err(ReplayOpenError::Error(stack.to_string()));
+        }
+        if let Some(text) = answer["thrown"].as_str() {
+            return Err(ReplayOpenError::Thrown(text.to_string()));
+        }
         let playing = answer["playing"].as_bool().unwrap_or(false);
         // Show the stats page
         crate::menu::wait_for_main_window().await.map_err(|text| ReplayOpenError::Thrown(text.to_string()))?;
