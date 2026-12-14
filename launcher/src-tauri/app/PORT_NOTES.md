@@ -792,3 +792,116 @@ sidecar removed once `PPO_BACKEND=rust` is the default.
 - **One `Registry` and `Events`**: the crates register on the one the window's `Host` routes to;
   with `PPO_BACKEND=mixed` a channel answered by a crate must no longer go to the sidecar (the
   routing of `host.rs`).
+
+## Switch-over (22b)
+
+With `PPO_BACKEND=rust` the launcher runs with no sidecar: every module is set up by this process
+and every endpoint the page calls is answered in Rust. `mixed` (the default) and `node` are
+unchanged: the old main process still sets the modules up there. The sidecar is still in the tree.
+
+### What is wired
+
+- `install_modules.rs` `install`: the plan's table above, row by row in install_modules.ts order
+  (settings manager; update engine and AppUpdater with the installer's signature check and
+  electron-updater's logger; Dolphin manager with its launch gate and the updater's busy check;
+  Dolphin, Project Punch, accounts (`prefetchAtStart` once ready), social, Discord, spectate,
+  replays (path rebaser, playback statuses' clips, room watch's clips, seek bar marks), settings,
+  mods, games (`when_ready` once ready), snapshot makers a minute after ready, the ISO checker, game
+  assets (`findGameCard`, the Project+ look, the isoPath and Dolphin event listeners), EmissaryRecomp
+  (`set_emissary`), Brawlback, main). It also answers `getAppBootstrapSync` (ppo-main leaves it to
+  the app): without it the preload's `sendSync` had no answer and the page stayed empty.
+- `add_quit_steps`: BeforeQuit closes the netplay Dolphin; WillQuit closes Discord and Brawlback
+  and waits for the settings save on its way (5 s, ended by a second quit); Quit ends the replay
+  workers and runs the update's install on quit.
+- `main.rs`: the Hardware Acceleration warning before the start lines; a second start installs every
+  module, then ends. `life.rs`: `verifyPendingUpdate` and `noteLaunchVersion` before the window,
+  `startPeriodicChecks` after it. `host.rs`: File > Open's replay is played by the Dolphin manager
+  (`play_replay`); an endpoint's rejection is logged on the `ipc` scope as utils/ipc.ts does.
+  `protocols.rs`: `game-asset://` is answered by ppo-game-assets.
+- Adapters written in the app (`adapters.rs`, each with a test): `UpdaterSettingsOf`,
+  `SettingsForMainOf`, `SpectateSettingsOf` (over `SettingsManager`), `ModsAccountsOf`,
+  `AccountsForMainOf` (over `AccountsManager`), and the clip and mark conversions between the
+  Dolphin manager and the replays module. The others in the open points above are implemented by
+  their crates now.
+
+### Endpoints Rust answers at start
+
+Everything the page calls at start and in the flows below: `getAppBootstrapSync`,
+`getAppSettingsSync`, `takeLegacyLocalStorage`, electron-log's channel, `downloadDolphin` (both
+types), `checkForUpdate`, accounts' restore and changelog feed, the replays search, the social,
+spectate, mods, games, Project Punch, EmissaryRecomp, Brawlback and game asset states. No call went
+unanswered ("No handler registered" is in neither stderr nor main.log).
+
+### How it was checked (2026-12-14)
+
+Both launchers on scratch profiles under `E:\brawl-online-testing\tauri-launcher\switch22b\`, the
+Tauri one with `PPO_BACKEND=rust` (port 9343), the Electron one (`electron release/app`, port 9344),
+both `NODE_ENV=production` and started from `launcher\`; accounts at local staging
+(`http://127.0.0.1:18080`, its test account Red for the signed-in probe); updates, P+ versions, the
+games catalog and Brawlback's server at the closed port 39; `PPO_EMISSARY_RELEASES` a folder that is
+not there; **`PPO_PPLUS_RELEASE` a zip at port 39**: without it the page's start (`initialize_app.ts`
+calls `downloadDolphin` for both Dolphins) makes both launchers download the Project+ 3.2.1 netplay
+zip from GitHub into the profile when there is no netplay Dolphin (seen in the first runs here; the
+partial downloads were deleted).
+
+main.log of both, line for line after taking out times: the same lines, apart from their order
+(modules start at different speeds), the Electron stacks under `(ipc)` and other errors (a Rust
+error has no JavaScript stack), and the known "Moving 0 localStorage entries from the Electron
+launcher's profile" (open decision 15).
+
+Probes (`tools/parity/probes/`, `node parity.mjs probe ...`):
+
+| Probe | What it does | Result |
+|---|---|---|
+| `bridge.js`, `game_asset.js` | (earlier packages) | same |
+| `webview.js` | (earlier packages) | the known differences 3 to 5 only |
+| `settings.js` | start values, an update of three settings, the change events, refused updates, restore | one difference (crate, below) |
+| `accounts_signed_out.js` | service URLs (refuses anything but 127.0.0.1), 15 reads with nobody signed in | same |
+| `accounts_signed_in.js` | login to staging's Red, 15 reads, logout, reads after | same |
+| `replays.js` | 17 replays in a scratch folder: tree, searches with paging and order, all paths, players, versions, stats, stadium stats, highlights, a missing file, all highlights, matches | same |
+| `dolphin.js` | paths, play key, missing DLLs, P+ versions, Project+, render jobs, chat key, cancels | one difference (crate, below) |
+| `mods.js` | state, folder inspection, builds that are not there, card codesets | same |
+| `games.js` | games catalog, Project Punch, EmissaryRecomp, Brawlback, game assets, with refreshes | same |
+| `main.js` | required update, update check error, ISO checks of non-discs, links, social, Discord, spectate | same |
+
+Screenshots (`node parity.mjs shot`, now also writing `<name>-diff.png`): landing, Home with the
+changelog, the how-to-play dialog, Home, Games (Other Games and its mods), Spectate, Match history,
+Replays, Leaderboard, Rulesets, Settings and its eight sections, the theme colour, bug report, log in
+and Friends dialogs. Every one differs by at most 6 of 255 (the engine's rounding, open decision 1)
+except the theme colour dialog: up to 60 under its blurred backdrop (the same engine difference in
+the blur). Once, the changelog and the how-to-play dialog opened in the other order (the changelog
+waits for staging's answer); closed, they are the same.
+
+Not done (would start a game, Dolphin or a download): `configureDolphin`, `viewSlpReplay`,
+`playHighlights`, `renderHighlights`, `launchNetplayDolphin`, `joinRoomInGame`,
+`prepareRoomLaunch`, `softResetDolphin`/`hardResetDolphin`, `preparePPlusRelease`,
+`downloadDolphin` with a real release, `installAppUpdate`, `mods_playOffline`/`playOnline`/`host`/
+`join`, `games_install`, `projectPunch_install`/`play`, `emissary_install`, `brawlback_setUp`/
+`connect`, `gameAssets_extract`, `sendBugReport`, `runNetworkDiagnostics`, `spectate_watch`.
+
+### Found at the switch-over
+
+- **ppo-settings** `updateSettings` with a payload that is not a list: the original answers
+  `Error invoking remote method 'updateSettings': TypeError: e is not iterable`, the port
+  `... Error: updateSettings: the payload is not what the endpoint takes: invalid type: map,
+  expected a sequence`. The page always sends a list.
+- **ppo-dolphin** `getDolphinPaths("nonsense")`: the original answers the playback Dolphin's paths
+  (any type that is not "netplay" is the playback one), the port rejects with `getDolphinPaths: the
+  payload is not what the endpoint takes: unknown variant 'nonsense', expected 'netplay' or
+  'playback'`. The page only sends the two.
+- **ppo-main** update check against a closed port 9: Electron's net refuses the port itself
+  (`net::ERR_UNSAFE_PORT`, Chromium's list of restricted ports), the Rust engine tries it and logs
+  `net::ERR_CONNECTION_REFUSED`. Same on any other closed port.
+- **The app (open)**: a second start ends right after the setups (`std::process::exit(0)`); its
+  setups' later lines (the replay database's migrations, the game asset cache, `url-scheme`, the
+  EmissaryRecomp source, the Dolphin template warning) are not in main.log. Electron's second start
+  lives until the app is ready and logs them. Seen with `PPO_PRETEND_PACKAGED=1 PPO_TEST_MODE=1`.
+- The launch gate's `LauncherUpdateRequiredError` reaches the Dolphin manager as an `InstallError`
+  with its message (`InstallError` has no free name), and manual clips that do not read as clips are
+  dropped when handed to the replays module.
+
+### Next step
+
+Run the launcher with `PPO_BACKEND=rust` through the flows that start Dolphin (the list above) on a
+PC with a netplay Dolphin and a disc, against staging; then decide the second start's end (above)
+and make `rust` the default.

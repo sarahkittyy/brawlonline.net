@@ -1,7 +1,8 @@
 // Compares the Tauri launcher with the Electron launcher, both running (see ../../PORTING.md).
 //
 //   node parity.mjs probe <probe.js>...     the same script in both pages, the answers compared
-//   node parity.mjs shot <name> [w h]       a screenshot of each page and how many pixels differ
+//   node parity.mjs shot <name> [w h]       a screenshot of each page, how many pixels differ (and by
+//                                           more than 8 of 255), and <name>-diff.png showing where
 //   node parity.mjs eval <tauri|electron> "<expression>"
 //   node parity.mjs console <tauri|electron> [seconds]
 //
@@ -129,18 +130,36 @@ async function shot(name, width = 1264, height = 711) {
     if (a.width !== b.width || a.height !== b.height) {
       return { sizes: [a.width, a.height, b.width, b.height] };
     }
-    let different = 0, worst = 0, top = a.height, left = a.width, bottom = -1, right = -1;
+    let different = 0, worst = 0, over8 = 0, top = a.height, left = a.width, bottom = -1, right = -1;
+    // The diff picture: Electron's page in grey, a differing pixel red (brighter the more it differs).
+    const diff = new ImageData(a.width, a.height);
     for (let i = 0; i < a.data.length; i += 4) {
       const d = Math.max(Math.abs(a.data[i] - b.data[i]), Math.abs(a.data[i + 1] - b.data[i + 1]), Math.abs(a.data[i + 2] - b.data[i + 2]));
+      const grey = (a.data[i] + a.data[i + 1] + a.data[i + 2]) / 12;
+      diff.data[i] = d > 0 ? 128 + Math.min(127, d * 8) : grey;
+      diff.data[i + 1] = d > 0 ? 0 : grey;
+      diff.data[i + 2] = d > 0 ? 0 : grey;
+      diff.data[i + 3] = 255;
       if (d > 0) {
         different++;
         worst = Math.max(worst, d);
+        if (d > 8) over8++;
         const x = (i / 4) % a.width, y = Math.floor(i / 4 / a.width);
         top = Math.min(top, y); bottom = Math.max(bottom, y); left = Math.min(left, x); right = Math.max(right, x);
       }
     }
-    return { pixels: a.width * a.height, different, worst, box: different ? [left, top, right, bottom] : null };
+    const canvas = new OffscreenCanvas(a.width, a.height);
+    canvas.getContext("2d").putImageData(diff, 0, 0);
+    const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer());
+    let png = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) png += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return { pixels: a.width * a.height, different, worst, over8, box: different ? [left, top, right, bottom] : null, png: btoa(png) };
   })()`);
+  if (result.png) {
+    files.diff = path.join(outDir, `${name}-diff.png`);
+    fs.writeFileSync(files.diff, Buffer.from(result.png, "base64"));
+    delete result.png;
+  }
   console.log(JSON.stringify({ name, ...result, files }, null, 1));
   electron.close();
   tauri.close();
