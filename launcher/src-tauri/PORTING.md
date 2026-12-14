@@ -339,7 +339,10 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   no status; logged errors have no stack; a Windows crash code above 2,147,483,647 reaches the
   page negative until `ppo-dolphin-base`'s `exit_code` is wider than `i32`; `configureDolphin`'s
   error listener logs where the original throws an uncaught exception in the main process.
-- The app: the first start does not move the old file:// localStorage (package 24); quit
+- The app: the first start on an Electron profile writes one log line of its own ("Moving N
+  localStorage entries from the Electron launcher's profile"), a lone surrogate in a stored key
+  or value arrives as U+FFFD, and what the Electron launcher stores after that start is not
+  carried again; quit
   listeners are always waited for (Electron sometimes exits before "Worker pool terminated");
   while the sidecar runs, Rust-side log lines can land later among the modules' lines.
 - Rust's file calls that differ from libuv's on Windows and have no shared Node-like version
@@ -417,8 +420,12 @@ For the owner to decide. The window's are detailed, with choices and costs, in `
 - **The legacy profile folder move never happens** in the Electron launcher (asking Electron for
   the userData path creates the folder, so main/legacy_user_data.ts always finds the new one
   there). Ported as it is.
-- **The profile's web storage** (localStorage of app://launcher in Electron's profile, 15 keys)
-  has to be carried over at the first start, as main/app_scheme.ts carried file:// over.
+- **The profile's web storage** is carried over at the first start (package 24). Two things to
+  decide (`app/PORT_NOTES.md`, open decisions 14 and 15): after an old file:// profile was moved,
+  `rendererStorageMoved` is set as the Electron launcher sets it, so going back to that Electron
+  launcher shows empty page storage (the entries are in WebView2 only); the other choice is a
+  marker of the Tauri launcher's own, with Settings differing. And whether the extra log line at
+  the first start stays.
 
 ## Work packages
 
@@ -454,7 +461,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 21 | life of the app | single instance, links (`takeBrawlLinks`), opened files, quitting, what `main.ts` starts | `app` | done (Windows; the table and what each crate registers at the switch-over are in `app/PORT_NOTES.md` section 7) |
 | 22 | switch-over | every crate wired into `app`, `PPO_BACKEND=rust`, all probes, sidecar deleted | `app` | todo |
 | 23 | packaging | installers, file association, update feed, CI, staging builds | - | todo |
-| 24 | carrying a profile over | web storage, stored sessions (Electron safeStorage) | `app` | doing |
+| 24 | carrying a profile over | web storage, stored sessions (Electron safeStorage) | `app` | done (Windows: the page's localStorage is read from the Electron profile's LevelDB at the first start, and an old file:// profile's as `app_scheme.ts` does; sessions are read by `ppo-accounts`; KWallet, macOS Keychain and Secret Service unverified) |
 | 26 | update engine | what electron-updater does: feed check, download, signature, starting the installer | `ppo-main` (`update_engine`) | ported (Windows, compared with Electron 34 running electron-updater; Linux by golden only; macOS install not ported: open question) |
 | 27 | requests byte for byte | one HTTP client in `ppo-common` that writes a request as Node's fetch (undici) or Electron's `net` writes it: header names' case and order, no header of the Rust client's own; every crate's requests through it; `ppo-main`'s helper copies moved to `ppo-common` | `ppo-http` (new crate, so that no shared crate is edited while others build against it), then every crate that makes requests | the client: doing; the crates' switch to it: todo |
 | 25 | one copy of each helper | the ported crates' private `js`, `node_path`, `node_fs`, date and JSON helpers moved into `ppo-common` | `ppo-common` and the ported crates | done for replays, dolphin_base, brawl_assets, social, settings; left: `ppo-main`'s copies, the four JSON writers, V8's sort past 64 items, `parseFloat`, `path.parse`, the type duplicates (`crates/common/PORT_NOTES.md`) |
