@@ -321,6 +321,12 @@ fn the_log_is_where_every_scope_writes() {
     assert_eq!(lines[2], "");
     assert_eq!(&lines[0][..12], &stamp(&before)[..12]);
 
+    // An error nothing caught, as electron-log's errorHandler wrote it.
+    log.unhandled("Unhandled", "Error: index out of bounds\n    at crates/x/src/lib.rs:10:5");
+    let text = read(&file);
+    let last = text.split(EOL).nth(2).unwrap();
+    assert_eq!(&last[25..], format!(" [error]{} Unhandled Error: index out of bounds\n    at crates/x/src/lib.rs:10:5", " ".repeat(31)));
+
     // The sidecar's time: this process leaves main.log to the old main process.
     let quiet = Log::new(&LogOptions { file: dir.join("quiet").join("main.log"), write_file: false, ..options });
     assert!(quiet.file().is_none());

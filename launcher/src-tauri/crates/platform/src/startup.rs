@@ -243,6 +243,8 @@ pub fn start(input: &StartInput, write_log_file: bool) -> Result<(Prepared, Arc<
         file_level: prepared.log_file_level,
         console: true,
     });
+    // log.errorHandler.startCatching()
+    log::install_panic_hook(log.clone());
     Ok((prepared, log))
 }
 

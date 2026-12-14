@@ -168,6 +168,39 @@ impl Log {
     }
 }
 
+impl Log {
+    /// electron-log's `errorHandler.handle(error, { errorName })` for an error nothing caught: the
+    /// line `Unhandled Error: ...` at error level. `stack` is what stands for the Error's stack.
+    /// (electron-log then showed the box "A JavaScript error occurred in the browser process" with
+    /// the stack; showing one is the app's.)
+    pub fn unhandled(&self, error_name: &str, stack: &str) {
+        let error = Arg::Error(stack.to_string());
+        let data = if error_name.is_empty() { vec![error] } else { vec![Arg::text(error_name), error] };
+        self.process_message(&Message::new("error", None, time::now_millis(), data), "error");
+    }
+}
+
+/// The text a panic is logged with, in the form of a JavaScript stack: the message, then where.
+pub fn panic_stack(info: &std::panic::PanicHookInfo) -> String {
+    let payload = info.payload();
+    let message = payload.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| payload.downcast_ref::<String>().cloned()).unwrap_or_else(|| "panic".to_string());
+    match info.location() {
+        Some(at) => format!("Error: {message}\n    at {}:{}:{}", at.file(), at.line(), at.column()),
+        None => format!("Error: {message}"),
+    }
+}
+
+/// `log.errorHandler.startCatching()`, as far as Rust has it: a panic on any thread is written to
+/// the log as `Unhandled Error: <message>` with the place it happened, and then goes on to the
+/// hook that was there before (which prints it to stderr).
+pub fn install_panic_hook(log: Arc<Log>) {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        log.unhandled("Unhandled", &panic_stack(info));
+        previous(info);
+    }));
+}
+
 impl Sink for Log {
     fn write(&self, line: &Line) {
         self.log(line.level, line.scope, vec![Arg::text(line.text.clone())]);
