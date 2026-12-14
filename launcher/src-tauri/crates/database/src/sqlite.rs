@@ -136,7 +136,10 @@ fn inspect(parameters: &[Param]) -> String {
         .map(|p| match p {
             Param::Null => "null".to_string(),
             Param::Integer(i) => i.to_string(),
-            Param::Real(f) => f.to_string(),
+            // util.inspect writes a number as String(n) does, but -0 as "-0" (Rust's `{}` writes
+            // 1e21 in full, 1e-7 as 0.0000001, the infinities as "inf").
+            Param::Real(f) if *f == 0.0 && f.is_sign_negative() => "-0".to_string(),
+            Param::Real(f) => ppo_common::js::number_to_string(*f),
             Param::Text(s) => format!("'{}'", s.replace('\\', "\\\\").replace('\'', "\\'")),
         })
         .collect();
@@ -309,5 +312,16 @@ mod tests {
         assert_eq!(statements.len(), 2);
         assert_eq!(statements[1].parameters, vec![Param::Integer(1)]);
         assert_eq!(inspect(&[Param::text("a'b"), Param::Integer(1), Param::Null]), "[ 'a\\'b', 1, null ]");
+    }
+
+    /// Node's `console.debug("Params:", [1.5, -0, NaN])` and the same of the other numbers, one by one.
+    #[test]
+    fn the_logged_parameters_have_nodes_numbers() {
+        assert_eq!(inspect(&[Param::Real(1.5), Param::Real(-0.0), Param::Real(f64::NAN)]), "[ 1.5, -0, NaN ]");
+        for (x, node) in [(f64::INFINITY, "Infinity"), (f64::NEG_INFINITY, "-Infinity"), (1e21, "1e+21"), (1e-7, "1e-7"), (188.787384033203125, "188.78738403320312")] {
+            assert_eq!(inspect(&[Param::Real(x)]), format!("[ {node} ]"), "{x:e}");
+        }
+        // What Rust's own text of them was.
+        assert_eq!((f64::INFINITY.to_string(), 1e21.to_string(), 1e-7.to_string()), ("inf".into(), "1000000000000000000000".into(), "0.0000001".into()));
     }
 }
