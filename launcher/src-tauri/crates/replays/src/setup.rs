@@ -119,6 +119,13 @@ impl Replays {
     pub async fn provider(&self) -> Result<DatabaseReplayProvider, DatabaseError> {
         Ok(self.created.clone().await?.1)
     }
+
+    /// The database the list and the highlights are kept in, once it is open. (The original never
+    /// closes it; a test does, to remove the folder its file is in.)
+    #[doc(hidden)]
+    pub async fn database(&self) -> Result<Database, DatabaseError> {
+        Ok(self.created.clone().await?.0)
+    }
 }
 
 /// A rejection as the page's `invoke` has it: the thrown value's `String`.

@@ -300,6 +300,8 @@ async fn the_database_is_in_the_user_data_folder_or_in_memory_when_it_cannot_be(
     let answer = wired.registry.invoke("searchGames", json!({ "folderPath": folder.real("replays") })).unwrap().await.unwrap();
     assert_eq!(answer["totalCount"], json!(0));
     wired.replays.quit().await;
+    // (Closed, which the launcher never does: Windows keeps the folder of an open file.)
+    wired.replays.database().await.unwrap().destroy().await;
 
     // (A file where the user data folder should be: no database can be made in it.)
     std::fs::write(folder.real("not-a-folder"), "x").unwrap();
@@ -308,4 +310,10 @@ async fn the_database_is_in_the_user_data_folder_or_in_memory_when_it_cannot_be(
     let answer = wired.registry.invoke("replayVersionCounts", json!({})).unwrap().await.unwrap();
     assert_eq!(answer, json!([]));
     wired.replays.quit().await;
+    wired.replays.database().await.unwrap().destroy().await;
+    drop(wired);
+
+    let root = folder.dir.0.clone();
+    drop(folder);
+    assert!(!root.exists(), "the test's folder is left behind: {}", root.display());
 }
