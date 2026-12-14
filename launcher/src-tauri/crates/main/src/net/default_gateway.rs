@@ -4,9 +4,9 @@
 
 use futures::future::BoxFuture;
 use ppo_common::js;
+use ppo_common::node_spawn::{self, NodeSpawnOptions, NodeStdio};
 use ppo_core::Platform;
 use serde_json::{Map, Value};
-use std::process::Stdio;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 /// Why there is no gateway: the package's error message.
@@ -29,30 +29,27 @@ impl Spawner for NodeSpawner {
     fn spawn(&self, cmds: Vec<String>, input: Option<String>) -> BoxFuture<'_, Result<String, GatewayError>> {
         Box::pin(async move {
             let failed = || GatewayError("Error while parsing node command".into());
-            // stdio: ["pipe", "pipe", "ignore"]. (No windowsHide: PORT_NOTES.md, "Looks wrong in the original".)
-            let mut child = tokio::process::Command::new(&cmds[0])
-                .args(&cmds[1..])
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::null())
-                .spawn()
-                .map_err(|_| failed())?;
+            // spawn(cmds[0], cmds.slice(1), { stdio: ["pipe", "pipe", "ignore"] }), as Node starts it.
+            // (No windowsHide: PORT_NOTES.md, "Looks wrong in the original".)
+            let options = NodeSpawnOptions { stdio: [NodeStdio::Pipe, NodeStdio::Pipe, NodeStdio::Ignore], ..Default::default() };
+            let mut child = node_spawn::spawn(&cmds[0], &cmds[1..], &options).map_err(|_| failed())?;
             let mut stdin = child.stdin.take();
-            // Input that is not empty is written and the pipe closed; else the pipe stays open
-            // until the program has ended.
+            // Input that is not empty is written and the pipe closed (`end()`); else the pipe stays
+            // open until the program has ended.
             if let Some(input) = input.filter(|input| !input.is_empty()) {
-                if let Some(mut pipe) = stdin.take() {
-                    let _ = pipe.write_all(input.as_bytes()).await;
-                    let _ = pipe.shutdown().await;
+                if let Some(pipe) = stdin.take() {
+                    if let Ok(mut writer) = pipe.into_writer() {
+                        let _ = writer.write_all(input.as_bytes()).await;
+                    }
                 }
             }
             let mut output = Vec::new();
             if let Some(mut stdout) = child.stdout.take() {
                 let _ = stdout.read_to_end(&mut output).await;
             }
-            let status = child.wait().await.map_err(|_| failed())?;
+            let exit = child.wait_exit().await.map_err(|_| failed())?;
             drop(stdin);
-            if status.code() != Some(0) {
+            if exit.code != Some(0) {
                 return Err(failed());
             }
             Ok(js::trim(&String::from_utf8_lossy(&output)).to_string())

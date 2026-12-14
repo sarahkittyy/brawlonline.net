@@ -334,8 +334,11 @@ it for the Electron launcher; a Tauri build must make the same):
   the PowerShell runs got std's unnamed pipes where libuv gives named ones; the installer got the hidden
   variables. `tests/update_engine_live.rs` now compares the installer's environment with
   `process_env()` (Electron's `process.env`), not std's list with the hidden names.
-- The default gateway's programs (`net/default_gateway.rs`, the default-gateway package's execa calls)
-  are still started with tokio's `Command`: Rust's search and command line, std's environment.
+- The default gateway's programs (`net/default_gateway.rs`, network-default-gateway's `spawnCommand`:
+  `spawn(cmds[0], cmds.slice(1), { stdio: ["pipe", "pipe", "ignore"] })`, input written and ended) start
+  through `node_spawn` too; spawn.json has `v4DefaultGateway` with the stand-in as powershell.exe (an
+  answer, a failure). With tokio's `Command` before, both differed: the program's name was quoted on the
+  command line. Its output is read whole here, where the package adds `data.toString()` piece by piece.
 - A traceroute's output is read as UTF-8 a chunk at a time, as Node's readline does, but a
   character split across two chunks is read whole here.
 - A driver event's time is read in ECMAScript's own format, which is what the event log writes. V8

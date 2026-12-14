@@ -13,12 +13,16 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 
+import { v4DefaultGateway } from "network-default-gateway";
+
 import { driverEventsText } from "../../../../../src/main/gpu_driver_events";
 import { countHops } from "../../../../../src/main/traceroute";
 import { verifyUpdateSignature } from "../../../../../src/main/update_signature";
 import { install, maskText, normalize, parentEnv, takeSeen, waitSeen } from "../../../common/tests/golden/_probe";
 
-type Case = { name: string; program: "wevtutil" | "powershell" | "tracert" | "installer"; config: [string, string][] };
+type Case = { name: string; program: "wevtutil" | "powershell" | "tracert" | "installer" | "gateway"; config: [string, string][] };
+const GATEWAY_JSON =
+  '[{"ifIndex":5,"NextHop":"192.168.1.1","InterfaceMetric":25,"IPAddress":"192.168.1.20","InterfaceAlias":"Ethernet","AddressFamily":2,"PrefixLength":24,"AddressState":4}]';
 
 const EVENT =
   "<Event><System><Provider Name='Display'/><EventID>4101</EventID><TimeCreated SystemTime='2026-12-01T10:00:00.000Z'/></System>" +
@@ -44,6 +48,10 @@ export const cases: Case[] = [
   // electron-updater's BaseUpdater.spawnLog(installer, args): spawn(cmd, args, { stdio: "ignore", env: undefined,
   // detached: true }) and unref(), from Electron's main process (ORIGINAL_XDG_CURRENT_DESKTOP set as Electron sets it).
   { name: "the update's installer, detached", program: "installer", config: [["stdout", "x"]] },
+  // network-default-gateway's v4DefaultGateway (network_diagnostics.ts): powershell's Get-NetRoute, then
+  // Get-NetIPAddress (what the second saw), spawn with stdio ["pipe", "pipe", "ignore"].
+  { name: "v4DefaultGateway", program: "gateway", config: [["stdout", GATEWAY_JSON]] },
+  { name: "v4DefaultGateway, powershell fails", program: "gateway", config: [["exit", "1"]] },
 ];
 const INSTALLER_ARGS = ["--updated", "/S", "--force-run", "--package-file=C:\\a b\\p.7z"];
 
@@ -61,7 +69,10 @@ const INSTALLER_ARGS = ["--updated", "/S", "--force-run", "--package-file=C:\\a 
   const installer = path.join(dir, "the update's installer.exe");
   const runs = [];
   for (const c of cases) {
-    const exe = c.program === "installer" ? path.join(dir, "the update", "Brawl Online Setup.exe") : path.join(bin, `${c.program}.exe`);
+    const exe =
+      c.program === "installer"
+        ? path.join(dir, "the update", "Brawl Online Setup.exe")
+        : path.join(bin, `${c.program === "gateway" ? "powershell" : c.program}.exe`);
     install(exe, c.config);
     const parent = parentEnv();
     const logs: string[] = [];
@@ -72,6 +83,8 @@ const INSTALLER_ARGS = ["--updated", "/S", "--force-run", "--package-file=C:\\a 
       } else if (c.program === "powershell") {
         const logger = { info: (m: string) => logs.push(`info ${m}`), warn: (m: string) => logs.push(`warn ${m}`) };
         result = { ok: await verifyUpdateSignature(["Test"], installer, logger) };
+      } else if (c.program === "gateway") {
+        result = { ok: (await v4DefaultGateway()).gateway };
       } else if (c.program === "installer") {
         process.env.ORIGINAL_XDG_CURRENT_DESKTOP = String(process.env.XDG_CURRENT_DESKTOP);
         const p = spawn(exe, INSTALLER_ARGS, { stdio: "ignore", env: undefined, detached: true });

@@ -8,6 +8,7 @@
 
 use ppo_common::node_probe;
 use ppo_main::gpu_driver_events::driver_events_text;
+use ppo_main::net::default_gateway::{v4_default_gateway, NodeSpawner};
 use ppo_main::traceroute::{count_hops, CountHopsOptions};
 use ppo_main::update_engine::install::{self, InstallOps};
 use ppo_main::update_signature::{run_in_shell, verify_update_signature, SignatureLogger};
@@ -34,10 +35,14 @@ async fn golden_programs_start_as_under_node() {
     let probe = Path::new(env!("CARGO_BIN_EXE_ppo-main-probe"));
     let mut failures = Vec::new();
     let runs = g["runs"].as_array().unwrap();
-    assert_eq!(runs.len(), 8);
+    assert_eq!(runs.len(), 10);
     for case in runs {
         let program = case["program"].as_str().unwrap();
-        let exe = if program == "installer" { dir.join("the update").join("Brawl Online Setup.exe") } else { bin.join(format!("{program}.exe")) };
+        let exe = match program {
+            "installer" => dir.join("the update").join("Brawl Online Setup.exe"),
+            "gateway" => bin.join("powershell.exe"),
+            _ => bin.join(format!("{program}.exe")),
+        };
         let config: Vec<(String, String)> =
             case["config"].as_array().unwrap().iter().map(|e| (e[0].as_str().unwrap().to_owned(), e[1].as_str().unwrap().to_owned())).collect();
         let lingers = config.iter().any(|(k, _)| k == "linger");
@@ -59,6 +64,10 @@ async fn golden_programs_start_as_under_node() {
                     Err(e) => json!({ "error": mask(&e.message) }),
                 }
             }
+            "gateway" => match v4_default_gateway(ppo_core::Platform::Windows, &NodeSpawner).await {
+                Ok(gateway) => json!({ "ok": gateway }),
+                Err(e) => json!({ "error": mask(&e.0) }),
+            },
             "installer" => {
                 // BaseUpdater.spawnLog: SystemOps' detached start with the process's own environment.
                 let args: Vec<String> = ["--updated", "/S", "--force-run", "--package-file=C:\\a b\\p.7z"].map(String::from).to_vec();
