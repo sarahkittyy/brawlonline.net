@@ -419,9 +419,9 @@ mod tests {
         let root = std::env::temp_dir().join(format!("ppo-legacy-take-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         *PENDING.lock().unwrap() = Some(HandOver { entries: Some(pairs(&[("k", "v")])), mark_web_view: true, mark_setting: false });
-        assert_eq!(take(&root), serde_json::json!([["k", "v"]]));
+        ppo_common::assert_json_eq!(take(&root), serde_json::json!([["k", "v"]]));
         assert!(root.join("webview").join(MARKER).is_file());
-        assert_eq!(take(&root), Value::Null);
+        ppo_common::assert_json_eq!(take(&root), Value::Null);
         // A start after the move with the setting set reads nothing and hands nothing.
         tauri::async_runtime::block_on(start(&root, true));
         assert!(PENDING.lock().unwrap().is_none());

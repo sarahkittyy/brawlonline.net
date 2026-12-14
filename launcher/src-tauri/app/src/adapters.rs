@@ -431,10 +431,10 @@ mod tests {
         new.path = "C:\\r\\c.brawlrep".into();
         clips.push(new.clone());
         let saved = manual_clips_to_save(&s.1, clips);
-        assert_eq!(saved, serde_json::json!([whole, null, partial, "text", serde_json::to_value(&new).unwrap()]));
+        ppo_common::assert_json_eq!(saved, serde_json::json!([whole, null, partial, "text", serde_json::to_value(&new).unwrap()]));
         // Nothing stored: the new clips alone.
         s.1.update_setting("manualClips", serde_json::json!([])).await.unwrap();
-        assert_eq!(manual_clips_to_save(&s.1, vec![new.clone()]), serde_json::json!([serde_json::to_value(&new).unwrap()]));
+        ppo_common::assert_json_eq!(manual_clips_to_save(&s.1, vec![new.clone()]), serde_json::json!([serde_json::to_value(&new).unwrap()]));
     }
 
     #[test]
@@ -451,7 +451,7 @@ mod tests {
         assert_eq!(marks.len(), 1);
         assert_eq!(marks[0].path.as_deref(), Some("a.brawlrep"));
         let json = serde_json::to_value(&marks[0]).unwrap();
-        assert_eq!(json["startFrame"], serde_json::json!(10));
-        assert_eq!(json["position"], serde_json::json!(1));
+        ppo_common::assert_json_eq!(json["startFrame"], serde_json::json!(10));
+        ppo_common::assert_json_eq!(json["position"], serde_json::json!(1));
     }
 }
