@@ -2,7 +2,7 @@
 //! answer's body as it comes off the wire; the connection goes back to the pool when the body has ended
 //! and both sides keep it.
 
-use crate::conn::{connect, Conn, ConnectError, Pool};
+use crate::conn::{connect, connect_path, Conn, ConnectError, Pool};
 use crate::parse::{BodyError, BodyState, Framing, Head, ReadError, Reader};
 use rustls::ClientConfig;
 use std::sync::Arc;
@@ -53,6 +53,9 @@ pub struct Dialer {
     pub connect_timeout: Duration,
     /// Whether `connect_timeout` also covers the TLS handshake (undici's does).
     pub tls_in_connect_timeout: bool,
+    /// undici's `connect: { socketPath }`: every connection goes to this local socket (the URL's host and port
+    /// are still what the request says). Plain connections only.
+    pub socket_path: Option<String>,
 }
 
 /// Sends `head` (and the body) and reads the answer's head. `reuse`: whether an idle connection may carry it.
@@ -60,6 +63,10 @@ pub async fn send(dialer: &Dialer, origin: &Origin, head: &[u8], body: &Wire, re
     let pooled = if reuse { dialer.pool.take(&origin.key()) } else { None };
     let conn = match pooled {
         Some(conn) => conn,
+        None if dialer.socket_path.is_some() && !origin.secure => {
+            let path = dialer.socket_path.as_deref().unwrap_or_default();
+            Reader::new(connect_path(path, dialer.connect_timeout).await.map_err(SendError::Connect)?)
+        }
         None => {
             let tls = origin.secure.then_some(&dialer.tls);
             Reader::new(connect(&origin.host, origin.port, tls, dialer.connect_timeout, dialer.tls_in_connect_timeout).await.map_err(SendError::Connect)?)

@@ -36,6 +36,9 @@ use futures::future::BoxFuture;
 use indexmap::IndexMap;
 use ppo_common::badges::{is_icon_id, parse_badges};
 use ppo_common::js::timeout_duration;
+use ppo_common::node_fetch::{AbortController, HeadersInit, RequestBody, RequestInit, Signal};
+use ppo_http::error::ABORT_MESSAGE;
+use ppo_http::undici::Fetch;
 use ppo_common::profile::{character_name, country_name};
 use ppo_core::Scope;
 use ppo_ipc::{IpcError, IpcResult};
@@ -138,16 +141,17 @@ pub struct SocialClientDeps {
     pub online_dir: Arc<dyn Fn() -> IpcResult<PathBuf> + Send + Sync>,
     /// Where conversations are kept across launches (none: they last as long as the client).
     pub history: Option<Arc<ChatHistory>>,
-    /// The TypeScript's `fetch`: the client the requests are made with (none: `fetch_client()`).
-    pub http: Option<reqwest::Client>,
+    /// The TypeScript's `fetch`: the client the requests are made with (none: Node's global `fetch`,
+    /// `ppo_common::node_fetch::global()`, whose connection pool every module's requests share).
+    pub http: Option<Arc<Fetch>>,
     pub now: Option<Arc<dyn Fn() -> f64 + Send + Sync>>,
     pub sleep: Option<Sleep>,
     /// `Math.random` (a test pins it).
     pub random: Option<Arc<dyn Fn() -> f64 + Send + Sync>>,
 }
 
-/// A client that asks as Node's `fetch` did: HTTP/1.1, no proxy from the environment, up to 20
-/// redirects, and the headers Node adds to every request (tests/golden/wire.json has what it sent).
+/// The reqwest client ppo-spectate still makes its requests with (until it goes through ppo-http's fetch
+/// as this crate's do): HTTP/1.1, no proxy from the environment, up to 20 redirects.
 pub fn fetch_client() -> reqwest::Client {
     fetch_client_builder().build().expect("an HTTP client")
 }
@@ -494,7 +498,8 @@ struct Outbox {
 
 struct Shared {
     deps: SocialClientDeps,
-    http: reqwest::Client,
+    /// None: Node's global fetch.
+    http: Option<Arc<Fetch>>,
     inner: Mutex<Inner>,
     listeners: Mutex<Listeners>,
     outbox: Mutex<Outbox>,
@@ -605,7 +610,7 @@ pub struct SocialClient {
 
 impl SocialClient {
     pub fn new(mut deps: SocialClientDeps) -> Self {
-        let http = deps.http.take().unwrap_or_else(fetch_client);
+        let http = deps.http.take();
         let inner = Inner {
             state: Arc::new(SocialState::empty()),
             uid: None,
@@ -639,6 +644,11 @@ impl SocialClient {
 
     fn deps(&self) -> &SocialClientDeps {
         &self.shared.deps
+    }
+
+    /// `this.fetch`: the deps' fetch, or Node's global one.
+    fn fetch(&self) -> &Fetch {
+        self.shared.http.as_deref().unwrap_or_else(|| ppo_common::node_fetch::global())
     }
 
     fn random(&self) -> f64 {
@@ -838,33 +848,39 @@ impl SocialClient {
             s.send_seq.clear();
             (seed, kx_public(&secret))
         };
-        // The fetch's own abort: the connection's, or nothing for IDLE_TIMEOUT_MS.
-        let aborted = || StreamEnd::new(false, "This operation was aborted");
-        let idle = || tokio::time::sleep(Duration::from_millis(IDLE_TIMEOUT_MS));
-        let request = self
-            .shared
-            .http
-            .get(format!("{}/v1/social/stream", self.deps().base_url))
-            .header("Authorization", format!("Bearer {token}"))
-            .header("Accept", "text/event-stream")
-            .header("User-Agent", &self.deps().user_agent)
-            .header("X-Chat-Key", to_hex(&identity_public(&seed)))
-            .header("X-Chat-Kx", to_hex(&kx))
-            .header("X-Chat-Kx-Sig", to_hex(&sign_kx(&seed, &session_group(&uid), &kx)))
-            .header("Accept-Encoding", accept_encoding(&self.deps().base_url));
-        let mut resp = tokio::select! {
-            resp = request.send() => resp.map_err(|_| StreamEnd::new(false, "fetch failed"))?,
-            _ = run.wait() => return Err(aborted()),
-            _ = idle() => return Err(aborted()),
+        // The fetch's own abort (`ctl`): the connection's, or nothing for IDLE_TIMEOUT_MS. The idle timer starts
+        // before the fetch and starts again after each piece of the body. Either way the fetch, or the read of
+        // its body, rejects with the AbortError (dropping the answer ends the connection, as `ctl.abort()` in
+        // the `finally` does).
+        let ctl = AbortController::new();
+        let aborted = |ctl: &AbortController| {
+            ctl.abort();
+            StreamEnd::new(false, ABORT_MESSAGE)
         };
-        let status = resp.status().as_u16();
-        if !(200..300).contains(&status) {
-            let retry = resp.headers().get_all("retry-after").iter().filter_map(|v| v.to_str().ok()).collect::<Vec<_>>();
-            let retry = if retry.is_empty() { 0.0 } else { crate::js::number(&retry.join(", ")) };
+        let mut idle_at = tokio::time::Instant::now() + Duration::from_millis(IDLE_TIMEOUT_MS);
+        let headers = vec![
+            ("Authorization".to_owned(), format!("Bearer {token}")),
+            ("Accept".to_owned(), "text/event-stream".to_owned()),
+            ("User-Agent".to_owned(), self.deps().user_agent.clone()),
+            ("X-Chat-Key".to_owned(), to_hex(&identity_public(&seed))),
+            ("X-Chat-Kx".to_owned(), to_hex(&kx)),
+            ("X-Chat-Kx-Sig".to_owned(), to_hex(&sign_kx(&seed, &session_group(&uid), &kx))),
+        ];
+        let init = RequestInit { headers: HeadersInit::List(headers), signal: Some(ctl.signal()), ..RequestInit::default() };
+        let url = format!("{}/v1/social/stream", self.deps().base_url);
+        let mut resp = tokio::select! {
+            resp = self.fetch().fetch(&url, init) => resp.map_err(|err| StreamEnd::new(false, err.message))?,
+            _ = run.wait() => return Err(aborted(&ctl)),
+            _ = tokio::time::sleep_until(idle_at) => return Err(aborted(&ctl)),
+        };
+        let status = resp.status;
+        if !resp.ok() {
+            // `Number(resp.headers.get("retry-after"))`: Number(null) is 0.
+            let retry = resp.header("retry-after").map_or(0.0, crate::js::number);
             let body = tokio::select! {
                 body = resp.bytes() => body.ok().map(|b| json_of(&b)).unwrap_or(Value::Null),
                 _ = run.wait() => Value::Null,
-                _ = idle() => Value::Null,
+                _ = tokio::time::sleep_until(idle_at) => Value::Null,
             };
             let message = match get(&body, "error").and_then(|e| get(e, "message")).filter(|m| !m.is_null()) {
                 Some(message) => string_of(message),
@@ -879,18 +895,23 @@ impl SocialClient {
             let retry_after_ms = (retry.is_finite() && retry > 0.0).then_some(retry * 1000.0);
             return Err(StreamEnd { fatal: false, message, retry_after_ms });
         }
+        // A 204 or 205 has no body (`resp.body` is null).
+        if !resp.has_body() {
+            return Err(StreamEnd::new(false, "No stream"));
+        }
         let mut decoder = Utf8Stream::default();
         let mut buf = String::new();
         let mut welcomed = false;
         loop {
             let chunk = tokio::select! {
-                chunk = resp.chunk() => chunk.map_err(|_| StreamEnd::new(false, "terminated"))?,
-                _ = run.wait() => return Err(aborted()),
-                _ = idle() => return Err(aborted()),
+                chunk = resp.chunk() => chunk.map_err(|err| StreamEnd::new(false, err.message))?,
+                _ = run.wait() => return Err(aborted(&ctl)),
+                _ = tokio::time::sleep_until(idle_at) => return Err(aborted(&ctl)),
             };
             let Some(chunk) = chunk else {
                 return Ok(());
             };
+            idle_at = tokio::time::Instant::now() + Duration::from_millis(IDLE_TIMEOUT_MS);
             buf.push_str(&decoder.decode(&chunk).replace("\r\n", "\n").replace('\r', "\n"));
             // Everything this read brought is handled in one go, as one turn of the TypeScript's loop.
             let mut s = self.section();
@@ -1609,34 +1630,25 @@ impl SocialClient {
             Some(Err(_)) => return unreachable(),
             None => None,
         };
-        let method = reqwest::Method::from_bytes(method.as_bytes()).expect("an HTTP method");
         let base = &self.deps().base_url;
-        let mut request = self.shared.http.request(method.clone(), format!("{base}{path}")).header("Authorization", format!("Bearer {token}"));
+        let mut headers = vec![("Authorization".to_owned(), format!("Bearer {token}"))];
         if body.is_some() {
-            request = request.header("Content-Type", "application/json");
+            headers.push(("Content-Type".to_owned(), "application/json".to_owned()));
         }
-        request = request.header("User-Agent", &self.deps().user_agent).header("Accept-Encoding", accept_encoding(base));
-        match &body {
-            Some(body) => request = request.body(json_stringify(body)),
-            // Node's `fetch` says so when a method that carries a body has none.
-            None if matches!(method.as_str(), "PUT" | "POST" | "PATCH") => request = request.header("Content-Length", "0"),
-            None => {}
-        }
-        // `AbortSignal.timeout(10_000)`: the answer and its body.
-        let timeout = tokio::time::sleep(Duration::from_millis(10_000));
-        tokio::pin!(timeout);
-        let resp = tokio::select! {
-            resp = request.send() => match resp {
-                Ok(resp) => resp,
-                Err(_) => return unreachable(),
-            },
-            _ = &mut timeout => return unreachable(),
+        headers.push(("User-Agent".to_owned(), self.deps().user_agent.clone()));
+        let init = RequestInit {
+            method: Some(method.to_owned()),
+            headers: HeadersInit::List(headers),
+            body: body.as_ref().map(|body| RequestBody::Text(json_stringify(body))),
+            // `AbortSignal.timeout(10_000)`: the answer and its body.
+            signal: Some(Signal::timeout(10_000)),
+            ..RequestInit::default()
         };
-        let status = resp.status().as_u16();
-        let json = tokio::select! {
-            body = resp.bytes() => body.ok().map(|b| json_of(&b)).unwrap_or(Value::Null),
-            _ = &mut timeout => Value::Null,
+        let Ok(mut resp) = self.fetch().fetch(&format!("{base}{path}"), init).await else {
+            return unreachable();
         };
+        let status = resp.status;
+        let json = resp.bytes().await.ok().map(|b| json_of(&b)).unwrap_or(Value::Null);
         if !(200..300).contains(&status) {
             let error = get(&json, "error");
             let code = error.and_then(|e| get_str(e, "code")).map(str::to_owned);
@@ -1733,15 +1745,6 @@ fn now_of(shared: &Shared) -> f64 {
 fn spawn_load_friends(shared: &Arc<Shared>, uid: Option<String>) {
     let client = SocialClient { shared: shared.clone() };
     tokio::spawn(async move { client.load_friends_as(uid).await });
-}
-
-/// Node's `fetch` asks for `br, gzip, deflate` over https and `gzip, deflate` over http.
-fn accept_encoding(base_url: &str) -> &'static str {
-    if base_url.starts_with("https:") {
-        "br, gzip, deflate"
-    } else {
-        "gzip, deflate"
-    }
 }
 
 /// `await resp.json().catch(() => null)`: the body as JSON, or null.

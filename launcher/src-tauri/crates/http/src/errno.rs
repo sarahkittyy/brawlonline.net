@@ -35,6 +35,8 @@ pub fn code_of(err: &io::Error) -> &'static str {
         io::ErrorKind::NotConnected => "ENOTCONN",
         io::ErrorKind::BrokenPipe => "EPIPE",
         io::ErrorKind::PermissionDenied => "EACCES",
+        // A local socket (`socketPath`) that is not there.
+        io::ErrorKind::NotFound => "ENOENT",
         _ => "UNKNOWN",
     }
 }

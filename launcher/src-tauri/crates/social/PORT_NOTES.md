@@ -41,8 +41,21 @@ are false); a feed's `want` is compared with `===` (`-0` is `0`, `NaN` never equ
 How the client's tests run: the TypeScript's tests gave the client a `fetch` of their own. Here the client makes real
 HTTP requests to a small server that the test starts (`tests/common/mod.rs`): the stream is pushed by the test, the
 other requests are recorded and answered by the test's routes. On Windows the server is behind a named pipe and the
-client is `Server::http()` (`fetch_client_builder()` with reqwest's `windows_named_pipe`); elsewhere it is on a port of
-127.0.0.1 (not run there yet). The requests are the same either way: `wire.json` matches over the pipe.
+client is `Server::http()` (ppo-http's Node fetch made with `Fetch::with_socket_path`, undici's `connect: { socketPath }`);
+elsewhere it is on a port of 127.0.0.1 (not run there yet). The requests are the same either way: `wire.json` matches
+over the pipe.
+
+The client's requests (`request` and the stream) go through ppo-http's Node fetch (`ppo_common::node_fetch::global()`
+unless `SocialClientDeps::http` gives one): the request line, the headers in the TypeScript's object order with their
+names' case, undici's own headers after them, the body, `AbortSignal.timeout(10_000)` on the answer and its body, and
+the stream's `AbortController` aborted by the run or by the idle timer (which starts before the fetch and again after
+each piece of the body, as `resetIdle`). The stream's failure texts are the fetch's (`fetch failed`, `terminated`,
+`This operation was aborted`), and a 2xx answer without a body (204, 205) is "No stream". `tests/social_client.rs`'s
+last test compares every request of `wire.json` line by line, names in their case and in order. Before the switch
+(reqwest) that test, made order- and case-sensitive, failed: reqwest wrote every name in lower case and in its own
+order (`authorization`, `user-agent`, `accept-encoding`, `accept`, `connection`, `accept-language`,
+`sec-fetch-mode`, `host`; Node: `host`, `connection`, `Authorization`, `User-Agent`, `accept`, `accept-language`,
+`sec-fetch-mode`, `accept-encoding`); those requests went to the accounts server.
 
 It was on 127.0.0.1 on Windows too at first, and on the PC the port is made on whole runs failed that way: connections
 to 127.0.0.1 are at times held up there by 1, 3, 7 or 15 s (the times at which Windows sends a connection's first
@@ -130,10 +143,8 @@ It registers `discord_setActivity` and `discord_gameState`.
   it cut a character in half, `Number.isInteger` / `isSafeInteger` of a JSON value, `Math.random`. `Number(string)`,
   `Date.parse` (now V8's whole parser, where the copy read ISO dates only) and `Date.now` are ppo-common's since work
   package 25, and `path.posix.join` (discord_rpc.rs) is `ppo_common::node_path`'s.
-- The workspace: this crate asks for `reqwest` 0.13 with `rustls`, `stream`, `gzip`, `brotli`, `deflate` and without
-  `http2` (Node's `fetch` speaks HTTP/1.1). Other crates that use reqwest should agree on the version and the TLS
-  choice. `fetch_client()` in `social_client.rs` is a reqwest client that asks as Node's `fetch` does (the headers it
-  adds, no proxy from the environment); it could move to `ppo-common` for the other crates.
+- `ppo-http`: the client's requests (Node's fetch). `reqwest` is left only for `fetch_client()`, which ppo-spectate
+  still uses; it goes when ppo-spectate's requests go through ppo-http.
 
 ## Looks wrong in the original
 
@@ -180,12 +191,8 @@ It registers `discord_setActivity` and `discord_gameState`.
   the unhandled rejection of `pollHidden` its own frames). Here only the first line is written: the frames are places
   in the Electron launcher's bundle, which this launcher has not got. Someone reading main.log sees the same first line
   and no `    at ...` lines after it.
-- Requests: the same request line, the same headers with the same values and the same body, byte for byte
-  (`wire.json`), but the headers' names are written in lower case and in another order (Node wrote `Authorization`,
-  `Content-Type`, `User-Agent`, `X-Chat-Key` as the code spelled them; hyper writes every name in lower case). The
-  server reads names without regard to case.
-- TLS: reqwest's `rustls` checks certificates against the system's roots; Node checked against its own list.
-- Connections: reqwest keeps an idle connection longer than Node's `fetch` did (90 s, not 4 s).
+- Requests: what ppo-http's Node fetch does not do as Node does (its PORT_NOTES, "Deviations": the TLS ClientHello,
+  one address of a name tried, undici's 300 s header and body timeouts).
 - JavaScript ran a method up to its first `await` when it was called; a Rust future does that at its first poll. The
   endpoints poll at once. (`tests/social_client.rs` polls `send_global` once by hand where the TypeScript's test
   looked at the state between the call and its answer.)

@@ -68,9 +68,9 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SocialSetup) -> Soci
     setup_with_http(registry, events, deps, None)
 }
 
-/// `setup` with the client its requests are made with (none: `fetch_client()`), as
+/// `setup` with the fetch its requests are made with (none: Node's global fetch), as
 /// `SocialClientDeps::http`: the tests' stand-in server is not reached as a real one is.
-pub fn setup_with_http(registry: &mut Registry, events: Events, deps: SocialSetup, http: Option<reqwest::Client>) -> SocialClient {
+pub fn setup_with_http(registry: &mut Registry, events: Events, deps: SocialSetup, http: Option<Arc<ppo_http::undici::Fetch>>) -> SocialClient {
     let client = SocialClient::new(SocialClientDeps {
         base_url: deps.accounts_api.trim_end_matches('/').to_owned(),
         user_agent: format!("{PRODUCT_SLUG}-launcher/{}", app_version()),

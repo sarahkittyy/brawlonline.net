@@ -142,12 +142,14 @@ impl Server {
         format!("http://127.0.0.1:{}", self.port)
     }
 
-    /// The client that reaches this server: `fetch_client()`, on Windows through the server's pipe.
-    pub fn http(&self) -> reqwest::Client {
-        let builder = ppo_social::social_client::fetch_client_builder();
+    /// The fetch that reaches this server: Node's, on Windows through the server's pipe (undici's
+    /// `connect: { socketPath }`), elsewhere its own pool over 127.0.0.1.
+    pub fn http(&self) -> Arc<ppo_http::undici::Fetch> {
         #[cfg(windows)]
-        let builder = builder.windows_named_pipe(self.pipe.clone());
-        builder.build().unwrap()
+        let fetch = ppo_http::undici::Fetch::with_socket_path(self.pipe.clone());
+        #[cfg(not(windows))]
+        let fetch = ppo_http::undici::Fetch::default();
+        Arc::new(fetch)
     }
 
     async fn serve(self, mut socket: impl AsyncRead + AsyncWrite + Unpin + Send + 'static) {

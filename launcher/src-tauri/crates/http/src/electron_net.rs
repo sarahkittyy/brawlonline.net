@@ -208,6 +208,7 @@ fn send_error(err: SendError) -> HttpError {
             _ => net_error("ERR_CONNECTION_FAILED"),
         },
         SendError::Connect(ConnectError::Tls(_)) => net_error("ERR_CERT_AUTHORITY_INVALID"),
+        SendError::Connect(ConnectError::Path(..)) => net_error("ERR_CONNECTION_FAILED"),
         SendError::Read(ReadError::Closed) => net_error("ERR_EMPTY_RESPONSE"),
         SendError::Read(ReadError::Refused(_)) => net_error("ERR_INVALID_HTTP_RESPONSE"),
         SendError::Read(ReadError::Io(_)) => net_error("ERR_CONNECTION_RESET"),
@@ -328,7 +329,7 @@ impl NetSession {
     /// A session with the user agent and `Accept-Language` Chromium would send for it.
     pub fn new(user_agent: &str, accept_language: &str, trust: Trust) -> Self {
         NetSession {
-            dialer: Dialer { pool: Arc::new(Pool::default()), tls: tls_config(&trust, &[b"h2", b"http/1.1"]), connect_timeout: Duration::from_secs(240), tls_in_connect_timeout: false },
+            dialer: Dialer { pool: Arc::new(Pool::default()), tls: tls_config(&trust, &[b"h2", b"http/1.1"]), connect_timeout: Duration::from_secs(240), tls_in_connect_timeout: false, socket_path: None },
             user_agent: user_agent.to_owned(),
             accept_language: accept_language.to_owned(),
             cookies: Mutex::default(),

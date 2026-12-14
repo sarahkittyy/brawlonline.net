@@ -71,6 +71,12 @@ pub fn tls_config(trust: &Trust, alpn: &[&[u8]]) -> Arc<ClientConfig> {
 pub enum Stream {
     Tcp(TcpStream),
     Tls(Box<tokio_rustls::client::TlsStream<TcpStream>>),
+    /// A named pipe (undici's `connect: { socketPath }`): what the ported crates' tests reach their stand-in
+    /// servers through, as connections to 127.0.0.1 are held up at times on this PC.
+    #[cfg(windows)]
+    Pipe(tokio::net::windows::named_pipe::NamedPipeClient),
+    #[cfg(unix)]
+    Unix(tokio::net::UnixStream),
 }
 
 impl AsyncRead for Stream {
@@ -78,6 +84,10 @@ impl AsyncRead for Stream {
         match self.get_mut() {
             Stream::Tcp(s) => Pin::new(s).poll_read(cx, buf),
             Stream::Tls(s) => Pin::new(s.as_mut()).poll_read(cx, buf),
+            #[cfg(windows)]
+            Stream::Pipe(s) => Pin::new(s).poll_read(cx, buf),
+            #[cfg(unix)]
+            Stream::Unix(s) => Pin::new(s).poll_read(cx, buf),
         }
     }
 }
@@ -87,19 +97,58 @@ impl AsyncWrite for Stream {
         match self.get_mut() {
             Stream::Tcp(s) => Pin::new(s).poll_write(cx, buf),
             Stream::Tls(s) => Pin::new(s.as_mut()).poll_write(cx, buf),
+            #[cfg(windows)]
+            Stream::Pipe(s) => Pin::new(s).poll_write(cx, buf),
+            #[cfg(unix)]
+            Stream::Unix(s) => Pin::new(s).poll_write(cx, buf),
         }
     }
     fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         match self.get_mut() {
             Stream::Tcp(s) => Pin::new(s).poll_flush(cx),
             Stream::Tls(s) => Pin::new(s.as_mut()).poll_flush(cx),
+            #[cfg(windows)]
+            Stream::Pipe(s) => Pin::new(s).poll_flush(cx),
+            #[cfg(unix)]
+            Stream::Unix(s) => Pin::new(s).poll_flush(cx),
         }
     }
     fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         match self.get_mut() {
             Stream::Tcp(s) => Pin::new(s).poll_shutdown(cx),
             Stream::Tls(s) => Pin::new(s.as_mut()).poll_shutdown(cx),
+            #[cfg(windows)]
+            Stream::Pipe(s) => Pin::new(s).poll_shutdown(cx),
+            #[cfg(unix)]
+            Stream::Unix(s) => Pin::new(s).poll_shutdown(cx),
         }
+    }
+}
+
+/// A connection to the local socket `path` (a named pipe on Windows, a Unix socket elsewhere), as Node's
+/// `socketPath` makes one: a busy pipe is waited for (libuv waits up to 30 s), and a failure is
+/// `ConnectError::Path`.
+pub async fn connect_path(path: &str, timeout: Duration) -> Result<Stream, ConnectError> {
+    let failed = |err: io::Error| ConnectError::Path(path.to_owned(), err);
+    #[cfg(windows)]
+    {
+        use tokio::net::windows::named_pipe::ClientOptions;
+        const ERROR_PIPE_BUSY: i32 = 231;
+        let deadline = tokio::time::Instant::now() + timeout.min(Duration::from_secs(30));
+        loop {
+            match ClientOptions::new().open(path) {
+                Ok(pipe) => return Ok(Stream::Pipe(pipe)),
+                Err(err) if err.raw_os_error() == Some(ERROR_PIPE_BUSY) && tokio::time::Instant::now() < deadline => {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+                Err(err) => return Err(failed(err)),
+            }
+        }
+    }
+    #[cfg(unix)]
+    {
+        let _ = timeout;
+        tokio::net::UnixStream::connect(path).await.map(Stream::Unix).map_err(failed)
     }
 }
 
@@ -115,6 +164,8 @@ pub enum ConnectError {
     /// <ip>:<port>" for a name with more (Node's socket lists each it tried; only the first is tried here).
     Timeout { attempted: String },
     Tls(io::Error),
+    /// The local socket (`socketPath`) could not be opened: its path and the error.
+    Path(String, io::Error),
 }
 
 /// A TCP connection (and TLS over it when `tls` is given) to `host`:`port`. `timeout` is on the TCP connection,

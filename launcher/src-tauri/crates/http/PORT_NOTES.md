@@ -242,8 +242,9 @@ Switched (package 27, 2026-12-14), each with its tests run:
 | ppo-brawlback | 227e7d781 | `server_api` and `NodePageFetch` (`Redirect::Manual`) through `NodeFetch::request`; `auth.rs` warm-up through `NodeHttp` (`Agent::None`, timeout) | none recorded heads loosely |
 | ppo-dolphin-mods | (no change) | its code database already goes through `NodeFetch` | - |
 | ppo-dolphin-install | 02ab7c337 | `fetch::NodeFetch` is `NodeFetch::get_with` (the answer's `url` handed on); progress carries `totalBytes` | `small_files.json` (each request's lines), `pplus_release.json.gz` (as recorded), `pplus_versions.json` (as recorded, the list only put in order) |
+| ppo-social | (this change) | `undici::Fetch` (`node_fetch::global()`, or the deps' own): `request` with `Signal::timeout(10_000)`, the stream with an `AbortController` and the idle timer; the tests reach their pipe through `Fetch::with_socket_path` | `wire.json` (26 requests, each line in order and case; it failed on reqwest's lower-cased, reordered names) |
 
-Not switched (other packages' crates; the lines below are each one's next step): ppo-accounts, ppo-social,
+Not switched (other packages' crates; the lines below are each one's next step): ppo-accounts,
 ppo-spectate, ppo-main's update engine, `search_game_art` in ppo-dolphin, and ppo-brawlback's `ws_client.rs`.
 ppo-game-assets' `net_fetch.rs` and ppo-database make no network requests (file:// and none).
 
@@ -279,6 +280,12 @@ ppo-game-assets' `net_fetch.rs` and ppo-database make no network requests (file:
   its extra `accept`, the lower case and order, and the missing zstd.
 - `search_game_art` (in `ppo-dolphin`, not ported yet): `NetSession` for the default session,
   `call(Api::Fetch, url, NetCall { signal: Some(Signal::timeout(8000)), .. })`.
+
+**A local socket** (`undici::Fetch::with_socket_path`, undici's `Agent({ connect: { socketPath } })`): every plain
+connection goes to a named pipe (Windows) or Unix socket instead of the URL's host and port, with the same request
+bytes; a pipe that is busy is waited for (at most 30 s, as libuv), one that is not there is `fetch failed`, cause
+`connect ENOENT <path>`. For tests whose stand-in servers are behind a pipe (connections to 127.0.0.1 are held up at
+times on this PC); no launcher call uses it.
 
 ## Deviations (what an outsider could tell)
 
@@ -364,8 +371,8 @@ ppo-game-assets' `net_fetch.rs` and ppo-database make no network requests (file:
      `ppo_common::node_fetch::NodeFetch.request(url, RequestInit { method, headers: HeadersInit::List, body,
      signal: Some(Signal::timeout(ms)), .. })`, its redirect loop and `JsThrown` go (errors are `JsError` from
      `HttpError`), and reqwest leaves its Cargo.toml.
-   - ppo-social (`social_client.rs`, `setup.rs`) and ppo-spectate (`spectate_client.rs`, `spectator_chat.rs`,
-     `setup.rs`): reqwest/hyper; next: `NodeFetch::request` with the TypeScript's header object order,
+   - ppo-spectate (`spectate_client.rs`, `spectator_chat.rs`, `setup.rs`): reqwest/hyper (through ppo-social's
+     `fetch_client()`, the last use of reqwest there); next: `NodeFetch::request` with the TypeScript's header object order,
      `Signal::timeout(10_000)` or an `AbortController` for the idle timers, event streams read with the
      response body's `chunk()`.
    - ppo-main `update_engine/http.rs`: reqwest; next: one `NetSession` for the `electron-updater` partition,

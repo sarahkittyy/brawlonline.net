@@ -25,7 +25,9 @@ chacha20poly1305 = "0.10"
 getrandom = "0.3"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 uuid = { version = "1", features = ["v4"] }
-# HTTP/1.1 only, as Node's fetch.
+# Node's fetch (undici) as a server sees it.
+ppo-http = { path = "../http" }
+# Only for ppo-spectate's fetch_client(), until its requests go through ppo-http too.
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "gzip", "brotli", "deflate"] }
 
 [target.'cfg(windows)'.dependencies]

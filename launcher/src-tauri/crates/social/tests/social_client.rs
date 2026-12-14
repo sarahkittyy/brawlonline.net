@@ -1141,8 +1141,8 @@ async fn friends_without_a_copy_another_computer_only_adds_what_this_file_has() 
 
 // -------------------------------------------------------------------- what goes over the wire
 
-/// A request without what differs from run to run, its header names in lower case and in order of
-/// name (the HTTP library writes them in lower case and in an order of its own).
+/// A request without what differs from run to run; its header lines as they arrived (names in their case,
+/// in their order).
 fn marked(line: &str, headers: &[String], body: &str, port: Option<u16>) -> (String, Vec<String>, String) {
     let mark_hex = |text: &str, after: &str, end: &str| -> String {
         let Some(start) = text.find(after).map(|i| i + after.len()) else {
@@ -1154,24 +1154,22 @@ fn marked(line: &str, headers: &[String], body: &str, port: Option<u16>) -> (Str
         }
         format!("{}<hex {len}>{}", &text[..start], &text[start + len..])
     };
-    let mut headers: Vec<String> = headers
+    let headers: Vec<String> = headers
         .iter()
         .map(|h| {
             let (name, value) = h.split_once(": ").unwrap_or_else(|| panic!("a header: {h}"));
-            let name = name.to_ascii_lowercase();
             let mut value = value.to_owned();
             if let Some(port) = port {
                 value = value.replace(&format!("127.0.0.1:{port}"), "127.0.0.1:<port>");
             }
             let line = format!("{name}: {value}");
-            if name == "x-chat-kx" || name == "x-chat-kx-sig" {
+            if name.eq_ignore_ascii_case("x-chat-kx") || name.eq_ignore_ascii_case("x-chat-kx-sig") {
                 mark_hex(&line, ": ", "\n")
             } else {
                 line
             }
         })
         .collect();
-    headers.sort();
     (line.to_owned(), headers, mark_hex(body, "\"box\":\"", "\""))
 }
 

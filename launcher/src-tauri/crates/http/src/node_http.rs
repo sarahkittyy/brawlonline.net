@@ -79,6 +79,10 @@ fn error_of(err: SendError, origin: &Origin) -> HttpError {
         }
         SendError::Connect(ConnectError::Timeout { .. }) => HttpError::error("connect ETIMEDOUT").with_code("ETIMEDOUT"),
         SendError::Connect(ConnectError::Tls(err)) => HttpError::error(err.to_string()),
+        SendError::Connect(ConnectError::Path(path, err)) => {
+            let code = crate::errno::code_of(&err);
+            HttpError::error(format!("connect {code} {path}")).with_code(code)
+        }
         SendError::Read(ReadError::Closed) => HttpError::error("socket hang up").with_code("ECONNRESET"),
         SendError::Read(ReadError::Refused(r)) => HttpError::error(format!("Parse Error: {}", r.reason)).with_code(r.code),
         SendError::Read(ReadError::Io(err)) => {
@@ -90,7 +94,7 @@ fn error_of(err: SendError, origin: &Origin) -> HttpError {
 
 impl NodeHttp {
     pub fn new(trust: Trust) -> Self {
-        NodeHttp { plain: Dialer { pool: Arc::new(Pool::default()), tls: tls_config(&trust, &[]), connect_timeout: Duration::from_secs(75), tls_in_connect_timeout: false } }
+        NodeHttp { plain: Dialer { pool: Arc::new(Pool::default()), tls: tls_config(&trust, &[]), connect_timeout: Duration::from_secs(75), tls_in_connect_timeout: false, socket_path: None } }
     }
 
     /// The request's head as Node writes it.

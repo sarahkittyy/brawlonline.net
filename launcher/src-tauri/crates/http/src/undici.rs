@@ -304,6 +304,10 @@ fn send_error(err: SendError, origin: &Origin) -> HttpError {
             HttpError::error(format!("connect {code} {}:{}", address.ip(), address.port())).with_code(code)
         }
         SendError::Connect(ConnectError::Tls(err)) => HttpError::error(err.to_string()),
+        SendError::Connect(ConnectError::Path(path, err)) => {
+            let code = crate::errno::code_of(&err);
+            HttpError::error(format!("connect {code} {path}")).with_code(code)
+        }
         SendError::Read(ReadError::Closed) => socket_closed(),
         SendError::Read(ReadError::Refused(r)) => parser_error(r),
         SendError::Read(ReadError::Io(err)) if err.kind() == std::io::ErrorKind::UnexpectedEof => socket_closed(),
@@ -438,8 +442,17 @@ impl Fetch {
                 tls: tls_config(&trust, &[b"http/1.1"]),
                 connect_timeout: CONNECT_TIMEOUT,
                 tls_in_connect_timeout: true,
+                socket_path: None,
             },
         }
+    }
+
+    /// `fetch` on an undici `Agent({ connect: { socketPath } })` (the dispatcher a script gives fetch to reach a
+    /// server behind a named pipe or Unix socket): the same requests, each plain connection made to `path`.
+    pub fn with_socket_path(path: impl Into<String>) -> Self {
+        let mut fetch = Self::new(Trust::default());
+        fetch.dialer.socket_path = Some(path.into());
+        fetch
     }
 
     /// `fetch(url, init)`: the answer once its head is there (redirects followed as asked), or what it throws.
