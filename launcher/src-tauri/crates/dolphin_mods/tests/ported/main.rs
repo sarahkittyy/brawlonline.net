@@ -11,6 +11,7 @@ mod codes;
 mod controllers;
 mod gc_save;
 mod netplay_menu;
+mod netplay_stages;
 mod online_release;
 mod plus_family;
 mod room_files;

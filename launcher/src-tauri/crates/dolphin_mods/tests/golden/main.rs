@@ -12,3 +12,4 @@ mod menus;
 mod room_saves;
 mod rooms;
 mod saves;
+mod stages;

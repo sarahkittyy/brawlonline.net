@@ -19,6 +19,7 @@ pub mod controllers;
 pub mod gc_save;
 pub mod known_builds;
 pub mod netplay_menu;
+pub mod netplay_stages;
 pub mod online_release;
 pub mod plus_family;
 pub mod room_files;
