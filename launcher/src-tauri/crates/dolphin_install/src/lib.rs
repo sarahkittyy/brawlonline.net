@@ -8,11 +8,13 @@ pub mod disk_space;
 pub mod download;
 pub mod error;
 pub mod execute_command;
+pub mod fetch;
 pub mod fetch_latest_version;
 mod fsx;
 pub mod paths;
 pub mod pplus_builds;
 pub mod pplus_card_update;
+pub mod remote_zip;
 pub mod sd_card;
 pub mod sd_card_in_place;
 

@@ -22,7 +22,11 @@ tokio.workspace = true
 # toISOString of now (markers, manifests, backup folder names).
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 # zlib.createInflateRaw / inflate: zip entries and the hosted Project+ blobs.
-flate2 = "1"
+flate2 = { version = "1", features = ["zlib-rs"] }
+# zlib.crc32 continued from a value.
+crc32fast = "1"
+# Deflate64 (zip method 9): what brawlback/inflate64.ts unpacks, until that file's port can be given in.
+deflate64 = "0.1"
 regex = "1"
 # fs.stat's ino and dev compared (sd_card sameFile).
 same-file = "1"
@@ -38,4 +42,6 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage
 libc = "0.2"
 
 [dev-dependencies]
+url = "2"
+flate2 = "1"
 tokio = { workspace = true, features = ["test-util"] }

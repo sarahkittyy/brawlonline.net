@@ -29,10 +29,21 @@ One Rust module per TypeScript file, with the file's name. Kept current with eve
 | `pplus_card_update.ts` (+ `pplus_card_updates.json`, read from `src/`) | `src/pplus_card_update.rs` | 6 / 6 | none yet |
 | `sd_card.ts` | `src/sd_card.rs` | 26 / 26 | none yet |
 | `sd_card_in_place.ts` | `src/sd_card_in_place.rs` | 9 / 9 | none yet |
+| `brawlback/remote_zip.ts` | `src/remote_zip.rs` | 7 / 7 | `remote_zip.json.gz`: 26 steps (see below) |
+| (the `fetch` the files are given; `brawlback/local_fetch.ts`) | `src/fetch.rs` | with remote_zip's | with remote_zip's |
+
+`remote_zip.json.gz` (from `tests/golden/remote_zip.golden.ts`, which reads archives through
+`brawlback/local_fetch.ts`, no network): one archive of 7 entries (deflate, stored, empty, Deflate64,
+a method that is not read) listed and extracted 4 ways, one entry taken the large way 10 ways (from
+nothing, continued, all there, too much there, stored, Deflate64, bytes that do not unpack, a method
+not read, cancelled, empty), 5 damaged archives each read both ways, 4 files that are no archive,
+and a cancelled extraction. Compared for each: the `Range` of every request in order, every
+progress call's numbers, the files left with their SHA-256, and the error's class, text and code.
 
 ## What is left
 
-Everything from step 4 of the plan on, and golden files for steps 1 to 3.
+`pplus_release`, `pplus_boot_files`, `pplus_versions` (step 4), steps 5 and 6, and golden files
+for steps 1 to 3.
 
 Two ported tests name `PPLUS_RELEASE.version` through a constant in `tests/ported/main.rs`
 (`PPLUS_RELEASE_VERSION`): it becomes `pplus_release::PPLUS_RELEASE` with that file.
@@ -71,17 +82,36 @@ Two ported tests name `PPLUS_RELEASE.version` through a constant in `tests/porte
   `card_online_files(image, key, make, opts)` takes `make` as a closure returning a future;
   `wait_for_card_using` is `wait_for_card` with the open passed in (the tests' spy on
   `fs.promises.open`); `read_in_place_state` gives the typed `InPlaceState`.
+- `fetch`: what the original takes as `fetch?: typeof fetch` is `Option<&dyn fetch::Fetch>` (`None`:
+  `fetch::NodeFetch`); `fetch::WithLocalFiles(&inner)` is `withLocalFiles(inner)` of
+  `brawlback/local_fetch.ts` (staging and tests read release zips from `file:` addresses);
+  `AbortSignal`/`AbortController` are `ppo_dolphin_base::abort`'s, re-exported.
+- `remote_zip`: `open_remote_zip(url, OpenRemoteZip { fetch, signal })`,
+  `extract_remote_entries(&zip, &items, ExtractRemoteEntries { .. })`,
+  `extract_large_entry(&zip, &entry, file, packed_file, ExtractLargeEntry { .. })`; sizes and offsets
+  are `u64`; progress callbacks are `&mut dyn FnMut(u64, u64)` and `FnMut(LargePhase, u64, u64)`.
 - `pplus_builds`: `pplus_builds()` is `PPLUS_BUILDS`; `other_project_plus_build(card, release, None)`
   uses it. `pplus_card_update`: `pplus_card_updates()` is `PPLUS_CARD_UPDATES`; `card_release` and
   `update_project_plus_card` answer with enums (`as_str()`).
 
 ## Needs from others
 
-Nothing yet.
+- `ppo-common`, `download::FetchResponse`: the address the answer came from (`response.url` in
+  `openRemoteZip`: `const resolved = firstResponse.url || url`, "A release download redirects to a
+  signed address: the next requests go straight there"). `fetch::NodeFetch` here is
+  `ppo_common::node_fetch::NodeFetch` and has to answer `url: ""` until then (one line in
+  `fetch.rs`, marked NEEDS), see Deviations.
+- The brawlback package, `brawlback/inflate64.ts` (`createInflate64()`): its port, to stand in for
+  the `deflate64` crate in `remote_zip::Unpacker::Deflate64` (see Deviations).
 
 ## Looks wrong in the original
 
-Nothing yet.
+- `remote_zip.ts` `extractEntry`, a deflate or Deflate64 entry whose packed stream ends before its
+  last block: the unpacker's error comes after the packed bytes were all handed over, when nothing
+  listens for it any more, the file's stream never finishes and `extractRemoteEntries` never
+  returns (the `.part` file stays, open). Seen with the golden script (step "damaged: a packed
+  stream that ends early": no answer in 3 s). The port returns the error `extractLargeEntry` gives
+  for the same stream (`unexpected end of file`, code `Z_BUF_ERROR`) and removes the `.part` file.
 
 ## Deviations
 
@@ -98,6 +128,18 @@ Nothing yet.
   `{ sdPath, sha256 }` and `{ sdPath, file }` (the original hands such a record out as it is); the
   record itself is kept and rewritten as the file has it, unknown keys included. A `files.json`
   entry without a text `sdPath` makes the online files be made again (the original returns it).
+- `fetch::NodeFetch` does not know the address a redirected answer came from (Needs from others):
+  the ranges of a release zip are each asked at the release's own address and redirected again,
+  where the original asks the signed address directly after the first (GitHub: one more request to
+  github.com per range). The requests themselves, their headers and their order are the same.
+- Deflate64 (zip method 9) is unpacked by the `deflate64` crate, not by a port of
+  `brawlback/inflate64.ts`: a damaged stream's error is "The packed data is damaged." where the
+  original adds which part in brackets ("(a stored block's length)", ...); a stream that ends early
+  has the original's text. The unpacked pieces handed on (the `unpack` progress calls of
+  `extract_large_entry`) are one per piece read, as the original's; they were compared for stored
+  blocks only (the golden file's Deflate64 entry).
+- A cancelled request or download ends with `InstallError` of kind `Abort` and the text "This
+  operation was aborted" (the DOMException's name and number are not carried).
 - The FAT work of a card (the writer and the reader are synchronous in `ppo-brawl-assets`) runs on
   a blocking thread per step; nothing an outsider sees depends on it.
 
