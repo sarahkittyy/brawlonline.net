@@ -313,6 +313,35 @@ fn long_piece(n: i64, tag: u8) -> Vec<u8> {
     [ftyp.clone(), moov(ftyp.len() as i64 + size + 8), mp4_box("mdat", &[data])].concat()
 }
 
+/// Pieces with a track whose timescale is 0: its samples' times are NaN and Infinity, so the
+/// original's `order.sort((a, b) => a.time - b.time || a.track - b.track)` is no order and the
+/// mdat's order is V8's TimSort's (mp4.json's `nanTimes`: the files and the joined file).
+#[tokio::test]
+async fn golden_samples_whose_times_are_nan() {
+    let g = golden("mp4");
+    let dir = TempDir::new("mp4-nan-");
+    let cases = g["nanTimes"].as_array().unwrap();
+    assert_eq!(cases.len(), 8);
+    for (i, case) in cases.iter().enumerate() {
+        let parts: Vec<String> = case["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .enumerate()
+            .map(|(k, hex)| {
+                let file = dir.join(&[&format!("nan-{i}-{k}.mp4")]);
+                std::fs::write(&file, unhex(hex.as_str().unwrap())).unwrap();
+                file
+            })
+            .collect();
+        let out = join(&dir, &parts).await;
+        assert_json(&out, &case["out"], format!("nanTimes {i}: {}", case["pieces"]));
+        for p in parts {
+            std::fs::remove_file(p).unwrap();
+        }
+    }
+}
+
 /// A piece's samples, and a joined track's, past what the original's stack holds as a call's
 /// arguments: "Maximum call stack size exceeded", nothing written (mp4.json's `long`).
 #[tokio::test]

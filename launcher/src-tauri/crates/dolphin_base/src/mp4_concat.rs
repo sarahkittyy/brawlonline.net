@@ -805,37 +805,20 @@ struct Order {
     time: f64,
 }
 
-/// `order.sort((a, b) => a.time - b.time || a.track - b.track)`: a stable merge sort by the
-/// original's comparison, which is no order at all once a time is NaN (see PORT_NOTES.md).
-fn sort_order(order: Vec<Order>) -> Vec<Order> {
-    fn after(a: &Order, b: &Order) -> bool {
+/// `order.sort((a, b) => a.time - b.time || a.track - b.track)` with V8's sort: once a time is
+/// NaN (a track whose timescale is 0) the comparison is no order, and the order left is what V8's
+/// TimSort makes of it (`ppo_common::js_sort`).
+fn sort_order(mut order: Vec<Order>) -> Vec<Order> {
+    ppo_common::js_sort::array_sort(&mut order, |a, b| {
         let by_time = a.time - b.time;
-        let result = if by_time == 0.0 || by_time.is_nan() { a.track as f64 - b.track as f64 } else { by_time };
-        result > 0.0
-    }
-    if order.len() < 2 {
-        return order;
-    }
-    let mut left = order;
-    let right = sort_order(left.split_off(left.len() / 2));
-    let left = sort_order(left);
-    let mut out = Vec::with_capacity(left.len() + right.len());
-    let mut l = left.into_iter().peekable();
-    let mut r = right.into_iter().peekable();
-    loop {
-        match (l.peek(), r.peek()) {
-            (Some(a), Some(b)) => {
-                if after(a, b) {
-                    out.push(r.next().unwrap());
-                } else {
-                    out.push(l.next().unwrap());
-                }
-            }
-            (Some(_), None) => out.push(l.next().unwrap()),
-            (None, Some(_)) => out.push(r.next().unwrap()),
-            (None, None) => return out,
+        // (`||`: NaN and 0 are falsy.)
+        if by_time == 0.0 || by_time.is_nan() {
+            a.track as f64 - b.track as f64
+        } else {
+            by_time
         }
-    }
+    });
+    order
 }
 
 /// A piece, open for reading its samples.

@@ -548,6 +548,81 @@ async function main() {
     parts.forEach((p) => fs.rmSync(p, { force: true }));
   }
 
+  // Samples whose times are NaN: a track whose timescale is 0 has its first sample at 0 / 0 and
+  // the rest at Infinity (Infinity - Infinity is NaN too), so the mdat's order is whatever V8's sort
+  // makes of `a.time - b.time || a.track - b.track`, which is no order: past 63 samples its merges
+  // decide it. Tracks of one-byte samples (each its own byte), one chunk a track.
+  const nanTimes: unknown[] = [];
+  const nanPiece = (name: string, tracks: [string, number, number][]) => {
+    const file = path.join(dir, `${name}.mp4`);
+    const ftyp = box("ftyp", text("isom"), be32(512), text("isomavc1"));
+    const moov = (offset: number) => {
+      let at = offset;
+      return box(
+        "moov",
+        full("mvhd", 0, be32(0, 0, 1000, 1000), Buffer.alloc(80)),
+        ...tracks.map(([handler, timescale, n], k) => {
+          const chunk = at;
+          at += n;
+          return box(
+            "trak",
+            full("tkhd", 0, be32(0, 0, k + 1, 0, 1000), Buffer.alloc(60)),
+            box(
+              "mdia",
+              full("mdhd", 0, be32(0, 0, timescale, n), be32(0)),
+              full("hdlr", 0, be32(0), text(handler), Buffer.alloc(12), text("ab\0\0")),
+              box(
+                "minf",
+                full(handler === "soun" ? "smhd" : "vmhd", 0, be32(0, 0)),
+                box(
+                  "stbl",
+                  full("stsd", 0, be32(1), box(handler === "soun" ? "mp4a" : "avc1", Buffer.alloc(8, 0))),
+                  full("stts", 0, be32(1, n, 1)),
+                  full("stsc", 0, be32(1, 1, n, 1)),
+                  full("stsz", 0, be32(0, n), ...Array.from({ length: n }, () => be32(1))),
+                  full("stco", 0, be32(1, chunk)),
+                ),
+              ),
+            ),
+          );
+        }),
+      );
+    };
+    const size = moov(0).length;
+    const total = tracks.reduce((a, [, , n]) => a + n, 0);
+    const data = Buffer.alloc(total + ((4 - (total % 4)) % 4));
+    let b = 0;
+    tracks.forEach(([, , n], k) => {
+      for (let j = 0; j < n; j++) {
+        data[b++] = (k * 97 + j * 7 + name.length) & 0xff;
+      }
+    });
+    fs.writeFileSync(file, Buffer.concat([ftyp, moov(ftyp.length + size + 8), box("mdat", data)]));
+    return file;
+  };
+  const nanSpecs: [string, number, number][][][] = [
+    [[["vide", 60, 40], ["vide", 0, 40]]],
+    [[["vide", 0, 30], ["vide", 60, 100]]],
+    [[["vide", 60, 200], ["vide", 0, 300]]],
+    [[["vide", 60, 64], ["vide", 0, 1]]],
+    [[["vide", 0, 5], ["vide", 60, 90]]],
+    [[["vide", 60, 50], ["vide", 0, 50], ["vide", 30, 50]]],
+    [
+      [["vide", 60, 70], ["vide", 0, 20]],
+      [["vide", 60, 30], ["vide", 0, 60]],
+    ],
+    [
+      [["vide", 0, 33], ["vide", 0, 33]],
+      [["vide", 0, 33], ["vide", 0, 33]],
+    ],
+  ];
+  for (const [s, spec] of nanSpecs.entries()) {
+    const parts = spec.map((tracks, k) => nanPiece(`nan-${s}-${k}`, tracks));
+    const hex = parts.map((p) => fs.readFileSync(p).toString("hex"));
+    nanTimes.push({ pieces: spec, files: hex, out: await join(parts) });
+    parts.forEach((p) => fs.rmSync(p, { force: true }));
+  }
+
   fs.rmSync(dir, { recursive: true, force: true });
   // (One line a file and a case: the shared `emit` writes a line a number.)
   const line = (value: unknown) =>
@@ -563,6 +638,7 @@ async function main() {
       list("joins", joins),
       list("mutations", mutations),
       list("long", long),
+      list("nanTimes", nanTimes),
     ].join(",\n")}\n}\n`,
   );
 }
