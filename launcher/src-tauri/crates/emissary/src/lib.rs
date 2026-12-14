@@ -10,8 +10,10 @@ pub mod error;
 pub mod fetch;
 mod fsx;
 pub mod host_cpu;
+pub mod ipc;
 pub mod js_number;
 pub mod launch;
+pub mod setup;
 pub mod types;
 pub mod update_watch;
 

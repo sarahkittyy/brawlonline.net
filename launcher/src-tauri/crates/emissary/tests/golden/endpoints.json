@@ -1,0 +1,283 @@
+{
+ "zip": "UEsDBBQAAAgAAAAAIVzQ8YXLRwAAAEcAAAAeAAAARW1pc3NhcnlSZWNvbXAvV2lpQ29tcGlsZWQuZXhlZXhlIEJSQVdMX1NEX1ZPTEFUSUxFX1dSSVRFUyBCUkFXTF9PTkxJTkVfQ09SRSBCUkFXTF9PTkxJTkVfUkVQTEFZX0NPTU1QSwMEFAAACAAAAAAhXMuMY+wDAAAAAwAAABcAAABFbWlzc2FyeVJlY29tcC9TREwzLmRsbHNkbFBLAwQUAAAIAAAAACFcIu0HngMAAAADAAAAHAAAAEVtaXNzYXJ5UmVjb21wL1N5cy9maWxlcy50eHRzeXNQSwMEFAAACAAAAAAhXJQeyBcGAAAABgAAABsAAABFbWlzc2FyeVJlY29tcC9wb3J0YWJsZS50eHR0aGVpcnNQSwECPwMUAAAIAAAAACFc0PGFy0cAAABHAAAAHgAJAAAAAAAAAAAAtIEAAAAARW1pc3NhcnlSZWNvbXAvV2lpQ29tcGlsZWQuZXhlVVQFAANQ/1VpUEsBAj8DFAAACAAAAAAhXMuMY+wDAAAAAwAAABcACQAAAAAAAAAAALSBgwAAAEVtaXNzYXJ5UmVjb21wL1NETDMuZGxsVVQFAANQ/1VpUEsBAj8DFAAACAAAAAAhXCLtB54DAAAAAwAAABwACQAAAAAAAAAAALSBuwAAAEVtaXNzYXJ5UmVjb21wL1N5cy9maWxlcy50eHRVVAUAA1D/VWlQSwECPwMUAAAIAAAAACFclB7IFwYAAAAGAAAAGwAJAAAAAAAAAAAAtIH4AAAARW1pc3NhcnlSZWNvbXAvcG9ydGFibGUudHh0VVQFAANQ/1VpUEsFBgAAAAAEAAQASAEAADcBAAAAAA==",
+ "channels": [
+  "emissary_cancel",
+  "emissary_getState",
+  "emissary_install",
+  "emissary_remove"
+ ],
+ "steps": [
+  {
+   "name": "setup",
+   "answer": null,
+   "stateEvents": false,
+   "lastState": null,
+   "log": [],
+   "asked": [
+    "onSettingChange(isoPath)",
+    "checkIso(<dir>\\brawl.iso)"
+   ]
+  },
+  {
+   "name": "emissary_getState {\"refresh\":false}",
+   "answer": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": null,
+    "latestError": null,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "stateEvents": false,
+   "lastState": null,
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp releases come from <dir>\\releases (PPO_EMISSARY_RELEASES)"
+   ],
+   "asked": []
+  },
+  {
+   "name": "emissary_getState {\"refresh\":true}",
+   "answer": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": {
+     "version": "v0.7.0",
+     "assetName": "EmissaryRecomp-v0.7.0-Windows.zip",
+     "url": "https://github.com/kalomaze/EmissaryRecomp/releases/download/v0.7.0/EmissaryRecomp-v0.7.0-Windows.zip",
+     "size": 661,
+     "sha256": null,
+     "oldCpu": null,
+     "manifestUrl": "https://github.com/kalomaze/EmissaryRecomp/releases/download/v0.7.0/manifest.json",
+     "manifest": {
+      "version": "v0.7.0",
+      "brawlOnline": "0.2.40",
+      "protocol": 1
+     }
+    },
+    "latestError": null,
+    "upToDate": false,
+    "downloadBytes": 661,
+    "diskBytes": 7300001454,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "stateEvents": false,
+   "lastState": null,
+   "log": [],
+   "asked": []
+  },
+  {
+   "name": "emissary_install {}",
+   "answer": {
+    "ok": false,
+    "cancelled": false,
+    "message": "spawn <dir>\\DolphinTool.exe ENOENT"
+   },
+   "stateEvents": true,
+   "lastState": {
+    "status": "needsFiles",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": {
+     "version": "v0.7.0",
+     "programBytes": 77,
+     "installedAt": "<time>",
+     "playsOnline": true,
+     "brawlOnline": "0.2.40",
+     "switchesGames": false
+    },
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": {
+     "version": "v0.7.0",
+     "assetName": "EmissaryRecomp-v0.7.0-Windows.zip",
+     "url": "https://github.com/kalomaze/EmissaryRecomp/releases/download/v0.7.0/EmissaryRecomp-v0.7.0-Windows.zip",
+     "size": 661,
+     "sha256": null,
+     "oldCpu": null,
+     "manifestUrl": "https://github.com/kalomaze/EmissaryRecomp/releases/download/v0.7.0/manifest.json",
+     "manifest": {
+      "version": "v0.7.0",
+      "brawlOnline": "0.2.40",
+      "protocol": 1
+     }
+    },
+    "latestError": null,
+    "upToDate": true,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": "spawn <dir>\\DolphinTool.exe ENOENT",
+    "interpolates": false
+   },
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp v0.7.0: WiiCompiled.exe, read-only card true, Brawl Online core true, playback true, mods of Project+ false, game switch false, built from Brawl Online 0.2.40, protocol 1",
+    "warn (dolphin/emissary): EmissaryRecomp v0.7.0 installed",
+    "warn (dolphin/emissary): EmissaryRecomp: spawn <dir>\\DolphinTool.exe ENOENT"
+   ],
+   "asked": []
+  },
+  {
+   "name": "emissary_getState {\"refresh\":false}",
+   "answer": {
+    "status": "needsFiles",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": {
+     "version": "v0.7.0",
+     "programBytes": 77,
+     "installedAt": "<time>",
+     "playsOnline": true,
+     "brawlOnline": "0.2.40",
+     "switchesGames": false
+    },
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": {
+     "version": "v0.7.0",
+     "assetName": "EmissaryRecomp-v0.7.0-Windows.zip",
+     "url": "https://github.com/kalomaze/EmissaryRecomp/releases/download/v0.7.0/EmissaryRecomp-v0.7.0-Windows.zip",
+     "size": 661,
+     "sha256": null,
+     "oldCpu": null,
+     "manifestUrl": "https://github.com/kalomaze/EmissaryRecomp/releases/download/v0.7.0/manifest.json",
+     "manifest": {
+      "version": "v0.7.0",
+      "brawlOnline": "0.2.40",
+      "protocol": 1
+     }
+    },
+    "latestError": null,
+    "upToDate": true,
+    "downloadBytes": 0,
+    "diskBytes": 7300000000,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": "spawn <dir>\\DolphinTool.exe ENOENT",
+    "interpolates": false
+   },
+   "stateEvents": false,
+   "lastState": null,
+   "log": [],
+   "asked": []
+  },
+  {
+   "name": "emissary_cancel {}",
+   "answer": {
+    "success": true
+   },
+   "stateEvents": false,
+   "lastState": null,
+   "log": [],
+   "asked": []
+  },
+  {
+   "name": "emissary_remove {}",
+   "answer": {
+    "success": true
+   },
+   "stateEvents": true,
+   "lastState": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": {
+     "version": "v0.7.0",
+     "assetName": "EmissaryRecomp-v0.7.0-Windows.zip",
+     "url": "https://github.com/kalomaze/EmissaryRecomp/releases/download/v0.7.0/EmissaryRecomp-v0.7.0-Windows.zip",
+     "size": 661,
+     "sha256": null,
+     "oldCpu": null,
+     "manifestUrl": "https://github.com/kalomaze/EmissaryRecomp/releases/download/v0.7.0/manifest.json",
+     "manifest": {
+      "version": "v0.7.0",
+      "brawlOnline": "0.2.40",
+      "protocol": 1
+     }
+    },
+    "latestError": null,
+    "upToDate": false,
+    "downloadBytes": 661,
+    "diskBytes": 7300001454,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "log": [
+    "warn (dolphin/emissary): EmissaryRecomp: removed <dir>\\netplay\\emissary-recomp"
+   ],
+   "asked": [
+    "updateSetting(playProjectPlusWith, \"dolphin\")"
+   ]
+  },
+  {
+   "name": "emissary_getState {}",
+   "answer": {
+    "status": "notInstalled",
+    "folder": "<dir>\\netplay\\emissary-recomp",
+    "supported": true,
+    "installed": null,
+    "gameFiles": null,
+    "gameFilesCurrent": false,
+    "discReady": true,
+    "latest": {
+     "version": "v0.7.0",
+     "assetName": "EmissaryRecomp-v0.7.0-Windows.zip",
+     "url": "https://github.com/kalomaze/EmissaryRecomp/releases/download/v0.7.0/EmissaryRecomp-v0.7.0-Windows.zip",
+     "size": 661,
+     "sha256": null,
+     "oldCpu": null,
+     "manifestUrl": "https://github.com/kalomaze/EmissaryRecomp/releases/download/v0.7.0/manifest.json",
+     "manifest": {
+      "version": "v0.7.0",
+      "brawlOnline": "0.2.40",
+      "protocol": 1
+     }
+    },
+    "latestError": null,
+    "upToDate": false,
+    "downloadBytes": 661,
+    "diskBytes": 7300001454,
+    "staged": null,
+    "job": null,
+    "running": false,
+    "error": null,
+    "interpolates": false
+   },
+   "stateEvents": false,
+   "lastState": null,
+   "log": [],
+   "asked": []
+  }
+ ]
+}
