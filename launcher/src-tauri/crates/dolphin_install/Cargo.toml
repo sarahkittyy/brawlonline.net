@@ -42,6 +42,8 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage
 libc = "0.2"
 
 [dev-dependencies]
+# The release golden's fetch to its stand-in server behind a named pipe (undici's socketPath).
+ppo-http = { path = "../http" }
 url = "2"
 flate2 = "1"
 tokio = { workspace = true, features = ["test-util"] }

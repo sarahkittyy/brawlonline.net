@@ -125,6 +125,13 @@ release's marker), each compared by its requests (request line, `Range`, headers
 of every phase, log lines, error and every file left; then `missingProjectPlusFiles`,
 `notProjectPlusCard`, `setAsideProjectPlusCard`, `asideProjectPlusCards`, the removed note,
 `readMarker`, `ensureNetplaySave`, `verifyReleaseZip` and the path functions.
+The Rust test's stand-in is the script's server behind a named pipe on Windows (Node's fetch with
+undici's `socketPath`, through `http_download_with`: the same request bytes, the URL's port fixed
+at 24101): over 127.0.0.1 the run failed under load, an install ending in `fetch failed` or a body
+`terminated` mid-piece where the original gives a result, a download that hung for good (the
+client's socket waiting with the server's gone), and two pieces read as one (a progress call
+fewer). Each piece is written once the client has read the one before (FlushFileBuffers), so the
+pieces reach it one by one as the script's did 100 ms apart. Elsewhere it stays on 127.0.0.1.
 
 `pplus_versions.json` (from `tests/golden/pplus_versions.golden.ts`, the clock fixed, the hosted
 index, manifests and blobs made by the script and kept in the file): `PPlusVersions` against a raw
@@ -256,9 +263,6 @@ fetches at once race (see Looks wrong).
   `open_like_node(file)` beside it (libuv's open with every share mode, delete included). The test
   `says_another_program_has_dolphin_open_when_an_old_file_cannot_be_moved_or_deleted` there
   uses them.
-- `ppo-dolphin-base`, `config::ini_file::IniFile::save`: which call failed (`mkdir` of the
-  folder, `open` of the temporary file, `rename` over Dolphin.ini) and its paths, as a
-  `NodeError`; `local_installation` then gives the original's error texts (see Deviations).
 - The Dolphin manager (ppo-dolphin), `rebase_paths`: `main_folder::try_rebase_settings` instead of
   `rebase_settings`, its error handled as the original's `_rebasePaths` throw (see Deviations).
 - The brawlback package, `brawlback/inflate64.ts` (`createInflate64()`): its port, to stand in for
@@ -344,11 +348,10 @@ Each with what someone outside could tell.
   rebases the other settings where the original's move failed with the TypeError.
 - `local_installation`: a seed's progress listener cannot throw (the original's throw would stop
   the copy); the listeners are the launcher's own, so nothing outside shows it. A Dolphin.ini
-  that cannot be saved fails with Node's text of an `open` of `Dolphin.ini` whatever call failed,
-  where the original names the call and its paths (`mkdir '<Config>'`, `open
-  '<Dolphin.ini>.<pid>-<n>.tmp'`, `rename '<tmp>' -> '<Dolphin.ini>'`); the error's code (EPERM,
-  EACCES, ...) and its description are the same. Shown in the error text and its `path` (Needs
-  from others). `import_config`'s copy refuses what Node 20's fs.cp refuses, with its texts
+  that cannot be saved fails with the original's text (`IniFile::save` answers Node's error of
+  the call that failed: ppo-dolphin-base's `save_errors.json`); when the failed call is the
+  `mkdir` of the Config folder the error object has no `path` or `syscall` field (its text,
+  which names them, is the same). `import_config`'s copy refuses what Node 20's fs.cp refuses, with its texts
   (`install_trees.json`), except sockets and FIFOs on macOS and Linux, which are copied as files
   (Node refuses them); Windows has none.
 - `move_game_files` and `bundled_dolphin`: a link's `lstat` size is 0 on Windows (libuv gives the

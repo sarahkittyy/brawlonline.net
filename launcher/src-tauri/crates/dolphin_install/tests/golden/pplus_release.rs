@@ -12,10 +12,12 @@ use ppo_dolphin_install::pplus_release::*;
 use ppo_dolphin_install::sd_card::sha256;
 use ppo_dolphin_install::{clock, BoxFuture, InstallError};
 use serde_json::{json, Map, Value};
+use ppo_common::download::{Body, FetchResponse, Transport};
+use ppo_common::fetch_error::JsError;
+use ppo_http::undici::{HeadersInit, RequestInit};
 use std::collections::{HashMap, HashSet};
-use std::io::{Read, Write};
-use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use std::time::Duration;
 
 const PIECE: usize = 4096;
@@ -29,78 +31,209 @@ struct Served {
 
 type Requests = Arc<Mutex<Vec<Vec<String>>>>;
 
-/// The script's server, on the first free port from 18765.
-fn serve(served: HashMap<String, Served>, requests: Requests) -> u16 {
-    let listener = (18765u16..).find_map(|port| TcpListener::bind(("127.0.0.1", port)).ok()).unwrap();
-    let port = listener.local_addr().unwrap().port();
-    let served = Arc::new(served);
-    let cut_done: Arc<Mutex<HashSet<String>>> = Arc::default();
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(mut stream) = stream else { continue };
-            let (served, requests, cut_done) = (served.clone(), requests.clone(), cut_done.clone());
-            std::thread::spawn(move || {
-                let mut got = Vec::new();
-                let mut buf = [0u8; 4096];
-                let end = loop {
-                    let Ok(n) = stream.read(&mut buf) else { return };
-                    if n == 0 {
+/// The port in the stand-in's address. On Windows nothing listens on it (the pipe does): it only
+/// names the server in the requests' `Host`, as the script's port did (masked as `<port>`).
+#[cfg(windows)]
+const STAND_PORT: u16 = 24101;
+
+/// The script's server. On Windows behind a named pipe, reached by Node's fetch with undici's
+/// `connect: { socketPath }` (the same request bytes): connections to 127.0.0.1 on this PC are at
+/// times held up for seconds under load, or their packets lost, and the golden run then hung or
+/// failed (an install that ends in an error where the original's gives a result). Elsewhere on
+/// 127.0.0.1. Its answers are the script's: the head, then a piece of 4096 bytes every 100 ms.
+struct Stand {
+    port: u16,
+    transport: &'static StandFetch,
+}
+
+/// Node's fetch to the stand-in (`ppo_common::node_fetch::NodeFetch`'s requests, made by the same
+/// undici on its own dispatcher).
+struct StandFetch(ppo_http::undici::Fetch);
+
+struct StandBody(ppo_http::undici::Response);
+
+impl Body for StandBody {
+    fn chunk(&mut self) -> ppo_common::download::BoxFuture<'_, Result<Option<Vec<u8>>, JsError>> {
+        Box::pin(async move { self.0.chunk().await.map_err(JsError::from) })
+    }
+}
+
+impl Transport for StandFetch {
+    fn fetch<'a>(&'a self, url: &'a str, headers: &'a [(&'static str, String)]) -> ppo_common::download::BoxFuture<'a, Result<FetchResponse, JsError>> {
+        Box::pin(async move {
+            let headers: Vec<(String, String)> = headers.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect();
+            let headers = if headers.is_empty() { HeadersInit::None } else { HeadersInit::List(headers) };
+            let response = self.0.fetch(url, RequestInit { headers, ..RequestInit::default() }).await?;
+            Ok(FetchResponse {
+                status: response.status,
+                status_text: response.status_text.clone(),
+                headers: response.headers.clone(),
+                body: if response.has_body() { Some(Box::new(StandBody(response)) as Box<dyn Body>) } else { None },
+            })
+        })
+    }
+}
+
+#[derive(Clone)]
+struct Serving {
+    served: Arc<HashMap<String, Served>>,
+    requests: Requests,
+    cut_done: Arc<Mutex<HashSet<String>>>,
+}
+
+/// Until the client has read what was written (FlushFileBuffers on a pipe waits for that), so that
+/// each piece reaches it alone, as the script's did 100 ms apart, however busy the PC is.
+#[cfg(windows)]
+async fn delivered(stream: &tokio::net::windows::named_pipe::NamedPipeServer) {
+    use std::os::windows::io::AsRawHandle;
+    let handle = stream.as_raw_handle() as usize;
+    let flushed = tokio::task::spawn_blocking(move || {
+        // SAFETY: the pipe's handle stays open until this returns (the caller awaits it before dropping the pipe).
+        unsafe { windows_sys::Win32::Storage::FileSystem::FlushFileBuffers(handle as windows_sys::Win32::Foundation::HANDLE) };
+    });
+    let _ = tokio::time::timeout(Duration::from_secs(60), flushed).await;
+}
+
+impl Serving {
+    #[cfg(windows)]
+    async fn answer(self, mut stream: tokio::net::windows::named_pipe::NamedPipeServer) {
+        let Some(lines) = self.head(&mut stream).await else { return };
+        let mut parts = self.parts(&lines).into_iter().peekable();
+        while let Some(part) = parts.next() {
+            match part {
+                Part::Pause => tokio::time::sleep(Duration::from_millis(100)).await,
+                Part::Write(bytes) => {
+                    if stream.write_all(&bytes).await.is_err() {
                         return;
                     }
-                    got.extend_from_slice(&buf[..n]);
-                    if let Some(end) = got.windows(4).position(|w| w == b"\r\n\r\n") {
-                        break end;
-                    }
-                };
-                let lines: Vec<String> = String::from_utf8_lossy(&got[..end]).split("\r\n").map(str::to_owned).collect();
-                requests.lock().unwrap().push(lines.clone());
-                let target = lines[0].split(' ').nth(1).unwrap_or("").to_owned();
-                let pause = || std::thread::sleep(Duration::from_millis(100));
-                let s = match served.get(&target) {
-                    Some(s) if s.status.is_none() => s.clone(),
-                    other => {
-                        let status = other.and_then(|s| s.status).unwrap_or("404 Not Found");
-                        let _ = stream.write_all(format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").as_bytes());
-                        let _ = stream.shutdown(std::net::Shutdown::Write);
-                        std::thread::sleep(Duration::from_millis(50));
-                        return;
-                    }
-                };
-                let range = lines.iter().find_map(|l| {
-                    let lower = l.to_ascii_lowercase();
-                    lower.strip_prefix("range: bytes=").and_then(|r| r.strip_suffix('-')).and_then(|n| n.parse::<usize>().ok())
-                });
-                let from = range.unwrap_or(0);
-                let body = &s.body[from..];
-                let head = match range {
-                    Some(_) => format!(
-                        "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {from}-{}/{}\r\nConnection: close\r\n\r\n",
-                        body.len(),
-                        s.body.len() - 1,
-                        s.body.len()
-                    ),
-                    None => format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()),
-                };
-                let _ = stream.write_all(head.as_bytes());
-                let cut = s.cut_once && !cut_done.lock().unwrap().contains(&target);
-                let mut at = 0;
-                while at < body.len() {
-                    if cut && at >= PIECE * 2 {
-                        cut_done.lock().unwrap().insert(target.clone());
-                        pause();
-                        return;
-                    }
-                    pause();
-                    let _ = stream.write_all(&body[at..(at + PIECE).min(body.len())]);
-                    at += PIECE;
+                    delivered(&stream).await;
                 }
-                pause();
-                let _ = stream.shutdown(std::net::Shutdown::Write);
-                std::thread::sleep(Duration::from_millis(50));
-            });
+                // (the end of the pipe is the end of the connection: socket.end and socket.destroy alike)
+                Part::End | Part::Destroy => {
+                    if parts.peek().is_none() {
+                        tokio::time::sleep(Duration::from_millis(50)).await;
+                    }
+                    return;
+                }
+            }
+        }
+    }
+
+    #[cfg(not(windows))]
+    async fn answer(self, mut stream: tokio::net::TcpStream) {
+        let Some(lines) = self.head(&mut stream).await else { return };
+        for part in self.parts(&lines) {
+            match part {
+                Part::Pause => tokio::time::sleep(Duration::from_millis(100)).await,
+                Part::Write(bytes) => {
+                    let _ = stream.write_all(&bytes).await;
+                }
+                Part::End => {
+                    let _ = stream.shutdown().await;
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                    return;
+                }
+                Part::Destroy => return,
+            }
+        }
+    }
+
+    /// The request's head, its lines noted.
+    async fn head(&self, stream: &mut (impl AsyncRead + Unpin)) -> Option<Vec<String>> {
+        let mut got = Vec::new();
+        let mut buf = [0u8; 4096];
+        let end = loop {
+            let n = stream.read(&mut buf).await.ok()?;
+            if n == 0 {
+                return None;
+            }
+            got.extend_from_slice(&buf[..n]);
+            if let Some(end) = got.windows(4).position(|w| w == b"\r\n\r\n") {
+                break end;
+            }
+        };
+        let lines: Vec<String> = String::from_utf8_lossy(&got[..end]).split("\r\n").map(str::to_owned).collect();
+        self.requests.lock().unwrap().push(lines.clone());
+        Some(lines)
+    }
+
+    /// What the script's server does for a request, in order.
+    fn parts(&self, lines: &[String]) -> Vec<Part> {
+        let target = lines[0].split(' ').nth(1).unwrap_or("").to_owned();
+        let s = match self.served.get(&target) {
+            Some(s) if s.status.is_none() => s.clone(),
+            other => {
+                let status = other.and_then(|s| s.status).unwrap_or("404 Not Found");
+                return vec![Part::Write(format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").into_bytes()), Part::End];
+            }
+        };
+        let range = lines.iter().find_map(|l| {
+            let lower = l.to_ascii_lowercase();
+            lower.strip_prefix("range: bytes=").and_then(|r| r.strip_suffix('-')).and_then(|n| n.parse::<usize>().ok())
+        });
+        let from = range.unwrap_or(0);
+        let body = &s.body[from..];
+        let head = match range {
+            Some(_) => format!(
+                "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {from}-{}/{}\r\nConnection: close\r\n\r\n",
+                body.len(),
+                s.body.len() - 1,
+                s.body.len()
+            ),
+            None => format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()),
+        };
+        let mut parts = vec![Part::Write(head.into_bytes())];
+        let cut = s.cut_once && self.cut_done.lock().unwrap().insert(target.clone());
+        let mut at = 0;
+        while at < body.len() {
+            if cut && at >= PIECE * 2 {
+                parts.extend([Part::Pause, Part::Destroy]);
+                return parts;
+            }
+            parts.extend([Part::Pause, Part::Write(body[at..(at + PIECE).min(body.len())].to_vec())]);
+            at += PIECE;
+        }
+        parts.extend([Part::Pause, Part::End]);
+        parts
+    }
+}
+
+enum Part {
+    Pause,
+    Write(Vec<u8>),
+    /// `socket.end()`
+    End,
+    /// `socket.destroy()`
+    Destroy,
+}
+
+#[cfg(windows)]
+async fn serve(served: HashMap<String, Served>, requests: Requests) -> Stand {
+    use tokio::net::windows::named_pipe::ServerOptions;
+    let serving = Serving { served: Arc::new(served), requests, cut_done: Arc::default() };
+    let pipe = format!(r"\\.\pipe\ppo-dolphin-install-pplus-release-{}", std::process::id());
+    let mut waiting = ServerOptions::new().first_pipe_instance(true).create(&pipe).unwrap();
+    let path = pipe.clone();
+    tokio::spawn(async move {
+        while waiting.connect().await.is_ok() {
+            let next = ServerOptions::new().create(&path).unwrap();
+            tokio::spawn(serving.clone().answer(std::mem::replace(&mut waiting, next)));
         }
     });
-    port
+    Stand { port: STAND_PORT, transport: Box::leak(Box::new(StandFetch(ppo_http::undici::Fetch::with_socket_path(pipe)))) }
+}
+
+#[cfg(not(windows))]
+async fn serve(served: HashMap<String, Served>, requests: Requests) -> Stand {
+    let serving = Serving { served: Arc::new(served), requests, cut_done: Arc::default() };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            tokio::spawn(serving.clone().answer(stream));
+        }
+    });
+    Stand { port, transport: Box::leak(Box::new(StandFetch(ppo_http::undici::Fetch::default()))) }
 }
 
 struct Ctx {
@@ -214,7 +347,10 @@ async fn pplus_release_matches_the_typescript() {
     served.insert("/short/Project%2B.v9.0.1.zip".into(), Served { body: good[..good.len() - 10].to_vec(), cut_once: false, status: None });
     served.insert("/missing/Project%2B.v9.0.1.zip".into(), Served { body: good.clone(), cut_once: false, status: Some("404 Not Found") });
     let requests: Requests = Arc::default();
-    let port = serve(served, requests.clone());
+    let stand = serve(served, requests.clone()).await;
+    let port = stand.port;
+    let transport = stand.transport;
+    let through_stand: &Downloader<'_> = &move |request: DownloadRequest<'_>| http_download_with(transport, request);
     let c = Ctx { root: TempDir::new("pplus-release-"), port };
     let base = format!("http://127.0.0.1:{port}");
     let release_of = |name: &str| PPlusRelease {
@@ -340,6 +476,8 @@ async fn pplus_release_matches_the_typescript() {
             on_progress: Some(&mut on_progress),
             log: Some(&log),
             download_options: PPlusDownloadOptions { attempts: None, retry_delay_ms: Some(0.0), overlap_bytes: Some(1000) },
+            // `http_download`, its requests to the stand-in.
+            download_file: Some(through_stand),
             free_bytes: Some(if how.small { small } else { roomy }),
             ..InstallProjectPlusFiles::new(&target)
         })

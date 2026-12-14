@@ -153,13 +153,19 @@ pub type Downloader<'a> = dyn for<'b> Fn(DownloadRequest<'b>) -> BoxFuture<'b, I
 
 /// `download as httpDownload` (utils/download).
 pub fn http_download(request: DownloadRequest<'_>) -> BoxFuture<'_, InstallResult<()>> {
+    http_download_with(&ppo_common::node_fetch::NodeFetch, request)
+}
+
+/// [`http_download`] with its requests made by `transport` (a test's: Node's fetch to a stand-in
+/// server behind a named pipe).
+pub fn http_download_with<'a>(transport: &'a (dyn ppo_common::download::Transport + Sync), request: DownloadRequest<'a>) -> BoxFuture<'a, InstallResult<()>> {
     Box::pin(async move {
         let DownloadRequest { url, destination_file, resume, on_progress } = request;
         let mut report = |progress: ppo_common::download::DownloadProgress| on_progress(progress.transferred_bytes, progress.total.0);
         let mut options = ppo_common::download::DownloadOptions::new(url, std::path::Path::new(destination_file));
         options.resume = resume;
         options.on_progress = Some(&mut report);
-        Ok(ppo_common::download::download(options).await?)
+        Ok(ppo_common::download::download_with(transport, options).await?)
     })
 }
 
