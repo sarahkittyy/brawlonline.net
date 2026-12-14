@@ -21,17 +21,31 @@ the app's life) and what `ppo-platform` has. Work in progress: see "What is left
 | `main/update_signature.ts` (with builder-util-runtime's `parseDn`) | `update_signature.rs` (`node_exec.rs` for `execFile` with `shell: true`) | 7 / 7 (`tests/update_signature.rs`) | `update_signature.json`: 322 distinguished names through `parseDn` (as UTF-16 units); 141 checks with given PowerShell answers (our signature by CN and by DN, other signers and statuses, another path and the same path spelled otherwise, answers that are no object or no JSON with `JSON.parse`'s message, a failed check with PowerShell working and not, how long it took, quotes in the path): the verdict or the error's message, both commands with their time limits, and the log lines. A command run through the shell beside the launcher's Node (4 commands: output, error message) |
 | `main/app_updater.ts` | `app_updater.rs` | 24 / 24 (`tests/app_updater.rs`; electron-updater is a stand-in whose checks the tests answer, as in the original, and the clock is tokio's, stopped) | no golden file yet: the log lines of a failed, a stalled and a crawling download and what the constructor sets the engine up with are asserted in the tests |
 | `main/setup.ts`, `main/ipc.ts`, `main/util.ts` (`clearTempFolder`) | `setup.rs` | no test file | 10 tests (`tests/setup.rs`) with stand-ins for the managers, the app and the network: the 9 endpoints registered and the app's 5 left; system.txt's lines in order; the update's events to the page, the version kept and the install once idle; `installUpdate`, `checkForUpdate`, `requiredLauncherUpdate`; the temporary folder emptied; no disc image path; the networks and a failed check as JSON; the logs zip saved where chosen and shown, or cancelled; a bug report with its request, logs and network.txt. `new Date().toString()` beside the launcher's Node |
+| `electron-updater` 6.8.9 (package: `AppUpdater`, `BaseUpdater`, `NsisUpdater`, `AppImageUpdater`, `DownloadedUpdateHelper`, `GenericProvider`, `Provider`, `util`, the notification) as app_updater.ts sets it up, with builder-util-runtime 9.7.0 (`HttpExecutor`, `ProgressCallbackTransform`, `DigestTransform`, `CancellationToken`, `UUID`, `newError`, `safeStringifyJson`) | `update_engine/mod.rs` (`AutoUpdater`: the `UpdateEngine`), `update_engine/install.rs` (the install step), `update_engine/http.rs` (Electron's `net` as builder-util-runtime uses it), `update_engine/rules.rs` (URLs, files, staging, errors, progress), `update_engine/js_value.rs` | no test file of its own | `update_engine.json` (electron-updater's own code run as Node in Electron): 79 versions and their 2,916 comparisons, 52 `semver.lt`, 12 staging id checks, 6 shares and 6 UUID v5, 299 update decisions with their log lines, 12 channel files, the feed URLs of 110 bases, 11 feeds' file lists, 195 file choices, 40 progress runs, 4 HTTP error texts, 3 `safeStringifyJson`, 4 notification texts, 12 NSIS and 18 AppImage installs with their commands, logs and errors (`tests/update_engine.rs`, 9 tests). `update_engine_live.json` (the launcher's Electron 34.5.8 with electron-updater against a raw server on 127.0.0.1): 46 scenarios with every request's head, the events, the log, the cache folder, update-info.json's bytes and the staging id file, and 4 install runs with a stand-in installer (`examples/installer_stand_in.rs`): its command line, working folder and environment, the log, the errors and the quit steps (`tests/update_engine_live.rs`, the Rust engine against the same server). An unpackaged launcher asks nothing (1 test) |
+| `semver` 7.7.4 (package, what electron-updater uses) | `update_engine/semver.rs` | - | in `update_engine.json` (above) |
+| `js-yaml` 4.x as electron-updater bundles it (`load`, the default schema) | `update_engine/yaml.rs` | - | `update_engine.json`: 86 documents (block and flow collections, scalars of every kind of the default schema, anchors, merge keys, dates, errors): the same value, or an error for an error |
+| `main/appimage_name.ts` | `update_engine/install.rs` (`keep_appimage_name`) | 4 / 4 (`tests/appimage_name.rs`) | the AppImage installs of `update_engine.json` |
 | `stun` 2.1.0 (package) | `net/stun.rs` | - | `network.json`: the binding request's bytes; 328 messages through `decode` and `getXorAddress` (175 the package rejects): IPv4 and IPv6 addresses, other attributes, wrong lengths, cut short, single bytes replaced |
 | `@xmcl/nat-api` 0.4.3 (package) | `net/nat_api.rs`, `net/xml.rs`, `net/http1.rs` | - | `network.json`, with the package's sockets replaced and a router on 127.0.0.1: the search datagram and where it goes; 82 routers (answers to the search, descriptions, SOAP answers) with the outcome (found, the package's error text, or never answered) and the bytes of the GET and POST requests; the NAT-PMP request, its socket's options and port, and 98 answers to it |
 | `network-default-gateway` 2.0.2 (package) | `net/default_gateway.rs` | - | `network.json`: 97 runs of the package's Windows, Linux and macOS classes with given program outputs: every program it starts with its arguments and input, and the gateway or that it failed |
 
 ## What is left
 
-- electron-updater itself: the `UpdateEngine` of `app_updater.rs` has no implementation yet. It is
-  the feed's check (`latest.yml` and its like from `launcherUpdates`, the version comparison),
-  the download to electron-updater's folder with the SHA-512 check and the progress events, the
-  system notification, and the install (the `Installer` step). Until it exists the app can give
-  `AppUpdater` an engine that finds nothing.
+- The update engine on macOS: the check and the decision are ported (`latest-mac.yml`), but
+  MacUpdater's download (the zip, the local server for Squirrel.Mac) and its install are not:
+  `has_install()` is false there, a download answers "The macOS update download is not ported"
+  and `quitAndInstall` logs that it is not ported. The launcher's macOS mode is "download" (no
+  download, the page links to the release), so nothing reaches it today. Open decision: what a
+  Tauri macOS build does in place of Squirrel.Mac (see "The install step").
+- Not ported because the launcher never reaches them: the differential download (blockmaps;
+  `disableDifferentialDownload` is set), the web installer (`disableWebInstaller` is set: its
+  error is ported), the deb, rpm and pacman updaters (the launcher ships an AppImage only),
+  other providers than `generic`, `allowPrerelease`/`channel`/`allowDowngrade` other than their
+  defaults, and electron-updater's `isUpdaterActive` for Snap beyond its log line.
+- `UpdateEngine` is implemented by `update_engine::AutoUpdater`; nothing implements the separate
+  `Installer` trait of `app_updater.rs`: the engine runs the install step itself (as
+  electron-updater does) and calls `AppUpdater::mark_install_started` first through
+  `set_install_hook`.
 - `app_updater.rs` has no golden file (its 24 tests are ported).
 - `systemInfo` and `logFiles` of setup.ts are not exported, so no golden file was made of them:
   the Rust is checked by its own tests only.
@@ -45,8 +59,8 @@ The events `brawlLink_arrived` is the app's too.
 
 ## The install step (electron-updater 6.8.9, read from `launcher/node_modules/electron-updater/out`)
 
-This is what an `UpdateEngine` and its `Installer` have to do to be the same launcher. None of it
-is ported yet.
+This is what `update_engine` does, as electron-updater does it; all of it is ported except the
+macOS download and install (the last item).
 
 The check (`AppUpdater.js`, `providers/GenericProvider.js`, `providers/Provider.js`, `util.js`):
 
@@ -61,8 +75,18 @@ The check (`AppUpdater.js`, `providers/GenericProvider.js`, `providers/Provider.
   of 4096 random bytes) and is sent through Electron's `net` in the session partition
   `electron-updater` (no cache).
 - A 404 is the error `Cannot find channel "<file>" update info: ...` with the code
-  `ERR_UPDATER_CHANNEL_FILE_NOT_FOUND`. `ECONNREFUSED` is tried again up to three times, after 0,
-  1 and 2 seconds. The answer is read with js-yaml.
+  `ERR_UPDATER_CHANNEL_FILE_NOT_FOUND`. The code tries `ECONNREFUSED` again up to three times,
+  but Electron's `net` rejects with `net::ERR_CONNECTION_REFUSED` and no code, so nothing is tried
+  again (seen in Electron; the port does the same). The feed's redirects are followed by Chromium
+  with the same headers; there is no time limit on either request. The answer is read with
+  js-yaml.
+- The headers Electron's `net` sends (captured from Electron 34 over HTTP/1.1, in this order):
+  `Host`, `Connection: keep-alive`, `x-user-staging-id` (the feed) or `accept: */*` (the
+  download), `User-Agent: electron-builder`, `Cache-Control: no-cache`, `Sec-Fetch-Site: none`,
+  `Sec-Fetch-Mode: no-cors`, `Sec-Fetch-Dest: empty`, `Accept-Encoding: gzip, deflate, br, zstd`,
+  `Accept-Language: en-US`. The download's redirects are taken by hand (a new request with the
+  same headers, no limit on their number). A download error says
+  `Cannot download "<url without the port>", status <code>: <message>`.
 - The version must be a semver version (else `ERR_UPDATER_INVALID_VERSION`). Equal to the running
   one: no update. `minimumSystemVersion` above `os.release()`: no update. `stagingPercentage`
   (parseInt, of 100) against bytes 12 to 15 of the staging id as a big-endian number over
@@ -110,6 +134,11 @@ and calls `doInstall`. `app_updater.ts` wraps `install` so the mark file is writ
   failure is the "error" event. Logged then: `Cannot run installer: error code: <code>, error
   message: "<message>", will be executed again using elevate if EACCES, and will try to use
   electron.shell.openItem if ENOENT`. The answer is true as soon as the start was asked for.
+  The installer's working folder is the launcher's, and its environment is the launcher's plus
+  `ORIGINAL_XDG_CURRENT_DESKTOP=undefined` (Electron adds that to every child; the port adds it
+  too). Seen in Electron with the stand-in: `--updated,--force-run` on `quitAndInstall`, then
+  `before-quit-for-update` and the quit; `--updated,/S` on the quit with exit code 0 and
+  `autoInstallOnAppQuit` on.
 - Linux (`AppImageUpdater.doInstall`, with `appimage_name.ts` around it): `APPIMAGE` must be an
   absolute path (else `ERR_UPDATER_OLD_FILE_NOT_FOUND`). `appimage_name.ts` first renames the
   downloaded file, inside `pending`, to the running AppImage's file name (on failure it warns and
@@ -132,7 +161,11 @@ and calls `doInstall`. `app_updater.ts` wraps `install` so the mark file is writ
   waits for Squirrel's "update-downloaded" (asking it to check if it was not asked yet) and calls
   it then. Squirrel.Mac replaces the app bundle and restarts; there is no `install()`, which is
   why `marksInstalls` is false there. WKWebView has no Squirrel: a Tauri macOS build needs its
-  own replacement of the bundle (unzip beside the bundle, swap, relaunch).
+  own replacement of the bundle (unzip beside the bundle, swap, relaunch). Not ported; open
+  decision (Squirrel.Mac's framework from the app, Tauri's updater plugin, or a bundle swap of
+  our own). The pure parts that are ported: the feed file `latest-mac.yml`, the decision with
+  `minimumSystemVersion` against `os.release()`, and the file choice (the `.zip`, arm64 first on
+  arm64).
 
 ## Needs from others
 
@@ -158,6 +191,23 @@ and calls `doInstall`. `app_updater.ts` wraps `install` so the mark file is writ
   - `settings/setup.rs`'s `set_auto_install_on_app_quit` goes to the engine.
 - The Dolphin manager: an implementation of `check_iso::GameDataDolphin` (`bundledDolphinReady()`,
   `dolphinToolPath()`).
+- The app, for the update engine (`update_engine::AutoUpdater::new(env, app, ops, None)`):
+  - `EngineApp`: `before_quit_for_update` (main.ts's listener on Electron's autoUpdater), `quit`
+    (`app.quit()`) and `show_notification(title, body)` (a system notification; showing it is
+    the app's job);
+  - `EngineEnv`: platform and arch as Node names them, the version, the product name ("Brawl
+    Online"), whether it is packaged, the userData folder (`.updaterId`), the cache folder
+    (`update_engine::app_cache_dir`), the path of `app-update.yml` (`<resources>/app-update.yml`;
+    `dev-app-update.yml` beside the app when unpackaged), the resources folder (elevate.exe),
+    `os.release()`, the web view's Accept-Language ("en-US"), the clock, random bytes and the
+    log (`UpdaterLog` of app_updater.rs);
+  - the app's "quit" event with its exit code goes to `AutoUpdater::on_app_quit(code)` (the
+    install on quit), after the app's own quit steps;
+  - `set_listener(UpdateEvents)` (setup.rs's, already an `EngineListener`),
+    `set_install_hook(|| app_updater.mark_install_started())`, and settings/setup's
+    `autoUpdateLauncher` to `set_auto_install_on_app_quit`;
+  - `install::SystemOps` opens a missing installer with `explorer` / `open` / `xdg-open` in
+    place of `shell.openPath`; the app may give its own `InstallOps` to use the shell plugin.
 
 ## What the app must feed
 
@@ -209,6 +259,46 @@ and calls `doInstall`. `app_updater.ts` wraps `install` so the mark file is writ
   The engine calls `AppUpdater::mark_install_started()` first thing in its install (also the one
   on quit), and its log lines go through `UpdaterLog::engine_info`.
 
+## What packaging must keep
+
+What the update engine assumes of the shipped files and the feed (electron-builder makes all of
+it for the Electron launcher; a Tauri build must make the same):
+
+- `<resources>/app-update.yml` (YAML) with `provider: generic`, `url:` the feed
+  (`https://brawlonline.net/updates/launcher`; the app passes `launcherUpdates` as the feed URL,
+  so only the next fields are read from the file), `updaterCacheDirName:
+  brawl-online-launcher-updater` (the pending folder's name; without it the app's name is used,
+  so a new name would leave the old folder behind) and, when the installer is signed,
+  `publisherName:` (one name or a list: the Windows signature check runs only when it is there;
+  electron-builder writes it from the signing certificate). A missing file is no error for the
+  signature check (it is skipped); any other read error fails the download.
+- `<resources>/elevate.exe` (electron-builder's) for a feed file with `isAdminRightsRequired` or
+  an installer start that fails with EACCES or UNKNOWN.
+- The Windows installer accepts `--updated` (installer.nsh: silent when updated), `/S` (silent:
+  the install on quit), `--force-run` (start the launcher after) and reads
+  `BRAWL_ONLINE_UPDATE_DIR` from the environment it inherits; it is started from the pending
+  folder and detached, and must close a running launcher itself.
+- The feed: `latest.yml` (Windows), `latest-linux.yml` (Linux x64), `latest-linux-arm64.yml`
+  (Linux arm64), `latest-mac.yml` (macOS), each with `version` (semver), `files` (each `url`
+  relative to the feed or absolute, `sha512` as base64, `size`, optional
+  `isAdminRightsRequired`), optional `path`/`sha512` (old form, used when `files` is missing),
+  `releaseDate`, optional `minimumSystemVersion` and `stagingPercentage`. The Windows file's name
+  ends in `.exe` (`Brawl-Online-Setup-<version>.exe`), the Linux one in `.AppImage`
+  (`Brawl-Online-<version>-<arch>.AppImage`, arch as `x86_64`/`arm64`), the macOS one is the
+  `.zip` (`Brawl-Online-<version>-<arch>-mac.zip`). A file with `packages` (a web installer) is
+  refused.
+- Linux: the launcher runs as an AppImage and `APPIMAGE` holds its absolute path (else no check
+  at all: "APPIMAGE env is not defined").
+- macOS: the zip next to the dmg in the feed (only for the not-ported install step).
+- An Electron-era launcher updates into a Tauri-built one through the same feed if the Tauri
+  build's Windows installer is an NSIS installer that takes the three switches above (or ignores
+  them and still installs silently with `/S`), installs into the same folder (or closes and
+  replaces the Electron one), and the feed entry has its SHA-512; and, if the Electron launcher's
+  `app-update.yml` has a `publisherName`, the Tauri installer is signed by that same name (the
+  old launcher checks it with update_signature.ts). On Linux the new file must again be an
+  AppImage; on macOS nothing updates itself today. The Tauri launcher then reads the same feed,
+  the same `.updaterId` (userData must stay the same folder) and the same pending folder.
+
 ## Differences from the original
 
 - ISO cache: a cached entry whose `valid` is none of the validity names is checked again (the
@@ -249,6 +339,28 @@ and calls `doInstall`. `app_updater.ts` wraps `install` so the mark file is writ
   (`_installUpdate` has settled before the race starts).
 - `checkValidIso` with a path that is no text answers "UNVALIDATED" (the original would hand it
   to the check).
+- The update engine's requests go through reqwest (hyper) over HTTP/1.1, not Chromium: the same
+  headers with the same values, but hyper writes them in lower case and its own order; reqwest
+  adds `accept: */*` to the feed's request too (it adds it to any request without one, and has
+  no way to leave it out); `Accept-Encoding` is `gzip, deflate, br` (no zstd: not in the offline
+  crate index); no HTTP/2 or HTTP/3 upgrade as Chromium may do over TLS, no system proxy
+  discovery (reqwest reads the proxy variables only), and Chromium's error names
+  (`net::ERR_...`) are mapped from reqwest's errors for the common cases only (refused, reset,
+  timed out, name not resolved, certificate).
+- A cancelled download stops at once and its temporary file is deleted at once (Electron's is
+  delete pending until its stream closes; seen as EPERM on stat).
+- Progress events are throttled to one a second as electron-updater does; their number for a slow
+  download depends on the timing in both.
+- js-yaml's error messages (with the snippet of the line) are not ported: a feed that is no YAML
+  fails the same way with the same code, with another text after `YAMLException: `.
+- Error stacks have no JavaScript frames (`Error: <message>` only), in the log line, in the
+  "error" event's text and in texts built from a stack.
+- A date in a feed (a YAML timestamp) shows as ISO text where JavaScript's `String(date)` would
+  give the local long form; the launcher's feeds quote `releaseDate`, so it is text in both.
+- The installer's start error is known at once here (Rust's spawn), so an elevate.exe that is
+  missing is logged and emitted before the quit; in Electron the same lines come after the quit
+  steps (libuv reports it in the next turn). The install still answers true and the app quits in
+  both.
 
 ## Looks wrong in the original
 
@@ -283,3 +395,21 @@ and calls `doInstall`. `app_updater.ts` wraps `install` so the mark file is writ
   becomes of it.
 - `update_signature.ts` runs PowerShell through `execFile` without `windowsHide`, as
   electron-updater does.
+- electron-updater (all kept by the port):
+  - `ECONNREFUSED` is meant to be tried again three times, but under Electron's `net` the error
+    has no code, so a refused feed fails at once.
+  - The download's redirect count is never increased, so its redirects have no limit.
+  - The download error text drops the port: `Cannot download "http://127.0.0.1/s/..."`.
+  - The `minimumSystemVersion` log line prints the OS version twice ("Current OS version
+    10.0.22631 is less than the minimum OS version required 99.0.0 for version 10.0.22631"), not
+    the update's version.
+  - "Update has already been downloaded to <path>)." has a stray parenthesis.
+  - A feed whose `sha512` is hex (not base64) downloads, but the cached file never matches it, so
+    it is downloaded again at every check.
+  - Only a `null` `fileName` in update-info.json counts as a damaged cache entry; another wrong
+    type is used as a file name.
+  - A file URL starting with `/` is taken relative to the feed's host, dropping its path.
+  - `checkForUpdatesAndNotify` leaves the download's promise without a handler for its
+    rejection (an unhandled rejection when the download fails).
+  - After a missing installer is opened with `shell.openPath`, Electron quit (exit code 0 in its
+    "quit" event) but its process did not end in the test run; it had to be stopped.
