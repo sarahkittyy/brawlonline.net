@@ -1,6 +1,6 @@
 [package]
 name = "ppo-replays"
-description = "Replays: the .brep file format, a replay's stats, highlights and clips (src/replays; part 2 adds the replay list, the indexing and the endpoints)"
+description = "Replays: the .brep file format, a replay's stats, highlights and clips, the replay list and its indexing, the folder tree, and the module's endpoints (src/replays)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -23,6 +23,10 @@ ppo-database = { path = "../database" }
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 chrono-tz = "0.10"
 iana-time-zone = "0.1"
+# `localeCompare(..., { numeric: true, sensitivity: "base" })`: the order of the folder tree's names
+# (V8 asks ICU; this is ICU4X with its own copy of the same CLDR tables).
+icu_collator = "2"
+icu_locale_core = "2"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

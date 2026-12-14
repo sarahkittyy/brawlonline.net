@@ -13,7 +13,7 @@ use chrono::offset::LocalResult;
 use chrono::{Duration, NaiveDate, Offset, TimeZone};
 use chrono_tz::Tz;
 
-const MS_PER_DAY: f64 = 86_400_000.0;
+pub(crate) const MS_PER_DAY: f64 = 86_400_000.0;
 /// The largest time a Date holds (TimeClip).
 const MAX_TIME_MS: f64 = 8.64e15;
 
@@ -32,7 +32,7 @@ pub fn local_zone() -> Tz {
 // ---------------------------------------------------------------------------------------------
 
 /// V8's MakeDay: `month` from 0, months and days past their ends carry over.
-fn make_day(year: f64, month: f64, date: f64) -> f64 {
+pub(crate) fn make_day(year: f64, month: f64, date: f64) -> f64 {
     if !((-1_000_000.0..=1_000_000.0).contains(&year) && (-10_000_000.0..=10_000_000.0).contains(&month) && date.is_finite()) {
         return f64::NAN;
     }
@@ -55,11 +55,11 @@ fn make_day(year: f64, month: f64, date: f64) -> f64 {
     (day_from_year - 1) as f64 + date.trunc()
 }
 
-fn make_time(hour: f64, minute: f64, second: f64, ms: f64) -> f64 {
+pub(crate) fn make_time(hour: f64, minute: f64, second: f64, ms: f64) -> f64 {
     hour * 3_600_000.0 + minute * 60_000.0 + second * 1000.0 + ms
 }
 
-fn time_clip(time: f64) -> f64 {
+pub(crate) fn time_clip(time: f64) -> f64 {
     if !time.is_finite() || time.abs() > MAX_TIME_MS {
         f64::NAN
     } else {

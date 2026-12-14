@@ -1,8 +1,9 @@
 # ppo-replays: port notes
 
-Port of `launcher/src/replays/` to Rust. Part 1 is the files (this document's first half); part 2
-(the database provider, the indexing pool, the folder services, `setup.ts`, `ipc.ts`, `api.ts`) is
-for a later agent and goes in this same crate, one Rust module per TypeScript file.
+Port of `launcher/src/replays/` to Rust, one Rust module per TypeScript file. Part 1 was the files
+(the format, the stats, the highlights and clips); part 2 is the list (the database provider, the
+indexing pool, the folder services, `setup.ts` and `ipc.ts`). `api.ts` is the page's half and stays
+TypeScript.
 
 Run: `cargo test --manifest-path src-tauri/Cargo.toml -p ppo-replays`.
 Golden files: `node src-tauri/tools/golden/run.js src-tauri/crates/replays/tests/golden/<name>.golden.ts > src-tauri/crates/replays/tests/golden/<name>.json`
@@ -29,6 +30,16 @@ Golden files: `node src-tauri/tools/golden/run.js src-tauri/crates/replays/tests
 | `highlights/highlights.worker.ts`, `highlights.worker.interface.ts` | `src/highlights/highlights_worker.rs` | none exist | through `service.json` |
 | `highlights/all_highlights.ts` | `src/highlights/all_highlights.rs` | 3 / 3 (`tests/all_highlights.rs`) | `clips.json`: 192 dates from names in 4 time zones (clock changes, months and hours past their ends, years 0 to 9999, names that are no date), 5 from a file's time, the replays found in a tree for 9 lists of folders |
 | `highlights/manual_clips.ts` | `src/highlights/manual_clips.rs` | 6 / 6 (`tests/manual_clips.rs`) | `clips.json`: 174 names of kept games in 4 time zones (start times of every kind, modes, characters no file name has, names cut at 150 in and beside a character outside the BMP and before dots and spaces), 138 lengths (a replay cut at every one of its first 60 bytes and at 60 other places, trailers, header and chunk sizes that lie) |
+| `database_replay_provider/database_replay_provider.ts` | `src/database_replay_provider/database_replay_provider.rs` | 3 / 3 of `game_ending.test.ts` (`tests/game_ending.rs`), 1 / 1 of `load_file.test.ts` (`tests/load_file.rs`), 7 / 7 of `pagination.test.ts` (`tests/pagination.rs`) | `provider.json` (`tests/provider.rs`): 352 steps, the same 88 on a tree of 30 real replay files in 9 folders without a worker pool and with pools of 4, 1 and 2 workers; for each step the answer, every statement with its values in order (`begin` and `commit` too), the progress events and the log's lines. The steps: first and later searches of a folder and of everything, pages by token to the end in the 4 orders, filters, tokens that are none, limits 0, -1 and 2.5, a folder that is missing and one that is a file, the paths of a list, the version counts, 6 player searches, the replays of 9 match ids with their endings (after a file was touched, damaged, removed), single files (indexed, new and twice at once, a name with a time that does not exist, not a replay, no players, missing, a folder), files and folders added, removed, renamed and moved between searches, two searches at once, deletes by id (ids of no file, text that is no number, a file the bin refuses), the pool's size before, after and after its end; `list_units.json` `ending`: 81 endings |
+| `database_replay_provider/continuation.ts` | `src/database_replay_provider/continuation.rs` | none exist | `list_units.json`: 164 tokens read (base64 as Node reads it: both alphabets, characters that are none, padding in the middle), 23 pages cut and tokens made |
+| `database_replay_provider/infer_start_time.ts` (with date-fns's `parse` for `yyyyMMdd'T'HHmmss`) | `src/database_replay_provider/infer_start_time.rs` | none exist | `list_units.json`: 2436 (start times, file names and creation times of every kind in 6 time zones: clock changes, times that do not exist, year 0, dates past a month's end) |
+| `database_replay_provider/record_mapper.ts` | `src/database_replay_provider/record_mapper.rs` | none exist | `list_units.json`: 60 seeded rows with their players (nulls, relative and absolute folders) |
+| kysely's `insertInto(...).values(...).returningAll()` as the provider uses it | `src/database_replay_provider/insert.rs` | not a file of the TypeScript | through `provider.json` (every insert's text and values) |
+| `replay_indexing_pool/replay_indexing.worker.ts`, `replay_indexing.worker.interface.ts` | `src/replay_indexing_pool/replay_indexing_worker.rs` | none exist | through `provider.json` (the pools' scenarios) |
+| `replay_indexing_pool/replay_indexing_pool.ts` | `src/replay_indexing_pool/replay_indexing_pool.rs` | none exist | through `provider.json`: the pool's size for 8, 2 and 3 cores, how a batch is shared out, each log line of its start and end |
+| `replay_indexing_pool/replay_indexing_pool_manager.ts` | `src/replay_indexing_pool/replay_indexing_pool_manager.rs` | none exist | through `provider.json`: made at the first batch, its size and whether it is active, ended twice |
+| `streaming_folder_service.ts` | `src/streaming_folder_service.rs` | none exist | the file lists through `provider.json`; the folder lists are not checked beside the TypeScript yet |
+| `folder_tree_service.ts` | `src/folder_tree_service.rs` | none exist | not checked beside the TypeScript yet |
 
 Helpers that are JavaScript's or Node's own behaviour, private to this crate until `ppo-common` has
 them (each marked `TODO(port)`), checked by `tests/js.rs` against `js.json` (made by the launcher's
@@ -37,8 +48,8 @@ Electron as Node):
 | Helper | What | Golden cases |
 | --- | --- | --- |
 | `src/js_date.rs` | `Date.parse` (V8's ES5 and legacy parsers), `new Date(y, m, d, h, min)`, the local getters, `toISOString` | 9230 parses, 1380 local dates and 1020 sets of local fields over 6 time zones, 170 ISO strings |
-| `src/node_path.rs` | `path.win32` and `path.posix`: join, normalize, resolve, relative, isAbsolute, extname, basename | 73 paths (6 functions each), 400 pairs and 400 lists per flavour |
-| `src/js.rs` | `JSON.parse`, numbers as text, `JSON.stringify`, `Math.round`, `Math.hypot`, `Array.prototype.sort` | 86 texts, 533 numbers, 218 rounds, 5888 hypots, 300 sorts |
+| `src/node_path.rs` | `path.win32` and `path.posix`: join, normalize, resolve, relative, isAbsolute, extname, basename, dirname | 73 paths (6 functions each), 400 pairs and 400 lists per flavour; dirname: 55 paths per flavour (`list_units.json`) |
+| `src/js.rs` | `JSON.parse`, numbers as text, `JSON.stringify`, `Math.round`, `Math.hypot`, `Array.prototype.sort`, `parseInt(text, 10)`, the order of an object's keys | 86 texts, 533 numbers, 218 rounds, 5888 hypots, 300 sorts; 38 `parseInt` texts and 8 key lists (`list_units.json`) |
 | `src/node_fs.rs` | Node's file system error codes and messages | through `replay_format.json` (missing files) |
 | `src/zlib.rs` | `zlib.inflateSync` with `maxOutputLength` | through `replay_format.json` |
 
@@ -46,11 +57,11 @@ Electron as Node):
 
 Nothing. Part 1's files are all here.
 
-## Left for part 2
+## Not ported yet (part 2)
 
-`database_replay_provider/`, `replay_indexing_pool/`, `folder_tree_service.ts`,
-`streaming_folder_service.ts`, `setup.ts`, `ipc.ts`, `api.ts`; in `types.ts`: `ReplayProvider`,
-`ReplayService`, `SearchGamesOptions`, `SearchGamesResult` (they need `ppo-database`'s `ReplayFilter`).
+`setup.ts` and `ipc.ts` (the endpoints and the wiring); the golden file of the folder services.
+`api.ts` is the page's and is not ported. In `types.ts` the `ReplayProvider` and `ReplayService`
+interfaces have no trait: `DatabaseReplayProvider` and `FolderTreeService` are the only ones.
 
 ## Differences from the TypeScript
 

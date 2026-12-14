@@ -28,7 +28,7 @@ fn same_path_or_inside(folder: &str, parent: &str) -> bool {
 }
 
 /// What a folder's entry is to `readdir(folder, { withFileTypes: true })`, without following a link.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
     File,
     Directory,
@@ -36,7 +36,7 @@ pub(crate) enum Kind {
 }
 
 #[cfg(windows)]
-fn kind_of(entry: &std::fs::DirEntry) -> Kind {
+pub(crate) fn kind_of(entry: &std::fs::DirEntry) -> Kind {
     use std::os::windows::fs::MetadataExt;
     // libuv (fs__scandir): a device, then anything with a reparse point (a link), then a folder,
     // then a file. On Windows an entry's metadata is what the folder's listing gave.
@@ -57,7 +57,7 @@ fn kind_of(entry: &std::fs::DirEntry) -> Kind {
 }
 
 #[cfg(not(windows))]
-fn kind_of(entry: &std::fs::DirEntry) -> Kind {
+pub(crate) fn kind_of(entry: &std::fs::DirEntry) -> Kind {
     match entry.file_type() {
         Ok(kind) if kind.is_file() => Kind::File,
         Ok(kind) if kind.is_dir() => Kind::Directory,

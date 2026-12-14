@@ -1,16 +1,21 @@
 //! Replays (launcher/src/replays): the `.brep` file format, a replay's stats, its highlights and
 //! clips. One module per TypeScript file, under the same name.
 //!
-//! Part 1 (here): `types`, `replay_format`, `extract_player_names`, `rebase_replay_paths`,
-//! `own_replay_folder`, `stats`, `highlights`. Part 2 adds the replay list (`database_replay_provider`),
-//! the indexing workers, the folder services, `setup` and the endpoints: see PORT_NOTES.md.
+//! The file format, the stats and the highlights are `types`, `replay_format`,
+//! `extract_player_names`, `rebase_replay_paths`, `own_replay_folder`, `stats`, `highlights`; the
+//! replay list is `database_replay_provider` with the indexing workers (`replay_indexing_pool`) and
+//! the folder services (`folder_tree_service`, `streaming_folder_service`): see PORT_NOTES.md.
 
+pub mod database_replay_provider;
 pub mod extract_player_names;
+pub mod folder_tree_service;
 pub mod highlights;
 pub mod own_replay_folder;
 pub mod rebase_replay_paths;
 pub mod replay_format;
+pub mod replay_indexing_pool;
 pub mod stats;
+pub mod streaming_folder_service;
 pub mod types;
 
 // JavaScript's and Node's own behaviour that the results depend on (not files of the TypeScript).

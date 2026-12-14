@@ -63,6 +63,10 @@ pub fn basename(path: &str) -> String {
     Flavor::native().basename(path)
 }
 
+pub fn dirname(path: &str) -> String {
+    Flavor::native().dirname(path)
+}
+
 /// `process.cwd()`, and on Windows a drive's own working folder (`process.env["=D:"]`).
 pub struct Cwd {
     pub cwd: String,
@@ -787,6 +791,119 @@ impl Flavor {
             return String::new();
         }
         s(&path[start..end as usize])
+    }
+
+    /// `path.dirname(path)`.
+    pub fn dirname(self, path: &str) -> String {
+        let path = w(path);
+        let len = path.len();
+        if len == 0 {
+            return ".".into();
+        }
+        match self {
+            Flavor::Posix => {
+                let has_root = path[0] == SLASH;
+                let mut end: isize = -1;
+                let mut matched_slash = true;
+                let mut i = len as isize - 1;
+                while i >= 1 {
+                    if path[i as usize] == SLASH {
+                        if !matched_slash {
+                            end = i;
+                            break;
+                        }
+                    } else {
+                        // We saw the first non-path separator
+                        matched_slash = false;
+                    }
+                    i -= 1;
+                }
+                if end == -1 {
+                    return if has_root { "/".into() } else { ".".into() };
+                }
+                if has_root && end == 1 {
+                    return "//".into();
+                }
+                s(&path[..end as usize])
+            }
+            Flavor::Win32 => {
+                let mut root_end: isize = -1;
+                let mut offset = 0usize;
+                let code = path[0];
+                if len == 1 {
+                    // `path` contains just a path separator, exit early to avoid unnecessary work or a dot.
+                    return if is_path_separator(code) { s(&path) } else { ".".into() };
+                }
+                // Try to match a root
+                if is_path_separator(code) {
+                    // Possible UNC root
+                    root_end = 1;
+                    offset = 1;
+                    if is_path_separator(path[1]) {
+                        // Matched double path separator at beginning
+                        let mut j = 2;
+                        let mut last = j;
+                        // Match 1 or more non-path separators
+                        while j < len && !is_path_separator(path[j]) {
+                            j += 1;
+                        }
+                        if j < len && j != last {
+                            // Matched!
+                            last = j;
+                            // Match 1 or more path separators
+                            while j < len && is_path_separator(path[j]) {
+                                j += 1;
+                            }
+                            if j < len && j != last {
+                                // Matched!
+                                last = j;
+                                // Match 1 or more non-path separators
+                                while j < len && !is_path_separator(path[j]) {
+                                    j += 1;
+                                }
+                                if j == len {
+                                    // We matched a UNC root only
+                                    return s(&path);
+                                }
+                                if j != last {
+                                    // We matched a UNC root with leftovers. Offset by 1 to include the
+                                    // separator after the UNC root to treat it as a "normal root" on top
+                                    // of a (UNC) root
+                                    root_end = j as isize + 1;
+                                    offset = j + 1;
+                                }
+                            }
+                        }
+                    }
+                // Possible device root
+                } else if is_windows_device_root(code) && path[1] == COLON {
+                    root_end = if len > 2 && is_path_separator(path[2]) { 3 } else { 2 };
+                    offset = root_end as usize;
+                }
+                let mut end: isize = -1;
+                let mut matched_slash = true;
+                let mut i = len as isize - 1;
+                while i >= offset as isize {
+                    if is_path_separator(path[i as usize]) {
+                        if !matched_slash {
+                            end = i;
+                            break;
+                        }
+                    } else {
+                        // We saw the first non-path separator
+                        matched_slash = false;
+                    }
+                    i -= 1;
+                }
+                if end == -1 {
+                    if root_end == -1 {
+                        return ".".into();
+                    }
+                    end = root_end;
+                }
+                s(&path[..end as usize])
+            }
+        }
     }
 }
 

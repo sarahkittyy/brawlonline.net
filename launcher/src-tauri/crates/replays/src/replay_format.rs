@@ -701,7 +701,9 @@ pub fn read_replay_file_info(folder: &str, filename: &str) -> ReplayFileInfo {
         // (Node rounds the time to a whole millisecond for `birthtime`. Where the file system has no
         // creation time, libuv gives 0: 1970.)
         let created = info.created().map(node_fs::time_ms).unwrap_or(0.0);
-        size_bytes = info.len();
+        // (A folder given as a file: on Windows libuv's size of a folder is 0, its end of file,
+        // where Rust's is the size of the folder's index.)
+        size_bytes = if cfg!(windows) && info.is_dir() { 0 } else { info.len() };
         birth_time = js_date::to_iso_string(js::math_round(created));
     }
     match read_replay_header(&full_path) {

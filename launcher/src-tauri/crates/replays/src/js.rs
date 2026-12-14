@@ -439,6 +439,61 @@ pub fn number_to_string(n: f64) -> String {
     format!("{sign}{body}")
 }
 
+/// `parseInt(text, 10)`: white space, a sign, then digits as far as they go; NaN without a digit.
+pub fn parse_int_10(text: &str) -> f64 {
+    let rest = ppo_common::js::trim_start(text);
+    let (negative, rest) = match rest.as_bytes().first() {
+        Some(b'-') => (true, &rest[1..]),
+        Some(b'+') => (false, &rest[1..]),
+        _ => (false, rest),
+    };
+    let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+    if digits == 0 {
+        return f64::NAN;
+    }
+    // (As many digits as there are: the nearest double, as V8's.)
+    let value: f64 = rest[..digits].parse().unwrap_or(f64::NAN);
+    if negative {
+        -value
+    } else {
+        value
+    }
+}
+
+/// The keys of an object in the order `Object.keys` (and JSON) gives them when they were set in
+/// this order: the keys that are array indexes (whole numbers below 2^32 - 1 as `String(n)` writes
+/// them) first and by their number, then the others as they were set. A key set again keeps its
+/// place, and `__proto__` is not a key (setting it sets the prototype).
+pub fn own_keys_in_order(keys: &[String]) -> Vec<String> {
+    let index_of = |key: &str| -> Option<u32> {
+        if key.is_empty() || key.len() > 10 || !key.bytes().all(|b| b.is_ascii_digit()) || (key.len() > 1 && key.starts_with('0')) {
+            return None;
+        }
+        key.parse::<u64>().ok().filter(|n| *n < u32::MAX as u64).map(|n| n as u32)
+    };
+    let mut indexes: Vec<u32> = Vec::new();
+    let mut names: Vec<&String> = Vec::new();
+    for key in keys {
+        if key == "__proto__" {
+            continue;
+        }
+        match index_of(key) {
+            Some(index) => {
+                if !indexes.contains(&index) {
+                    indexes.push(index);
+                }
+            }
+            None => {
+                if !names.contains(&key) {
+                    names.push(key);
+                }
+            }
+        }
+    }
+    indexes.sort_unstable();
+    indexes.iter().map(u32::to_string).chain(names.into_iter().cloned()).collect()
+}
+
 /// `Math.round(x)`: to the nearest integer, a half towards +Infinity (-2.5 is -2).
 pub fn math_round(x: f64) -> f64 {
     if !x.is_finite() {

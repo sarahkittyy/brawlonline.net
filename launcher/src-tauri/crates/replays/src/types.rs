@@ -94,11 +94,12 @@ pub struct GameInfo {
     #[serde(serialize_with = "undefined_if_none")]
     pub starting_timer_seconds: Option<i64>,
     /// Ours: the Project+ release the replay was recorded on (common/pplus_releases.ts); undefined when unknown.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// (record_mapper.ts writes both of these keys, with `undefined` for none.)
+    #[serde(serialize_with = "undefined_if_none")]
     pub pplus_release: Option<String>,
     /// Ours: the build it was played on ("<folder>:<hash>", common/game_stages.ts gameOfBuild); undefined from
     /// recordings before builds were recorded (Project+'s).
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(serialize_with = "undefined_if_none")]
     pub game_build: Option<String>,
 }
 
@@ -108,6 +109,10 @@ pub struct FolderResult {
     pub name: String,
     pub full_path: String,
     pub subdirectories: Vec<FolderResult>,
+    /// `false` on the replay folders themselves (folder_tree_service.ts `init` writes it; nothing
+    /// reads it), not there on the folders under them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub collapsed: Option<bool>,
 }
 
 /// A player of the replays on this computer (the player search's suggestions): their most games' name and character.
@@ -134,4 +139,43 @@ pub struct ReplayVersionCount {
     pub game_build: Option<String>,
     pub pplus_release: Option<String>,
     pub count: i64,
+}
+
+/// What a search of the replay list is asked (`searchGames`, `getAllFilePaths`).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchGamesOptions {
+    /// If undefined, searches all files in database
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub continuation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order_by: Option<SearchOrderBy>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filters: Option<Vec<ppo_database::filters::types::ReplayFilter>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchOrderBy {
+    pub field: ppo_database::repositories::OrderField,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direction: Option<ppo_database::repositories::Direction>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SearchGamesResult {
+    pub files: Vec<FileResult>,
+    #[serde(serialize_with = "undefined_if_none")]
+    pub continuation: Option<String>,
+    /// The first page's; `undefined` on the pages after it.
+    #[serde(serialize_with = "undefined_if_none")]
+    pub total_count: Option<i64>,
+    /// First page: the builds the folder's games were played on, each once, whatever the filters (null: Project+'s).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub game_builds: Option<Vec<Option<String>>>,
 }
