@@ -16,6 +16,11 @@ Golden files: `node src-tauri/tools/golden/run.js src-tauri/crates/replays/tests
 | `types.ts` | `src/types.rs` (data types; the provider and service interfaces are part 2's) | none exist | through the others |
 | `extract_player_names.ts` | `src/extract_player_names.rs` | none exist (1 Rust test added) | none |
 | `highlights/types.ts` | `src/highlights/types.rs` | none exist (2 Rust tests added) | through the others |
+| `highlights/replay_frames.ts` | `src/highlights/replay_frames.rs` | 13 / 13 of `highlights.test.ts` (`tests/highlights.rs`), which covers these four files | `highlights.json`: 210 replays (30 seeded games of 2 to 4 fighters, an 8200-frame game with and without a fighter's pads, a game of one fighter, 100 with chunks that do not fit each other or odd INFO, FTSP and AFTR, 36 cut short, 40 with a bit flipped, 3 that are no replay), each with every column's CRC, the players, the moves' starts, every conversion, the clips for 5 hotkeys and 4 analyses |
+| `highlights/detect_highlights.ts` | `src/highlights/detect_highlights.rs` | (the same 13) | (the same 210: every conversion with all its fields, the scores without variety) |
+| `highlights/lrz_clips.ts` | `src/highlights/lrz_clips.rs` | (the same 13) | (the same 210: the longest hold, the clips for 5 hotkeys) |
+| `highlights/analyze_replay.ts` | `src/highlights/analyze_replay.rs` | (the same 13) | (the same 210: 4 analyses each) and 11 files on disk (whole, in progress, no fighter memory, empty, missing, a folder) |
+| `highlights/match_frames.ts` | `src/highlights/match_frames.rs` | none exist | the 11 files on disk (results with and without their frames, of one frame, last before first) |
 
 Helpers that are JavaScript's or Node's own behaviour, private to this crate until `ppo-common` has
 them (each marked `TODO(port)`), checked by `tests/js.rs` against `js.json` (made by the launcher's
@@ -31,8 +36,7 @@ Electron as Node):
 
 ## Not ported yet (part 1)
 
-`highlights/replay_frames.ts`, `detect_highlights.ts`, `lrz_clips.ts`, `analyze_replay.ts`,
-`match_frames.ts`, `replay_marks.ts`, `all_highlights.ts`, `manual_clips.ts`, `highlight_service.ts`,
+`highlights/replay_marks.ts`, `all_highlights.ts`, `manual_clips.ts`, `highlight_service.ts`,
 `highlights.worker(.interface).ts`, `stats/brawl_stats.ts`, `own_replay_folder.ts`,
 `rebase_replay_paths.ts`.
 
@@ -53,6 +57,12 @@ Electron as Node):
   it gives the same order only when the comparison is consistent (no NaN).
 - Local time is from chrono-tz's zone data, V8's from ICU's. They agree on every golden case; a zone
   whose listed changes stop late in the century (Morocco, 2087) can differ for years from 2100.
+- The file readers (`read_replay_header`, `read_timeline`, `analyze_replay`, `match_frames`) are not
+  async: a caller on the async runtime runs them with `spawn_blocking`.
+- `Timeline.pads` of a port is always `frames * 10` bytes. The TypeScript's is shorter for a port
+  with fighter memory and no pads in a game of over 64 seconds; its readers take what is past the
+  end as 0, which is what is there here.
+- A float's NaN is one NaN (the TypeScript's typed arrays may keep which); nothing reads the bits.
 - Node's error code for a rare Windows error (other than not found, access denied, a folder, in use)
   may differ; the message keeps Node's form.
 
@@ -62,10 +72,21 @@ Electron as Node):
   (`node_path.rs`); `JSON.parse` to a value that keeps key order and numbers as doubles, number text,
   `Math.round`, `Math.hypot`, V8's sort (`js.rs`); Node's fs errors (`node_fs.rs`); `inflateSync`
   (`zlib.rs`). All are here privately with `TODO(port)`.
+- `common/clip_hotkey.ts`: `DEFAULT_CLIP_BUTTONS` is copied in `highlights/lrz_clips.rs`.
 - `common/pplus_releases.ts`: a private copy of what `replay_format.ts` uses is in
   `replay_format.rs` (`pplus_releases`).
 
 ## Looks wrong in the original
+
+- `replay_frames.ts`: a first FRMS or FTRM chunk of no frames sets the first frame, the ports and the
+  block size, and the next chunk sets them again (they are set while the count is 0). A file made by
+  hand can so change its first frame after fighter memory was read. Ported as it is.
+- `replay_frames.ts`: a folder given as a replay reads differently by system (Windows: "not a Brawl
+  Online replay" from `readReplayHeader`, which opens it as an empty file; `readTimeline` fails with
+  EISDIR). Ported as Windows does it.
+- `detect_highlights.ts`: a damage of Infinity in the fighter memory (a damaged file) gives a
+  conversion a share and a score of NaN; the list is then sorted with a comparison that answers NaN.
+  The Rust sorts as V8 does (the golden games with such values match).
 
 - `replay_format.ts` reads `startTime` with `Date.parse`, which takes far more than ISO dates
   (`"12"`, `"Oct 12"`, `"2026 UTC+5"`): a damaged or hand-made file gets a date from them.

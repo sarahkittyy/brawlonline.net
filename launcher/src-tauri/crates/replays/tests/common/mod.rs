@@ -133,3 +133,191 @@ fn floor_char(s: &str, mut at: usize) -> usize {
     }
     at
 }
+
+// ---------------------------------------------------------------------------------------------
+// A replay with fighter memory, as highlights.test.ts builds one
+// ---------------------------------------------------------------------------------------------
+
+// A replay as Dolphin writes it (ReplayFile.cpp, ReplayRecorder.cpp): header, INFO, FTSP, then
+// FRMS + FTRM chunks of 60 frames, each row XORed with the one before in its chunk.
+const BLOCKS: &str = concat!(
+    r#"{"name":"entry","offset":0,"size":128},{"name":"owner","offset":128,"size":256},"#,
+    r#"{"name":"motion","offset":384,"size":368},{"name":"damage","offset":752,"size":172},"#,
+    r#"{"name":"status","offset":924,"size":164},{"name":"posture","offset":1088,"size":120},"#,
+    r#"{"name":"fighter","offset":1208,"size":384}"#
+);
+const BLOCK: usize = 1592;
+// P+'s L-cancel counters, recorded since 2026-11-08.
+const L_CANCEL_BLOCK: &str = r#"{"name":"lCancel","offset":1592,"size":8}"#;
+// The rest of what a hit writes (replay_frames.rs HIT_FIELDS): the stop and collision hit modules.
+const HIT_BLOCKS: &str = r#"{"name":"stop","offset":1592,"size":36},{"name":"collisionHit","offset":1628,"size":128}"#;
+const HIT_BLOCKS_SIZE: usize = 36 + 128;
+pub const L_R_Z: u32 = 0x70;
+pub const ENTRY_IDS: [u32; 2] = [0x10001, 0x10002];
+
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct FighterFrame {
+    pub damage: f32,
+    pub stocks: i32,
+    pub status: i32,
+    pub attacker: u32,
+    pub anim: f32,
+    pub motion: i32,
+    pub x: f32,
+    pub y: f32,
+    pub kind: u32,
+    pub landings: f32,
+    pub l_cancels: f32,
+    /// soStopModuleImpl's hitlag frames (with `hit_blocks`).
+    pub hit_stop: i32,
+    /// Not read on this frame (the recorder writes zeros: between lives, a disconnect's last frame).
+    pub blank: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Frame {
+    pub fighters: [FighterFrame; 2],
+    pub buttons: [u32; 2],
+}
+
+/// `l_cancel`: with the L-cancel counters' block (a file from before 2026-11-08 has none);
+/// `hit_blocks`: with the stop and collision hit modules (not with `l_cancel`).
+pub fn encode_with(frames: &[Frame], recorder_port: i64, l_cancel: bool, hit_blocks: bool) -> Vec<u8> {
+    let blocks = if l_cancel {
+        format!("{BLOCKS},{L_CANCEL_BLOCK}")
+    } else if hit_blocks {
+        format!("{BLOCKS},{HIT_BLOCKS}")
+    } else {
+        BLOCKS.to_string()
+    };
+    let block = if l_cancel {
+        BLOCK + 8
+    } else if hit_blocks {
+        BLOCK + HIT_BLOCKS_SIZE
+    } else {
+        BLOCK
+    };
+    let mut out = vec![0u8; 32];
+    out[..8].copy_from_slice(&MAGIC);
+    out[8..10].copy_from_slice(&1u16.to_le_bytes());
+    out[12..16].copy_from_slice(&32u32.to_le_bytes());
+    let info = format!(
+        concat!(
+            r#"{{"players":[{{"port":1,"displayName":"Alice","connectCode":"ALIC#1","characterId":2,"costume":0,"teamId":null}},"#,
+            r#"{{"port":2,"displayName":"Bob","connectCode":"BOB#2","characterId":22,"costume":1,"teamId":null}}],"#,
+            r#""recorder":{{"port":{}}},"isTeams":false,"stageId":2}}"#
+        ),
+        recorder_port
+    );
+    out.extend(chunk("INFO", info.as_bytes(), false));
+    out.extend(chunk("FTSP", format!(r#"{{"bytes":{block},"blocks":[{blocks}]}}"#).as_bytes(), false));
+    for (index, rows) in frames.chunks(60).enumerate() {
+        let first = (index * 60) as u32;
+        let n = rows.len();
+        // FRMS: u32 first, u16 count, u8 ports, u8 0, pads per port, checksums, u16 parts.
+        let mut frms = vec![0u8; 8 + 2 * n * 0x40 + 4 * n + 2];
+        frms[..4].copy_from_slice(&first.to_le_bytes());
+        frms[4..6].copy_from_slice(&(n as u16).to_le_bytes());
+        frms[6] = 0x3;
+        // FTRM: u32 first, u32 count, u8 ports, pad, u32 block, the rows per port.
+        let mut ftrm = vec![0u8; 16 + 2 * n * block];
+        ftrm[..4].copy_from_slice(&first.to_le_bytes());
+        ftrm[4..8].copy_from_slice(&(n as u32).to_le_bytes());
+        ftrm[8] = 0x3;
+        ftrm[12..16].copy_from_slice(&(block as u32).to_le_bytes());
+        for p in 0..2 {
+            let mut prev_pad = vec![0u8; 0x40];
+            let mut prev_row = vec![0u8; block];
+            for (f, row) in rows.iter().enumerate() {
+                let mut pad = vec![0u8; 0x40];
+                pad[..4].copy_from_slice(&row.buttons[p].to_be_bytes());
+                let mut r = vec![0u8; block];
+                let s = &row.fighters[p];
+                let mut put = |at: usize, bytes: [u8; 4]| r[at..at + 4].copy_from_slice(&bytes);
+                if !s.blank {
+                    put(0x04, ENTRY_IDS[p].to_be_bytes());
+                    put(128 + 0x24, s.damage.to_be_bytes());
+                    put(128 + 0x34, s.stocks.to_be_bytes());
+                    put(384 + 0x40, s.anim.to_be_bytes());
+                    put(384 + 0x58, s.motion.to_be_bytes());
+                    put(752 + 0x84, s.attacker.to_be_bytes());
+                    put(924 + 0x34, s.status.to_be_bytes());
+                    put(1088 + 0x0c, s.x.to_be_bytes());
+                    put(1088 + 0x10, s.y.to_be_bytes());
+                    put(1208 + 0x110, s.kind.to_be_bytes());
+                    if l_cancel {
+                        put(1592, s.landings.to_be_bytes());
+                        put(1592 + 4, s.l_cancels.to_be_bytes());
+                    }
+                    if hit_blocks {
+                        put(1592 + 0x10, s.hit_stop.to_be_bytes());
+                    }
+                }
+                for k in 0..0x40 {
+                    frms[8 + p * n * 0x40 + f * 0x40 + k] = pad[k] ^ prev_pad[k];
+                }
+                for k in 0..block {
+                    ftrm[16 + p * n * block + f * block + k] = r[k] ^ prev_row[k];
+                }
+                prev_pad = pad;
+                prev_row = r;
+            }
+        }
+        out.extend(chunk("FRMS", &frms, true));
+        out.extend(chunk("FTRM", &ftrm, true));
+    }
+    out
+}
+
+pub fn encode(frames: &[Frame]) -> Vec<u8> {
+    encode_with(frames, 1, false, false)
+}
+
+pub fn idle(damage: f32) -> FighterFrame {
+    FighterFrame { damage, stocks: 3, ..FighterFrame::default() }
+}
+
+/// 600 frames: Alice (P1) hits Bob (P2) with `moves` (one motion kind each) every 20 frames from
+/// frame 100, 10% each, Bob in hitstun until 30 frames after the last; Alice holds `pressed` for
+/// `hold` frames from frame 400.
+pub fn game_pressing(moves: &[i32], hold: usize, pressed: u32) -> Vec<Frame> {
+    let mut frames = Vec::with_capacity(600);
+    let mut bob_damage = 0.0f32;
+    let hit_at: Vec<usize> = (0..moves.len()).map(|i| 100 + i * 20).collect();
+    let last_hit = hit_at[hit_at.len() - 1];
+    for f in 0..600usize {
+        if hit_at.contains(&f) {
+            bob_damage += 10.0;
+        }
+        // Alice's move k runs from its hit - 5 to the next one (a new motion: a new move).
+        let current = hit_at
+            .iter()
+            .enumerate()
+            .position(|(i, h)| f + 5 >= *h && if i + 1 == hit_at.len() { f < h + 10 } else { f + 5 < hit_at[i + 1] });
+        let alice = match current {
+            Some(current) => FighterFrame {
+                status: 0x24 + (current % 4) as i32,
+                motion: moves[current],
+                anim: (f + 5 - hit_at[current]) as f32,
+                ..idle(0.0)
+            },
+            None => idle(0.0),
+        };
+        let bob = FighterFrame {
+            status: if f >= 100 && f <= last_hit + 30 { 0x45 } else { 0 },
+            attacker: ENTRY_IDS[0],
+            ..idle(bob_damage)
+        };
+        let buttons = [if hold > 0 && f >= 400 && f < 400 + hold { pressed } else { 0 }, 0];
+        frames.push(Frame { fighters: [alice, bob], buttons });
+    }
+    frames
+}
+
+pub fn game_holding(moves: &[i32], hold: usize) -> Vec<Frame> {
+    game_pressing(moves, hold, L_R_Z)
+}
+
+pub fn game(moves: &[i32]) -> Vec<Frame> {
+    game_pressing(moves, 0, L_R_Z)
+}

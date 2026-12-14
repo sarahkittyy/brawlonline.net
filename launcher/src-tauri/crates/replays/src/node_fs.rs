@@ -23,6 +23,17 @@ impl fmt::Display for NodeFsError {
 
 impl std::error::Error for NodeFsError {}
 
+/// The error Node throws for a failed call on an open file ("read", "fstat"): no path in it.
+pub fn node_fd_error(err: &io::Error, syscall: &str) -> NodeFsError {
+    let code = code_of(err);
+    NodeFsError { code, message: format!("{code}: {}, {syscall}", description(code)) }
+}
+
+/// Reading a folder as a file: `EISDIR: illegal operation on a directory, read`.
+pub fn is_a_directory() -> NodeFsError {
+    NodeFsError { code: "EISDIR", message: format!("EISDIR: {}, read", description("EISDIR")) }
+}
+
 /// The error Node would throw for `err` from `syscall` ("open", "stat", "read", "scandir", ...) on `path`.
 pub fn node_fs_error(err: &io::Error, syscall: &str, path: &str) -> NodeFsError {
     let mut code = code_of(err);

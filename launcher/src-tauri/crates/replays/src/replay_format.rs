@@ -525,17 +525,25 @@ fn read_at(file: &mut File, buf: &mut [u8], position: u64) -> std::io::Result<()
 
 /// Reads a replay's metadata from the file (its first 64 KiB and last 16 KiB).
 pub fn read_replay_header(full_path: &str) -> Result<ReplayHeaderInfo, ReplayReadError> {
-    let mut file = File::open(full_path).map_err(|e| node_fs::node_fs_error(&e, "open", full_path))?;
-    let size = file.metadata().map_err(|e| node_fs::node_fs_error(&e, "fstat", full_path))?.len();
+    let mut file = match File::open(full_path) {
+        Ok(file) => file,
+        // A folder: Node opens it. On Windows it then has no bytes (not a replay); elsewhere the
+        // read fails (below).
+        Err(_) if cfg!(windows) && std::path::Path::new(full_path).is_dir() => {
+            return Ok(parse_replay_header(&[], &[], 0)?);
+        }
+        Err(e) => return Err(node_fs::node_fs_error(&e, "open", full_path).into()),
+    };
+    let size = file.metadata().map_err(|e| node_fs::node_fd_error(&e, "fstat"))?.len();
     if size > MAX_FILE_SIZE {
         return Err(ReplayFormatError("the file is too large to be a replay".into()).into());
     }
     let size_usize = size as usize;
     let mut head = vec![0u8; size_usize.min(HEADER_SIZE + CHUNK_HEADER + MAX_INFO)];
-    read_at(&mut file, &mut head, 0).map_err(|e| node_fs::node_fs_error(&e, "read", full_path))?;
+    read_at(&mut file, &mut head, 0).map_err(|e| node_fs::node_fd_error(&e, "read"))?;
     let mut tail = vec![0u8; size_usize.min(CHUNK_HEADER + MAX_ENDG + TRAILER_SIZE)];
     let tail_start = size - tail.len() as u64;
-    read_at(&mut file, &mut tail, tail_start).map_err(|e| node_fs::node_fs_error(&e, "read", full_path))?;
+    read_at(&mut file, &mut tail, tail_start).map_err(|e| node_fs::node_fd_error(&e, "read"))?;
     Ok(parse_replay_header(&head, &tail, size)?)
 }
 
