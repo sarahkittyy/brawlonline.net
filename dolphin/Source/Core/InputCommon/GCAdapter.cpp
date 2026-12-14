@@ -77,6 +77,7 @@ static void ResetRumbleLockNeeded();
 static void Reset();
 static void Setup();
 static void ProcessInputPayload(const u8* data, std::size_t size);
+static void ProcessInputPayloadAt(const u8* data, std::size_t size, Clock::time_point now);
 static void ReadThreadFunc();
 static void WriteThreadFunc();
 
@@ -128,6 +129,8 @@ struct PortState
   // controller was made anew: at boot, a controller setting changed): the next state is no
   // reconnection of the adapter's controller.
   bool origin_reread = false;
+  // When the port's controller last went away (none in it since): QuickReturnOrigin.
+  std::optional<Clock::time_point> gone_at;
 };
 
 // Only access with s_mutex held!
@@ -1003,6 +1006,28 @@ static bool IsStartingUp(const GCPadStatus& pad)
   return pad.stickX == 0 && pad.stickY == 0 && pad.substickX == 0 && pad.substickY == 0;
 }
 
+// A controller back in its port this soon after it went away is the one that was there: a loose
+// cable or a worn lead drops it for a payload or two (bug report #689, VON#674, launcher 0.2.48:
+// "gone" then "back after 7 ms" a dozen times in a session, often as the stick was pushed). Its
+// rest has not moved, so it keeps the origin it had; the state it comes back with is not one. That
+// state was taken as the origin, and a held stick less than HELD_STICK_OFF_CENTER off (#689: stick
+// 157,128, 30 to the right) stayed the game's centre: the stick at rest read as held left, the
+// "left stick drift" of the report, until the next drop. No one unplugs a controller and plugs
+// another in within this.
+constexpr auto QUICK_RETURN = std::chrono::seconds(1);
+
+// The origin of a controller back after a drop shorter than QUICK_RETURN: the one it had, with the
+// buttons as they come back (PAD_GET_ORIGIN among them). Empty otherwise.
+static std::optional<GCPadStatus> QuickReturnOrigin(const PortState& pad_state,
+                                                    const GCPadStatus& pad, Clock::time_point now)
+{
+  if (pad_state.origin_reread || !pad_state.gone_at || now - *pad_state.gone_at > QUICK_RETURN)
+    return std::nullopt;
+  GCPadStatus origin = pad_state.origin;
+  origin.button = pad.button;
+  return origin;
+}
+
 // A port's controller going away and coming back mid-session, in the Brawlback log type that
 // players' logs have (the "New device connected" line is CONTROLLERINTERFACE, off there). Bug
 // report #421 (BIRD#263, a box and PhobGCCs on the adapter): the controllers kept rebooting (a box
@@ -1047,7 +1072,7 @@ static std::string OriginText(const GCPadStatus& origin)
 // The origin is where a reconnection's triggers read from now on: a trigger held as the
 // controller comes back (as when it reboots mid-match while shielding) needs that much more press.
 static void LogPortEvent(int chan, bool connected, u8 status, Clock::time_point now,
-                         const GCPadStatus& origin = {})
+                         const GCPadStatus& origin = {}, const GCPadStatus* read = nullptr)
 {
   if (s_port_events_logged[chan] >= PORT_EVENTS_LOGGED_MAX)
     return;
@@ -1068,9 +1093,15 @@ static void LogPortEvent(int chan, bool connected, u8 status, Clock::time_point 
   {
     const auto ms =
         std::chrono::duration_cast<std::chrono::milliseconds>(now - *s_port_gone_at[chan]).count();
+    // read: the state it came back with, when it kept its origin (QuickReturnOrigin).
+    const std::string kept =
+        read ? fmt::format(" kept from before; read: stick {},{} C-stick {},{} L {} R {}",
+                           read->stickX, read->stickY, read->substickX, read->substickY,
+                           read->triggerLeft, read->triggerRight) :
+               "";
     NOTICE_LOG_FMT(BRAWLBACK,
-                   "GC adapter: port {} controller back after {} ms (status {:02x}, {}; {}){}",
-                   chan + 1, ms, status, MotorText(chan, now), OriginText(origin), more);
+                   "GC adapter: port {} controller back after {} ms (status {:02x}, {}; {}{}){}",
+                   chan + 1, ms, status, MotorText(chan, now), OriginText(origin), kept, more);
   }
   else
   {
@@ -1094,6 +1125,16 @@ static ControllerType IdentifyControllerType(u8 data)
 
 void ProcessInputPayload(const u8* data, std::size_t size)
 {
+  ProcessInputPayloadAt(data, size, Clock::now());
+}
+
+void ProcessPayloadForTest(const u8* data, std::size_t size, Clock::time_point now)
+{
+  ProcessInputPayloadAt(data, size, now);
+}
+
+static void ProcessInputPayloadAt(const u8* data, std::size_t size, Clock::time_point now)
+{
   if (size != CONTROLLER_INPUT_PAYLOAD_EXPECTED_SIZE
 #if GCADAPTER_USE_LIBUSB_IMPLEMENTATION
       || data[0] != LIBUSB_DT_HID
@@ -1106,7 +1147,6 @@ void ProcessInputPayload(const u8* data, std::size_t size)
   }
   else
   {
-    const Clock::time_point now = Clock::now();
     const ReportHook hook = s_report_hook.load(std::memory_order_acquire);
     std::array<std::optional<GCPadStatus>, SerialInterface::MAX_SI_CHANNELS> reports;
     std::unique_lock lk(s_read_mutex);
@@ -1211,7 +1251,11 @@ void ProcessInputPayload(const u8* data, std::size_t size)
               pad.stickX, pad.stickY, pad.substickX, pad.substickY, pad.triggerLeft,
               pad.triggerRight);
         }
-        if (HeldSticksToRest(&pad))
+        const GCPadStatus read = pad;
+        const std::optional<GCPadStatus> kept = QuickReturnOrigin(pad_state, pad, now);
+        if (kept)
+          pad = *kept;
+        else if (HeldSticksToRest(&pad))
         {
           NOTICE_LOG_FMT(BRAWLBACK,
                          "GC adapter: port {} controller connected while held (stick {},{} C-stick "
@@ -1233,15 +1277,19 @@ void ProcessInputPayload(const u8* data, std::size_t size)
         }
         else
         {
-          LogPortEvent(chan, true, channel_data[0], now, pad);
+          LogPortEvent(chan, true, channel_data[0], now, pad, kept ? &read : nullptr);
         }
+        pad_state.gone_at.reset();
         pad_state.origin = pad;
         pad_state.is_new_connection = true;
         s_port_history[chan].Clear();  // not the controller that was there before
       }
 
       if (type == ControllerType::None && pad_state.controller_type != ControllerType::None)
+      {
+        pad_state.gone_at = now;
         LogPortEvent(chan, false, channel_data[0], now);
+      }
 
       pad_state.controller_type = type;
       pad_state.status = pad;

@@ -1,1 +1,2 @@
 add_dolphin_test(MixedTriggersTest MixedTriggersTest.cpp)
+add_dolphin_test(GCAdapterReconnectTest GCAdapterReconnectTest.cpp)

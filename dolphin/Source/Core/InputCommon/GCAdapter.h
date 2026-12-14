@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <functional>
 #include <optional>
 
@@ -50,5 +51,8 @@ double GetCurrentPollRate();
 // payload arrived. nullptr: none. The hook may still be running for a payload when this returns.
 using ReportHook = void (*)(int chan, const GCPadStatus& status, Clock::time_point t);
 void SetReportHook(ReportHook hook);
+
+// Unit tests: an adapter payload (37 bytes, as the read thread gets them) that arrived at `now`.
+void ProcessPayloadForTest(const u8* data, std::size_t size, Clock::time_point now);
 
 }  // namespace GCAdapter
