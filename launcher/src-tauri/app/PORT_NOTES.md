@@ -31,14 +31,17 @@ Windows, `code` when it rests on reading the code and documentation only. macOS 
 | `src/shell.rs` | the channels the shell answers itself (`shell::owns`) |
 | `src/host.rs` | routing; `sidecar_call`, `open_replay_file`, `app_settings` |
 | `src/env.rs` | development, START_MINIMIZED, the folders |
+| `src/life.rs`, `src/links.rs`, `src/single_instance.rs`, `src/shutdown.rs`, `src/applog.rs` | the life of the app (section 7) |
+| `src/sidecar.rs`, `src/tauri/sidecar/` | the old main process while it runs beside this one |
 | `src/tauri/bridge/zoom_wheel.ts` | Ctrl + wheel, told to the shell |
 | `tools/parity/probes/webview.js`, `game_asset.js` | page-side probes |
 | `tools/parity/input.mjs`, `dialog.mjs`, `drop.mjs`, `drag.mjs`, `winput.ps1` | checks with real keys, the real mouse and system windows |
 
 Channels the shell answers: `showOpenDialog`, `openInNewBrowserWindow`, `onDragStart`,
 `takeLegacyLocalStorage`, and three of the bridge's own: `ppo:zoomWheel`, `ppo:filePath`,
-`ppo:filePathPosted`. Two calls were added to the sidecar (`src/tauri/sidecar/main.ts`):
-`sidecar:openReplayFile` and `sidecar:beforeQuit`.
+`ppo:filePathPosted`, and main.ts's `takeBrawlLinks`. Calls added to the sidecar
+(`src/tauri/sidecar/main.ts`): `sidecar:openReplayFile`, `sidecar:beforeQuit`,
+`sidecar:windowCreated`, its `log` and `quit` messages, and its "second instance" mode.
 
 ## 1. The web view
 
@@ -204,6 +207,112 @@ use, the lists were the same.
   `openInNewBrowserWindow` keep nothing between runs in Electron; here each site has a folder
   `<userData>/webview-external/<host>`, opened in private mode.
 
+## 7. Life of the app (work package 21)
+
+Everything `src/main/main.ts` does apart from making the window (sections 1 to 6) and the modules'
+own setup, in its order, with who does it in the Tauri launcher. Code: `main.rs` (the order),
+`life.rs` (`takeBrawlLinks`, the page's log, after-ready, quit), `links.rs`, `single_instance.rs`,
+`shutdown.rs`, `applog.rs` (main.log, error box), `sidecar.rs` and `src/tauri/sidecar/` (what still
+runs in the old main process).
+
+"Who": **app**, a **crate** (named), the **sidecar** (the old main process, until its module
+moves), **none** (no counterpart possible; reason given). "Proof": **run** = compared with the
+running Electron launcher on scratch profiles (main.log, the page's answers, exit codes, processes
+left), **unit** = `cargo test -p brawl-online-launcher`, **code** = by reading only. Windows only;
+macOS and Linux parts are `cfg`'d and never built (see "Not verified").
+
+| # | main.ts | Who | Proof |
+|---|---|---|---|
+| 1 | stdout/stderr `error` turns the console transport off (EPIPE) | `ppo-platform` log (console off at the first failed write); this process's own stderr notes ignore failures; the sidecar has main.ts's handler | code |
+| 2 | `app.setName("<product>-dev")` unpackaged | `ppo_platform::startup::start` | run (title, profile names) |
+| 3 | `setAppUserModelId(APP_ID)` (Windows) | `startup::start` | code |
+| 4 | GTK input method on SteamOS/gamescope (Linux) | `startup::start` sets `GTK_IM_MODULE` before any thread | unit (crate); Linux not run |
+| 5 | staging-env.json from the resources folder (packaged) | `startup::start` | unit (crate) |
+| 6 | `readTestMode`: userData, sessionData, logs folder; a bad value throws | `startup::start`; the web view's profile is `<userData>/webview` (section 6). A bad value: Electron's "Error" box, then the process stays with no window: the same (`main.rs`) | run (PPO_REMOTE_DEBUGGING_PORT=abc: a box in both that WM_CLOSE closes, both processes then stay) |
+| 7 | legacy userData folder move | `startup::start` (never moves anything, as in Electron: PORTING.md open questions) | unit (crate) |
+| 8 | `log.initialize()`, `errorHandler.startCatching()`, file level warn / info | `startup::start` and `applog.rs` (a panic is logged and shown in Electron's box) | run (levels: test mode info) ; panic box code |
+| 9 | `requestSingleInstanceLock()`, `app.quit()` if not obtained | app `single_instance.rs`, packaged only, per userData folder. A second start hands over its command line, then goes on as main.ts did: the modules are installed (the sidecar in its "second instance" mode logs their lines, the Hardware Acceleration warning, the start lines) and it ends with 0 | run (packaged Electron copy vs `PPO_PRETEND_PACKAGED=1`: exit 0, same lines in the first's main.log, the second's module lines the same); unit (lock per folder) |
+| 10 | `registerPrivilegedSchemes`, `handleAppScheme` | app (section 6) | run |
+| 11 | `getConfigFlags()` | `startup` (`prepared.flags`); the sidecar has its own copy for its modules | code |
+| 12 | `installModules(flags)` (and its two `whenReady` timers: accounts `prefetchAtStart`, Dolphin snapshot makers after 60 s) | sidecar, until each module's crate is switched | run (same module lines) |
+| 13 | `LegacyLocalStorage` (reads file:// localStorage, logs "Moving N localStorage entries", sets `rendererStorageMoved`) | app answers `takeLegacyLocalStorage` with nothing: **not done**, belongs to work package 24 (see "Differences that remain" 14) | run (the line is missing in Tauri's main.log) |
+| 14 | Hardware Acceleration off: `disableHardwareAcceleration()` and its warning | web view `--disable-gpu` (app, from the setting); the warning by the sidecar at main.ts's place | run (setting off in both: same line, same place; `--disable-gpu` on msedgewebview2) |
+| 15 | `enable-features=DocumentPolicyIncludeJSCallStacksInCrashReports` | web view browser argument (app) | run (on the web view's command line) |
+| 16 | `watchChildProcesses` (`child-process-gone`) | app: WebView2 `ProcessFailed` → `ppo_main::hang_watch` | run (GPU process killed: same line in both) |
+| 17 | development: `electron-debug`, ipc transport off | app opens developer tools on the development menu (section 4); electron-debug's extras **none** (WebView2 has no docked tools) | code |
+| 18 | `remote-debugging-port` (test mode, 9222 in development) | web view browser argument (app) | run |
+| 19 | `use-mock-keychain` (macOS, test mode) | **none** for the web view (WKWebView keeps no keys); `ppo-accounts` handles test mode's keys | code |
+| 20 | start lines: GTK, legacy folder, test mode | `prepared.log_start_lines()`, written by the sidecar at main.ts's place while it runs | run (same place) |
+| 21 | `installExtensions` (React DevTools, development) | **none**: WebView2 cannot load Chrome extensions this way | code |
+| 22 | `createWindow`: `clearTempFolder` before the window, its failure logged | app `window.rs` | run (temp folder made); failure text code |
+| 23 | `window-all-closed`: quit, except macOS (menu item offered) | app `main.rs` (`ExitRequested`) | run (WM_CLOSE, Ctrl+W, Alt+F4, posted SC_CLOSE: exit 0, nothing left) |
+| 24 | `before-quit-for-update`, `before-quit` (game's Dolphin closes first) | `shutdown.rs` phase BeforeQuit; today the sidecar's `sidecar:beforeQuit`; an update's quit skips it | unit; run without a Dolphin |
+| 25 | `will-quit`: settings save waited 5 s; a second quit goes on | `shutdown.rs` WillQuit; today the sidecar quits as main.ts did and is waited for (60 s); a second quit is passed on | unit |
+| 26 | Electron's `quit` event listeners (replay workers, install on quit) | the sidecar runs them at the end of `will-quit` and waits for them (it has no window, so it ended before they logged) | run (last lines "Worker pool terminated" in both; Electron itself sometimes ends before it) |
+| 27 | `waitForMainWindow` (20 s, a wait of 10 s or more fails) | app `menu.rs` | code |
+| 28 | `handleOpenFile`: switches dropped, missing file ignored, window restored and focused, `playReplayAndShowStats` | app `links.rs`; the playing is the sidecar's (`sidecar:openReplayFile`), the stats event (`replays_showStatsPage`) the app's | run (missing file, a switch, an existing replay with no Dolphin: same lines, frames included); the stats event code (playing needs a Dolphin) |
+| 29 | `takeBrawlLinks`, `handleBrawlLink`, `brawlLink_arrived` | app `links.rs`, `life.rs` | run (link, bad link at start; link by a second start: same lines, the page takes the same list); unit (queue, JSON) |
+| 30 | `open-url`, `open-file` (macOS) | app `RunEvent::Opened` | code (not built) |
+| 31 | `second-instance`: argv logged, link, else last item | app `links.rs`; argv listed as Chromium lists it plus Electron's `--allow-file-access-from-files` | run (link; switches and arguments in mixed order); unit |
+| 32 | `activate` (macOS) | app `RunEvent::Reopen` | code (not built) |
+| 33 | `main()`: `whenReady`, `watchMainLoop` | app `life::after_ready`, `ppo_main::hang_watch` | code |
+| 34 | `verifyPendingUpdate`, `noteLaunchVersion` before the window | sidecar before it says it is ready; then `ppo-main` `AppUpdater::verify_pending_update` and `ppo_platform::changelog_version` | run (lines in order) |
+| 35 | `registerUrlScheme` (not waited for) | `ppo_platform::url_scheme` on a thread of its own after the sidecar is ready | run (its line; unpackaged and test mode only: registering would touch HKCU) |
+| 36 | `startPeriodicChecks` after the window | sidecar (`sidecar:windowCreated`); then `ppo-main` | code |
+| 37 | link or file from the first command line (`argv[1]`; `argv[2]` for `electron <folder>`) | app `links::at_start` | run (unpackaged and packaged) |
+| 38 | `openPreferences` (macOS menu) | app `menu.rs` | code |
+| 39 | `render-process-gone`, `unresponsive`/`responsive` (`watchWindow`) | app: `ProcessFailed` (WebView2 has no "responsive" event: a script's answer stands for it; no JS stack) | run (page process killed: same line) |
+| 40 | `main().catch(log.error)` | each Rust step logs its own failure | code |
+
+Nothing is left as "nobody" except what has no counterpart (rows 17, 19, 21); row 13 belongs to
+work package 24. The sidecar does rows 12, 14 (warning), 24 to 26, 28 (playing), 34 and 36, each
+because its module still lives there.
+
+### Quitting, per path (Windows)
+
+| Path | Electron | Tauri | Proof |
+|---|---|---|---|
+| X button / WM_CLOSE | window closes, `window-all-closed` → `app.quit()`: before-quit, will-quit, quit; exit 0 | `ExitRequested` → `life::quit`: the same phases; exit 0 | run |
+| Ctrl+W (File > Close) | the same | the same | run |
+| Alt+F4, taskbar Close (SC_CLOSE) | the same | the same; with the menu bar shown by Alt, Windows' menu mode swallowed SC_CLOSE: now ended first | run |
+| File > Quit | none on Windows and Linux (menu.ts has no Quit there); macOS Cmd+Q | macOS item → `life::quit` | code |
+| The updater's quit-and-install | electron-updater emits `before-quit-for-update`, then `app.quit()` | the sidecar posts `quitting` (`forUpdate`), the app runs its quit without the BeforeQuit phase and ends with the sidecar | code |
+| A second quit while the first waits | before-quit: ignored while the Dolphin closes; will-quit: goes on without the settings | `Shutdown::begin` false; a step added with `add_ending_at_second_quit` stops waiting; the sidecar is told again | unit |
+
+### What each crate registers at the switch-over
+
+In `main.rs`, as main.ts's `installModules` order (each crate's step replaces the sidecar's):
+
+- `ppo-dolphin`: BeforeQuit, "close the netplay Dolphin" (`isNetplayRunning` / `closeNetplayForQuit`,
+  its failure logged as "Could not close the netplay Dolphin on quit:"); the snapshot makers 60 s
+  after ready; `play_replay_and_show_stats`'s playing (`host.open_replay_file`).
+- `ppo-social` (Discord): WillQuit, `rpc.close()`.
+- `ppo-brawlback`: WillQuit, `transition.close()` and `store.dispose()`; its timers are its own.
+- `ppo-settings`: WillQuit with `add_ending_at_second_quit`, the save on its way (5 s at most);
+  `LaunchVersionSettings` for `note_launch_version`; the window's `app_settings`.
+- `ppo-replays`: Quit, the indexing pool's and the highlights worker's end (awaited).
+- `ppo-main`: `AppUpdater::verify_pending_update()` before `note_launch_version`, `start_periodic_checks()`
+  after the window (`life::after_ready`'s TODOs), the update engine's install on quit (Quit phase,
+  exit code 0 only) and `quit_with_the_main_process`'s replacement (its quit-and-install calls
+  `life::quit` with `for_update: true`); system.txt's drawing lines from the app (GPU status
+  "unknown", the screens).
+- `ppo-accounts`: `prefetch_at_start(active uid)` after ready.
+- every crate's `setup` also runs in a second start before it ends (`main.rs`, `!lock_obtained`).
+- `PPO_BACKEND=rust` then: `writes_log_file` true (this process writes main.log, the page's log
+  goes to `Log::renderer_message`/`renderer_invoke`: `life::register`), the Hardware Acceleration
+  warning before the start lines (`main.rs` TODO), `sidecar.rs` and `src/tauri/sidecar` deleted.
+
+### main.log while the sidecar runs
+
+One writer: the old main process. This process's lines are handed to it (`applog.rs`) and written
+to the file alone; main.ts's start lines go at main.ts's place. Compared with the Electron
+launcher for the same short sessions (start and close; with each argument above; second start;
+Hardware Acceleration off): the same lines apart from times, the debugging port, the order of
+lines from work that runs at the same time in both, stack frames' file names, and the localStorage
+line of row 13. A line this process logs is written when the old main process's event loop is free,
+so it can come after module lines it preceded in Electron (the "Link:" line after the database's
+migrations, still before the page's first line).
+
 ## Differences that remain
 
 Each of these is also under "Open decisions" where a choice is needed.
@@ -241,6 +350,14 @@ Each of these is also under "Open decisions" where a choice is needed.
 12. **Drag out of the page and the path of a dropped file are Windows only.** On macOS and Linux
     `onDragStart` logs that it is not built and `getFilePath` gives `""`.
 13. **Pixels**: see section 2.
+14. **The file:// localStorage move** (section 7 row 13): Electron's first start served from app://
+    logs "Moving N localStorage entries from file:// to app://launcher/" and sets
+    `rendererStorageMoved` in Settings; this launcher does neither. Work package 24's.
+15. **Quit's own listeners are waited for**: the Electron launcher does not wait for its `quit`
+    listeners and sometimes ends before "Worker pool terminated" is logged; this launcher always
+    logs it. (The Rust quit steps will wait too.)
+16. **Lines from this process while the sidecar runs** can come later among the module lines than
+    in Electron (section 7, "main.log while the sidecar runs"). Gone at the switch-over.
 
 ## Not verified
 
@@ -250,6 +367,13 @@ Each of these is also under "Open decisions" where a choice is needed.
   those systems the page is still served by Tauri's own scheme handling (WKWebView and WebKitGTK
   keep `app://` and `game-asset://` as they are); none of section 1's WebView2 settings has a
   counterpart written.
+- Section 7 on macOS and Linux: `open-url`, `open-file`, `activate`, the window offered again,
+  the single instance socket outside Windows, and whether Electron adds
+  `--allow-file-access-from-files` to a second start's list there (added on every system here).
+- A replay opened from outside that does play (`replays_showStatsPage` reaching the page): no
+  Dolphin may be started in these checks.
+- The updater's quit-and-install and a quit while the game's Dolphin closes or a settings save is
+  on its way: by unit tests of `shutdown.rs` and code only.
 - A real file picked in the open dialog (the dialog was closed with Escape in both).
 - `window.open` and `target=_blank` reaching the system browser.
 - The windows of `openInNewBrowserWindow`.
@@ -268,10 +392,8 @@ Each of these is also under "Open decisions" where a choice is needed.
 - **ppo-common**: `interface_zoom.rs` has its own copy of the two zoom constants.
 - **dolphin and replays**: `sidecar:openReplayFile` and `sidecar:beforeQuit` are copies of main.ts
   code in the sidecar; they become calls into those crates.
-- **Work package 21 (life of the app)**, not done here: the single-instance lock, `argv`,
-  `open-file`, `open-url` and `second-instance`, `brawlonline://` links, the updater's timers,
-  `clearTempFolder` at start, the hang watch (WebView2 has no `unresponsive` event with a call
-  stack; `ProcessFailed` is the nearest).
+- **Work package 21 (life of the app)**: done, section 7; what the crates register at the
+  switch-over is listed there.
 - **Packaging (23)**: `NODE_ENV`, `DEBUG_PROD` and `START_MINIMIZED` are read with `option_env!`
   when the build is packaged, so the build has to set them as webpack's EnvironmentPlugin does.
   The WebView2 runtime has to be on the PC (Windows 11 has it; Windows 10 needs the bootstrapper).
@@ -296,7 +418,8 @@ frame and no drag region cannot be moved by the player anyway), and the screen n
 
 - The sidecar's replay database fails to start: its log has "Error migrating database ... ENOENT
   ... release\app\dist\sidecar\dist\migrations". The Replays page of the Tauri launcher is empty.
-- The page's `takeBrawlLinks` call has no handler in the sidecar ("No handler registered").
+- The page's `takeBrawlLinks` call had no handler in the sidecar ("No handler registered"): now
+  answered by the app (section 7).
 - The debugging ports of both launchers refuse or time out for seconds at a time on this PC while
   other work fills it. Tools that connect need
   `NODE_OPTIONS=--no-network-family-autoselection` and retries (`tools/parity/cdp.mjs` has
@@ -319,6 +442,16 @@ frame and no drag region cannot be moved by the player anyway), and the screen n
   and the launcher stays usable while it is open. Ported as it is.
 - The mouse's back button goes back in the page's history in the Electron launcher. Ported as it
   is.
+- A second start of the launcher installs every module (settings, the replay database, the update
+  checker's setup...) and logs their first lines into the running launcher's main.log before it
+  ends: main.ts calls `app.quit()` when the lock is not obtained but goes on. Ported as it is.
+- A bad `PPO_*` test switch leaves the launcher running with no window after its error box, until
+  it is stopped from the Task Manager. Ported as it is.
+- `waitForMainWindow` waits up to 20 s but fails after 10 s or more even when the page did load
+  (`retryIdx >= 100`). Ported as it is.
+- `second-instance`'s `argv.length === 1` is never true in Electron (it adds
+  `--allow-file-access-from-files`); the switch, as last item, is then dropped by `handleOpenFile`.
+  Same here.
 
 ## Open decisions for the owner
 
@@ -354,3 +487,9 @@ frame and no drag region cannot be moved by the player anyway), and the screen n
 10. **The web page windows' folders** (`webview-external/<host>`): Electron keeps nothing on disk
     for them; here an empty profile folder per site stays. Leave, or delete them at quit.
 11. **Quit's 60 s limit** (difference 11): keep, lengthen, or wait without limit as Electron does.
+12. **A second start's module installation** ("Looks wrong in the original"): ported, so each
+    `brawlonline://` link clicked while the launcher runs costs a start of the sidecar (later: the
+    crates' setups) and its lines in main.log, as in Electron. Keep, or have a second start hand
+    over and end at once (quicker; main.log loses those lines, the Hardware Acceleration warning
+    among them).
+13. **A bad test switch keeps a windowless process** (ported as is): keep, or end after the box.
