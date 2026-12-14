@@ -244,7 +244,17 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   original's "highlights worker: ..." log line and two-minute idle timer; a cache row whose
   `result` is not JSON logs the port's own text, not V8's; a kept game's name cut inside a
   surrogate pair has U+FFFD.
-- Copies to fold into one: `ppo-replays` has private `js`, `js_date`, `node_path`, `node_fs`,
+- `ppo-dolphin-base` (the full list is in its `PORT_NOTES.md`, "Where the port differs"): an I/O
+  failure's text in log lines is Rust's, not Node's (`ppo_common::node_error` has Node's);
+  `hand_off_target` `queue_of` answers the unranked queue for a code that is no target where the
+  original answers the code; `render_queue` compares a status through its typed struct, so a
+  status-file field the type lacks is not progress, and the stall's log line has the type's key
+  order; `Date.parse` takes ISO dates only; `game_data` and `dolphin_tool` decode a child's output
+  whole and kill at once on a timeout; `mp4_concat` joins a piece of more than about 125,000
+  samples a track (the original throws), reads pieces in turn, and sorts NaN times its own way;
+  `search_game_art` reads `file:` URLs with the `url` crate.
+- Copies to fold into one: `ppo-dolphin-base`'s `from_others.rs` and its own Node path, errno,
+  tmpdir, number and date helpers (belong in `ppo-common`); `ppo-replays` has private `js`, `js_date`, `node_path`, `node_fs`,
   `zlib` and a `pplus_releases` piece (belong in `ppo-common`), `FolderMove` and `safeFileName`
   (belong to the dolphin crates); `ppo-social` has a private `js`. `ppo-dolphin-base`'s
   `PlaybackMark` writes its keys in another order than `replay_marks.ts`, and its `SavedClip`
@@ -280,7 +290,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 1 | common + utils | `common/`, `utils/` (main side) | `ppo-common` | ported (Windows) |
 | 2 | brawl_assets | `brawl_assets/` | `ppo-brawl-assets` | doing |
 | 3 | database | `database/` | `ppo-database` | ported (Windows) |
-| 4 | dolphin base | `dolphin/types.ts`, `config/`, leaf files | `ppo-dolphin-base` | doing |
+| 4 | dolphin base | `dolphin/types.ts`, `config/`, leaf files | `ppo-dolphin-base` | ported (Windows) |
 | 5 | platform | start of `main/main.ts`, electron-log, url scheme, bootstrap | `ppo-platform` | ported (Windows; macOS/Linux system code never built) |
 | 6 | the window | window, web view behaviour, menus, dialogs, drag and drop | `app`, `src/tauri/bridge` | doing |
 | 7 | social | `social/`, `social/discord/` | `ppo-social` | ported (Windows) |
@@ -290,7 +300,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 11 | game_assets | `game_assets/` | `ppo-game-assets` | todo (after 2) |
 | 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | doing |
 | 13 | spectate | `spectate/` | `ppo-spectate` | doing |
-| 14 | dolphin install | `dolphin/install/` | `ppo-dolphin-install` | todo (after 2, 4) |
+| 14 | dolphin install | `dolphin/install/`, `brawlback/remote_zip.ts` | `ppo-dolphin-install` | doing |
 | 15 | dolphin mods | `dolphin/mods/` | `ppo-dolphin-mods` | todo (after 14) |
 | 16 | games, Project Punch | `dolphin/games/`, `dolphin/project_punch/` | `ppo-dolphin-games`, `ppo-project-punch` | todo (after 14) |
 | 17 | emissary | `dolphin/emissary/` | `ppo-emissary` | todo (after 14) |
