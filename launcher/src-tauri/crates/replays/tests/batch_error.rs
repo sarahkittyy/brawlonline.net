@@ -30,6 +30,9 @@ async fn a_batchs_refused_files_are_logged_as_the_launcher_logged_them() {
     let dir = TempDir::new("batch-error");
     for file in golden["files"].as_array().unwrap() {
         std::fs::write(dir.path(file["name"].as_str().unwrap()), base64(file["base64"].as_str().unwrap())).unwrap();
+        // The files are listed newest first: written in one clock tick (macOS, Linux) they would
+        // have no order. The script wrote them as far apart as its own steps took.
+        std::thread::sleep(std::time::Duration::from_millis(20));
     }
     let captured = ppo_core::log::capture();
     let db = Database::open(":memory:");
