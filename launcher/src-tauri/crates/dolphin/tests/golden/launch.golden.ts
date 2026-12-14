@@ -123,6 +123,7 @@ import { DolphinManager } from "@dolphin/manager";
 import { replayMarks } from "@replays/highlights/replay_marks";
 import { EmissaryRecomp } from "@dolphin/emissary/emissary";
 import { SettingsManager } from "@settings/settings_manager";
+import { encode } from "../../../../../src/tauri/codec";
 import { FatImage } from "@brawl_assets/fat32";
 import { Fat32Volume } from "@brawl_assets/fat32_writer";
 import { makeEmptyFat32Image } from "@brawl_assets/testing/fat_image";
@@ -145,6 +146,9 @@ const scrub = (s: string) =>
     // (instance.ts's random commandId, Math.random().toString(36).slice(2); the steps' own ids are shorter.)
     .replace(/(\\?"commandId\\?":\s*\\?")[0-9a-z]{8,}(\\?")/g, "$1<random>$2");
 const told = (value: unknown): any => (value === undefined ? null : JSON.parse(scrub(JSON.stringify(value))));
+// What reaches the page (an answer, an event) in the bridge's form, which keeps a key whose value is undefined
+// (JSON.stringify drops it; Electron's clone keeps it). An answer of undefined itself is told as null, as before.
+const forPage = (value: unknown): unknown => (value === undefined ? undefined : encode(value));
 
 /** A FAT card's files, sorted by path, with their texts. */
 async function cardFiles(file: string): Promise<unknown[] | null> {
@@ -211,7 +215,7 @@ const steps: unknown[] = [];
 async function step(name: string, run: () => Promise<unknown>) {
   let outcome: Record<string, unknown>;
   try {
-    outcome = { result: told(await run()) };
+    outcome = { result: told(forPage(await run())) };
   } catch (err: any) {
     outcome = { error: { name: err?.name ?? null, message: scrub(String(err?.message ?? err)) } };
   }
@@ -219,7 +223,7 @@ async function step(name: string, run: () => Promise<unknown>) {
   steps.push({
     step: name,
     ...outcome,
-    events: told(events.splice(0)),
+    events: told(encode(events.splice(0))),
     log: told(logged.splice(0)),
     dialogs: told(dialogs.splice(0)),
     calls: calls.splice(0),

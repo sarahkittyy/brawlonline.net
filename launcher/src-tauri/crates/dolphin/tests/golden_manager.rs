@@ -97,6 +97,12 @@ impl Run {
         Regex::new("playback-comms-[0-9a-f]{24}").unwrap().replace_all(&s, "playback-comms-<id>").into_owned()
     }
 
+    /// What reaches the page (an answer, an event) as the bridge has it: a key whose value is `undefined`
+    /// stays (`{"$ppo": "undefined"}`), as in the golden file's bridge-form answers and events.
+    fn told_page(&self, v: &Value) -> Value {
+        serde_json::from_str(&self.scrub(&serde_json::to_string(v).unwrap())).unwrap()
+    }
+
     fn told(&self, v: &Value) -> Value {
         /// `JSON.stringify` drops a key whose value is `undefined` (the bridge's `{"$ppo": "undefined"}`).
         fn drop_undefined(v: &mut Value) {
@@ -109,7 +115,7 @@ impl Run {
                 _ => {}
             }
         }
-        let mut v: Value = serde_json::from_str(&self.scrub(&serde_json::to_string(v).unwrap())).unwrap();
+        let mut v = self.told_page(v);
         drop_undefined(&mut v);
         v
     }
@@ -148,11 +154,11 @@ impl Run {
         let mut step = serde_json::Map::new();
         step.insert("step".into(), json!(name));
         match outcome {
-            Ok(v) => step.insert("result".into(), self.told(&v)),
+            Ok(v) => step.insert("result".into(), self.told_page(&v)),
             Err(e) => step.insert("error".into(), json!({ "name": e.name(), "message": self.scrub(&e.message) })),
         };
         let events = Value::Array(std::mem::take(&mut *self.events.lock().unwrap()));
-        step.insert("events".into(), self.told(&events));
+        step.insert("events".into(), self.told_page(&events));
         let log: Vec<Value> = self
             .log
             .take()
@@ -817,7 +823,12 @@ async fn the_manager_does_what_the_typescript_did() {
     let mut wrong = Vec::new();
     for (got, want) in run.steps.iter().zip(want) {
         for key in ["result", "error", "events", "log", "dialogs", "calls", "settings", "tree"] {
-            if !same_json(got.get(key), want.get(key)) {
+            // (The answer and the events are what the page receives: compared as it reads them.)
+            let same = match (key, got.get(key), want.get(key)) {
+                ("result" | "events", Some(a), Some(b)) => ppo_common::testing::page_difference(a, b).is_none(),
+                (_, a, b) => same_json(a, b),
+            };
+            if !same {
                 wrong.push(format!("step {}, {key}:\n  got  {:?}\n  want {:?}", want["step"], got.get(key), want.get(key)));
             }
         }

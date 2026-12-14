@@ -120,6 +120,7 @@ const originalLoad = (Module as any)._load;
 
 import { DolphinManager } from "@dolphin/manager";
 import { SettingsManager } from "@settings/settings_manager";
+import { encode } from "../../../../../src/tauri/codec";
 
 const NETPLAY = "netplay" as any;
 const PLAYBACK = "playback" as any;
@@ -139,6 +140,9 @@ const scrub = (s: string) =>
     .replace(/\d{4}-\d{2}-\d{2}-\d{6}/g, "<date>")
     .replace(/playback-comms-[0-9a-f]{24}/g, "playback-comms-<id>");
 const told = (value: unknown): any => (value === undefined ? null : JSON.parse(scrub(JSON.stringify(value))));
+// What reaches the page (an answer, an event) in the bridge's form, which keeps a key whose value is undefined
+// (JSON.stringify drops it; Electron's clone keeps it). An answer of undefined itself is told as null, as before.
+const forPage = (value: unknown): unknown => (value === undefined ? undefined : encode(value));
 
 function listing(): unknown {
   const out: unknown[] = [];
@@ -191,7 +195,7 @@ const steps: unknown[] = [];
 async function step(name: string, run: () => Promise<unknown>) {
   let outcome: Record<string, unknown>;
   try {
-    outcome = { result: told(await run()) };
+    outcome = { result: told(forPage(await run())) };
   } catch (err: any) {
     outcome = { error: { name: err?.name ?? null, message: scrub(String(err?.message ?? err)) } };
   }
@@ -199,7 +203,7 @@ async function step(name: string, run: () => Promise<unknown>) {
   steps.push({
     step: name,
     ...outcome,
-    events: told(events.splice(0)),
+    events: told(encode(events.splice(0))),
     log: told(logged.splice(0)),
     dialogs: told(dialogs.splice(0)),
     calls: calls.splice(0),

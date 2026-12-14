@@ -9,7 +9,10 @@
    "events": [
     {
      "type": "DOWNLOAD_COMPLETE",
-     "dolphinType": "netplay"
+     "dolphinType": "netplay",
+     "dolphinVersion": {
+      "$ppo": "undefined"
+     }
     }
    ],
    "log": [],
@@ -2243,7 +2246,10 @@
    "events": [
     {
      "type": "DOWNLOAD_COMPLETE",
-     "dolphinType": "netplay"
+     "dolphinType": "netplay",
+     "dolphinVersion": {
+      "$ppo": "undefined"
+     }
     },
     {
      "type": "DOWNLOAD_START",
@@ -2827,7 +2833,10 @@
      "type": "CLOSED",
      "instanceId": "p1",
      "dolphinType": "playback",
-     "exitCode": 0
+     "exitCode": 0,
+     "replaced": {
+      "$ppo": "undefined"
+     }
     }
    ],
    "log": [],
@@ -3260,7 +3269,10 @@
      "type": "CLOSED",
      "instanceId": "p1",
      "dolphinType": "playback",
-     "exitCode": 0
+     "exitCode": 0,
+     "replaced": {
+      "$ppo": "undefined"
+     }
     }
    ],
    "log": [],
@@ -3873,7 +3885,10 @@
      "type": "CLOSED",
      "instanceId": "p1",
      "dolphinType": "playback",
-     "exitCode": null
+     "exitCode": null,
+     "replaced": {
+      "$ppo": "undefined"
+     }
     }
    ],
    "log": [],
@@ -4280,7 +4295,10 @@
      "type": "CLOSED",
      "instanceId": "p1",
      "dolphinType": "playback",
-     "exitCode": null
+     "exitCode": null,
+     "replaced": {
+      "$ppo": "undefined"
+     }
     }
    ],
    "log": [],
@@ -4672,7 +4690,10 @@
      "type": "CLOSED",
      "instanceId": "p1",
      "dolphinType": "playback",
-     "exitCode": null
+     "exitCode": null,
+     "replaced": {
+      "$ppo": "undefined"
+     }
     }
    ],
    "log": [],
@@ -4998,7 +5019,10 @@
     },
     {
      "type": "DOWNLOAD_COMPLETE",
-     "dolphinType": "netplay"
+     "dolphinType": "netplay",
+     "dolphinVersion": {
+      "$ppo": "undefined"
+     }
     },
     {
      "type": "DOWNLOAD_START",
@@ -5024,7 +5048,10 @@
     },
     {
      "type": "DOWNLOAD_COMPLETE",
-     "dolphinType": "playback"
+     "dolphinType": "playback",
+     "dolphinVersion": {
+      "$ppo": "undefined"
+     }
     },
     {
      "type": "PLAYBACK_STATUS",
@@ -5057,7 +5084,10 @@
      "type": "CLOSED",
      "instanceId": "render",
      "dolphinType": "playback",
-     "exitCode": null
+     "exitCode": null,
+     "replaced": {
+      "$ppo": "undefined"
+     }
     }
    ],
    "log": [
@@ -5365,7 +5395,10 @@
     },
     {
      "type": "DOWNLOAD_COMPLETE",
-     "dolphinType": "playback"
+     "dolphinType": "playback",
+     "dolphinVersion": {
+      "$ppo": "undefined"
+     }
     },
     {
      "type": "PLAYBACK_STATUS",
@@ -5380,7 +5413,10 @@
      "type": "CLOSED",
      "instanceId": "render",
      "dolphinType": "playback",
-     "exitCode": null
+     "exitCode": null,
+     "replaced": {
+      "$ppo": "undefined"
+     }
     },
     {
      "type": "RENDER_PROGRESS",
@@ -5724,7 +5760,10 @@
     },
     {
      "type": "DOWNLOAD_COMPLETE",
-     "dolphinType": "playback"
+     "dolphinType": "playback",
+     "dolphinVersion": {
+      "$ppo": "undefined"
+     }
     },
     {
      "type": "PLAYBACK_STATUS",
@@ -5739,7 +5778,10 @@
      "type": "CLOSED",
      "instanceId": "render",
      "dolphinType": "playback",
-     "exitCode": null
+     "exitCode": null,
+     "replaced": {
+      "$ppo": "undefined"
+     }
     },
     {
      "type": "RENDER_PROGRESS",
@@ -5998,7 +6040,10 @@
    "events": [
     {
      "type": "DOWNLOAD_COMPLETE",
-     "dolphinType": "netplay"
+     "dolphinType": "netplay",
+     "dolphinVersion": {
+      "$ppo": "undefined"
+     }
     },
     {
      "type": "DOWNLOAD_COMPLETE",
@@ -7091,7 +7136,10 @@
      "type": "CLOSED",
      "instanceId": "p2",
      "dolphinType": "playback",
-     "exitCode": 0
+     "exitCode": 0,
+     "replaced": {
+      "$ppo": "undefined"
+     }
     }
    ],
    "log": [],
@@ -7355,7 +7403,10 @@
     },
     {
      "type": "DOWNLOAD_COMPLETE",
-     "dolphinType": "netplay"
+     "dolphinType": "netplay",
+     "dolphinVersion": {
+      "$ppo": "undefined"
+     }
     }
    ],
    "log": [],
@@ -7735,7 +7786,10 @@
    "events": [
     {
      "type": "DOWNLOAD_COMPLETE",
-     "dolphinType": "netplay"
+     "dolphinType": "netplay",
+     "dolphinVersion": {
+      "$ppo": "undefined"
+     }
     }
    ],
    "log": [
@@ -8224,11 +8278,17 @@
     },
     {
      "type": "DOWNLOAD_COMPLETE",
-     "dolphinType": "netplay"
+     "dolphinType": "netplay",
+     "dolphinVersion": {
+      "$ppo": "undefined"
+     }
     },
     {
      "type": "DOWNLOAD_COMPLETE",
-     "dolphinType": "netplay"
+     "dolphinType": "netplay",
+     "dolphinVersion": {
+      "$ppo": "undefined"
+     }
     },
     {
      "type": "DOWNLOAD_START",
@@ -8254,7 +8314,10 @@
     },
     {
      "type": "DOWNLOAD_COMPLETE",
-     "dolphinType": "netplay"
+     "dolphinType": "netplay",
+     "dolphinVersion": {
+      "$ppo": "undefined"
+     }
     }
    ],
    "log": [
@@ -8634,7 +8697,10 @@
    "events": [
     {
      "type": "DOWNLOAD_COMPLETE",
-     "dolphinType": "netplay"
+     "dolphinType": "netplay",
+     "dolphinVersion": {
+      "$ppo": "undefined"
+     }
     },
     {
      "type": "DOWNLOAD_COMPLETE",
@@ -8824,7 +8890,10 @@
    "events": [
     {
      "type": "DOWNLOAD_COMPLETE",
-     "dolphinType": "netplay"
+     "dolphinType": "netplay",
+     "dolphinVersion": {
+      "$ppo": "undefined"
+     }
     },
     {
      "type": "DOWNLOAD_COMPLETE",

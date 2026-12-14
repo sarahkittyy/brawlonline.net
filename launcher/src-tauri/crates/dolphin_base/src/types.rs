@@ -1012,6 +1012,8 @@ pub struct DolphinPlaybackClosedEvent {
     /// A Windows exit code is a DWORD (a crash is 3221225477), which Node reports as it is.
     pub exit_code: Option<i64>,
     /// Closed by the launcher to start it again (on another Project+ release's card), not by the player.
+    /// In a playback or render Dolphin's close the key is always written, `undefined` for `None`
+    /// (`DolphinClosedEvent`'s serializer); Configure's close has no such key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replaced: Option<bool>,
     /// The key order of the object the original sends: a playback or render Dolphin's close
@@ -1053,8 +1055,18 @@ impl Serialize for DolphinClosedEvent {
                     map.serialize_entry("dolphinType", "playback")?;
                 }
                 map.serialize_entry("exitCode", &event.exit_code)?;
-                if let Some(replaced) = event.replaced {
-                    map.serialize_entry("replaced", &replaced)?;
+                if event.dolphin_type_first {
+                    // (Configure's close has no such key.)
+                    if let Some(replaced) = event.replaced {
+                        map.serialize_entry("replaced", &replaced)?;
+                    }
+                } else {
+                    // `replaced: created.replaced || undefined`: the key is always there, undefined
+                    // unless the launcher closed it to start it again.
+                    match event.replaced {
+                        Some(replaced) => map.serialize_entry("replaced", &replaced)?,
+                        None => map.serialize_entry("replaced", &ppo_ipc::js::undefined())?,
+                    }
                 }
                 map.end()
             }

@@ -3249,7 +3249,10 @@
    "events": [
     {
      "type": "DOWNLOAD_COMPLETE",
-     "dolphinType": "netplay"
+     "dolphinType": "netplay",
+     "dolphinVersion": {
+      "$ppo": "undefined"
+     }
     }
    ],
    "log": [
@@ -3351,7 +3354,10 @@
     },
     {
      "type": "DOWNLOAD_COMPLETE",
-     "dolphinType": "netplay"
+     "dolphinType": "netplay",
+     "dolphinVersion": {
+      "$ppo": "undefined"
+     }
     },
     {
      "type": "DOWNLOAD_COMPLETE",
@@ -3773,7 +3779,10 @@
      "result": {
       "status": "playing",
       "release": null,
-      "skipped": 0
+      "skipped": 0,
+      "skippedRelease": {
+       "$ppo": "undefined"
+      }
      },
      "paths": [
       "<tmp>\\none.brep",
@@ -4028,7 +4037,10 @@
    "events": [
     {
      "type": "DOWNLOAD_COMPLETE",
-     "dolphinType": "netplay"
+     "dolphinType": "netplay",
+     "dolphinVersion": {
+      "$ppo": "undefined"
+     }
     }
    ],
    "log": [
