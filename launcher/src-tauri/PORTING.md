@@ -339,6 +339,11 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   no status; logged errors have no stack; a Windows crash code above 2,147,483,647 reaches the
   page negative until `ppo-dolphin-base`'s `exit_code` is wider than `i32`; `configureDolphin`'s
   error listener logs where the original throws an uncaught exception in the main process.
+- `ppo-dolphin` part B: replays are resolved one after another (the original: all at once; the
+  answers are the same); the `commandId` of a playback is set on the manager's copy of the
+  request, not the caller's object; the warnings for a failed texture look cannot appear;
+  without the app's picture host (`DolphinHost::search_game_art_host`) no search picture is
+  kept.
 - The app: the first start on an Electron profile writes one log line of its own ("Moving N
   localStorage entries from the Electron launcher's profile"), a lone surrogate in a stored key
   or value arrives as U+FFFD, and what the Electron launcher stores after that start is not
@@ -467,8 +472,8 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 17 | emissary | `dolphin/emissary/` | `ppo-emissary` | ported (Windows; the probe, extract and engine child processes are tested with doubles only) |
 | 18 | brawlback | `dolphin/brawlback/` (without `remote_zip`) | `ppo-brawlback`, `ppo-brawlback-inflate64` | ported (Windows; the whole set-up with a real release zip is proved by the manager's golden run, not the endpoints'; `brawlback.e2e.test.ts`, which needs Brawlback's real release and two Dolphins, is not ported) |
 | 19 | dolphin core A | `instance.ts`; the manager's state, closing, paths, moving folders, bundled Dolphin, settings | `ppo-dolphin` | ported (Windows; not proved by a golden run: three move refusals that need something else running, a replays move that fails half-way, `importConfig`, `installDolphin` with Project+ or a disc image, EmissaryRecomp's closing branches) |
-| 19b | dolphin core B | the manager's launching (playback, render, netplay, Emissary, mods, Project Punch, plus-family), Project+ files, saves, releases, cards | `ppo-dolphin` | doing |
-| 19c | dolphin core C | snapshot makers, the card migration, `setup.ts` + `ipc.ts`, the traits other crates wait for | `ppo-dolphin` | todo (after 19b) |
+| 19b | dolphin core B | the manager's launching (playback, render, netplay, Emissary, mods, Project Punch, plus-family), Project+ files, saves, releases, cards | `ppo-dolphin` | ported (Windows). Proved by golden steps: an Other Games game offline, Project Punch without a disc, mods of Project+ refused, the search list, Remove on Project+, the refusals. NOT yet proved by a golden run, because they need Project+'s files in place: Play, a replay with a disc set, the render Dolphin, EmissaryRecomp's launch and close paths, `_repairBundledDolphin` (planned with 19c, with a made-up installed Project+) |
+| 19c | dolphin core C | the card migration, snapshot makers, `setup.ts` + `ipc.ts`, the traits other crates wait for, the launch paths' golden steps | `ppo-dolphin` | doing |
 | 20 | main services | ISO check, network diagnostics, logs archive, GPU events, hang watch, updater's rules, `main/setup.ts` | `ppo-main` | ported (Windows) |
 | 21 | life of the app | single instance, links (`takeBrawlLinks`), opened files, quitting, what `main.ts` starts | `app` | done (Windows; the table and what each crate registers at the switch-over are in `app/PORT_NOTES.md` section 7) |
 | 22 | switch-over | every crate wired into `app`, `PPO_BACKEND=rust`, all probes, sidecar deleted | `app` | todo |
