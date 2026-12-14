@@ -139,7 +139,7 @@ impl Ctx {
         let mut names: Vec<String> = entries.map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
         names.sort_by(|a, b| ppo_common::js::compare(a, b));
         for name in names {
-            let p = format!("{at}\\{name}");
+            let p = format!("{at}{}{name}", std::path::MAIN_SEPARATOR);
             let r = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
             if std::fs::metadata(&p).unwrap().is_dir() {
                 out.push(json!({ "path": r }));

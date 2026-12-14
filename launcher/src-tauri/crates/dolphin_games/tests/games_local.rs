@@ -219,9 +219,9 @@ async fn gets_the_games_save_with_it_and_a_save_the_catalog_gained_after_the_gam
     one.games.install("rex").await.unwrap();
     let installed = one.games.installed().await.remove(0);
     let save_dir = installed.save_dir.clone().unwrap();
-    assert_eq!(save_dir, ctx.dir.path("games/rex/save/data").replace('/', "\\"));
+    assert_eq!(save_dir, ctx.dir.path("games/rex/save/data").replace('/', std::path::MAIN_SEPARATOR_STR));
     assert_eq!(sorted_dir(&save_dir), ["autosv0.bin", "banner.bin"]);
-    assert_eq!(read(&format!("{save_dir}\\autosv0.bin")), save[0].1);
+    assert_eq!(read(&format!("{save_dir}{}autosv0.bin", std::path::MAIN_SEPARATOR)), save[0].1);
     // Once there, not fetched again.
     let asked = one.store.asked("https://store.test/rex/save.bin");
     one.games.fetch_saves().await.unwrap();
@@ -240,7 +240,7 @@ async fn gets_the_games_save_with_it_and_a_save_the_catalog_gained_after_the_gam
     two.games.fetch_saves().await.unwrap();
     assert_eq!(two.store.asked(PACK), None);
     assert_eq!(ctx.installed_seen.lock().unwrap()[0][0].save_dir.as_deref(), Some(save_dir.as_str()));
-    assert_eq!(read(&format!("{save_dir}\\autosv0.bin")), b"rules: stock");
+    assert_eq!(read(&format!("{save_dir}{}autosv0.bin", std::path::MAIN_SEPARATOR)), b"rules: stock");
 }
 
 #[tokio::test]

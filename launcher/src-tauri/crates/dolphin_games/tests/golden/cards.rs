@@ -129,7 +129,7 @@ impl Run<'_> {
     /// The card file before a step and the local cards (`<dir>/local-<i>.raw`, missing for null).
     fn prepare(&mut self, step: &Value) -> (String, String, Vec<String>) {
         let dir = self.scratch();
-        let file = format!("{dir}\\card.raw");
+        let file = format!("{dir}{}card.raw", std::path::MAIN_SEPARATOR);
         if let Some(start) = step.get("start").and_then(Value::as_str) {
             let mut data = self.blobs[start].clone();
             if let Some(cut) = step.get("startCut").and_then(Value::as_u64) {
@@ -142,14 +142,14 @@ impl Run<'_> {
         }
         let mut local = Vec::new();
         for (i, l) in step.get("local").and_then(Value::as_array).cloned().unwrap_or_default().iter().enumerate() {
-            let p = format!("{dir}\\local-{i}.raw");
+            let p = format!("{dir}{}local-{i}.raw", std::path::MAIN_SEPARATOR);
             if let Some(name) = l.as_str() {
                 std::fs::write(&p, &self.blobs[name]).unwrap();
             }
             local.push(p);
         }
         if step.get("localSelf").and_then(Value::as_bool) == Some(true) {
-            local.push(format!("{dir}\\.\\card.raw"));
+            local.push(format!("{dir}{S}.{S}card.raw", S = std::path::MAIN_SEPARATOR));
         }
         (dir, file, local)
     }
@@ -236,7 +236,7 @@ impl Run<'_> {
             }
             "localPieces" => {
                 let dir = self.scratch();
-                let file = format!("{dir}\\local.raw");
+                let file = format!("{dir}{}local.raw", std::path::MAIN_SEPARATOR);
                 if let Some(b) = step["blob"].as_str() {
                     std::fs::write(&file, &blobs[b]).unwrap();
                 }

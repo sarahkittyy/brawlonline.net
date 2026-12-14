@@ -265,7 +265,8 @@ async fn size_of(path: &str) -> Option<u64> {
     stat(path).await.map(|m| m.len())
 }
 
-/// The folders in `dir` (readdir withFileTypes, `isDirectory()`), in the order the system gives.
+/// The folders in `dir` (readdir withFileTypes, `isDirectory()`), in readdir's order
+/// (`ppo_common::node_fs::sort_as_readdir`).
 async fn dirs_in(dir: &str) -> GamesResult<Vec<String>> {
     let d = dir.to_owned();
     crate::file::blocking(move || {
@@ -276,6 +277,7 @@ async fn dirs_in(dir: &str) -> GamesResult<Vec<String>> {
                 out.push(e.file_name().to_string_lossy().into_owned());
             }
         }
+        ppo_common::node_fs::sort_as_readdir(&mut out, |n| n);
         Ok(out)
     })
     .await

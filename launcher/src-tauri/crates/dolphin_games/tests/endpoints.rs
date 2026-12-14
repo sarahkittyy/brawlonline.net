@@ -198,7 +198,7 @@ async fn every_channel_answers_as_setup_ts_does() {
 
     assert_eq!(call(&registry, GAMES_OPEN_FOLDER, json!({ "id": "../x" })).await.unwrap_err(), "Error: Not a game.");
     assert_eq!(call(&registry, GAMES_OPEN_FOLDER, json!({ "id": "rex" })).await.unwrap(), json!({ "success": true }));
-    assert_eq!(opened.all(), [format!("{}\\games\\rex", dir.path("netplay"))]);
+    assert_eq!(opened.all(), [format!("{}{S}games{S}rex", dir.path("netplay"), S = std::path::MAIN_SEPARATOR)]);
 
     assert_eq!(call(&registry, GAMES_REMOVE, json!({ "id": "rex" })).await.unwrap(), json!({ "success": true }));
     assert!(calls.all().iter().any(|c| c == "setCatalogGames [] Some(\"rex\")"));
