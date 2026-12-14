@@ -826,6 +826,368 @@
    }
   },
   {
+   "name": "bundle entries: 0",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "Error",
+    "message": "Bad entry in the bundled Dolphin's manifest: 0",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle entries: false",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "Error",
+    "message": "Bad entry in the bundled Dolphin's manifest: false",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle entries: null",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "Error",
+    "message": "Bad entry in the bundled Dolphin's manifest: null",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle entries: 5",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "TypeError",
+    "message": "name.includes is not a function",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle entries: true",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "TypeError",
+    "message": "name.includes is not a function",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle entries: object",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "TypeError",
+    "message": "name.includes is not a function",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle entries: array with a slash",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "Error",
+    "message": "Bad entry in the bundled Dolphin's manifest: a,/",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle entries: array with a backslash",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "Error",
+    "message": "Bad entry in the bundled Dolphin's manifest: x,\\",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle entries: array",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "TypeError",
+    "message": "The \"path\" argument must be of type string. Received an instance of Array",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
+   "name": "bundle entries: nested",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "Error",
+    "message": "Bad entry in the bundled Dolphin's manifest: /",
+    "code": null
+   }
+  },
+  {
+   "name": "installed entries: same version",
+   "progress": [],
+   "logs": [],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "889538a5fc517c93d41fcc5fc99ca8e027e98873b97f616a35649a3a0abd8a0a"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/x.ini",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    },
+    {
+     "path": "dolphin.json",
+     "kind": "file",
+     "size": 93,
+     "sha256": "053ebfa57c93e46b63c0119edead1b6b099eb0ce14866eba0408b5f9cb6dea28"
+    }
+   ],
+   "manifestText": "{\"version\":\"0.1.7\",\"executable\":\"Dolphin.exe\",\"entries\":[5,\"Dolphin.exe\"],\"files\":1,\"size\":5}",
+   "result": {
+    "action": "unchanged",
+    "manifest": {
+     "version": "0.1.7",
+     "executable": "Dolphin.exe",
+     "entries": [
+      "Dolphin.exe"
+     ],
+     "files": 1,
+     "size": 5
+    }
+   }
+  },
+  {
+   "name": "installed entries: null",
+   "progress": [],
+   "logs": [
+    "Installing Dolphin 0.1.7 from <root>\\bundles\\odd-good into <root>\\dest\\h-null\\netplay (was 0.1.0)"
+   ],
+   "tree": [
+    {
+     "path": ".old-dolphin",
+     "kind": "dir"
+    },
+    {
+     "path": ".old-dolphin/<time>",
+     "kind": "dir"
+    },
+    {
+     "path": ".old-dolphin/<time>/Sys",
+     "kind": "dir"
+    },
+    {
+     "path": ".old-dolphin/<time>/Sys/x.ini",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    },
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "889538a5fc517c93d41fcc5fc99ca8e027e98873b97f616a35649a3a0abd8a0a"
+    }
+   ],
+   "manifestText": null,
+   "error": {
+    "class": "TypeError",
+    "message": "Cannot read properties of null (reading 'includes')",
+    "code": null
+   }
+  },
+  {
+   "name": "installed entries: array",
+   "progress": [],
+   "logs": [
+    "Installing Dolphin 0.1.7 from <root>\\bundles\\odd-good into <root>\\dest\\h-array\\netplay (was 0.1.0)"
+   ],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "889538a5fc517c93d41fcc5fc99ca8e027e98873b97f616a35649a3a0abd8a0a"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/x.ini",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    }
+   ],
+   "manifestText": null,
+   "error": {
+    "class": "TypeError",
+    "message": "The \"path\" argument must be of type string. Received an instance of Array",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
+   "name": "installed entries: skipped array, then an object",
+   "progress": [],
+   "logs": [
+    "Installing Dolphin 0.1.7 from <root>\\bundles\\odd-good into <root>\\dest\\h-skipped-array-then-an-object\\netplay (was 0.1.0)"
+   ],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "889538a5fc517c93d41fcc5fc99ca8e027e98873b97f616a35649a3a0abd8a0a"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/x.ini",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    }
+   ],
+   "manifestText": null,
+   "error": {
+    "class": "TypeError",
+    "message": "name.includes is not a function",
+    "code": null
+   }
+  },
+  {
+   "name": "installed entries: skipped arrays",
+   "progress": [],
+   "logs": [
+    "Installing Dolphin 0.1.7 from <root>\\bundles\\odd-good into <root>\\dest\\h-skipped-arrays\\netplay (was 0.1.0)"
+   ],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "889538a5fc517c93d41fcc5fc99ca8e027e98873b97f616a35649a3a0abd8a0a"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/x.ini",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    }
+   ],
+   "manifestText": null,
+   "error": {
+    "class": "TypeError",
+    "message": "name.includes is not a function",
+    "code": null
+   }
+  },
+  {
+   "name": "installed entries: numbers",
+   "progress": [],
+   "logs": [
+    "Installing Dolphin 0.1.7 from <root>\\bundles\\odd-good into <root>\\dest\\h-numbers\\netplay (was 0.1.0)"
+   ],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "889538a5fc517c93d41fcc5fc99ca8e027e98873b97f616a35649a3a0abd8a0a"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/x.ini",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    }
+   ],
+   "manifestText": null,
+   "error": {
+    "class": "TypeError",
+    "message": "name.includes is not a function",
+    "code": null
+   }
+  },
+  {
+   "name": "installed entries: launcher's own",
+   "progress": [],
+   "logs": [
+    "The bundled Dolphin (<root>\\bundles\\odd-good) is 0.1.7, not the launcher's 0.2.0: the launcher's last update did not replace every file"
+   ],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "889538a5fc517c93d41fcc5fc99ca8e027e98873b97f616a35649a3a0abd8a0a"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/x.ini",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    },
+    {
+     "path": "dolphin.json",
+     "kind": "file",
+     "size": 93,
+     "sha256": "d4400834995bc0f5def9258a3e3078e9c21f01374433bfdc7091b9f7c628eff1"
+    }
+   ],
+   "manifestText": "{\"version\":\"0.2.0\",\"executable\":\"Dolphin.exe\",\"entries\":[\"Dolphin.exe\",9],\"files\":1,\"size\":5}",
+   "error": {
+    "class": "TypeError",
+    "message": "The \"path\" argument must be of type string. Received type number (9)",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
    "name": "bundleTotals",
    "result": {
     "files": 5,
@@ -1373,6 +1735,82 @@
    ]
   },
   {
+   "name": "rebaseSettings: clips null",
+   "error": {
+    "class": "TypeError",
+    "message": "Cannot read properties of null (reading 'path')",
+    "code": null
+   }
+  },
+  {
+   "name": "rebaseSettings: clips null, no move",
+   "error": {
+    "class": "TypeError",
+    "message": "Cannot read properties of null (reading 'path')",
+    "code": null
+   }
+  },
+  {
+   "name": "rebaseSettings: clips no path",
+   "error": {
+    "class": "TypeError",
+    "message": "The \"paths[0]\" argument must be of type string. Received undefined",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
+   "name": "rebaseSettings: clips no path, no move",
+   "result": []
+  },
+  {
+   "name": "rebaseSettings: clips a number",
+   "error": {
+    "class": "TypeError",
+    "message": "The \"paths[0]\" argument must be of type string. Received type number (5)",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
+   "name": "rebaseSettings: clips an array",
+   "error": {
+    "class": "TypeError",
+    "message": "The \"paths[0]\" argument must be of type string. Received an instance of Array",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
+   "name": "rebaseSettings: clips an object",
+   "error": {
+    "class": "TypeError",
+    "message": "The \"paths[0]\" argument must be of type string. Received an instance of Object",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
+   "name": "rebaseSettings: clips null path",
+   "error": {
+    "class": "TypeError",
+    "message": "The \"paths[0]\" argument must be of type string. Received null",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
+   "name": "rebaseSettings: clips a text",
+   "error": {
+    "class": "TypeError",
+    "message": "The \"paths[0]\" argument must be of type string. Received undefined",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
+   "name": "rebaseSettings: clips true",
+   "error": {
+    "class": "TypeError",
+    "message": "The \"paths[0]\" argument must be of type string. Received type boolean (true)",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
    "name": "seed",
    "progress": [
     [
@@ -1463,6 +1901,280 @@
     }
    ],
    "result": null
+  },
+  {
+   "name": "importConfig: over a User folder",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Config",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Config/Dolphin.ini",
+     "kind": "file",
+     "size": 10,
+     "sha256": "79905e4bfab58cea7ddd6d7541493e6fd8c868d4803288f053a5328d5efb136a"
+    },
+    {
+     "path": "User/Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/title",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/title/x.bin",
+     "kind": "file",
+     "size": 100,
+     "sha256": "80f93e8c7d0e1e083e6aab0b073011d858d092951eb4bb2d595cd43173e04704"
+    },
+    {
+     "path": "User/ini-link",
+     "kind": "link",
+     "target": "<root>\\imp\\old-a\\User\\Config\\Dolphin.ini"
+    },
+    {
+     "path": "User/keep.txt",
+     "kind": "file",
+     "size": 4,
+     "sha256": "3fd30542fe3f61b14bd4a4b2dc0b6fb30fa6f63ebce52dd1778aaa8c4dc02cff"
+    },
+    {
+     "path": "User/wii-link",
+     "kind": "link",
+     "target": "<root>\\imp\\old-a\\User\\Wii"
+    }
+   ],
+   "result": null
+  },
+  {
+   "name": "importConfig: into a new folder",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Config",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Config/Dolphin.ini",
+     "kind": "file",
+     "size": 10,
+     "sha256": "79905e4bfab58cea7ddd6d7541493e6fd8c868d4803288f053a5328d5efb136a"
+    },
+    {
+     "path": "User/Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/title",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/title/x.bin",
+     "kind": "file",
+     "size": 100,
+     "sha256": "80f93e8c7d0e1e083e6aab0b073011d858d092951eb4bb2d595cd43173e04704"
+    },
+    {
+     "path": "User/ini-link",
+     "kind": "link",
+     "target": "<root>\\imp\\old-a\\User\\Config\\Dolphin.ini"
+    },
+    {
+     "path": "User/wii-link",
+     "kind": "link",
+     "target": "<root>\\imp\\old-a\\User\\Wii"
+    }
+   ],
+   "result": null
+  },
+  {
+   "name": "importConfig: no User folder",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    }
+   ],
+   "result": null
+  },
+  {
+   "name": "importConfig: the same folder",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/x",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    }
+   ],
+   "error": {
+    "class": "NodeError",
+    "message": "Invalid src or dest: cp returned EINVAL (src and dest cannot be the same) \\\\?\\<root>\\imp\\d\\User",
+    "code": "ERR_FS_CP_EINVAL"
+   }
+  },
+  {
+   "name": "importConfig: into itself",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    }
+   ],
+   "error": {
+    "class": "NodeError",
+    "message": "Invalid src or dest: cp returned EINVAL (cannot copy \\\\?\\<root>\\imp\\e\\User to a subdirectory of self \\\\?\\<root>\\imp\\e\\User\\inside\\User) \\\\?\\<root>\\imp\\e\\User\\inside\\User",
+    "code": "ERR_FS_CP_EINVAL"
+   }
+  },
+  {
+   "name": "importConfig: a folder over a file",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Config",
+     "kind": "file",
+     "size": 6,
+     "sha256": "7365d029861e32c521f8089b00a6fb32daf0615025b69b599d1ce53501b845c2"
+    }
+   ],
+   "error": {
+    "class": "NodeError",
+    "message": "Cannot overwrite non-directory with directory: cp returned EISDIR (cannot overwrite non-directory \\\\?\\<root>\\imp\\f\\User\\Config with directory \\\\?\\<root>\\imp\\old-f\\User\\Config) \\\\?\\<root>\\imp\\f\\User\\Config",
+    "code": "ERR_FS_CP_DIR_TO_NON_DIR"
+   }
+  },
+  {
+   "name": "importConfig: a file over a folder",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/x",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    }
+   ],
+   "error": {
+    "class": "NodeError",
+    "message": "Cannot overwrite directory with non-directory: cp returned ENOTDIR (cannot overwrite directory \\\\?\\<root>\\imp\\g\\User\\Wii with non-directory \\\\?\\<root>\\imp\\old-g\\User\\Wii) \\\\?\\<root>\\imp\\g\\User\\Wii",
+    "code": "ERR_FS_CP_NON_DIR_TO_DIR"
+   }
+  },
+  {
+   "name": "importConfig: a link over a file",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/l",
+     "kind": "file",
+     "size": 6,
+     "sha256": "7365d029861e32c521f8089b00a6fb32daf0615025b69b599d1ce53501b845c2"
+    }
+   ],
+   "error": {
+    "class": "Error",
+    "message": "EEXIST: file already exists, symlink '<root>\\imp\\old-h\\User\\target.txt' -> '<root>\\imp\\h\\User\\l'",
+    "code": "EEXIST"
+   }
+  },
+  {
+   "name": "importConfig: a link over a link inside its target",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/deeper",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/deeper/y",
+     "kind": "file",
+     "size": 1,
+     "sha256": "a1fce4363854ff888cff4b8e7875d600c2682390412a8cf79b37d0b11148b0fa"
+    },
+    {
+     "path": "User/Wii/x",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    },
+    {
+     "path": "User/Wii-link",
+     "kind": "link",
+     "target": "<root>\\imp\\i\\User\\Wii"
+    }
+   ],
+   "error": {
+    "class": "NodeError",
+    "message": "Cannot overwrite symlink in subdirectory of self: cp returned EINVAL (cannot overwrite <root>\\imp\\i\\User\\Wii with <root>\\imp\\i\\User\\Wii\\deeper) \\\\?\\<root>\\imp\\i\\User\\Wii-link",
+    "code": "ERR_FS_CP_SYMLINK_TO_SUBDIRECTORY"
+   }
+  },
+  {
+   "name": "importConfig: a folder link over a link to a folder inside it",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/deeper",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/deeper/y",
+     "kind": "file",
+     "size": 1,
+     "sha256": "a1fce4363854ff888cff4b8e7875d600c2682390412a8cf79b37d0b11148b0fa"
+    },
+    {
+     "path": "User/Wii-link",
+     "kind": "link",
+     "target": "<root>\\imp\\j\\User\\Wii\\deeper"
+    }
+   ],
+   "error": {
+    "class": "NodeError",
+    "message": "Invalid src or dest: cp returned EINVAL (cannot copy <root>\\imp\\j\\User\\Wii to a subdirectory of self <root>\\imp\\j\\User\\Wii\\deeper) \\\\?\\<root>\\imp\\j\\User\\Wii-link",
+    "code": "ERR_FS_CP_EINVAL"
+   }
   }
  ]
 }

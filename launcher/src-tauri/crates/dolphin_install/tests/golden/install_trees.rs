@@ -8,7 +8,7 @@ use ppo_core::Platform;
 use ppo_dolphin_install::bundled_dolphin::*;
 use ppo_dolphin_install::error::ErrorKind;
 use ppo_dolphin_install::local_installation::{LocalDolphinInstallation, SeedProgress};
-use ppo_dolphin_install::main_folder::{choose_main_folder, rebase_settings, FolderMove, RebaseSettingsInput};
+use ppo_dolphin_install::main_folder::{choose_main_folder, rebase_settings, try_rebase_settings, FolderMove, RebaseSettingsInput};
 use ppo_dolphin_install::move_game_files::*;
 use ppo_dolphin_install::{BoxFuture, InstallError, InstallResult};
 use ppo_dolphin_base::types::DolphinLaunchType;
@@ -51,15 +51,23 @@ impl Ctx {
         for name in names {
             let p = join(&[at, &name]);
             let r = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
+            // (A failed install leaves the old build's folder, named by the time.)
+            let shown = match r.strip_prefix(".old-dolphin/") {
+                Some(rest) => {
+                    let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+                    if digits > 0 { format!(".old-dolphin/<time>{}", &rest[digits..]) } else { r.clone() }
+                }
+                None => r.clone(),
+            };
             let meta = std::fs::symlink_metadata(&p).unwrap();
             if meta.file_type().is_symlink() {
-                out.push(json!({ "path": r, "kind": "link", "target": self.masked(&std::fs::read_link(&p).unwrap().to_string_lossy()) }));
+                out.push(json!({ "path": shown, "kind": "link", "target": self.masked(&std::fs::read_link(&p).unwrap().to_string_lossy()) }));
             } else if meta.is_dir() {
-                out.push(json!({ "path": r, "kind": "dir" }));
+                out.push(json!({ "path": shown, "kind": "dir" }));
                 self.walk(&p, &r, out);
             } else {
                 let data = std::fs::read(&p).unwrap();
-                out.push(json!({ "path": r, "kind": "file", "size": data.len(), "sha256": ppo_dolphin_install::sd_card::sha256(&data) }));
+                out.push(json!({ "path": shown, "kind": "file", "size": data.len(), "sha256": ppo_dolphin_install::sd_card::sha256(&data) }));
             }
         }
     }
@@ -69,6 +77,8 @@ impl Ctx {
             ErrorKind::DiskSpace => "DiskSpaceError",
             ErrorKind::GameFilesMove => "GameFilesMoveError",
             ErrorKind::MainFolder => "MainFolderError",
+            ErrorKind::Type => "TypeError",
+            ErrorKind::System => "NodeError",
             _ => "Error",
         };
         // The disk space message names the scratch folder's drive, which differs between runs.
@@ -247,6 +257,55 @@ async fn install_trees_match_the_typescript() {
     let tiny: &FreeFn = &|_: &str| -> BoxFuture<'static, Option<f64>> { Box::pin(async { Some(1024.0 * 1024.0) }) };
     let de = d(&c, "e");
     install(&mut c, "no room", &v1, &de, None, win, tiny).await;
+    // Hand-edited manifests whose entries are not all texts (CI writes texts only).
+    let odd_bundle = |dir: &str, entries: Value, version: &str| {
+        write(&join(&[dir, "Dolphin.exe"]), "exe-7");
+        let manifest = json!({ "version": version, "executable": "Dolphin.exe", "entries": entries, "files": 1, "size": 5 });
+        write(&join(&[dir, "dolphin.json"]), serde_json::to_string(&manifest).unwrap());
+    };
+    let odd_entries = [
+        ("0", json!([0])),
+        ("false", json!([false])),
+        ("null", json!(["Dolphin.exe", null])),
+        ("5", json!([5])),
+        ("true", json!([true])),
+        ("object", json!([{ "a": 1 }])),
+        ("array with a slash", json!([["a", "/"]])),
+        ("array with a backslash", json!([["x", "\\"]])),
+        ("array", json!(["Dolphin.exe", ["a"]])),
+        ("nested", json!([[null, 1.5, ["x", "/"]], "/"])),
+    ];
+    let df = d(&c, "f");
+    for (name, entries) in odd_entries {
+        let dir = b(&c, &format!("odd-{name}"));
+        odd_bundle(&dir, entries, "0.1.7");
+        install(&mut c, &format!("bundle entries: {name}"), &dir, &df, None, win, roomy).await;
+    }
+    let good = b(&c, "odd-good");
+    odd_bundle(&good, json!(["Dolphin.exe"]), "0.1.7");
+    let installed_with = |dest: &str, entries: Value, version: &str| {
+        write(&join(&[dest, "Dolphin.exe"]), "exe-0");
+        write(&join(&[dest, "Sys", "x.ini"]), "x");
+        let manifest = json!({ "version": version, "executable": "Dolphin.exe", "entries": entries, "files": 1, "size": 5 });
+        write(&join(&[dest, "dolphin.json"]), serde_json::to_string(&manifest).unwrap());
+    };
+    let dg = d(&c, "g");
+    installed_with(&dg, json!([5, "Dolphin.exe"]), "0.1.7");
+    install(&mut c, "installed entries: same version", &good, &dg, None, win, roomy).await;
+    for (name, slug, entries) in [
+        ("null", "null", json!(["Sys", null])),
+        ("array", "array", json!([["Sys"]])),
+        ("skipped array, then an object", "skipped-array-then-an-object", json!([["/"], { "a": 1 }])),
+        ("skipped arrays", "skipped-arrays", json!([["/"], ["\\"], 7, 7])),
+        ("numbers", "numbers", json!([7, 7])),
+    ] {
+        let dest = d(&c, &format!("h-{slug}"));
+        installed_with(&dest, entries, "0.1.0");
+        install(&mut c, &format!("installed entries: {name}"), &good, &dest, None, win, roomy).await;
+    }
+    let di = d(&c, "i");
+    installed_with(&di, json!(["Dolphin.exe", 9]), "0.2.0");
+    install(&mut c, "installed entries: launcher's own", &good, &di, Some("0.2.0"), win, roomy).await;
     let totals = bundle_totals(&v1, &["Dolphin.exe".into(), "Sys".into(), "dll".into(), "missing".into()]).await;
     c.push("bundleTotals", Map::new(), totals.map(|t| json!({ "files": t.files, "size": t.size })));
     let first = first_missing_file(&v1, &dc, &["Dolphin.exe".into(), "Sys".into()]).await;
@@ -348,6 +407,28 @@ async fn install_trees_match_the_typescript() {
     let escaped = serde_json::to_string(&c.s()).unwrap();
     let updates: Value = serde_json::from_str(&text.replace(&escaped[1..escaped.len() - 1], "<root>")).unwrap();
     c.push("rebaseSettings", Map::new(), Ok(updates));
+    // Hand-edited manual clips (the settings file is not checked).
+    let odd_clips = [
+        ("null", json!([{ "path": "a" }, null]), true),
+        ("null, no move", json!([null]), false),
+        ("no path", json!([{ "startFrame": 1 }]), true),
+        ("no path, no move", json!([{ "startFrame": 1 }]), false),
+        ("a number", json!([{ "path": 5 }]), true),
+        ("an array", json!([{ "path": ["x"] }]), true),
+        ("an object", json!([{ "path": { "a": 1 } }]), true),
+        ("null path", json!([{ "path": null }]), true),
+        ("a text", json!(["clip"]), true),
+        ("true", json!([{ "path": true }]), true),
+    ];
+    for (name, clips, moved) in odd_clips {
+        let clips = clips.as_array().unwrap().clone();
+        let moves = if moved { vec![FolderMove { from: "C:\\a".into(), to: "D:\\b".into() }] } else { Vec::new() };
+        let updates = try_rebase_settings(
+            RebaseSettingsInput { extra_slp_paths: &[], clips_folder: None, favorite_highlights: &[], manual_clips: &clips },
+            &moves,
+        );
+        c.push(&format!("rebaseSettings: clips {name}"), Map::new(), updates.map(|u| serde_json::to_value(u).unwrap()));
+    }
 
     // local_installation's seed from a template
     let template = c.p("seed/template");
@@ -379,6 +460,65 @@ async fn install_trees_match_the_typescript() {
     );
     fields.insert("tree".into(), c.tree(inst.user_folder()));
     c.push("seed", fields, Ok(Value::Null));
+
+    // local_installation's importConfig (fs.promises.cp with recursive and force)
+    fn link(target: &str, p: &str, dir: bool) {
+        std::fs::create_dir_all(std::path::Path::new(p).parent().unwrap()).unwrap();
+        if dir {
+            std::os::windows::fs::symlink_dir(target, p).unwrap();
+        } else {
+            std::os::windows::fs::symlink_file(target, p).unwrap();
+        }
+    }
+    type Prepare<'p> = &'p dyn Fn(&str, &str);
+    let cases: Vec<(&str, &str, &str, Prepare<'_>)> = vec![
+        ("over a User folder", "imp/a", "imp/old-a", &|user: &str, old: &str| {
+            write(&join(&[old, "Config", "Dolphin.ini"]), "[Core]\nnew");
+            write(&join(&[old, "Wii", "title", "x.bin"]), vec![1u8; 100]);
+            write(&join(&[old, "Cache", "y"]), "stale");
+            link(&join(&["Config", "Dolphin.ini"]), &join(&[old, "ini-link"]), false);
+            link("Wii", &join(&[old, "wii-link"]), true);
+            write(&join(&[user, "Config", "Dolphin.ini"]), "old");
+            write(&join(&[user, "keep.txt"]), "mine");
+            link("keep.txt", &join(&[user, "ini-link"]), false);
+        }),
+        ("into a new folder", "imp/b", "imp/old-a", &|_: &str, _: &str| {}),
+        ("no User folder", "imp/c", "imp/nothing", &|_: &str, _: &str| {}),
+        ("the same folder", "imp/d", "imp/d", &|user: &str, _: &str| write(&join(&[user, "x"]), "x")),
+        ("into itself", "imp/e/User/inside", "imp/e", &|_: &str, old: &str| write(&join(&[old, "x"]), "x")),
+        ("a folder over a file", "imp/f", "imp/old-f", &|user: &str, old: &str| {
+            write(&join(&[old, "Config", "Dolphin.ini"]), "new");
+            write(&join(&[user, "Config"]), "a file");
+        }),
+        ("a file over a folder", "imp/g", "imp/old-g", &|user: &str, old: &str| {
+            write(&join(&[old, "Wii"]), "a file");
+            write(&join(&[user, "Wii", "x"]), "x");
+        }),
+        ("a link over a file", "imp/h", "imp/old-h", &|user: &str, old: &str| {
+            write(&join(&[old, "target.txt"]), "t");
+            link("target.txt", &join(&[old, "l"]), false);
+            write(&join(&[user, "l"]), "a file");
+        }),
+        ("a link over a link inside its target", "imp/i", "imp/old-i", &|user: &str, old: &str| {
+            write(&join(&[old, "Wii", "x"]), "x");
+            link(&join(&[user, "Wii", "deeper"]), &join(&[old, "Wii-link"]), true);
+            write(&join(&[user, "Wii", "deeper", "y"]), "y");
+            link(&join(&[user, "Wii"]), &join(&[user, "Wii-link"]), true);
+        }),
+        ("a folder link over a link to a folder inside it", "imp/j", "imp/old-j", &|user: &str, _old: &str| {
+            write(&join(&[user, "Wii", "deeper", "y"]), "y");
+            link(&join(&[user, "Wii"]), &join(&[_old, "Wii-link"]), true);
+            link(&join(&[user, "Wii", "deeper"]), &join(&[user, "Wii-link"]), true);
+        }),
+    ];
+    for (name, data, from, prepare) in cases {
+        let inst = LocalDolphinInstallation::new(DolphinLaunchType::Netplay, &c.p("imp/Dolphin.exe"), &c.p(data), None, false);
+        prepare(inst.user_folder(), &join(&[&c.p(from), "User"]));
+        let result = inst.import_config(&c.p(from)).await.map(|_| Value::Null);
+        let mut fields = Map::new();
+        fields.insert("tree".into(), c.tree(&c.p(data)));
+        c.push(&format!("importConfig: {name}"), fields, result);
+    }
 
     let expected = golden("install_trees.json");
     let expected = expected["steps"].as_array().unwrap();

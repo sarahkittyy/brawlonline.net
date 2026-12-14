@@ -109,7 +109,31 @@ impl<'a> From<&'a SettingsSchema> for RebaseSettingsInput<'a> {
 /// The settings that hold paths of moved folders, changed to the new paths: the other replay
 /// folders (Dolphin's own one is in the game files' User folder), the clips folder, the starred
 /// highlights (keyed by replay path, favorites.ts) and the manual clips. Empty when none does.
+///
+/// A manual clip whose `path` is not a text is left as it is here; [`try_rebase_settings`] throws
+/// what the original throws for it.
 pub fn rebase_settings(settings: RebaseSettingsInput<'_>, moves: &[FolderMove]) -> Vec<SettingUpdate> {
+    rebase_settings_with(settings, moves, false).unwrap_or_default()
+}
+
+/// `rebaseSettings` with its errors: a manual clip that is `null` throws V8's TypeError of
+/// `clip.path`, and one whose `path` is not a text throws `path.resolve`'s when there is a move.
+pub fn try_rebase_settings(settings: RebaseSettingsInput<'_>, moves: &[FolderMove]) -> InstallResult<Vec<SettingUpdate>> {
+    rebase_settings_with(settings, moves, true)
+}
+
+fn rebase_settings_with(settings: RebaseSettingsInput<'_>, moves: &[FolderMove], throws: bool) -> InstallResult<Vec<SettingUpdate>> {
+    if throws {
+        for clip in settings.manual_clips {
+            if clip.is_null() {
+                return Err(InstallError::of(ErrorKind::Type, "Cannot read properties of null (reading 'path')"));
+            }
+            let path = clip.as_object().and_then(|o| o.get("path"));
+            if !moves.is_empty() && !path.is_some_and(Value::is_string) {
+                return Err(InstallError::invalid_path_arg("paths[0]", path));
+            }
+        }
+    }
     let mut updates = Vec::new();
     let extra_slp_paths: Vec<String> = settings.extra_slp_paths.iter().map(|p| rebase_all(p, moves)).collect();
     if extra_slp_paths.iter().zip(settings.extra_slp_paths).any(|(p, was)| p != was) {
@@ -144,7 +168,7 @@ pub fn rebase_settings(settings: RebaseSettingsInput<'_>, moves: &[FolderMove]) 
         .manual_clips
         .iter()
         .map(|clip| {
-            // (A clip without a text `path`: see PORT_NOTES.md, Deviations.)
+            // (A clip without a text `path`: `try_rebase_settings` threw already.)
             let Some(path) = clip.get("path").and_then(Value::as_str) else {
                 return clip.clone();
             };
@@ -162,7 +186,7 @@ pub fn rebase_settings(settings: RebaseSettingsInput<'_>, moves: &[FolderMove]) 
     if any_clip_moved {
         updates.push(SettingUpdate::new("manualClips", manual_clips));
     }
-    updates
+    Ok(updates)
 }
 
 /// True if the replay folder `root_slp_path` is the launcher's own, which moves with the Brawl

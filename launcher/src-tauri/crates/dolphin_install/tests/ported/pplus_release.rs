@@ -99,6 +99,8 @@ pub fn release_files() -> Vec<(&'static str, Vec<u8>)> {
 
 /// The `beforeEach`: a case's folders and its own server.
 pub struct Case {
+    /// (Held: the folders go when the case does.)
+    #[allow(dead_code)]
     pub dir: TempDir,
     pub server: Server,
     pub target: PPlusTarget,

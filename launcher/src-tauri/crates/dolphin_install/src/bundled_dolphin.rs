@@ -25,7 +25,7 @@
 //! SPDX-License-Identifier: GPL-3.0-or-later
 
 use crate::disk_space::{ensure_free_space, FreeBytes};
-use crate::error::{InstallError, InstallResult};
+use crate::error::{ErrorKind, InstallError, InstallResult};
 use crate::fsx::{self, LinkKind};
 use crate::{clock, BoxFuture};
 use ppo_common::js;
@@ -74,8 +74,12 @@ pub struct DolphinBundleManifest {
     pub version: String,
     /// The Dolphin executable, relative to the bundle (e.g. `Dolphin.exe`, `usr/bin/project-plus-dolphin`).
     pub executable: String,
-    /// Top-level entries of the bundle.
+    /// Top-level entries of the bundle (the texts of `raw_entries`: all of them in every manifest
+    /// CI writes).
     pub entries: Vec<String>,
+    /// `entries` as the file has it (a hand-edited one may hold numbers, `null`, arrays...: the
+    /// install then fails where the original's does, with its error).
+    pub raw_entries: Vec<Value>,
     /// `files`, `None` where the file has no number there.
     pub files: Option<f64>,
     /// `size`, `None` where the file has no number there.
@@ -120,12 +124,12 @@ pub async fn read_dolphin_manifest(dir: &str) -> Option<DolphinBundleManifest> {
     let value = fsx::read_json(&node_path::join(&[dir, DOLPHIN_MANIFEST_NAME])).await?;
     let version = value.get("version")?.as_str()?.to_owned();
     let executable = value.get("executable")?.as_str()?.to_owned();
-    // (The original only wants an array; its entries are texts in every manifest CI writes. See
-    // PORT_NOTES.md, Deviations.)
-    let entries = value.get("entries")?.as_array()?.iter().map(|e| e.as_str().map(str::to_owned)).collect::<Option<Vec<_>>>()?;
+    // (The original only wants an array.)
+    let raw_entries = value.get("entries")?.as_array()?.clone();
+    let entries = raw_entries.iter().filter_map(Value::as_str).map(str::to_owned).collect();
     let files = value.get("files").and_then(Value::as_f64);
     let size = value.get("size").and_then(Value::as_f64);
-    Some(DolphinBundleManifest { version, executable, entries, files, size, value })
+    Some(DolphinBundleManifest { version, executable, entries, raw_entries, files, size, value })
 }
 
 /// `bundledDolphinSource`'s `ctx`.
@@ -145,6 +149,52 @@ pub fn bundled_dolphin_source(ctx: &BundledDolphinSourceCtx<'_>) -> Option<Strin
         }
     }
     ctx.is_packaged.then(|| node_path::join(&[ctx.resources_path, BUNDLED_DOLPHIN_DIR]))
+}
+
+/// `String(v)` of a JSON value.
+fn js_string(v: &Value) -> String {
+    match v {
+        Value::Null => "null".to_owned(),
+        Value::Bool(b) => b.to_string(),
+        Value::Number(n) => js::number_to_string(n.as_f64().unwrap_or(f64::NAN)),
+        Value::String(s) => s.clone(),
+        // (`Array.prototype.join`: null as nothing)
+        Value::Array(a) => a.iter().map(|e| if e.is_null() { String::new() } else { js_string(e) }).collect::<Vec<_>>().join(","),
+        Value::Object(_) => "[object Object]".to_owned(),
+    }
+}
+
+/// The TypeError of `path.join(dir, v)` for a value that is not a text.
+fn path_type_error(v: &Value) -> InstallError {
+    InstallError::invalid_path_arg("path", Some(v))
+}
+
+/// `name.includes(text)` of an entry that is not a text: an array's own `includes`, else V8's
+/// TypeError.
+fn value_includes(name: &Value, text: &str) -> InstallResult<bool> {
+    match name {
+        Value::Array(a) => Ok(a.iter().any(|e| e.as_str() == Some(text))),
+        Value::Null => Err(InstallError::of(ErrorKind::Type, "Cannot read properties of null (reading 'includes')")),
+        _ => Err(InstallError::of(ErrorKind::Type, "name.includes is not a function")),
+    }
+}
+
+/// `checkEntryName` of an entry as the file has it.
+fn check_entry_value(name: &Value) -> InstallResult<()> {
+    if let Some(name) = name.as_str() {
+        return check_entry_name(name);
+    }
+    let falsy = match name {
+        Value::Null => true,
+        Value::Bool(b) => !b,
+        Value::Number(n) => n.as_f64().is_none_or(|n| n == 0.0 || n.is_nan()),
+        _ => false,
+    };
+    // (`name === "."` and the rest are false for a value that is not a text)
+    if falsy || value_includes(name, "/")? || value_includes(name, "\\")? {
+        return Err(InstallError::new(format!("Bad entry in the bundled Dolphin's manifest: {}", js_string(name))));
+    }
+    Ok(())
 }
 
 fn check_entry_name(name: &str) -> InstallResult<()> {
@@ -203,6 +253,13 @@ pub struct BundleTotals {
 /// The files and bytes under `entries` of `dir`, counted as dolphin-manifest.sh counts them: every
 /// entry that is not a directory is a file (a symbolic link too), its size that of what it points to.
 pub async fn bundle_totals(dir: &str, entries: &[String]) -> InstallResult<BundleTotals> {
+    let entries: Vec<Value> = entries.iter().map(|e| Value::String(e.clone())).collect();
+    bundle_totals_of(dir, &entries).await
+}
+
+/// `bundleTotals` of the entries as the file has them: one that is not a text throws
+/// `path.join`'s TypeError when its turn comes.
+async fn bundle_totals_of(dir: &str, entries: &[Value]) -> InstallResult<BundleTotals> {
     fn count<'a>(p: String, is_directory: bool, totals: &'a mut BundleTotals) -> BoxFuture<'a, InstallResult<()>> {
         Box::pin(async move {
             if is_directory {
@@ -222,6 +279,9 @@ pub async fn bundle_totals(dir: &str, entries: &[String]) -> InstallResult<Bundl
     }
     let mut totals = BundleTotals { files: 0.0, size: 0.0 };
     for name in entries {
+        let Some(name) = name.as_str() else {
+            return Err(path_type_error(name));
+        };
         if let Ok(st) = fsx::lstat(&node_path::join(&[dir, name])).await {
             count(node_path::join(&[dir, name]), st.is_dir(), &mut totals).await?;
         }
@@ -436,8 +496,8 @@ pub async fn install_bundled_dolphin(opts: InstallBundledDolphin<'_>) -> Install
             "The bundled Dolphin ({source_dir}) has no valid {DOLPHIN_MANIFEST_NAME}. Reinstall the launcher."
         )));
     };
-    for name in &manifest.entries {
-        check_entry_name(name)?;
+    for name in &manifest.raw_entries {
+        check_entry_value(name)?;
     }
     remove_old_builds(dest_dir, log).await;
     let installed = read_dolphin_manifest(dest_dir).await;
@@ -459,7 +519,7 @@ pub async fn install_bundled_dolphin(opts: InstallBundledDolphin<'_>) -> Install
             if let Some(installed) = &installed {
                 if release_of(&installed.version) == release_of(launcher_version)
                     && fsx::exists(&node_path::join(&[dest_dir, &installed.executable])).await
-                    && !short_of(installed, bundle_totals(dest_dir, &installed.entries).await?)
+                    && !short_of(installed, bundle_totals_of(dest_dir, &installed.raw_entries).await?)
                 {
                     log(format!("The installed Dolphin {} is the launcher's own and complete: keeping it", installed.version));
                     return Ok(BundledDolphinResult { action: BundledAction::Unchanged, manifest: installed.clone() });
@@ -468,7 +528,7 @@ pub async fn install_bundled_dolphin(opts: InstallBundledDolphin<'_>) -> Install
             return Err(InstallError::new(other_version_bundle_message(source_dir, &manifest, launcher_version)));
         }
     }
-    let bundled = bundle_totals(source_dir, &manifest.entries).await?;
+    let bundled = bundle_totals_of(source_dir, &manifest.raw_entries).await?;
     if short_of(&manifest, bundled) {
         // A complete install of this version (the bundle lost a file since) still plays.
         if same_version && !short_of(&manifest, bundle_totals(dest_dir, &manifest.entries).await?) {
@@ -510,14 +570,28 @@ pub async fn install_bundled_dolphin(opts: InstallBundledDolphin<'_>) -> Install
     fsx::mkdir_p(dest_dir).await?;
     // The manifest goes first (removed) and last (written): an interrupted install is redone.
     fsx::rm_force(&node_path::join(&[dest_dir, DOLPHIN_MANIFEST_NAME])).await?;
-    let mut old: Vec<&str> = Vec::new();
-    for name in installed.iter().flat_map(|installed| installed.entries.iter()).chain(manifest.entries.iter()) {
-        if !old.contains(&name.as_str()) {
+    // `new Set([...installed.entries, ...manifest.entries])`: texts, numbers, booleans and null are
+    // one when equal, arrays and objects never.
+    let mut old: Vec<&Value> = Vec::new();
+    for name in installed.iter().flat_map(|installed| installed.raw_entries.iter()).chain(manifest.raw_entries.iter()) {
+        let one_of = |a: &Value| match (a, name) {
+            (Value::Array(_) | Value::Object(_), _) | (_, Value::Array(_) | Value::Object(_)) => false,
+            (Value::Number(a), Value::Number(b)) => a.as_f64() == b.as_f64(),
+            (a, b) => a == b,
+        };
+        if !old.iter().any(|a| one_of(a)) {
             old.push(name);
         }
     }
     let trash = node_path::join(&[dest_dir, OLD_DOLPHIN_DIR, &js::number_to_string(clock::date_now())]);
     for name in old {
+        let Some(name) = name.as_str() else {
+            // (an entry that is not a text: `name.includes` or `path.join` throws)
+            if !value_includes(name, "/")? && !value_includes(name, "\\")? {
+                return Err(path_type_error(name));
+            }
+            continue;
+        };
         if !is_protected(name) && name != OLD_DOLPHIN_DIR && !name.contains('/') && !name.contains('\\') && name != "." && name != ".." {
             move_aside(&node_path::join(&[dest_dir, name]), &node_path::join(&[&trash, name]), log).await?;
         }

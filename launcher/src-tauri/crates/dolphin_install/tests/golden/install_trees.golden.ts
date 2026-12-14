@@ -64,15 +64,17 @@ function tree(dir: string): TreeEntry[] | null {
     for (const name of fs.readdirSync(at).sort()) {
       const p = path.join(at, name);
       const r = rel ? `${rel}/${name}` : name;
+      // (A failed install leaves the old build's folder, named by the time.)
+      const shown = r.replace(/^\.old-dolphin\/\d+/, ".old-dolphin/<time>");
       const st = fs.lstatSync(p);
       if (st.isSymbolicLink()) {
-        out.push({ path: r, kind: "link", target: masked(fs.readlinkSync(p)) });
+        out.push({ path: shown, kind: "link", target: masked(fs.readlinkSync(p)) });
       } else if (st.isDirectory()) {
-        out.push({ path: r, kind: "dir" });
+        out.push({ path: shown, kind: "dir" });
         walk(p, r);
       } else {
         const data = fs.readFileSync(p);
-        out.push({ path: r, kind: "file", size: data.length, sha256: sha256(data) });
+        out.push({ path: shown, kind: "file", size: data.length, sha256: sha256(data) });
       }
     }
   };
@@ -191,6 +193,58 @@ async function main() {
   await step("manifest without totals", (s) => install(s, { sourceDir: b("nototals"), freeBytes: roomy }, d("c")));
   await step("no room", (s) =>
     install(s, { sourceDir: b("v1"), freeBytes: async () => 1024 * 1024, platform: "win32" }, d("e")),
+  );
+  // Hand-edited manifests whose entries are not all texts (CI writes texts only).
+  const oddBundle = (name: string, entries: unknown[], version = "0.1.7") => {
+    write(path.join(b(name), "Dolphin.exe"), "exe-7");
+    write(
+      path.join(b(name), "dolphin.json"),
+      JSON.stringify({ version, executable: "Dolphin.exe", entries, files: 1, size: 5 }),
+    );
+  };
+  const oddEntries: [string, unknown[]][] = [
+    ["0", [0]],
+    ["false", [false]],
+    ["null", ["Dolphin.exe", null]],
+    ["5", [5]],
+    ["true", [true]],
+    ["object", [{ a: 1 }]],
+    ["array with a slash", [["a", "/"]]],
+    ["array with a backslash", [["x", "\\"]]],
+    ["array", ["Dolphin.exe", ["a"]]],
+    ["nested", [[null, 1.5, ["x", "/"]], "/"]],
+  ];
+  for (const [name, entries] of oddEntries) {
+    oddBundle(`odd-${name}`, entries);
+    await step(`bundle entries: ${name}`, (s) => install(s, { sourceDir: b(`odd-${name}`), freeBytes: roomy }, d("f")));
+  }
+  oddBundle("odd-good", ["Dolphin.exe"]);
+  const installedWith = (dest: string, entries: unknown[], version: string) => {
+    write(path.join(dest, "Dolphin.exe"), "exe-0");
+    write(path.join(dest, "Sys", "x.ini"), "x");
+    write(
+      path.join(dest, "dolphin.json"),
+      JSON.stringify({ version, executable: "Dolphin.exe", entries, files: 1, size: 5 }),
+    );
+  };
+  installedWith(d("g"), [5, "Dolphin.exe"], "0.1.7");
+  await step("installed entries: same version", (s) =>
+    install(s, { sourceDir: b("odd-good"), freeBytes: roomy }, d("g")),
+  );
+  for (const [name, entries] of [
+    ["null", ["Sys", null]],
+    ["array", [["Sys"]]],
+    ["skipped array, then an object", [["/"], { a: 1 }]],
+    ["skipped arrays", [["/"], ["\\"], 7, 7]],
+    ["numbers", [7, 7]],
+  ] as [string, unknown[]][]) {
+    const dest = d(`h-${name.replace(/[^a-z]+/g, "-")}`);
+    installedWith(dest, entries, "0.1.0");
+    await step(`installed entries: ${name}`, (s) => install(s, { sourceDir: b("odd-good"), freeBytes: roomy }, dest));
+  }
+  installedWith(d("i"), ["Dolphin.exe", 9], "0.2.0");
+  await step("installed entries: launcher's own", (s) =>
+    install(s, { sourceDir: b("odd-good"), launcherVersion: "0.2.0", freeBytes: roomy }, d("i")),
   );
   await step("bundleTotals", async () => bundled.bundleTotals(b("v1"), ["Dolphin.exe", "Sys", "dll", "missing"]));
   await step("firstMissingFile", async () =>
@@ -342,6 +396,28 @@ async function main() {
     return JSON.parse(JSON.stringify(updates).split(JSON.stringify(scratch).slice(1, -1)).join("<root>"));
   });
 
+  // Hand-edited manual clips (the settings file is not checked).
+  const oddClips: [string, unknown[], boolean][] = [
+    ["null", [{ path: "a" }, null], true],
+    ["null, no move", [null], false],
+    ["no path", [{ startFrame: 1 }], true],
+    ["no path, no move", [{ startFrame: 1 }], false],
+    ["a number", [{ path: 5 }], true],
+    ["an array", [{ path: ["x"] }], true],
+    ["an object", [{ path: { a: 1 } }], true],
+    ["null path", [{ path: null }], true],
+    ["a text", ["clip"], true],
+    ["true", [{ path: true }], true],
+  ];
+  for (const [name, manualClips, moved] of oddClips) {
+    await step(`rebaseSettings: clips ${name}`, async () =>
+      mainFolder.rebaseSettings(
+        { extraSlpPaths: [], clipsFolder: null, favoriteHighlights: [], manualClips },
+        moved ? [{ from: "C:\\a", to: "D:\\b" }] : [],
+      ),
+    );
+  }
+
   // local_installation's seed from a template
   const template = path.join(scratch, "seed", "template");
   write(path.join(template, "Launcher", "Project+ Netplay Launcher.dol"), Buffer.alloc(3000, 1));
@@ -364,6 +440,73 @@ async function main() {
     s.logs = logLines.map((l) => masked(l).replace(/ in \d+\.\d s$/, " in <time> s"));
     s.tree = tree(inst.userFolder);
     return null;
+  });
+
+  // local_installation's importConfig (fs.promises.cp with recursive and force)
+  const importCase = async (
+    name: string,
+    data: string,
+    from: string,
+    prepare: (user: string, oldUser: string) => void,
+  ) => {
+    await step(`importConfig: ${name}`, async (s) => {
+      const inst = new local.LocalDolphinInstallation(
+        "netplay",
+        path.join(scratch, "imp", "Dolphin.exe"),
+        path.join(scratch, data),
+      );
+      prepare(inst.userFolder, path.join(scratch, from, "User"));
+      try {
+        await inst.importConfig(path.join(scratch, from));
+      } finally {
+        s.tree = tree(path.join(scratch, data));
+      }
+      return null;
+    });
+  };
+  const link = (target: string, p: string, type?: "dir" | "file") => {
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.symlinkSync(target, p, type);
+  };
+  await importCase("over a User folder", "imp/a", "imp/old-a", (user, old) => {
+    write(path.join(old, "Config", "Dolphin.ini"), "[Core]\nnew");
+    write(path.join(old, "Wii", "title", "x.bin"), Buffer.alloc(100, 1));
+    write(path.join(old, "Cache", "y"), "stale");
+    link(path.join("Config", "Dolphin.ini"), path.join(old, "ini-link"));
+    link("Wii", path.join(old, "wii-link"), "dir");
+    write(path.join(user, "Config", "Dolphin.ini"), "old");
+    write(path.join(user, "keep.txt"), "mine");
+    link("keep.txt", path.join(user, "ini-link"));
+  });
+  await importCase("into a new folder", "imp/b", "imp/old-a", () => undefined);
+  await importCase("no User folder", "imp/c", "imp/nothing", () => undefined);
+  await importCase("the same folder", "imp/d", "imp/d", (user) => write(path.join(user, "x"), "x"));
+  await importCase("into itself", "imp/e/User/inside", "imp/e", (user, old) => {
+    write(path.join(old, "x"), "x");
+  });
+  await importCase("a folder over a file", "imp/f", "imp/old-f", (user, old) => {
+    write(path.join(old, "Config", "Dolphin.ini"), "new");
+    write(path.join(user, "Config"), "a file");
+  });
+  await importCase("a file over a folder", "imp/g", "imp/old-g", (user, old) => {
+    write(path.join(old, "Wii"), "a file");
+    write(path.join(user, "Wii", "x"), "x");
+  });
+  await importCase("a link over a file", "imp/h", "imp/old-h", (user, old) => {
+    write(path.join(old, "target.txt"), "t");
+    link("target.txt", path.join(old, "l"));
+    write(path.join(user, "l"), "a file");
+  });
+  await importCase("a link over a link inside its target", "imp/i", "imp/old-i", (user, old) => {
+    write(path.join(old, "Wii", "x"), "x");
+    link(path.join(user, "Wii", "deeper"), path.join(old, "Wii-link"), "dir");
+    write(path.join(user, "Wii", "deeper", "y"), "y");
+    link(path.join(user, "Wii"), path.join(user, "Wii-link"), "dir");
+  });
+  await importCase("a folder link over a link to a folder inside it", "imp/j", "imp/old-j", (user, old) => {
+    write(path.join(user, "Wii", "deeper", "y"), "y");
+    link(path.join(user, "Wii"), path.join(old, "Wii-link"), "dir");
+    link(path.join(user, "Wii", "deeper"), path.join(user, "Wii-link"), "dir");
   });
 
   console.log(JSON.stringify({ steps }, null, 1));

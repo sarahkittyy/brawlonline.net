@@ -235,10 +235,15 @@ fn same_path_or_inside(target: &str, protected_path: &str) -> bool {
     t == p || t.starts_with(&if p.ends_with(sep) { p.clone() } else { format!("{p}{sep}") })
 }
 
-/// Whether the two paths are one file (the same `ino` and `dev`).
+/// Whether the two paths are one file: `stat`'s `ino` not 0 and the same `ino` and `dev`.
 async fn same_file(a: &str, b: &str) -> bool {
     let (a, b) = (a.to_owned(), b.to_owned());
-    tokio::task::spawn_blocking(move || same_file::is_same_file(&a, &b).unwrap_or(false)).await.unwrap_or(false)
+    tokio::task::spawn_blocking(move || match (fsx::file_identity(&a, true), fsx::file_identity(&b, true)) {
+        (Some(a), Some(b)) => a.1 != 0 && a == b,
+        _ => false,
+    })
+    .await
+    .unwrap_or(false)
 }
 
 /// Fails if `target` is (or is inside) a protected path, or is the same file as one.

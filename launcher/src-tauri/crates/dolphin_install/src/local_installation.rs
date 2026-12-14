@@ -333,7 +333,7 @@ impl LocalDolphinInstallation {
             return Ok(());
         }
 
-        fsx::copy_tree(&old_user_folder, &new_user_folder, true).await?;
+        fsx::node_cp(&old_user_folder, &new_user_folder).await?;
 
         // we shouldn't keep the old cache folder since it might be out of date
         self.clear_cache().await

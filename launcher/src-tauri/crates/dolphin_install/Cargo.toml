@@ -30,8 +30,6 @@ crc32fast = "1"
 # Deflate64 (zip method 9): what brawlback/inflate64.ts unpacks, until that file's port can be given in.
 deflate64 = "0.1"
 regex = "1"
-# fs.stat's ino and dev compared (sd_card sameFile).
-same-file = "1"
 # new URL(text): a download's file name, a file URL.
 url = "2"
 sha2 = "0.11"

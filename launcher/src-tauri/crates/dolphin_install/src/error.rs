@@ -32,6 +32,9 @@ pub enum ErrorKind {
     Type,
     /// An `AbortError` (`signal.throwIfAborted()`'s DOMException).
     Abort,
+    /// One of Node's SystemErrors with an `ERR_...` code of its own (fs.cp's refusals): its class
+    /// is `NodeError`, its `name` "SystemError".
+    System,
 }
 
 /// pplus_versions.ts `PPlusVersionErrorCode`.
@@ -88,6 +91,22 @@ impl InstallError {
         Self { kind, message: message.into(), code: None, path: None }
     }
 
+    /// Node's TypeError (ERR_INVALID_ARG_TYPE) of a path function given `value` for its argument
+    /// `arg` (`path.join`'s "path", `path.resolve`'s "paths[0]", ...): `None` is `undefined`.
+    pub fn invalid_path_arg(arg: &str, value: Option<&serde_json::Value>) -> Self {
+        use serde_json::Value;
+        let received = match value {
+            None => "undefined".to_owned(),
+            Some(Value::Null) => "null".to_owned(),
+            Some(Value::Bool(b)) => format!("type boolean ({b})"),
+            Some(Value::Number(n)) => format!("type number ({})", ppo_common::js::number_to_string(n.as_f64().unwrap_or(f64::NAN))),
+            Some(Value::String(s)) => format!("type string ('{s}')"),
+            Some(Value::Array(_)) => "an instance of Array".to_owned(),
+            Some(Value::Object(_)) => "an instance of Object".to_owned(),
+        };
+        Self::of(ErrorKind::Type, format!("The \"{arg}\" argument must be of type string. Received {received}")).with_code("ERR_INVALID_ARG_TYPE")
+    }
+
     pub fn with_code(mut self, code: impl Into<String>) -> Self {
         self.code = Some(code.into());
         self
@@ -133,6 +152,7 @@ impl InstallError {
             ErrorKind::Range => "RangeError",
             ErrorKind::Type => "TypeError",
             ErrorKind::Abort => "AbortError",
+            ErrorKind::System => "SystemError",
             // The other subclasses do not set `name`.
             _ => "Error",
         }

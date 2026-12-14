@@ -2,7 +2,7 @@
 //! (`ENOENT: no such file or directory, scandir 'C:\x'`: the code, the syscall's name and the
 //! path) so that `err.code` branches and messages in log lines are the original's.
 
-use crate::error::{InstallError, InstallResult};
+use crate::error::{ErrorKind, InstallError, InstallResult};
 use ppo_common::node_fs;
 use std::fs::Metadata;
 use std::path::Path;
@@ -323,15 +323,11 @@ pub(crate) fn time_ms(time: std::time::SystemTime) -> f64 {
     }
 }
 
-/// A tree copied over another: folders made where missing (then given the source's mode), files
-/// replaced (unlinked, copied, given the source's mode), links made again.
-/// - `absolute_links: true`: `fs.promises.cp(src, dest, { recursive: true, force: true })` (Node
-///   20's lib/internal/fs/cp), which makes a relative link's target absolute.
-/// - `absolute_links: false`: fs-extra's `copy(src, dest)`, which keeps a link's target as written
-///   (what a macOS .app bundle's signature needs).
-///
-/// Their refusals (`src` and `dest` the same, a folder over a file, `dest` inside `src`) are not
-/// written here.
+/// fs-extra's `copy(src, dest)`, as the macOS install uses it: folders made where missing (then
+/// given the source's mode), files replaced (unlinked, copied, given the source's mode), links
+/// made again with their targets as written (what a macOS .app bundle's signature needs). Its
+/// refusals (`src` and `dest` the same, a folder over a file, `dest` inside `src`) are not written
+/// here. (`absolute_links: true` makes a relative link's target absolute.)
 pub(crate) fn copy_tree<'a>(src: &'a str, dest: &'a str, absolute_links: bool) -> crate::BoxFuture<'a, InstallResult<()>> {
     use ppo_dolphin_base::node_path;
     Box::pin(async move {
@@ -366,6 +362,255 @@ pub(crate) fn copy_tree<'a>(src: &'a str, dest: &'a str, absolute_links: bool) -
             chmod_like(dest, &src_stat).await
         }
     })
+}
+
+/// A file's `ino` and `dev` as `lstat` (`follow: false`) or `stat` gives them: the volume's serial
+/// number and the file index on Windows (libuv's), `None` when it cannot be read.
+pub(crate) fn file_identity(p: &str, follow: bool) -> Option<(u64, u64)> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+        use windows_sys::Win32::Storage::FileSystem::{
+            CreateFileW, GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+            FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+        };
+        let wide: Vec<u16> = std::ffi::OsStr::new(p).encode_wide().chain(std::iter::once(0)).collect();
+        let flags = if follow { FILE_FLAG_BACKUP_SEMANTICS } else { FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT };
+        // SAFETY: plain Win32 calls on buffers that live for the calls; the handle is closed.
+        unsafe {
+            let handle = CreateFileW(
+                wide.as_ptr(),
+                FILE_READ_ATTRIBUTES,
+                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                std::ptr::null(),
+                OPEN_EXISTING,
+                flags,
+                std::ptr::null_mut(),
+            );
+            if handle == INVALID_HANDLE_VALUE {
+                return None;
+            }
+            let mut info: BY_HANDLE_FILE_INFORMATION = std::mem::zeroed();
+            let ok = GetFileInformationByHandle(handle, &mut info);
+            CloseHandle(handle);
+            (ok != 0).then(|| (u64::from(info.dwVolumeSerialNumber), (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow)))
+        }
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let meta = if follow { std::fs::metadata(p) } else { std::fs::symlink_metadata(p) }.ok()?;
+        Some((meta.dev(), meta.ino()))
+    }
+}
+
+/// A `stat` of fs/cp.js: what it is and its `ino`/`dev`.
+struct CpStat {
+    meta: Metadata,
+    id: Option<(u64, u64)>,
+}
+
+/// `areIdentical(srcStat, destStat)`: `destStat.ino && destStat.dev && ino === ino && dev === dev`.
+fn cp_identical(src: &CpStat, dest: &CpStat) -> bool {
+    match (src.id, dest.id) {
+        (Some(a), Some(b)) => b.0 != 0 && b.1 != 0 && a == b,
+        _ => false,
+    }
+}
+
+async fn cp_lstat(p: &str) -> InstallResult<CpStat> {
+    let meta = lstat(p).await?;
+    let owned = p.to_owned();
+    let id = tokio::task::spawn_blocking(move || file_identity(&owned, false)).await.ok().flatten();
+    Ok(CpStat { meta, id })
+}
+
+/// A refusal of fs/cp.js: Node's SystemError (`<prefix>: cp returned <errno> (<message>) <dest>`).
+fn cp_error(code: &str, prefix: &str, errno: &str, message: &str, dest: &str) -> InstallError {
+    InstallError::of(ErrorKind::System, format!("{prefix}: cp returned {errno} ({message}) {dest}")).with_code(code).with_path(dest)
+}
+
+fn cp_einval(message: &str, dest: &str) -> InstallError {
+    cp_error("ERR_FS_CP_EINVAL", "Invalid src or dest", "EINVAL", message, dest)
+}
+
+/// `path.toNamespacedPath(p)`: fs.promises.cp works on these, and its refusals name them (on
+/// Windows the `\\?\` form of the full path; the errors of the calls it makes do not, Node's own
+/// texts leave the prefix out).
+fn namespaced(p: &str) -> String {
+    use ppo_dolphin_base::node_path;
+    if !cfg!(windows) {
+        return p.to_owned();
+    }
+    let resolved = node_path::resolve(&[p]);
+    if resolved.encode_utf16().count() <= 2 {
+        return p.to_owned();
+    }
+    if let Some(rest) = resolved.strip_prefix("\\\\") {
+        if !rest.starts_with('?') && !rest.starts_with('.') {
+            return format!("\\\\?\\UNC\\{rest}");
+        }
+    } else if resolved.as_bytes().get(1) == Some(&b':') && resolved.as_bytes().get(2) == Some(&b'\\') {
+        return format!("\\\\?\\{resolved}");
+    }
+    p.to_owned()
+}
+
+/// `isSrcSubdir(src, dest)`: every part of `resolve(src)` is the same part of `resolve(dest)`.
+fn cp_is_src_subdir(src: &str, dest: &str) -> bool {
+    use ppo_dolphin_base::node_path;
+    let parts = |p: &str| -> Vec<String> { node_path::resolve(&[p]).split(node_path::sep()).filter(|s| !s.is_empty()).map(str::to_owned).collect() };
+    let (src, dest) = (parts(src), parts(dest));
+    src.iter().enumerate().all(|(i, cur)| dest.get(i) == Some(cur))
+}
+
+/// `checkPaths(src, dest)`: both `lstat`ed (a missing `dest` is `None`), then the refusals.
+async fn cp_check_paths(src: &str, dest: &str) -> InstallResult<(CpStat, Option<CpStat>)> {
+    let src_stat = cp_lstat(src).await?;
+    let dest_stat = match cp_lstat(dest).await {
+        Ok(st) => Some(st),
+        Err(err) if err.code() == "ENOENT" => None,
+        Err(err) => return Err(err),
+    };
+    if let Some(dest_stat) = &dest_stat {
+        let (src, dest) = (&namespaced(src), &namespaced(dest));
+        if cp_identical(&src_stat, dest_stat) {
+            return Err(cp_einval("src and dest cannot be the same", dest));
+        }
+        if src_stat.meta.is_dir() && !dest_stat.meta.is_dir() {
+            return Err(cp_error(
+                "ERR_FS_CP_DIR_TO_NON_DIR",
+                "Cannot overwrite non-directory with directory",
+                "EISDIR",
+                &format!("cannot overwrite non-directory {dest} with directory {src}"),
+                dest,
+            ));
+        }
+        if !src_stat.meta.is_dir() && dest_stat.meta.is_dir() {
+            return Err(cp_error(
+                "ERR_FS_CP_NON_DIR_TO_DIR",
+                "Cannot overwrite directory with non-directory",
+                "ENOTDIR",
+                &format!("cannot overwrite directory {dest} with non-directory {src}"),
+                dest,
+            ));
+        }
+    }
+    if src_stat.meta.is_dir() && cp_is_src_subdir(src, dest) {
+        let (src, dest) = (namespaced(src), namespaced(dest));
+        return Err(cp_einval(&format!("cannot copy {src} to a subdirectory of self {dest}"), &dest));
+    }
+    Ok((src_stat, dest_stat))
+}
+
+/// `checkParentPaths(src, srcStat, dest)`: no folder above `dest` (followed, as `stat` does) is `src`.
+async fn cp_check_parent_paths(src: &str, src_stat: &CpStat, dest: &str) -> InstallResult<()> {
+    use ppo_dolphin_base::node_path;
+    let src_parent = node_path::resolve(&[&node_path::dirname(src)]);
+    let mut dest_parent = node_path::resolve(&[&node_path::dirname(dest)]);
+    loop {
+        // (`destParent === parse(destParent).root`: a root is its own folder)
+        if dest_parent == src_parent || node_path::dirname(&dest_parent) == dest_parent {
+            return Ok(());
+        }
+        let meta = match stat(&dest_parent).await {
+            Ok(meta) => meta,
+            Err(err) if err.code() == "ENOENT" => return Ok(()),
+            Err(err) => return Err(err),
+        };
+        let owned = dest_parent.clone();
+        let id = tokio::task::spawn_blocking(move || file_identity(&owned, true)).await.ok().flatten();
+        if cp_identical(src_stat, &CpStat { meta, id }) {
+            let (src, dest) = (namespaced(src), namespaced(dest));
+            return Err(cp_einval(&format!("cannot copy {src} to a subdirectory of self {dest}"), &dest));
+        }
+        dest_parent = node_path::resolve(&[&node_path::dirname(&dest_parent)]);
+    }
+}
+
+/// `fs.promises.cp(src, dest, { recursive: true, force: true })`, written from Node 20's
+/// lib/internal/fs/cp/cp.js: its refusals (`src` and `dest` one, a folder over what is not one
+/// and the reverse, `dest` inside `src`, a link over one inside its target), folders made where
+/// missing (then given the source's mode), files unlinked and copied (given the source's mode),
+/// links made again with their targets made absolute.
+pub(crate) async fn node_cp(src: &str, dest: &str) -> InstallResult<()> {
+    use ppo_dolphin_base::node_path;
+    let (src_stat, dest_stat) = cp_check_paths(src, dest).await?;
+    cp_check_parent_paths(src, &src_stat, dest).await?;
+    let dest_parent = node_path::dirname(dest);
+    if !exists(&dest_parent).await {
+        mkdir_p(&dest_parent).await?;
+    }
+    cp_copy(dest_stat, src.to_owned(), dest.to_owned()).await
+}
+
+/// `getStatsForCopy(destStat, src, dest)`.
+fn cp_copy(dest_stat: Option<CpStat>, src: String, dest: String) -> crate::BoxFuture<'static, InstallResult<()>> {
+    use ppo_dolphin_base::node_path;
+    Box::pin(async move {
+        let src_stat = lstat(&src).await?;
+        if src_stat.is_dir() {
+            if dest_stat.is_none() {
+                tokio::fs::create_dir(&dest).await.map_err(|err| InstallError::io(&err, "mkdir", &dest))?;
+            }
+            // (`copyDir`: each entry checked as `src` was)
+            for name in readdir(&src).await? {
+                let (src_item, dest_item) = (node_path::join(&[&src, &name]), node_path::join(&[&dest, &name]));
+                let (_, item_dest_stat) = cp_check_paths(&src_item, &dest_item).await?;
+                cp_copy(item_dest_stat, src_item, dest_item).await?;
+            }
+            if dest_stat.is_none() {
+                chmod_like(&dest, &src_stat).await?;
+            }
+            Ok(())
+        } else if src_stat.is_symlink() {
+            // (`resolvedSrc` as Node has it: a relative target resolved from the namespaced `src`)
+            let mut resolved_src = readlink(&src).await?;
+            let mut shown_src = resolved_src.clone();
+            if !node_path::is_absolute(&resolved_src) {
+                resolved_src = node_path::resolve(&[&node_path::dirname(&src), &resolved_src]);
+                shown_src = namespaced(&resolved_src);
+            }
+            if dest_stat.is_none() {
+                return symlink(&resolved_src, &dest, LinkKind::Auto).await;
+            }
+            let mut shown_dest = match readlink(&dest).await {
+                Ok(target) => target,
+                Err(err) if err.code() == "EINVAL" || err.code() == "UNKNOWN" => return symlink(&resolved_src, &dest, LinkKind::Auto).await,
+                Err(err) => return Err(err),
+            };
+            if !node_path::is_absolute(&shown_dest) {
+                shown_dest = namespaced(&node_path::resolve(&[&node_path::dirname(&dest), &shown_dest]));
+            }
+            if cp_is_src_subdir(&shown_src, &shown_dest) {
+                return Err(cp_einval(&format!("cannot copy {shown_src} to a subdirectory of self {shown_dest}"), &namespaced(&dest)));
+            }
+            if stat(&src).await?.is_dir() && cp_is_src_subdir(&shown_dest, &shown_src) {
+                return Err(cp_error(
+                    "ERR_FS_CP_SYMLINK_TO_SUBDIRECTORY",
+                    "Cannot overwrite symlink in subdirectory of self",
+                    "EINVAL",
+                    &format!("cannot overwrite {shown_dest} with {shown_src}"),
+                    &namespaced(&dest),
+                ));
+            }
+            unlink(&dest).await?;
+            symlink(&resolved_src, &dest, LinkKind::Auto).await
+        } else {
+            // (a file; fs/cp.js also refuses sockets, FIFOs and unknown kinds, which Windows has not)
+            if dest_stat.is_some() {
+                unlink(&dest).await?;
+            }
+            copy_file(&src, &dest).await?;
+            chmod_like(&dest, &src_stat).await
+        }
+    })
+}
+
+/// `fs.promises.unlink(p)`.
+async fn unlink(p: &str) -> InstallResult<()> {
+    tokio::fs::remove_file(p).await.map_err(|err| InstallError::io(&err, "unlink", p))
 }
 
 /// `fs.promises.chmod(p, mode)`: on Windows libuv only sets or clears the read-only flag (by the

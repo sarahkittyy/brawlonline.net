@@ -35,10 +35,10 @@ One Rust module per TypeScript file, with the file's name. Kept current with eve
 | (node-stream-zip, as `pplus_release.ts` uses it) | `src/stream_zip.rs` | with pplus_release's | none yet |
 | `pplus_boot_files.ts` | `src/pplus_boot_files.rs` | 4 / 4 (local server, as pplus_release's) | none yet |
 | `pplus_versions.ts` | `src/pplus_versions.rs` | 9 / 9 (with `replayPPlusRelease` of `common/pplus_releases.ts`, tested here as in the original) | `pplus_versions.json`: 43 steps and 10 searches |
-| `bundled_dolphin.ts` | `src/bundled_dolphin.rs` | 15 / 15 (the copyFile spy is the `copy_file` hook) | `install_trees.json`: 21 steps |
+| `bundled_dolphin.ts` | `src/bundled_dolphin.rs` | 15 / 15 (the copyFile spy is the `copy_file` hook) | `install_trees.json`: 38 steps |
 | `move_game_files.ts` | `src/move_game_files.rs` | 11 / 11 | `install_trees.json`: 10 steps |
-| `main_folder.ts` | `src/main_folder.rs` | 8 / 8 | `install_trees.json`: 6 steps |
-| `local_installation.ts` | `src/local_installation.rs` | 5 / 5 (the LF/CRLF loop is two tests, `_lf` and `_crlf`) | `install_trees.json`: 1 step (the seed) |
+| `main_folder.ts` | `src/main_folder.rs` | 8 / 8 | `install_trees.json`: 16 steps |
+| `local_installation.ts` | `src/local_installation.rs` | 5 / 5 (the LF/CRLF loop is two tests, `_lf` and `_crlf`) | `install_trees.json`: 11 steps (the seed, `importConfig` 10 ways) |
 | `windows.ts` | `src/windows.rs` | no test file (1 of the port's own, `tests/ported/installers.rs`) | none |
 | `linux.ts` | `src/linux.rs` | no test file; never run | none |
 | `macos.ts` | `src/macos.rs` | no test file; its paths tested | none |
@@ -54,13 +54,19 @@ not read, cancelled, empty), 5 damaged archives each read both ways, 4 files tha
 and a cancelled extraction. Compared for each: the `Range` of every request in order, every
 progress call's numbers, the files left with their SHA-256, and the error's class, text and code.
 
-`install_trees.json` (from `tests/golden/install_trees.golden.ts`, Windows only): 38 steps.
+`install_trees.json` (from `tests/golden/install_trees.golden.ts`, Windows only): 75 steps.
 `installBundledDolphin` 15 ways (fresh, unchanged, a file missing, a file of another size, update,
 another launcher's version, staging, an old bundle over its own install, short bundle, no executable
-on Windows and on Linux, an entry outside the bundle, no manifest, no totals, no room), the bundle
-helpers 6 ways; `moveGameFiles` by rename and by copy, `removeGameFiles`, a failed move put back,
-`checkGameFilesTarget` 6 ways; `chooseMainFolder` 5 ways and `rebaseSettings`; one template seed
-with its progress and log lines. Compared for each: the answer or the error's class, text and code
+on Windows and on Linux, an entry outside the bundle, no manifest, no totals, no room), 17 hand-edited
+manifests whose entries are not all texts (in the bundle: 0, false, null, a number, true, an
+object, arrays; installed: the same version, five ways of installing over one, the launcher's own
+release), the bundle helpers 6 ways; `moveGameFiles` by rename and by copy, `removeGameFiles`, a failed move put back,
+`checkGameFilesTarget` 6 ways; `chooseMainFolder` 5 ways, `rebaseSettings` and 10 hand-edited
+manual clip lists (`null`, no path, a path that is a number, an array, an object, `null`, a clip
+that is a text, `true`; with and without a move); one template seed with its progress and log
+lines; `importConfig` 10 ways (over a User folder with file and folder links, into a new folder,
+no User folder, the same folder, into itself, a folder over a file and the reverse, a link over
+a file, a link over a link inside its target, a folder link over a link inside it). Compared for each: the answer or the error's class, text and code
 (the disk space text's drive written as `<drive>`), every progress call, the log lines, the tree
 left (kind, size, SHA-256, link targets) and the manifest's text.
 
@@ -215,14 +221,16 @@ fetches at once race (see Looks wrong).
 
 - `bundled_dolphin`: `install_bundled_dolphin(InstallBundledDolphin { launcher_version, on_progress, log, ..InstallBundledDolphin::new(source, dest) })`
   answers `BundledDolphinResult { action, manifest }`; `DolphinBundleManifest` serialises as the file
-  had it (`value`); `PROTECTED_ENTRIES` is an array in the Set's order (`is_protected(name)`);
+  had it (`value`), `entries` are its texts and `raw_entries` the array as read; `PROTECTED_ENTRIES` is an array in the Set's order (`is_protected(name)`);
   `bundled_dolphin_source(&BundledDolphinSourceCtx { env, is_packaged, resources_path })`.
 - `move_game_files`: `GameFilesMoveError` is kind `GameFilesMove`; `GAME_DATA_ENTRIES` is
   `game_data_entries()`; the `rename` test hook is `Option<&RenameFn>`; `install_folder: string |
   null = null` is `Option<&str>`.
 - `main_folder`: `MainFolderError` is kind `MainFolder`; `FolderMove` is defined here (ppo-replays
   has a copy); `rebase_settings` takes `RebaseSettingsInput` (`From<&ppo_settings::types::SettingsSchema>`),
-  manual clips as the setting's JSON objects, and answers `ppo_settings::types::SettingUpdate`s.
+  manual clips as the setting's JSON objects, and answers `ppo_settings::types::SettingUpdate`s;
+  `try_rebase_settings` is the same with the original's TypeError for a clip that is `null` or has
+  no text `path`.
 - `local_installation`: `LocalDolphinInstallation::new(launch_type, executable, data_folder,
   user_template, portable).with_default_root_slp_path(..)`; implements
   `ppo_dolphin_base::types::DolphinInstallation`; the TypeScript getters are methods
@@ -252,8 +260,18 @@ fetches at once race (see Looks wrong).
 - `ppo-common`: deletes with Node's (libuv 1.46) semantics. Rust's `remove_file` (and so
   `node_fs::rm_recursive_force` and `remove_tree`) deletes with POSIX semantics on Windows, which
   frees a held file's name at once, where Node's leaves it taken until the other handle closes
-  (the case `bundled_dolphin`'s `move_aside` was written for). The test that needs the old
-  behaviour makes it itself (`unlink_like_node`).
+  (the case `bundled_dolphin`'s `move_aside` was written for). The Node-style delete is written,
+  for ppo-common to take: `unlink_like_node(file)` in
+  `crates/dolphin_install/tests/ported/bundled_dolphin.rs` (SetFileInformationByHandle with
+  FileDispositionInfo on a handle opened for DELETE, as libuv 1.46's `fs__unlink`), with
+  `open_like_node(file)` beside it (libuv's open with every share mode, delete included). The test
+  `says_another_program_has_dolphin_open_when_an_old_file_cannot_be_moved_or_deleted` there
+  uses them.
+- `ppo-dolphin-base`, `config::ini_file::IniFile::save`: which call failed (`mkdir` of the
+  folder, `open` of the temporary file, `rename` over Dolphin.ini) and its paths, as a
+  `NodeError`; `local_installation` then gives the original's error texts (see Deviations).
+- The Dolphin manager (ppo-dolphin), `rebase_paths`: `main_folder::try_rebase_settings` instead of
+  `rebase_settings`, its error handled as the original's `_rebasePaths` throw (see Deviations).
 - The brawlback package, `brawlback/inflate64.ts` (`createInflate64()`): its port, to stand in for
   the `deflate64` crate in `remote_zip::Unpacker::Deflate64` (see Deviations).
 
@@ -286,62 +304,71 @@ fetches at once race (see Looks wrong).
 
 ## Deviations
 
-- `download`: `on_progress`'s total is 0 where the original has NaN (a `content-length` that is not
-  a number): `ppo_common::download`'s own deviation.
+Each with what someone outside could tell.
+
+- `download`: `on_progress`'s total is 0 where the original's is NaN (`ppo_common::download`'s
+  own deviation). Only a server whose `content-length` is not a number shows it: the progress
+  callback gets 0 as the total.
 - `execute_command`: a child that could not be waited for is an error with Node's text of the
-  system's failure; Node has no such case (its `close` event always comes).
-- `sd_card`: two files are one when the system says so (`same_file`: volume and file index, or
-  device and inode); the original also wants a non-zero inode. A manifest that someone edited so
-  that its `plugin.sdPath` or a `files` entry's `sdPath` is not a text makes the in-place patch
-  fail with a TypeError's text of this port's wording (the copy is then made again, as in the
-  original, and the log line names the failure).
-- `sd_card_in_place`: `read_in_place_state` answers `None` for a `state.json` whose entries are not
-  `{ sdPath, sha256 }` and `{ sdPath, file }` (the original hands such a record out as it is); the
-  record itself is kept and rewritten as the file has it, unknown keys included. A `files.json`
-  entry without a text `sdPath` makes the online files be made again (the original returns it).
+  system's failure; Node has no such case (its `close` event always comes). Only a failing
+  operating system shows it.
+- `sd_card`: a `manifest.json` in the card's folder that someone edited so that its
+  `plugin.sdPath` or a `files` entry's `sdPath` is not a text makes the in-place patch fail with a
+  TypeError's text of this port's wording; the copy is then made again, as in the original. Only
+  the log line's text differs.
+- `sd_card_in_place`: `read_in_place_state` answers `None` for a hand-edited `state.json` whose
+  entries are not `{ sdPath, sha256 }` and `{ sdPath, file }` (the original hands such a record
+  out as it is, and its callers then fail on it); the record itself is kept and rewritten as the
+  file has it. A `files.json` entry without a text `sdPath` makes the online files be made again
+  (the original returns it). Only hand-edited files show it.
 - `fetch::NodeFetch` does not know the address a redirected answer came from (Needs from others):
   the ranges of a release zip are each asked at the release's own address and redirected again,
-  where the original asks the signed address directly after the first (GitHub: one more request to
-  github.com per range). The requests themselves, their headers and their order are the same.
+  where the original asks the signed address directly after the first. GitHub sees one more
+  request to github.com per range; the bytes, the files and the progress are the same.
+- Node's fetch and `NodeFetch` send the same headers in another order and case (Needs from
+  others): a server that logs header order sees it.
 - Deflate64 (zip method 9) is unpacked by the `deflate64` crate, not by a port of
   `brawlback/inflate64.ts`: a damaged stream's error is "The packed data is damaged." where the
-  original adds which part in brackets ("(a stored block's length)", ...); a stream that ends early
-  has the original's text. The unpacked pieces handed on (the `unpack` progress calls of
-  `extract_large_entry`) are one per piece read, as the original's; they were compared for stored
-  blocks only (the golden file's Deflate64 entry).
-- `pplus_release`: `read_marker` gives a marker's `version`, `sha256` and `installedAt` as texts,
-  "" for one the file lacks or has as something else (the original hands out the parsed JSON as it
-  is). A `pplus.json` that is JSON but no object (a number, a text) counts as a marker without a
-  version, as in the original, where `marker.version` of it is undefined.
+  original adds which part in brackets ("(a stored block's length)", ...). Only a damaged
+  Deflate64 entry in a Brawlback archive shows it, in the error text.
 - `stream_zip` stands in for node-stream-zip (written from its source, for the calls
-  `pplus_release.ts` makes of it): the same entries, checks and error texts for the archives of the
-  ported tests; it was not yet run beside node-stream-zip on odd archives (zip64, comments,
-  encrypted or damaged entries).
+  `pplus_release.ts` makes of it); it was not run beside node-stream-zip on odd archives (zip64,
+  comments, encrypted or damaged entries). Nobody outside can tell for the release zips: they are
+  checked against their SHA-256 before they are opened.
 - A cancelled request or download ends with `InstallError` of kind `Abort` and the text "This
-  operation was aborted" (the DOMException's name and number are not carried).
-- The FAT work of a card (the writer and the reader are synchronous in `ppo-brawl-assets`) runs on
-  a blocking thread per step; nothing an outsider sees depends on it.
-
+  operation was aborted"; the DOMException's number is not carried. The texts and names shown are
+  the same.
 - `pplus_versions`: a manifest's `size` that is an array or an object counts as NaN (the
-  original's `Math.max` turns `[]` into 0 and `["5"]` into 5); `null`, booleans and texts are
-  turned into numbers as JavaScript does. A `kept.json` whose keys look like array indexes keeps
-  them in the file's order when it is written again (V8 puts such keys first); releases never are.
-  A manifest `size` of `1e999` is NaN here, Infinity in the original.
-
-- `bundled_dolphin`: a `dolphin.json` whose `entries` are not all texts is read as no manifest
-  (the original reads it and fails later with a TypeError); `files` and `size` that are not
-  numbers count as absent. A Windows file's mode is its read-only flag only (libuv's too).
-- `main_folder`: a manual clip whose `path` is not a text is left as it is (the original throws
-  path.resolve's TypeError).
+  original's `Math.max` turns `[]` into 0 and `["5"]` into 5), and `1e999` is NaN here, Infinity
+  in the original; `null`, booleans and texts are turned into numbers as JavaScript does. Only a
+  hosted manifest that tools/pplus_packs did not write shows it, in the sizes and progress. A
+  `kept.json` whose keys look like array indexes keeps them in the file's order when it is
+  written again (V8 puts such keys first); release names never look like that.
+- `bundled_dolphin`: a `dolphin.json` whose `files` or `size` is not a number counts as without
+  it (the original computes with the value as JavaScript does: `"5"` counts, in texts as "5").
+  Only a hand-edited manifest shows it, in the progress totals and the log lines' numbers.
+- `main_folder`: `rebase_settings` leaves a manual clip that is `null` or has no text `path` as
+  it is; the original's `rebaseSettings` throws a TypeError, as `try_rebase_settings` does
+  (`install_trees.json` checks it). Until the Dolphin manager calls `try_rebase_settings` (Needs
+  from others), a hand-edited settings file with such a clip shows it: moving the main folder
+  rebases the other settings where the original's move failed with the TypeError.
 - `local_installation`: a seed's progress listener cannot throw (the original's throw would stop
-  the copy); `import_config`'s `fs.cp` is written from Node 20's cp.js for the cases it meets
-  (Node's refusals of a source inside its destination and the like are not); a Dolphin.ini that
-  cannot be saved fails with Node's text of an `open` failure, whatever call failed.
+  the copy); the listeners are the launcher's own, so nothing outside shows it. A Dolphin.ini
+  that cannot be saved fails with Node's text of an `open` of `Dolphin.ini` whatever call failed,
+  where the original names the call and its paths (`mkdir '<Config>'`, `open
+  '<Dolphin.ini>.<pid>-<n>.tmp'`, `rename '<tmp>' -> '<Dolphin.ini>'`); the error's code (EPERM,
+  EACCES, ...) and its description are the same. Shown in the error text and its `path` (Needs
+  from others). `import_config`'s copy refuses what Node 20's fs.cp refuses, with its texts
+  (`install_trees.json`), except sockets and FIFOs on macOS and Linux, which are copied as files
+  (Node refuses them); Windows has none.
 - `move_game_files` and `bundled_dolphin`: a link's `lstat` size is 0 on Windows (libuv gives the
-  target's length); only links' existence is used. A link without a type made on Windows from a
-  relative target gets backslashes, an absolute one is kept as written (Node adds `\\?\`).
-- `stream_zip::extract_all` writes each file with one synchronous handle; a stream error leaves
-  the file as far as it was written (as the original's pipe does).
+  target's length); only links' existence is used, so nothing outside shows it. A link without a
+  type made on Windows from an absolute target keeps it as written, where Node writes it with
+  `\\?\` in front: a program reading the raw reparse data sees the difference; `readlink`
+  (libuv's, Explorer) gives the same target. A relative target gets backslashes, as Node's.
+- The FAT work of a card (the writer and the reader are synchronous in `ppo-brawl-assets`) runs on
+  a blocking thread per step; `stream_zip::extract_all` writes each file with one synchronous
+  handle. Nothing outside shows either.
 
 ## Never run
 
