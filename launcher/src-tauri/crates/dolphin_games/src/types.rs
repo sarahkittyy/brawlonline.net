@@ -245,23 +245,6 @@ pub struct InstalledGame {
     pub partial: Option<bool>,
 }
 
-/// Why an older release was got.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum KeptReleaseReason {
-    Replay,
-    Download,
-}
-
-impl KeptReleaseReason {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            KeptReleaseReason::Replay => "replay",
-            KeptReleaseReason::Download => "download",
-        }
-    }
-}
-
 /// An older release of a catalog game on this computer (`<games>/<id>/releases/<release>/`).
 ///
 /// `reason` is the text `installed.json` holds (the original passes it on unchecked).
@@ -276,20 +259,22 @@ pub struct KeptRelease {
     pub card_root: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub card_codes: Option<CardCodeset>,
+    /// (installed.json's values as they are: any truthy value passes, as in the original)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub reason: Option<String>,
+    pub reason: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub at: Option<String>,
+    pub at: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ReleaseOnDisk {
     pub release: String,
     pub bytes: u64,
+    /// (installed.json's values as they are: any truthy value passes, as in the original)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub reason: Option<String>,
+    pub reason: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub at: Option<String>,
+    pub at: Option<serde_json::Value>,
 }
 
 /// What a game takes on this computer (Settings > Mod Versions).

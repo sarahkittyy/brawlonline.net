@@ -19,7 +19,7 @@ use crate::error::{GamesError, GamesResult};
 use crate::pack::{assemble_card, http_range_fetch, parse_index, plain_card_index, sha256_hex, AssembleCard, PackIndex, PackProgress, ProgressPhase, RangeFetch, STALL_MS};
 use crate::types::{
     CardCodeset, CatalogGame, CatalogHome, CatalogIcon, CatalogSource, CatalogStatus, EntryStatus, GameEntry, GameJob, GameOnDisk, GamesState, GamesStateError, InstalledGame, JobPhase,
-    KeptRelease, KeptReleaseReason, ReleaseOnDisk, StoreFile, StoreFileSha,
+    KeptRelease, ReleaseOnDisk, StoreFile, StoreFileSha,
 };
 use futures::future::BoxFuture;
 use ppo_common::{js, node_path};
@@ -195,9 +195,6 @@ impl Record {
     }
     fn save(&self) -> Option<String> {
         string_of(self.0.get("save"))
-    }
-    fn text(&self, key: &str) -> Option<String> {
-        string_of(self.0.get(key)).filter(|s| !s.is_empty())
     }
     fn to_json(&self) -> String {
         js_json::stringify_pretty(&JsValue::Object(self.0.clone()), 2).unwrap_or_default()
@@ -702,7 +699,10 @@ impl Games {
     }
 
     /// Gets an older release of the game beside it (`releases/<release>/`), for the replays played on it.
-    pub async fn install_release(&self, id: &str, release: &str, reason: KeptReleaseReason) -> GamesResult<GamesState> {
+    ///
+    /// `reason` is written into `installed.json` as it is given (the page sends "replay" or
+    /// "download"); `None` (undefined) is "replay".
+    pub async fn install_release(&self, id: &str, release: &str, reason: Option<serde_json::Value>) -> GamesResult<GamesState> {
         let _turn = self.0.running.lock().await;
         self.do_install_release(id, release, reason).await
     }
@@ -720,7 +720,10 @@ impl Games {
     }
 
     /// The older releases of a game (of every game without `id`) whose files are whole on this computer.
-    pub async fn releases(&self, id: Option<&str>) -> Vec<KeptRelease> {
+    ///
+    /// A release folder whose `installed.json` is the JSON `null` fails the whole list with the
+    /// original's TypeError (it reads `record.complete` of null).
+    pub async fn releases(&self, id: Option<&str>) -> GamesResult<Vec<KeptRelease>> {
         let ids = match id {
             Some(id) => vec![id.to_owned()],
             None => dirs_in(&self.root()).await.unwrap_or_default(),
@@ -732,10 +735,12 @@ impl Games {
             names.sort_by(|a, b| js::compare(a, b));
             for name in names {
                 let folder = node_path::join(&[&dir, &name]);
-                let Some(JsValue::Object(record)) = read_text(&node_path::join(&[&folder, INSTALLED_NAME])).await.and_then(|t| js_json::parse(&t).ok()) else {
-                    continue;
+                let record = match read_text(&node_path::join(&[&folder, INSTALLED_NAME])).await.and_then(|t| js_json::parse(&t).ok()) {
+                    Some(JsValue::Object(record)) => Record(record),
+                    Some(JsValue::Null) => return Err(GamesError::named("TypeError", "Cannot read properties of null (reading 'complete')")),
+                    // (`record.complete` of a number, text or list is undefined: not whole)
+                    _ => continue,
                 };
-                let record = Record(record);
                 if !record.complete() || !matches!(record.0.get("release"), Some(JsValue::String(_))) {
                     continue;
                 }
@@ -756,12 +761,12 @@ impl Games {
                     sd_path,
                     card_root: record.card_root(),
                     card_codes: record.card_codes(),
-                    reason: record.text("reason"),
-                    at: record.text("at"),
+                    reason: record.0.get("reason").filter(|v| v.truthy()).map(JsValue::to_plain),
+                    at: record.0.get("at").filter(|v| v.truthy()).map(JsValue::to_plain),
                 });
             }
         }
-        out
+        Ok(out)
     }
 
     /// The folders of a game's older releases (whole or not) by release.
@@ -799,7 +804,7 @@ impl Games {
     }
 
     /// The games on this computer (whole ones and downloads that did not finish) and what each takes on disk.
-    pub async fn on_disk(&self) -> Vec<GameOnDisk> {
+    pub async fn on_disk(&self) -> GamesResult<Vec<GameOnDisk>> {
         let mut out = Vec::new();
         for game in self.installed().await {
             if game.missing == Some(true) {
@@ -815,7 +820,7 @@ impl Games {
             };
             let folder_bytes = dir_bytes(&self.folder(&game.id)).await;
             let releases_bytes = dir_bytes(&node_path::join(&[&self.folder(&game.id), RELEASES_FOLDER])).await;
-            let kept = self.releases(Some(&game.id)).await;
+            let kept = self.releases(Some(&game.id)).await?;
             let folders = self.release_folders(&game.id).await;
             let mut releases = Vec::new();
             for r in kept {
@@ -835,7 +840,7 @@ impl Games {
                 releases,
             });
         }
-        out
+        Ok(out)
     }
 
     fn start_job(&self, job: GameJob) -> Controller {
@@ -856,7 +861,7 @@ impl Games {
         st.abort = None;
     }
 
-    async fn do_install_release(&self, id: &str, release: &str, reason: KeptReleaseReason) -> GamesResult<GamesState> {
+    async fn do_install_release(&self, id: &str, release: &str, reason: Option<serde_json::Value>) -> GamesResult<GamesState> {
         let catalog = self.read_catalog(true).await;
         let Some(game) = catalog.into_iter().find(|g| g.id == id) else {
             return Err(GamesError::games("This game is not in the list of games any more."));
@@ -867,7 +872,7 @@ impl Games {
         let Some(old) = game.releases.iter().flatten().find(|r| r.release == release).cloned() else {
             return Err(GamesError::games(format!("{} {release} is not in the list of games.", game.name)));
         };
-        if self.releases(Some(id)).await.iter().any(|r| r.release == release) {
+        if self.releases(Some(id)).await?.iter().any(|r| r.release == release) {
             return self.state(false).await;
         }
         let abort = self.start_job(GameJob { id: id.into(), release: Some(release.into()), phase: JobPhase::Check, done: 0.0, total: old.card.bytes as f64, progress_first: false });
@@ -881,7 +886,7 @@ impl Games {
             let sd_path = node_path::join(&[&folder, "sd.raw"]);
             mkdir_p(&node_path::dirname(launcher_path.as_deref().unwrap_or(&sd_path))).await?;
             let mut next = new_record(id, &game.name, release, launcher_name.as_deref(), old.card.root.as_deref(), old.card_codes.as_ref());
-            next.set("reason", JsValue::String(reason.as_str().into()));
+            next.set("reason", reason.as_ref().map_or_else(|| JsValue::String("replay".into()), JsValue::from_wire));
             next.set("at", JsValue::String(js_json::date_to_iso_string(self.now()).unwrap_or_default()));
             next.set("complete", JsValue::Bool(false));
             let installed_json = node_path::join(&[&folder, INSTALLED_NAME]);
@@ -893,7 +898,7 @@ impl Games {
             let list = self.fetch_list(old.card.bytes, Some(&card_files), &fetch_range, &signal).await?;
             let record = self.record(id).await;
             let current = record.as_ref().filter(|r| r.complete()).map(|r| self.files_of(id, r).sd_path);
-            let local = self.local_cards(id, current.into_iter().collect()).await;
+            let local = self.local_cards(id, current.into_iter().collect()).await?;
             let launcher = old.launcher.as_ref().map(|l| LauncherFile { bytes: l.bytes, sha256: l.sha256.clone(), url: Some(l.url.clone()) });
             let fetched = self
                 .from_list(
@@ -1034,7 +1039,7 @@ impl Games {
         let mut own_cards: Vec<String> = record.and_then(Record::own).map(|o| o.sd_path).filter(|s| !s.is_empty()).into_iter().collect();
         own_cards.extend(theirs);
         let first = if list.is_some() { std::iter::once(sd_path.clone()).chain(own_cards.iter().cloned()).collect() } else { own_cards.clone() };
-        let local = self.local_cards(id, first).await;
+        let local = self.local_cards(id, first).await?;
         let chunk_local: Vec<String> = if list.is_some() { Vec::new() } else { local.iter().filter(|c| resolve(c) != resolve(&sd_path)).cloned().collect() };
         if list.is_none() {
             // An older release that was the player's own copy: its card is where this one starts from.
@@ -1345,15 +1350,15 @@ impl Games {
 
     /// The cards on this computer a game's download can copy pieces from: `first` (where they are
     /// files), then the game's older releases kept for replays.
-    async fn local_cards(&self, id: &str, first: Vec<String>) -> Vec<String> {
+    async fn local_cards(&self, id: &str, first: Vec<String>) -> GamesResult<Vec<String>> {
         let mut cards: Vec<String> = Vec::new();
-        let kept = self.releases(Some(id)).await.into_iter().map(|r| r.sd_path);
+        let kept = self.releases(Some(id)).await?.into_iter().map(|r| r.sd_path);
         for card in first.into_iter().chain(kept) {
             if is_file(&card).await && !cards.iter().any(|c| resolve(c) == resolve(&card)) {
                 cards.push(card);
             }
         }
-        cards
+        Ok(cards)
     }
 
     /// The game's files from its list of files: the launcher file (our store's), then the card made

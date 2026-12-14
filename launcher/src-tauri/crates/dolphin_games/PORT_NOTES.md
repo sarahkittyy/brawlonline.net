@@ -25,7 +25,7 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
 | `pack.ts` | `src/pack.rs` | 4 / 4 (pack.test.ts) + 7 / 7 ("a card from a pack" of games.test.ts) | `tests/golden/cards.json.gz`: `parseIndex` + `plainCardIndex` of 25 index files (6 cards, 18 damaged), `planRuns` 48 lists, `assembleCard` 24 runs (new, parts, updates, kept, cut, longer, copies from cards here, plain card file, damaged and short packs, short and refused answers, aborts) with progress, ranges and card bytes; `httpRangeFetch` only by pack.test.ts |
 | `card_files.ts` | `src/card_files.rs` | 8 / 8, each on FAT16 and FAT32 (16 runs) | `tests/golden/cards.json.gz`: `parseCardFiles` + `listDownloadBytes` of 34 lists (FAT16/FAT32, 24 damaged), `filePieceRuns` 40, `localPieces` 8, `assembleFromFiles` 28 runs |
 | `card_files_testing.ts` | `src/card_files_testing.rs` | (helper) | - |
-| `games.ts` | `src/games.rs` | 29 / 29 (games.test.ts: "the games on this computer" 13 in `tests/games_local.rs`; "a game from its makers' download" 7, "a game from its makers' card file" 3, "a game listed by its files" 6 in `tests/games_sources.rs`) | none |
+| `games.ts` | `src/games.rs` | 29 / 29 (games.test.ts: "the games on this computer" 13 in `tests/games_local.rs`; "a game from its makers' download" 7, "a game from its makers' card file" 3, "a game listed by its files" 6 in `tests/games_sources.rs`) | `tests/golden/games.json.gz`: 95 steps on one scratch folder through a fetch stand-in (fixed clock): installs from a pack list (with save), chunks in parts, a makers' zip, a card-only game, a makers' card file, an update over the release before, two installs at once, a cancel mid-download and the try after it, a launcher of the wrong sha, too little disk space, the catalog down, older releases for replays (reasons "replay", "download", another text and none, unknown releases), stray, damaged, `null` and partial folders beside the games and the releases, `installed`/`state`/`busy`/`releases`/`onDisk`/`newestRelease`, `fetchSaves`, `remove`/`removeRelease`, `adoptOwnCopies` with the player's own copies and cards; answers or errors, states sent, games told, log lines, requests and the tree on disk after each step |
 | `ipc.ts` | `src/ipc.rs` | (channel names) | - |
 | `setup.ts` | `src/setup.rs` | no TS tests; `tests/endpoints.rs` (every channel, the start, the event, the stand-ins' calls) | no golden of the real setup.ts |
 
@@ -49,6 +49,10 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
 - `setup::GamesMods` (the mods manager): `setCatalogGames(list, removed)`,
   `playerCardsOf({ cardRoot, launcherSha256 })`, `runningCatalogId()`, `catalogNewest = hook`
   (`set_catalog_newest`).
+- The `gameReleases` hook answers `GamesResult<Vec<KeptRelease>>` (the original's `releases()`
+  throws a TypeError for a release folder whose installed.json is `null`); `KeptRelease.reason`
+  and `.at` are JSON values (whatever installed.json holds). The Dolphin manager's
+  `GameReleasesFn` maps the error to its own.
 - `GamesSetup::open_path`: Electron's `shell.openPath(path)` ("" or the error text).
 - `GamesSetup::env` / `is_packaged`: `process.env` and `app.isPackaged` for `readTestMode` and
   `PPO_GAMES_CATALOG`.
@@ -58,6 +62,13 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
 - `types::InstalledGame` (the mods manager's `setCatalogGames`), `KeptRelease`, `CatalogGame`.
 - Byte counts are `u64`; progress numbers are `f64` (JavaScript's arithmetic, kept for >2^53 sums).
 - `pack::RangeFetch` is `Arc<dyn Fn(url, first, last, Option<Signal>) -> BoxFuture<GamesResult<Vec<u8>>>>`.
+
+## Timing the goldens leave out
+
+- A state sent (`onChange`) takes the job, the queue, the error and the installed.json of a game
+  being installed as they are when its disk reads end, while the download goes on: which progress
+  a state shows is timing, and two runs of games.golden.ts differ there. games.rs checks the
+  number of states sent, the rest of each, and the last state of each step whole.
 
 ## Looks wrong in the original
 
@@ -76,8 +87,6 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
   is taken in the order asked (same order, same queue shown).
 - `app.whenReady().then(...)` in setup.ts: the start (card migration, the games told to the mods
   manager, the saves) is spawned when `setup` runs, the app being ready by then in Tauri.
-- `games_installRelease` with a `reason` other than "download" keeps it as "replay" (the original
-  writes whatever text the page sent into installed.json; the page only sends the two).
 - The log line of a save that cannot be inflated past its size says "unexpected end of file"
   where Node's text is its own (log only).
 - `rm(path, { force: true })` of a folder (an old launcher file that is a folder) answers a

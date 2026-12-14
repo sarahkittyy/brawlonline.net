@@ -5,7 +5,9 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+mod blobs;
 mod cards;
+mod games;
 mod catalog;
 
 /// A golden file of this folder, parsed (gunzipped first when its name ends in `.gz`).
@@ -29,7 +31,12 @@ pub struct Diffs(Vec<String>);
 impl Diffs {
     pub fn check(&mut self, case: &str, what: &str, got: &str, want: &str) {
         if got != want {
-            self.0.push(format!("{case}: {what}\n   got: {}\n  want: {}", clip(got), clip(want)));
+            // Long texts: from a little before the first character that differs.
+            let at = got.chars().zip(want.chars()).take_while(|(a, b)| a == b).count();
+            let from = if got.chars().count().max(want.chars().count()) > 1500 { at.saturating_sub(300) } else { 0 };
+            let tail = |s: &str| s.chars().skip(from).collect::<String>();
+            let mark = if from > 0 { format!(" (from char {from})") } else { String::new() };
+            self.0.push(format!("{case}: {what}{mark}\n   got: {}\n  want: {}", clip(&tail(got)), clip(&tail(want))));
         }
     }
 

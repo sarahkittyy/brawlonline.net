@@ -6,7 +6,7 @@
 
 use crate::games::{CatalogNewest, Games, GamesOptions, GAMES_FOLDER};
 use crate::ipc::*;
-use crate::types::{InstalledGame, KeptRelease, KeptReleaseReason};
+use crate::types::{InstalledGame, KeptRelease};
 use crate::{GamesError, GamesResult};
 use futures::future::BoxFuture;
 use ppo_common::node_path;
@@ -26,7 +26,7 @@ pub fn catalog_url_for(site: &str) -> String {
 /// A mod's catalog game's newest release (`mods.catalogNewest`).
 pub type CatalogNewestHook = Arc<dyn Fn(String) -> BoxFuture<'static, Option<CatalogNewest>> + Send + Sync>;
 /// The older releases kept for replays (`dolphinManager.gameReleases`).
-pub type GameReleasesHook = Arc<dyn Fn() -> BoxFuture<'static, Vec<KeptRelease>> + Send + Sync>;
+pub type GameReleasesHook = Arc<dyn Fn() -> BoxFuture<'static, GamesResult<Vec<KeptRelease>>> + Send + Sync>;
 
 /// What setup.ts calls of the Dolphin manager.
 pub trait GamesDolphin: Send + Sync {
@@ -228,10 +228,8 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GamesSetup) -> Games
     registry.handle(GAMES_INSTALL_RELEASE, move |payload: Value| {
         let h = h.clone();
         async move {
-            let reason = match payload.get("reason").and_then(Value::as_str) {
-                Some("download") => KeptReleaseReason::Download,
-                _ => KeptReleaseReason::Replay,
-            };
+            // (`reason` as the page sent it; absent is undefined: "replay")
+            let reason = payload.get("reason").cloned();
             Ok(install_answer(h.games().install_release(&text(&payload, "id"), &text(&payload, "release"), reason).await))
         }
     });
@@ -271,7 +269,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GamesSetup) -> Games
     let h = handle.clone();
     registry.handle(GAMES_ON_DISK, move |_: Value| {
         let h = h.clone();
-        async move { Ok(h.games().on_disk().await) }
+        async move { Ok(h.games().on_disk().await?) }
     });
 
     let h = handle.clone();

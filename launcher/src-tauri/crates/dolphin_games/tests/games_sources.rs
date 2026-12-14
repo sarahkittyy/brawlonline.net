@@ -325,7 +325,6 @@ mod a_game_listed_by_its_files_card_files {
     use super::*;
     use ppo_brawl_assets::testing::fat_image::{build_fat, pattern, BuildFat, Node};
     use ppo_dolphin_games::card_files_testing::{known_of, make_list};
-    use ppo_dolphin_games::types::KeptReleaseReason;
     use std::collections::HashMap;
 
     fn piece(n: usize, seed: u32) -> Vec<u8> {
@@ -460,8 +459,8 @@ mod a_game_listed_by_its_files_card_files {
         let s = set_up(&dir, "2", false);
         s.games.install("rex").await.unwrap();
         let before = s.store.asked("https://store.test/rex/1/files.pack.000").unwrap_or(0);
-        s.games.install_release("rex", "1", KeptReleaseReason::Replay).await.unwrap();
-        let kept = s.games.releases(Some("rex")).await;
+        s.games.install_release("rex", "1", Some(serde_json::json!("replay"))).await.unwrap();
+        let kept = s.games.releases(Some("rex")).await.unwrap();
         assert_eq!(kept.len(), 1);
         assert_eq!((kept[0].id.as_str(), kept[0].release.as_str()), ("rex", "1"));
         assert_eq!(read(&kept[0].sd_path), s.card1);
@@ -471,9 +470,9 @@ mod a_game_listed_by_its_files_card_files {
         // The game is still release 2, and a second ask downloads nothing.
         assert_eq!(s.games.installed().await[0].release, "2");
         let asked = s.store.asked_all();
-        s.games.install_release("rex", "1", KeptReleaseReason::Replay).await.unwrap();
+        s.games.install_release("rex", "1", Some(serde_json::json!("replay"))).await.unwrap();
         assert_eq!(s.store.asked_all(), asked);
-        let err = s.games.install_release("rex", "0.9", KeptReleaseReason::Replay).await.unwrap_err();
+        let err = s.games.install_release("rex", "0.9", Some(serde_json::json!("replay"))).await.unwrap_err();
         assert!(err.message.contains("not in the list of games"), "{err}");
     }
 
@@ -482,24 +481,24 @@ mod a_game_listed_by_its_files_card_files {
         let dir = TempDir::new("games-files-test-");
         let s = set_up(&dir, "2", false);
         s.games.install("rex").await.unwrap();
-        s.games.install_release("rex", "1", KeptReleaseReason::Download).await.unwrap();
-        let kept = s.games.releases(Some("rex")).await.remove(0);
-        assert_eq!((kept.release.as_str(), kept.reason.as_deref()), ("1", Some("download")));
-        let at = kept.at.unwrap();
+        s.games.install_release("rex", "1", Some(serde_json::json!("download"))).await.unwrap();
+        let kept = s.games.releases(Some("rex")).await.unwrap().remove(0);
+        assert_eq!((kept.release.as_str(), kept.reason.clone()), ("1", Some(serde_json::json!("download"))));
+        let at = kept.at.unwrap(); let at = at.as_str().unwrap();
         let b = at.as_bytes();
         assert!(b.len() > 11 && b[..4].iter().all(u8::is_ascii_digit) && b[4] == b'-' && b[7] == b'-' && b[10] == b'T', "{at}");
-        let disk = s.games.on_disk().await.remove(0);
+        let disk = s.games.on_disk().await.unwrap().remove(0);
         assert_eq!((disk.id.as_str(), disk.release.as_str()), ("rex", "2"));
-        assert_eq!(disk.releases.iter().map(|r| (r.release.clone(), r.reason.clone())).collect::<Vec<_>>(), [("1".to_owned(), Some("download".to_owned()))]);
+        assert_eq!(disk.releases.iter().map(|r| (r.release.clone(), r.reason.clone())).collect::<Vec<_>>(), [("1".to_owned(), Some(serde_json::json!("download")))]);
         // The game's bytes leave its older release out; each release's are its own folder's.
         assert!(disk.bytes as usize >= s.card2.len());
         assert!((disk.bytes as usize) < s.card2.len() + s.card1.len());
         assert!(disk.releases[0].bytes as usize >= s.card1.len());
         s.games.remove_release("rex", "1").await.unwrap();
-        assert!(s.games.releases(Some("rex")).await.is_empty());
+        assert!(s.games.releases(Some("rex")).await.unwrap().is_empty());
         let installed = s.games.installed().await.remove(0);
         assert_eq!((installed.id.as_str(), installed.release.as_str()), ("rex", "2"));
-        assert!(s.games.on_disk().await[0].releases.is_empty());
+        assert!(s.games.on_disk().await.unwrap()[0].releases.is_empty());
         // Nothing to delete: nothing happens.
         s.games.remove_release("rex", "1").await.unwrap();
         let err = s.games.remove_release("../rex", "1").await.unwrap_err();
