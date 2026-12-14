@@ -1,0 +1,1522 @@
+{
+ "results": [
+  {
+   "scenario": {
+    "files": [
+     [
+      "games\\A\\sd.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "games\\A\\installed.json",
+      "{\n  \"id\": \"A\",\n  \"complete\": true\n}"
+     ],
+     [
+      "games\\B\\installed.json",
+      "{\n  \"id\": \"B\",\n  \"own\": {\n    \"sdPath\": \"<root>\\\\mine\\\\b.raw\",\n    \"launcherPath\": \"<root>\\\\mine\\\\boot.elf\"\n  },\n  \"launcherName\": \"boot.elf\",\n  \"complete\": true\n}"
+     ],
+     [
+      "games\\C\\installed.json",
+      "{\n  \"own\": {\n    \"sdPath\": \"<root>\\\\mine\\\\c.raw\"\n  },\n  \"complete\": false,\n  \"launcherName\": \"x.dol\"\n}"
+     ],
+     [
+      "games\\D\\installed.json",
+      "{ not json"
+     ],
+     [
+      "games\\file.txt",
+      "x"
+     ],
+     [
+      "mine\\b.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "mine\\c.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "mine\\added.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "mine\\boot.elf",
+      "elf"
+     ],
+     [
+      "mine\\big.raw",
+      "xxxxxxxxxxy"
+     ],
+     [
+      "netplay\\pponline-sd-a\\sd.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-a\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":<mtime:games\\\\A\\\\sd.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ],
+     [
+      "netplay\\pponline-sd-b\\sd.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-c\\manifest.json",
+      "{\"version\":2,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":<mtime:games\\\\A\\\\sd.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ],
+     [
+      "netplay\\pponline-sd-c2\\manifest.json",
+      "{\"version\":\"1\",\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":<mtime:games\\\\A\\\\sd.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ],
+     [
+      "netplay\\pponline-sd-c3\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":<mtime:games\\\\A\\\\sd.raw>},\"plugin\":null,\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ],
+     [
+      "netplay\\pponline-sd-c4\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":5},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ],
+     [
+      "netplay\\pponline-sd-c5\\manifest.json",
+      "{\"version\":1,\"source\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ],
+     [
+      "netplay\\pponline-sd-d\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\Gone\\\\sd.raw\",\"size\":10,\"mtimeMs\":1},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ],
+     [
+      "netplay\\pponline-sd-e\\sd.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-e\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\mine\\\\big.raw\",\"size\":10,\"mtimeMs\":<mtime:mine\\\\big.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ],
+     [
+      "netplay\\pponline-sd-f\\sd.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-f\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":1700000000001},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ],
+     [
+      "netplay\\pponline-sd-f2\\sd.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-f2\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":\"10\",\"mtimeMs\":<mtime:games\\\\A\\\\sd.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ],
+     [
+      "netplay\\pponline-sd-g\\sd.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-g\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":<mtime:games\\\\A\\\\sd.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}],\"variant\":\"rules\"}"
+     ],
+     [
+      "netplay\\pponline-sd-g2\\sd.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-g2\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":<mtime:games\\\\A\\\\sd.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}],\"variant\":\"\"}"
+     ],
+     [
+      "netplay\\pponline-sd-h\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":<mtime:games\\\\A\\\\sd.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ],
+     [
+      "netplay\\pponline-sd-h2\\sd.raw",
+      "xxxxxxxxxxz"
+     ],
+     [
+      "netplay\\pponline-sd-h2\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":<mtime:games\\\\A\\\\sd.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ],
+     [
+      "netplay\\pponline-sd-i\\sd.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-i\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\mine\\\\b.raw\",\"size\":10,\"mtimeMs\":<mtime:mine\\\\b.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":null}"
+     ],
+     [
+      "netplay\\pponline-sd-j\\sd.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-j\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\mine\\\\c.raw\",\"size\":10,\"mtimeMs\":<mtime:mine\\\\c.raw>},\"plugin\":1,\"files\":[{},\"s\",3,{\"sdPath\":1,\"sha256\":[true]}]}"
+     ],
+     [
+      "netplay\\pponline-sd-k\\sd.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-k\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\mine\\\\added.raw\",\"size\":10,\"mtimeMs\":<mtime:mine\\\\added.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ],
+     [
+      "netplay\\pponline-sd-l\\manifest.json",
+      "﻿{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":<mtime:games\\\\A\\\\sd.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ],
+     [
+      "netplay\\pponline-sd-m\\manifest.json",
+      "0"
+     ],
+     [
+      "netplay\\pponline-sd-n\\manifest.json",
+      "[1]"
+     ],
+     [
+      "netplay\\pponline-sd-o\\manifest.json",
+      "null"
+     ],
+     [
+      "netplay\\pponline-sd-p\\sd.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-p\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\..\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":<mtime:games\\\\A\\\\..\\\\A\\\\sd.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ],
+     [
+      "netplay\\pponline-sd-q\\sd.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-q\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":<mtime:games\\\\A\\\\sd.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}],\"version2\":1,\"__proto__x\":1}"
+     ],
+     [
+      "netplay\\pponline-sd-file",
+      "a file"
+     ],
+     [
+      "netplay\\pponline-sdx\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":<mtime:games\\\\A\\\\sd.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ],
+     [
+      "netplay\\pponline-sd\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":<mtime:games\\\\A\\\\sd.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ]
+    ],
+    "mtimes": [
+     [
+      "games\\A\\sd.raw",
+      1700000000
+     ],
+     [
+      "mine\\b.raw",
+      1700000001
+     ],
+     [
+      "mine\\c.raw",
+      1700000002
+     ],
+     [
+      "mine\\added.raw",
+      1700000003
+     ],
+     [
+      "mine\\big.raw",
+      1700000004
+     ]
+    ],
+    "adopt": [
+     {
+      "gameDir": "<root>\\games\\D",
+      "launcherPath": "<root>\\mine\\boot.elf"
+     },
+     {
+      "gameDir": "<root>\\games\\None",
+      "launcherPath": null
+     }
+    ]
+   },
+   "plan": [
+    {
+     "dir": "<root>\\netplay\\pponline-sd-a",
+     "image": "<root>\\netplay\\pponline-sd-a\\sd.raw",
+     "takes": {
+      "card": "<root>\\games\\A\\sd.raw",
+      "original": "<root>\\games\\A\\sd.raw",
+      "written": [
+       {
+        "sdPath": "/pponline/plugin.bin",
+        "sha256": "abababababababababababababababababababababababababababababababab"
+       },
+       {
+        "sdPath": "/Mod/pf/menu3/dnet.cmnu",
+        "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+       }
+      ]
+     },
+     "why": "it is <root>\\games\\A\\sd.raw with the online files"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-b",
+     "image": "<root>\\netplay\\pponline-sd-b\\sd.raw",
+     "why": "no finished copy"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-c",
+     "image": "<root>\\netplay\\pponline-sd-c\\sd.raw",
+     "why": "no finished copy"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-c2",
+     "image": "<root>\\netplay\\pponline-sd-c2\\sd.raw",
+     "why": "no finished copy"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-c3",
+     "image": "<root>\\netplay\\pponline-sd-c3\\sd.raw",
+     "why": "no finished copy"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-c4",
+     "image": "<root>\\netplay\\pponline-sd-c4\\sd.raw",
+     "why": "no finished copy"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-c5",
+     "image": "<root>\\netplay\\pponline-sd-c5\\sd.raw",
+     "why": "no finished copy"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-d",
+     "image": "<root>\\netplay\\pponline-sd-d\\sd.raw",
+     "why": "its card <root>\\games\\Gone\\sd.raw is gone"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-e",
+     "image": "<root>\\netplay\\pponline-sd-e\\sd.raw",
+     "why": "its card <root>\\mine\\big.raw changed since (another release)"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-f",
+     "image": "<root>\\netplay\\pponline-sd-f\\sd.raw",
+     "why": "its card <root>\\games\\A\\sd.raw changed since (another release)"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-f2",
+     "image": "<root>\\netplay\\pponline-sd-f2\\sd.raw",
+     "why": "its card <root>\\games\\A\\sd.raw changed since (another release)"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-g",
+     "image": "<root>\\netplay\\pponline-sd-g\\sd.raw",
+     "why": "its card <root>\\games\\A\\sd.raw changed since (another release)"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-g2",
+     "image": "<root>\\netplay\\pponline-sd-g2\\sd.raw",
+     "takes": {
+      "card": "<root>\\games\\A\\sd.raw",
+      "original": "<root>\\games\\A\\sd.raw",
+      "written": [
+       {
+        "sdPath": "/pponline/plugin.bin",
+        "sha256": "abababababababababababababababababababababababababababababababab"
+       },
+       {
+        "sdPath": "/Mod/pf/menu3/dnet.cmnu",
+        "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+       }
+      ]
+     },
+     "why": "it is <root>\\games\\A\\sd.raw with the online files"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-h",
+     "image": "<root>\\netplay\\pponline-sd-h\\sd.raw",
+     "why": "the copy is not whole"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-h2",
+     "image": "<root>\\netplay\\pponline-sd-h2\\sd.raw",
+     "why": "the copy is not whole"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-i",
+     "image": "<root>\\netplay\\pponline-sd-i\\sd.raw",
+     "takes": {
+      "card": "<root>\\games\\B\\sd.raw",
+      "original": "<root>\\mine\\b.raw",
+      "written": [
+       {
+        "sdPath": "/pponline/plugin.bin",
+        "sha256": "abababababababababababababababababababababababababababababababab"
+       }
+      ],
+      "own": {
+       "gameDir": "<root>\\games\\B",
+       "launcherPath": "<root>\\mine\\boot.elf"
+      }
+     },
+     "why": "it is the player's own <root>\\mine\\b.raw with the online files, now the downloaded game's card"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-j",
+     "image": "<root>\\netplay\\pponline-sd-j\\sd.raw",
+     "takes": {
+      "card": "<root>\\games\\C\\sd.raw",
+      "original": "<root>\\mine\\c.raw",
+      "written": [
+       {},
+       {},
+       {},
+       {},
+       {
+        "sdPath": 1,
+        "sha256": [
+         true
+        ]
+       }
+      ],
+      "own": {
+       "gameDir": "<root>\\games\\C",
+       "launcherPath": null
+      }
+     },
+     "why": "it is the player's own <root>\\mine\\c.raw with the online files, now the downloaded game's card"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-k",
+     "image": "<root>\\netplay\\pponline-sd-k\\sd.raw",
+     "why": "its card <root>\\mine\\added.raw is one the player added, not a downloaded game"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-l",
+     "image": "<root>\\netplay\\pponline-sd-l\\sd.raw",
+     "why": "no finished copy"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-m",
+     "image": "<root>\\netplay\\pponline-sd-m\\sd.raw",
+     "why": "no finished copy"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-n",
+     "image": "<root>\\netplay\\pponline-sd-n\\sd.raw",
+     "why": "no finished copy"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-o",
+     "image": "<root>\\netplay\\pponline-sd-o\\sd.raw",
+     "why": "no finished copy"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-p",
+     "image": "<root>\\netplay\\pponline-sd-p\\sd.raw",
+     "takes": {
+      "card": "<root>\\games\\A\\..\\A\\sd.raw",
+      "original": "<root>\\games\\A\\..\\A\\sd.raw",
+      "written": [
+       {
+        "sdPath": "/pponline/plugin.bin",
+        "sha256": "abababababababababababababababababababababababababababababababab"
+       },
+       {
+        "sdPath": "/Mod/pf/menu3/dnet.cmnu",
+        "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+       }
+      ]
+     },
+     "why": "it is <root>\\games\\A\\..\\A\\sd.raw with the online files"
+    },
+    {
+     "dir": "<root>\\netplay\\pponline-sd-q",
+     "image": "<root>\\netplay\\pponline-sd-q\\sd.raw",
+     "takes": {
+      "card": "<root>\\games\\A\\sd.raw",
+      "original": "<root>\\games\\A\\sd.raw",
+      "written": [
+       {
+        "sdPath": "/pponline/plugin.bin",
+        "sha256": "abababababababababababababababababababababababababababababababab"
+       },
+       {
+        "sdPath": "/Mod/pf/menu3/dnet.cmnu",
+        "sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+       }
+      ]
+     },
+     "why": "it is <root>\\games\\A\\sd.raw with the online files"
+    }
+   ],
+   "adopted": [
+    {
+     "gameDir": "<root>\\games\\B",
+     "launcherPath": "<root>\\mine\\boot.elf"
+    },
+    {
+     "gameDir": "<root>\\games\\C",
+     "launcherPath": null
+    },
+    {
+     "gameDir": "<root>\\games\\D",
+     "launcherPath": "<root>\\mine\\boot.elf"
+    },
+    {
+     "gameDir": "<root>\\games\\None",
+     "launcherPath": null
+    }
+   ],
+   "steps": [
+    {
+     "adopt": "<root>\\games\\B",
+     "ok": true
+    },
+    {
+     "adopt": "<root>\\games\\C",
+     "ok": true
+    },
+    {
+     "adopt": "<root>\\games\\D",
+     "ok": true
+    },
+    {
+     "adopt": "<root>\\games\\None",
+     "ok": true
+    },
+    {
+     "release": true
+    }
+   ],
+   "logs": [
+    "B: its card is the launcher's now (it was the player's own copy)",
+    "C: its card is the launcher's now (it was the player's own copy)"
+   ],
+   "tree": [
+    [
+     "games\\",
+     ""
+    ],
+    [
+     "games\\A\\",
+     ""
+    ],
+    [
+     "games\\A\\installed.json",
+     "{\n  \"id\": \"A\",\n  \"complete\": true\n}"
+    ],
+    [
+     "games\\A\\sd.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "games\\B\\",
+     ""
+    ],
+    [
+     "games\\B\\installed.json",
+     "{\n  \"id\": \"B\",\n  \"launcherName\": \"boot.elf\",\n  \"complete\": true\n}"
+    ],
+    [
+     "games\\B\\launcher\\",
+     ""
+    ],
+    [
+     "games\\B\\launcher\\boot.elf",
+     "elf"
+    ],
+    [
+     "games\\C\\",
+     ""
+    ],
+    [
+     "games\\C\\installed.json",
+     "{\n  \"complete\": false,\n  \"launcherName\": \"x.dol\"\n}"
+    ],
+    [
+     "games\\D\\",
+     ""
+    ],
+    [
+     "games\\D\\installed.json",
+     "{ not json"
+    ],
+    [
+     "games\\file.txt",
+     "x"
+    ],
+    [
+     "mine\\",
+     ""
+    ],
+    [
+     "mine\\added.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "mine\\b.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "mine\\big.raw",
+     "xxxxxxxxxxy"
+    ],
+    [
+     "mine\\boot.elf",
+     "elf"
+    ],
+    [
+     "mine\\c.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "netplay\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":1700000000000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ],
+    [
+     "netplay\\pponline-sd-a\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-a\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":1700000000000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ],
+    [
+     "netplay\\pponline-sd-a\\sd.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "netplay\\pponline-sd-b\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-b\\sd.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "netplay\\pponline-sd-c\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-c\\manifest.json",
+     "{\"version\":2,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":1700000000000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ],
+    [
+     "netplay\\pponline-sd-c2\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-c2\\manifest.json",
+     "{\"version\":\"1\",\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":1700000000000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ],
+    [
+     "netplay\\pponline-sd-c3\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-c3\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":1700000000000},\"plugin\":null,\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ],
+    [
+     "netplay\\pponline-sd-c4\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-c4\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":5},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ],
+    [
+     "netplay\\pponline-sd-c5\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-c5\\manifest.json",
+     "{\"version\":1,\"source\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ],
+    [
+     "netplay\\pponline-sd-d\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-d\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\Gone\\\\sd.raw\",\"size\":10,\"mtimeMs\":1},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ],
+    [
+     "netplay\\pponline-sd-e\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-e\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\mine\\\\big.raw\",\"size\":10,\"mtimeMs\":1700000004000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ],
+    [
+     "netplay\\pponline-sd-e\\sd.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "netplay\\pponline-sd-f\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-f\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":1700000000001},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ],
+    [
+     "netplay\\pponline-sd-f\\sd.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "netplay\\pponline-sd-f2\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-f2\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":\"10\",\"mtimeMs\":1700000000000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ],
+    [
+     "netplay\\pponline-sd-f2\\sd.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "netplay\\pponline-sd-file",
+     "a file"
+    ],
+    [
+     "netplay\\pponline-sd-g\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-g\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":1700000000000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}],\"variant\":\"rules\"}"
+    ],
+    [
+     "netplay\\pponline-sd-g\\sd.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "netplay\\pponline-sd-g2\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-g2\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":1700000000000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}],\"variant\":\"\"}"
+    ],
+    [
+     "netplay\\pponline-sd-g2\\sd.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "netplay\\pponline-sd-h\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-h\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":1700000000000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ],
+    [
+     "netplay\\pponline-sd-h2\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-h2\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":1700000000000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ],
+    [
+     "netplay\\pponline-sd-h2\\sd.raw",
+     "xxxxxxxxxxz"
+    ],
+    [
+     "netplay\\pponline-sd-i\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-i\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\mine\\\\b.raw\",\"size\":10,\"mtimeMs\":1700000001000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":null}"
+    ],
+    [
+     "netplay\\pponline-sd-i\\sd.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "netplay\\pponline-sd-j\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-j\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\mine\\\\c.raw\",\"size\":10,\"mtimeMs\":1700000002000},\"plugin\":1,\"files\":[{},\"s\",3,{\"sdPath\":1,\"sha256\":[true]}]}"
+    ],
+    [
+     "netplay\\pponline-sd-j\\sd.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "netplay\\pponline-sd-k\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-k\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\mine\\\\added.raw\",\"size\":10,\"mtimeMs\":1700000003000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ],
+    [
+     "netplay\\pponline-sd-k\\sd.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "netplay\\pponline-sd-l\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-l\\manifest.json",
+     "ï»¿{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":1700000000000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ],
+    [
+     "netplay\\pponline-sd-m\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-m\\manifest.json",
+     "0"
+    ],
+    [
+     "netplay\\pponline-sd-n\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-n\\manifest.json",
+     "[1]"
+    ],
+    [
+     "netplay\\pponline-sd-o\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-o\\manifest.json",
+     "null"
+    ],
+    [
+     "netplay\\pponline-sd-p\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-p\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\..\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":1700000000000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ],
+    [
+     "netplay\\pponline-sd-p\\sd.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "netplay\\pponline-sd-q\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-q\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":1700000000000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}],\"version2\":1,\"__proto__x\":1}"
+    ],
+    [
+     "netplay\\pponline-sd-q\\sd.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "netplay\\pponline-sdx\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sdx\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\games\\\\A\\\\sd.raw\",\"size\":10,\"mtimeMs\":1700000000000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "files": [
+     [
+      "src.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-a\\sd.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-a\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\src.raw\",\"size\":10,\"mtimeMs\":<mtime:src.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":5}"
+     ]
+    ],
+    "mtimes": [
+     [
+      "src.raw",
+      1700000000
+     ]
+    ]
+   },
+   "plan": {
+    "error": "(manifest.files ?? []).map is not a function or its return value is not iterable",
+    "code": null
+   },
+   "adopted": [],
+   "steps": [
+    {
+     "release": true
+    }
+   ],
+   "logs": [],
+   "tree": [
+    [
+     "netplay\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-a\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-a\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\src.raw\",\"size\":10,\"mtimeMs\":1700000000000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":5}"
+    ],
+    [
+     "netplay\\pponline-sd-a\\sd.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "src.raw",
+     "xxxxxxxxxx"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "files": [
+     [
+      "src.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-a\\sd.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-a\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\src.raw\",\"size\":10,\"mtimeMs\":<mtime:src.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":{\"a\":1}}"
+     ]
+    ],
+    "mtimes": [
+     [
+      "src.raw",
+      1700000000
+     ]
+    ]
+   },
+   "plan": {
+    "error": "(manifest.files ?? []).map is not a function or its return value is not iterable",
+    "code": null
+   },
+   "adopted": [],
+   "steps": [
+    {
+     "release": true
+    }
+   ],
+   "logs": [],
+   "tree": [
+    [
+     "netplay\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-a\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-a\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\src.raw\",\"size\":10,\"mtimeMs\":1700000000000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":{\"a\":1}}"
+    ],
+    [
+     "netplay\\pponline-sd-a\\sd.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "src.raw",
+     "xxxxxxxxxx"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "files": [
+     [
+      "src.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-a\\sd.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-a\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\src.raw\",\"size\":10,\"mtimeMs\":<mtime:src.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{},null]}"
+     ]
+    ],
+    "mtimes": [
+     [
+      "src.raw",
+      1700000000
+     ]
+    ]
+   },
+   "plan": {
+    "error": "Cannot read properties of null (reading 'sdPath')",
+    "code": null
+   },
+   "adopted": [],
+   "steps": [
+    {
+     "release": true
+    }
+   ],
+   "logs": [],
+   "tree": [
+    [
+     "netplay\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-a\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-a\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\src.raw\",\"size\":10,\"mtimeMs\":1700000000000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{},null]}"
+    ],
+    [
+     "netplay\\pponline-sd-a\\sd.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "src.raw",
+     "xxxxxxxxxx"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "files": [
+     [
+      "src.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "games\\G\\installed.json",
+      "{\n  \"own\": {\n    \"sdPath\": 5\n  },\n  \"complete\": true\n}"
+     ],
+     [
+      "netplay\\pponline-sd-a\\sd.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-a\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\src.raw\",\"size\":10,\"mtimeMs\":<mtime:src.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ]
+    ],
+    "mtimes": [
+     [
+      "src.raw",
+      1700000000
+     ]
+    ]
+   },
+   "plan": {
+    "error": "The \"paths[0]\" argument must be of type string. Received type number (5)",
+    "code": "ERR_INVALID_ARG_TYPE"
+   },
+   "adopted": [],
+   "steps": [
+    {
+     "release": true
+    }
+   ],
+   "logs": [
+    "G was the player's own copy at 5: the launcher makes its own card at its next download"
+   ],
+   "tree": [
+    [
+     "games\\",
+     ""
+    ],
+    [
+     "games\\G\\",
+     ""
+    ],
+    [
+     "games\\G\\installed.json",
+     "{\n  \"own\": {\n    \"sdPath\": 5\n  },\n  \"complete\": false\n}"
+    ],
+    [
+     "netplay\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-a\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-a\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\src.raw\",\"size\":10,\"mtimeMs\":1700000000000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ],
+    [
+     "netplay\\pponline-sd-a\\sd.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "src.raw",
+     "xxxxxxxxxx"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "files": [
+     [
+      "src.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "games\\G\\installed.json",
+      "{\n  \"own\": {\n    \"sdPath\": [\n      \"x\"\n    ]\n  },\n  \"complete\": true\n}"
+     ],
+     [
+      "netplay\\pponline-sd-a\\sd.raw",
+      "xxxxxxxxxx"
+     ],
+     [
+      "netplay\\pponline-sd-a\\manifest.json",
+      "{\"version\":1,\"source\":{\"path\":\"<root>\\\\src.raw\",\"size\":10,\"mtimeMs\":<mtime:src.raw>},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+     ]
+    ],
+    "mtimes": [
+     [
+      "src.raw",
+      1700000000
+     ]
+    ]
+   },
+   "plan": {
+    "error": "The \"paths[0]\" argument must be of type string. Received an instance of Array",
+    "code": "ERR_INVALID_ARG_TYPE"
+   },
+   "adopted": [],
+   "steps": [
+    {
+     "release": true
+    }
+   ],
+   "logs": [
+    "G was the player's own copy at x: the launcher makes its own card at its next download"
+   ],
+   "tree": [
+    [
+     "games\\",
+     ""
+    ],
+    [
+     "games\\G\\",
+     ""
+    ],
+    [
+     "games\\G\\installed.json",
+     "{\n  \"own\": {\n    \"sdPath\": [\n      \"x\"\n    ]\n  },\n  \"complete\": false\n}"
+    ],
+    [
+     "netplay\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-a\\",
+     ""
+    ],
+    [
+     "netplay\\pponline-sd-a\\manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<root>\\\\src.raw\",\"size\":10,\"mtimeMs\":1700000000000},\"plugin\":{\"sdPath\":\"/pponline/plugin.bin\",\"sha256\":\"abababababababababababababababababababababababababababababababab\"},\"files\":[{\"sdPath\":\"/Mod/pf/menu3/dnet.cmnu\",\"sha256\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"size\":4}]}"
+    ],
+    [
+     "netplay\\pponline-sd-a\\sd.raw",
+     "xxxxxxxxxx"
+    ],
+    [
+     "src.raw",
+     "xxxxxxxxxx"
+    ]
+   ]
+  },
+  {
+   "scenario": {
+    "files": [
+     [
+      "games\\R1\\installed.json",
+      "{\n  \"2\": \"two\",\n  \"10\": \"ten\",\n  \"id\": \"R1\",\n  \"complete\": true,\n  \"own\": {\n    \"sdPath\": \"C:\\\\cards\\\\r1.raw\"\n  },\n  \"size\": 1.5\n}"
+     ],
+     [
+      "games\\R2\\installed.json",
+      "{\n  \"own\": {\n    \"sdPath\": \"C:\\\\x\"\n  }\n}"
+     ],
+     [
+      "games\\R3\\installed.json",
+      "{\n  \"complete\": true\n}"
+     ],
+     [
+      "games\\R4\\installed.json",
+      "{\n  \"own\": 1,\n  \"complete\": 1\n}"
+     ],
+     [
+      "games\\R5\\installed.json",
+      "{\n  \"own\": {\n    \"sdPath\": [\n      1,\n      null,\n      2,\n      [\n        3,\n        4\n      ]\n    ]\n  },\n  \"__proto__\": {\"b\": 2},\n  \"complete\": \"yes\"\n}"
+     ],
+     [
+      "games\\R6\\installed.json",
+      "[1,2]"
+     ],
+     [
+      "games\\R7\\installed.json",
+      "{\n  \"own\": {\n    \"sdPath\": 12345678901234567000\n  },\n  \"complete\": true,\n  \"n\": 1e+21,\n  \"m\": 0\n}"
+     ],
+     [
+      "games\\A1\\installed.json",
+      "{\n  \"own\": {\n    \"sdPath\": \"a\"\n  },\n  \"launcherName\": \"boot.dol\",\n  \"complete\": true,\n  \"after\": [\n    1\n  ]\n}"
+     ],
+     [
+      "games\\A2\\installed.json",
+      "\"aé😀\""
+     ],
+     [
+      "games\\A3\\installed.json",
+      "[1,{\"own\":2}]"
+     ],
+     [
+      "games\\A4\\installed.json",
+      "5"
+     ],
+     [
+      "games\\A5\\installed.json",
+      "{\n  \"own\": {},\n  \"launcherName\": 7\n}"
+     ],
+     [
+      "games\\A6\\installed.json",
+      "{\n  \"own\": {},\n  \"launcherName\": \"l.elf\"\n}"
+     ],
+     [
+      "games\\A7\\installed.json",
+      "{\n  \"own\": {},\n  \"launcherName\": \"l.elf\"\n}"
+     ],
+     [
+      "games\\A8\\installed.json",
+      "{\n  \"own\": {},\n  \"launcherName\": \"\"\n}"
+     ],
+     [
+      "games\\A9\\installed.json",
+      "false"
+     ],
+     [
+      "boot.dol",
+      "dol bytes"
+     ]
+    ],
+    "mtimes": [],
+    "adopt": [
+     {
+      "gameDir": "<root>\\games\\A1",
+      "launcherPath": "<root>\\boot.dol"
+     },
+     {
+      "gameDir": "<root>\\games\\A2",
+      "launcherPath": null
+     },
+     {
+      "gameDir": "<root>\\games\\A3",
+      "launcherPath": "<root>\\boot.dol"
+     },
+     {
+      "gameDir": "<root>\\games\\A4",
+      "launcherPath": null
+     },
+     {
+      "gameDir": "<root>\\games\\A5",
+      "launcherPath": "<root>\\boot.dol"
+     },
+     {
+      "gameDir": "<root>\\games\\A6",
+      "launcherPath": "<root>\\missing.dol"
+     },
+     {
+      "gameDir": "<root>\\games\\A7",
+      "launcherPath": 5
+     },
+     {
+      "gameDir": "<root>\\games\\A8",
+      "launcherPath": "<root>\\boot.dol"
+     },
+     {
+      "gameDir": "<root>\\games\\A9",
+      "launcherPath": "<root>\\boot.dol"
+     }
+    ]
+   },
+   "plan": [],
+   "adopted": [
+    {
+     "gameDir": "<root>\\games\\A1",
+     "launcherPath": "<root>\\boot.dol"
+    },
+    {
+     "gameDir": "<root>\\games\\A2",
+     "launcherPath": null
+    },
+    {
+     "gameDir": "<root>\\games\\A3",
+     "launcherPath": "<root>\\boot.dol"
+    },
+    {
+     "gameDir": "<root>\\games\\A4",
+     "launcherPath": null
+    },
+    {
+     "gameDir": "<root>\\games\\A5",
+     "launcherPath": "<root>\\boot.dol"
+    },
+    {
+     "gameDir": "<root>\\games\\A6",
+     "launcherPath": "<root>\\missing.dol"
+    },
+    {
+     "gameDir": "<root>\\games\\A7",
+     "launcherPath": 5
+    },
+    {
+     "gameDir": "<root>\\games\\A8",
+     "launcherPath": "<root>\\boot.dol"
+    },
+    {
+     "gameDir": "<root>\\games\\A9",
+     "launcherPath": "<root>\\boot.dol"
+    }
+   ],
+   "steps": [
+    {
+     "adopt": "<root>\\games\\A1",
+     "ok": true
+    },
+    {
+     "adopt": "<root>\\games\\A2",
+     "ok": true
+    },
+    {
+     "adopt": "<root>\\games\\A3",
+     "ok": true
+    },
+    {
+     "adopt": "<root>\\games\\A4",
+     "ok": true
+    },
+    {
+     "adopt": "<root>\\games\\A5",
+     "error": "The \"path\" argument must be of type string. Received type number (7)",
+     "code": "ERR_INVALID_ARG_TYPE"
+    },
+    {
+     "adopt": "<root>\\games\\A6",
+     "error": "ENOENT: no such file or directory, copyfile '<root>\\missing.dol' -> '<root>\\games\\A6\\launcher\\l.elf'",
+     "code": "ENOENT"
+    },
+    {
+     "adopt": "<root>\\games\\A7",
+     "error": "The \"src\" argument must be of type string or an instance of Buffer or URL. Received type number (5)",
+     "code": "ERR_INVALID_ARG_TYPE"
+    },
+    {
+     "adopt": "<root>\\games\\A8",
+     "ok": true
+    },
+    {
+     "adopt": "<root>\\games\\A9",
+     "ok": true
+    },
+    {
+     "release": true
+    }
+   ],
+   "logs": [
+    "A1: its card is the launcher's now (it was the player's own copy)",
+    "A2: its card is the launcher's now (it was the player's own copy)",
+    "A3: its card is the launcher's now (it was the player's own copy)",
+    "A4: its card is the launcher's now (it was the player's own copy)",
+    "A8: its card is the launcher's now (it was the player's own copy)",
+    "R1 was the player's own copy at C:\\cards\\r1.raw: the launcher makes its own card at its next download",
+    "R4 was the player's own copy at undefined: the launcher makes its own card at its next download",
+    "R5 was the player's own copy at 1,,2,3,4: the launcher makes its own card at its next download",
+    "R7 was the player's own copy at 12345678901234567000: the launcher makes its own card at its next download"
+   ],
+   "tree": [
+    [
+     "boot.dol",
+     "dol bytes"
+    ],
+    [
+     "games\\",
+     ""
+    ],
+    [
+     "games\\A1\\",
+     ""
+    ],
+    [
+     "games\\A1\\installed.json",
+     "{\n  \"launcherName\": \"boot.dol\",\n  \"complete\": true,\n  \"after\": [\n    1\n  ]\n}"
+    ],
+    [
+     "games\\A1\\launcher\\",
+     ""
+    ],
+    [
+     "games\\A1\\launcher\\boot.dol",
+     "dol bytes"
+    ],
+    [
+     "games\\A2\\",
+     ""
+    ],
+    [
+     "games\\A2\\installed.json",
+     "{\n  \"0\": \"a\",\n  \"1\": \"Ã©\",\n  \"2\": \"\\ud83d\",\n  \"3\": \"\\ude00\"\n}"
+    ],
+    [
+     "games\\A3\\",
+     ""
+    ],
+    [
+     "games\\A3\\installed.json",
+     "{\n  \"0\": 1,\n  \"1\": {\n    \"own\": 2\n  }\n}"
+    ],
+    [
+     "games\\A4\\",
+     ""
+    ],
+    [
+     "games\\A4\\installed.json",
+     "{}"
+    ],
+    [
+     "games\\A5\\",
+     ""
+    ],
+    [
+     "games\\A5\\installed.json",
+     "{\n  \"own\": {},\n  \"launcherName\": 7\n}"
+    ],
+    [
+     "games\\A6\\",
+     ""
+    ],
+    [
+     "games\\A6\\installed.json",
+     "{\n  \"own\": {},\n  \"launcherName\": \"l.elf\"\n}"
+    ],
+    [
+     "games\\A6\\launcher\\",
+     ""
+    ],
+    [
+     "games\\A7\\",
+     ""
+    ],
+    [
+     "games\\A7\\installed.json",
+     "{\n  \"own\": {},\n  \"launcherName\": \"l.elf\"\n}"
+    ],
+    [
+     "games\\A7\\launcher\\",
+     ""
+    ],
+    [
+     "games\\A8\\",
+     ""
+    ],
+    [
+     "games\\A8\\installed.json",
+     "{\n  \"launcherName\": \"\"\n}"
+    ],
+    [
+     "games\\A9\\",
+     ""
+    ],
+    [
+     "games\\A9\\installed.json",
+     "false"
+    ],
+    [
+     "games\\R1\\",
+     ""
+    ],
+    [
+     "games\\R1\\installed.json",
+     "{\n  \"2\": \"two\",\n  \"10\": \"ten\",\n  \"id\": \"R1\",\n  \"complete\": false,\n  \"own\": {\n    \"sdPath\": \"C:\\\\cards\\\\r1.raw\"\n  },\n  \"size\": 1.5\n}"
+    ],
+    [
+     "games\\R2\\",
+     ""
+    ],
+    [
+     "games\\R2\\installed.json",
+     "{\n  \"own\": {\n    \"sdPath\": \"C:\\\\x\"\n  }\n}"
+    ],
+    [
+     "games\\R3\\",
+     ""
+    ],
+    [
+     "games\\R3\\installed.json",
+     "{\n  \"complete\": true\n}"
+    ],
+    [
+     "games\\R4\\",
+     ""
+    ],
+    [
+     "games\\R4\\installed.json",
+     "{\n  \"own\": 1,\n  \"complete\": false\n}"
+    ],
+    [
+     "games\\R5\\",
+     ""
+    ],
+    [
+     "games\\R5\\installed.json",
+     "{\n  \"own\": {\n    \"sdPath\": [\n      1,\n      null,\n      2,\n      [\n        3,\n        4\n      ]\n    ]\n  },\n  \"__proto__\": {\n    \"b\": 2\n  },\n  \"complete\": false\n}"
+    ],
+    [
+     "games\\R6\\",
+     ""
+    ],
+    [
+     "games\\R6\\installed.json",
+     "[1,2]"
+    ],
+    [
+     "games\\R7\\",
+     ""
+    ],
+    [
+     "games\\R7\\installed.json",
+     "{\n  \"own\": {\n    \"sdPath\": 12345678901234567000\n  },\n  \"complete\": false,\n  \"n\": 1e+21,\n  \"m\": 0\n}"
+    ]
+   ]
+  }
+ ],
+ "missing": []
+}
