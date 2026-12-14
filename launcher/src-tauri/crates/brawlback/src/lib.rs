@@ -1,0 +1,6 @@
+//! The launcher's support for Brawlback (launcher/src/dolphin/brawlback): another rollback build of the
+//! game with its own emulator, matchmaking server and SD card. One module per TypeScript file, with the
+//! file's name; see PORT_NOTES.md.
+
+/// inflate64.ts: in its own crate (ppo-dolphin-install's remote_zip needs it, and this crate depends on that one).
+pub use ppo_brawlback_inflate64 as inflate64;

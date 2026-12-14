@@ -1,0 +1,61 @@
+# ppo-brawlback: port notes
+
+The port of `launcher/src/dolphin/brawlback/` (work package 18): the launcher's support for
+Brawlback, another rollback build of the game with its own emulator, matchmaking server and SD card.
+Not ported here: `remote_zip.ts` and `local_fetch.ts` (ported in `ppo-dolphin-install`:
+`remote_zip`, `fetch`), `api.ts` (the page's half).
+
+`inflate64.ts` is its own crate, `crates/brawlback_inflate64` (`ppo-brawlback-inflate64`, re-exported
+here as `ppo_brawlback::inflate64`): `ppo-dolphin-install`'s `remote_zip` needs it, and this crate
+depends on `ppo-dolphin-install`, so it cannot live in this crate without a cycle.
+
+## Order of the port (leaves first)
+
+1. `inflate64` - done
+2. `ini_text`, `qt_geometry`, `transition_page` (pure text)
+3. `protocol` (pure: messages, hashes, ticket, game configs)
+4. `sdl_mapping`, `controls` (file text; controls needs `mods/controllers` from `ppo-dolphin-mods`)
+5. `pplus_card_blocks`, `card_build` (SD card from blocks; `ppo-brawl-assets`' writer)
+6. `types`, `server_api`, `ws_client`, `auth` (the wire; golden against stand-in servers)
+7. `peer_ping` (UDP), `match` (the child process, its files)
+8. `install` (the emulator's tree, its release zip through `ppo-dolphin-install::remote_zip`)
+9. `brawlback` (the manager), `transition_window` (logic + a trait the app implements)
+10. `ipc` + `setup` (endpoints; golden of the real setup.ts with stubs), `testing` (the stand-in
+    server, for the Rust tests)
+
+## What is ported
+
+| TypeScript | Rust | Tests ported / total | Golden cases |
+|---|---|---|---|
+| `inflate64.ts` | `crates/brawlback_inflate64/src/lib.rs` | 5 / 5 | `inflate64.json.gz`: 198 whole streams (Node zlib's stored, fixed, level 1/9, Huffman-only, random, empty; 160 damaged by one bit, cut short, hand-made blocks) with the error's text; the pieces handed back per push for the fixture in 8 piece sizes, cut in 2, and a 9 MB stream that wraps the output buffer in 3 |
+
+## What is left
+
+Everything from step 2 on (see the order above). Tests not yet ported: all of `*.test.ts` except
+`inflate64.test.ts`. `brawlback.e2e.test.ts` is not part of the normal test run (it needs
+`BRAWLBACK_E2E=1`, Brawlback's real release, a card and a disc, and starts two real Dolphins): it is
+not to be ported as a test that runs; `updates.test.ts` runs in the normal run (install.ts'
+`releaseSettings`, `latestRelease`, `platformPackage`, `isReleaseAsset`, `checkedSettings`).
+
+## Needs from others
+
+- `ppo-dolphin-install` (`remote_zip`): to use `ppo_brawlback_inflate64::Inflate64` in place of the
+  `deflate64` crate for zip method 9 (its PORT_NOTES lists it). `Inflate64::push(Some(piece))` is
+  `inflater.push(piece)`, `push(None)` the end, `flush()` the Transform's flush (an error when the
+  last block never came); the pieces handed back are the original's.
+
+## How other crates use this
+
+- `ppo_brawlback_inflate64::{Inflate64, inflate64_sync, Inflate64Error}`.
+
+## Looks wrong in the original
+
+- `inflate64.ts`: a stream cut inside a dynamic block can make the decoder unpack the zero bytes it
+  puts in past the end as literals for ever (memory runs out: "Array buffer allocation failed" in
+  the golden script). Ported as it is; such cases are left out of the golden file.
+- `inflate64.ts` `Inflate64.push` after an error: the generator is finished, so the next push says
+  the stream `ended` and hands out what was unpacked before the error. Ported as it is.
+
+## Deviations
+
+None so far.
