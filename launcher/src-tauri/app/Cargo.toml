@@ -99,6 +99,12 @@ windows = { version = "0.62", features = [
 [target.'cfg(not(windows))'.dependencies]
 rfd = "0.15"
 
+# Electron's `shell` on macOS (src/host/shell_ops.rs): NSWorkspace and NSFileManager, in the
+# versions tauri's own window layer (tao, wry) uses.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "0.3", features = ["NSString", "NSURL", "NSFileManager", "NSError"] }
+objc2-app-kit = { version = "0.3", features = ["NSWorkspace"] }
+
 # The window's icon is read from a .png there.
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 tauri = { version = "2.13", features = ["image-png"] }

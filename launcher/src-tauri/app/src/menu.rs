@@ -353,7 +353,8 @@ pub fn run(app: &AppHandle, host: &Arc<Host>, action: Action) {
         }
         Action::OpenAppSettingsFolder => {
             // `shell.openPath(app.getPath("userData"))`
-            let _ = open::that_detached(&host.env.user_data_dir);
+            let folder = host.env.user_data_dir.to_string_lossy().into_owned();
+            tauri::async_runtime::spawn(crate::host::shell_ops::open_path(folder));
         }
         Action::Quit => crate::quit(app, host),
         Action::ReopenWindow => {

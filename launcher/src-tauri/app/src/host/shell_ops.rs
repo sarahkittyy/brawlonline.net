@@ -8,20 +8,40 @@
 //! services (22a)"): `openPath` of a path that does not exist shows Windows' own error box (titled
 //! with the path, an OK button) and answers "Failed to open path" once it is closed; `trashItem`
 //! of a path that does not exist fails with "Failed to parse path", of "" with "Failed to perform
-//! delete operation". macOS and Linux: the `open` crate (`open`, `xdg-open`) and a plain
-//! rename into the trash folder are not Electron's (NSWorkspace, GIO): not built, not compared.
+//! delete operation". macOS: the same NSWorkspace and NSFileManager calls as
+//! platform_util_mac.mm; Linux: the same programs as platform_util_linux.cc (xdg-open, xdg-email,
+//! gio trash or the desktop's), but for `showItemInFolder`'s D-Bus call. Neither compared with a
+//! running Electron.
 
 use std::path::Path;
 
 /// `shell.openPath(path)`: "" when it opened, else the failure's text. Waits as long as Windows'
 /// error box stays open, as Electron's promise does.
 pub async fn open_path(path: String) -> String {
-    tokio::task::spawn_blocking(move || platform::open_path(&path)).await.unwrap_or_else(|_| "Failed to open path".to_string())
+    match tokio::task::spawn_blocking(move || system_open_path(&path)).await {
+        Ok(Some(answer)) => answer,
+        // Linux, xdg-open could not be started: Electron never calls back, so its promise never
+        // settles.
+        Ok(None) => std::future::pending().await,
+        Err(_) => "Failed to open path".to_string(),
+    }
 }
 
 /// `shell.openPath(path)` on this thread (the update engine's, which does not wait for it).
 pub fn open_path_now(path: &str) -> String {
-    platform::open_path(path)
+    system_open_path(path).unwrap_or_default()
+}
+
+/// The system's `OpenPath`: `None` when it never answers.
+fn system_open_path(path: &str) -> Option<String> {
+    #[cfg(windows)]
+    {
+        Some(platform::open_path(path))
+    }
+    #[cfg(not(windows))]
+    {
+        platform::open_path(path)
+    }
 }
 
 /// `shell.openExternal(url)`: `Err` is the rejection's message.
@@ -286,33 +306,189 @@ mod platform {
     }
 }
 
-#[cfg(not(windows))]
+/// macOS: Electron 34's shell/common/platform_util_mac.mm, through the same AppKit and Foundation
+/// calls. Not compared with a running Electron (UNIX_BUILD.md).
+#[cfg(target_os = "macos")]
 mod platform {
-    // Not built, not compared with Electron (NSWorkspace on macOS, GIO and xdg-open on Linux).
+    use objc2_app_kit::NSWorkspace;
+    use objc2_foundation::{NSFileManager, NSString, NSURL};
 
-    pub fn open_path(path: &str) -> String {
-        if !std::path::Path::new(path).exists() {
-            return format!("Failed to open path");
+    /// `OpenPath`: NSWorkspace `openURL:` of the path's file URL; "Invalid path" for a path that
+    /// makes no URL (base::apple::FilePathToNSURL gives nil for an empty one).
+    pub fn open_path(path: &str) -> Option<String> {
+        if path.is_empty() {
+            return Some("Invalid path".to_string());
         }
-        match open::that_detached(path) {
-            Ok(()) => String::new(),
-            Err(_) => "Failed to open path".to_string(),
-        }
+        let url = NSURL::fileURLWithPath(&NSString::from_str(path));
+        let opened = NSWorkspace::sharedWorkspace().openURL(&url);
+        Some(if opened { String::new() } else { "Failed to open path".to_string() })
     }
 
+    /// `OpenExternal`: the GURL's spec as an NSURL, opened by NSWorkspace; "Invalid URL" when it
+    /// makes none, "Failed to open URL" when it does not open. (Electron asks with
+    /// `openURL:configuration:completionHandler:` and its `activate` option, true by default; this
+    /// is the call without a configuration, which activates the program too.)
     pub fn open_external(url: &str) -> Result<(), String> {
-        open::that_detached(url).map_err(|err| err.to_string())
+        let spec = tauri::Url::parse(url).map(|u| u.to_string()).unwrap_or_default();
+        let Some(ns_url) = (!spec.is_empty()).then(|| NSURL::URLWithString(&NSString::from_str(&spec))).flatten() else {
+            return Err("Invalid URL".to_string());
+        };
+        if NSWorkspace::sharedWorkspace().openURL(&ns_url) {
+            Ok(())
+        } else {
+            Err("Failed to open URL".to_string())
+        }
     }
 
+    /// `PlatformTrashItem`: NSFileManager `trashItemAtURL:resultingItemURL:error:`; the error's
+    /// `localizedDescription` is the rejection's text.
     pub fn trash_item(path: &str) -> Result<(), String> {
-        let _ = path;
-        Err("Failed to move item to trash".to_string())
+        let url = NSURL::fileURLWithPath(&NSString::from_str(path));
+        NSFileManager::defaultManager()
+            .trashItemAtURL_resultingItemURL_error(&url, None)
+            .map_err(|err| err.localizedDescription().to_string())
     }
 
+    /// `ShowItemInFolder`: a relative path made absolute (realpath), then NSWorkspace
+    /// `selectFile:inFileViewerRootedAtPath:@""`; a failure is only logged.
     pub fn show_item_in_folder(path: &str) {
-        #[cfg(target_os = "macos")]
-        let _ = std::process::Command::new("open").arg("-R").arg(path).spawn();
-        #[cfg(not(target_os = "macos"))]
+        let mut full = std::path::PathBuf::from(path);
+        if !full.is_absolute() {
+            full = std::fs::canonicalize(&full).unwrap_or_default();
+        }
+        let shown = NSWorkspace::sharedWorkspace()
+            .selectFile_inFileViewerRootedAtPath(Some(&NSString::from_str(&full.to_string_lossy())), &NSString::from_str(""));
+        if !shown {
+            log::warn!("NSWorkspace failed to select file {}", full.display());
+        }
+    }
+}
+
+/// Linux: Electron 34's shell/common/platform_util_linux.cc (xdg-open, xdg-email and the trash
+/// programs it starts). Not compared with a running Electron (UNIX_BUILD.md).
+#[cfg(all(unix, not(target_os = "macos")))]
+mod platform {
+    use std::process::Command;
+
+    /// `XDGUtil`: the program with `MM_NOTTTY=1`; `None` when it could not be started (Electron
+    /// then never calls back), else whether it ended with 0 and its exit code's description.
+    fn xdg_util(argv: &[&str], working_directory: Option<&str>) -> Option<(bool, String)> {
+        let mut command = Command::new(argv[0]);
+        command.args(&argv[1..]).env("MM_NOTTTY", "1");
+        if let Some(folder) = working_directory.filter(|folder| !folder.is_empty()) {
+            command.current_dir(folder);
+        }
+        let status = command.status().ok()?;
+        let code = status.code().unwrap_or(-1);
+        Some((code == 0, error_description(code).to_string()))
+    }
+
+    /// `GetErrorDescription`: xdg-utils' exit codes.
+    fn error_description(code: i32) -> &'static str {
+        match code {
+            1 => "Error in command line syntax",
+            2 => "The item does not exist",
+            3 => "A required tool could not be found",
+            4 => "The action failed",
+            _ => "",
+        }
+    }
+
+    /// `OpenPath`: `xdg-open <path>` in the path's folder, waited for; the answer is its exit
+    /// code's description ("" for 0). `None` when xdg-open could not be started: Electron's promise
+    /// never settles then.
+    pub fn open_path(path: &str) -> Option<String> {
+        xdg_util(&["xdg-open", path], Some(&super::dir_name(path))).map(|(_, description)| description)
+    }
+
+    /// `OpenExternal`: `xdg-email <url>` for a mailto: address, else `xdg-open <url>`, not waited
+    /// for; "Failed to open path" when it could not be started.
+    pub fn open_external(url: &str) -> Result<(), String> {
+        let spec = tauri::Url::parse(url).map(|u| u.to_string()).unwrap_or_default();
+        let program = if spec.starts_with("mailto:") { "xdg-email" } else { "xdg-open" };
+        match Command::new(program).arg(&spec).env("MM_NOTTTY", "1").spawn() {
+            Ok(mut child) => {
+                // EnsureProcessGetsReaped.
+                std::thread::spawn(move || child.wait());
+                Ok(())
+            }
+            Err(_) => Err("Failed to open path".to_string()),
+        }
+    }
+
+    /// Chromium's `base::nix::GetDesktopEnvironment`, as far as it decides the trash program:
+    /// `Some(true)` KDE 4 or 5, `Some(false)` KDE 3, `None` anything else (KDE 6 included).
+    fn kde(env: &dyn Fn(&str) -> Option<String>) -> Option<bool> {
+        if let Some(current) = env("XDG_CURRENT_DESKTOP") {
+            for piece in current.split(':').map(str::trim).filter(|piece| !piece.is_empty()) {
+                match piece {
+                    "Unity" | "Deepin" | "GNOME" | "X-Cinnamon" | "Pantheon" | "XFCE" | "UKUI" | "LXQt" => return None,
+                    "KDE" => {
+                        return match env("KDE_SESSION_VERSION").as_deref() {
+                            Some("5") => Some(true),
+                            Some("6") => None,
+                            _ => Some(true),
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        if let Some(session) = env("DESKTOP_SESSION") {
+            if session.contains("deepin") || session == "gnome" || session == "mate" {
+                return None;
+            }
+            if session == "kde4" || session == "kde-plasma" {
+                return Some(true);
+            }
+            if session == "kde" {
+                return Some(env("KDE_SESSION_VERSION").is_some());
+            }
+            if session.contains("xfce") || session == "xubuntu" || session == "ukui" {
+                return None;
+            }
+        }
+        if env("GNOME_DESKTOP_SESSION_ID").is_some() {
+            return None;
+        }
+        if env("KDE_FULL_SESSION").is_some() {
+            return Some(env("KDE_SESSION_VERSION").is_some());
+        }
+        None
+    }
+
+    /// The trash program's command line (`MoveItemToTrash`): `ELECTRON_TRASH` names the method, else
+    /// the desktop does.
+    pub(super) fn trash_command(path: &str, env: &dyn Fn(&str) -> Option<String>) -> Vec<String> {
+        let method = env("ELECTRON_TRASH").unwrap_or_else(|| match kde(env) {
+            Some(true) => "kioclient5".to_string(),
+            Some(false) => "kioclient".to_string(),
+            None => String::new(),
+        });
+        let path = path.to_string();
+        match method.as_str() {
+            "kioclient5" | "kioclient" => vec![method.clone(), "move".into(), path, "trash:/".into()],
+            "trash-cli" => vec!["trash-put".into(), path],
+            "gvfs-trash" => vec!["gvfs-trash".into(), path],
+            _ => vec!["gio".into(), "trash".into(), path],
+        }
+    }
+
+    /// `PlatformTrashItem`: the trash program waited for; anything but an exit code of 0 is
+    /// "Failed to move item to trash".
+    pub fn trash_item(path: &str) -> Result<(), String> {
+        let argv = trash_command(path, &|name| std::env::var(name).ok());
+        let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
+        match xdg_util(&argv, None) {
+            Some((true, _)) => Ok(()),
+            _ => Err("Failed to move item to trash".to_string()),
+        }
+    }
+
+    /// `ShowItemInFolder`. Electron asks the file manager over D-Bus (org.freedesktop.FileManager1
+    /// `ShowItems`, else the portal's `OpenDirectory`), and opens the folder when that fails; here
+    /// the folder is opened (UNIX_BUILD.md lists the D-Bus part as missing).
+    pub fn show_item_in_folder(path: &str) {
         let _ = open::that_detached(std::path::Path::new(path).parent().unwrap_or(std::path::Path::new(path)));
     }
 }
@@ -326,6 +502,27 @@ mod tests {
         assert_eq!(escape_external_handler_value("https://example.com/a?b=c&d=%20e#f"), "https://example.com/a?b=c&d=%20e#f");
         assert_eq!(escape_external_handler_value("a b\"c<d>e`f{g}h|i^j\\k"), "a%20b%22c%3Cd%3Ee%60f%7Bg%7Dh%7Ci%5Ej%5Ck");
         assert_eq!(escape_external_handler_value("é"), "%C3%A9");
+    }
+
+    /// platform_util_linux.cc `MoveItemToTrash`: ELECTRON_TRASH, else KDE's kioclient, else gio.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn the_trash_program_is_electrons_choice() {
+        let run = |vars: &[(&str, &str)]| {
+            let vars: Vec<(String, String)> = vars.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+            platform::trash_command("/a b", &move |name| vars.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone())).join(" ")
+        };
+        assert_eq!(run(&[]), "gio trash /a b");
+        assert_eq!(run(&[("XDG_CURRENT_DESKTOP", "GNOME")]), "gio trash /a b");
+        assert_eq!(run(&[("XDG_CURRENT_DESKTOP", "KDE"), ("KDE_SESSION_VERSION", "5")]), "kioclient5 move /a b trash:/");
+        assert_eq!(run(&[("XDG_CURRENT_DESKTOP", "KDE")]), "kioclient5 move /a b trash:/");
+        assert_eq!(run(&[("XDG_CURRENT_DESKTOP", "KDE"), ("KDE_SESSION_VERSION", "6")]), "gio trash /a b");
+        assert_eq!(run(&[("XDG_CURRENT_DESKTOP", "ubuntu:GNOME")]), "gio trash /a b");
+        assert_eq!(run(&[("DESKTOP_SESSION", "kde")]), "kioclient move /a b trash:/");
+        assert_eq!(run(&[("KDE_FULL_SESSION", "true"), ("KDE_SESSION_VERSION", "4")]), "kioclient5 move /a b trash:/");
+        assert_eq!(run(&[("ELECTRON_TRASH", "trash-cli"), ("XDG_CURRENT_DESKTOP", "KDE")]), "trash-put /a b");
+        assert_eq!(run(&[("ELECTRON_TRASH", "gvfs-trash")]), "gvfs-trash /a b");
+        assert_eq!(run(&[("ELECTRON_TRASH", "other")]), "gio trash /a b");
     }
 
     #[test]
