@@ -280,10 +280,9 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   back to `localeCompare`; ruleset codes are normalised with Unicode 16 tables (Node: 15.1).
 - `ppo-platform`: electron-log's `ipc` transport and its error box are not there; a Rust error's
   log line has no stack.
-- `ppo-database`: migration names are compared by bytes, not `localeCompare`.
-- `ppo-social`: request header names go out lower-case in hyper's order; a wrong-typed payload
-  field is refused at the endpoint where the original threw a `TypeError` deeper in; a rejected
-  `pollHidden` is logged where the original left an unhandled rejection.
+- `ppo-social`: request header names go out lower-case in hyper's order (package 27); a `null`
+  payload reads as undefined (`ppo-ipc`'s plain value cannot tell them apart; `ppo-spectate` and
+  `ppo-settings` the same).
 - `ppo-replays`: the highlights worker is a queue of blocking jobs, not a thread with the
   original's "highlights worker: ..." log line and two-minute idle timer; a cache row whose
   `result` is not JSON logs the port's own text, not V8's; a kept game's name cut inside a
@@ -303,9 +302,12 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   does not start or fails are not compared with Node's.
 - `ppo-settings`: a stored value of the wrong type read through the typed `get()` is the default
   (the original hands back what is stored; `get_value()`, the file and the messages are exact);
-  an `undefined` inside a setting's value from the page arrives absent; two subscribers of one
-  change may write Dolphin.ini in the other order; the atomic write's temp file name has another
-  number than write-file-atomic's; an unhandled rejection's log line has no stack.
+  two subscribers of one change may write Dolphin.ini in the other order; the atomic write's temp
+  file name has another number than write-file-atomic's; an unhandled rejection's log line has no
+  stack; `updateSettings` given a text, Map, Set or bytes as its list, or an update whose key is
+  not text, is still refused with the registry's message (a payload that is not iterable, a null
+  in the list and a BigInt fail as the original, with the shipped bundle's text `e is not
+  iterable`: the name is the minifier's).
 - `ppo-replays` (the list): indexing workers are threads, so the three "failed to create worker /
   pool / manager" log lines cannot appear, and a file the pool did not parse is parsed inside the
   batch's transaction; a failed batch logs "SqliteError: ..." where the original logs
@@ -317,18 +319,13 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   `protocols.rs` still gives its own `game-asset://` answer and `env.rs` its own cache root
   (no development case, `PPO_ASSET_CACHE` not trimmed): the switch-over calls
   `GameAssets::handle_game_asset_protocol` and `cache_dir()` instead.
-- `ppo-accounts`: `sessions.json` is saved one write at a time (the original's simultaneous
-  saves race on one `.tmp` file and the loser answers an error); a "v10" value of 3 to 14 bytes
-  fails to decrypt (it ends Electron's process); KWallet is not ported, so on KDE tokens are
-  stored plain and Electron's "v11" tokens are not read (those players log in once more); the
-  two start-up prefetch requests may reach the server in either order. At the switch-over
-  `ppo_accounts::setup` must run before the sidecar's Electron starts on the same profile, or
-  that Electron can write its own key over this one when it quits.
-- `ppo-spectate`: a failed write of the ignore list logs Rust's error text (`ppo-social`'s
-  `write_hidden` should answer Node's); a payload `uid` that is not text reaches `sessionToken`
-  as ""; at a stream's end the chat file may be written after the last playback request (in the
-  original the two wait for the disk with nothing ordering them); `MOD_RELEASE_PREFIX` is a copy of
-  `mods/plus_family.ts`'s until `ppo-dolphin-mods` has it.
+- `ppo-accounts`: a "v10" value of 3 to 14 bytes logs a warning and asks for a login (it ends
+  Electron's process with 0xC0000409 at every start, checked: cannot be ported as it is); KWallet
+  is not ported, so on KDE tokens are stored plain and Electron's "v11" tokens are not read (those
+  players log in once more); a logged error has no JavaScript stack.
+- `ppo-spectate`: a `uid` that is a Date or a BigInt; at a stream's end the chat file may be
+  written after the last playback request (in the original the two wait for the disk with nothing
+  ordering them); `MOD_RELEASE_PREFIX` is a copy of `mods/plus_family.ts`'s; error stacks.
 - `ppo-dolphin-install` (full list in its `PORT_NOTES.md`, each with what an outsider could tell):
   a Dolphin.ini that cannot be saved always names `open` of Dolphin.ini (the original names the
   call that failed: `ppo-dolphin-base`'s `IniFile::save` should answer a `NodeError`); a release
@@ -379,9 +376,11 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   once; Node keeps it until the file is closed; `ppo-dolphin-install` has a Node-style delete).
 - `ppo-main` update engine (its `PORT_NOTES.md`, "Differences from the original"): the feed
   request has an extra `accept: */*` header (reqwest's), headers go out lower-case in hyper's
-  order, `Accept-Encoding` has no zstd; no Chromium proxy discovery; js-yaml's error texts are
-  not ported; a cancelled download's temp file is deleted at once; a spawn error is logged
-  before the quit (Electron: after).
+  order, `Accept-Encoding` has no zstd, a restricted port is tried (Chromium answers
+  `net::ERR_UNSAFE_PORT`): all four go when the engine moves to `ppo-http`'s `NetSession`
+  (package 27); no Chromium proxy discovery; js-yaml's error texts lack its `(line:col)` and
+  snippet; a cancelled download's temp file is deleted at once (Chromium keeps it delete-pending
+  for an unknown time).
 - `ppo-emissary`: `compareTags` falls back to UTF-16 order where the original uses
   `localeCompare` (differs where a capital meets another letter); a wrong-typed field of
   current/staged/game.json reads as absent (the original passes it through); the HEAD request to
