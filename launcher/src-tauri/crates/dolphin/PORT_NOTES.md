@@ -11,7 +11,8 @@ setup/ipc and the traits other crates wait for). Kept current with every commit.
 | --- | --- | --- | --- |
 | `instance.ts` | `src/instance.rs` | 2 / 2 (`instance.test.ts`; 4 of the port's own, 1 unit) | none |
 | `manager.ts` part A (see the table below) | `src/manager/` | 6 / 6 (`move_main_folder.test.ts`) | 41 steps (`manager.golden.ts`) |
-| `manager.ts` part B, part C | | 0 (`plus_family_sd_card_jobs`, `remove_project_plus`, `one_card_migration`) | |
+| `manager.ts` part B (see the table below) | `src/manager/` | 5 / 5 (`plus_family_sd_card_jobs.test.ts` 3, `remove_project_plus.test.ts` 2) | 19 steps (`manager.golden.ts`) |
+| `manager.ts` part C (card migration, snapshot makers: 1946-2497 but prepareSearchGames) | | 0 / 3 (`one_card_migration.test.ts`) | |
 | `setup.ts`, `ipc.ts` | | part C | |
 
 The stand-in program for Dolphin is the crate's bin `ppo-dolphin-stand-in` (`stand_in/main.rs`):
@@ -28,8 +29,11 @@ reads its own arguments from the lines of `stand-in.args` next to it.
 - **One manager, a handle.** `DolphinManager(Arc<Inner>)`: clones are the same manager. Its methods
   are in files by area: `mod.rs` (state, events, hooks, the queries of lines 315-670), `closing.rs`,
   `to_game.rs`, `paths.rs`, `bundled.rs`, `configure.rs`, `moving.rs`, `pplus_files.rs`,
-  `progress.rs`, and `stubs.rs` (part B/C methods part A names, `todo!`). Parts B and C add files
-  (`launching.rs`, `playback.rs`, `cards.rs`, `snapshots.rs`, ...) and move each stub there.
+  `progress.rs`; part B's `playback.rs` (replays, renders, spectating), `netplay.rs` (Play),
+  `emissary_launch.rs` (EmissaryRecomp as the game or the playback program), `other_games.rs`
+  (mods, Project Punch, mods of Project+, the search's games), `cards.rs` (SD cards, the Brawl
+  save, the plugin), `releases.rs` (Project+'s card and its older releases). Part C adds its own
+  (snapshot makers, the card migration).
 - **The single thread.** Every field of the class is in `State`, behind one `std::sync::Mutex`
   (`DolphinManager::state()`). It is taken for one run of synchronous code between two waits of the
   original and let go before any `.await`, any listener (`emit`), any callback (hooks, the Brawlback
@@ -61,9 +65,9 @@ reads its own arguments from the lines of `stand-in.args` next to it.
 - **Electron** is `AppInfo` (app's values: paths, isPackaged, version, platform) and the
   `DolphinHost` trait the app implements (`process.env`, `dialog.showMessageBox`).
 
-## manager.ts methods (part A's range and what it reaches)
+## manager.ts methods
 
-State: P = ported, T = proved by ported tests, G = proved by golden runs, S = stub (`todo!`).
+State: P = ported, T = proved by ported tests, G = proved by golden runs.
 
 | Line | Method | Part | Rust | State |
 | --- | --- | --- | --- | --- |
@@ -91,7 +95,20 @@ State: P = ported, T = proved by ported tests, G = proved by golden runs, S = st
 | 671-753 | sendInputDelayToGame, sendInputDisplayToGame, writeQuickChat, sendRankDisplayToGame, sendClipHotkeyToGame, sendChatSettingsToGame | A | same names | P, G |
 | 763-800 | netplayUserFolder, netplayOnlineDir, netplayFolder, _pathEnv, getDolphinExecutablePath, dolphinToolPath, getInstallation | A | same names (`with_path_env`) | P, T, G |
 | 817 | installDolphin | A | `install_dolphin` | P, G (switched to a mod with its files in place; playback; a bundle without its manifest) |
-| 985 | launchRenderDolphin | B | `stubs.rs` | S |
+| 899-968 | isPlaybackOpen, playbackStatus, writePlaybackChat, writePlaybackSpectators, setPlaybackOverlay, addReplayMarks, closePlaybackDolphin, spectateDir | B | `playback.rs`, same names | P, G (isPlaybackOpen, closePlaybackDolphin with nothing open) |
+| 970-1013 | launchPlaybackDolphin, launchRenderDolphin, _renderInstallation, _renderUserFolder | B | `playback.rs` (`RenderHandle` is the render queue's `RenderDolphin`) | P, G (no disc) |
+| 1013-1253 | _launchPlaybackDolphin (and the instance it starts: `start_playback_instance`) | B | `playback.rs` | P, G (no disc) |
+| 1254-1270 | launchNetplayDolphin, replaceProjectPlusCard | B | `netplay.rs` | P |
+| 1289 | _launchNetplayDolphin | B | `netplay.rs` | P |
+| 1440-1630 | _writeCoreConfig, _emissaryPlayback, _launchEmissary | B | `emissary_launch.rs` | P |
+| 1638 | launchModsDolphin | B | `other_games.rs` | P, G (offline in the stand-in, refused while open, closed with its callback) |
+| 1721-1733 | pplusReleaseVersion, netplayLauncherDol, plainSdCardImage | B | `other_games.rs` | P, G |
+| 1743 | launchProjectPunch | B | `other_games.rs` | P, G (no disc) |
+| 1844 | launchPlusFamilyDolphin, _launchPlusFamilyDolphin (2542) | B | `other_games.rs` | P, G (files missing, not a supported card) |
+| 1871 | gameSwitchRequest | B | `game_switch_request` | P, G (nothing open; open without a status) |
+| 1895 | _onlineGameSetup | B | `online_game_setup` (pub: the snapshot makers use it) | P, G (nothing set up) |
+| 1946-2497 | startSnapshotMakers, startCardMigration, _oneCardPerGame, _onePPlusCard, _snapshot*, _cardFolder, _lastSearchKeys, _make*Snapshot | C | | not started |
+| 2498 | prepareSearchGames | B | `prepare_search_games` | P, G (no games; games not set up, a colour) |
 | 2677 | configureDolphin | A | `configure_dolphin` | P, G |
 | 2738 | reinstallDolphin | A | `reinstall_dolphin` | P, G (refused while open) |
 | 2773-2905 | moveGameFiles, _moveGameFiles, _assertCanMoveGameFiles, _relocateGameFiles, _finishGameFilesMove, _rebasePaths, setReplayPathRebaser, moveMainFolder, _moveMainFolder | A | `moving.rs` | P, T (moveMainFolder), G |
@@ -100,21 +117,30 @@ State: P = ported, T = proved by ported tests, G = proved by golden runs, S = st
 | 3182 | _otherReleaseBundledDolphin | A | `other_release_bundled_dolphin` | P |
 | 3219-3288 | _installBundledDolphin, bundledDolphinReady, _repairBundledDolphin | A | `bundled.rs` | P, G (but _repairBundledDolphin) |
 | 3305 | _ensureProjectPlusFiles | B (reached by A) | `pplus_files.rs` | P |
-| 3353 | projectPlusRemoved | B (reached by A) | `project_plus_removed` | P |
+| 3353 | projectPlusRemoved | B (reached by A) | `project_plus_removed` | P, T, G |
+| 3364 | removeProjectPlus | B | `releases.rs` | P, T, G (refused while open; removed) |
+| 3410-3442 | getProjectPlus, removeCardWithEmissaryLinks, _emissaryCardLinks | B | `releases.rs` | P, T (_emissaryCardLinks) |
 | 3445-3493 | _switchedToMod, _ensureModBootFiles, _pplusRelease, _keepCrashLog | B (reached by A) | `pplus_files.rs` | P, G (_keepCrashLog) |
+| 3517-3576 | _ensureBrawlSave, _checkBrawlSave, _loadOnlinePlugin | B | `cards.rs` | P |
 | 3577 | pplusVersions | B (reached by A) | `pplus_versions` | P |
-| 4228-4333 | _getIsoPath, importConfig, _updateDolphinSettings, _updateLauncherSettings, _updateLauncherSetting | A | `configure.rs` | P, G (but importConfig, _getIsoPath) |
+| 3594-3625 | _stopPlayback, _releaseCard | B | `playback.rs`, `cards.rs` | P |
+| 3632-3734 | pplusVersionStates, _takeFilesFromAsideCard, preparePPlusRelease | B | `releases.rs` | P, T (pplusVersionStates) |
+| 3740-3983 | _findPlusFamilyCard, _cardJob, gamesFolder, isDownloadedCard, _gamesShared, _waitCardMigration, _preparePlusFamilySdCard, _copyPlusFamilySdCard, _plainDownloadedCard | B | `cards.rs` | P, T (_preparePlusFamilySdCard, _cardJob, isDownloadedCard) |
+| 3991-4170 | _resolveReplayTarget, decideReplayRelease, decideRenderReleases, removePPlusRelease | B | `releases.rs` | P, G (replays without a header) |
+| 4178 | _installOnlinePlugin | B | `cards.rs` | P, G (no card, not required) |
+| 4228-4333 | _getIsoPath, importConfig, _updateDolphinSettings, _updateLauncherSettings, _updateLauncherSetting | A | `configure.rs` | P, G |
 | 4335-4357 | _onStart, _onProgress, _onComplete | A | `progress.rs` | P, G |
-| 4366-4425 | GameFilesMoveResult, MainFolderMoveResult, isInside, fileId, defaultGameFilesTarget, confirmAdoptGameFiles | A | `moving.rs` | P, G (but isInside, fileId: part B uses them) |
+| 4366-4425 | GameFilesMoveResult, MainFolderMoveResult, isInside, fileId, defaultGameFilesTarget, confirmAdoptGameFiles | A | `moving.rs` | P, G, T (fileId: the EmissaryRecomp links) |
 
-Everything else of manager.ts (899-2676 but 985, 3364-3440, 3517-3576, 3594-4227) is part B or C
-and not started.
+Left: part C's range (1946-2497 but prepareSearchGames). The next method is `startCardMigration`
+(1980) with `_oneCardPerGame`, `_onePPlusCard`, `_cardFolder`; `cards.rs::wait_card_migration`
+already awaits `State.card_migration`.
 
 ## Golden
 
 `tests/golden/manager.golden.ts` runs the real `DolphinManager` with the real TypeScript
 `SettingsManager` (electron-settings in memory, Electron stood in for with AppInfo::for_tests's
-folders) and the stand-in as Dolphin; `tests/golden_manager.rs` replays the 41 steps on the Rust
+folders) and the stand-in as Dolphin; `tests/golden_manager.rs` replays the 60 steps on the Rust
 manager with the real Rust `SettingsManager` and compares, per step: the answer or the error (name
 and message), the events in order, the log lines, the message boxes, the stand-ins called
 (installDolphin, bundledDolphinReady, the replay path rebaser), 13 settings, and every file under
@@ -141,18 +167,31 @@ the scratch folder with its text. The script gives the same file twice in a row.
   without a version, the error thrown); switched to a mod whose share of Project+'s files is in place
   (the bundle installed, the User folder seeded, the save template copied, the version probe's
   second DOWNLOAD_COMPLETE); the playback Dolphin (its version from the cache).
+- Launching (19 steps): replays without a header (play, render, render on the current release);
+  the search's list with no games and with games not set up (search-games.json, the log); the game
+  switch request with nothing open; the release Play is on and its files; a mod of Project+ whose
+  files are missing and one whose card is not a supported release (User folder seeded, settings
+  written); Project Punch without a disc; importConfig of another Dolphin; an Other Games game
+  offline in the stand-in (its command line with the NAND folder, the template saves cleared), a
+  second start refused, both moves refused ("Close Dolphin first."), Remove on Project+ refused,
+  the game switch request without a status, its close (CLOSED, the log, its close callback); a
+  replay without a disc; closing a playback Dolphin that is not open; Remove on Project+ (removed.json).
 
-Not covered by a golden run: the refusals that need a Dolphin or a download running during a move
-("Close Dolphin first.", "Wait for the Project+ download to finish first.", "Wait for the videos
-being rendered to finish first."), a replays move that fails half-way, old files that cannot be
-deleted, `installDolphin` with Project+ itself (it downloads its release from GitHub) and with a disc image set,
-`importConfig`, EmissaryRecomp's closing (part B starts it).
+Not covered by a golden run: everything that gets Project+'s files (it downloads its release from
+GitHub; the scripts never do): Play booting the game, a replay or render with a disc, Project
+Punch with a disc, a supported mod of Project+ (it also needs a real FAT card), preparePPlusRelease,
+pplusVersionStates (it reads the hosted versions index); EmissaryRecomp (play, playback, closing);
+the move refusals while a Project+ download or a render runs; a replays move that fails half-way;
+old files that cannot be deleted; `_repairBundledDolphin` with a broken install.
 
 ## Needs from others
 
 - **The app (`DolphinHost`)**: `show_message_box(MessageBoxOptions) -> u32` as
   `dialog.showMessageBox` on the focused launcher window, else the first, else none
-  (`confirmAdoptGameFiles`), and `env(name)` (`process.env`; the default reads the process's).
+  (`confirmAdoptGameFiles`, the replay's play-anyway question with its `title`), and `env(name)`
+  (`process.env`; the default reads the process's). Also `search_game_art_host()`: Electron's
+  `net.fetch` and `nativeImage` for a search game's picture (dolphin_base `SearchGameArtHost`); the
+  default answers None, and then no picture is kept.
 - **dolphin_base**: `DolphinNetplayClosedEvent.exit_code` and `DolphinPlaybackClosedEvent.exit_code`
   are `Option<i32>`; a Windows exit code is a DWORD (a crash is 3221225477), which Node reports as
   is. The port casts (`closed_code`), so such a code wraps to a negative number until the type is
@@ -189,7 +228,8 @@ deleted, `installDolphin` with Project+ itself (it downloads its release from Gi
   (`set_project_plus_look`).
 - games: netplayFolder, runningCatalogId, set_game_releases, startCardMigration (part C).
 - project_punch: netplayFolder, plainSdCardImage, pplusReleaseVersion, removeCardWithEmissaryLinks,
-  launchProjectPunch(card, onClosed) (part B).
+  launchProjectPunch(card, onClosed) (all ported by part B: `pplus_release_version` answers a
+  `ManagerResult`, `remove_card_with_emissary_links` takes the removal as a future).
 - emissary: netplayFolder, dolphinToolPath, isEmissaryRunning, netplayOnlineDir,
   closeEmissaryForUpdate.
 - social (Discord): is_netplay_running, running_plus_family, running_other_game,
@@ -202,8 +242,15 @@ deleted, `installDolphin` with Project+ itself (it downloads its release from Gi
 
 ## What parts B and C must know
 
-- Add methods in new files under `src/manager/` and move the stub of `launch_render_dolphin` out of
-  `stubs.rs` (its signature may change: `renders()` is its only caller).
+- Part B is done: `stubs.rs` is gone, `renders()` gets `launch_render_dolphin`'s `RenderHandle`.
+  Part C's snapshot makers call `online_game_setup(id, shown)`; `prepare_plus_family_sd_card` and
+  `install_online_plugin` are there for the card migration. A close callback is `OnClosed` (a
+  future answering `ManagerResult<()>`, its failure logged as the original logs it).
+- `TestHooks` has `load_plugin`, `card_online_files`, `prepare_card_in_place` (the `vi.mock`s of
+  sd_card / sd_card_in_place) and `pplus_versions_fetch` (the versions store's fetch: set it in any
+  test that reaches `pplus_versions().index()`, or the test reads the hosted index).
+- Never call a method that takes the lock inside an expression that still holds `self.state()`
+  (`check_state(self.state().x, self.netplay_open_message())` deadlocks: bind the value first).
 - Every field is in `State` already (playback maps as `Vec<(String, _)>` with `map_set`/`map_get`/
   `map_delete`, `netplay_*`, `plus_family_sd_card_jobs`, `card_migration`, `snapshot_*`,
   `aside_cards_read`, ...). Take `state()` only between waits; copy what is needed out.
@@ -230,7 +277,16 @@ deleted, `installDolphin` with Project+ itself (it downloads its release from Gi
 
 - `configureDolphin`'s `instance.on("error", (err) => { log.error(err); throw err; })`: the throw
   happens inside an EventEmitter listener, so it is an uncaught exception in the main process, not
-  a rejection of `configureDolphin`. The port logs and does not throw.
+  a rejection of `configureDolphin`. The port logs and does not throw. The same listener in the
+  playback, netplay, mods, Project Punch and mod-of-Project+ starts: logged, not thrown.
+- `_launchPlusFamilyDolphin` handles an EmissaryRecomp answer other than `started` ("Could not start
+  ... in Emissary (...)"), but `_launchEmissary` only ever answers `started` or a fallback: the
+  branch is unreachable (ported as a comment).
+- `remove_project_plus.test.ts` calls `pplusVersionStates`, which fetches the hosted Project+
+  versions index: the test reads a real server (offline it falls back to the file on disk). The
+  Rust test gives the store a fetch that answers as offline.
+- `decideReplayRelease`/`decideRenderReleases` resolve the replays with `Promise.all` and one
+  shared `modCache`: two replays of the same mod both miss the cache and look for its card twice.
 
 ## Deviations
 
@@ -244,3 +300,14 @@ deleted, `installDolphin` with Project+ itself (it downloads its release from Gi
 - `exit_code` of a CLOSED event: see "Needs from others".
 - `moveGameFiles`/`moveMainFolder` clear `movingGameFiles` also when the caller drops the future
   (a JavaScript promise cannot be dropped).
+- `_resolveReplayTarget` runs for one replay after another (the original runs them at once): the
+  answers are the same, and a mod's card is looked for once (see "Looks wrong").
+- `launchPlaybackDolphin` takes the request as a JSON map (its keys keep their order); the
+  `commandId` it adds to a request without one is set in the manager's copy, where the original
+  writes it into the caller's object.
+- `find_mod_textures` and `find_playback_textures` answer None for any failure, so the original's
+  warnings for a failed look ("Could not look for the mod folder's HD textures: ...") never appear.
+- Without `DolphinHost::search_game_art_host`, a search game's picture is not kept (no warning).
+- The play-anyway question's listener holds a weak reference to its playback instance (the
+  original's closure keeps it alive).
+- `pplus_versions()` takes `TestHooks.pplus_versions_fetch` as the store's fetch when set (tests only).
