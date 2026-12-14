@@ -209,8 +209,10 @@ recreate the same situations and assert the same codes and texts
 ## Building while other crates are being made
 
 `cargo test -p ppo-common` in the shared workspace fails whenever another crate's folder exists
-without a complete manifest (`members = ["crates/*"]`). These tests were also run in a scratch
-workspace with only `common`, `ipc` and `core` as members (junctions to the real folders).
+without a complete manifest (`members = ["crates/*"]`). While that was so (the first four
+commits), the tests were run in a scratch workspace with only `common`, `ipc` and `core` as
+members (junctions to the real folders, since removed); from `quick_chat` on they ran in the real
+workspace.
 
 ## Skipped, and why
 
