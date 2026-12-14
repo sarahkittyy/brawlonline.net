@@ -18,7 +18,7 @@ import { listSubFoldersAsync, streamSlpFiles, streamSubFoldersChunked } from "@r
 import fs from "fs";
 import path from "path";
 
-import { rng, write } from "./_lib";
+import { encode, rng, write } from "./_lib";
 
 const SCRATCH = process.env.PPO_REPLAYS_SCRATCH ?? "E:\\brawl-online-testing\\tauri-launcher\\replays2";
 
@@ -348,8 +348,9 @@ async function main() {
       } else {
         output = await service.select(step.raw ? step.folder.split("<dir>").join(dir) : real(step.folder));
       }
-      // (As the page is sent it: now, not as the tree is after later steps.)
-      output = JSON.parse(JSON.stringify(output));
+      // (As the page is sent it: now, not as the tree is after later steps; in the bridge's form, codec.ts encode, which
+      // keeps a key whose value is undefined as Electron's clone does.)
+      output = output === undefined ? output : JSON.parse(JSON.stringify(encode(output)));
     } catch (err) {
       output = { error: String(err) };
     }
