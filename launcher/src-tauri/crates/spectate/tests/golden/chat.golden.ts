@@ -1,18 +1,36 @@
 /**
  * What src/spectate's SpectatorChat does in a fixed run against a plain TCP server on this computer: after each step
  * the files it wrote for Dolphin (as JSON text), the Spectators lists, the ignore list's changes, its requests as
- * their lines arrived, and its log lines, for crates/spectate (tests/chat_golden.rs):
+ * their lines arrived (over a named pipe: fetchOver), and its log lines, for crates/spectate (tests/chat_golden.rs):
  *
  *   cd launcher
  *   node src-tauri/tools/golden/run.js src-tauri/crates/spectate/tests/golden/chat.golden.ts > src-tauri/crates/spectate/tests/golden/chat.json
  */
 import electronLog from "electron-log";
 import net from "net";
+import os from "os";
+import path from "path";
 
 import { SpectatorChat } from "../../../../../src/spectate/spectator_chat";
 
-// On this PC Node otherwise gives a connection to 127.0.0.1 up after 250 ms.
-net.setDefaultAutoSelectFamily(false);
+/**
+ * Node's own fetch with its connections made to `pipe` (a named pipe, a Unix socket elsewhere), whatever address the
+ * URL has: this computer's TCP loopback fails at times while other work fills it (`connect ETIMEDOUT 127.0.0.1` after
+ * 0.3 s), and a pipe does not. The requests are the bytes Node's fetch writes to any connection.
+ */
+async function fetchOver(pipe: string): Promise<typeof fetch> {
+  // The class of Node's own dispatcher: its undici is no module a script can import. It is there after a first fetch.
+  await fetch("data:,");
+  const globalDispatcher = (globalThis as unknown as Record<symbol, object>)[Symbol.for("undici.globalDispatcher.1")];
+  const Dispatcher = globalDispatcher.constructor as new (options: unknown) => unknown;
+  const dispatcher = new Dispatcher({ connect: { socketPath: pipe } });
+  return (input, init) => fetch(input, { ...init, dispatcher } as RequestInit);
+}
+const pipeName = (name: string) =>
+  process.platform === "win32"
+    ? `\\\\.\\pipe\\${name}-${process.pid}`
+    : path.join(os.tmpdir(), `${name}-${process.pid}.sock`);
+const PORT = 4321;
 
 const uid = (c: string) => `${c.repeat(8)}-${c.repeat(4)}-4${c.repeat(3)}-8${c.repeat(3)}-${c.repeat(12)}`;
 const [ME, BOB, CAROL] = ["a", "b", "c"].map(uid);
@@ -470,8 +488,10 @@ async function main() {
       }
     });
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = (server.address() as net.AddressInfo).port;
+  const pipe = pipeName("golden-spectate-chat");
+  await new Promise<void>((resolve) => server.listen(pipe, resolve));
+  const port = PORT;
+  const piped = await fetchOver(pipe);
 
   const writes: string[] = [];
   const lists: string[] = [];
@@ -488,7 +508,7 @@ async function main() {
   let asked = 0;
   const counted: typeof fetch = (...args) => {
     asked += 1;
-    return fetch(...args);
+    return piped(...args);
   };
   const chat = new SpectatorChat({
     fetch: counted,
@@ -593,7 +613,7 @@ async function main() {
     seen.logs = logs.length;
   }
   server.close();
-  // When this computer's loopback is busy, Node's connections to 127.0.0.1 fail after 0.3 s.
+  // A run in which a request did not arrive is no golden file.
   if (asked !== requests.length) {
     process.stderr.write(`${asked - requests.length} of ${asked} requests did not arrive: run it again\n`);
     process.exit(1);

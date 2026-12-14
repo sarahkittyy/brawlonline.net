@@ -84,8 +84,7 @@ pub fn golden(name: &str) -> Value {
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::mpsc;
 
 /// A request as it arrived: its first line, its header lines in order, its body.
@@ -105,7 +104,18 @@ pub struct Call {
     pub body: Option<Value>,
 }
 
+/// What a test does to a watch stream.
+enum Push {
+    Bytes(Vec<u8>),
+    /// The body ends.
+    End,
+    /// The server lets go of the connection.
+    Drop,
+}
+
+#[derive(Clone)]
 pub struct Reply {
+    /// 0: the server lets go of the connection without an answer.
     pub status: u16,
     /// `None`: no body at all.
     pub body: Option<String>,
@@ -121,11 +131,13 @@ pub type Handler = Arc<dyn Fn(&Call) -> Reply + Send + Sync>;
 
 #[derive(Default)]
 struct ServerState {
-    push: Option<mpsc::UnboundedSender<Option<Vec<u8>>>>,
+    push: Option<mpsc::UnboundedSender<Push>>,
     /// Which request for a watch stream `push` belongs to.
     stream: u64,
-    /// Answers for the next requests for a watch stream, in place of one: a status and a body.
-    refusals: VecDeque<(u16, String)>,
+    /// Answers for the next requests for a watch stream, in place of one.
+    refusals: VecDeque<Reply>,
+    /// What `/v1/live` answers in place of the list.
+    list_reply: Option<Reply>,
     watch_urls: Vec<String>,
     calls: Vec<Call>,
     handler: Option<Handler>,
@@ -138,9 +150,22 @@ struct ServerState {
 /// other requests are recorded and answered by the test's handler.
 #[derive(Clone)]
 pub struct Server {
+    /// The port in the server's address. On Windows nothing listens on it (the pipe does): it only
+    /// names the server in the requests' `Host`.
     pub port: u16,
+    #[cfg(windows)]
+    pipe: String,
     state: Arc<Mutex<ServerState>>,
 }
+
+/// The pipe's instances kept waiting for a connection. A connection to a pipe with none waiting is
+/// refused, and the one just taken is replaced when its task next runs: far more wait than the
+/// client ever connects at once.
+#[cfg(windows)]
+const WAITING: usize = 64;
+
+#[cfg(windows)]
+static NEXT_SERVER: AtomicU64 = AtomicU64::new(0);
 
 fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack.windows(needle.len()).position(|w| w == needle)
@@ -159,8 +184,35 @@ fn answer(reply: Reply) -> Vec<u8> {
 }
 
 impl Server {
+    /// On Windows the server listens on a named pipe, not on a port of 127.0.0.1 (`Server::http` is
+    /// the client that reaches it), as PORTING.md asks: connections to 127.0.0.1 are at times held
+    /// up or refused on the PC this is developed on. The requests are the same over a pipe: the
+    /// bytes are the HTTP library's either way.
+    #[cfg(windows)]
     pub async fn start() -> Server {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        use tokio::net::windows::named_pipe::ServerOptions;
+        let n = NEXT_SERVER.fetch_add(1, Ordering::SeqCst) + 1;
+        let pipe = format!(r"\\.\pipe\ppo-spectate-test-{}-{n}", std::process::id());
+        let list = json!({ "games": [entry(STREAM, "2026-10-14T01:00:00Z")] });
+        let state = Arc::new(Mutex::new(ServerState { list, ..Default::default() }));
+        let server = Server { port: 40000 + n as u16, pipe: pipe.clone(), state };
+        // An instance takes a connection from the moment it is made: all of them wait before this returns.
+        for i in 0..WAITING {
+            let mut waiting = ServerOptions::new().first_pipe_instance(i == 0).create(&pipe).unwrap();
+            let (serving, pipe) = (server.clone(), pipe.clone());
+            tokio::spawn(async move {
+                while waiting.connect().await.is_ok() {
+                    let next = ServerOptions::new().create(&pipe).unwrap();
+                    tokio::spawn(serving.clone().serve(std::mem::replace(&mut waiting, next)));
+                }
+            });
+        }
+        server
+    }
+
+    #[cfg(not(windows))]
+    pub async fn start() -> Server {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let list = json!({ "games": [entry(STREAM, "2026-10-14T01:00:00Z")] });
         let server = Server { port, state: Arc::new(Mutex::new(ServerState { list, ..Default::default() })) };
@@ -177,7 +229,15 @@ impl Server {
         format!("http://127.0.0.1:{}", self.port)
     }
 
-    async fn serve(self, mut socket: TcpStream) {
+    /// The client that reaches this server: `fetch_client()`, on Windows through the server's pipe.
+    pub fn http(&self) -> reqwest::Client {
+        let builder = ppo_social::social_client::fetch_client_builder();
+        #[cfg(windows)]
+        let builder = builder.windows_named_pipe(self.pipe.clone());
+        builder.build().unwrap()
+    }
+
+    async fn serve(self, mut socket: impl AsyncRead + AsyncWrite + Unpin + Send + 'static) {
         let mut buf: Vec<u8> = Vec::new();
         let mut chunk = [0u8; 8192];
         loop {
@@ -211,17 +271,19 @@ impl Server {
             self.state.lock().unwrap().requests.push(RawRequest { line: line.clone(), headers, body: body.clone() });
 
             if path == "/v1/live" {
-                let list = self.state.lock().unwrap().list.clone();
-                if socket.write_all(&answer(Reply::json(200, list))).await.is_err() {
+                let reply = {
+                    let st = self.state.lock().unwrap();
+                    st.list_reply.clone().unwrap_or_else(|| Reply::json(200, st.list.clone()))
+                };
+                if reply.status == 0 || socket.write_all(&answer(reply)).await.is_err() {
                     return;
                 }
                 continue;
             }
             if path.starts_with("/v1/live/") && path.ends_with("/watch") {
                 let refusal = self.state.lock().unwrap().refusals.pop_front();
-                if let Some((status, body)) = refusal {
-                    let reply = format!("HTTP/1.1 {status} Status\r\ncontent-length: {}\r\n\r\n{body}", body.len());
-                    if socket.write_all(reply.as_bytes()).await.is_err() {
+                if let Some(reply) = refusal {
+                    if reply.status == 0 || socket.write_all(&answer(reply)).await.is_err() {
                         return;
                     }
                     continue;
@@ -248,17 +310,24 @@ impl Server {
                 loop {
                     tokio::select! {
                         msg = rx.recv() => match msg {
-                            Some(Some(bytes)) => {
+                            Some(Push::Bytes(bytes)) => {
                                 let piece = [format!("{:x}\r\n", bytes.len()).as_bytes(), &bytes, b"\r\n"].concat();
                                 if socket.write_all(&piece).await.is_err() {
                                     gone();
                                     return;
                                 }
                             }
-                            // Closed by the test (or another stream took its place): the body ends.
-                            Some(None) | None => {
-                                let _ = socket.write_all(b"0\r\n\r\n").await;
-                                let _ = socket.shutdown().await;
+                            // Closed by the test: the body ends, and the connection takes the next request.
+                            Some(Push::End) => {
+                                if socket.write_all(b"0\r\n\r\n").await.is_err() {
+                                    return;
+                                }
+                                break;
+                            }
+                            Some(Push::Drop) => return,
+                            // Another stream took its place: this one is left as it is until the client lets go.
+                            None => {
+                                while matches!(socket.read(&mut chunk).await, Ok(n) if n > 0) {}
                                 return;
                             }
                         },
@@ -268,6 +337,7 @@ impl Server {
                         },
                     }
                 }
+                continue;
             }
 
             let json = (!body.is_empty()).then(|| serde_json::from_str::<Value>(&body).unwrap_or(Value::Null));
@@ -318,21 +388,33 @@ impl Server {
         self.state.lock().unwrap().push.is_some()
     }
 
-    /// The next request for a watch stream is answered with this, not with a stream.
-    pub fn refuse_stream(&self, status: u16, body: &str) {
-        self.state.lock().unwrap().refusals.push_back((status, body.to_owned()));
+    /// The next requests for a watch stream are answered with these, not with a stream.
+    pub fn refuse_streams(&self, replies: Vec<Reply>) {
+        self.state.lock().unwrap().refusals = replies.into();
+    }
+
+    /// `/v1/live` answers this (none: the list).
+    pub fn set_list_reply(&self, reply: Option<Reply>) {
+        self.state.lock().unwrap().list_reply = reply;
     }
 
     /// Pushes to the newest watch stream as it is.
     pub fn raw_bytes(&self, bytes: &[u8]) {
         let push = self.state.lock().unwrap().push.clone().expect("a stream");
-        let _ = push.send(Some(bytes.to_vec()));
+        let _ = push.send(Push::Bytes(bytes.to_vec()));
     }
 
     /// Pushes to the stream if there is one (the client may have let go of it).
     pub fn raw_bytes_now(&self, bytes: &[u8]) {
         if let Some(push) = self.state.lock().unwrap().push.clone() {
-            let _ = push.send(Some(bytes.to_vec()));
+            let _ = push.send(Push::Bytes(bytes.to_vec()));
+        }
+    }
+
+    /// The server lets go of the newest watch stream's connection.
+    pub fn drop_stream(&self) {
+        if let Some(push) = self.state.lock().unwrap().push.take() {
+            let _ = push.send(Push::Drop);
         }
     }
 
@@ -343,7 +425,7 @@ impl Server {
     /// The server ends the newest watch stream.
     pub fn end(&self) {
         if let Some(push) = self.state.lock().unwrap().push.take() {
-            let _ = push.send(None);
+            let _ = push.send(Push::End);
         }
     }
 }

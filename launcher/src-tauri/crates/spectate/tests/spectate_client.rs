@@ -245,7 +245,7 @@ fn make(server: &Server, close_on_end: Option<bool>, play: Option<Play>) -> Made
         }),
         close_on_end: Arc::new(move || close_on_end.unwrap_or(true)),
         chat: None,
-        http: None,
+        http: Some(server.http()),
         sleep: Some(Arc::new(|_, _| Box::pin(async {}))),
         now: None,
         timer: None,

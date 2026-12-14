@@ -25,7 +25,7 @@
 
 use crate::chain::{detach, remember_runtime, Chain};
 use crate::js::{
-    array_for, buffer_from_base64, member, member_of, number_value, optional_member, path_join, sort_by, strict_equals, string_of_maybe,
+    array_for, buffer_from_base64, member, member_of, mkdir_recursive, number_value, optional_member, path_join, sort_by, strict_equals, string_of_maybe,
     to_number, to_string_36, truthy, JsError,
 };
 use crate::live_game_file::LiveGameFile;
@@ -33,14 +33,12 @@ use crate::spectator_chat::{accept_encoding, error_message, json_of, SpectatorCh
 use crate::types::{live_game_of, Message, SpectateState, SpectateStatus, WatchResult};
 use futures::future::BoxFuture;
 use indexmap::IndexMap;
-use ppo_common::node_error::NodeError;
 use ppo_core::Scope;
 use ppo_ipc::{IpcError, IpcResult};
 use ppo_social::js::{date_now, date_parse, integer, string_of};
 pub use ppo_social::social_client::{AbortSignal, Sleep};
 use serde_json::{json, Map, Value};
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tokio::sync::oneshot;
@@ -284,9 +282,9 @@ struct Outbox {
 struct Inner {
     state: Arc<SpectateState>,
     current: Option<Arc<Watch>>,
-    /// The status timer, and the newest wait timer: set when it was cleared.
-    status_timer: Option<Arc<AtomicBool>>,
-    wait_timer: Option<Arc<AtomicBool>>,
+    /// The status timer, and the newest wait timer: aborted when it is cleared.
+    status_timer: Option<AbortSignal>,
+    wait_timer: Option<AbortSignal>,
     playback_seen: bool,
     /// The games Spectate's filter picked (none: every game): Auto play waits for one of theirs.
     auto_play_games: Vec<Value>,
@@ -663,14 +661,15 @@ impl Section<'_> {
         if self.status_timer.is_some() {
             return;
         }
-        let cleared = Arc::new(AtomicBool::new(false));
+        let cleared = AbortSignal::new();
         self.status_timer = Some(cleared.clone());
         let this = self.client();
         detach(async move {
             loop {
-                this.timer(Timer::Status, STATUS_POLL_MS).await;
-                if cleared.load(Ordering::SeqCst) {
-                    return;
+                tokio::select! {
+                    biased;
+                    _ = cleared.wait() => return,
+                    _ = this.timer(Timer::Status, STATUS_POLL_MS) => {}
                 }
                 detach(this.check_playback());
             }
@@ -679,27 +678,31 @@ impl Section<'_> {
 
     fn stop_status(&mut self) {
         if let Some(cleared) = self.status_timer.take() {
-            cleared.store(true, Ordering::SeqCst);
+            cleared.abort();
         }
     }
 
     fn clear_wait(&mut self) {
         if let Some(cleared) = self.wait_timer.take() {
-            cleared.store(true, Ordering::SeqCst);
+            cleared.abort();
         }
     }
 
     /// `this.waitTimer = setTimeout(...)`: the timer before it, if it was not cleared, still runs out.
     fn set_wait_timer(&mut self, w: &Arc<Watch>) {
-        let cleared = Arc::new(AtomicBool::new(false));
+        let cleared = AbortSignal::new();
         self.wait_timer = Some(cleared.clone());
         let this = self.client();
         let watch = w.clone();
         detach(async move {
-            this.timer(Timer::Wait, WAIT_POLL_MS).await;
+            tokio::select! {
+                biased;
+                _ = cleared.wait() => return,
+                _ = this.timer(Timer::Wait, WAIT_POLL_MS) => {}
+            }
             {
                 let mut s = this.section();
-                if cleared.load(Ordering::SeqCst) {
+                if cleared.aborted() {
                     return;
                 }
                 s.wait_timer = None;
@@ -925,7 +928,7 @@ impl SpectateClient {
             path_join(&[&spectate_dir, stream])
         };
         let stream = said;
-        tokio::fs::create_dir_all(&dir).await.map_err(|err| NodeError::from_io(&err, "mkdir", &dir))?;
+        mkdir_recursive(&dir).await?;
         let from = start_place(&entry)?;
         let now = self.deps().now.as_ref().map(|now| now()).unwrap_or_else(date_now);
         let first_place = from.as_ref().map(string_of).unwrap_or_else(|| "1".into());
@@ -1217,6 +1220,8 @@ impl SpectateClient {
                 return;
             };
             let state = st.get("state").and_then(Value::as_str);
+            // (The chat's file is written after this stretch and what it calls, as its promise's turn was.)
+            let chat_held = this.deps().chat.as_ref().map(SpectatorChat::hold);
             enum Next {
                 Nothing,
                 Close,
@@ -1249,7 +1254,11 @@ impl SpectateClient {
             };
             match next {
                 Next::Nothing => {}
-                Next::Close => (this.deps().close_playback)().await,
+                Next::Close => {
+                    let closing = (this.deps().close_playback)();
+                    drop(chat_held);
+                    closing.await
+                }
                 Next::AutoPlay => this.auto_play(&w).await,
             }
         })

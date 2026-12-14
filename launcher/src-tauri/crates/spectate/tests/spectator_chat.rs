@@ -131,7 +131,7 @@ async fn setup(answer: Option<AnswerFn>) -> T {
             })
         }),
         disabled: Arc::new(move || d.load(Ordering::SeqCst)),
-        http: None,
+        http: Some(server.http()),
     });
     T { chat, server, writes, lists, open, disabled, hidden }
 }

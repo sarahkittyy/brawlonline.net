@@ -7,7 +7,7 @@ use futures::future::BoxFuture;
 use std::future::Future;
 use std::sync::Mutex;
 use tokio::runtime::Handle;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 
 type Job = BoxFuture<'static, ()>;
 
@@ -40,12 +40,23 @@ pub struct Chain {
     tx: mpsc::UnboundedSender<Job>,
     /// The jobs' other end, until the task that runs them has started.
     rx: Mutex<Option<mpsc::UnboundedReceiver<Job>>>,
+    /// How many hold it back now.
+    held: watch::Sender<usize>,
 }
 
 impl Default for Chain {
     fn default() -> Self {
         let (tx, rx) = mpsc::unbounded_channel();
-        Chain { tx, rx: Mutex::new(Some(rx)) }
+        Chain { tx, rx: Mutex::new(Some(rx)), held: watch::Sender::new(0) }
+    }
+}
+
+/// While this lives, the chain starts no job (one that runs goes on).
+pub struct Hold(watch::Sender<usize>);
+
+impl Drop for Hold {
+    fn drop(&mut self) {
+        self.0.send_modify(|held| *held -= 1);
     }
 }
 
@@ -61,14 +72,23 @@ impl Chain {
         if waiting.is_some() {
             if let Some(runtime) = runtime() {
                 let mut rx = waiting.take().expect("checked");
+                let mut held = self.held.subscribe();
                 runtime.spawn(async move {
                     // Ends when the chain's owner is gone and its jobs are done.
                     while let Some(job) = rx.recv().await {
+                        let _ = held.wait_for(|held| *held == 0).await;
                         job.await;
                     }
                 });
             }
         }
+    }
+
+    /// No job starts until what this gives is dropped: what the caller does meanwhile comes before the
+    /// jobs it added, as the rest of a stretch of JavaScript comes before the promises' turns.
+    pub fn hold(&self) -> Hold {
+        self.held.send_modify(|held| *held += 1);
+        Hold(self.held.clone())
     }
 
     /// Done when every job added so far is done (the chain's promise, as it is now).

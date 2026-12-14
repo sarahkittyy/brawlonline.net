@@ -197,7 +197,7 @@ async fn the_chat_of_a_whole_run_is_the_typescripts() {
             let w = w.clone();
             move || w.lock().unwrap().disabled
         }),
-        http: None,
+        http: Some(server.http()),
     });
 
     let (mut seen_writes, mut seen_lists, mut seen_calls, mut seen_requests) = (0, 0, 0, 0);

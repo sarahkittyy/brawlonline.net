@@ -413,6 +413,11 @@ impl SpectatorChat {
         self.shared.writing.settled()
     }
 
+    /// The file is not written until what this gives is dropped.
+    pub(crate) fn hold(&self) -> crate::chain::Hold {
+        self.shared.writing.hold()
+    }
+
     /// Written again (Disable Chat changed, or the ignore list).
     pub fn refresh(&self) {
         self.changed();

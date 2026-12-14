@@ -520,3 +520,67 @@ pub fn path_join(parts: &[&str]) -> String {
         join_posix(parts)
     }
 }
+
+/// `fs.mkdir(path, { recursive: true })` as Node makes the folders (node_file.cc MKDirpAsync): the
+/// folder itself first, then, for each one whose parent is missing, the parent; what is in the way
+/// decides the error, and the error names the folder it was made at.
+pub fn mkdir_recursive_sync(path: &str) -> Result<(), ppo_common::node_error::NodeError> {
+    use ppo_common::node_error::{code_of, description, NodeError};
+    let failed = |code: &str, at: &str| {
+        let mut err = NodeError::with_code(code, format!("{code}: {}, mkdir '{at}'", description(code)));
+        err.syscall = Some("mkdir".into());
+        err.path = Some(at.to_owned());
+        err
+    };
+    let mut paths = vec![path.to_owned()];
+    while let Some(next) = paths.pop() {
+        let mut made = std::fs::create_dir(&next).map_err(|err| code_of(&err));
+        loop {
+            match made {
+                Ok(()) => {}
+                Err(code @ ("EACCES" | "ENOSPC" | "ENOTDIR" | "EPERM")) => return Err(failed(code, &next)),
+                Err("ENOENT") => {
+                    let parent = match next.rfind(std::path::MAIN_SEPARATOR) {
+                        Some(at) => &next[..at],
+                        None => next.as_str(),
+                    };
+                    if parent != next {
+                        let parent = parent.to_owned();
+                        paths.push(next.clone());
+                        paths.push(parent);
+                    } else if paths.is_empty() {
+                        made = Err("EEXIST");
+                        continue;
+                    }
+                }
+                // Something is there, or another error: what is there decides.
+                Err(code) => {
+                    let found = std::fs::metadata(&next);
+                    if code == "EEXIST" && !paths.is_empty() {
+                        match found {
+                            Ok(found) if found.is_dir() => {}
+                            _ => return Err(failed("ENOTDIR", &next)),
+                        }
+                    } else {
+                        return match found {
+                            Ok(found) if found.is_dir() => Ok(()),
+                            Ok(_) => Err(failed("EEXIST", &next)),
+                            Err(err) => Err(failed(code_of(&err), &next)),
+                        };
+                    }
+                }
+            }
+            break;
+        }
+    }
+    Ok(())
+}
+
+pub async fn mkdir_recursive(path: &str) -> Result<(), ppo_common::node_error::NodeError> {
+    let path = path.to_owned();
+    let at = path.clone();
+    match tokio::task::spawn_blocking(move || mkdir_recursive_sync(&path)).await {
+        Ok(made) => made,
+        Err(_) => Err(ppo_common::node_error::NodeError::plain(format!("mkdir '{at}' was stopped"))),
+    }
+}
