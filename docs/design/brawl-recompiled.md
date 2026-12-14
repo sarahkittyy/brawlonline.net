@@ -336,6 +336,8 @@ Sarah picked these from Melee Unlocked's Video page (github.com/Hero88go/melee-u
 
 **Options (F10) > Graphics**, in order: Display, **Quality** (LOW / MEDIUM / HIGH / ULTRA, CUSTOM once a row differs), Resolution, **Anti-aliasing** (OFF / 2X / 4X / 8X MSAA), **Anisotropic filtering** (1X-16X), Aspect ratio, Frame rate, **V-Sync** (AUTO: OFF / AUTO: G-SYNC / AUTO: ON / ON / OFF), Bloom, **Sharpening** (0-100%), **Brightness**, **Contrast**, **Vibrance** (-50..+50), then the rest as before. Every row applies at once (MSAA at the next frame boundary). New text, for Sarah's review: Quality's hint "Sets resolution, anti-aliasing, texture filtering and bloom together."; V-Sync's hint is the original one alone (its added "Auto: off on a G-Sync or FreeSync screen." went when auto became off everywhere); the anti-aliasing and anisotropic hints are Dolphin's own; the picture rows reuse the volume rows' "Left and right change it."
 
+**Experimental 3DS outlines** ([EmissaryRecomp #45](https://github.com/kalomaze/EmissaryRecomp/pull/45), not released yet). Emissary’s Graphics menu adds Off (the default), Thin and Thick, applied immediately and saved as `[video] outlines = 0`, `1` or `2`. The launcher preserves the choice for Play and copies it into replay and spectating settings. No new launcher setting or protocol field is needed; delivery uses the existing Emissary add-on release feed (§7).
+
 | Preset | Resolution | MSAA | Anisotropic | Bloom | GPU ms/frame, RTX 4070 |
 |---|---|---|---|---|---|
 | Low | 1x (480p) | off | 1x | off | 0.32 |
