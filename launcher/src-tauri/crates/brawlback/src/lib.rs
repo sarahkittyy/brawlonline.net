@@ -6,6 +6,7 @@
 pub use ppo_brawlback_inflate64 as inflate64;
 
 pub mod auth;
+pub mod brawlback;
 pub mod card_build;
 pub mod controls;
 pub mod ini_text;

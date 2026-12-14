@@ -66,8 +66,9 @@ impl HttpFetch for NodeHttp {
     fn fetch(&self, request: HttpRequest) -> BoxFuture<'_, Result<HttpResponse, String>> {
         Box::pin(async move {
             use ppo_accounts::fetch::{fetch, read_body, Body, Deadline};
-            // (no signal: a deadline that never comes in time to matter)
-            let mut deadline = Deadline::after_ms(request.timeout_ms.map_or(30.0 * 24.0 * 3600.0 * 1000.0, |ms| ms as f64));
+            // (no signal: a deadline that never comes in time to matter; the longest a JavaScript timer
+            // takes, as a longer one is cut to 1 ms there and in `Deadline::after_ms`)
+            let mut deadline = Deadline::after_ms(request.timeout_ms.map_or(f64::from(i32::MAX), |ms| ms as f64));
             let body = request.body.map(Body::Text);
             let response = fetch(&self.client, &request.url, request.method, &request.headers, body, &mut deadline).await.map_err(|err| err.message)?;
             let status = response.status().as_u16();

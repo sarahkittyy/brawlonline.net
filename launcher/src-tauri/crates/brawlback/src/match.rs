@@ -105,6 +105,11 @@ pub struct MatchRun {
 }
 
 impl MatchRun {
+    /// A run of another making (`startMatch` stand-ins of brawlback.ts' tests): `stop()` calls `kill`.
+    pub fn from_parts(ticket: LaunchTicket, kill: Box<dyn FnMut() + Send>, done: Shared<BoxFuture<'static, MatchEnd>>) -> Self {
+        MatchRun { ticket, stopped: Arc::new(AtomicBool::new(false)), kill: Arc::new(Mutex::new(kill)), done }
+    }
+
     /// Ends Dolphin (the launcher is quitting, or the match was cancelled).
     pub fn stop(&self) {
         self.stopped.store(true, Ordering::SeqCst);

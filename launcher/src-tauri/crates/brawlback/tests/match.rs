@@ -330,3 +330,21 @@ fn knows_which_platforms_brawlback_has_a_download_for() {
     assert_eq!(platform_package("darwin", "arm64"), None);
     assert_eq!(platform_package("linux", "arm64"), None);
 }
+
+// ---- our own search, as Brawlback's queue follows it (ourSearchOf) ----
+
+#[test]
+fn is_unranked_1v1_only_and_only_while_the_game_is_open() {
+    use ppo_brawlback::brawlback::{our_search_of, OurSearch};
+    use ppo_social::types::QueueState;
+    let since = "2026-12-01T00:00:00Z".to_string();
+    let searching = |mode: &str| QueueState::Searching { mode: mode.into(), since: since.clone(), partner: None };
+    assert_eq!(our_search_of(Some(&searching("unranked")), true), OurSearch::Searching);
+    assert_eq!(our_search_of(Some(&searching("unranked")), false), OurSearch::Idle);
+    assert_eq!(our_search_of(Some(&searching("ranked")), true), OurSearch::Idle);
+    assert_eq!(our_search_of(Some(&searching("twos")), true), OurSearch::Idle);
+    let playing = QueueState::Playing { mode: "unranked".into(), opponents: vec![], game: 1, wins: [0, 0], live_id: None };
+    assert_eq!(our_search_of(Some(&playing), true), OurSearch::Playing);
+    // `{ queue: null }` and `{}`.
+    assert_eq!(our_search_of(None, true), OurSearch::Idle);
+}
