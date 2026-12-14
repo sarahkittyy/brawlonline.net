@@ -202,6 +202,559 @@ pub fn rename_sync(from: &Path, to: &Path) -> Result<(), NodeError> {
     renamed.map_err(|err| NodeError::from_io_dest(&err, "rename", from, to))
 }
 
+/// The options of [`rm`]: `fs.rm`'s, with Node's defaults (`recursive: false, force: false,
+/// maxRetries: 0, retryDelay: 100`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RmOptions {
+    pub recursive: bool,
+    pub force: bool,
+    pub max_retries: u32,
+    /// In milliseconds; the n-th retry waits `n * retry_delay`.
+    pub retry_delay: u32,
+}
+
+impl Default for RmOptions {
+    fn default() -> Self {
+        Self { recursive: false, force: false, max_retries: 0, retry_delay: 100 }
+    }
+}
+
+/// `fs.promises.rm(path, options)` (and `fs.rm`'s callback, the same steps) of the launcher's Node
+/// (20.19, libuv 1.46): validateRmOptions' `lstat` (a missing path is ENOENT unless `force`, a
+/// folder without `recursive` is ERR_FS_EISDIR), then lib/internal/fs/rimraf.js's `rimraf` (the
+/// whole delete tried again `max_retries` times on EBUSY, EMFILE, ENFILE, ENOTEMPTY and EPERM, the
+/// n-th time after `n * retry_delay` ms; a child of a folder with its own retries).
+///
+/// Unlike [`rm_recursive_force`] (Rust's `remove_file`, which on Windows 10 and later deletes with
+/// POSIX semantics and frees the name at once), every call is libuv's: on Windows `unlink` opens
+/// the path for DELETE, shared for everything, takes away a read-only attribute and sets the plain
+/// delete flag (FileDispositionInformation, no POSIX semantics, libuv 1.46's `fs__unlink`). A file
+/// another program holds open with FILE_SHARE_DELETE is then delete-pending: its name stays until
+/// that program closes it, its folder is not empty, and the `lstat` of it fails with EPERM, the
+/// error the delete of its folder ends with. Held without FILE_SHARE_DELETE, the unlink is EBUSY.
+/// `rmdir` is `_wrmdir`, `chmod` `_wchmod`, `stat` and `lstat` libuv's opens for attributes.
+///
+/// The paths in errors are Node's: the path made absolute (`toNamespacedPath`, whose `\\?\` Node
+/// takes out of a system error's text), ERR_FS_EISDIR's with the `\\?\`. A folder's children are
+/// deleted one after another, where Node starts them all at once: the files left are the same; of
+/// two children that fail, the error is the first one's here, the first to finish there.
+pub async fn rm(path: impl AsRef<Path>, options: RmOptions) -> Result<(), NodeError> {
+    let path = path.as_ref().to_owned();
+    match tokio::task::spawn_blocking(move || libuv_delete::rm(&path, options)).await {
+        Ok(result) => result,
+        Err(err) => Err(NodeError::plain(err.to_string())),
+    }
+}
+
+/// `fs.promises.unlink(path)` as libuv 1.46 does it (see [`rm`]): a folder that is no link is
+/// EPERM, a link or junction is removed itself, a read-only file is deleted, a file another
+/// program holds open with FILE_SHARE_DELETE is left delete-pending.
+pub async fn unlink_path(path: impl AsRef<Path>) -> Result<(), NodeError> {
+    let path = path.as_ref().to_owned();
+    match tokio::task::spawn_blocking(move || libuv_delete::unlink_one(&path)).await {
+        Ok(result) => result,
+        Err(err) => Err(NodeError::plain(err.to_string())),
+    }
+}
+
+/// `fs.promises.rmdir(path)` (without `recursive`) as libuv 1.46 does it: `_wrmdir`.
+pub async fn rmdir_path(path: impl AsRef<Path>) -> Result<(), NodeError> {
+    let path = path.as_ref().to_owned();
+    match tokio::task::spawn_blocking(move || libuv_delete::rmdir_one(&path)).await {
+        Ok(result) => result,
+        Err(err) => Err(NodeError::plain(err.to_string())),
+    }
+}
+
+/// [`rm`], [`unlink_path`] and [`rmdir_path`]: the steps of rimraf.js over libuv's calls.
+mod libuv_delete {
+    use super::{namespaced, RmOptions};
+    use crate::node_error::NodeError;
+    use std::io;
+    use std::path::Path;
+
+    /// A path as Node hands it to libuv (`os`: `toNamespacedPath`) and as its errors show it.
+    struct NodePath {
+        os: String,
+        shown: String,
+    }
+
+    impl NodePath {
+        fn of(path: &Path) -> Self {
+            let os = namespaced(path);
+            Self { shown: shown(&os), os }
+        }
+
+        fn child(&self, name: &str) -> Self {
+            let sep = if cfg!(windows) { "\\" } else { "/" };
+            let os = format!("{}{sep}{name}", self.os);
+            Self { shown: shown(&os), os }
+        }
+
+        fn error(&self, err: &io::Error, syscall: &str) -> NodeError {
+            NodeError::from_io(err, syscall, Path::new(&self.shown))
+        }
+    }
+
+    /// Node's `StringFromPath`: a system error names `\\?\UNC\x` as `\\x` and `\\?\x` as `x`.
+    fn shown(os: &str) -> String {
+        if !cfg!(windows) {
+            return os.to_owned();
+        }
+        if let Some(rest) = os.strip_prefix("\\\\?\\UNC\\") {
+            return format!("\\\\{rest}");
+        }
+        os.strip_prefix("\\\\?\\").unwrap_or(os).to_owned()
+    }
+
+    const RETRY_CODES: [&str; 5] = ["EBUSY", "EMFILE", "ENFILE", "ENOTEMPTY", "EPERM"];
+    const NOT_EMPTY_CODES: [&str; 3] = ["ENOTEMPTY", "EEXIST", "EPERM"];
+
+    pub(super) fn rm(path: &Path, options: RmOptions) -> Result<(), NodeError> {
+        let p = NodePath::of(path);
+        // validateRmOptions
+        match sys::lstat_is_dir(&p.os) {
+            Err(err) => {
+                let err = p.error(&err, "lstat");
+                if !(options.force && err.code == "ENOENT") {
+                    return Err(err);
+                }
+            }
+            Ok(true) if !options.recursive => {
+                return Err(NodeError {
+                    code: "ERR_FS_EISDIR".into(),
+                    message: format!("Path is a directory: rm returned EISDIR (is a directory) {}", p.os),
+                    syscall: Some("rm".into()),
+                    path: Some(p.os.clone()),
+                    dest: None,
+                });
+            }
+            Ok(_) => {}
+        }
+        rimraf(&p, options)
+    }
+
+    pub(super) fn unlink_one(path: &Path) -> Result<(), NodeError> {
+        let p = NodePath::of(path);
+        sys::unlink(&p.os).map_err(|err| p.error(&err, "unlink"))
+    }
+
+    pub(super) fn rmdir_one(path: &Path) -> Result<(), NodeError> {
+        let p = NodePath::of(path);
+        sys::rmdir(&p.os).map_err(|err| p.error(&err, "rmdir"))
+    }
+
+    fn rimraf(p: &NodePath, options: RmOptions) -> Result<(), NodeError> {
+        let mut retries: u32 = 0;
+        loop {
+            match rimraf_once(p, options) {
+                Err(err) if RETRY_CODES.contains(&err.code.as_str()) && retries < options.max_retries => {
+                    retries += 1;
+                    let delay = u64::from(retries) * u64::from(options.retry_delay);
+                    std::thread::sleep(std::time::Duration::from_millis(delay));
+                }
+                // The file is already gone.
+                Err(err) if err.code == "ENOENT" => return Ok(()),
+                other => return other,
+            }
+        }
+    }
+
+    fn rimraf_once(p: &NodePath, options: RmOptions) -> Result<(), NodeError> {
+        // SunOS lets the root user unlink directories. Use lstat here to make sure
+        // it's not a directory.
+        match sys::lstat_is_dir(&p.os) {
+            Err(err) => {
+                let err = p.error(&err, "lstat");
+                if err.code == "ENOENT" {
+                    return Ok(());
+                }
+                // Windows can EPERM on stat.
+                if cfg!(windows) && err.code == "EPERM" {
+                    return fix_win_eperm(p, options, err);
+                }
+            }
+            Ok(true) => return rmdir(p, options, None),
+            Ok(false) => {}
+        }
+        match sys::unlink(&p.os) {
+            Ok(()) => Ok(()),
+            Err(err) => {
+                let err = p.error(&err, "unlink");
+                match err.code.as_str() {
+                    "ENOENT" => Ok(()),
+                    "EISDIR" => rmdir(p, options, Some(err)),
+                    "EPERM" if cfg!(windows) => fix_win_eperm(p, options, err),
+                    "EPERM" => rmdir(p, options, Some(err)),
+                    _ => Err(err),
+                }
+            }
+        }
+    }
+
+    fn fix_win_eperm(p: &NodePath, options: RmOptions, original: NodeError) -> Result<(), NodeError> {
+        if let Err(err) = sys::chmod_writable(&p.os) {
+            return if p.error(&err, "chmod").code == "ENOENT" { Ok(()) } else { Err(original) };
+        }
+        match sys::stat_is_dir(&p.os) {
+            Err(err) => {
+                if p.error(&err, "stat").code == "ENOENT" {
+                    Ok(())
+                } else {
+                    Err(original)
+                }
+            }
+            Ok(true) => rmdir(p, options, Some(original)),
+            Ok(false) => sys::unlink(&p.os).map_err(|err| p.error(&err, "unlink")),
+        }
+    }
+
+    fn rmdir(p: &NodePath, options: RmOptions, original: Option<NodeError>) -> Result<(), NodeError> {
+        match sys::rmdir(&p.os) {
+            Ok(()) => Ok(()),
+            Err(err) => {
+                let err = p.error(&err, "rmdir");
+                if NOT_EMPTY_CODES.contains(&err.code.as_str()) {
+                    return rmchildren(p, options);
+                }
+                if err.code == "ENOTDIR" {
+                    // callback(originalErr): none when the lstat said it was a folder.
+                    return match original {
+                        Some(original) => Err(original),
+                        None => Ok(()),
+                    };
+                }
+                Err(err)
+            }
+        }
+    }
+
+    fn rmchildren(p: &NodePath, options: RmOptions) -> Result<(), NodeError> {
+        let names = sys::readdir(&p.os).map_err(|err| p.error(&err, "scandir"))?;
+        let mut first_error: Option<NodeError> = None;
+        for name in names {
+            if let Err(err) = rimraf(&p.child(&name), options) {
+                first_error.get_or_insert(err);
+            }
+        }
+        if let Some(err) = first_error {
+            return Err(err);
+        }
+        sys::rmdir(&p.os).map_err(|err| p.error(&err, "rmdir"))
+    }
+
+    #[cfg(windows)]
+    mod sys {
+        use std::io;
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Foundation::{
+            CloseHandle, SetLastError, ERROR_ACCESS_DENIED, ERROR_SYMLINK_NOT_SUPPORTED, HANDLE, INVALID_HANDLE_VALUE,
+        };
+        use windows_sys::Win32::Storage::FileSystem::{
+            CreateFileW, FileAttributeTagInfo, FileBasicInfo, FileDispositionInfo, GetFileAttributesExW,
+            GetFileExInfoStandard, GetFileInformationByHandleEx, RemoveDirectoryW, SetFileAttributesW,
+            SetFileInformationByHandle, DELETE, FILE_ATTRIBUTE_ARCHIVE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_READONLY,
+            FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_TAG_INFO, FILE_BASIC_INFO, FILE_DISPOSITION_INFO,
+            FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE,
+            FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_WRITE_ATTRIBUTES, OPEN_EXISTING, WIN32_FILE_ATTRIBUTE_DATA,
+        };
+        use windows_sys::Win32::System::IO::DeviceIoControl;
+
+        const FSCTL_GET_REPARSE_POINT: u32 = 0x0009_00A8;
+        const IO_REPARSE_TAG_MOUNT_POINT: u32 = 0xA000_0003;
+        const IO_REPARSE_TAG_SYMLINK: u32 = 0xA000_000C;
+        const IO_REPARSE_TAG_APPEXECLINK: u32 = 0x8000_001B;
+        const MAXIMUM_REPARSE_DATA_BUFFER_SIZE: usize = 16 * 1024;
+
+        fn wide(path: &str) -> Vec<u16> {
+            std::ffi::OsStr::new(path).encode_wide().chain(Some(0)).collect()
+        }
+
+        struct Handle(HANDLE);
+
+        impl Drop for Handle {
+            fn drop(&mut self) {
+                // SAFETY: a handle CreateFileW gave, closed once.
+                unsafe { CloseHandle(self.0) };
+            }
+        }
+
+        fn open(path: &str, access: u32, flags: u32) -> io::Result<Handle> {
+            let wide = wide(path);
+            // SAFETY: a NUL-terminated UTF-16 path that lives across the call.
+            let handle = unsafe {
+                CreateFileW(
+                    wide.as_ptr(),
+                    access,
+                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                    std::ptr::null(),
+                    OPEN_EXISTING,
+                    flags,
+                    std::ptr::null_mut(),
+                )
+            };
+            if handle == INVALID_HANDLE_VALUE {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(Handle(handle))
+        }
+
+        fn attributes(handle: &Handle) -> io::Result<u32> {
+            let mut info = FILE_ATTRIBUTE_TAG_INFO { FileAttributes: 0, ReparseTag: 0 };
+            // SAFETY: the buffer is the size given and outlives the call.
+            let ok = unsafe {
+                GetFileInformationByHandleEx(
+                    handle.0,
+                    FileAttributeTagInfo,
+                    (&mut info as *mut FILE_ATTRIBUTE_TAG_INFO).cast(),
+                    std::mem::size_of::<FILE_ATTRIBUTE_TAG_INFO>() as u32,
+                )
+            };
+            if ok == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(info.FileAttributes)
+        }
+
+        /// libuv's `fs__readlink_handle` as a check: the reparse point is a link libuv reads (a
+        /// symbolic link, a junction to `\??\<drive>:` or an app execution alias with a target),
+        /// or the error it sets.
+        fn readable_link(handle: &Handle) -> io::Result<()> {
+            let mut buffer = vec![0u8; MAXIMUM_REPARSE_DATA_BUFFER_SIZE];
+            let mut bytes = 0u32;
+            // SAFETY: the out buffer is the size given and outlives the call.
+            let ok = unsafe {
+                DeviceIoControl(
+                    handle.0,
+                    FSCTL_GET_REPARSE_POINT,
+                    std::ptr::null(),
+                    0,
+                    buffer.as_mut_ptr().cast(),
+                    buffer.len() as u32,
+                    &mut bytes,
+                    std::ptr::null_mut(),
+                )
+            };
+            if ok == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            let u16_at = |at: usize| u16::from_le_bytes([buffer[at], buffer[at + 1]]);
+            let u32_at = |at: usize| u32::from_le_bytes([buffer[at], buffer[at + 1], buffer[at + 2], buffer[at + 3]]);
+            let not_supported = || {
+                // SAFETY: plain call.
+                unsafe { SetLastError(ERROR_SYMLINK_NOT_SUPPORTED) };
+                Err(io::Error::from_raw_os_error(ERROR_SYMLINK_NOT_SUPPORTED as i32))
+            };
+            let drive_letter = |chars: &[u16]| {
+                chars.len() >= 6
+                    && chars[..4] == [b'\\' as u16, b'?' as u16, b'?' as u16, b'\\' as u16]
+                    && char::from_u32(u32::from(chars[4])).is_some_and(|c| c.is_ascii_alphabetic())
+                    && chars[5] == u16::from(b':')
+                    && (chars.len() == 6 || chars[6] == u16::from(b'\\'))
+            };
+            match u32_at(0) {
+                IO_REPARSE_TAG_SYMLINK => Ok(()),
+                IO_REPARSE_TAG_MOUNT_POINT => {
+                    // MountPointReparseBuffer: SubstituteNameOffset, SubstituteNameLength, then
+                    // the names from byte 16.
+                    let (offset, length) = (usize::from(u16_at(8)), usize::from(u16_at(10)));
+                    let start = 16 + offset;
+                    let end = (start + length).min(buffer.len());
+                    let chars: Vec<u16> = buffer[start.min(end)..end].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+                    if drive_letter(&chars) {
+                        Ok(())
+                    } else {
+                        not_supported()
+                    }
+                }
+                IO_REPARSE_TAG_APPEXECLINK => {
+                    // AppExecLinkReparseBuffer: StringCount, then the strings from byte 12.
+                    if u32_at(8) < 3 {
+                        return not_supported();
+                    }
+                    let chars: Vec<u16> = buffer[12..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+                    let mut strings = chars.split(|&c| c == 0);
+                    for _ in 0..2 {
+                        if strings.next().map_or(true, <[u16]>::is_empty) {
+                            return not_supported();
+                        }
+                    }
+                    let target = strings.next().unwrap_or(&[]);
+                    let absolute = target.len() >= 3
+                        && char::from_u32(u32::from(target[0])).is_some_and(|c| c.is_ascii_alphabetic())
+                        && target[1] == u16::from(b':')
+                        && target[2] == u16::from(b'\\');
+                    if absolute {
+                        Ok(())
+                    } else {
+                        not_supported()
+                    }
+                }
+                _ => not_supported(),
+            }
+        }
+
+        /// `fs.lstat(p)`'s `isDirectory()`: libuv's `fs__stat_impl` with `do_lstat`. A reparse
+        /// point libuv reads as a link is a link; one it does not is stat'ed again, followed.
+        pub(super) fn lstat_is_dir(path: &str) -> io::Result<bool> {
+            let handle = open(path, FILE_READ_ATTRIBUTES, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)?;
+            let attributes = attributes(&handle)?;
+            if attributes & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+                return match readable_link(&handle) {
+                    Ok(()) => Ok(false),
+                    Err(err)
+                        if err.raw_os_error() == Some(ERROR_SYMLINK_NOT_SUPPORTED as i32)
+                            || err.raw_os_error() == Some(4390) =>
+                    {
+                        // ERROR_SYMLINK_NOT_SUPPORTED, ERROR_NOT_A_REPARSE_POINT: "Try again."
+                        drop(handle);
+                        stat_is_dir(path)
+                    }
+                    Err(err) => Err(err),
+                };
+            }
+            Ok(attributes & FILE_ATTRIBUTE_DIRECTORY != 0)
+        }
+
+        /// `fs.stat(p)`'s `isDirectory()`: libuv's open for attributes, following links.
+        pub(super) fn stat_is_dir(path: &str) -> io::Result<bool> {
+            let handle = open(path, FILE_READ_ATTRIBUTES, FILE_FLAG_BACKUP_SEMANTICS)?;
+            Ok(attributes(&handle)? & FILE_ATTRIBUTE_DIRECTORY != 0)
+        }
+
+        /// libuv 1.46's `fs__unlink`.
+        pub(super) fn unlink(path: &str) -> io::Result<()> {
+            let handle = open(
+                path,
+                FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES | DELETE,
+                FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS,
+            )?;
+            let attributes = attributes(&handle)?;
+            if attributes & FILE_ATTRIBUTE_DIRECTORY != 0 {
+                // Do not allow deletion of directories, unless it is a symlink. When the
+                // path refers to a non-symlink directory, report EPERM as mandated by
+                // POSIX.1.
+                if attributes & FILE_ATTRIBUTE_REPARSE_POINT == 0 {
+                    return Err(io::Error::from_raw_os_error(ERROR_ACCESS_DENIED as i32));
+                }
+                // Read the reparse point and check if it is a valid symlink. If not, don't
+                // unlink.
+                if let Err(err) = readable_link(&handle) {
+                    if err.raw_os_error() == Some(ERROR_SYMLINK_NOT_SUPPORTED as i32) {
+                        return Err(io::Error::from_raw_os_error(ERROR_ACCESS_DENIED as i32));
+                    }
+                    return Err(err);
+                }
+            }
+            if attributes & FILE_ATTRIBUTE_READONLY != 0 {
+                // Remove read-only attribute
+                let basic = FILE_BASIC_INFO {
+                    CreationTime: 0,
+                    LastAccessTime: 0,
+                    LastWriteTime: 0,
+                    ChangeTime: 0,
+                    FileAttributes: (attributes & !FILE_ATTRIBUTE_READONLY) | FILE_ATTRIBUTE_ARCHIVE,
+                };
+                // SAFETY: the buffer is the size given and outlives the call.
+                let ok = unsafe {
+                    SetFileInformationByHandle(
+                        handle.0,
+                        FileBasicInfo,
+                        (&basic as *const FILE_BASIC_INFO).cast(),
+                        std::mem::size_of::<FILE_BASIC_INFO>() as u32,
+                    )
+                };
+                if ok == 0 {
+                    return Err(io::Error::last_os_error());
+                }
+            }
+            // Try to set the delete flag (not POSIX semantics: a file another handle has open
+            // keeps its name until that handle is closed).
+            let disposition = FILE_DISPOSITION_INFO { DeleteFile: true };
+            // SAFETY: the buffer is the size given and outlives the call.
+            let ok = unsafe {
+                SetFileInformationByHandle(
+                    handle.0,
+                    FileDispositionInfo,
+                    (&disposition as *const FILE_DISPOSITION_INFO).cast(),
+                    std::mem::size_of::<FILE_DISPOSITION_INFO>() as u32,
+                )
+            };
+            if ok == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(())
+        }
+
+        /// `_wrmdir`.
+        pub(super) fn rmdir(path: &str) -> io::Result<()> {
+            let wide = wide(path);
+            // SAFETY: a NUL-terminated UTF-16 path that lives across the call.
+            if unsafe { RemoveDirectoryW(wide.as_ptr()) } == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(())
+        }
+
+        /// `_wchmod(p, 0o666)`: the read-only attribute off.
+        pub(super) fn chmod_writable(path: &str) -> io::Result<()> {
+            let wide = wide(path);
+            // SAFETY: zeroed plain data, filled by the call.
+            let mut data: WIN32_FILE_ATTRIBUTE_DATA = unsafe { std::mem::zeroed() };
+            // SAFETY: the path and the buffer outlive the call.
+            if unsafe { GetFileAttributesExW(wide.as_ptr(), GetFileExInfoStandard, (&mut data as *mut WIN32_FILE_ATTRIBUTE_DATA).cast()) } == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            // SAFETY: as above.
+            if unsafe { SetFileAttributesW(wide.as_ptr(), data.dwFileAttributes & !FILE_ATTRIBUTE_READONLY) } == 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(())
+        }
+
+        /// libuv's scandir: the names in the system's order.
+        pub(super) fn readdir(path: &str) -> io::Result<Vec<String>> {
+            std::fs::read_dir(path)?
+                .map(|entry| entry.map(|entry| entry.file_name().to_string_lossy().into_owned()))
+                .collect()
+        }
+    }
+
+    #[cfg(not(windows))]
+    mod sys {
+        use std::fs;
+        use std::io;
+
+        pub(super) fn lstat_is_dir(path: &str) -> io::Result<bool> {
+            Ok(fs::symlink_metadata(path)?.is_dir())
+        }
+
+        pub(super) fn stat_is_dir(path: &str) -> io::Result<bool> {
+            Ok(fs::metadata(path)?.is_dir())
+        }
+
+        pub(super) fn unlink(path: &str) -> io::Result<()> {
+            fs::remove_file(path)
+        }
+
+        pub(super) fn rmdir(path: &str) -> io::Result<()> {
+            fs::remove_dir(path)
+        }
+
+        pub(super) fn chmod_writable(path: &str) -> io::Result<()> {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(path, fs::Permissions::from_mode(0o666))
+        }
+
+        pub(super) fn readdir(path: &str) -> io::Result<Vec<String>> {
+            let mut names: Vec<String> =
+                fs::read_dir(path)?.map(|entry| entry.map(|entry| entry.file_name().to_string_lossy().into_owned())).collect::<io::Result<_>>()?;
+            names.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
+            Ok(names)
+        }
+    }
+}
+
 /// `fs.promises.cp(src, dest, { recursive: true, errorOnExist: true, force: false })`.
 pub async fn cp_recursive(src: impl AsRef<Path>, dest: impl AsRef<Path>) -> Result<(), NodeError> {
     let src = src.as_ref().to_owned();
