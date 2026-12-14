@@ -34,7 +34,10 @@ pub(crate) async fn readdir_types(dir: &str) -> InstallResult<Vec<Dirent>> {
                     is_directory: kind.is_some_and(|k| k.is_dir()),
                 });
             }
-            Ok(None) => return Ok(out),
+            Ok(None) => {
+                ppo_common::node_fs::sort_as_readdir(&mut out, |d| &d.name);
+                return Ok(out);
+            }
             Err(err) => return Err(InstallError::io(&err, "scandir", dir)),
         }
     }

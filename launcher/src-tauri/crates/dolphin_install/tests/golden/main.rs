@@ -17,6 +17,28 @@ mod remote_zip;
 mod sd_cards;
 mod small_files;
 
+/// The golden files were made by running the TypeScript on Windows. An expected step that holds
+/// Windows' answer, not this system's, is not compared on macOS and Linux, and its name is printed
+/// (UNIX_BUILD.md): a path with Windows' separator after a masked folder (`<root>\\x`) or a drive
+/// (`C:\\x`); the disk space message's drive (`<drive>`, where other systems name the folder's
+/// disk); and on macOS the chunked copy's progress in 8 MiB steps (Windows cannot clone a file,
+/// APFS clones it and reports it done at once).
+pub fn windows_answer(expected: &serde_json::Value) -> bool {
+    if cfg!(windows) {
+        return false;
+    }
+    let text = expected.to_string();
+    let windows = text.contains(">\\\\")
+        || text.contains("%\\\\")
+        || text.contains(":\\\\")
+        || text.contains("<drive>")
+        || (cfg!(target_os = "macos") && text.contains("[8388608,"));
+    if windows {
+        eprintln!("not compared on this system (Windows' answer): {}", expected["name"]);
+    }
+    windows
+}
+
 /// A golden file of this folder that is gzipped, parsed.
 pub fn golden_gz(name: &str) -> serde_json::Value {
     use std::io::Read;

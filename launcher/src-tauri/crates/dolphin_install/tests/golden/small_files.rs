@@ -219,7 +219,7 @@ async fn small_files_match_the_typescript() {
         }
         step
     };
-    for (i, w) in want.iter().enumerate() {
+    for (i, w) in want.iter().enumerate().filter(|(_, w)| !crate::windows_answer(w)) {
         assert_eq!(steps.get(i).cloned().map(headers_as_sets), Some(headers_as_sets(w.clone())), "step {}", w["name"]);
     }
     assert_eq!(steps.len(), want.len());

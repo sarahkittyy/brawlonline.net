@@ -460,7 +460,7 @@ async fn pplus_release_matches_the_typescript() {
     steps.push(fn_step(&c, "paths", Ok(paths)));
     clock::fix_for_tests(None);
 
-    for (i, w) in want.iter().enumerate() {
+    for (i, w) in want.iter().enumerate().filter(|(_, w)| !crate::windows_answer(w)) {
         let got = steps.get(i).cloned().map(headers_as_sets);
         assert_eq!(got, Some(headers_as_sets(w.clone())), "step {}", w["name"]);
     }
