@@ -77,7 +77,7 @@ async fn signs_up_stores_the_session_encrypted_and_uses_it() {
 
     let res = manager.sign_up(&js(json!({ "email": "alice@example.test", "password": "a long password", "displayName": "alice" }))).await;
     assert!(res.is_ok());
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         server.calls()[0].body(),
         json!({ "email": "alice@example.test", "password": "a long password", "displayName": "alice" })
     );
@@ -114,7 +114,7 @@ async fn changes_an_unverified_email_with_the_session_and_returns_the_new_record
     );
     let calls = server.calls();
     assert_eq!(calls[0].header("authorization"), Some("Bearer tok-1"));
-    assert_eq!(calls[0].body(), json!({ "email": "alice@right.test" }));
+    ppo_common::assert_json_eq!(calls[0].body(), json!({ "email": "alice@right.test" }));
     let refused = manager.change_email(UID, &Js::from("taken@example.test")).await;
     assert_eq!(error_of(&refused).code, "email_taken");
     // A refused change keeps the session.
@@ -156,7 +156,7 @@ async fn sends_a_bug_reports_text_then_its_zip_a_failed_zip_keeps_the_report() {
     );
     let calls = server.calls();
     assert_eq!(calls[0].header("authorization"), Some("Bearer tok-1"));
-    assert_eq!(calls[0].body(), req);
+    ppo_common::assert_json_eq!(calls[0].body(), req);
     assert_eq!(calls[1].header("x-upload-token"), Some("up-7"));
     assert_eq!(calls[1].header("content-type"), Some("application/zip"));
     assert_eq!(calls[1].header("authorization"), None);
@@ -413,9 +413,9 @@ async fn sends_rulesets_without_the_special_rows_and_stamina_type_they_do_not_us
     client.update_ruleset_draft("tok", "d1", &js(json!({ "ruleset": stamina }))).await.unwrap();
     client.publish_ruleset("tok", &js(json!({ "draftId": "d1" }))).await.unwrap();
     let calls = server.calls();
-    assert_eq!(calls[2].body()["ruleset"]["rules"]["special"], json!({ "stamina": "stamina" }));
-    assert_eq!(calls[2].body()["ruleset"]["rules"]["staminaType"], json!(2));
-    assert_eq!(calls[3].body(), json!({ "draftId": "d1" }));
+    ppo_common::assert_json_eq!(calls[2].body()["ruleset"]["rules"]["special"], json!({ "stamina": "stamina" }));
+    ppo_common::assert_json_eq!(calls[2].body()["ruleset"]["rules"]["staminaType"], json!(2));
+    ppo_common::assert_json_eq!(calls[3].body(), json!({ "draftId": "d1" }));
 }
 
 #[tokio::test]

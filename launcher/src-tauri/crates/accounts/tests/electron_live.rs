@@ -158,13 +158,13 @@ fn each_reads_the_sessions_the_other_stored_in_electrons_profile() {
     let errors = &wrote["errors"];
     let mut changed = own.clone();
     *changed.last_mut().unwrap() ^= 1;
-    assert_eq!(said(&[]), errors["decryptEmpty"]);
-    assert_eq!(said(b"tok-1"), errors["decryptNoPrefix"]);
-    assert_eq!(said(&[b"v11", &own[3..]].concat()), errors["decryptV11"]);
-    assert_eq!(said(&changed), errors["decryptChanged"]);
-    assert_eq!(said(&own[..own.len() - 1]), errors["decryptCut"]);
-    assert_eq!(said(&own[..15]), errors["decryptNonceOnly"]);
-    assert_eq!(said(&own[..31]), errors["decryptNonceAndTagOfNothing"]);
+    ppo_common::assert_json_eq!(said(&[]), errors["decryptEmpty"]);
+    ppo_common::assert_json_eq!(said(b"tok-1"), errors["decryptNoPrefix"]);
+    ppo_common::assert_json_eq!(said(&[b"v11", &own[3..]].concat()), errors["decryptV11"]);
+    ppo_common::assert_json_eq!(said(&changed), errors["decryptChanged"]);
+    ppo_common::assert_json_eq!(said(&own[..own.len() - 1]), errors["decryptCut"]);
+    ppo_common::assert_json_eq!(said(&own[..15]), errors["decryptNonceOnly"]);
+    ppo_common::assert_json_eq!(said(&own[..31]), errors["decryptNonceAndTagOfNothing"]);
     assert_eq!(errors["decryptNoPrefix"]["error"], "Error: Error while decrypting the ciphertext provided to safeStorage.decryptString. Ciphertext does not appear to be encrypted.");
     assert_eq!(errors["decryptChanged"]["error"], "Error: Error while decrypting the ciphertext provided to safeStorage.decryptString.");
     // The session store's own message for a token that is no text is Electron's.

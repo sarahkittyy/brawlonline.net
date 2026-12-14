@@ -3,6 +3,7 @@
 //! sessions.json), and its channels called with the page's payloads, sends the same requests,
 //! answers the same, logs the same lines and leaves the same sessions file.
 
+use ppo_common::testing::same_json;
 use ppo_accounts::config::service_urls_value;
 use serde_json::{json, Map, Value};
 use std::collections::VecDeque;
@@ -165,7 +166,7 @@ async fn every_channel_answers_as_setup_ts() {
         };
         let accounts = ppo_accounts::setup(&mut registry, ppo_ipc::Events::new(ppo_ipc::RecordedEvents::new()), deps);
         let setup_log = Value::Array(log_lines(&captured));
-        if setup_log != group["setupLog"] {
+        if !same_json(&setup_log, &group["setupLog"]) {
             differ.push(format!("{name}: setup log\n  want {}\n  got  {setup_log}", group["setupLog"]));
         }
         let returned = mask(&service_urls_value(&accounts.service_urls).to_string());
@@ -203,11 +204,11 @@ async fn every_channel_answers_as_setup_ts() {
                 (got, want) => differ.push(format!("{what}: answer\n  want {want:?} / threw {:?}\n  got  {got:?}", step.get("threw"))),
             }
             let requests: Vec<Value> = requests.iter().map(|r| serde_json::from_str(&mask(&r.to_string())).unwrap()).collect();
-            if Value::Array(requests.clone()) != step["requests"] {
+            if !same_json(&Value::Array(requests.clone()), &step["requests"]) {
                 differ.push(format!("{what}: requests\n  want {}\n  got  {}", step["requests"], Value::Array(requests)));
             }
             let log = Value::Array(log_lines(&captured));
-            if log != step["log"] {
+            if !same_json(&log, &step["log"]) {
                 differ.push(format!("{what}: log\n  want {}\n  got  {log}", step["log"]));
             }
             let changed = if after != before { after } else { None };

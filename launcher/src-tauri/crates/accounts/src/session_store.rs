@@ -258,7 +258,7 @@ mod tests {
 
     #[test]
     fn reads_only_a_file_of_version_1() {
-        assert_eq!(Value::Object(parse_session_file(r#"{"version":1,"sessions":{"b":"plain:x","a":"enc:eA=="}}"#)), json!({ "b": "plain:x", "a": "enc:eA==" }));
+        ppo_common::assert_json_eq!(Value::Object(parse_session_file(r#"{"version":1,"sessions":{"b":"plain:x","a":"enc:eA=="}}"#)), json!({ "b": "plain:x", "a": "enc:eA==" }));
         assert!(parse_session_file(r#"{"version":2,"sessions":{"b":"plain:x"}}"#).is_empty());
         assert!(parse_session_file(r#"{"version":"1","sessions":{"b":"plain:x"}}"#).is_empty());
         assert!(parse_session_file(r#"{"version":1}"#).is_empty());
@@ -266,7 +266,7 @@ mod tests {
         assert!(parse_session_file("null").is_empty());
         assert!(parse_session_file("").is_empty());
         assert!(parse_session_file("\u{feff}{\"version\":1,\"sessions\":{\"b\":\"plain:x\"}}").is_empty());
-        assert_eq!(Value::Object(parse_session_file(r#"{"version":1.0,"sessions":["plain:a"]}"#)), json!({ "0": "plain:a" }));
+        ppo_common::assert_json_eq!(Value::Object(parse_session_file(r#"{"version":1.0,"sessions":["plain:a"]}"#)), json!({ "0": "plain:a" }));
     }
 
     #[test]
