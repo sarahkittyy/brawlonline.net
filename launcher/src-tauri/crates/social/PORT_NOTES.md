@@ -10,7 +10,7 @@
 | `chat_text.ts` | `src/chat_text.rs` | 4 / 4 ("chat text" of crypto.test.ts) | `chat_text.json`: 1755 strings, 717 byte strings |
 | `chat_history.ts` | `src/chat_history.rs` | 10 / 10 | `files.json`: 52 steps of writes with evictions (every file compared), 61 pages and 5 lists read from the TypeScript's files, 54 stored lines, 20 proofs |
 | `shared_files.ts` | `src/shared_files.rs` | 2 / 2 ("shared chat files" of social_client.test.ts) | `files.json`: 5 lists written, 16 files read, 15 identity key files |
-| `feeds.ts` | `src/feeds.rs` | 7 / 7 | none of its own; `stream.json` has a whole list and two changes |
+| `feeds.ts` | `src/feeds.rs` | 7 / 7 | `feeds.json`: 360 events (whole lists, changes, values that are neither) on lists made from a seed, 299 of which change the list; the list and the room list after each |
 | `search_found.ts` | `src/search_found.rs` | - (it has none; a case of social_client.test.ts covers it) | `stream.json`: 1 |
 | `social_client.ts` | `src/social_client.rs` | 30 / 30 (`tests/social_client.rs`: "global chat" 7, "feeds" 3, the other 15 of "social client", "friends and the account's ignore list" 5) | `wire.json`: 26 requests of a fixed run, as they arrived at a TCP server; `stream.json`: 17 steps (5 refusals of the stream with their waits, a welcome in pieces, 34 events, line endings, a stream that ends, 4 refusals for good, a ban), after each the state as the page gets it, the events, the waits and the log lines |
 | `types.ts` | `src/types.rs` | - | the states and events of `stream.json` |
@@ -22,7 +22,7 @@
 | `discord/setup.ts` | `src/discord/setup.rs` (`ppo_social::discord::setup::setup`) | - (it has none); `tests/discord.rs`: 1 of this crate's own for the two endpoints, 1 for the numbers the bridge tags | `discord.json`: 12 values of game-status.json's `game` |
 
 Golden files are in `tests/golden/`, each made by the `*.golden.ts` beside it (the command is at the top of the script).
-`tests/golden.rs` reads the crypto, text and file ones; `tests/social_client.rs` (its last test) `wire.json`;
+`tests/golden.rs` reads the crypto, text, file and feed ones; `tests/social_client.rs` (its last test) `wire.json`;
 `tests/stream.rs` `stream.json`; `tests/discord.rs` `discord.json`.
 
 How the client's tests run: the TypeScript's tests gave the client a `fetch` of their own. Here the client makes real
@@ -68,8 +68,6 @@ It registers `discord_setActivity` and `discord_gameState`.
 
 ## Left
 
-- A golden file of `feeds.ts` alone (random changes to lists, the keys named like `Object.prototype`'s): its 7 tests
-  are ported and `stream.json` has a list and two changes, no more.
 - The client against the real Discord app: the frames are the TypeScript's (`discord.json`, and the whole
   SET_ACTIVITY frames in `tests/discord.rs`), but only a stand-in on a pipe has answered them here.
 - `src/js.rs` (`Date.parse`, `Number(string)`, `String(value)`, `JSON.stringify`) has no golden file of its own; the

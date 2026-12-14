@@ -305,3 +305,25 @@ fn the_identity_key_file_is_read_as_the_typescript_reads_it() {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
+
+#[test]
+fn feed_lists_change_as_the_typescripts_do() {
+    use ppo_social::feeds::{apply_feed_event, room_list_of};
+    use ppo_social::js::json_stringify;
+    let g = golden("feeds.json");
+    let cases = g["cases"].as_array().unwrap();
+    assert_eq!(cases.len(), 360);
+    let mut changed = 0;
+    for c in cases {
+        assert!(c.get("error").is_none(), "{c}");
+        let copy: Option<serde_json::Map<String, Value>> = c["copy"].as_str().map(|text| serde_json::from_str(text).unwrap());
+        let ev: Value = serde_json::from_str(s(c, "ev")).unwrap();
+        let next = apply_feed_event(copy.as_ref(), &ev);
+        let after = next.as_ref().map(|next| json_stringify(&Value::Object(next.clone())));
+        assert_eq!(after.as_deref(), c["after"].as_str(), "the list after {} on {}", c["ev"], c["copy"]);
+        let rooms = next.as_ref().map(|next| json_stringify(&Value::Object(room_list_of(next))));
+        assert_eq!(rooms.as_deref(), c["rooms"].as_str(), "the room list of {}", c["after"]);
+        changed += next.is_some() as usize;
+    }
+    assert_eq!(changed, 299);
+}
