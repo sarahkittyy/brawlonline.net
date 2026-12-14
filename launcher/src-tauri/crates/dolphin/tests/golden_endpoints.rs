@@ -236,6 +236,12 @@ async fn every_channel_answers_as_setup_ts_does() {
     r.invoke("removePlayKeyFile", json!({})).await;
     r.invoke("checkPlayKeyExists", json!({ "key": key })).await;
     r.invoke("removePlayKeyFile", json!({})).await;
+    // A play key file that is no JSON: V8's SyntaxError in the log.
+    for text in [r#"{"uid": "u1","#, "", "\u{FEFF}{}", r#"{"uid": 1e999}"#] {
+        write(&join(&[&r.manager.netplay_online_dir(), "user.json"]), text);
+        r.invoke("checkPlayKeyExists", json!({ "key": key })).await;
+    }
+    r.invoke("removePlayKeyFile", json!({})).await;
 
     r.invoke("moveMainFolder", json!({ "folder": r.at(&["Main"]) })).await;
     r.invoke("moveMainFolder", json!({ "folder": r.at(&["Main"]) })).await;

@@ -655,6 +655,226 @@
    ]
   },
   {
+   "channel": "checkPlayKeyExists",
+   "payload": {
+    "key": {
+     "uid": "u1",
+     "playKey": "k1",
+     "connectCode": "AB#1",
+     "displayName": "Ab"
+    }
+   },
+   "result": {
+    "exists": false
+   },
+   "events": [],
+   "opened": [],
+   "log": [
+    "warn (): SyntaxError: Expected double-quoted property name in JSON at position 13 (line 1 column 14)"
+   ],
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/user.json",
+     "{\"uid\": \"u1\","
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
+  },
+  {
+   "channel": "checkPlayKeyExists",
+   "payload": {
+    "key": {
+     "uid": "u1",
+     "playKey": "k1",
+     "connectCode": "AB#1",
+     "displayName": "Ab"
+    }
+   },
+   "result": {
+    "exists": false
+   },
+   "events": [],
+   "opened": [],
+   "log": [
+    "warn (): SyntaxError: Unexpected end of JSON input"
+   ],
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/user.json",
+     ""
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
+  },
+  {
+   "channel": "checkPlayKeyExists",
+   "payload": {
+    "key": {
+     "uid": "u1",
+     "playKey": "k1",
+     "connectCode": "AB#1",
+     "displayName": "Ab"
+    }
+   },
+   "result": {
+    "exists": false
+   },
+   "events": [],
+   "opened": [],
+   "log": [
+    "warn (): SyntaxError: Unexpected token '﻿', \"﻿{}\" is not valid JSON"
+   ],
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/user.json",
+     "﻿{}"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
+  },
+  {
+   "channel": "checkPlayKeyExists",
+   "payload": {
+    "key": {
+     "uid": "u1",
+     "playKey": "k1",
+     "connectCode": "AB#1",
+     "displayName": "Ab"
+    }
+   },
+   "result": {
+    "exists": false
+   },
+   "events": [],
+   "opened": [],
+   "log": [],
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/user.json",
+     "{\"uid\": 1e999}"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
+  },
+  {
+   "channel": "removePlayKeyFile",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "opened": [],
+   "log": [],
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[General]\n"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
+  },
+  {
    "channel": "moveMainFolder",
    "payload": {
     "folder": "<tmp>\\Main"

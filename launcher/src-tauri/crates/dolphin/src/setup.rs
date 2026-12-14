@@ -364,7 +364,8 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
             }
             let read = tokio::fs::read(&key_path).await;
             let stored = match read {
-                Ok(bytes) => serde_json::from_str::<Value>(&String::from_utf8_lossy(&bytes)).map_err(|e| format!("SyntaxError: {e}")),
+                // (`JSON.parse(buffer.toString())`: V8's reading and its SyntaxError text.)
+                Ok(bytes) => ppo_common::js_json::parse(&String::from_utf8_lossy(&bytes)).map(|v| v.to_wire()).map_err(|e| format!("SyntaxError: {e}")),
                 Err(err) => Err(format!("Error: {}", ppo_common::node_error::NodeError::from_io_read_file(&err, &key_path).message)),
             };
             match stored {

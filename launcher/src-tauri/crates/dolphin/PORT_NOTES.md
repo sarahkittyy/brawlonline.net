@@ -13,7 +13,7 @@ setup/ipc and the traits other crates wait for). Kept current with every commit.
 | `manager.ts` part A (see the table below) | `src/manager/` | 6 / 6 (`move_main_folder.test.ts`) | 41 steps (`manager.golden.ts`) |
 | `manager.ts` part B (see the table below) | `src/manager/` | 5 / 5 (`plus_family_sd_card_jobs.test.ts` 3, `remove_project_plus.test.ts` 2) | 19 steps (`manager.golden.ts`) |
 | `manager.ts` part C (card migration, snapshot makers: 1946-2497 but prepareSearchGames) | `src/manager/card_migration.rs`, `src/manager/snapshots.rs` | 5 / 5 (`one_card_migration.test.ts`) | 14 steps (`manager.golden.ts`) |
-| `setup.ts`, `ipc.ts` | `src/setup.rs` (`setup`, `DolphinIpcHost`), `src/ipc.rs` (the 34 channel names, `DOLPHIN_EVENT`) | none in TypeScript | 72 steps (`endpoints.golden.ts`) |
+| `setup.ts`, `ipc.ts` | `src/setup.rs` (`setup`, `DolphinIpcHost`), `src/ipc.rs` (the 34 channel names, `DOLPHIN_EVENT`) | none in TypeScript | 77 steps (`endpoints.golden.ts`) |
 | the launch paths (manager.ts 960-1630, 2676-2770, 2810-2910, 3097-3350, 3440-3580, 4170-4310) | `src/manager/` | | 32 steps (`launch.golden.ts`) |
 | the other modules' traits of the manager | `src/for_others.rs` | none in TypeScript; 5 of the port's own (`tests/for_others.rs`) | |
 | `snapshot_makers.ts` | dolphin_base `src/snapshot_makers.rs` (done there, with its 19 tests and golden) | | |
@@ -205,12 +205,13 @@ the scratch folder with its text. The script gives the same file twice in a row.
 
 `tests/golden/endpoints.golden.ts` runs setup.ts itself (`setupDolphinIpc`) with the real manager and
 SettingsManager, ipcMain and the windows stood in for, `fetch` offline and Node's sockets throwing;
-`tests/golden_endpoints.rs` invokes the same 72 payloads through the Rust `Registry` and compares the
+`tests/golden_endpoints.rs` invokes the same 77 payloads through the Rust `Registry` and compares the
 answer as the bridge sends it (or the rejection's `String(err)`), the events sent to the windows (the
 settings' too), the folders opened, the log lines and every file, per step. installDolphin and
 bundledDolphinReady are stand-ins (a move calls them; the real ones get Project+'s files). Steps: the
 paths of both types; settings folders opened (the User folder seeded); the play key stored, checked
-(same, keys in another order, another key, not an object), removed twice; the Brawl Online folder
+(same, keys in another order, another key, not an object), removed twice, a key file that is no JSON
+(cut short, empty, with a BOM: V8's SyntaxError texts; 1e999, which JSON.parse takes); the Brawl Online folder
 moved, already there, onto a file; highlights played with `updateOnly`; renders of nothing and of a
 replay that is not one; the playback overlay set and cleared; render jobs and a cancel of none;
 missing DLLs; the Project+ versions offline, an older release removed, Project+ removed; close if
@@ -480,4 +481,3 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
   fails with a TypeError "Not a mod build: ..." (the original reads its fields as they are), and
   `set_mod_builds` leaves such builds out. Spectate's `comm` that is not an object is an empty
   request. A manager error reaches settings and game_assets without its name (Needs from others).
-- checkPlayKeyExists: a play key file that is not JSON is logged with serde's parse error text, not V8's.

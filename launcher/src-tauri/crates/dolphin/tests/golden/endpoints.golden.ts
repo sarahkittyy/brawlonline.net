@@ -268,6 +268,12 @@ async function invoke(channel: string, payload: unknown = {}, settle: () => bool
   await invoke("removePlayKeyFile", {});
   await invoke("checkPlayKeyExists", { key });
   await invoke("removePlayKeyFile", {});
+  // A play key file that is no JSON: V8's SyntaxError in the log.
+  for (const text of ['{"uid": "u1",', "", "﻿{}", '{"uid": 1e999}']) {
+    write(path.join(manager.netplayOnlineDir(), "user.json"), text);
+    await invoke("checkPlayKeyExists", { key });
+  }
+  await invoke("removePlayKeyFile", {});
 
   await invoke("moveMainFolder", { folder: at("Main") });
   await invoke("moveMainFolder", { folder: at("Main") });
