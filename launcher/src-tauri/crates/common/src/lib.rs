@@ -14,3 +14,13 @@ pub mod preconditions;
 pub mod product;
 pub mod test_mode;
 pub mod types;
+
+// src/utils
+pub mod file_exists;
+pub mod is_subdirectory;
+
+// Node's own behaviour the ports above stand on.
+pub mod node_path;
+
+#[cfg(test)]
+pub(crate) mod test_support;

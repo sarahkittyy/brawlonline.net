@@ -21,6 +21,8 @@ default sort order, `String(n)`, `toFixed`, `Math.round`, `setTimeout`'s delay).
 | `common/chunk.ts` | `chunk.rs` | no test file | - |
 | `common/clip_resolution.ts` | `clip_resolution.rs` | no test file | - |
 | `common/interface_zoom.ts` | `interface_zoom.rs` | no test file | - |
+| `utils/is_subdirectory.ts` | `is_subdirectory.rs` (+ `node_path.rs`: Node's `path.relative`/`resolve`/`isAbsolute`, win32 and posix) | no test file | `is_subdirectory.json`: 3182 pairs, each with win32 and posix `resolve`, `relative`, `isAbsolute`, `isSubdirectory` |
+| `utils/file_exists.ts` | `file_exists.rs` | no test file | - |
 
 How TypeScript shapes became Rust ones:
 
@@ -32,6 +34,9 @@ How TypeScript shapes became Rust ones:
 - `process.env` is passed as a lookup: `read_test_mode(&test_mode::process_env, packaged)`.
 - A thrown `Error` is a `Result` whose error type has the original message and converts to
   `ppo_ipc::IpcError` (`PreconditionError`, `TestModeError`).
+- `is_subdirectory(parent, dir)` is the system's own (`path` in Node); `is_subdirectory_win32` and
+  `is_subdirectory_posix` take the current folder as a parameter (tests, and paths of another system).
+  `node_path::{relative, resolve, is_absolute}` are there for other ports that need Node's answers.
 - `appVersion` reads `release/app/package.json` with `include_str!` at build time (no copy).
 
 ## Differences
