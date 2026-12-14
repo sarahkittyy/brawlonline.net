@@ -195,28 +195,6 @@ pub fn keep_appimage_name<T>(
 /// The system's [`InstallOps`].
 pub struct SystemOps;
 
-#[cfg(windows)]
-fn configure_detached(command: &mut std::process::Command) {
-    use std::os::windows::process::CommandExt;
-    // libuv's UV_PROCESS_DETACHED: DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP.
-    command.creation_flags(0x0000_0008 | 0x0000_0200);
-}
-
-#[cfg(unix)]
-fn configure_detached(command: &mut std::process::Command) {
-    use std::os::unix::process::CommandExt;
-    // libuv's UV_PROCESS_DETACHED: setsid() in the child.
-    unsafe {
-        command.pre_exec(|| {
-            libc::setsid();
-            Ok(())
-        });
-    }
-}
-
-#[cfg(not(any(windows, unix)))]
-fn configure_detached(_command: &mut std::process::Command) {}
-
 fn spawn_error(e: &std::io::Error, cmd: &str) -> CodedError {
     let code = match e.raw_os_error() {
         Some(raw) => ppo_common::node_error::code_of_os_error(raw),
@@ -237,11 +215,27 @@ pub fn electron_child_env(mut env: Vec<(String, String)>) -> Vec<(String, String
 
 impl InstallOps for SystemOps {
     fn spawn_detached(&self, cmd: &str, args: &[String], env: Option<Vec<(String, String)>>) -> Result<(), CodedError> {
-        let mut command = std::process::Command::new(cmd);
-        command.args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
-        command.env_clear().envs(electron_child_env(env.unwrap_or_else(|| self.env())));
-        configure_detached(&mut command);
-        command.spawn().map(|_| ()).map_err(|e| spawn_error(&e, cmd))
+        // spawn(cmd, args, { stdio: "ignore", env, detached: true }) and unref(), as libuv starts it (node_spawn):
+        // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP and out of libuv's job on Windows, setsid() elsewhere.
+        use ppo_common::node_spawn::{self, NodeSpawnOptions, NodeStdio};
+        let options = NodeSpawnOptions {
+            env: Some(electron_child_env(env.unwrap_or_else(|| self.env()))),
+            stdio: [NodeStdio::Ignore; 3],
+            detached: true,
+            ..Default::default()
+        };
+        match node_spawn::spawn(cmd, args, &options) {
+            Ok(_child) => Ok(()),
+            Err(e) => {
+                let code = ppo_common::node_error::code_of(&e);
+                if code.is_empty() || node_spawn::spawn_error_is_emitted(code) {
+                    Err(spawn_error(&e, cmd))
+                } else {
+                    // Thrown from spawn itself (a batch file's EINVAL): `spawn EINVAL`, caught and rejected.
+                    Err(CodedError { name: "Error".into(), message: format!("spawn {code}"), code: Some(code.to_string()) })
+                }
+            }
+        }
     }
 
     fn unlink_sync(&self, path: &str) -> Result<(), CodedError> {
@@ -281,6 +275,7 @@ impl InstallOps for SystemOps {
     }
 
     fn env(&self) -> Vec<(String, String)> {
-        std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned())).collect()
+        // process.env: without Windows' hidden `=C:`-like names.
+        ppo_common::node_spawn::process_env()
     }
 }

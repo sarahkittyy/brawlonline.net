@@ -319,12 +319,25 @@ it for the Electron launcher; a Tauri build must make the same):
   yazl's, byte for byte.
 - A logs zip that would need the ZIP64 format (an entry or the whole past 4 GiB, 65535 entries) is
   an error here; yazl writes ZIP64. Each file is cut to 50 MiB before it is compressed.
-- Programs are found as Rust's `Command` finds them. Node (libuv) on Windows looks in the current
-  folder before `PATH`.
+- wevtutil, journalctl and dmesg (`gpu_driver_events`), cmd.exe with PowerShell (`update_signature`),
+  the traceroute and the update's installer (`update_engine/install.rs`, electron-updater's detached
+  `spawnLog`) start through ppo-common's `node_exec` and `node_spawn` (`node_exec.rs` is ppo-common's):
+  libuv's search (the current folder, then `PATH`), command line, environment block without the
+  Windows-hidden `=` names, handles, flags and job; execFile's `maxBuffer` counted and cut as Node does.
+  spawn.json (`tests/golden/spawn.golden.ts`, Windows): `driverEventsText`, `verifyUpdateSignature` with
+  its own runner, `countHops` (also stopped at its time limit) and `spawn(installer, args, { stdio:
+  "ignore", detached: true })` from Electron's main process, with ppo-common's stand-in as wevtutil.exe,
+  powershell.exe, tracert.exe and the installer; `tests/spawn.rs` compares what the program saw and
+  each answer. With Rust's `Command` before, all 8 differed: Rust looks in System32 before `PATH`, so the
+  real wevtutil and tracert ran in place of the ones `PATH` names (in that run, a read-only query of the
+  System log and a trace towards 192.0.2.1, a documentation address, that reached the local router);
+  the PowerShell runs got std's unnamed pipes where libuv gives named ones; the installer got the hidden
+  variables. `tests/update_engine_live.rs` now compares the installer's environment with
+  `process_env()` (Electron's `process.env`), not std's list with the hidden names.
+- The default gateway's programs (`net/default_gateway.rs`, the default-gateway package's execa calls)
+  are still started with tokio's `Command`: Rust's search and command line, std's environment.
 - A traceroute's output is read as UTF-8 a chunk at a time, as Node's readline does, but a
   character split across two chunks is read whole here.
-- `execFile`'s `maxBuffer` is counted in bytes here; Node counts characters once the output is
-  text (the same for ASCII output).
 - A driver event's time is read in ECMAScript's own format, which is what the event log writes. V8
   reads other spellings too ("Nov 26 2026 13:25"); such a time is shown as it was written here.
 - `localeCompare` (the order of the GPU feature names) is ICU's for printable ASCII; a name with

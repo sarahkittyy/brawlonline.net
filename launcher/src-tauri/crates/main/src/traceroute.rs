@@ -5,10 +5,10 @@ use crate::js_regex::{D, NOT_S, S};
 use crate::node_net::is_ip;
 use ppo_common::js::string_to_number;
 use ppo_common::node_error::code_of;
+use ppo_common::node_spawn::{self, NodeSpawnOptions, NodeStdio};
 use ppo_core::Platform;
 use regex::Regex;
 use std::collections::HashSet;
-use std::process::Stdio;
 use std::sync::{Arc, OnceLock};
 use tokio::io::AsyncReadExt;
 
@@ -155,20 +155,24 @@ impl Lines {
 
 async fn run_trace(trace: &TraceCommand, address: &str, timeout_ms: f64) -> Result<Hops, TraceError> {
     let mut hops: HashSet<u64> = HashSet::new();
-    let mut command = tokio::process::Command::new(&trace.command);
-    command.args((trace.args)(address)).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
-    let mut child = match command.spawn() {
+    // spawn(trace.command, trace.args(address), { stdio: ["ignore", "pipe", "ignore"] }), as Node starts it.
+    let options = NodeSpawnOptions { stdio: [NodeStdio::Ignore, NodeStdio::Pipe, NodeStdio::Ignore], ..Default::default() };
+    let mut child = match node_spawn::spawn(&trace.command, &(trace.args)(address), &options) {
         Ok(child) => child,
         // Without this a missing program would be an error of the whole check (spawn ... ENOENT).
         Err(err) => {
             let code = code_of(&err);
             return Err(if code == "ENOENT" {
                 TraceError::NotInstalled
-            } else {
+            } else if node_spawn::spawn_error_is_emitted(code) {
                 TraceError::Other(MainError::with_code(code, format!("spawn {} {code}", trace.command)))
+            } else {
+                // (Thrown from spawn itself, a batch file's EINVAL: the promise rejects with it.)
+                TraceError::Other(MainError::with_code(code, format!("spawn {code}")))
             });
         }
     };
+    let killer = child.killer();
     let mut stdout = child.stdout.take().expect("a piped stdout");
     let hop_of = trace.hop_of.clone();
     let mut note = |line: &str| {
@@ -194,28 +198,27 @@ async fn run_trace(trace: &TraceCommand, address: &str, timeout_ms: f64) -> Resu
                 }
             }
             lines.push(&[], true, &mut note);
-            child.wait().await
+            child.wait_exit().await
         };
         tokio::pin!(run);
-        tokio::select! {
+        let status = tokio::select! {
             status = &mut run => Some(status),
             _ = &mut timer => None,
+        };
+        if status.is_none() {
+            // child.kill() (TerminateProcess on Windows, SIGTERM elsewhere); its exit is not waited for.
+            killer.kill();
         }
+        status
     };
     match status {
-        Some(Ok(status)) if status.success() => Ok(Hops { hops: hops.len(), finished: true }),
-        Some(status) => {
+        Some(Ok(exit)) if exit.code == Some(0) => Ok(Hops { hops: hops.len(), finished: true }),
+        Some(exit) => {
             // (Ended by a signal: Node's exit code is null.)
-            let code = status.ok().and_then(|status| status.code()).map_or("null".to_string(), |code| code.to_string());
+            let code = exit.ok().and_then(|exit| exit.code).map_or("null".to_string(), |code| code.to_string());
             Err(TraceError::Other(MainError::new(format!("{} exited with {code}", trace.command))))
         }
-        None => {
-            let _ = child.start_kill();
-            tokio::spawn(async move {
-                let _ = child.wait().await;
-            });
-            Ok(Hops { hops: hops.len(), finished: false })
-        }
+        None => Ok(Hops { hops: hops.len(), finished: false }),
     }
 }
 

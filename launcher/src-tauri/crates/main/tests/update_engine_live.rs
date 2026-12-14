@@ -799,7 +799,8 @@ async fn an_install(scratch: &str, run_name: &str, differ: &mut Vec<String>) {
             break;
         }
     }
-    let own_env: HashMap<String, String> = std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned())).collect();
+    // process.env (without Windows' hidden `=C:`-like names), as the Electron run's is.
+    let own_env: HashMap<String, String> = ppo_common::node_spawn::process_env().into_iter().collect();
     let cwd = std::env::current_dir().unwrap().to_string_lossy().into_owned();
     let mine_started: Vec<Value> = started
         .iter()

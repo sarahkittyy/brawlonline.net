@@ -39,3 +39,12 @@ libc = "0.2"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
+
+# The stand-in program put where wevtutil, powershell and tracert would be (tests/spawn.rs): ppo-common's
+# node_probe, built here so that this crate's tests have it. Never a real program.
+[[bin]]
+name = "ppo-main-probe"
+path = "../common/node_probe/main.rs"
+test = false
+doctest = false
+bench = false
