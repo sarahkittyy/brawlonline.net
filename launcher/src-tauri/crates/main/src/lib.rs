@@ -3,9 +3,18 @@
 //! One module per TypeScript file, with the file's name; see PORT_NOTES.md.
 
 pub mod error;
+pub mod js_regex;
+pub mod node_net;
+pub mod node_os;
 pub mod node_stat;
 
+pub mod net;
+
 pub mod check_iso;
+pub mod netplay_networks;
+pub mod network_diagnostics;
+pub mod network_report;
+pub mod traceroute;
 pub mod verify_iso;
 
 pub use error::{MainError, MainResult};
