@@ -4,8 +4,11 @@
 //! takes as a parameter and where it differs.
 
 pub mod close;
+pub mod error;
+mod fsx;
 pub mod host_cpu;
 pub mod js_number;
+pub mod launch;
 pub mod types;
 pub mod update_watch;
 

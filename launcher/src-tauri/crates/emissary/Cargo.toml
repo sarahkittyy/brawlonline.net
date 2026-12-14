@@ -13,11 +13,23 @@ ppo-ipc.workspace = true
 ppo-common = { path = "../common" }
 # room_handoff (game-status.json).
 ppo-dolphin-base = { path = "../dolphin_base" }
+# disk_space (ensureFreeSpace, asDiskSpaceError), brawl_save, its stream_zip (node-stream-zip).
+ppo-dolphin-install = { path = "../dolphin_install" }
+# fat32: the SD card's codes.
+ppo-brawl-assets = { path = "../brawl_assets" }
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 futures.workspace = true
 regex = "1"
+
+[[test]]
+name = "ported"
+path = "tests/ported/main.rs"
+
+[target.'cfg(windows)'.dependencies]
+# fs.symlink(target, path, "junction") (libuv's fs__create_junction).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_Security"] }
 
 [target.'cfg(unix)'.dependencies]
 # process.kill(pid, "SIGTERM").
