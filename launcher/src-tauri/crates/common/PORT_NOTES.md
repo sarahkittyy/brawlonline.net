@@ -258,7 +258,10 @@ code TerminateProcess left), `shell_command` (normalizeSpawnArguments' `shell`),
 refusal, `spawn_error_is_emitted` and `uv_errno` (which failed starts Node emits and their
 numbers), `process_env`. On macOS and Linux a detached child now gets `setsid()` as libuv gives it
 (was a new process group only); `kill_with` sends the named signal and `wait_exit` names the
-signal that ended a child.
+signal that ended a child. `Stdin::into_writer()` gives the parent's end of a child's input to
+write to (`child.stdin.write(...)`, then dropped for `end()`; on Windows the overlapped named pipe
+libuv made): network-default-gateway pipes its programs' input on macOS and Linux. Checked by the
+unit test `writes_the_input_and_closes_it` (findstr on Windows, sort elsewhere).
 
 Not compared: off Windows, nothing is (the Unix side is tokio's spawn: libuv also resets every
 signal's handler to the default in the child and unblocks all signals, where Rust's std resets

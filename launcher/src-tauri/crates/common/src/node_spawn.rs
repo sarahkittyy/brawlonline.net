@@ -62,6 +62,9 @@ impl Default for NodeSpawnOptions {
 /// A child's output pipe (its stdout or stderr) for the launcher to read.
 pub type NodeChildOutput = Pin<Box<dyn AsyncRead + Send + Sync>>;
 
+/// A child's input pipe for the launcher to write to (`Stdin::into_writer`).
+pub type NodeChildInput = Pin<Box<dyn tokio::io::AsyncWrite + Send + Sync>>;
+
 /// libuv's `quote_cmd_arg` (src/win/process.c): an argument as it is written into the command line.
 pub fn quote_cmd_arg(source: &str) -> String {
     if source.is_empty() {
@@ -720,7 +723,18 @@ mod imp {
         Ok(unsafe { OwnedHandle::from_raw_handle(h as RawHandle) })
     }
 
-    pub struct Stdin(#[allow(dead_code)] OwnedHandle);
+    pub struct Stdin(OwnedHandle);
+
+    impl Stdin {
+        /// The parent's end of the child's input to write to (`child.stdin.write`); dropping the
+        /// writer closes it (`child.stdin.end()`). Needs the tokio runtime.
+        pub fn into_writer(self) -> io::Result<super::NodeChildInput> {
+            use std::os::windows::io::IntoRawHandle;
+            // SAFETY: an overlapped named pipe handle we own, handed over.
+            let pipe = unsafe { tokio::net::windows::named_pipe::NamedPipeServer::from_raw_handle(self.0.into_raw_handle())? };
+            Ok(Box::pin(pipe))
+        }
+    }
 
     /// The process handle, and libuv's `exit_signal`: the signal of the last kill that was sent.
     struct ProcessHandle(HANDLE, std::sync::Mutex<Option<String>>);
@@ -939,7 +953,14 @@ mod imp {
     use std::io;
     use std::process::Stdio;
 
-    pub struct Stdin(#[allow(dead_code)] tokio::process::ChildStdin);
+    pub struct Stdin(tokio::process::ChildStdin);
+
+    impl Stdin {
+        /// The parent's end of the child's input to write to; dropping the writer closes it.
+        pub fn into_writer(self) -> io::Result<super::NodeChildInput> {
+            Ok(Box::pin(self.0))
+        }
+    }
 
     pub struct Process(tokio::process::Child, u32);
 
@@ -1070,5 +1091,23 @@ mod tests {
         let own = |name: &str| (name == "TEMP" || name == "WINDIR").then(|| format!("own {name}"));
         let entries: Vec<String> = ["Path=p", "a=3", "B=2", "zz=1"].iter().map(|s| s.to_string()).collect();
         assert_eq!(program_env(&entries, &upper, &own), ["a=3", "B=2", "Path=p", "TEMP=own TEMP", "WINDIR=own WINDIR", "zz=1"]);
+    }
+
+    /// `child.stdin.write(text); child.stdin.end()`: the program reads it to its end (findstr, which
+    /// prints the lines that hold "b", and sort elsewhere).
+    #[tokio::test]
+    async fn writes_the_input_and_closes_it() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let (program, args): (&str, Vec<String>) = if cfg!(windows) { ("findstr", vec!["b".into()]) } else { ("sort", vec![]) };
+        let mut child = spawn(program, &args, &NodeSpawnOptions { stdio: [NodeStdio::Pipe, NodeStdio::Pipe, NodeStdio::Ignore], windows_hide: true, ..Default::default() }).unwrap();
+        let mut input = child.stdin.take().unwrap().into_writer().unwrap();
+        input.write_all(b"c\nb\na b\n").await.unwrap();
+        drop(input);
+        let mut out = String::new();
+        child.stdout.take().unwrap().read_to_string(&mut out).await.unwrap();
+        let exit = child.wait_exit().await.unwrap();
+        assert_eq!(exit.code, Some(0));
+        let lines: Vec<&str> = out.lines().collect();
+        assert_eq!(lines, if cfg!(windows) { vec!["b", "a b"] } else { vec!["a b", "b", "c"] });
     }
 }
