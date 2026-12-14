@@ -275,18 +275,20 @@ None yet. Candidates found so far are in [Open questions](#open-questions).
 Places where a ported crate knowingly does not do what the original does. Each is a bug of the port
 until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has the detail.)
 
-- `ppo-common`: download progress `totalBytes` is 0 where the original has NaN; a surrogate pair
-  cut in half becomes U+FFFD; `comparePPlusReleases` compares characters where the original falls
-  back to `localeCompare`; ruleset codes are normalised with Unicode 16 tables (Node: 15.1).
-- `ppo-platform`: electron-log's `ipc` transport and its error box are not there; a Rust error's
-  log line has no stack.
+- `ppo-common`: a surrogate pair cut in half becomes U+FFFD (a `String` cannot hold half a pair;
+  nothing differs on screen). (`ppo-dolphin-install` still has to hand `DownloadProgress::total`
+  on for the page to get the original's NaN.)
+- `ppo-platform`: a Rust error's log line has no JavaScript stack (the original's names its
+  minified bundle's positions, which change with every build). electron-log's `ipc` transport is
+  ported; the app still has to connect it (`log.set_ipc` when `prepared.log_ipc` is set).
 - `ppo-social`: request header names go out lower-case in hyper's order (package 27); a `null`
   payload reads as undefined (`ppo-ipc`'s plain value cannot tell them apart; `ppo-spectate` and
   `ppo-settings` the same).
-- `ppo-replays`: the highlights worker is a queue of blocking jobs, not a thread with the
-  original's "highlights worker: ..." log line and two-minute idle timer; a cache row whose
-  `result` is not JSON logs the port's own text, not V8's; a kept game's name cut inside a
-  surrogate pair has U+FFFD.
+- `ppo-replays`: a wrong-typed payload on its 12 channels is refused by the registry (the
+  original passes it on); a kept game's name cut inside a surrogate pair is the same file on disk
+  (Node writes U+FFFD too) but the clip's path in the settings file and the path the page gets
+  have U+FFFD where the original keeps the half pair; the three "failed to create worker / pool /
+  manager" lines are ported but nothing can make them appear on either side.
 - `ppo-dolphin-base` (the full list is in its `PORT_NOTES.md`, "Where the port differs"): an I/O
   failure's text in log lines is Rust's, not Node's (`ppo_common::node_error` has Node's);
   `hand_off_target` `queue_of` answers the unranked queue for a code that is no target where the
@@ -296,10 +298,8 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   whole and kill at once on a timeout; `mp4_concat` joins a piece of more than about 125,000
   samples a track (the original throws), reads pieces in turn, and sorts NaN times its own way;
   `search_game_art` reads `file:` URLs with the `url` crate.
-- `ppo-brawl-assets`: writing into a folder whose entry names no cluster does not zero the
-  image's first sector (the original does: it destroys the card); `decodeWav` of 0 channels with
-  data answers an error (the original never returns); `default_exec`'s texts for a program that
-  does not start or fails are not compared with Node's.
+- `ppo-brawl-assets`: `default_exec` is not compared with Node off Windows, nor for a program
+  that fails while printing nothing.
 - `ppo-settings`: a stored value of the wrong type read through the typed `get()` is the default
   (the original hands back what is stored; `get_value()`, the file and the messages are exact);
   two subscribers of one change may write Dolphin.ini in the other order; the atomic write's temp
@@ -308,12 +308,6 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   not text, is still refused with the registry's message (a payload that is not iterable, a null
   in the list and a BigInt fail as the original, with the shipped bundle's text `e is not
   iterable`: the name is the minifier's).
-- `ppo-replays` (the list): indexing workers are threads, so the three "failed to create worker /
-  pool / manager" log lines cannot appear, and a file the pool did not parse is parsed inside the
-  batch's transaction; a failed batch logs "SqliteError: ..." where the original logs
-  "[object Object]"; folder names are ordered by ICU4X (CLDR 49), not V8's ICU 74 (CLDR 44);
-  `console.warn`/`console.log` go to stderr/stdout; a wrong-typed payload is refused by the
-  registry.
 - `ppo-game-assets`: `gameAssets_getGameStageIcons` with a `game` that is not text answers
   without calling `findGameCard` (same answer, events and files; one call fewer). The app's
   `protocols.rs` still gives its own `game-asset://` answer and `env.rs` its own cache root
@@ -450,12 +444,15 @@ For the owner to decide. The window's are detailed, with choices and costs, in `
   (it costs a sidecar start now). Keep, or hand over and end at once.
 - **A bad test switch** leaves a windowless process after its error box, in the original; ported
   so. Keep, or exit.
-- **Updating.** The engine is ported, so an Electron launcher updates itself into a Tauri build
-  through the same feed if the Tauri build ships as an NSIS installer that takes `--updated`,
-  `/S`, `--force-run`, installs into the same place, is signed by the same publisher, and ships
-  `resources/app-update.yml` and `elevate.exe` (`crates/main/PORT_NOTES.md`, "What packaging
-  must keep"). On macOS electron-updater hands the zip to Squirrel.Mac, which a Tauri app has
-  not: Squirrel's framework, Tauri's updater plugin, or an own bundle swap.
+- **Updating.** A Tauri installer now exists that the Electron launcher's updater takes as its
+  own (same NSIS script, folder, registry key, switches, `app-update.yml`, `elevate.exe`), but only
+  when CI signs it with the same certificate: an installed launcher refuses an unsigned one. To
+  decide or do: the wording of the message when the WebView2 runtime is missing and cannot be
+  installed (the port's own text); whether the launcher shows an error box when its window cannot
+  open (today nothing is shown); whether the program's manifest declares DPI awareness as
+  Electron's does; the tests on another machine (package 23). On macOS electron-updater hands the
+  zip to Squirrel.Mac, which a Tauri app has not: Squirrel's framework, Tauri's updater plugin, or
+  an own bundle swap.
 - **The legacy profile folder move never happens** in the Electron launcher (asking Electron for
   the userData path creates the folder, so main/legacy_user_data.ts always finds the new one
   there). Ported as it is.
@@ -510,7 +507,7 @@ golden files were made in (America/New_York): `ppo-dolphin-base`'s date parse an
 | 22b | switch-over: wiring | every crate's `setup` called from the app in `install_modules.ts`' order, `PPO_BACKEND=rust` with no sidecar, probes and screenshots per module against the Electron launcher | `app` | done (Windows): with `PPO_BACKEND=rust` the launcher starts with no sidecar and every endpoint the page calls is answered in Rust; probes of settings, accounts (signed out and in on staging), replays, the Dolphin manager's queries, mods, games, main give the same answers as the Electron launcher but for two error texts of payloads the page never sends; 22 page and dialog screenshots differ by the engine's rounding only; main.log has the same lines (`app/PORT_NOTES.md`, "Switch-over (22b)"). `mixed` is still the default and the sidecar is still there |
 | 22c | switch-over: real games | every flow that starts a game, a Dolphin, an install or a render, run in both launchers against staging and compared (command lines, files, events, logs) | `app` | first half done (Windows; `app/PORT_NOTES.md`, "Real games (22c)", with how to repeat it): the Project+ install (the same file for file), Configure, a replay and highlights played, a render and its cancel, Play offline, an Unranked match on staging between the Tauri launcher on Rust and the Electron launcher (matched with each other, a game played, each side's quit seen by the other), an Other Games game installed and played, EmissaryRecomp installed and played, quit with a game open, a second start with a replay and with a link: all the same but for two key orders, one log line's place and the program path's quotes (package 19e). Second half doing: rooms, Brawlback against the stand-in server, a checked bug report, a longer soak. Not run: Project Punch's install (no local stand-in yet), network diagnostics, an app update (package 23) |
 | 22d | switch-over: the end | the default backend changed, the sidecar and `src/tauri/sidecar` deleted | `app` | todo (after 22c, 19d, 27, and the owner's look) |
-| 23 | packaging | installers, file association, update feed, CI, staging builds | - | todo |
+| 23 | packaging | installers, file association, update feed, CI, staging builds | `app`, `packaging/win` | Windows: done as far as this PC allows (`app/PORT_NOTES.md`, "Packaging (23)"): `npm run tauri:package:win` makes electron-builder's own NSIS installer from the unchanged `electron-builder.json` around a folder with the Tauri program (`--prepackaged`), plus a WebView2 step; unpacked next to the released Electron installer, the install script differs by that step only and the uninstaller's not at all; the packaged program runs on Rust alone; the ported update engine finds, downloads and verifies it from a local feed and refuses it unsigned when a publisher is named. Not done: signing and the CI job (a draft is in the notes), and everything that needs a real install on another machine (over an Electron install, the Electron launcher updating itself into it, uninstall, a PC without WebView2). macOS and Linux: nothing |
 | 24 | carrying a profile over | web storage, stored sessions (Electron safeStorage) | `app` | done (Windows: the page's localStorage is read from the Electron profile's LevelDB at the first start, and an old file:// profile's as `app_scheme.ts` does; sessions are read by `ppo-accounts`; KWallet, macOS Keychain and Secret Service unverified) |
 | 26 | update engine | what electron-updater does: feed check, download, signature, starting the installer | `ppo-main` (`update_engine`) | ported (Windows, compared with Electron 34 running electron-updater; Linux by golden only; macOS install not ported: open question) |
 | 27 | requests byte for byte | one HTTP client in `ppo-common` that writes a request as Node's fetch (undici) or Electron's `net` writes it: header names' case and order, no header of the Rust client's own; every crate's requests through it; `ppo-main`'s helper copies moved to `ppo-common` | `ppo-http` (new crate, so that no shared crate is edited while others build against it), then every crate that makes requests | the client: HTTP/1.1 done for the three stacks in use (Node's fetch 140 cases, Node's http 15, Electron's net 91, each byte for byte against the real stack); HTTP/2 for Electron's net: doing; the crates' switch to it: todo (`crates/http/PORT_NOTES.md` says what changes in each) |

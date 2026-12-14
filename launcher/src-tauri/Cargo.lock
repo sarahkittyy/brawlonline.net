@@ -3666,6 +3666,7 @@ dependencies = [
  "ppo-dolphin-base",
  "ppo-dolphin-install",
  "ppo-dolphin-mods",
+ "ppo-http",
  "ppo-ipc",
  "ppo-settings",
  "ppo-social",
@@ -3701,6 +3702,11 @@ dependencies = [
  "chrono-tz",
  "flate2",
  "iana-time-zone",
+ "icu_collator",
+ "icu_locid",
+ "icu_locid_transform",
+ "icu_normalizer 1.4.3",
+ "icu_provider 1.4.0",
  "indexmap",
  "libc",
  "md-5",
@@ -3712,7 +3718,6 @@ dependencies = [
  "sha1 0.11.0",
  "sha2 0.11.3",
  "tokio",
- "unicode-normalization",
  "url",
  "windows-sys 0.61.2",
 ]
@@ -3777,6 +3782,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "futures",
+ "libc",
  "ppo-common",
  "ppo-core",
  "ppo-ipc",
@@ -3786,6 +3792,7 @@ dependencies = [
  "tokio",
  "url",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5739,15 +5746,6 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
-
-[[package]]
-name = "unicode-normalization"
-version = "0.1.26"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
-dependencies = [
- "tinyvec",
-]
 
 [[package]]
 name = "unicode-segmentation"
