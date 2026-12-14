@@ -15,14 +15,16 @@ the app's life) and what `ppo-platform` has. Work in progress: see "What is left
 | `main/netplay_networks.ts` | `netplay_networks.rs` (`node_os.rs` for `os.networkInterfaces()`) | 1 / 1 (in the file) | this PC's addresses compared with the launcher's Node: names, order, address, family, internal, and an IPv4 address's netmask and CIDR |
 | `main/network_diagnostics.ts` | `network_diagnostics.rs` | 3 / 3 (in the file) | 3 tests with stand-ins on 127.0.0.1 for the two STUN servers, the router's search answer, description, SOAP answer and NAT-PMP answer, the gateway's programs and the traceroute: a normal NAT with everything present (also the answer as JSON and what `found` holds), nothing reachable, a symmetric NAT with a NAT above the router |
 | `main/logs_archive.ts` (with yazl 3.3.1's zip records) | `logs_archive.rs` | 6 / 6 (`tests/logs_archive.rs`) | `logs_archive.json`: 305 Dolphin.ini texts without the analytics ID; 24 seeded folder trees (logs, configs, EmissaryRecomp runs and dumps, macOS crash reports, with file and folder times) through `folderFiles`, `dolphinUserFiles`, `emissaryFiles` and `macCrashReports` (573 files listed, in order); 6 zips made with the clock stopped (texts, files cut to their end, an empty file, a missing file, a folder, names with a backslash and outside ASCII, times before 1980 and after 2038): byte for byte the same when each entry is compressed to the bytes zlib gave the script, and with this crate's own compressor the same entries, fields and data; the zip on disk the same as in memory, no `.partial` left; 6 refused names with yazl's messages. A time's local fields compared with the launcher's Node |
+| `main/gpu_driver_events.ts` | `gpu_driver_events.rs` (`node_exec.rs` for `child_process.execFile`) | 6 / 6 (`tests/watchers.rs`) | `watchers.json`: 157 wevtutil outputs (368 lines: times with 7 and 9 fraction digits, offsets, the two hours around a clock change, bad times, entities, missing parts) with the script's time zone recorded beside them; 45 kernel logs (392 lines kept: every driver name by every event word, letters and spaces outside ASCII); the query. The two texts of gpu-driver-events.txt with given program answers (2 tests). An event's time beside the launcher's Node in this PC's zone (11 spellings); `execFile`'s error message, stdout and stderr beside Node's for 8 runs (exit codes, too much output on either pipe, no such program, the time limit) |
+| `main/drawing_info.ts` | `drawing_info.rs` | 3 / 3 (in the file) | `watchers.json`: 96 GPU feature statuses (Chromium's names, every printable ASCII character as a name in `localeCompare`'s order, 60 sets of made names, values that are no text); 60 sessions (variables and switches set, empty, absent); 80 screen lists (the window's own first, in the list or not, rates rounded or absent) |
+| `main/hang_watch.ts` | `hang_watch.rs` | 5 / 5 (`tests/watchers.rs`) | `watchers.json`: 40 runs of 3 to 11 events on one window (frozen, answering, process ended, the window's state, the clock, stacks that come at once, late, never, empty, rejected or with no call to ask; 110 lines); 40 child processes ended; 30 main-loop watches of 8 turns each (162 lines) |
 | `stun` 2.1.0 (package) | `net/stun.rs` | - | `network.json`: the binding request's bytes; 328 messages through `decode` and `getXorAddress` (175 the package rejects): IPv4 and IPv6 addresses, other attributes, wrong lengths, cut short, single bytes replaced |
 | `@xmcl/nat-api` 0.4.3 (package) | `net/nat_api.rs`, `net/xml.rs`, `net/http1.rs` | - | `network.json`, with the package's sockets replaced and a router on 127.0.0.1: the search datagram and where it goes; 82 routers (answers to the search, descriptions, SOAP answers) with the outcome (found, the package's error text, or never answered) and the bytes of the GET and POST requests; the NAT-PMP request, its socket's options and port, and 98 answers to it |
 | `network-default-gateway` 2.0.2 (package) | `net/default_gateway.rs` | - | `network.json`: 97 runs of the package's Windows, Linux and macOS classes with given program outputs: every program it starts with its arguments and input, and the gateway or that it failed |
 
 ## What is left
 
-The watchers (`gpu_driver_events`, `drawing_info`, `hang_watch`), the updater
-(`update_signature`, `app_updater`), and `setup` with the endpoints.
+The updater (`update_signature`, `app_updater`), and `setup` with the endpoints.
 
 ## Needs from others
 
@@ -40,6 +42,36 @@ The watchers (`gpu_driver_events`, `drawing_info`, `hang_watch`), the updater
 - Network diagnostics need nothing from the app: `NetworkEnv::default()` is the real network.
   `get_network_diagnostics` should be spawned as a task by whoever races it against a timeout (the
   bug report), so that it runs on as the original's promise does.
+
+- The freeze watch (`hang_watch.rs`). The app makes one `watch_window(window, log, now, STACK_WAIT_MS)`
+  for the main window, where `window` implements `WatchedWindow` (`is_visible`, `is_minimized`,
+  `is_focused`, and the page's running JavaScript stack), `log` writes a warn line to main.log and
+  `now` is `js::date_now`. It then calls `unresponsive()` when the web view says the page stopped
+  answering, `responsive()` when it answers again and `render_process_gone(details)` when the
+  page's process ended; the answer of `watch_child_processes(log)` for every other process of the
+  web view that ended; and `watch_main_loop(log, MainLoopOptions::default())` once, inside the
+  runtime whose being held up should be seen. What the web views have of this:
+  - WebView2 (Windows): `ProcessFailed` gives a page process that exited (`RenderProcessExited`,
+    with a reason and exit code), one that stopped answering (`RenderProcessUnresponsive`), and the
+    GPU and utility processes ending (`GpuProcessExited`, `UtilityProcessExited` and others, with
+    the process's description). There is no event for the page answering again (the app can only
+    see it from the page's next message), so "responds again after N s" needs a message from the
+    page. There is no call for a frozen page's JavaScript stack: `collect_javascript_call_stack`
+    returns `None` there and the log says the stack could not be read. The Chromium feature
+    `DocumentPolicyIncludeJSCallStacksInCrashReports` (`JS_CALL_STACKS_FEATURE`) and the
+    `Document-Policy` header (`JS_CALL_STACKS_POLICY`) serve Electron's call only.
+  - WKWebView (macOS): `webViewWebContentProcessDidTerminate` only (no reason, no exit code); no
+    unresponsive or responsive event, no stack, no child process events.
+  - WebKitGTK (Linux): the `is-web-process-responsive` property changes both ways, and
+    `web-process-terminated` gives a reason (crashed, exceeded memory, terminated by API) without
+    an exit code; no stack, no child process events.
+- system.txt's drawing lines (`drawing_info.rs`): `describe_gpu_status` takes
+  `app.getGPUFeatureStatus()` as a JSON object (Chromium's own; WebView2 and the others have no
+  such call, the app gives `None` and the line says "unknown"), `describe_display_session` takes
+  the environment and the value of a command line switch (`app.commandLine.getSwitchValue`: "" when
+  the web view has no such switch), `describe_displays` takes the screens (id, size in DIPs, scale
+  factor, refresh rate) and the one the window is on.
+- gpu-driver-events.txt (`gpu_driver_events.rs`) needs nothing from the app.
 
 ## Differences from the original
 
@@ -65,6 +97,16 @@ The watchers (`gpu_driver_events`, `drawing_info`, `hang_watch`), the updater
   folder before `PATH`.
 - A traceroute's output is read as UTF-8 a chunk at a time, as Node's readline does, but a
   character split across two chunks is read whole here.
+- `execFile`'s `maxBuffer` is counted in bytes here; Node counts characters once the output is
+  text (the same for ASCII output).
+- A driver event's time is read in ECMAScript's own format, which is what the event log writes. V8
+  reads other spellings too ("Nov 26 2026 13:25"); such a time is shown as it was written here.
+- `localeCompare` (the order of the GPU feature names) is ICU's for printable ASCII; a name with
+  other characters sorts after those, by code.
+- The main-loop watch is a task of the async runtime, so it sees that runtime held up, not a
+  blocked UI thread; the app may run it on the runtime its endpoints answer from.
+- The page's stack is asked for as `unresponsive()` is called, and the line about it is logged from
+  a task: the caller must be inside the tokio runtime.
 
 ## Looks wrong in the original
 
@@ -89,3 +131,6 @@ The watchers (`gpu_driver_events`, `drawing_info`, `hang_watch`), the updater
   seconds); only the golden script met this.
 - `getCgnatPresence`: a traceroute that was stopped after seeing two or more hops says "present",
   although it did not reach the address.
+- `driverEventLines` leaves a hexadecimal character reference (`&#x41;`) as written, and a
+  decimal one above 65535 becomes another character (`String.fromCharCode` keeps 16 bits). The
+  port does the same.

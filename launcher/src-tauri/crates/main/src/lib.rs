@@ -4,6 +4,7 @@
 
 pub mod error;
 pub mod js_regex;
+pub mod node_exec;
 pub mod node_net;
 pub mod node_os;
 pub mod node_stat;
@@ -11,6 +12,9 @@ pub mod node_stat;
 pub mod net;
 
 pub mod check_iso;
+pub mod drawing_info;
+pub mod gpu_driver_events;
+pub mod hang_watch;
 pub mod logs_archive;
 pub mod netplay_networks;
 pub mod network_diagnostics;
