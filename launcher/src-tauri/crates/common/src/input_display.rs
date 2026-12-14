@@ -109,9 +109,9 @@ mod tests {
             assert_eq!(serde_json::to_string(&got).unwrap(), case["out"].to_string(), "{case}");
         }
         assert!(cases.len() >= 1000, "{} cases", cases.len());
-        assert_eq!(serde_json::to_value(DEFAULT_INPUT_DISPLAY).unwrap(), golden["constants"][0]["DEFAULT_INPUT_DISPLAY"]);
-        assert_eq!(json!(INPUT_DISPLAY_MIN_WIDTH), golden["constants"][0]["INPUT_DISPLAY_MIN_WIDTH"]);
-        assert_eq!(json!(INPUT_DISPLAY_MAX_WIDTH), golden["constants"][0]["INPUT_DISPLAY_MAX_WIDTH"]);
-        assert_eq!(json!(INPUT_DISPLAY_REQUEST_FILE), golden["constants"][0]["INPUT_DISPLAY_REQUEST_FILE"]);
+        crate::assert_json_eq!(serde_json::to_value(DEFAULT_INPUT_DISPLAY).unwrap(), golden["constants"][0]["DEFAULT_INPUT_DISPLAY"]);
+        crate::assert_json_eq!(json!(INPUT_DISPLAY_MIN_WIDTH), golden["constants"][0]["INPUT_DISPLAY_MIN_WIDTH"]);
+        crate::assert_json_eq!(json!(INPUT_DISPLAY_MAX_WIDTH), golden["constants"][0]["INPUT_DISPLAY_MAX_WIDTH"]);
+        crate::assert_json_eq!(json!(INPUT_DISPLAY_REQUEST_FILE), golden["constants"][0]["INPUT_DISPLAY_REQUEST_FILE"]);
     }
 }

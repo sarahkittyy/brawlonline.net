@@ -185,12 +185,12 @@ mod tests {
         let cases = golden["special"].as_array().unwrap();
         for case in cases {
             let game = crate::game_stages::tests::game_ref(&case["game"]);
-            assert_eq!(json!(pplus_special(game)), case["pplusSpecial"], "{case}");
-            assert_eq!(json!(l_cancel_rules(game)), case["lCancelRules"], "{case}");
-            assert_eq!(json!(mk_stage_clause(game)), case["mkStageClause"], "{case}");
+            crate::assert_json_eq!(json!(pplus_special(game)), case["pplusSpecial"], "{case}");
+            crate::assert_json_eq!(json!(l_cancel_rules(game)), case["lCancelRules"], "{case}");
+            crate::assert_json_eq!(json!(mk_stage_clause(game)), case["mkStageClause"], "{case}");
             for (word, expected) in case["words"].as_object().unwrap() {
                 let got = json!([game_special_value(game, word), game_special_help(game, word), game_special_row(game, word)]);
-                assert_eq!(got, *expected, "{} {word}", case["game"]);
+                crate::assert_json_eq!(got, *expected, "{} {word}", case["game"]);
             }
         }
         assert!(cases.len() >= 14, "{}", cases.len());

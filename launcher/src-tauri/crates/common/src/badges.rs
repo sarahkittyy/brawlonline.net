@@ -158,7 +158,7 @@ mod tests {
         let golden: Value = serde_json::from_str(include_str!("../tests/golden/badges.json")).unwrap();
         let ids = golden["isIconId"].as_array().unwrap();
         for case in ids {
-            assert_eq!(json!(is_icon_id(&case["v"])), case["out"], "{case}");
+            crate::assert_json_eq!(json!(is_icon_id(&case["v"])), case["out"], "{case}");
         }
         let parsed = golden["parseBadges"].as_array().unwrap();
         for case in parsed {
@@ -167,11 +167,11 @@ mod tests {
             assert_eq!(serde_json::to_string(&got).unwrap(), case["out"].to_string(), "{case}");
             for (place, shown) in case["badgesFor"].as_object().unwrap() {
                 let place = BadgePlace::of(place).unwrap();
-                assert_eq!(json!(badges_for(got.as_deref(), place)), *shown, "{case} in {place:?}");
+                crate::assert_json_eq!(json!(badges_for(got.as_deref(), place)), *shown, "{case} in {place:?}");
             }
         }
-        assert_eq!(json!(BADGE_PLACES), golden["constants"][0]["BADGE_PLACES"]);
-        assert_eq!(json!(MAX_BADGES), golden["constants"][0]["MAX_BADGES"]);
+        crate::assert_json_eq!(json!(BADGE_PLACES), golden["constants"][0]["BADGE_PLACES"]);
+        crate::assert_json_eq!(json!(MAX_BADGES), golden["constants"][0]["MAX_BADGES"]);
         assert!(ids.len() >= 20 && parsed.len() >= 200, "{} {}", ids.len(), parsed.len());
     }
 }

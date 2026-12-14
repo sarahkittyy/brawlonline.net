@@ -264,8 +264,8 @@ mod tests {
     fn has_the_servers_defaults() {
         let r = default_ruleset();
         // As `Ruleset::default()` serializes (rules.rs canonical JSON test).
-        assert_eq!(r["stages"], json!({ "starters": [1, 4, 9, 33, 46], "counterpicks": [12, 31, 35, 45] }));
-        assert_eq!(
+        crate::assert_json_eq!(r["stages"], json!({ "starters": [1, 4, 9, 33, 46], "counterpicks": [12, 31, 35, 45] }));
+        crate::assert_json_eq!(
             r["rules"],
             json!({
                 "style": "stock",
@@ -328,14 +328,14 @@ mod tests {
         assert_eq!(default_ruleset().to_string(), constants["defaultRuleset"].to_string());
         assert_eq!(default_match_rules().to_string(), constants["defaultMatchRules"].to_string());
         let rows: Vec<Value> = SPECIAL_ROWS.iter().map(|(key, values)| json!({ "key": key, "values": values })).collect();
-        assert_eq!(json!(rows), constants["SPECIAL_ROWS"]);
+        crate::assert_json_eq!(json!(rows), constants["SPECIAL_ROWS"]);
         let legal: Vec<Value> = PPLUS_LEGAL_STAGES.iter().map(|(id, name)| json!({ "id": id, "name": name })).collect();
-        assert_eq!(json!(legal), constants["PPLUS_LEGAL_STAGES"]);
-        assert_eq!(
+        crate::assert_json_eq!(json!(legal), constants["PPLUS_LEGAL_STAGES"]);
+        crate::assert_json_eq!(
             json!([RULESET_FORMAT, MAX_RULESET_NAME_LEN, MAX_BANS, MAX_ITEM_FREQUENCY, STAMINA_TYPES, MAX_HAZARD_STAGES]),
             constants["numbers"]
         );
-        assert_eq!(
+        crate::assert_json_eq!(
             json!([BEST_OF_CHOICES, PPLUS_ITEM_SWITCH, DEFAULT_ITEM_SWITCH, PPLUS_STARTERS, PPLUS_COUNTERPICKS, NEW_RULESET_HAZARD_STAGES]),
             constants["lists"]
         );
@@ -343,11 +343,11 @@ mod tests {
         for case in names {
             let game = case.get("game").map(|game| game.as_str().unwrap());
             let got: Vec<String> = (0..256).map(|id| stage_name(id, game)).collect();
-            assert_eq!(json!(got), case["names"], "{:?}", game);
+            crate::assert_json_eq!(json!(got), case["names"], "{:?}", game);
         }
         let codes = golden["parseRulesetCode"].as_array().unwrap();
         for case in codes {
-            assert_eq!(json!(parse_ruleset_code(case["input"].as_str().unwrap())), case["out"], "{case}");
+            crate::assert_json_eq!(json!(parse_ruleset_code(case["input"].as_str().unwrap())), case["out"], "{case}");
         }
         let specials = golden["specialOn"].as_array().unwrap();
         for case in specials {
@@ -357,7 +357,7 @@ mod tests {
         for case in sent {
             match ruleset_for_server(&case["r"]) {
                 Ok(out) => assert_eq!(out.to_string(), case["out"]["ok"].to_string(), "{case}"),
-                Err(err) => assert_eq!(json!({ "error": err.message, "name": err.name }), case["out"], "{case}"),
+                Err(err) => crate::assert_json_eq!(json!({ "error": err.message, "name": err.name }), case["out"], "{case}"),
             }
         }
         assert!(

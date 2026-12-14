@@ -162,7 +162,7 @@ mod tests {
     fn gives_the_mods_their_own_colour_their_games_download_and_the_modes_mms_table_lists_each_games_switch() {
         let listed: Vec<Value> =
             online_games().iter().map(|g| json!([g.id, g.theme_color, g.catalog_id, g.twos, g.ranked])).collect();
-        assert_eq!(
+        crate::assert_json_eq!(
             json!(listed),
             json!([
                 ["pplus", null, null, true, true],
@@ -187,11 +187,11 @@ mod tests {
         for case in ids {
             let id = case["id"].as_str();
             assert_eq!(serde_json::to_string(online_game(id)).unwrap(), case["onlineGame"].to_string(), "{case}");
-            assert_eq!(json!(ranked_game_param(id)), case["rankedGameParam"], "{case}");
+            crate::assert_json_eq!(json!(ranked_game_param(id)), case["rankedGameParam"], "{case}");
             if let Some(id) = id {
-                assert_eq!(json!(build_catalog_release(id)), case["buildCatalogRelease"], "{case}");
-                assert_eq!(json!(build_name(id)), case["buildName"], "{case}");
-                assert_eq!(json!(same_game_ids(id)), case["sameGameIds"], "{case}");
+                crate::assert_json_eq!(json!(build_catalog_release(id)), case["buildCatalogRelease"], "{case}");
+                crate::assert_json_eq!(json!(build_name(id)), case["buildName"], "{case}");
+                crate::assert_json_eq!(json!(same_game_ids(id)), case["sameGameIds"], "{case}");
             }
         }
         assert!(ids.len() >= 15, "{}", ids.len());

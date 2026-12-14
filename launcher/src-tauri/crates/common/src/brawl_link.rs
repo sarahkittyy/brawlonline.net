@@ -161,7 +161,7 @@ mod tests {
         let mut acted_on = 0;
         for case in links {
             let link = case["link"].as_str().unwrap();
-            assert_eq!(json!(is_brawl_link(link)), case["isBrawlLink"], "{case}");
+            crate::assert_json_eq!(json!(is_brawl_link(link)), case["isBrawlLink"], "{case}");
             let got = parse_brawl_link(link);
             acted_on += usize::from(got.is_some());
             assert_eq!(serde_json::to_string(&got).unwrap(), case["parseBrawlLink"].to_string(), "{case}");
@@ -169,7 +169,7 @@ mod tests {
         let lines = golden["findBrawlLink"].as_array().unwrap();
         for case in lines {
             let argv: Vec<&str> = case["argv"].as_array().unwrap().iter().map(|arg| arg.as_str().unwrap()).collect();
-            assert_eq!(json!(find_brawl_link(&argv)), case["out"], "{case}");
+            crate::assert_json_eq!(json!(find_brawl_link(&argv)), case["out"], "{case}");
         }
         assert!(links.len() >= 1000 && acted_on >= 200 && lines.len() >= 20, "{} {acted_on} {}", links.len(), lines.len());
     }

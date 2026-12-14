@@ -127,14 +127,14 @@ mod tests {
         assert_eq!(serde_json::to_string(&CHARACTERS[..]).unwrap(), constants["CHARACTERS"].to_string());
         assert_eq!(serde_json::to_string(&SOCIAL_PLATFORMS[..]).unwrap(), constants["SOCIAL_PLATFORMS"].to_string());
         assert_eq!(serde_json::to_string(countries()).unwrap(), constants["COUNTRIES"].to_string());
-        assert_eq!(json!(MAX_MAINS), constants["MAX_MAINS"]);
+        crate::assert_json_eq!(json!(MAX_MAINS), constants["MAX_MAINS"]);
         let characters = golden["characterName"].as_array().unwrap();
         for case in characters {
-            assert_eq!(json!(character_name(case["key"].as_str().unwrap())), case["out"], "{case}");
+            crate::assert_json_eq!(json!(character_name(case["key"].as_str().unwrap())), case["out"], "{case}");
         }
         let countries = golden["countryName"].as_array().unwrap();
         for case in countries {
-            assert_eq!(json!(country_name(case["code"].as_str().unwrap())), case["out"], "{case}");
+            crate::assert_json_eq!(json!(country_name(case["code"].as_str().unwrap())), case["out"], "{case}");
         }
         assert!(characters.len() >= 50 && countries.len() >= 270, "{} {}", characters.len(), countries.len());
     }

@@ -156,12 +156,12 @@ mod tests {
 
     #[test]
     fn adds_nothing_for_the_hotkey_it_already_is_or_for_no_buttons() {
-        assert_eq!(with_clip_hotkey(&[], DEFAULT_CLIP_BUTTONS, 1000.0), Vec::<Value>::new());
+        crate::assert_json_eq!(with_clip_hotkey(&[], DEFAULT_CLIP_BUTTONS, 1000.0), Vec::<Value>::new());
         let history = with_clip_hotkey(&[], L_R_A, 1000.0);
-        assert_eq!(with_clip_hotkey(&history, L_R_A, 2000.0), history);
-        assert_eq!(with_clip_hotkey(&history, 0, 2000.0), history);
+        crate::assert_json_eq!(with_clip_hotkey(&history, L_R_A, 2000.0), history);
+        crate::assert_json_eq!(with_clip_hotkey(&history, 0, 2000.0), history);
         // Bits that are no GameCube button are dropped.
-        assert_eq!(with_clip_hotkey(&[], 0x2000 | L_R_A, 1000.0), vec![json!({ "buttons": L_R_A, "since": 1000 })]);
+        crate::assert_json_eq!(with_clip_hotkey(&[], 0x2000 | L_R_A, 1000.0), vec![json!({ "buttons": L_R_A, "since": 1000 })]);
     }
 
     #[test]
@@ -180,23 +180,23 @@ mod tests {
         for case in labels {
             let buttons = case["buttons"].as_u64().unwrap() as u32;
             assert_eq!(hotkey_label(buttons), case["label"].as_str().unwrap(), "{case}");
-            assert_eq!(serde_json::to_value(hotkey_buttons(buttons)).unwrap(), case["hotkeyButtons"], "{case}");
+            crate::assert_json_eq!(serde_json::to_value(hotkey_buttons(buttons)).unwrap(), case["hotkeyButtons"], "{case}");
         }
         let histories = golden["histories"].as_array().unwrap();
         for case in histories {
             let history = case["history"].as_array().unwrap();
-            assert_eq!(json!(current_clip_buttons(history)), case["current"], "{case}");
+            crate::assert_json_eq!(json!(current_clip_buttons(history)), case["current"], "{case}");
             for at in case["at"].as_array().unwrap() {
-                assert_eq!(json!(clip_buttons_at(history, at["time"].as_f64().unwrap())), at["buttons"], "{case} at {at}");
+                crate::assert_json_eq!(json!(clip_buttons_at(history, at["time"].as_f64().unwrap())), at["buttons"], "{case} at {at}");
             }
             for with in case["with"].as_array().unwrap() {
                 let got = with_clip_hotkey(history, with["buttons"].as_u64().unwrap() as u32, with["now"].as_f64().unwrap());
                 assert_eq!(Value::Array(got).to_string(), with["out"].to_string(), "{case} with {with}");
             }
         }
-        assert_eq!(json!(GC_BUTTON_MASK), golden["constants"][0]["GC_BUTTON_MASK"]);
-        assert_eq!(json!(DEFAULT_CLIP_BUTTONS), golden["constants"][0]["DEFAULT_CLIP_BUTTONS"]);
-        assert_eq!(serde_json::to_value(GC_BUTTONS).unwrap(), golden["constants"][0]["GC_BUTTONS"]);
+        crate::assert_json_eq!(json!(GC_BUTTON_MASK), golden["constants"][0]["GC_BUTTON_MASK"]);
+        crate::assert_json_eq!(json!(DEFAULT_CLIP_BUTTONS), golden["constants"][0]["DEFAULT_CLIP_BUTTONS"]);
+        crate::assert_json_eq!(serde_json::to_value(GC_BUTTONS).unwrap(), golden["constants"][0]["GC_BUTTONS"]);
         assert!(labels.len() >= 300 && histories.len() >= 200, "{} {}", labels.len(), histories.len());
     }
 }

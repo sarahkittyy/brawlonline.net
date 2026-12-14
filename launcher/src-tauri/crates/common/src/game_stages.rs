@@ -834,25 +834,25 @@ pub(crate) mod tests {
         for case in games {
             let game = game_ref(&case["game"]);
             let who = &case["game"];
-            assert_eq!(json!(game_stages(game)), case["gameStages"], "{who}");
-            assert_eq!(json!(game_known_stages(game)), case["gameKnownStages"], "{who}");
-            assert_eq!(json!(game_stage_pages(game)), case["gameStagePages"], "{who}");
-            assert_eq!(json!(game_hidden_stages(game)), case["gameHiddenStages"], "{who}");
-            assert_eq!(json!(knows_game_stages(game)), case["knowsGameStages"], "{who}");
-            assert_eq!(json!(is_pplus(game)), case["isPPlus"], "{who}");
-            assert_eq!(json!(game_hazards(game)), case["gameHazards"], "{who}");
-            assert_eq!(json!(game_auto_l_cancel(game)), case["gameAutoLCancel"], "{who}");
-            assert_eq!(json!(game_casual_stages(game)), case["gameCasualStages"], "{who}");
-            assert_eq!(json!(game_competitive_lists(game)), case["gameCompetitiveLists"], "{who}");
+            crate::assert_json_eq!(json!(game_stages(game)), case["gameStages"], "{who}");
+            crate::assert_json_eq!(json!(game_known_stages(game)), case["gameKnownStages"], "{who}");
+            crate::assert_json_eq!(json!(game_stage_pages(game)), case["gameStagePages"], "{who}");
+            crate::assert_json_eq!(json!(game_hidden_stages(game)), case["gameHiddenStages"], "{who}");
+            crate::assert_json_eq!(json!(knows_game_stages(game)), case["knowsGameStages"], "{who}");
+            crate::assert_json_eq!(json!(is_pplus(game)), case["isPPlus"], "{who}");
+            crate::assert_json_eq!(json!(game_hazards(game)), case["gameHazards"], "{who}");
+            crate::assert_json_eq!(json!(game_auto_l_cancel(game)), case["gameAutoLCancel"], "{who}");
+            crate::assert_json_eq!(json!(game_casual_stages(game)), case["gameCasualStages"], "{who}");
+            crate::assert_json_eq!(json!(game_competitive_lists(game)), case["gameCompetitiveLists"], "{who}");
             // Every id from 0 to 255: the stage, or none.
             let infos: Vec<Option<&StageInfo>> = (0..256).map(|id| game_stage_info(game, id)).collect();
             let known: Vec<&StageInfo> = infos.iter().flatten().copied().collect();
-            assert_eq!(json!(known), case["gameStageInfo"], "{who}");
+            crate::assert_json_eq!(json!(known), case["gameStageInfo"], "{who}");
         }
         let builds = golden["builds"].as_array().unwrap();
         for case in builds {
             let build = case["gameBuild"].as_str();
-            assert_eq!(json!(game_of_build(build)), case["gameOfBuild"], "{case}");
+            crate::assert_json_eq!(json!(game_of_build(build)), case["gameOfBuild"], "{case}");
             assert_eq!(serde_json::to_string(&game_of_recording(build)).unwrap(), case["gameOfRecording"].to_string(), "{case}");
         }
         let filters = golden["filters"].as_array().unwrap();
@@ -860,7 +860,7 @@ pub(crate) mod tests {
             let ids: Vec<&str> = case["games"].as_array().unwrap().iter().map(|id| id.as_str().unwrap()).collect();
             assert_eq!(serde_json::to_string(&game_filter_of(&ids)).unwrap(), case["gameFilterOf"].to_string(), "{case}");
         }
-        assert_eq!(json!([HAZARDS_PER_STAGE, HAZARDS_NONE]), golden["constants"][0]["hazards"]);
+        crate::assert_json_eq!(json!([HAZARDS_PER_STAGE, HAZARDS_NONE]), golden["constants"][0]["hazards"]);
         assert!(games.len() >= 14 && builds.len() >= 40 && filters.len() >= 30, "{} {} {}", games.len(), builds.len(), filters.len());
     }
 }

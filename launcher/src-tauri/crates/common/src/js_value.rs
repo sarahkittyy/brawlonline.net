@@ -324,9 +324,9 @@ mod tests {
         assert!(matches!(object.get("zero"), Some(JsValue::Number(n)) if *n == 0.0 && n.is_sign_negative()));
         assert_eq!(object.get("when"), Some(&JsValue::Date(1734048000000.0)));
         assert_eq!(object.get("own").unwrap().get("$ppo"), Some(&JsValue::String("x".into())));
-        assert_eq!(value.to_wire(), wire);
+        crate::assert_json_eq!(value.to_wire(), wire);
         assert_eq!(serde_json::to_string(&JsValue::Number(150.0).to_wire()).unwrap(), "150");
-        assert_eq!(
+        crate::assert_json_eq!(
             value.to_plain(),
             json!({
                 "a": 1,

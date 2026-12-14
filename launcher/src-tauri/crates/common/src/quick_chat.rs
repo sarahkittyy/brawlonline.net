@@ -246,16 +246,16 @@ mod tests {
         }
         let settings = golden["normalizeQuickChat"].as_array().unwrap();
         for case in settings {
-            assert_eq!(json!(normalize_quick_chat(&case["messages"])), case["out"], "{case}");
+            crate::assert_json_eq!(json!(normalize_quick_chat(&case["messages"])), case["out"], "{case}");
         }
         let files = golden["quickChatFileText"].as_array().unwrap();
         for case in files {
             let texts: Vec<&str> = case["messages"].as_array().unwrap().iter().map(|m| m.as_str().unwrap()).collect();
             assert_eq!(quick_chat_file_text(&texts), case["out"].as_str().unwrap(), "{case}");
         }
-        assert_eq!(json!(DEFAULT_QUICK_CHAT), golden["constants"][0]["DEFAULT_QUICK_CHAT"]);
-        assert_eq!(json!(EMPTY_QUICK_CHAT), golden["constants"][0]["EMPTY_QUICK_CHAT"]);
-        assert_eq!(json!(QUICK_CHAT_FILE), golden["constants"][0]["QUICK_CHAT_FILE"]);
+        crate::assert_json_eq!(json!(DEFAULT_QUICK_CHAT), golden["constants"][0]["DEFAULT_QUICK_CHAT"]);
+        crate::assert_json_eq!(json!(EMPTY_QUICK_CHAT), golden["constants"][0]["EMPTY_QUICK_CHAT"]);
+        crate::assert_json_eq!(json!(QUICK_CHAT_FILE), golden["constants"][0]["QUICK_CHAT_FILE"]);
         assert!(messages.len() >= 300 && settings.len() >= 40 && files.len() >= 60, "{} {} {}", messages.len(), settings.len(), files.len());
     }
 }

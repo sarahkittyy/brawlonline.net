@@ -846,7 +846,7 @@ mod tests {
             assert_eq!(digest, case["digest"].as_str().unwrap(), "{case}");
             let reported: Vec<serde_json::Value> =
                 calls.lock().unwrap().iter().map(|(d, t)| serde_json::json!([d, t])).collect();
-            assert_eq!(serde_json::Value::Array(reported), case["progress"], "{case}");
+            crate::assert_json_eq!(serde_json::Value::Array(reported), case["progress"], "{case}");
         }
         assert!(cases.len() >= 30, "{} cases", cases.len());
         let throttled = golden["throttle"].as_array().unwrap();
@@ -869,7 +869,7 @@ mod tests {
                 p(call[0].as_u64().unwrap(), call[1].as_u64().unwrap()).unwrap();
             }
             let passed: Vec<serde_json::Value> = seen.lock().unwrap().iter().map(|(d, t)| serde_json::json!([d, t])).collect();
-            assert_eq!(serde_json::Value::Array(passed), case["passed"], "{case}");
+            crate::assert_json_eq!(serde_json::Value::Array(passed), case["passed"], "{case}");
         }
         assert!(throttled.len() >= 20, "{} cases", throttled.len());
     }

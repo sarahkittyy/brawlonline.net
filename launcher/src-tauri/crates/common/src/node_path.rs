@@ -1226,8 +1226,8 @@ mod flavor_tests {
         let mut failures = Vec::new();
         for (name, p) in [("win32", Flavor::Win32), ("posix", Flavor::Posix)] {
             let head = &golden[format!("{name}_cwd")][0];
-            assert_eq!(head["sep"], json!(p.sep().to_string()));
-            assert_eq!(head["delimiter"], json!(p.delimiter()));
+            crate::assert_json_eq!(head["sep"], json!(p.sep().to_string()));
+            crate::assert_json_eq!(head["delimiter"], json!(p.delimiter()));
             let drives = head["drives"].clone();
             let cwd = Cwd { cwd: head["cwd"].as_str().unwrap().to_string(), of_drive: Box::new(move |device| drives[device].as_str().map(str::to_string)) };
             for case in golden[format!("{name}_one")].as_array().unwrap() {

@@ -238,7 +238,7 @@ mod tests {
             sha256: sha.clone(),
         };
         assert_eq!(read(&[("PPO_PPLUS_RELEASE", &text)], false).unwrap().pplus_release, Some(expected.clone()));
-        assert_eq!(serde_json::to_value(&expected).unwrap(), release);
+        crate::assert_json_eq!(serde_json::to_value(&expected).unwrap(), release);
         assert_eq!(read(&[("PPO_PPLUS_RELEASE", &text)], true).unwrap().pplus_release, None);
         assert!(read(&[("PPO_PPLUS_RELEASE", "{}")], false).unwrap_err().message.contains("PPO_PPLUS_RELEASE"));
         let negative = json!({ "version": "test", "url": "http://127.0.0.1:8123/p.zip", "size": -1, "sha256": sha });

@@ -172,15 +172,15 @@ mod tests {
         let golden: Value = serde_json::from_str(include_str!("../tests/golden/pplus_releases.json")).unwrap();
         let names = golden["isPPlusRelease"].as_array().unwrap();
         for case in names {
-            assert_eq!(json!(is_pplus_release(&case["s"])), case["out"], "{case}");
+            crate::assert_json_eq!(json!(is_pplus_release(&case["s"])), case["out"], "{case}");
             if let Some(s) = case["s"].as_str() {
-                assert_eq!(json!(pplus_release_label(s)), case["label"], "{case}");
+                crate::assert_json_eq!(json!(pplus_release_label(s)), case["label"], "{case}");
             }
         }
         let builds = golden["replayPPlusRelease"].as_array().unwrap();
         for case in builds {
             let got = replay_pplus_release(case["build"]["pplus"].as_str(), case["build"]["dolphin"].as_str());
-            assert_eq!(json!(got), case["out"], "{case}");
+            crate::assert_json_eq!(json!(got), case["out"], "{case}");
         }
         let pairs = golden["comparePPlusReleases"].as_array().unwrap();
         for case in pairs {
@@ -203,7 +203,7 @@ mod tests {
         for case in sorts {
             let mut names: Vec<&str> = case["names"].as_array().unwrap().iter().map(|n| n.as_str().unwrap()).collect();
             names.sort_by(|a, b| pplus_release_order(a, b));
-            assert_eq!(json!(names), case["out"], "{case}");
+            crate::assert_json_eq!(json!(names), case["out"], "{case}");
         }
         assert!(
             names.len() >= 150 && builds.len() >= 60 && pairs.len() >= 1500 && sorts.len() >= 10,

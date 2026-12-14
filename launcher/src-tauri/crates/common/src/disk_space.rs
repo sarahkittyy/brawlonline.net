@@ -121,7 +121,7 @@ mod tests {
         let golden: Value = serde_json::from_str(include_str!("../tests/golden/disk_space.json")).unwrap();
         let sizes = golden["formatBytes"].as_array().unwrap();
         for case in sizes {
-            assert_eq!(json!(format_bytes(number(&case["n"]).unwrap())), case["out"], "{case}");
+            crate::assert_json_eq!(json!(format_bytes(number(&case["n"]).unwrap())), case["out"], "{case}");
         }
         let messages = golden["diskSpaceMessage"].as_array().unwrap();
         for case in messages {
@@ -132,16 +132,16 @@ mod tests {
                 free_bytes: number(&case["freeBytes"]),
             };
             let message = disk_space_message(space);
-            assert_eq!(json!(message), case["out"], "{case}");
+            crate::assert_json_eq!(json!(message), case["out"], "{case}");
             assert!(is_disk_space_error(&message));
         }
         let texts = golden["messages"].as_array().unwrap();
         for case in texts {
             let message = case["message"].as_str().unwrap();
-            assert_eq!(json!(is_disk_space_error(message)), case["isDiskSpaceError"], "{case}");
-            assert_eq!(json!(without_ipc_prefix(message)), case["withoutIpcPrefix"], "{case}");
+            crate::assert_json_eq!(json!(is_disk_space_error(message)), case["isDiskSpaceError"], "{case}");
+            crate::assert_json_eq!(json!(without_ipc_prefix(message)), case["withoutIpcPrefix"], "{case}");
         }
-        assert_eq!(json!(DISK_SPACE_MESSAGE_PREFIX), golden["constants"][0]["DISK_SPACE_MESSAGE_PREFIX"]);
+        crate::assert_json_eq!(json!(DISK_SPACE_MESSAGE_PREFIX), golden["constants"][0]["DISK_SPACE_MESSAGE_PREFIX"]);
         assert!(sizes.len() >= 250 && messages.len() >= 60 && texts.len() >= 60, "{} {} {}", sizes.len(), messages.len(), texts.len());
     }
 }

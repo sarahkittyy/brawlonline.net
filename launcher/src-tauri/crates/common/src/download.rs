@@ -305,18 +305,18 @@ mod tests {
             // Windows' separator in it, which is not this system's answer (UNIX_BUILD.md lists it).
             let windows_answer = cfg!(not(windows)) && case["error"]["message"].as_str().is_some_and(|m| m.contains("<dir>\\"));
             if !windows_answer {
-                assert_eq!(error, case["error"], "{name}");
+                crate::assert_json_eq!(error, case["error"], "{name}");
             }
-            assert_eq!(json!(*transport.asked.lock().unwrap()), case["requests"], "{name}");
-            assert_eq!(json!(reports), case["progress"], "{name}");
+            crate::assert_json_eq!(json!(*transport.asked.lock().unwrap()), case["requests"], "{name}");
+            crate::assert_json_eq!(json!(reports), case["progress"], "{name}");
             let after = std::fs::read(&file).ok();
             let expected = &case["after"];
             match after {
                 None => assert!(expected.is_null(), "{name}: no file"),
                 Some(bytes) => {
-                    assert_eq!(json!(bytes.len()), expected["size"], "{name}");
-                    assert_eq!(json!(bytes == body), expected["isBody"], "{name}");
-                    assert_eq!(json!(bytes[..] == body[..bytes.len().min(body.len())]), expected["isBodyStart"], "{name}");
+                    crate::assert_json_eq!(json!(bytes.len()), expected["size"], "{name}");
+                    crate::assert_json_eq!(json!(bytes == body), expected["isBody"], "{name}");
+                    crate::assert_json_eq!(json!(bytes[..] == body[..bytes.len().min(body.len())]), expected["isBodyStart"], "{name}");
                 }
             }
         }

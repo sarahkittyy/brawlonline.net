@@ -431,8 +431,8 @@ pub(crate) mod tests {
             };
             let message = fetch_error_message(&err);
             with_reason += usize::from(message != err.message());
-            assert_eq!(json!(message), case["fetchErrorMessage"], "{case}");
-            assert_eq!(json!(is_no_answer(&err)), case["isNoAnswer"], "{case}");
+            crate::assert_json_eq!(json!(message), case["fetchErrorMessage"], "{case}");
+            crate::assert_json_eq!(json!(is_no_answer(&err)), case["isNoAnswer"], "{case}");
         }
         let waits: Vec<f64> = golden["constants"][0]["NO_ANSWER_RETRY_MS"].as_array().unwrap().iter().map(|ms| ms.as_f64().unwrap()).collect();
         assert_eq!(waits, NO_ANSWER_RETRY_MS);

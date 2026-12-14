@@ -240,25 +240,25 @@ mod tests {
         let golden: Value = serde_json::from_str(include_str!("../tests/golden/items.json")).unwrap();
         let constants = &golden["constants"][0];
         assert_eq!(serde_json::to_string(&ITEM_SWITCH[..]).unwrap(), constants["ITEM_SWITCH"].to_string());
-        assert_eq!(json!(item_switch_items()), constants["ITEM_SWITCH_ITEMS"]);
-        assert_eq!(json!(item_switch_settings()), constants["ITEM_SWITCH_SETTINGS"]);
-        assert_eq!(json!(ITEM_FREQUENCIES), constants["ITEM_FREQUENCIES"]);
+        crate::assert_json_eq!(json!(item_switch_items()), constants["ITEM_SWITCH_ITEMS"]);
+        crate::assert_json_eq!(json!(item_switch_settings()), constants["ITEM_SWITCH_SETTINGS"]);
+        crate::assert_json_eq!(json!(ITEM_FREQUENCIES), constants["ITEM_FREQUENCIES"]);
         let switches = golden["switches"].as_array().unwrap();
         for case in switches {
             let item_switch: Vec<i32> = case["itemSwitch"].as_array().unwrap().iter().map(|b| b.as_i64().unwrap() as i32).collect();
             let on: Vec<u32> = (0..64).filter(|bit| item_on(&item_switch, *bit)).collect();
-            assert_eq!(json!(on), case["on"], "{case}");
-            assert_eq!(json!(items_on(&item_switch)), case["itemsOn"], "{case}");
-            assert_eq!(json!(with_all_items(&item_switch, true)), case["allOn"], "{case}");
-            assert_eq!(json!(with_all_items(&item_switch, false)), case["allOff"], "{case}");
+            crate::assert_json_eq!(json!(on), case["on"], "{case}");
+            crate::assert_json_eq!(json!(items_on(&item_switch)), case["itemsOn"], "{case}");
+            crate::assert_json_eq!(json!(with_all_items(&item_switch, true)), case["allOn"], "{case}");
+            crate::assert_json_eq!(json!(with_all_items(&item_switch, false)), case["allOff"], "{case}");
             for with in case["withItem"].as_array().unwrap() {
                 let bit = with["bit"].as_u64().unwrap() as u32;
-                assert_eq!(json!(with_item(&item_switch, bit, true)), with["on"], "{case} {bit}");
-                assert_eq!(json!(with_item(&item_switch, bit, false)), with["off"], "{case} {bit}");
+                crate::assert_json_eq!(json!(with_item(&item_switch, bit, true)), with["on"], "{case} {bit}");
+                crate::assert_json_eq!(json!(with_item(&item_switch, bit, false)), with["off"], "{case} {bit}");
             }
             for summary in case["itemsSummary"].as_array().unwrap() {
                 let frequency = summary["frequency"].as_f64().unwrap();
-                assert_eq!(json!(items_summary(frequency, &item_switch)), summary["out"], "{case} {frequency}");
+                crate::assert_json_eq!(json!(items_summary(frequency, &item_switch)), summary["out"], "{case} {frequency}");
             }
         }
         assert!(switches.len() >= 120, "{}", switches.len());

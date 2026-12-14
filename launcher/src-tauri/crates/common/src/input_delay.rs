@@ -249,10 +249,10 @@ mod tests {
 
     #[test]
     fn is_what_a_2_stored_before_it_became_its_own_setting_was() {
-        assert_eq!(split_match_offline(Some(&json!(2))), Some(json!(INPUT_DELAY_MATCH_OFFLINE)));
+        crate::assert_json_eq!(split_match_offline(Some(&json!(2))), Some(json!(INPUT_DELAY_MATCH_OFFLINE)));
         assert_eq!(split_match_offline(None), None);
         for v in [-3, -2, -1, 0, 1, 3, 8] {
-            assert_eq!(split_match_offline(Some(&json!(v))), Some(json!(v)));
+            crate::assert_json_eq!(split_match_offline(Some(&json!(v))), Some(json!(v)));
         }
     }
 
@@ -313,19 +313,19 @@ mod tests {
         let golden: Value = serde_json::from_str(include_str!("../tests/golden/input_delay.json")).unwrap();
         let normalize = golden["normalizeInputDelay"].as_array().unwrap();
         for case in normalize {
-            assert_eq!(json!(normalize_input_delay(&case["value"])), case["out"], "{case}");
-            assert_eq!(split_match_offline(Some(&case["value"])).unwrap(), case["split"], "{case}");
+            crate::assert_json_eq!(json!(normalize_input_delay(&case["value"])), case["out"], "{case}");
+            crate::assert_json_eq!(split_match_offline(Some(&case["value"])).unwrap(), case["split"], "{case}");
         }
         let numbers = golden["numbers"].as_array().unwrap();
         for case in numbers {
             let n = case["n"].as_f64().unwrap();
-            assert_eq!(json!(is_input_delay_profile(n)), case["isInputDelayProfile"], "{case}");
-            assert_eq!(json!(input_delay_for_game(n, false)), case["forGame"], "{case}");
-            assert_eq!(json!(input_delay_for_game(n, true)), case["forGameInterpolating"], "{case}");
+            crate::assert_json_eq!(json!(is_input_delay_profile(n)), case["isInputDelayProfile"], "{case}");
+            crate::assert_json_eq!(json!(input_delay_for_game(n, false)), case["forGame"], "{case}");
+            crate::assert_json_eq!(json!(input_delay_for_game(n, true)), case["forGameInterpolating"], "{case}");
             if js::is_integer(n) && n.abs() < 1e9 {
-                assert_eq!(json!(input_delay_frames(n as i32)), case["inputDelayFrames"], "{case}");
-                assert_eq!(json!(input_delay_from_frames(n as i32)), case["inputDelayFromFrames"], "{case}");
-                assert_eq!(json!(profile_usual_frames(n as i32)), case["profileUsualFrames"], "{case}");
+                crate::assert_json_eq!(json!(input_delay_frames(n as i32)), case["inputDelayFrames"], "{case}");
+                crate::assert_json_eq!(json!(input_delay_from_frames(n as i32)), case["inputDelayFromFrames"], "{case}");
+                crate::assert_json_eq!(json!(profile_usual_frames(n as i32)), case["profileUsualFrames"], "{case}");
             }
         }
         let offline = golden["offline"].as_array().unwrap();
@@ -333,9 +333,9 @@ mod tests {
             let n = case["inputDelay"].as_f64().unwrap();
             let last = case["lastOnline"].as_f64();
             let interpolates = case["interpolates"].as_bool().unwrap();
-            assert_eq!(json!(online_frames_to_match(n, last, interpolates)), case["onlineFramesToMatch"], "{case}");
-            assert_eq!(json!(offline_delay_frames(n, true, last, interpolates)), case["offlineOn"], "{case}");
-            assert_eq!(json!(offline_delay_frames(n, false, last, interpolates)), case["offlineOff"], "{case}");
+            crate::assert_json_eq!(json!(online_frames_to_match(n, last, interpolates)), case["onlineFramesToMatch"], "{case}");
+            crate::assert_json_eq!(json!(offline_delay_frames(n, true, last, interpolates)), case["offlineOn"], "{case}");
+            crate::assert_json_eq!(json!(offline_delay_frames(n, false, last, interpolates)), case["offlineOff"], "{case}");
         }
         assert!(normalize.len() >= 70 && numbers.len() >= 25 && offline.len() >= 600, "{} {} {}", normalize.len(), numbers.len(), offline.len());
     }

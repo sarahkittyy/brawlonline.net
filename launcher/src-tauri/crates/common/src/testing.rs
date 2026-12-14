@@ -71,6 +71,82 @@ pub fn assert_json_text(text: &str, indent: usize, want: &Value, what: impl std:
     assert!(crate::js_json::is_stringify_text(text, indent), "{what}: not JSON.stringify's text (indent {indent}): {text}");
 }
 
+/// What `assert_json_eq!` takes: JSON values and what holds them (an `Option`, a list, a pair whose
+/// second half is one). A `None` is not `null`: it is compared as `[]`, a `Some(x)` as `[x]`.
+pub trait CarriesJson {
+    fn compared(&self) -> Value;
+}
+
+impl CarriesJson for Value {
+    fn compared(&self) -> Value {
+        self.clone()
+    }
+}
+
+impl CarriesJson for serde_json::Map<String, Value> {
+    fn compared(&self) -> Value {
+        Value::Object(self.clone())
+    }
+}
+
+impl<T: CarriesJson + ?Sized> CarriesJson for &T {
+    fn compared(&self) -> Value {
+        (**self).compared()
+    }
+}
+
+impl<T: CarriesJson> CarriesJson for Option<T> {
+    fn compared(&self) -> Value {
+        Value::Array(self.iter().map(CarriesJson::compared).collect())
+    }
+}
+
+impl<T: CarriesJson> CarriesJson for [T] {
+    fn compared(&self) -> Value {
+        Value::Array(self.iter().map(CarriesJson::compared).collect())
+    }
+}
+
+impl<T: CarriesJson, const N: usize> CarriesJson for [T; N] {
+    fn compared(&self) -> Value {
+        self[..].compared()
+    }
+}
+
+impl<T: CarriesJson> CarriesJson for Vec<T> {
+    fn compared(&self) -> Value {
+        self[..].compared()
+    }
+}
+
+impl<A: serde::Serialize, B: CarriesJson> CarriesJson for (A, B) {
+    fn compared(&self) -> Value {
+        Value::Array(vec![serde_json::to_value(&self.0).expect("serializable"), self.1.compared()])
+    }
+}
+
+/// `assert_json_eq!`'s comparison: panics with `what` and the first difference (key order included).
+#[track_caller]
+pub fn assert_carried_json<A: CarriesJson + ?Sized, B: CarriesJson + ?Sized>(got: &A, want: &B, what: std::fmt::Arguments) {
+    assert_same_json(&got.compared(), &want.compared(), what);
+}
+
+/// `assert_eq!` for JSON values (and `Option`s and lists of them), an object's key order included
+/// at every depth: `ppo_common::assert_json_eq!(got, case["out"], "{case}")`.
+#[macro_export]
+macro_rules! assert_json_eq {
+    ($got:expr, $want:expr $(,)?) => {
+        match (&$got, &$want) {
+            (got, want) => $crate::testing::assert_carried_json(got, want, format_args!("{} == {}", stringify!($got), stringify!($want))),
+        }
+    };
+    ($got:expr, $want:expr, $($arg:tt)+) => {
+        match (&$got, &$want) {
+            (got, want) => $crate::testing::assert_carried_json(got, want, format_args!($($arg)+)),
+        }
+    };
+}
+
 /// `value` with every object's keys sorted, at every depth: for comparing a part whose key order
 /// the original does not fix (a test applies it to both sides, and says why the order is free).
 pub fn without_key_order(value: &Value) -> Value {
@@ -120,6 +196,17 @@ mod tests {
         assert!(!same_json(&json!({ "a": 1 }), &json!({ "a": 1, "b": null })));
         assert!(same_json_opt(None, None));
         assert!(!same_json_opt(Some(&json!(null)), None));
+    }
+
+    #[test]
+    fn the_macro_compares_values_options_and_lists_in_order() {
+        let case = json!({ "out": { "a": 1, "b": [true] } });
+        crate::assert_json_eq!(json!({ "a": 1, "b": [true] }), case["out"], "{case}");
+        crate::assert_json_eq!(Some(&case["out"]), case.get("out"));
+        crate::assert_json_eq!(vec![("x", json!(1))], [("x", json!(1))]);
+        assert!(std::panic::catch_unwind(|| crate::assert_json_eq!(json!({ "b": [true], "a": 1 }), case["out"])).is_err());
+        assert!(std::panic::catch_unwind(|| crate::assert_json_eq!(Some(json!(null)), None::<Value>)).is_err());
+        assert!(std::panic::catch_unwind(|| crate::assert_json_eq!(vec![json!(1)], vec![json!(1.0)], "{}", 1)).is_err());
     }
 
     #[test]
