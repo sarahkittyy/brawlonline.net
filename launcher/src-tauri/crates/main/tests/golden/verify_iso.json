@@ -1,0 +1,4519 @@
+{
+ "headers": [
+  {
+   "header": "",
+   "text": "[] (game ID \"\")"
+  },
+  {
+   "header": "5253424530310001",
+   "text": "[52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1)"
+  },
+  {
+   "header": "5253424530310002",
+   "text": "[52 53 42 45 30 31 00 02] (game ID \"RSBE01\", revision 2)"
+  },
+  {
+   "header": "5253424530310000",
+   "text": "[52 53 42 45 30 31 00 00] (game ID \"RSBE01\", revision 0)"
+  },
+  {
+   "header": "52534245303100",
+   "text": "[52 53 42 45 30 31 00] (game ID \"RSBE01\")"
+  },
+  {
+   "header": "47414c4530310002",
+   "text": "[47 41 4c 45 30 31 00 02] (game ID \"GALE01\", revision 2)"
+  },
+  {
+   "header": "5742465300000000",
+   "text": "[57 42 46 53 00 00 00 00] (game ID \"WBFS..\", revision 0)"
+  },
+  {
+   "header": "1f207e7f80ff225c",
+   "text": "[1f 20 7e 7f 80 ff 22 5c] (game ID \". ~...\", revision 92)"
+  },
+  {
+   "header": "32a91651ab",
+   "text": "[32 a9 16 51 ab] (game ID \"2..Q.\")"
+  },
+  {
+   "header": "45",
+   "text": "[45] (game ID \"E\")"
+  },
+  {
+   "header": "27be82a61d8f",
+   "text": "[27 be 82 a6 1d 8f] (game ID \"'.....\")"
+  },
+  {
+   "header": "f50e05fbca0cb3",
+   "text": "[f5 0e 05 fb ca 0c b3] (game ID \"......\")"
+  },
+  {
+   "header": "7bb9ab66855808",
+   "text": "[7b b9 ab 66 85 58 08] (game ID \"{..f.X\")"
+  },
+  {
+   "header": "c8b9",
+   "text": "[c8 b9] (game ID \"..\")"
+  },
+  {
+   "header": "3e",
+   "text": "[3e] (game ID \">\")"
+  },
+  {
+   "header": "16",
+   "text": "[16] (game ID \".\")"
+  },
+  {
+   "header": "f5307a",
+   "text": "[f5 30 7a] (game ID \".0z\")"
+  },
+  {
+   "header": "dd6616e0bb9ed9",
+   "text": "[dd 66 16 e0 bb 9e d9] (game ID \".f....\")"
+  },
+  {
+   "header": "",
+   "text": "[] (game ID \"\")"
+  },
+  {
+   "header": "3d98cfe2c50016",
+   "text": "[3d 98 cf e2 c5 00 16] (game ID \"=.....\")"
+  },
+  {
+   "header": "8199d9",
+   "text": "[81 99 d9] (game ID \"...\")"
+  },
+  {
+   "header": "35",
+   "text": "[35] (game ID \"5\")"
+  },
+  {
+   "header": "481a",
+   "text": "[48 1a] (game ID \"H.\")"
+  },
+  {
+   "header": "46feb8d7a07b2bbd",
+   "text": "[46 fe b8 d7 a0 7b 2b bd] (game ID \"F....{\", revision 189)"
+  },
+  {
+   "header": "4bb8",
+   "text": "[4b b8] (game ID \"K.\")"
+  },
+  {
+   "header": "",
+   "text": "[] (game ID \"\")"
+  },
+  {
+   "header": "b1bf5185dd2422",
+   "text": "[b1 bf 51 85 dd 24 22] (game ID \"..Q..$\")"
+  },
+  {
+   "header": "ab",
+   "text": "[ab] (game ID \".\")"
+  },
+  {
+   "header": "0dce55f7",
+   "text": "[0d ce 55 f7] (game ID \"..U.\")"
+  },
+  {
+   "header": "00ee798ec2",
+   "text": "[00 ee 79 8e c2] (game ID \"..y..\")"
+  },
+  {
+   "header": "337cf83a9e9f37",
+   "text": "[33 7c f8 3a 9e 9f 37] (game ID \"3|.:..\")"
+  },
+  {
+   "header": "2d549df70c2e",
+   "text": "[2d 54 9d f7 0c 2e] (game ID \"-T....\")"
+  },
+  {
+   "header": "af4b308b1d",
+   "text": "[af 4b 30 8b 1d] (game ID \".K0..\")"
+  },
+  {
+   "header": "4935912d050c69",
+   "text": "[49 35 91 2d 05 0c 69] (game ID \"I5.-..\")"
+  },
+  {
+   "header": "ed4ad7",
+   "text": "[ed 4a d7] (game ID \".J.\")"
+  },
+  {
+   "header": "032f413cbd",
+   "text": "[03 2f 41 3c bd] (game ID \"./A<.\")"
+  },
+  {
+   "header": "0b0d89767b143140",
+   "text": "[0b 0d 89 76 7b 14 31 40] (game ID \"...v{.\", revision 64)"
+  },
+  {
+   "header": "55f38141708b8508",
+   "text": "[55 f3 81 41 70 8b 85 08] (game ID \"U..Ap.\", revision 8)"
+  },
+  {
+   "header": "61fe",
+   "text": "[61 fe] (game ID \"a.\")"
+  },
+  {
+   "header": "b0",
+   "text": "[b0] (game ID \".\")"
+  },
+  {
+   "header": "",
+   "text": "[] (game ID \"\")"
+  },
+  {
+   "header": "a407bcafe8",
+   "text": "[a4 07 bc af e8] (game ID \".....\")"
+  },
+  {
+   "header": "e7fb43d84d",
+   "text": "[e7 fb 43 d8 4d] (game ID \"..C.M\")"
+  },
+  {
+   "header": "56ac014d",
+   "text": "[56 ac 01 4d] (game ID \"V..M\")"
+  },
+  {
+   "header": "228486249fcf3dfc",
+   "text": "[22 84 86 24 9f cf 3d fc] (game ID \"\"..$..\", revision 252)"
+  },
+  {
+   "header": "7422d1",
+   "text": "[74 22 d1] (game ID \"t\".\")"
+  },
+  {
+   "header": "b0",
+   "text": "[b0] (game ID \".\")"
+  },
+  {
+   "header": "3f37",
+   "text": "[3f 37] (game ID \"?7\")"
+  },
+  {
+   "header": "18171e4a81b092fc",
+   "text": "[18 17 1e 4a 81 b0 92 fc] (game ID \"...J..\", revision 252)"
+  },
+  {
+   "header": "465c74cd27c5d3",
+   "text": "[46 5c 74 cd 27 c5 d3] (game ID \"F\\t.'.\")"
+  },
+  {
+   "header": "549656b851",
+   "text": "[54 96 56 b8 51] (game ID \"T.V.Q\")"
+  },
+  {
+   "header": "",
+   "text": "[] (game ID \"\")"
+  },
+  {
+   "header": "8d16e3",
+   "text": "[8d 16 e3] (game ID \"...\")"
+  },
+  {
+   "header": "7603dd06",
+   "text": "[76 03 dd 06] (game ID \"v...\")"
+  },
+  {
+   "header": "fb23af",
+   "text": "[fb 23 af] (game ID \".#.\")"
+  },
+  {
+   "header": "fa51020d0b",
+   "text": "[fa 51 02 0d 0b] (game ID \".Q...\")"
+  },
+  {
+   "header": "cf",
+   "text": "[cf] (game ID \".\")"
+  },
+  {
+   "header": "5c114c0e",
+   "text": "[5c 11 4c 0e] (game ID \"\\.L.\")"
+  },
+  {
+   "header": "",
+   "text": "[] (game ID \"\")"
+  },
+  {
+   "header": "7e",
+   "text": "[7e] (game ID \"~\")"
+  },
+  {
+   "header": "dbaf70b158b925",
+   "text": "[db af 70 b1 58 b9 25] (game ID \"..p.X.\")"
+  },
+  {
+   "header": "",
+   "text": "[] (game ID \"\")"
+  },
+  {
+   "header": "",
+   "text": "[] (game ID \"\")"
+  },
+  {
+   "header": "5a790f4711",
+   "text": "[5a 79 0f 47 11] (game ID \"Zy.G.\")"
+  },
+  {
+   "header": "aadb586061",
+   "text": "[aa db 58 60 61] (game ID \"..X`a\")"
+  },
+  {
+   "header": "91272f6d8771",
+   "text": "[91 27 2f 6d 87 71] (game ID \".'/m.q\")"
+  },
+  {
+   "header": "15361f",
+   "text": "[15 36 1f] (game ID \".6.\")"
+  },
+  {
+   "header": "c623",
+   "text": "[c6 23] (game ID \".#\")"
+  }
+ ],
+ "md5s": [
+  {
+   "md5": "d18726e6dfdc8bdbdad540b561051087",
+   "valid": "VALID"
+  },
+  {
+   "md5": "D18726E6DFDC8BDBDAD540B561051087",
+   "valid": "VALID"
+  },
+  {
+   "md5": "52ce7160ced2505ad5e397477d0ea4fe",
+   "valid": "VALID"
+  },
+  {
+   "md5": "52CE7160CED2505AD5E397477D0EA4FE",
+   "valid": "VALID"
+  },
+  {
+   "md5": "52ce7160ced2505ad5e397477d0ea4fe ",
+   "valid": "INVALID"
+  },
+  {
+   "md5": "00000000000000000000000000000000",
+   "valid": "INVALID"
+  },
+  {
+   "md5": "",
+   "valid": "INVALID"
+  }
+ ],
+ "judged": [
+  {
+   "data": {
+    "gameId": "RSBE01",
+    "revision": 2,
+    "platform": "wii",
+    "dataOffset": 260046848,
+    "tmdSha1": "4f952258cd18278be7f9f3fa66efed82c0342898",
+    "h3Ok": true,
+    "usedBlockErrors": 0,
+    "unusedBlockErrors": 8088,
+    "gameData": "e6ae2404f96cff10be1c4dda8559001c3a7dfd34"
+   },
+   "judged": {
+    "valid": "VALID",
+    "detail": "game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)"
+   }
+  },
+  {
+   "data": {
+    "gameId": "RSBE01",
+    "revision": 1,
+    "platform": "wii",
+    "dataOffset": 260046848,
+    "tmdSha1": "4f952258cd18278be7f9f3fa66efed82c0342898",
+    "h3Ok": true,
+    "usedBlockErrors": 0,
+    "unusedBlockErrors": 0,
+    "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554"
+   },
+   "judged": {
+    "valid": "VALID",
+    "detail": "game ID RSBE01, revision 1, game partition at 0xf800000, game data 0d79fc54ef81e223b65eb8d4b1854643fc677554 (NTSC-U Rev 1)"
+   }
+  },
+  {
+   "data": {
+    "gameId": "RSBE01",
+    "revision": 2,
+    "platform": "wii",
+    "dataOffset": 260046848,
+    "tmdSha1": "4f952258cd18278be7f9f3fa66efed82c0342898",
+    "h3Ok": true,
+    "usedBlockErrors": 64,
+    "unusedBlockErrors": 8088,
+    "gameData": null
+   },
+   "judged": {
+    "valid": "INVALID",
+    "detail": "game ID RSBE01, revision 2, game partition at 0xf800000, no game data (64 blocks of the game's data fail their hash check (damaged or modified)), 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   }
+  },
+  {
+   "data": {
+    "gameId": "RSBP01",
+    "revision": 2,
+    "platform": "wii",
+    "dataOffset": 260046848,
+    "tmdSha1": "4f952258cd18278be7f9f3fa66efed82c0342898",
+    "h3Ok": true,
+    "usedBlockErrors": 0,
+    "unusedBlockErrors": 8088,
+    "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "judged": {
+    "valid": "INVALID",
+    "detail": "game ID RSBP01, revision 2, game partition at 0xf800000, game data aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   }
+  },
+  {
+   "data": {
+    "gameId": "RSBE01",
+    "revision": 2,
+    "platform": "wii",
+    "dataOffset": 260046848,
+    "tmdSha1": "4f952258cd18278be7f9f3fa66efed82c0342898",
+    "h3Ok": false,
+    "usedBlockErrors": 0,
+    "unusedBlockErrors": 8088,
+    "gameData": null
+   },
+   "judged": {
+    "valid": "INVALID",
+    "detail": "game ID RSBE01, revision 2, game partition at 0xf800000, no game data (the game partition's hash table does not match its TMD), 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   }
+  },
+  {
+   "data": {
+    "gameId": "RSBE01",
+    "revision": 2,
+    "platform": "wii",
+    "dataOffset": 260046848,
+    "tmdSha1": "4f952258cd18278be7f9f3fa66efed82c0342898",
+    "h3Ok": true,
+    "usedBlockErrors": null,
+    "unusedBlockErrors": 8088,
+    "gameData": null
+   },
+   "judged": {
+    "valid": "INVALID",
+    "detail": "game ID RSBE01, revision 2, game partition at 0xf800000, no game data (the game partition could not be read), 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   }
+  },
+  {
+   "data": {
+    "gameId": "GALE01",
+    "revision": 2,
+    "platform": "gamecube",
+    "dataOffset": null,
+    "tmdSha1": null,
+    "h3Ok": true,
+    "usedBlockErrors": 0,
+    "unusedBlockErrors": null,
+    "gameData": null
+   },
+   "judged": {
+    "valid": "INVALID",
+    "detail": "game ID GALE01, revision 2, no game data (a GameCube disc has no hashes to check): not an accepted Brawl disc"
+   }
+  },
+  {
+   "data": {
+    "gameId": "RSBE01",
+    "revision": 2,
+    "platform": "wii",
+    "dataOffset": 327680,
+    "tmdSha1": "4f952258cd18278be7f9f3fa66efed82c0342898",
+    "h3Ok": true,
+    "usedBlockErrors": 0,
+    "unusedBlockErrors": 8088,
+    "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554"
+   },
+   "judged": {
+    "valid": "VALID",
+    "detail": "game ID RSBE01, revision 2, game partition at 0x50000, game data 0d79fc54ef81e223b65eb8d4b1854643fc677554, 8088 unused blocks scrubbed (NTSC-U Rev 1)"
+   }
+  },
+  {
+   "data": {
+    "gameId": "RSBE01",
+    "revision": 2,
+    "platform": "wii",
+    "dataOffset": 260046848,
+    "tmdSha1": "4f952258cd18278be7f9f3fa66efed82c0342898",
+    "h3Ok": true,
+    "usedBlockErrors": 0,
+    "unusedBlockErrors": 8088,
+    "gameData": ""
+   },
+   "judged": {
+    "valid": "INVALID",
+    "detail": "game ID RSBE01, revision 2, game partition at 0xf800000, no game data (0 blocks of the game's data fail their hash check (damaged or modified)), 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   }
+  },
+  {
+   "data": {
+    "gameId": "RSBE01",
+    "revision": 2,
+    "platform": "wii",
+    "dataOffset": 260046848,
+    "tmdSha1": "4f952258cd18278be7f9f3fa66efed82c0342898",
+    "h3Ok": true,
+    "usedBlockErrors": 0,
+    "unusedBlockErrors": null,
+    "gameData": "e6ae2404f96cff10be1c4dda8559001c3a7dfd34"
+   },
+   "judged": {
+    "valid": "VALID",
+    "detail": "game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34 (NTSC-U Rev 2)"
+   }
+  }
+ ],
+ "files": [
+  {
+   "name": "rev1.iso",
+   "bytes": "52534245303100010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "name": "rev2.iso",
+   "bytes": "52534245303100020000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "name": "rev0.iso",
+   "bytes": "52534245303100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "name": "melee.iso",
+   "bytes": "47414c45303100020000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "name": "empty.iso",
+   "bytes": ""
+  },
+  {
+   "name": "short.iso",
+   "bytes": "5253424530"
+  },
+  {
+   "name": "seven.iso",
+   "bytes": "52534245303100"
+  },
+  {
+   "name": "eight.iso",
+   "bytes": "5253424530310001"
+  },
+  {
+   "name": "RSBE01.wbfs",
+   "bytes": "57424653000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "name": "brawl.rvz",
+   "bytes": "52565a01000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "name": "brawl.wia",
+   "bytes": "57494101000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "name": "brawl.ciso",
+   "bytes": "4349534f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "name": "brawl.nfs",
+   "bytes": "45474753000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "name": "brawl.gcz",
+   "bytes": "01c00bb1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "name": "brawl.tgc",
+   "bytes": "ae0f38a2000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "name": "wbf.bin",
+   "bytes": "574246"
+  },
+  {
+   "name": "café ブロウル.iso",
+   "bytes": "52534245303100010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  },
+  {
+   "name": "it's.iso",
+   "bytes": "52534250303100010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  }
+ ],
+ "detailed": [
+  {
+   "file": "rev1.iso",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image"
+   },
+   "progress": [
+    [
+     0,
+     64
+    ],
+    [
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "file": "rev1.iso",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "rev1.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "revision": 1,
+     "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+     "unusedBlockErrors": 0
+    }
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 1, game partition at 0xf800000, game data 0d79fc54ef81e223b65eb8d4b1854643fc677554 (NTSC-U Rev 1)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "rev1.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "usedBlockErrors": 64,
+     "gameData": null
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, no game data (64 blocks of the game's data fail their hash check (damaged or modified)), 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "rev1.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "gameId": "RSBP01",
+     "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, plain image, game ID RSBP01, revision 2, game partition at 0xf800000, game data aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "rev1.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image; DolphinTool failed (DolphinTool.exe: spawn EPERM), MD5 instead"
+   },
+   "progress": [
+    [
+     0,
+     64
+    ],
+    [
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "file": "rev1.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "This file is not a GameCube or Wii disc image Dolphin can read."
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image; DolphinTool failed (This file is not a GameCube or Wii disc image Dolphin can read.), MD5 instead"
+   },
+   "progress": [
+    [
+     0,
+     64
+    ],
+    [
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "file": "rev2.iso",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 02] (game ID \"RSBE01\", revision 2), MD5 ae572bb89f0584cfbf30731ac46468db is not an accepted image"
+   },
+   "progress": [
+    [
+     0,
+     64
+    ],
+    [
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "file": "rev2.iso",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "rev2.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "revision": 1,
+     "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+     "unusedBlockErrors": 0
+    }
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 1, game partition at 0xf800000, game data 0d79fc54ef81e223b65eb8d4b1854643fc677554 (NTSC-U Rev 1)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "rev2.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "usedBlockErrors": 64,
+     "gameData": null
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, no game data (64 blocks of the game's data fail their hash check (damaged or modified)), 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "rev2.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "gameId": "RSBP01",
+     "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, plain image, game ID RSBP01, revision 2, game partition at 0xf800000, game data aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "rev2.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 02] (game ID \"RSBE01\", revision 2), MD5 ae572bb89f0584cfbf30731ac46468db is not an accepted image; DolphinTool failed (DolphinTool.exe: spawn EPERM), MD5 instead"
+   },
+   "progress": [
+    [
+     0,
+     64
+    ],
+    [
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "file": "rev2.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "This file is not a GameCube or Wii disc image Dolphin can read."
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 02] (game ID \"RSBE01\", revision 2), MD5 ae572bb89f0584cfbf30731ac46468db is not an accepted image; DolphinTool failed (This file is not a GameCube or Wii disc image Dolphin can read.), MD5 instead"
+   },
+   "progress": [
+    [
+     0,
+     64
+    ],
+    [
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "file": "rev0.iso",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 00] (game ID \"RSBE01\", revision 0) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "rev0.iso",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 00] (game ID \"RSBE01\", revision 0) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "rev0.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "revision": 1,
+     "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+     "unusedBlockErrors": 0
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 00] (game ID \"RSBE01\", revision 0) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "rev0.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "usedBlockErrors": 64,
+     "gameData": null
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 00] (game ID \"RSBE01\", revision 0) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "rev0.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "gameId": "RSBP01",
+     "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 00] (game ID \"RSBE01\", revision 0) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "rev0.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 00] (game ID \"RSBE01\", revision 0) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "rev0.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "This file is not a GameCube or Wii disc image Dolphin can read."
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 00] (game ID \"RSBE01\", revision 0) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "melee.iso",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [47 41 4c 45 30 31 00 02] (game ID \"GALE01\", revision 2) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "melee.iso",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [47 41 4c 45 30 31 00 02] (game ID \"GALE01\", revision 2) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "melee.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "revision": 1,
+     "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+     "unusedBlockErrors": 0
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [47 41 4c 45 30 31 00 02] (game ID \"GALE01\", revision 2) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "melee.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "usedBlockErrors": 64,
+     "gameData": null
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [47 41 4c 45 30 31 00 02] (game ID \"GALE01\", revision 2) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "melee.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "gameId": "RSBP01",
+     "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [47 41 4c 45 30 31 00 02] (game ID \"GALE01\", revision 2) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "melee.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [47 41 4c 45 30 31 00 02] (game ID \"GALE01\", revision 2) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "melee.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "This file is not a GameCube or Wii disc image Dolphin can read."
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [47 41 4c 45 30 31 00 02] (game ID \"GALE01\", revision 2) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "empty.iso",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "0 bytes, header [] (game ID \"\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "empty.iso",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "0 bytes, header [] (game ID \"\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "empty.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "revision": 1,
+     "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+     "unusedBlockErrors": 0
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "0 bytes, header [] (game ID \"\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "empty.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "usedBlockErrors": 64,
+     "gameData": null
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "0 bytes, header [] (game ID \"\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "empty.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "gameId": "RSBP01",
+     "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "0 bytes, header [] (game ID \"\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "empty.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "0 bytes, header [] (game ID \"\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "empty.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "This file is not a GameCube or Wii disc image Dolphin can read."
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "0 bytes, header [] (game ID \"\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "short.iso",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "5 bytes, header [52 53 42 45 30] (game ID \"RSBE0\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "short.iso",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "5 bytes, header [52 53 42 45 30] (game ID \"RSBE0\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "short.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "revision": 1,
+     "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+     "unusedBlockErrors": 0
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "5 bytes, header [52 53 42 45 30] (game ID \"RSBE0\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "short.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "usedBlockErrors": 64,
+     "gameData": null
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "5 bytes, header [52 53 42 45 30] (game ID \"RSBE0\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "short.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "gameId": "RSBP01",
+     "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "5 bytes, header [52 53 42 45 30] (game ID \"RSBE0\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "short.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "5 bytes, header [52 53 42 45 30] (game ID \"RSBE0\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "short.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "This file is not a GameCube or Wii disc image Dolphin can read."
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "5 bytes, header [52 53 42 45 30] (game ID \"RSBE0\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "seven.iso",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "7 bytes, header [52 53 42 45 30 31 00] (game ID \"RSBE01\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "seven.iso",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "7 bytes, header [52 53 42 45 30 31 00] (game ID \"RSBE01\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "seven.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "revision": 1,
+     "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+     "unusedBlockErrors": 0
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "7 bytes, header [52 53 42 45 30 31 00] (game ID \"RSBE01\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "seven.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "usedBlockErrors": 64,
+     "gameData": null
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "7 bytes, header [52 53 42 45 30 31 00] (game ID \"RSBE01\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "seven.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "gameId": "RSBP01",
+     "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "7 bytes, header [52 53 42 45 30 31 00] (game ID \"RSBE01\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "seven.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "7 bytes, header [52 53 42 45 30 31 00] (game ID \"RSBE01\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "seven.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "This file is not a GameCube or Wii disc image Dolphin can read."
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "7 bytes, header [52 53 42 45 30 31 00] (game ID \"RSBE01\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "eight.iso",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "8 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 c78bbb6613b1669ed0369acc4ace3683 is not an accepted image"
+   },
+   "progress": [
+    [
+     0,
+     8
+    ],
+    [
+     8,
+     8
+    ]
+   ]
+  },
+  {
+   "file": "eight.iso",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "8 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "eight.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "revision": 1,
+     "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+     "unusedBlockErrors": 0
+    }
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "8 bytes, plain image, game ID RSBE01, revision 1, game partition at 0xf800000, game data 0d79fc54ef81e223b65eb8d4b1854643fc677554 (NTSC-U Rev 1)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "eight.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "usedBlockErrors": 64,
+     "gameData": null
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "8 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, no game data (64 blocks of the game's data fail their hash check (damaged or modified)), 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "eight.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "gameId": "RSBP01",
+     "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "8 bytes, plain image, game ID RSBP01, revision 2, game partition at 0xf800000, game data aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "eight.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "8 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 c78bbb6613b1669ed0369acc4ace3683 is not an accepted image; DolphinTool failed (DolphinTool.exe: spawn EPERM), MD5 instead"
+   },
+   "progress": [
+    [
+     0,
+     8
+    ],
+    [
+     8,
+     8
+    ]
+   ]
+  },
+  {
+   "file": "eight.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "This file is not a GameCube or Wii disc image Dolphin can read."
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "8 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 c78bbb6613b1669ed0369acc4ace3683 is not an accepted image; DolphinTool failed (This file is not a GameCube or Wii disc image Dolphin can read.), MD5 instead"
+   },
+   "progress": [
+    [
+     0,
+     8
+    ],
+    [
+     8,
+     8
+    ]
+   ]
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it"
+   },
+   "progress": []
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "revision": 1,
+     "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+     "unusedBlockErrors": 0
+    }
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 1, game partition at 0xf800000, game data 0d79fc54ef81e223b65eb8d4b1854643fc677554 (NTSC-U Rev 1)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "usedBlockErrors": 64,
+     "gameData": null
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, no game data (64 blocks of the game's data fail their hash check (damaged or modified)), 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "gameId": "RSBP01",
+     "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS, game ID RSBP01, revision 2, game partition at 0xf800000, game data aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "mode": {
+    "kind": "fail",
+    "message": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "answer": {
+    "error": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "progress": []
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "mode": {
+    "kind": "fail",
+    "message": "This file is not a GameCube or Wii disc image Dolphin can read."
+   },
+   "answer": {
+    "error": "This file is not a GameCube or Wii disc image Dolphin can read.",
+    "code": null
+   },
+   "progress": []
+  },
+  {
+   "file": "brawl.rvz",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, RVZ: DolphinTool is needed to read it"
+   },
+   "progress": []
+  },
+  {
+   "file": "brawl.rvz",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, RVZ, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.rvz",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "revision": 1,
+     "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+     "unusedBlockErrors": 0
+    }
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, RVZ, game ID RSBE01, revision 1, game partition at 0xf800000, game data 0d79fc54ef81e223b65eb8d4b1854643fc677554 (NTSC-U Rev 1)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.rvz",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "usedBlockErrors": 64,
+     "gameData": null
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, RVZ, game ID RSBE01, revision 2, game partition at 0xf800000, no game data (64 blocks of the game's data fail their hash check (damaged or modified)), 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.rvz",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "gameId": "RSBP01",
+     "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, RVZ, game ID RSBP01, revision 2, game partition at 0xf800000, game data aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.rvz",
+   "mode": {
+    "kind": "fail",
+    "message": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "answer": {
+    "error": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "progress": []
+  },
+  {
+   "file": "brawl.rvz",
+   "mode": {
+    "kind": "fail",
+    "message": "This file is not a GameCube or Wii disc image Dolphin can read."
+   },
+   "answer": {
+    "error": "This file is not a GameCube or Wii disc image Dolphin can read.",
+    "code": null
+   },
+   "progress": []
+  },
+  {
+   "file": "brawl.wia",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WIA: DolphinTool is needed to read it"
+   },
+   "progress": []
+  },
+  {
+   "file": "brawl.wia",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WIA, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.wia",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "revision": 1,
+     "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+     "unusedBlockErrors": 0
+    }
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WIA, game ID RSBE01, revision 1, game partition at 0xf800000, game data 0d79fc54ef81e223b65eb8d4b1854643fc677554 (NTSC-U Rev 1)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.wia",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "usedBlockErrors": 64,
+     "gameData": null
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WIA, game ID RSBE01, revision 2, game partition at 0xf800000, no game data (64 blocks of the game's data fail their hash check (damaged or modified)), 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.wia",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "gameId": "RSBP01",
+     "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WIA, game ID RSBP01, revision 2, game partition at 0xf800000, game data aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.wia",
+   "mode": {
+    "kind": "fail",
+    "message": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "answer": {
+    "error": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "progress": []
+  },
+  {
+   "file": "brawl.wia",
+   "mode": {
+    "kind": "fail",
+    "message": "This file is not a GameCube or Wii disc image Dolphin can read."
+   },
+   "answer": {
+    "error": "This file is not a GameCube or Wii disc image Dolphin can read.",
+    "code": null
+   },
+   "progress": []
+  },
+  {
+   "file": "brawl.ciso",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, CISO: DolphinTool is needed to read it"
+   },
+   "progress": []
+  },
+  {
+   "file": "brawl.ciso",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, CISO, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.ciso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "revision": 1,
+     "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+     "unusedBlockErrors": 0
+    }
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, CISO, game ID RSBE01, revision 1, game partition at 0xf800000, game data 0d79fc54ef81e223b65eb8d4b1854643fc677554 (NTSC-U Rev 1)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.ciso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "usedBlockErrors": 64,
+     "gameData": null
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, CISO, game ID RSBE01, revision 2, game partition at 0xf800000, no game data (64 blocks of the game's data fail their hash check (damaged or modified)), 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.ciso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "gameId": "RSBP01",
+     "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, CISO, game ID RSBP01, revision 2, game partition at 0xf800000, game data aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.ciso",
+   "mode": {
+    "kind": "fail",
+    "message": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "answer": {
+    "error": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "progress": []
+  },
+  {
+   "file": "brawl.ciso",
+   "mode": {
+    "kind": "fail",
+    "message": "This file is not a GameCube or Wii disc image Dolphin can read."
+   },
+   "answer": {
+    "error": "This file is not a GameCube or Wii disc image Dolphin can read.",
+    "code": null
+   },
+   "progress": []
+  },
+  {
+   "file": "brawl.nfs",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, NFS: DolphinTool is needed to read it"
+   },
+   "progress": []
+  },
+  {
+   "file": "brawl.nfs",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, NFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.nfs",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "revision": 1,
+     "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+     "unusedBlockErrors": 0
+    }
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, NFS, game ID RSBE01, revision 1, game partition at 0xf800000, game data 0d79fc54ef81e223b65eb8d4b1854643fc677554 (NTSC-U Rev 1)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.nfs",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "usedBlockErrors": 64,
+     "gameData": null
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, NFS, game ID RSBE01, revision 2, game partition at 0xf800000, no game data (64 blocks of the game's data fail their hash check (damaged or modified)), 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.nfs",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "gameId": "RSBP01",
+     "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, NFS, game ID RSBP01, revision 2, game partition at 0xf800000, game data aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.nfs",
+   "mode": {
+    "kind": "fail",
+    "message": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "answer": {
+    "error": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "progress": []
+  },
+  {
+   "file": "brawl.nfs",
+   "mode": {
+    "kind": "fail",
+    "message": "This file is not a GameCube or Wii disc image Dolphin can read."
+   },
+   "answer": {
+    "error": "This file is not a GameCube or Wii disc image Dolphin can read.",
+    "code": null
+   },
+   "progress": []
+  },
+  {
+   "file": "brawl.gcz",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, GCZ: DolphinTool is needed to read it"
+   },
+   "progress": []
+  },
+  {
+   "file": "brawl.gcz",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, GCZ, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.gcz",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "revision": 1,
+     "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+     "unusedBlockErrors": 0
+    }
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, GCZ, game ID RSBE01, revision 1, game partition at 0xf800000, game data 0d79fc54ef81e223b65eb8d4b1854643fc677554 (NTSC-U Rev 1)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.gcz",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "usedBlockErrors": 64,
+     "gameData": null
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, GCZ, game ID RSBE01, revision 2, game partition at 0xf800000, no game data (64 blocks of the game's data fail their hash check (damaged or modified)), 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.gcz",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "gameId": "RSBP01",
+     "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, GCZ, game ID RSBP01, revision 2, game partition at 0xf800000, game data aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.gcz",
+   "mode": {
+    "kind": "fail",
+    "message": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "answer": {
+    "error": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "progress": []
+  },
+  {
+   "file": "brawl.gcz",
+   "mode": {
+    "kind": "fail",
+    "message": "This file is not a GameCube or Wii disc image Dolphin can read."
+   },
+   "answer": {
+    "error": "This file is not a GameCube or Wii disc image Dolphin can read.",
+    "code": null
+   },
+   "progress": []
+  },
+  {
+   "file": "brawl.tgc",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, TGC: DolphinTool is needed to read it"
+   },
+   "progress": []
+  },
+  {
+   "file": "brawl.tgc",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, TGC, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.tgc",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "revision": 1,
+     "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+     "unusedBlockErrors": 0
+    }
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, TGC, game ID RSBE01, revision 1, game partition at 0xf800000, game data 0d79fc54ef81e223b65eb8d4b1854643fc677554 (NTSC-U Rev 1)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.tgc",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "usedBlockErrors": 64,
+     "gameData": null
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, TGC, game ID RSBE01, revision 2, game partition at 0xf800000, no game data (64 blocks of the game's data fail their hash check (damaged or modified)), 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.tgc",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "gameId": "RSBP01",
+     "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, TGC, game ID RSBP01, revision 2, game partition at 0xf800000, game data aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "brawl.tgc",
+   "mode": {
+    "kind": "fail",
+    "message": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "answer": {
+    "error": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "progress": []
+  },
+  {
+   "file": "brawl.tgc",
+   "mode": {
+    "kind": "fail",
+    "message": "This file is not a GameCube or Wii disc image Dolphin can read."
+   },
+   "answer": {
+    "error": "This file is not a GameCube or Wii disc image Dolphin can read.",
+    "code": null
+   },
+   "progress": []
+  },
+  {
+   "file": "wbf.bin",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "3 bytes, header [57 42 46] (game ID \"WBF\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "wbf.bin",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "3 bytes, header [57 42 46] (game ID \"WBF\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "wbf.bin",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "revision": 1,
+     "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+     "unusedBlockErrors": 0
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "3 bytes, header [57 42 46] (game ID \"WBF\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "wbf.bin",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "usedBlockErrors": 64,
+     "gameData": null
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "3 bytes, header [57 42 46] (game ID \"WBF\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "wbf.bin",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "gameId": "RSBP01",
+     "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "3 bytes, header [57 42 46] (game ID \"WBF\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "wbf.bin",
+   "mode": {
+    "kind": "fail",
+    "message": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "3 bytes, header [57 42 46] (game ID \"WBF\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "wbf.bin",
+   "mode": {
+    "kind": "fail",
+    "message": "This file is not a GameCube or Wii disc image Dolphin can read."
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "3 bytes, header [57 42 46] (game ID \"WBF\") is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "café ブロウル.iso",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image"
+   },
+   "progress": [
+    [
+     0,
+     64
+    ],
+    [
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "file": "café ブロウル.iso",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "café ブロウル.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "revision": 1,
+     "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+     "unusedBlockErrors": 0
+    }
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 1, game partition at 0xf800000, game data 0d79fc54ef81e223b65eb8d4b1854643fc677554 (NTSC-U Rev 1)"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "café ブロウル.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "usedBlockErrors": 64,
+     "gameData": null
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, no game data (64 blocks of the game's data fail their hash check (damaged or modified)), 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "café ブロウル.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "gameId": "RSBP01",
+     "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, plain image, game ID RSBP01, revision 2, game partition at 0xf800000, game data aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 8088 unused blocks scrubbed: not an accepted Brawl disc"
+   },
+   "progress": [
+    [
+     0,
+     8511160320
+    ],
+    [
+     8511160320,
+     8511160320
+    ]
+   ]
+  },
+  {
+   "file": "café ブロウル.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image; DolphinTool failed (DolphinTool.exe: spawn EPERM), MD5 instead"
+   },
+   "progress": [
+    [
+     0,
+     64
+    ],
+    [
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "file": "café ブロウル.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "This file is not a GameCube or Wii disc image Dolphin can read."
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image; DolphinTool failed (This file is not a GameCube or Wii disc image Dolphin can read.), MD5 instead"
+   },
+   "progress": [
+    [
+     0,
+     64
+    ],
+    [
+     64,
+     64
+    ]
+   ]
+  },
+  {
+   "file": "it's.iso",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 50 30 31 00 01] (game ID \"RSBP01\", revision 1) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "it's.iso",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 50 30 31 00 01] (game ID \"RSBP01\", revision 1) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "it's.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "revision": 1,
+     "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+     "unusedBlockErrors": 0
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 50 30 31 00 01] (game ID \"RSBP01\", revision 1) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "it's.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "usedBlockErrors": 64,
+     "gameData": null
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 50 30 31 00 01] (game ID \"RSBP01\", revision 1) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "it's.iso",
+   "mode": {
+    "kind": "data",
+    "over": {
+     "gameId": "RSBP01",
+     "gameData": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 50 30 31 00 01] (game ID \"RSBP01\", revision 1) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "it's.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "DolphinTool.exe: spawn EPERM",
+    "code": "EPERM"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 50 30 31 00 01] (game ID \"RSBP01\", revision 1) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  },
+  {
+   "file": "it's.iso",
+   "mode": {
+    "kind": "fail",
+    "message": "This file is not a GameCube or Wii disc image Dolphin can read."
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 50 30 31 00 01] (game ID \"RSBP01\", revision 1) is not RSBE01 revision 1 or 2"
+   },
+   "progress": []
+  }
+ ],
+ "missing": [
+  {
+   "mode": {
+    "kind": "none"
+   },
+   "error": "Error verifying ISO: File %DIR%gone.iso does not exist",
+   "code": null
+  },
+  {
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "error": "Error verifying ISO: File %DIR%gone.iso does not exist",
+   "code": null
+  }
+ ],
+ "cached": [
+  {
+   "file": "rev1.iso",
+   "template": null,
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": null,
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "not json",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "not json",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "null",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "error": "Cannot read properties of null (reading '%PATH%')"
+   },
+   "after": "null"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "null",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "error": "Cannot read properties of null (reading '%PATH%')"
+   },
+   "after": "null"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "5",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "error": "Cannot create property '%PATH%' on number '5'"
+   },
+   "after": "5"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "5",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "error": "Cannot create property '%PATH%' on number '5'"
+   },
+   "after": "5"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "\"abc\"",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "error": "Cannot create property '%PATH%' on string 'abc'"
+   },
+   "after": "\"abc\""
+  },
+  {
+   "file": "rev1.iso",
+   "template": "\"abc\"",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "error": "Cannot create property '%PATH%' on string 'abc'"
+   },
+   "after": "\"abc\""
+  },
+  {
+   "file": "rev1.iso",
+   "template": "true",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "error": "Cannot create property '%PATH%' on boolean 'true'"
+   },
+   "after": "true"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "true",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "error": "Cannot create property '%PATH%' on boolean 'true'"
+   },
+   "after": "true"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "[]",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "[]"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "[]",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "[]"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "[1, {\"a\": 2}]",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "[\n  1,\n  {\n    \"a\": 2\n  }\n]"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "[1, {\"a\": 2}]",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "[\n  1,\n  {\n    \"a\": 2\n  }\n]"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "﻿{}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "﻿{}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": " {\"other\": {\"v\": 3, \"size\": 1, \"mtimeMs\": 1765612345678.1235, \"valid\": \"VALID\"}} ",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  \"other\": {\n    \"v\": 3,\n    \"size\": 1,\n    \"mtimeMs\": 1765612345678.1235,\n    \"valid\": \"VALID\"\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": " {\"other\": {\"v\": 3, \"size\": 1, \"mtimeMs\": 1765612345678.1235, \"valid\": \"VALID\"}} ",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  \"other\": {\n    \"v\": 3,\n    \"size\": 1,\n    \"mtimeMs\": 1765612345678.1235,\n    \"valid\": \"VALID\"\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"kept\", \"checkedAt\": \"2026-12-01T10:00:00.000Z\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached 2026-12-01T10:00:00.000Z: kept",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"kept\", \"checkedAt\": \"%NOW%\"}}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"kept\", \"checkedAt\": \"2026-12-01T10:00:00.000Z\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached 2026-12-01T10:00:00.000Z: kept",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"kept\", \"checkedAt\": \"%NOW%\"}}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"INVALID\", \"detail\": \"kept\", \"checkedAt\": \"2026-12-01T10:00:00.000Z\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "cached 2026-12-01T10:00:00.000Z: kept",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"INVALID\", \"detail\": \"kept\", \"checkedAt\": \"%NOW%\"}}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"INVALID\", \"detail\": \"kept\", \"checkedAt\": \"2026-12-01T10:00:00.000Z\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "cached 2026-12-01T10:00:00.000Z: kept",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"INVALID\", \"detail\": \"kept\", \"checkedAt\": \"%NOW%\"}}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 2, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"v2\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached result: v2",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 2, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"v2\"}}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 2, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"v2\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached result: v2",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 2, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"v2\"}}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 2, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"INVALID\", \"detail\": \"v2\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 2, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"INVALID\", \"detail\": \"v2\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"old\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"old\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": \"3\", \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": \"3\", \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3.0, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached result: 64 bytes",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3.0, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3.0, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached result: 64 bytes",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3.0, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3, \"size\": 1%SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3, \"size\": 1%SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": 1765612345678.5, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": 1765612345678.5, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3, \"size\": \"%SIZE%\", \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3, \"size\": \"%SIZE%\", \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"UNKNOWN\", \"detail\": null, \"checkedAt\": null}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "UNKNOWN",
+    "detail": "cached result: 64 bytes",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"UNKNOWN\", \"detail\": null, \"checkedAt\": null}}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"UNKNOWN\", \"detail\": null, \"checkedAt\": null}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "UNKNOWN",
+    "detail": "cached result: 64 bytes",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"UNKNOWN\", \"detail\": null, \"checkedAt\": null}}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"UNVALIDATED\", \"detail\": 12.5, \"checkedAt\": 7}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "UNVALIDATED",
+    "detail": "cached 7: 12.5",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"UNVALIDATED\", \"detail\": 12.5, \"checkedAt\": 7}}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"UNVALIDATED\", \"detail\": 12.5, \"checkedAt\": 7}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "UNVALIDATED",
+    "detail": "cached 7: 12.5",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"UNVALIDATED\", \"detail\": 12.5, \"checkedAt\": 7}}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": [\"a\", null, 2, [3, 4]], \"checkedAt\": {\"a\": 1}}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached [object Object]: a,,2,3,4",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": [\"a\", null, 2, [3, 4]], \"checkedAt\": {\"a\": 1}}}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": [\"a\", null, 2, [3, 4]], \"checkedAt\": {\"a\": 1}}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached [object Object]: a,,2,3,4",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": [\"a\", null, 2, [3, 4]], \"checkedAt\": {\"a\": 1}}}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"\", \"checkedAt\": false}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached false: ",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"\", \"checkedAt\": false}}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"\", \"checkedAt\": false}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached false: ",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"\", \"checkedAt\": false}}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: \"VALID\"}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: \"VALID\"}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: 3}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: 3}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: null}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: null}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: [3]}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{%PATH%: [3]}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{\"zz\": {\"v\": 1, \"x\": [1.5, 1e21, 1e-7, -0, 123456789012345680000, true, null, \"t\\u00e9\\n\"], \"n\": {\"b\": 1, \"10\": 2, \"2\": 3, \"01\": 4}}, %PATH%: {\"v\": 1, \"extra\": 1}, \"10\": 1, \"2\": 2, \"aa\": 0.1}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  \"2\": 2,\n  \"10\": 1,\n  \"zz\": {\n    \"v\": 1,\n    \"x\": [\n      1.5,\n      1e+21,\n      1e-7,\n      0,\n      123456789012345680000,\n      true,\n      null,\n      \"té\\n\"\n    ],\n    \"n\": {\n      \"2\": 3,\n      \"10\": 2,\n      \"b\": 1,\n      \"01\": 4\n    }\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  },\n  \"aa\": 0.1\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{\"zz\": {\"v\": 1, \"x\": [1.5, 1e21, 1e-7, -0, 123456789012345680000, true, null, \"t\\u00e9\\n\"], \"n\": {\"b\": 1, \"10\": 2, \"2\": 3, \"01\": 4}}, %PATH%: {\"v\": 1, \"extra\": 1}, \"10\": 1, \"2\": 2, \"aa\": 0.1}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  \"2\": 2,\n  \"10\": 1,\n  \"zz\": {\n    \"v\": 1,\n    \"x\": [\n      1.5,\n      1e+21,\n      1e-7,\n      0,\n      123456789012345680000,\n      true,\n      null,\n      \"té\\n\"\n    ],\n    \"n\": {\n      \"2\": 3,\n      \"10\": 2,\n      \"b\": 1,\n      \"01\": 4\n    }\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  },\n  \"aa\": 0.1\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{\"a\": 1, \"a\": 2, \"b\": {\"c\": 1, \"c\": 2}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, header [52 53 42 45 30 31 00 01] (game ID \"RSBE01\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image",
+    "cached": false
+   },
+   "after": "{\n  \"a\": 2,\n  \"b\": {\n    \"c\": 2\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, header [52 53 42 45 30 31 00 01] (game ID \\\"RSBE01\\\", revision 1), MD5 9b6a3b2f4a5d96c71f5537fd69a71865 is not an accepted image\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "rev1.iso",
+   "template": "{\"a\": 1, \"a\": 2, \"b\": {\"c\": 1, \"c\": 2}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  \"a\": 2,\n  \"b\": {\n    \"c\": 2\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, plain image, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": null,
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": null,
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "not json",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "not json",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "null",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "error": "Cannot read properties of null (reading '%PATH%')"
+   },
+   "after": "null"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "null",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "error": "Cannot read properties of null (reading '%PATH%')"
+   },
+   "after": "null"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "5",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "error": "Cannot create property '%PATH%' on number '5'"
+   },
+   "after": "5"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "5",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "error": "Cannot create property '%PATH%' on number '5'"
+   },
+   "after": "5"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "\"abc\"",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "error": "Cannot create property '%PATH%' on string 'abc'"
+   },
+   "after": "\"abc\""
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "\"abc\"",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "error": "Cannot create property '%PATH%' on string 'abc'"
+   },
+   "after": "\"abc\""
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "true",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "error": "Cannot create property '%PATH%' on boolean 'true'"
+   },
+   "after": "true"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "true",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "error": "Cannot create property '%PATH%' on boolean 'true'"
+   },
+   "after": "true"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "[]",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "[]"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "[]",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "[]"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "[1, {\"a\": 2}]",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "[\n  1,\n  {\n    \"a\": 2\n  }\n]"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "[1, {\"a\": 2}]",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "[\n  1,\n  {\n    \"a\": 2\n  }\n]"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "﻿{}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "﻿{}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": " {\"other\": {\"v\": 3, \"size\": 1, \"mtimeMs\": 1765612345678.1235, \"valid\": \"VALID\"}} ",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  \"other\": {\n    \"v\": 3,\n    \"size\": 1,\n    \"mtimeMs\": 1765612345678.1235,\n    \"valid\": \"VALID\"\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": " {\"other\": {\"v\": 3, \"size\": 1, \"mtimeMs\": 1765612345678.1235, \"valid\": \"VALID\"}} ",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  \"other\": {\n    \"v\": 3,\n    \"size\": 1,\n    \"mtimeMs\": 1765612345678.1235,\n    \"valid\": \"VALID\"\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"kept\", \"checkedAt\": \"2026-12-01T10:00:00.000Z\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached 2026-12-01T10:00:00.000Z: kept",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"kept\", \"checkedAt\": \"%NOW%\"}}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"kept\", \"checkedAt\": \"2026-12-01T10:00:00.000Z\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached 2026-12-01T10:00:00.000Z: kept",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"kept\", \"checkedAt\": \"%NOW%\"}}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"INVALID\", \"detail\": \"kept\", \"checkedAt\": \"2026-12-01T10:00:00.000Z\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "cached 2026-12-01T10:00:00.000Z: kept",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"INVALID\", \"detail\": \"kept\", \"checkedAt\": \"%NOW%\"}}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"INVALID\", \"detail\": \"kept\", \"checkedAt\": \"2026-12-01T10:00:00.000Z\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "cached 2026-12-01T10:00:00.000Z: kept",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"INVALID\", \"detail\": \"kept\", \"checkedAt\": \"%NOW%\"}}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 2, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"v2\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached result: v2",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 2, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"v2\"}}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 2, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"v2\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached result: v2",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 2, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"v2\"}}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 2, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"INVALID\", \"detail\": \"v2\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 2, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"INVALID\", \"detail\": \"v2\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"old\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"old\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": \"3\", \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": \"3\", \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3.0, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached result: 64 bytes",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3.0, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3.0, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached result: 64 bytes",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3.0, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3, \"size\": 1%SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3, \"size\": 1%SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": 1765612345678.5, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": 1765612345678.5, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3, \"size\": \"%SIZE%\", \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3, \"size\": \"%SIZE%\", \"mtimeMs\": %MTIME%, \"valid\": \"VALID\"}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"UNKNOWN\", \"detail\": null, \"checkedAt\": null}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "UNKNOWN",
+    "detail": "cached result: 64 bytes",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"UNKNOWN\", \"detail\": null, \"checkedAt\": null}}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"UNKNOWN\", \"detail\": null, \"checkedAt\": null}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "UNKNOWN",
+    "detail": "cached result: 64 bytes",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"UNKNOWN\", \"detail\": null, \"checkedAt\": null}}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"UNVALIDATED\", \"detail\": 12.5, \"checkedAt\": 7}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "UNVALIDATED",
+    "detail": "cached 7: 12.5",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"UNVALIDATED\", \"detail\": 12.5, \"checkedAt\": 7}}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"UNVALIDATED\", \"detail\": 12.5, \"checkedAt\": 7}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "UNVALIDATED",
+    "detail": "cached 7: 12.5",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"UNVALIDATED\", \"detail\": 12.5, \"checkedAt\": 7}}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": [\"a\", null, 2, [3, 4]], \"checkedAt\": {\"a\": 1}}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached [object Object]: a,,2,3,4",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": [\"a\", null, 2, [3, 4]], \"checkedAt\": {\"a\": 1}}}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": [\"a\", null, 2, [3, 4]], \"checkedAt\": {\"a\": 1}}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached [object Object]: a,,2,3,4",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": [\"a\", null, 2, [3, 4]], \"checkedAt\": {\"a\": 1}}}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"\", \"checkedAt\": false}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached false: ",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"\", \"checkedAt\": false}}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: {\"v\": 3, \"size\": %SIZE%, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"\", \"checkedAt\": false}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "cached false: ",
+    "cached": true
+   },
+   "after": "{%PATH%: {\"v\": 3, \"size\": 64, \"mtimeMs\": %MTIME%, \"valid\": \"VALID\", \"detail\": \"\", \"checkedAt\": false}}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: \"VALID\"}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: \"VALID\"}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: 3}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: 3}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: null}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: null}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: [3]}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{%PATH%: [3]}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{\"zz\": {\"v\": 1, \"x\": [1.5, 1e21, 1e-7, -0, 123456789012345680000, true, null, \"t\\u00e9\\n\"], \"n\": {\"b\": 1, \"10\": 2, \"2\": 3, \"01\": 4}}, %PATH%: {\"v\": 1, \"extra\": 1}, \"10\": 1, \"2\": 2, \"aa\": 0.1}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  \"2\": 2,\n  \"10\": 1,\n  \"zz\": {\n    \"v\": 1,\n    \"x\": [\n      1.5,\n      1e+21,\n      1e-7,\n      0,\n      123456789012345680000,\n      true,\n      null,\n      \"té\\n\"\n    ],\n    \"n\": {\n      \"2\": 3,\n      \"10\": 2,\n      \"b\": 1,\n      \"01\": 4\n    }\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  },\n  \"aa\": 0.1\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{\"zz\": {\"v\": 1, \"x\": [1.5, 1e21, 1e-7, -0, 123456789012345680000, true, null, \"t\\u00e9\\n\"], \"n\": {\"b\": 1, \"10\": 2, \"2\": 3, \"01\": 4}}, %PATH%: {\"v\": 1, \"extra\": 1}, \"10\": 1, \"2\": 2, \"aa\": 0.1}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  \"2\": 2,\n  \"10\": 1,\n  \"zz\": {\n    \"v\": 1,\n    \"x\": [\n      1.5,\n      1e+21,\n      1e-7,\n      0,\n      123456789012345680000,\n      true,\n      null,\n      \"té\\n\"\n    ],\n    \"n\": {\n      \"2\": 3,\n      \"10\": 2,\n      \"b\": 1,\n      \"01\": 4\n    }\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  },\n  \"aa\": 0.1\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{\"a\": 1, \"a\": 2, \"b\": {\"c\": 1, \"c\": 2}}",
+   "mode": {
+    "kind": "none"
+   },
+   "answer": {
+    "valid": "INVALID",
+    "detail": "64 bytes, WBFS: DolphinTool is needed to read it",
+    "cached": false
+   },
+   "after": "{\n  \"a\": 2,\n  \"b\": {\n    \"c\": 2\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"INVALID\",\n    \"detail\": \"64 bytes, WBFS: DolphinTool is needed to read it\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  },
+  {
+   "file": "RSBE01.wbfs",
+   "template": "{\"a\": 1, \"a\": 2, \"b\": {\"c\": 1, \"c\": 2}}",
+   "mode": {
+    "kind": "data",
+    "over": {}
+   },
+   "answer": {
+    "valid": "VALID",
+    "detail": "64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)",
+    "cached": false
+   },
+   "after": "{\n  \"a\": 2,\n  \"b\": {\n    \"c\": 2\n  },\n  %PATH%: {\n    \"v\": 3,\n    \"size\": 64,\n    \"mtimeMs\": %MTIME%,\n    \"valid\": \"VALID\",\n    \"detail\": \"64 bytes, WBFS, game ID RSBE01, revision 2, game partition at 0xf800000, game data e6ae2404f96cff10be1c4dda8559001c3a7dfd34, 8088 unused blocks scrubbed (NTSC-U Rev 2)\",\n    \"checkedAt\": \"%NOW%\"\n  }\n}"
+  }
+ ]
+}
