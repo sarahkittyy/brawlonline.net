@@ -26,12 +26,18 @@ function getter<T>(name: string, read: () => T): () => T {
  * (wry's `window.ipc` and the dropped files' path use it) and stays.
  */
 function removeEdgeExtras(): void {
-  const chrome = (window as unknown as { chrome?: Record<string, unknown> }).chrome;
-  for (const name of ["loadTimes", "csi", "app"]) {
-    if (chrome && Object.getOwnPropertyDescriptor(chrome, name)?.configurable) {
-      delete chrome[name];
+  const remove = (): void => {
+    const chrome = (window as unknown as { chrome?: Record<string, unknown> }).chrome;
+    for (const name of ["loadTimes", "csi", "app"]) {
+      if (chrome && Object.getOwnPropertyDescriptor(chrome, name)?.configurable) {
+        delete chrome[name];
+      }
     }
-  }
+  };
+  remove();
+  // Edge adds `app` again once the document is there (seen in some starts, not others).
+  document.addEventListener("DOMContentLoaded", remove, { once: true });
+  window.addEventListener("load", remove, { once: true });
 }
 
 /**

@@ -1539,3 +1539,42 @@ With those, the app's second start would live until `ready` plus the game asset 
 EmissaryRecomp line (both after `ready` and one turn of the runtime), and its lines would be the
 original's. A player sees none of it (no window either way); it shows in main.log, and in the second
 process's lifetime to a program that watches it.
+
+### 5. The final comparison, default backend (2026-12-14)
+
+Debug build, no `PPO_BACKEND` (the Tauri launcher's children: `msedgewebview2.exe` and the debug
+build's `conhost.exe` only), the Electron launcher from `release/app`, fresh scratch profiles under
+`E:\brawl-online-testing\tauri-launcher\close22d` (userData checked before each first start), every
+server at the closed port 39 (accounts, website, updates, catalog, P+ release and versions,
+Brawlback, matchmaking), EmissaryRecomp releases from a missing folder, `PARITY_SCRATCH=close22d`.
+
+| Probe | Result |
+|---|---|
+| bridge.js | same |
+| webview.js | different only in `globals.shell` (Tauri's `__TAURI_INTERNALS__`, `__TAURI_EVENT_PLUGIN_INTERNALS__`, `ipc`, `isTauri`) and `chrome` (`webview`): difference 2 |
+| settings.js | same |
+| accounts_signed_out.js | same |
+| replays.js | same |
+| dolphin.js | same |
+| mods.js | same |
+| games.js | same (one run before had Project Punch's latest release null in Tauri: GitHub's answer did not come; the next run same) |
+| main.js | same |
+| log_ipc.js | same |
+| game_asset.js | same |
+| shot landing | 1655 of 898704 pixels differ, at most by 6 of 255, none by more than 8 |
+| shot main/play | 29742 differ, at most by 3, none by more than 8 |
+| shot main/replays | 1817 differ, at most by 6, none by more than 8 |
+
+Found on the way: Chromium throttles the timers of a page whose window is covered (both launchers
+open at the same place, the other in front) after some minutes, and then log_ipc.js and
+game_asset.js time out in the covered one; the two windows were placed side by side for every
+probe but webview.js (which compares the windows' places). Also: `chrome.app` was back in some
+starts after the bridge deleted it (Edge adds it once the document exists); the bridge deletes it
+again at DOMContentLoaded and load (four starts checked: `chrome` has `webview` only).
+
+### Next step
+
+The owner decides on the differences left ("Differences that remain") and on the second start's
+crate changes (section 4 above: `ppo-database`, `ppo-emissary`, `ppo-platform`); after that, delete
+`sidecar.rs`, `src/tauri/sidecar` and the `node`/`mixed` backends, and run the packaged build's
+checks of "Packaging (23)" on a second machine.
