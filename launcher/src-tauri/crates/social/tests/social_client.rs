@@ -267,7 +267,7 @@ async fn global_chat_shows_the_players_own_line_at_once_then_the_servers_in_its_
     assert_eq!(texts(&fx), ["hi all"]);
     let last = fx.server.calls().pop().unwrap();
     assert_eq!((last.method.as_str(), last.path.as_str()), ("POST", "/v1/social/chat"));
-    assert_eq!(last.body, Some(json!({ "text": "hi all" })));
+    ppo_common::assert_json_eq!(last.body, Some(json!({ "text": "hi all" })));
     // The event for it comes too: it isn't shown twice.
     fx.server.send(json!({ "type": "chat", "line": chat_line(9, ME, "me", "hi all") })).await;
     tick().await;
@@ -348,7 +348,7 @@ async fn global_chat_reports_a_line() {
     welcome(&fx, vec![chat_line(1, BOB, "bob", "first")], None).await;
     assert_eq!(fx.client.report_global(Some(1)).await, SendResult::Ok);
     let last = fx.server.posts().pop().unwrap();
-    assert_eq!((last.path.as_str(), last.body), ("/v1/social/chat/1/report", Some(json!({}))));
+    ppo_common::assert_json_eq!((last.path.as_str(), last.body), ("/v1/social/chat/1/report", Some(json!({}))));
     assert_eq!(fx.client.report_global(Some(0)).await, refused("Invalid message."));
     fx.finish().await;
 }
@@ -367,8 +367,8 @@ fn room(code: &str) -> Value {
 async fn feeds_asks_for_the_room_list_after_the_welcome_and_follows_its_changes() {
     let fx = Fixture::new().await;
     until(|| feed_posts(&fx).len() == 1).await;
-    assert_eq!(feed_posts(&fx)[0], json!({ "rooms": true, "live": false }));
-    assert_eq!(fx.json()["feeds"], json!({ "rooms": false, "live": false }));
+    ppo_common::assert_json_eq!(feed_posts(&fx)[0], json!({ "rooms": true, "live": false }));
+    ppo_common::assert_json_eq!(fx.json()["feeds"], json!({ "rooms": false, "live": false }));
     fx.server
         .send(json!({
             "type": "rooms",
@@ -376,8 +376,8 @@ async fn feeds_asks_for_the_room_list_after_the_welcome_and_follows_its_changes(
         }))
         .await;
     until(|| fx.events_of("feed").len() == 1).await;
-    assert_eq!(fx.json()["feeds"], json!({ "rooms": true, "live": false }));
-    assert_eq!(
+    ppo_common::assert_json_eq!(fx.json()["feeds"], json!({ "rooms": true, "live": false }));
+    ppo_common::assert_json_eq!(
         fx.events_of("feed")[0],
         json!({ "type": "feed", "feed": "rooms", "list": { "online": 2, "rooms": [room("FFFF"), room("BBBB")], "updatedAt": "x" } })
     );
@@ -389,7 +389,7 @@ async fn feeds_asks_for_the_room_list_after_the_welcome_and_follows_its_changes(
     until(|| fx.events_of("feed").len() == 2).await;
     let list = &fx.events_of("feed")[1]["list"];
     assert_eq!(list["online"], 4);
-    assert_eq!(list["rooms"], json!([room("FFFF"), room("BBBB"), room("CCCC")]));
+    ppo_common::assert_json_eq!(list["rooms"], json!([room("FFFF"), room("BBBB"), room("CCCC")]));
     fx.finish().await;
 }
 
@@ -399,17 +399,17 @@ async fn feeds_asks_for_the_live_games_while_wanted_and_drops_them_when_not() {
     until(|| feed_posts(&fx).len() == 1).await;
     fx.client.set_feeds([None, Some(json!(true))]);
     until(|| feed_posts(&fx).len() == 2).await;
-    assert_eq!(feed_posts(&fx)[1], json!({ "rooms": true, "live": true }));
+    ppo_common::assert_json_eq!(feed_posts(&fx)[1], json!({ "rooms": true, "live": true }));
     fx.server.send(json!({ "type": "live", "full": { "games": [{ "id": "a" }] } })).await;
     fx.until(|s| s.feeds.is_some_and(|f| f.live)).await;
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         fx.events_of("feed").pop().unwrap(),
         json!({ "type": "feed", "feed": "live", "list": { "games": [{ "id": "a" }] } })
     );
     fx.client.set_feeds([None, Some(json!(false))]);
     assert_eq!(fx.state().feeds.map(|f| f.live), Some(false));
     until(|| feed_posts(&fx).len() == 3).await;
-    assert_eq!(feed_posts(&fx)[2], json!({ "rooms": true, "live": false }));
+    ppo_common::assert_json_eq!(feed_posts(&fx)[2], json!({ "rooms": true, "live": false }));
     // A patch still on its way when it was turned off is dropped.
     let before = fx.events_of("feed").len();
     fx.server.send(json!({ "type": "live", "patch": { "games": { "remove": ["a"] } } })).await;
@@ -441,7 +441,7 @@ async fn feeds_forgets_the_feeds_when_the_stream_ends_and_asks_again_after_the_n
 #[tokio::test]
 async fn lists_players_and_signs_its_session_key_with_the_identity_key_it_stored() {
     let fx = Fixture::new().await;
-    assert_eq!(fx.json()["online"], json!([{ "uid": BOB, "displayName": "bob", "connectCode": "BO#7" }]));
+    ppo_common::assert_json_eq!(fx.json()["online"], json!([{ "uid": BOB, "displayName": "bob", "connectCode": "BO#7" }]));
     let stored = std::fs::read_to_string(fx.dir.join(IDENTITY_FILE)).unwrap();
     let seed: [u8; 32] = from_hex(stored.trim(), Some(32)).unwrap().try_into().unwrap();
     assert_eq!(to_hex(&identity_public(&seed)), to_hex(&fx.server.my_id_key()));
@@ -462,7 +462,7 @@ async fn lists_players_and_signs_its_session_key_with_the_identity_key_it_stored
     fx.server.send(json!({ "type": "room", "room": { "code": "KAQB" } })).await;
     tick().await;
     assert_eq!(fx.state().online.iter().map(|p| p.uid.as_str()).collect::<Vec<_>>(), [CAROL]);
-    assert_eq!(fx.json()["room"], Value::Null);
+    ppo_common::assert_json_eq!(fx.json()["room"], Value::Null);
     fx.server
         .send(json!({
             "type": "room",
@@ -482,7 +482,7 @@ async fn keeps_a_players_flag_and_main_when_they_are_known_ones_and_drops_anythi
         .send(json!({ "type": "online", "member": with(&carol.member, json!({ "country": "gb-eng", "main": "random" })) }))
         .await;
     fx.until(|s| s.online.iter().any(|p| p.uid == CAROL)).await;
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         to_json(&listed(&fx)),
         json!({ "uid": CAROL, "displayName": "carol", "connectCode": "CA#1", "country": "gb-eng", "main": "random" })
     );
@@ -532,7 +532,7 @@ async fn opens_dms_and_refuses_replays_tampering_and_other_keys() {
     let conv = fx.state().conversations[BOB].clone();
     assert_eq!((conv.lines[0].own, conv.lines[0].text.as_str()), (false, "hi there"));
     assert_eq!(conv.unread, 1);
-    assert_eq!(fx.events(), [json!({ "type": "message", "uid": BOB })]);
+    ppo_common::assert_json_eq!(fx.events(), [json!({ "type": "message", "uid": BOB })]);
 
     fx.server.send(dm_from(&fx.server, &mut fx.bob, "again", Some(1), false)).await;
     fx.server.send(dm_from(&fx.server, &mut fx.bob, "bad", None, true)).await;
@@ -585,7 +585,7 @@ async fn reports_a_players_dms_with_their_signatures_also_from_the_history_of_an
     // A line without a signature (saved before they were kept) is left out; the report still goes.
     let old = [json!({ "id": "x", "own": false, "text": "old", "at": 1 })];
     assert_eq!(fx.client.report_dm(BOB, Some(&old)).await, SendResult::Ok);
-    assert_eq!(fx.server.posts().pop().unwrap().body, Some(json!({ "from": BOB, "messages": [] })));
+    ppo_common::assert_json_eq!(fx.server.posts().pop().unwrap().body, Some(json!({ "from": BOB, "messages": [] })));
     assert_eq!(fx.client.report_dm(ME, Some(&old)).await, refused("Invalid message."));
     fx.finish().await;
 }
@@ -672,7 +672,7 @@ async fn lists_the_conversations_for_the_messages_list_naming_players_who_are_of
         list.iter().map(|c| (c.player.uid.as_str(), c.player.display_name.as_str(), c.last.text.as_str())).collect::<Vec<_>>(),
         [(BOB, "bob", "hey"), (CAROL, "carol", "old one")]
     );
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         to_json(&list[1].player),
         json!({ "uid": CAROL, "displayName": "carol", "connectCode": "CA#1", "main": "fox" })
     );
@@ -698,14 +698,14 @@ async fn ignores_lines_stay_no_unread_no_sound_no_invites_shared_with_the_games_
     let mut fx = Fixture::new().await;
     fx.client.set_ignored(BOB, true).await.unwrap();
     let file: Value = serde_json::from_str(&std::fs::read_to_string(fx.dir.join(HIDDEN_FILE)).unwrap()).unwrap();
-    assert_eq!(file, json!({ "hidden": [BOB] }));
+    ppo_common::assert_json_eq!(file, json!({ "hidden": [BOB] }));
     fx.until(|s| s.ignored.iter().any(|u| u == BOB)).await;
     fx.server.send(dm_from(&fx.server, &mut fx.bob, "psst", None, false)).await;
     fx.server.send(json!({ "type": "invite", "from": BOB, "kind": "direct", "connectCode": "BO#7" })).await;
     until(|| fx.lines(BOB).len() == 1).await;
     assert_eq!(fx.state().conversations[BOB].unread, 0);
     assert!(fx.state().invites.is_empty());
-    assert_eq!(fx.events(), [] as [Value; 0]);
+    ppo_common::assert_json_eq!(fx.events(), [] as [Value; 0]);
 
     // The game unignores bob in its own file; the launcher picks it up.
     tokio::time::sleep(std::time::Duration::from_millis(20)).await;
@@ -732,7 +732,7 @@ async fn takes_valid_invites_and_answers_them() {
     let inv = to_json(&fx.state().invites[0]);
     assert_eq!(inv["kind"], "room");
     assert_eq!(inv["from"]["uid"], BOB);
-    assert_eq!((&inv["room"]["code"], &inv["room"]["mode"]), (&json!("KFQB"), &json!("ffa")));
+    ppo_common::assert_json_eq!((&inv["room"]["code"], &inv["room"]["mode"]), (&json!("KFQB"), &json!("ffa")));
     assert_eq!(fx.events().iter().map(|e| e["type"].clone()).collect::<Vec<_>>(), ["invite"]);
     fx.server.send(json!({ "type": "invite", "from": BOB, "kind": "direct", "connectCode": "BO#7" })).await;
     fx.until(|s| s.invites.first().is_some_and(|i| i.kind == InviteKind::Direct)).await;
@@ -740,14 +740,14 @@ async fn takes_valid_invites_and_answers_them() {
     let id = fx.state().invites[0].id.clone();
     assert_eq!(fx.client.answer_invite(&id, Some(json!(true))).await, SendResult::Ok);
     let last = fx.server.posts().pop().unwrap();
-    assert_eq!((last.path.as_str(), last.body), ("/v1/social/invite/answer", Some(json!({ "from": BOB, "accept": true }))));
+    ppo_common::assert_json_eq!((last.path.as_str(), last.body), ("/v1/social/invite/answer", Some(json!({ "from": BOB, "accept": true }))));
     fx.until(|s| s.invites.is_empty()).await;
 
     fx.server
         .send(json!({ "type": "invite-answer", "by": BOB, "kind": "direct", "accept": true, "connectCode": "BO#7" }))
         .await;
     until(|| fx.events().len() == 3).await;
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         fx.events()[2],
         json!({
             "type": "invite-answer",
@@ -756,7 +756,7 @@ async fn takes_valid_invites_and_answers_them() {
             "accept": true,
         })
     );
-    assert_eq!(to_json(&fx.client.invite(BOB).await), json!({ "ok": true, "kind": "direct" }));
+    ppo_common::assert_json_eq!(to_json(&fx.client.invite(BOB).await), json!({ "ok": true, "kind": "direct" }));
     fx.finish().await;
 }
 
@@ -764,10 +764,10 @@ async fn takes_valid_invites_and_answers_them() {
 async fn keeps_the_players_other_games_room_and_takes_invites_to_one_bug_report_470() {
     let fx = Fixture::new().await;
     let pxph = json!({ "code": "PXPH", "game": "REX Raturdays TE", "players": 1, "open": 2, "joinable": true });
-    assert_eq!(fx.json()["modsRoom"], Value::Null);
+    ppo_common::assert_json_eq!(fx.json()["modsRoom"], Value::Null);
     fx.server.send(json!({ "type": "mods-room", "room": pxph })).await;
     fx.until(|s| s.mods_room.is_some()).await;
-    assert_eq!(fx.json()["modsRoom"], pxph);
+    ppo_common::assert_json_eq!(fx.json()["modsRoom"], pxph);
     // One that isn't a room changes nothing; null is none.
     fx.server.send(json!({ "type": "mods-room", "room": with(&pxph, json!({ "code": "AAAA" })) })).await;
     fx.server.send(json!({ "type": "mods-room", "room": with(&pxph, json!({ "players": 2, "joinable": false })) })).await;
@@ -790,9 +790,9 @@ async fn keeps_the_players_other_games_room_and_takes_invites_to_one_bug_report_
         .await;
     until(|| !fx.events_of("invite-answer").is_empty()).await;
     let answer = &fx.events_of("invite-answer")[0];
-    assert_eq!((&answer["kind"], &answer["accept"]), (&json!("mods"), &json!(true)));
+    ppo_common::assert_json_eq!((&answer["kind"], &answer["accept"]), (&json!("mods"), &json!(true)));
     fx.server.route("POST /v1/social/invite", |_| json!({ "kind": "mods" }));
-    assert_eq!(to_json(&fx.client.invite(BOB).await), json!({ "ok": true, "kind": "mods" }));
+    ppo_common::assert_json_eq!(to_json(&fx.client.invite(BOB).await), json!({ "ok": true, "kind": "mods" }));
     fx.finish().await;
 }
 
@@ -807,14 +807,14 @@ async fn stops_when_another_launcher_takes_over_reconnects_after_a_drop() {
     fx.server.send(json!({ "type": "replaced" })).await;
     fx.until(|s| s.status == SocialStatus::Off).await;
     assert!(fx.json()["message"].as_str().unwrap().contains("another launcher"));
-    assert_eq!(fx.events().pop().unwrap(), json!({ "type": "replaced" }));
+    ppo_common::assert_json_eq!(fx.events().pop().unwrap(), json!({ "type": "replaced" }));
     fx.finish().await;
 }
 
 #[tokio::test]
 async fn keeps_the_players_own_search_and_match_for_the_queue_box_null_once_disconnected() {
     let fx = Fixture::new().await;
-    assert_eq!(fx.json()["queue"], Value::Null);
+    ppo_common::assert_json_eq!(fx.json()["queue"], Value::Null);
     let since = "2026-11-14T21:00:00.000Z";
     let searching = |s: &SocialState| matches!(s.queue, Some(QueueState::Searching { .. }));
     let playing = |s: &SocialState| matches!(s.queue, Some(QueueState::Playing { .. }));
@@ -822,7 +822,7 @@ async fn keeps_the_players_own_search_and_match_for_the_queue_box_null_once_disc
         .send(json!({ "type": "queue", "queue": { "state": "searching", "mode": "twos", "since": since, "partner": fx.bob.member } }))
         .await;
     fx.until(searching).await;
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         fx.json()["queue"],
         json!({
             "state": "searching",
@@ -845,7 +845,7 @@ async fn keeps_the_players_own_search_and_match_for_the_queue_box_null_once_disc
         }))
         .await;
     fx.until(playing).await;
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         fx.json()["queue"],
         json!({
             "state": "playing",
@@ -872,7 +872,7 @@ async fn keeps_the_players_own_search_and_match_for_the_queue_box_null_once_disc
     fx.until(searching).await;
     fx.server.close();
     fx.until(|s| s.status != SocialStatus::Online).await;
-    assert_eq!(fx.json()["queue"], Value::Null);
+    ppo_common::assert_json_eq!(fx.json()["queue"], Value::Null);
     tick().await;
     fx.server
         .send(json!({
@@ -884,9 +884,9 @@ async fn keeps_the_players_own_search_and_match_for_the_queue_box_null_once_disc
         }))
         .await;
     fx.until(|s| s.status == SocialStatus::Online).await;
-    assert_eq!(fx.json()["queue"], json!({ "state": "searching", "mode": "unranked", "since": since }));
+    ppo_common::assert_json_eq!(fx.json()["queue"], json!({ "state": "searching", "mode": "unranked", "since": since }));
     fx.client.disconnect();
-    assert_eq!(fx.json()["queue"], Value::Null);
+    ppo_common::assert_json_eq!(fx.json()["queue"], Value::Null);
     fx.finish().await;
 }
 
@@ -908,7 +908,7 @@ async fn passes_a_launcher_searchs_match_and_its_end_on_every_game_md_6() {
         }))
         .await;
     until(|| !fx.events_of("search-found").is_empty()).await;
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         fx.events_of("search-found"),
         [json!({ "type": "search-found", "pair": 3, "mode": "ranked", "game": "rex-0.5", "opponent": opponent })]
     );
@@ -926,7 +926,7 @@ async fn passes_an_account_change_on_and_stops_for_good_on_a_ban() {
     fx.server.send(json!({ "type": "banned" })).await;
     fx.until(|s| s.status == SocialStatus::Off).await;
     assert_eq!(fx.json()["message"], "This account is banned.");
-    assert_eq!(fx.events().pop().unwrap(), json!({ "type": "banned" }));
+    ppo_common::assert_json_eq!(fx.events().pop().unwrap(), json!({ "type": "banned" }));
     fx.finish().await;
 }
 
@@ -967,7 +967,7 @@ async fn friends_reads_the_lists_after_the_welcome_checks_them_and_pops_up_a_req
     let fx = Fixture::start(vec![route("GET /v1/friends", move |_| answers.lock().unwrap().clone())], None, None).await;
     fx.until(|s| s.friends.loaded).await;
     assert_eq!(uids(&fx.state().friends.friends), [CAROL]);
-    assert_eq!(to_json(&fx.state().friends.outgoing[0]), dave());
+    ppo_common::assert_json_eq!(to_json(&fx.state().friends.outgoing[0]), dave());
 
     *answer.lock().unwrap() = lists(json!({ "friends": [carol()], "incoming": [dave()] }));
     fx.server.send(json!({ "type": "friends", "change": "request", "player": dave() })).await;
@@ -1006,15 +1006,15 @@ async fn friends_sends_a_request_by_code_and_says_whether_they_are_friends_now()
         None,
     )
     .await;
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         to_json(&fx.client.send_friend_request(Some("  DA#2 ")).await),
         json!({ "ok": true, "status": "sent", "player": dave() })
     );
     let sent = fx.server.calls().into_iter().find(|c| c.path == "/v1/friends/requests").unwrap();
-    assert_eq!(sent.body, Some(json!({ "to": "DA#2" })));
+    ppo_common::assert_json_eq!(sent.body, Some(json!({ "to": "DA#2" })));
     assert_eq!(uids(&fx.state().friends.outgoing), [DAVE]);
     let friends = to_json(&fx.client.send_friend_request(Some("CA#1")).await);
-    assert_eq!((&friends["ok"], &friends["status"]), (&json!(true), &json!("friends")));
+    ppo_common::assert_json_eq!((&friends["ok"], &friends["status"]), (&json!(true), &json!("friends")));
     assert_eq!(to_json(&fx.client.send_friend_request(Some("  ")).await)["ok"], false);
     fx.finish().await;
 }
@@ -1045,7 +1045,7 @@ async fn friends_uploads_the_installs_ignore_list_once_then_keeps_the_accounts_i
     let synced = || read_hidden_file(&fx.dir, &synced_hidden_file(ME));
     until(|| fx.server.calls().iter().any(|c| c.path == "/v1/me/ignores/import")).await;
     let import = fx.server.calls().into_iter().find(|c| c.path == "/v1/me/ignores/import").unwrap();
-    assert_eq!(import.body, Some(json!({ "uids": [BOB] })));
+    ppo_common::assert_json_eq!(import.body, Some(json!({ "uids": [BOB] })));
     until_slow(|| synced().is_some()).await;
     assert_eq!(synced(), Some(vec![BOB.to_owned()]));
 

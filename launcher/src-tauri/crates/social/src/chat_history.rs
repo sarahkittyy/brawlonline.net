@@ -718,7 +718,7 @@ mod tests {
         h.flush().await;
         let next = f.history(Some(200), None, None);
         let players: Vec<Option<Value>> = next.conversations(ME, None).await.into_iter().map(|c| c.player).collect();
-        assert_eq!(players, vec![None, Some(json!({ "uid": BOB, "displayName": "bobby" }))]);
+        ppo_common::assert_json_eq!(players, vec![None, Some(json!({ "uid": BOB, "displayName": "bobby" }))]);
         assert_eq!(next.conversations(ME, Some(1)).await.len(), 1);
         assert_eq!(next.conversations("nope", None).await, vec![]);
     }

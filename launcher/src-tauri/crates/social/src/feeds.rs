@@ -147,7 +147,7 @@ mod tests {
     #[test]
     fn applies_plain_fields_and_gone_ones() {
         let base = obj(json!({ "online": 3, "queues": { "ranked": 1 }, "yourRoom": { "code": "AAAA" } }));
-        assert_eq!(
+        ppo_common::assert_json_eq!(
             Value::Object(apply_patch(&base, &obj(json!({ "online": 4, "yourRoom": null })))),
             json!({ "online": 4, "queues": { "ranked": 1 } })
         );
@@ -161,7 +161,7 @@ mod tests {
         let patch = obj(json!({
             "rooms": { "remove": ["BBBB"], "update": [room("CCCC", 4)], "insert": [{ "at": 0, "item": room("DDDD", 1) }] },
         }));
-        assert_eq!(apply_patch(&base, &patch)["rooms"], json!([room("DDDD", 1), room("AAAA", 1), room("CCCC", 4)]));
+        ppo_common::assert_json_eq!(apply_patch(&base, &patch)["rooms"], json!([room("DDDD", 1), room("AAAA", 1), room("CCCC", 4)]));
     }
 
     #[test]
@@ -170,12 +170,12 @@ mod tests {
         let patch = obj(json!({
             "rooms": { "remove": ["BBBB"], "insert": [{ "at": 1, "item": room("EEEE", 0) }], "order": ["CCCC", "EEEE", "AAAA"] },
         }));
-        assert_eq!(apply_patch(&base, &patch)["rooms"], json!([room("CCCC", 3), room("EEEE", 0), room("AAAA", 1)]));
+        ppo_common::assert_json_eq!(apply_patch(&base, &patch)["rooms"], json!([room("CCCC", 3), room("EEEE", 0), room("AAAA", 1)]));
     }
 
     #[test]
     fn takes_a_whole_list() {
-        assert_eq!(
+        ppo_common::assert_json_eq!(
             Value::Object(apply_patch(&Obj::new(), &obj(json!({ "modRooms": { "all": [room("AAAA", 1)] } })))),
             json!({ "modRooms": [room("AAAA", 1)] })
         );
@@ -235,16 +235,16 @@ mod tests {
         for _ in 0..2000 {
             let a = make();
             let b = make();
-            assert_eq!(apply_keyed(&a, &diff_keyed(&a, &b), "id"), b);
+            ppo_common::assert_json_eq!(apply_keyed(&a, &diff_keyed(&a, &b), "id"), b);
         }
     }
 
     #[test]
     fn reads_full_and_patch_events() {
         let full = apply_feed_event(None, &json!({ "type": "rooms", "full": { "online": 1, "rooms": [] } }));
-        assert_eq!(full.clone().map(Value::Object), Some(json!({ "online": 1, "rooms": [] })));
+        ppo_common::assert_json_eq!(full.clone().map(Value::Object), Some(json!({ "online": 1, "rooms": [] })));
         assert_eq!(apply_feed_event(None, &json!({ "type": "rooms", "patch": { "online": 2 } })), None);
-        assert_eq!(
+        ppo_common::assert_json_eq!(
             apply_feed_event(full.as_ref(), &json!({ "type": "rooms", "patch": { "online": 2 } })).map(Value::Object),
             Some(json!({ "online": 2, "rooms": [] }))
         );
@@ -253,6 +253,6 @@ mod tests {
     #[test]
     fn puts_the_friends_rooms_first() {
         let list = room_list_of(&obj(json!({ "online": 2, "rooms": [room("BBBB", 1)], "friendRooms": [room("FFFF", 2)] })));
-        assert_eq!(Value::Object(list), json!({ "online": 2, "rooms": [room("FFFF", 2), room("BBBB", 1)] }));
+        ppo_common::assert_json_eq!(Value::Object(list), json!({ "online": 2, "rooms": [room("FFFF", 2), room("BBBB", 1)] }));
     }
 }

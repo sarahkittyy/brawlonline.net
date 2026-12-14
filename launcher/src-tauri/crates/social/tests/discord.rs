@@ -67,9 +67,9 @@ fn shows_the_details_in_the_member_list_and_keeps_discords_limits() {
     // Under 2 characters: Discord would refuse the whole activity.
     assert!(!w.contains_key("state"));
     assert_eq!(w["assets"]["large_text"].as_str().unwrap().chars().count(), 128);
-    assert_eq!(w["timestamps"], json!({ "start": 1_700_000_000 }));
-    assert_eq!(w["party"], json!({ "id": "brawl-online", "size": [3, 4] }));
-    assert_eq!(w["buttons"], json!([{ "label": "Join their room", "url": "https://brawlonline.net/?join=KFQB" }]));
+    ppo_common::assert_json_eq!(w["timestamps"], json!({ "start": 1_700_000_000 }));
+    ppo_common::assert_json_eq!(w["party"], json!({ "id": "brawl-online", "size": [3, 4] }));
+    ppo_common::assert_json_eq!(w["buttons"], json!([{ "label": "Join their room", "url": "https://brawlonline.net/?join=KFQB" }]));
 }
 
 /// The numbers JSON has no word for come from the page tagged: they are taken as the TypeScript took the numbers.
@@ -206,7 +206,7 @@ async fn connects_sets_the_activity_sends_a_change_only_once_and_clears_it() {
     rpc.set_activity(None);
     until(|| frames.lock().unwrap().len() >= 3).await;
     let cleared = frames.lock().unwrap()[2].clone();
-    assert_eq!(cleared.data["args"], json!({ "pid": 42 }));
+    ppo_common::assert_json_eq!(cleared.data["args"], json!({ "pid": 42 }));
     assert_eq!(json_stringify(&cleared.data), r#"{"cmd":"SET_ACTIVITY","nonce":"2","args":{"pid":42}}"#);
     rpc.close();
 }
@@ -274,7 +274,7 @@ fn the_discord_app_is_looked_for_where_the_typescript_looks() {
     for case in cases {
         let env = case["env"].as_object().unwrap();
         let paths = ipc_paths(case["platform"].as_str().unwrap(), &|name| env.get(name).map(|v| v.as_str().unwrap().to_owned()));
-        assert_eq!(json!(paths), case["paths"], "{}", case["env"]);
+        ppo_common::assert_json_eq!(json!(paths), case["paths"], "{}", case["env"]);
     }
 }
 
@@ -446,7 +446,7 @@ async fn the_endpoints_answer_in_the_typescripts_shapes() {
     let shown = json!({ "activity": { "details": "In the launcher", "largeImage": ICON } });
     assert_eq!(invoke("discord_setActivity", shown).await.unwrap(), r#"{"success":true}"#);
     until(|| frames.lock().unwrap().len() >= 2).await;
-    assert_eq!(frames.lock().unwrap()[0].data, json!({ "v": 1, "client_id": DISCORD_APPLICATION_ID }));
+    ppo_common::assert_json_eq!(frames.lock().unwrap()[0].data, json!({ "v": 1, "client_id": DISCORD_APPLICATION_ID }));
     assert_eq!(frames.lock().unwrap()[1].data["args"]["pid"], 7);
     assert_eq!(invoke("discord_setActivity", json!({ "activity": null })).await.unwrap(), r#"{"success":true}"#);
     rpc.close();

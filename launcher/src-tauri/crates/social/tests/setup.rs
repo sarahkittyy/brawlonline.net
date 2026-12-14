@@ -130,10 +130,10 @@ async fn the_endpoints_answer_in_the_typescripts_shapes() {
     assert_eq!(channel, "social_stateChanged");
     assert_eq!(payload.as_object().unwrap().keys().collect::<Vec<_>>(), ["state"]);
     assert_eq!(payload["state"]["status"], "online");
-    assert_eq!(payload["state"]["online"], json!([{ "uid": BOB, "displayName": "bob", "connectCode": "BO#7" }]));
+    ppo_common::assert_json_eq!(payload["state"]["online"], json!([{ "uid": BOB, "displayName": "bob", "connectCode": "BO#7" }]));
     // What the page is told is what it reads.
     let state: Value = serde_json::from_str(&page.ok("social_getState", json!({})).await).unwrap();
-    assert_eq!(told.last().unwrap().1, state);
+    ppo_common::assert_json_eq!(told.last().unwrap().1, state);
 
     assert_eq!(page.ok("social_sendMessage", json!({ "to": BOB, "text": "  hello  bob " })).await, OK);
     assert_eq!(page.ok("social_sendMessage", json!({ "to": 5, "text": "x" })).await, refused("That player is offline."));
@@ -156,7 +156,7 @@ async fn the_endpoints_answer_in_the_typescripts_shapes() {
     assert_eq!(event.to_string(), json!({ "event": { "type": "invite", "invite": invite } }).to_string());
     assert_eq!(page.ok("social_answerInvite", json!({ "id": id, "accept": true })).await, OK);
     let answer = server.posts().pop().unwrap();
-    assert_eq!((answer.path.as_str(), answer.body), ("/v1/social/invite/answer", Some(json!({ "from": BOB, "accept": true }))));
+    ppo_common::assert_json_eq!((answer.path.as_str(), answer.body), ("/v1/social/invite/answer", Some(json!({ "from": BOB, "accept": true }))));
     assert_eq!(page.ok("social_answerInvite", json!({ "id": id, "accept": true })).await, refused("That invite has expired."));
     assert_eq!(page.ok("social_dismissInvite", json!({ "id": id })).await, SUCCESS);
 
@@ -188,7 +188,7 @@ async fn the_endpoints_answer_in_the_typescripts_shapes() {
     let before = asked();
     assert_eq!(page.ok("social_setFeeds", json!({ "want": { "live": true } })).await, SUCCESS);
     until(|| asked() == before + 1).await;
-    assert_eq!(server.posts().pop().unwrap().body, Some(json!({ "rooms": true, "live": true })));
+    ppo_common::assert_json_eq!(server.posts().pop().unwrap().body, Some(json!({ "rooms": true, "live": true })));
 
     // The line sent is the conversation's: the history has nothing older; the messages list has it.
     assert_eq!(page.ok("social_history", json!({ "uid": BOB, "before": null })).await, r#"{"page":{"lines":[],"before":null}}"#);
@@ -215,7 +215,7 @@ async fn the_endpoints_answer_in_the_typescripts_shapes() {
     assert_eq!(page.ok("social_reportDm", json!({ "uid": BOB, "lines": "x" })).await, refused("Invalid message."));
     assert_eq!(page.ok("social_reportDm", json!({ "uid": ME, "lines": [] })).await, refused("Invalid message."));
     assert_eq!(page.ok("social_reportDm", json!({ "uid": BOB, "lines": [] })).await, OK);
-    assert_eq!(server.posts().pop().unwrap().body, Some(json!({ "from": BOB, "messages": [] })));
+    ppo_common::assert_json_eq!(server.posts().pop().unwrap().body, Some(json!({ "from": BOB, "messages": [] })));
 
     assert_eq!(page.ok("social_disconnect", json!({})).await, SUCCESS);
     assert_eq!(client.get_state().status, ppo_social::types::SocialStatus::Off);

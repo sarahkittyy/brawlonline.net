@@ -73,7 +73,7 @@ fn crypto_exchanges_are_the_typescripts_byte_for_byte() {
         // What the TypeScript made opens and verifies here.
         let opened = open(&pair, &hex(c, "ad"), &hex(c, "box")).unwrap();
         assert_eq!(to_hex(&opened), s(c, "opened"));
-        assert_eq!(parsed(parse_plaintext(&opened)), c["parsed"]);
+        ppo_common::assert_json_eq!(parsed(parse_plaintext(&opened)), c["parsed"]);
         let p = parse_plaintext(&opened).unwrap();
         assert_eq!(verify_message(&hex(c, "senderIdKey"), group, from, p.seq, &p.text, &p.sig), c["verifies"]);
         assert_eq!(verify_kx(&hex(c, "senderIdKey"), s(c, "sessionGroup"), &hex(c, "senderKx"), &hex(c, "kxSig")), c["kxSigVerifies"]);
@@ -87,24 +87,24 @@ fn crypto_takes_and_refuses_what_the_typescript_does() {
     assert!(cases.len() > 70);
     for c in cases {
         let ok = verify_kx(&hex(c, "idKey"), s(c, "group"), &hex(c, "kx"), &hex(c, "sig"));
-        assert_eq!(Value::Bool(ok), c["ok"], "{}", c["name"]);
+        ppo_common::assert_json_eq!(Value::Bool(ok), c["ok"], "{}", c["name"]);
     }
     for c in g["idKeys"].as_array().unwrap() {
-        assert_eq!(Value::Bool(is_valid_identity_key(&hex(c, "key"))), c["valid"], "{}", c["key"]);
+        ppo_common::assert_json_eq!(Value::Bool(is_valid_identity_key(&hex(c, "key"))), c["valid"], "{}", c["key"]);
     }
     for c in g["pairKeys"].as_array().unwrap() {
         let pair = pair_key(s(c, "group"), &key(c, "secret"), &hex(c, "theirKx"));
-        assert_eq!(opt_hex(pair.map(|k| k.to_vec())), c["key"], "{}", c["theirKx"]);
+        ppo_common::assert_json_eq!(opt_hex(pair.map(|k| k.to_vec())), c["key"], "{}", c["theirKx"]);
     }
     for c in g["opens"].as_array().unwrap() {
-        assert_eq!(opt_hex(open(&key(c, "key"), &hex(c, "ad"), &hex(c, "box"))), c["opened"], "{}", c["box"]);
+        ppo_common::assert_json_eq!(opt_hex(open(&key(c, "key"), &hex(c, "ad"), &hex(c, "box"))), c["opened"], "{}", c["box"]);
     }
     for c in g["plaintexts"].as_array().unwrap() {
-        assert_eq!(parsed(parse_plaintext(&hex(c, "plaintext"))), c["parsed"]);
+        ppo_common::assert_json_eq!(parsed(parse_plaintext(&hex(c, "plaintext"))), c["parsed"]);
     }
     for c in g["fromHexes"].as_array().unwrap() {
         let bytes = c["bytes"].as_u64().map(|n| n as usize);
-        assert_eq!(opt_hex(from_hex_value(Some(&c["s"]), bytes)), c["out"], "{c}");
+        ppo_common::assert_json_eq!(opt_hex(from_hex_value(Some(&c["s"]), bytes)), c["out"], "{c}");
     }
     for c in g["groups"].as_array().unwrap() {
         assert_eq!(dm_group(s(c, "a"), s(c, "b")), s(c, "dm"));
@@ -130,13 +130,13 @@ fn chat_text_cleans_as_the_typescript_does() {
     assert!(texts.len() > 1700);
     for c in texts {
         let max = c["max"].as_u64().unwrap() as usize;
-        assert_eq!(cps_of(clean_text(&text_of(&c["cps"]), max)), c["out"], "{}", c["cps"]);
+        ppo_common::assert_json_eq!(cps_of(clean_text(&text_of(&c["cps"]), max)), c["out"], "{}", c["cps"]);
     }
     let bytes = g["bytes"].as_array().unwrap();
     assert!(bytes.len() > 700);
     for c in bytes {
         let max = c["max"].as_u64().unwrap() as usize;
-        assert_eq!(cps_of(clean_bytes(&hex(c, "bytes"), max)), c["out"], "{}", c["bytes"]);
+        ppo_common::assert_json_eq!(cps_of(clean_bytes(&hex(c, "bytes"), max)), c["out"], "{}", c["bytes"]);
     }
 }
 
@@ -241,7 +241,7 @@ async fn the_history_reads_the_typescripts_files_as_it_does() {
         let exclude: HashSet<String> = c["exclude"].as_array().unwrap().iter().map(|e| e.as_str().unwrap().to_owned()).collect();
         let limit = c["limit"].as_u64().map(|n| n as usize);
         let page = h.page(s(c, "me"), s(c, "them"), c["before"].as_str(), move || exclude, limit).await;
-        assert_eq!(serde_json::to_value(&page).unwrap(), c["page"], "{} {} {}", c["them"], c["before"], c["limit"]);
+        ppo_common::assert_json_eq!(serde_json::to_value(&page).unwrap(), c["page"], "{} {} {}", c["them"], c["before"], c["limit"]);
     }
     for c in g["conversations"].as_array().unwrap() {
         let list = h.conversations(s(c, "me"), c["limit"].as_u64().map(|n| n as usize)).await;
@@ -249,7 +249,7 @@ async fn the_history_reads_the_typescripts_files_as_it_does() {
             .into_iter()
             .map(|c| serde_json::json!({ "uid": c.uid, "player": c.player.unwrap_or(Value::Null), "last": c.last }))
             .collect();
-        assert_eq!(Value::Array(list), c["list"], "{}", c["me"]);
+        ppo_common::assert_json_eq!(Value::Array(list), c["list"], "{}", c["me"]);
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -259,12 +259,12 @@ fn stored_lines_and_proofs_parse_as_the_typescripts() {
     let g = golden("files.json");
     for c in g["stored"].as_array().unwrap() {
         let line = parse_stored_line(s(c, "raw")).map(|l| serde_json::to_value(l).unwrap()).unwrap_or(Value::Null);
-        assert_eq!(line, c["line"], "{}", c["raw"]);
+        ppo_common::assert_json_eq!(line, c["line"], "{}", c["raw"]);
     }
     for c in g["proofs"].as_array().unwrap() {
         let args = c["args"].as_array().unwrap();
         let proof = parse_proof(args.first(), args.get(1), args.get(2)).map(|p| serde_json::to_value(p).unwrap()).unwrap_or(Value::Null);
-        assert_eq!(proof, c["proof"], "{}", c["args"]);
+        ppo_common::assert_json_eq!(proof, c["proof"], "{}", c["args"]);
     }
 }
 
@@ -277,7 +277,7 @@ async fn the_ignore_lists_are_the_typescripts_files() {
         assert_eq!(hidden_file_contents(&uids), s(c, "file"));
         write_hidden(&dir, &uids, HIDDEN_FILE).await.unwrap();
         assert_eq!(std::fs::read_to_string(dir.join(HIDDEN_FILE)).unwrap(), s(c, "file"));
-        assert_eq!(serde_json::to_value(read_hidden_file(&dir, HIDDEN_FILE)).unwrap(), c["read"]);
+        ppo_common::assert_json_eq!(serde_json::to_value(read_hidden_file(&dir, HIDDEN_FILE)).unwrap(), c["read"]);
     }
     // Nothing else is left in the folder (the temporary file is gone).
     assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
@@ -286,7 +286,7 @@ async fn the_ignore_lists_are_the_typescripts_files() {
         if let Some(content) = c["content"].as_str() {
             std::fs::write(dir.join(name), content).unwrap();
         }
-        assert_eq!(serde_json::to_value(read_hidden_file(&dir, name)).unwrap(), c["read"], "{}", c["content"]);
+        ppo_common::assert_json_eq!(serde_json::to_value(read_hidden_file(&dir, name)).unwrap(), c["read"], "{}", c["content"]);
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
@@ -300,12 +300,12 @@ fn the_identity_key_file_is_read_as_the_typescript_reads_it() {
         let seed = to_hex(&load_identity_seed(&dir).unwrap());
         let bad = std::fs::read_to_string(dir.join(format!("{IDENTITY_FILE}.bad"))).ok();
         let now = std::fs::read_to_string(dir.join(IDENTITY_FILE)).unwrap();
-        assert_eq!(Value::Bool(bad.is_none()), c["kept"], "{}", c["content"]);
+        ppo_common::assert_json_eq!(Value::Bool(bad.is_none()), c["kept"], "{}", c["content"]);
         if bad.is_none() {
             assert_eq!(seed, s(c, "seed"));
         }
-        assert_eq!(bad.map(Value::String).unwrap_or(Value::Null), c["bad"]);
-        assert_eq!(Value::Bool(now == format!("{seed}\n")), c["written"], "{}", c["content"]);
+        ppo_common::assert_json_eq!(bad.map(Value::String).unwrap_or(Value::Null), c["bad"]);
+        ppo_common::assert_json_eq!(Value::Bool(now == format!("{seed}\n")), c["written"], "{}", c["content"]);
         // Only the key (and the old file) are left: the temporary file is gone.
         assert!(std::fs::read_dir(&dir).unwrap().count() <= 2);
         std::fs::remove_dir_all(&dir).unwrap();

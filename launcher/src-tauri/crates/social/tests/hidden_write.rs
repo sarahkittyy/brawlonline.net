@@ -68,8 +68,8 @@ async fn a_failed_write_is_nodes_error() {
             Ok(()) => Value::Null,
             Err(err) => json!({ "code": err.code, "message": masked(&err.message, &dir) }),
         };
-        assert_eq!(error, case["error"], "{}", case["name"]);
-        assert_eq!(json!(list_files(&dir, &dir)), case["after"], "{}", case["name"]);
+        ppo_common::assert_json_eq!(error, case["error"], "{}", case["name"]);
+        ppo_common::assert_json_eq!(json!(list_files(&dir, &dir)), case["after"], "{}", case["name"]);
     }
 
     // The endpoint.
@@ -90,7 +90,7 @@ async fn a_failed_write_is_nodes_error() {
     let captured = ppo_core::log::capture();
     let err = registry.invoke("social_setIgnored", json!({ "uid": CAROL, "ignored": true })).unwrap().await.unwrap_err();
     let rejected = masked(&format!("Error invoking remote method 'social_setIgnored': {}", err.js_string()), &dir);
-    assert_eq!(json!(rejected), golden["endpoint"]["rejected"]);
+    ppo_common::assert_json_eq!(json!(rejected), golden["endpoint"]["rejected"]);
     let warned: Vec<String> = captured
         .take()
         .into_iter()
@@ -100,6 +100,6 @@ async fn a_failed_write_is_nodes_error() {
     // (The "error" line is utils/ipc.ts's, of every endpoint that fails.)
     let expected: Vec<Value> =
         golden["endpoint"]["logged"].as_array().unwrap().iter().filter(|l| l.as_str().unwrap().starts_with("warn:")).cloned().collect();
-    assert_eq!(json!(warned), json!(expected));
+    ppo_common::assert_json_eq!(json!(warned), json!(expected));
     let _ = std::fs::remove_dir_all(&root);
 }
