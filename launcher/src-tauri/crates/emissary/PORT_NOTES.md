@@ -18,10 +18,13 @@ module per TypeScript file, with the file's name. `api.ts` is the page's half an
 |---|---|---|---|
 | `types.ts` | `types.rs` | no test file | - |
 | (JSON.stringify's numbers) | `js_number.rs` | - | - |
+| `host_cpu.ts` | `host_cpu.rs` | 4 / 4 | - |
+| `close.ts` | `close.rs` | 6 / 6 | - |
+| `update_watch.ts` | `update_watch.rs` | 7 / 7 | - |
 
 ## Left
 
-Everything but `types.ts`.
+`launch.ts`, `emissary.ts`, `ipc.ts`, `setup.ts`; golden files.
 
 ## How other crates use this
 

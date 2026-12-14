@@ -9,10 +9,16 @@ publish.workspace = true
 [dependencies]
 ppo-core.workspace = true
 ppo-ipc.workspace = true
-# fetchRetrying and fetchErrorMessage, removeTree, moveTree, throttleProgress, Node's path and fs errors, test mode.
+# fetchRetrying and fetchErrorMessage, removeTree, moveTree, throttleProgress, Node's path and fs errors, test mode, Date.parse.
 ppo-common = { path = "../common" }
+# room_handoff (game-status.json).
+ppo-dolphin-base = { path = "../dolphin_base" }
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 futures.workspace = true
 regex = "1"
+
+[target.'cfg(unix)'.dependencies]
+# process.kill(pid, "SIGTERM").
+libc = "0.2"
