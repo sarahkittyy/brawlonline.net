@@ -84,6 +84,6 @@ fn find_child<'a>(folder: &str, nodes: &'a mut [FolderResult], locale: &str) -> 
 /// Returns the tree structure of a folder.
 #[deprecated(note = "Use list_sub_folders_async from streaming_folder_service directly")]
 pub fn generate_sub_folder_tree(folder: &str, locale: &str) -> Vec<FolderResult> {
-    println!("generating subfolder tree for folder: {folder}");
+    crate::streaming_folder_service::console_write("stdout", format!("generating subfolder tree for folder: {folder}\n"));
     list_sub_folders_async(folder, locale)
 }

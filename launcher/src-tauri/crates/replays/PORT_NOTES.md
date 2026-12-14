@@ -185,8 +185,14 @@ Part 2 (the list):
   advanced, not async; their chunk size is a whole number (0: no progress yields, as the original's
   `n % 0`). `FolderTreeService::select` runs on a blocking thread and holds the tree while it reads;
   two selects at once come one after the other (the original's could interleave).
-- `console.warn` and `console.log` of the folder services are written to the standard error and
-  output of the process.
+- `console.warn` and `console.log` of the folder services go to the process's standard error and
+  output, as Node's console wrote them in the main process: the warning is util.format's text of
+  the fs error (`[Error: ENOENT: ..., opendir '...'] {` and its `errno` (libuv's number), `code`,
+  `syscall` and `path` in util.inspect's quotes, `}`). `console.json` (`tests/console.rs`): a missing
+  folder, a file, a name with both quotes, and a folder that is fine, through the four functions
+  that write. (The former text was "Error reading directory X: Error: <message>".) A write to a
+  closed stream is dropped (the original: main.ts's stream error listener). `errno` off Windows is
+  from a table of the common codes (Linux's and macOS' numbers), not compared.
 - `setup` takes the indexing pool, the settings and the Dolphin manager's functions in
   `ReplaysSetup`, and gives what the original handed the Dolphin manager and Electron's `app` as
   methods of `Replays` (see "Needs from others"). A payload that is not what a channel takes (a

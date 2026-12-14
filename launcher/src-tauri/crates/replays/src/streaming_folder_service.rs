@@ -71,9 +71,114 @@ pub(crate) fn read_dir(folder: &str) -> Result<Vec<(String, Kind)>, NodeFsError>
     Ok(list)
 }
 
+/// The console of the main process (stdout and stderr), not the log. A write that fails (the
+/// stream is closed) is dropped, as main.ts's stream error listener has it.
+static CONSOLE_KEPT: std::sync::Mutex<Option<Vec<(&'static str, String)>>> = std::sync::Mutex::new(None);
+
+/// `console.log(text)` (`stdout`) or `console.warn(text)` (`stderr`): the text and a line end.
+pub(crate) fn console_write(stream: &'static str, text: String) {
+    use std::io::Write;
+    if let Some(kept) = CONSOLE_KEPT.lock().unwrap().as_mut() {
+        kept.push((stream, text));
+        return;
+    }
+    let _ = match stream {
+        "stdout" => std::io::stdout().write_all(text.as_bytes()),
+        _ => std::io::stderr().write_all(text.as_bytes()),
+    };
+}
+
+/// For the tests: from now on what goes to the console is kept (`true`) or written (`false`); the
+/// answer is what was kept until now.
+#[doc(hidden)]
+pub fn keep_console(keep: bool) -> Vec<(&'static str, String)> {
+    let mut kept = CONSOLE_KEPT.lock().unwrap();
+    let before = kept.take().unwrap_or_default();
+    *kept = keep.then(Vec::new);
+    before
+}
+
+/// util.inspect of a text: in single quotes, else double quotes when it has a single one, else
+/// backquotes when it has both (and no `${`); a backslash, the quote and control characters
+/// escaped.
+fn inspect_string(text: &str) -> String {
+    let quote = if !text.contains('\'') {
+        '\''
+    } else if !text.contains('"') {
+        '"'
+    } else if !text.contains('`') && !text.contains("${") {
+        '`'
+    } else {
+        '\''
+    };
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push(quote);
+    for c in text.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            '\r' => out.push_str("\\r"),
+            '\u{8}' => out.push_str("\\b"),
+            '\u{c}' => out.push_str("\\f"),
+            c if c == quote => {
+                out.push('\\');
+                out.push(c);
+            }
+            c if (c as u32) < 0x20 || (0x7f..=0x9f).contains(&(c as u32)) => out.push_str(&format!("\\x{:02X}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push(quote);
+    out
+}
+
+/// A Node error's `errno`: libuv's number for its code (Windows: uv/errno.h's own numbers; elsewhere
+/// the system's errno, negative).
+fn errno_of(code: &str) -> i32 {
+    #[cfg(windows)]
+    const TABLE: &[(&str, i32)] = &[
+        ("E2BIG", -4093), ("EACCES", -4092), ("EAGAIN", -4088), ("EBADF", -4083), ("EBUSY", -4082),
+        ("EEXIST", -4075), ("EFAULT", -4074), ("EINTR", -4072), ("EINVAL", -4071), ("EIO", -4070),
+        ("EISDIR", -4068), ("ELOOP", -4067), ("EMFILE", -4066), ("ENAMETOOLONG", -4064), ("ENFILE", -4061),
+        ("ENODEV", -4059), ("ENOENT", -4058), ("ENOMEM", -4057), ("ENOSPC", -4055), ("ENOSYS", -4054),
+        ("ENOTDIR", -4052), ("ENOTEMPTY", -4051), ("ENOTSUP", -4049), ("EPERM", -4048), ("EROFS", -4043),
+        ("ETIMEDOUT", -4039), ("EXDEV", -4037), ("ENXIO", -4033), ("UNKNOWN", -4094),
+    ];
+    #[cfg(target_os = "macos")]
+    const TABLE: &[(&str, i32)] = &[
+        ("EPERM", -1), ("ENOENT", -2), ("EIO", -5), ("EBADF", -9), ("ENOMEM", -12), ("EACCES", -13),
+        ("EBUSY", -16), ("EEXIST", -17), ("ENOTDIR", -20), ("EISDIR", -21), ("EINVAL", -22), ("ENFILE", -23),
+        ("EMFILE", -24), ("ENOSPC", -28), ("EROFS", -30), ("ELOOP", -62), ("ENAMETOOLONG", -63), ("ENOTEMPTY", -66),
+    ];
+    #[cfg(not(any(windows, target_os = "macos")))]
+    const TABLE: &[(&str, i32)] = &[
+        ("EPERM", -1), ("ENOENT", -2), ("EIO", -5), ("EBADF", -9), ("ENOMEM", -12), ("EACCES", -13),
+        ("EBUSY", -16), ("EEXIST", -17), ("ENOTDIR", -20), ("EISDIR", -21), ("EINVAL", -22), ("ENFILE", -23),
+        ("EMFILE", -24), ("ENOSPC", -28), ("EROFS", -30), ("ENAMETOOLONG", -36), ("ENOTEMPTY", -39), ("ELOOP", -40),
+    ];
+    TABLE.iter().find(|(name, _)| *name == code).map_or(-4094, |(_, errno)| *errno)
+}
+
+/// `util.format(`Error reading directory ${folder}:`, err)` of a Node fs error (an Error without
+/// frames: `[Error: message]` and its own fields).
+fn warn_text(folder: &str, err: &NodeFsError) -> String {
+    let mut fields = vec![format!("errno: {}", errno_of(&err.code)), format!("code: {}", inspect_string(&err.code))];
+    if let Some(syscall) = &err.syscall {
+        fields.push(format!("syscall: {}", inspect_string(syscall)));
+    }
+    if let Some(path) = &err.path {
+        fields.push(format!("path: {}", inspect_string(path)));
+    }
+    if let Some(dest) = &err.dest {
+        fields.push(format!("dest: {}", inspect_string(dest)));
+    }
+    format!("Error reading directory {folder}: [Error: {}] {{\n  {}\n}}\n", err.message, fields.join(",\n  "))
+}
+
 /// `console.warn(`Error reading directory ${folder}:`, err)`: to the console, not to the log.
 fn warn(folder: &str, err: &NodeFsError) {
-    eprintln!("Error reading directory {folder}: Error: {}", err.message);
+    console_write("stderr", warn_text(folder, err));
 }
 
 fn folder_result(folder: &str, name: String) -> FolderResult {
