@@ -26,22 +26,21 @@ pub fn is_queue_target(code: &str) -> bool {
 }
 
 /// `queueOf`'s answer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QueueOf {
-    /// "unranked", "ranked" or "twos".
-    pub queue: &'static str,
+    /// "unranked", "ranked" or "twos" for a queue target; any other code is itself (the original's
+    /// `default: return { queue: code, ... }`).
+    pub queue: String,
     pub paired: bool,
 }
 
 /// The queue a queue target opens (`join-room.json`'s `queue`) and whether a launcher search paired it already.
-/// (`code` is a queue target: `is_queue_target`. Anything else comes back as an unpaired Unranked.)
+/// (The original's type takes a queue target; a code that is none comes back as the queue, unpaired.)
 pub fn queue_of(code: &str) -> QueueOf {
     match code {
-        QUEUE_UNRANKED_PAIRED => QueueOf { queue: QUEUE_UNRANKED, paired: true },
-        QUEUE_RANKED_PAIRED => QueueOf { queue: QUEUE_RANKED, paired: true },
-        QUEUE_RANKED => QueueOf { queue: QUEUE_RANKED, paired: false },
-        QUEUE_TWOS => QueueOf { queue: QUEUE_TWOS, paired: false },
-        _ => QueueOf { queue: QUEUE_UNRANKED, paired: false },
+        QUEUE_UNRANKED_PAIRED => QueueOf { queue: QUEUE_UNRANKED.to_string(), paired: true },
+        QUEUE_RANKED_PAIRED => QueueOf { queue: QUEUE_RANKED.to_string(), paired: true },
+        _ => QueueOf { queue: code.to_string(), paired: false },
     }
 }
 

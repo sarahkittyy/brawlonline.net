@@ -268,7 +268,7 @@ pub async fn write_room_request(
     } else if is_queue_target(code) {
         let target = queue_of(code);
         req.kind = Some("queue".into());
-        req.queue = Some(target.queue.to_string());
+        req.queue = Some(target.queue);
         req.paired = target.paired.then_some(true);
     } else if is_room_code(code) {
         req.code = Some(code.to_string());

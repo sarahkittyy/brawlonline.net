@@ -54,11 +54,9 @@ fn golden_codes() {
         assert_eq!(is_ruleset_code(code), case["ruleset"], "{code}");
         assert_eq!(is_hand_off_code(code), case["handOff"], "{code}");
         assert_eq!(is_queue_target(code), case["queueTarget"], "{code}");
-        // (queueOf takes queue targets only: the TypeScript's type.)
-        if is_queue_target(code) {
-            let queue = queue_of(code);
-            assert_json(&json!({ "queue": queue.queue, "paired": queue.paired }), &case["queueOf"], code);
-        }
+        // (queueOf's type takes queue targets; any other code comes back as the queue.)
+        let queue = queue_of(code);
+        assert_json(&json!({ "queue": queue.queue, "paired": queue.paired }), &case["queueOf"], code);
         assert_eq!(correct_room_code(code), case["corrected"].as_str().unwrap(), "{code}");
     }
 }

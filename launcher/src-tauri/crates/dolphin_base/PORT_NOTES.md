@@ -126,8 +126,6 @@ replay folder for `get_online_settings`.
   raw values, which only `serde_json`'s own serializers understand; the crate
   turns on its `raw_value` feature.
 - A rename over an open file may succeed on Windows where Node's fails.
-- `hand_off_target`: `queue_of` of a code that is no target is the unranked
-  queue (see "Looks wrong").
 - `missing_dlls`: `read_pe` returns the error the original throws.
 - `game_data`, `dolphin_tool`: the child's output is decoded whole (the
   original decodes each chunk: a character split between two chunks is
@@ -186,8 +184,8 @@ replay folder for `get_online_settings`.
   taken as the record; the entries set on it in a pass are not written.
   Ported as it is.
 - `hand_off_target.ts`, `queueOf`: for a code that is no target it returns
-  the code as the queue (its type says a queue). The port returns the unranked
-  queue.
+  the code as the queue (its type says a queue). Ported as it is (`QueueOf.queue`
+  is text; `leaves.json`'s 111 codes are all compared).
 - `game_data.ts`: the tool's output is decoded chunk by chunk, so a character
   of several bytes split between two chunks becomes replacement characters.
 - `mp4_concat.ts`, `out.samples.push(...samples)`: a call's arguments are
