@@ -12,7 +12,7 @@ depends on `ppo-dolphin-install`, so it cannot live in this crate without a cycl
 ## Order of the port (leaves first)
 
 1. `inflate64` - done
-2. `ini_text`, `qt_geometry`, `transition_page` (pure text)
+2. `ini_text`, `qt_geometry`, `transition_page` (pure text), `types` (enums and small types) - done
 3. `protocol` (pure: messages, hashes, ticket, game configs)
 4. `sdl_mapping`, `controls` (file text; controls needs `mods/controllers` from `ppo-dolphin-mods`)
 5. `pplus_card_blocks`, `card_build` (SD card from blocks; `ppo-brawl-assets`' writer)
@@ -28,11 +28,15 @@ depends on `ppo-dolphin-install`, so it cannot live in this crate without a cycl
 | TypeScript | Rust | Tests ported / total | Golden cases |
 |---|---|---|---|
 | `inflate64.ts` | `crates/brawlback_inflate64/src/lib.rs` | 5 / 5 | `inflate64.json.gz`: 198 whole streams (Node zlib's stored, fixed, level 1/9, Huffman-only, random, empty; 160 damaged by one bit, cut short, hand-made blocks) with the error's text; the pieces handed back per push for the fixture in 8 piece sizes, cut in 2, and a 9 MB stream that wraps the output buffer in 3 |
+| `ini_text.ts` | `src/ini_text.rs` (+ `src/text.rs`: `split(/\r?\n/)`, the section header regex, `toLowerCase`) | no test file of its own (its cases are in controls/match tests) | `text.json`: 15 ini files (CRLF, LF, lone CR, odd headers, U+2028, NBSP, non-ASCII) x 10 sections x 10 keys read, 3 section writes each, 5 value writes each |
+| `qt_geometry.ts` | `src/qt_geometry.rs` | 4 / 4 | `text.json`: 19 saved geometries (escapes, long hex/octal runs, quoted, damaged), 5 Qt.ini files read/written per section, `ourGameGeometry` 15 |
+| `transition_page.ts` | `src/transition_page.rs` | 3 / 3 (its other describe tests controls.ts) | `text.json`: the page for 4 matches (escaping, colours), the 5 phase texts |
+| `types.ts` | `src/types.rs` | - | - (the state's struct comes with the manager's port: `installed` and `match` are spread copies of the manager's own objects) |
 
 ## What is left
 
-Everything from step 2 on (see the order above). Tests not yet ported: all of `*.test.ts` except
-`inflate64.test.ts`. `brawlback.e2e.test.ts` is not part of the normal test run (it needs
+Everything from step 3 on (see the order above). Tests not yet ported: all of `*.test.ts` except
+`inflate64`, `qt_geometry`, the first describe of `transition_page`. `brawlback.e2e.test.ts` is not part of the normal test run (it needs
 `BRAWLBACK_E2E=1`, Brawlback's real release, a card and a disc, and starts two real Dolphins): it is
 not to be ported as a test that runs; `updates.test.ts` runs in the normal run (install.ts'
 `releaseSettings`, `latestRelease`, `platformPackage`, `isReleaseAsset`, `checkedSettings`).
@@ -50,6 +54,10 @@ not to be ported as a test that runs; `updates.test.ts` runs in the normal run (
 
 ## Looks wrong in the original
 
+- `ini_text.ts` `setIniValues` takes its sections and keys as objects, so a key that is an integer
+  ("0") would be handled before the others (`Object.entries` order). The Rust takes ordered slices
+  in the order the caller's literal writes them; no caller has integer keys.
+
 - `inflate64.ts`: a stream cut inside a dynamic block can make the decoder unpack the zero bytes it
   puts in past the end as literals for ever (memory runs out: "Array buffer allocation failed" in
   the golden script). Ported as it is; such cases are left out of the golden file.
@@ -58,4 +66,5 @@ not to be ported as a test that runs; `updates.test.ts` runs in the normal run (
 
 ## Deviations
 
-None so far.
+None so far. (`toLowerCase` is Rust's `to_lowercase`: both full Unicode lower-casing with the final
+sigma rule; their Unicode versions may differ for letters added lately.)
