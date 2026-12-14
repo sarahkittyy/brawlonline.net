@@ -1,9 +1,9 @@
 //! JavaScript's own behaviour that this module's results depend on, beyond what `ppo_common::js`
 //! has. Not a file of the TypeScript.
-// TODO(port): use ppo_common::js::... once it has these (JSON.stringify of a value, Number(string),
-// String(value), Date.parse, a string cut at a UTF-16 length).
+// `Number(string)`, `Date.parse` and `Date.now` are ppo-common's, given on here.
+// TODO(port): JSON.stringify of a value, String(value), a string cut at a UTF-16 length.
 
-use ppo_common::js::{is_white_space, number_to_string};
+use ppo_common::js::number_to_string;
 use serde_json::Value;
 
 /// `JSON.stringify(value)`: as serde_json writes it, but numbers the way JavaScript prints them
@@ -88,46 +88,9 @@ pub fn string_of(value: &Value) -> String {
     }
 }
 
-/// `Number(s)` of a string: white space trimmed, "" is 0, decimal with an optional sign and
-/// exponent, `Infinity`, `0x`/`0o`/`0b` without a sign; NaN for anything else.
+/// `Number(s)` of a string: ppo-common's.
 pub fn number(s: &str) -> f64 {
-    let s = s.trim_matches(is_white_space);
-    if s.is_empty() {
-        return 0.0;
-    }
-    for (prefix, radix) in [("0x", 16), ("0X", 16), ("0o", 8), ("0O", 8), ("0b", 2), ("0B", 2)] {
-        if let Some(digits) = s.strip_prefix(prefix) {
-            if digits.is_empty() || !digits.chars().all(|c| c.is_digit(radix)) {
-                return f64::NAN;
-            }
-            return digits.chars().fold(0.0, |n, c| n * radix as f64 + c.to_digit(radix).unwrap() as f64);
-        }
-    }
-    let (sign, body) = match s.as_bytes()[0] {
-        b'+' => (1.0, &s[1..]),
-        b'-' => (-1.0, &s[1..]),
-        _ => (1.0, s),
-    };
-    if body == "Infinity" {
-        return sign * f64::INFINITY;
-    }
-    // StrUnsignedDecimalLiteral: digits [. digits?] [exponent] | . digits [exponent]
-    let (mantissa, exponent) = match body.find(['e', 'E']) {
-        Some(at) => (&body[..at], Some(&body[at + 1..])),
-        None => (body, None),
-    };
-    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
-    let digits = |t: &str| t.bytes().all(|c| c.is_ascii_digit());
-    if !digits(whole) || !digits(fraction) || (whole.is_empty() && fraction.is_empty()) {
-        return f64::NAN;
-    }
-    if let Some(exponent) = exponent {
-        let e = exponent.strip_prefix(['+', '-']).unwrap_or(exponent);
-        if e.is_empty() || !digits(e) {
-            return f64::NAN;
-        }
-    }
-    sign * body.parse::<f64>().unwrap_or(f64::NAN)
+    ppo_common::js::string_to_number(s)
 }
 
 /// `s.slice(0, units)` where a lone surrogate would matter: `None` when the cut falls inside a
@@ -157,141 +120,14 @@ pub fn safe_integer(v: Option<&Value>) -> Option<i64> {
     integer(v).filter(|n| n.abs() <= 9_007_199_254_740_991.0).map(|n| n as i64)
 }
 
-/// `Date.parse(s)` for the date-time format of the language (`YYYY-MM-DDTHH:mm:ss.sssZ` and its
-/// shorter forms, as V8 reads them), in ms; NaN for anything else. V8 goes on to try older formats
-/// ("Dec 2, 2026 20:00"), which the server never writes: those are NaN here (PORT_NOTES.md).
+/// `Date.parse(s)`: V8's parser (ppo-common's `js_date`), local time in the system's zone.
 pub fn date_parse(s: &str) -> f64 {
-    parse_iso(s).unwrap_or(f64::NAN)
-}
-
-fn parse_iso(s: &str) -> Option<f64> {
-    let b = s.as_bytes();
-    let mut at = 0;
-    let digits = |at: &mut usize, n: usize| -> Option<i64> {
-        let part = b.get(*at..*at + n)?;
-        if !part.iter().all(u8::is_ascii_digit) {
-            return None;
-        }
-        *at += n;
-        Some(part.iter().fold(0, |v, d| v * 10 + (d - b'0') as i64))
-    };
-    let year = match b.first()? {
-        sign @ (b'+' | b'-') => {
-            at = 1;
-            let y = digits(&mut at, 6)?;
-            if *sign == b'-' {
-                if y == 0 {
-                    return None;
-                }
-                -y
-            } else {
-                y
-            }
-        }
-        _ => digits(&mut at, 4)?,
-    };
-    let (mut month, mut day) = (1, 1);
-    if b.get(at) == Some(&b'-') {
-        at += 1;
-        month = digits(&mut at, 2)?;
-        if b.get(at) == Some(&b'-') {
-            at += 1;
-            day = digits(&mut at, 2)?;
-        }
-    }
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
-        return None;
-    }
-    let (mut hour, mut minute, mut second, mut ms) = (0, 0, 0, 0);
-    let mut offset: Option<i64> = None;
-    let has_time = b.get(at) == Some(&b'T');
-    if has_time {
-        at += 1;
-        hour = digits(&mut at, 2)?;
-        if b.get(at) != Some(&b':') {
-            return None;
-        }
-        at += 1;
-        minute = digits(&mut at, 2)?;
-        if b.get(at) == Some(&b':') {
-            at += 1;
-            second = digits(&mut at, 2)?;
-            if b.get(at) == Some(&b'.') {
-                at += 1;
-                let start = at;
-                while b.get(at).is_some_and(u8::is_ascii_digit) {
-                    at += 1;
-                }
-                if at == start {
-                    return None;
-                }
-                // The first three digits count.
-                let mut frac = s[start..at.min(start + 3)].to_string();
-                while frac.len() < 3 {
-                    frac.push('0');
-                }
-                ms = frac.parse().ok()?;
-            }
-        }
-        if hour > 24 || minute > 59 || second > 59 || (hour == 24 && (minute, second, ms) != (0, 0, 0)) {
-            return None;
-        }
-        match b.get(at) {
-            Some(b'Z') => {
-                at += 1;
-                offset = Some(0);
-            }
-            Some(sign @ (b'+' | b'-')) => {
-                at += 1;
-                let h = digits(&mut at, 2)?;
-                if b.get(at) == Some(&b':') {
-                    at += 1;
-                }
-                let m = digits(&mut at, 2)?;
-                if h > 23 || m > 59 {
-                    return None;
-                }
-                let minutes = h * 60 + m;
-                offset = Some(if *sign == b'-' { -minutes } else { minutes });
-            }
-            _ => {}
-        }
-    }
-    if at != b.len() {
-        return None;
-    }
-    // Days from 1970 to the first of the month (a day past the month's end runs into the next).
-    let (y, m) = (year - (month <= 2) as i64, month);
-    let era = y.div_euclid(400);
-    let yoe = y.rem_euclid(400);
-    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146_097 + doe - 719_468;
-    let local = days * 86_400_000 + hour * 3_600_000 + minute * 60_000 + second * 1000 + ms;
-    let time = match offset {
-        Some(minutes) => local - minutes * 60_000,
-        // A date alone is UTC; a date and time without a zone is the computer's time.
-        None if !has_time => local,
-        None => local - local_offset_ms(local)?,
-    };
-    ((time as f64).abs() <= 8.64e15).then_some(time as f64)
-}
-
-/// The computer's zone offset for a local wall-clock time (ms since 1970 as if it were UTC).
-fn local_offset_ms(local: i64) -> Option<i64> {
-    use chrono::{Local, NaiveDateTime, Offset, TimeZone};
-    let naive: NaiveDateTime = chrono::DateTime::from_timestamp_millis(local)?.naive_utc();
-    let offset = match Local.from_local_datetime(&naive) {
-        chrono::LocalResult::Single(t) | chrono::LocalResult::Ambiguous(t, _) => t.offset().fix(),
-        // A time the clocks skipped: the zone as it was before.
-        chrono::LocalResult::None => Local.offset_from_utc_datetime(&naive).fix(),
-    };
-    Some(offset.local_minus_utc() as i64 * 1000)
+    ppo_common::js_date::date_parse(s, &ppo_common::js_date::local_zone())
 }
 
 /// `Date.now()`.
 pub fn date_now() -> f64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as f64).unwrap_or(0.0)
+    ppo_common::js::date_now()
 }
 
 /// `Math.random()`.

@@ -31,41 +31,9 @@ pub const MIN_SEND_GAP_MS: f64 = 4_000.0;
 const READY_TIMEOUT_MS: f64 = 5_000.0;
 const MAX_FRAME: usize = 1024 * 1024;
 
-/// `path.posix.join(...parts)`: the parts that are not empty joined with `/`, then normalized.
-// TODO(port): use ppo_common::node_path::posix::join once it has one.
+/// `path.posix.join(...parts)`: ppo-common's.
 fn posix_join(parts: &[&str]) -> String {
-    let joined = parts.iter().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join("/");
-    if joined.is_empty() {
-        return ".".into();
-    }
-    let absolute = joined.starts_with('/');
-    let trailing = joined.ends_with('/');
-    let mut out: Vec<&str> = Vec::new();
-    for part in joined.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => match out.last() {
-                Some(&last) if last != ".." => {
-                    out.pop();
-                }
-                _ if absolute => {}
-                _ => out.push(".."),
-            },
-            part => out.push(part),
-        }
-    }
-    let mut path = out.join("/");
-    if path.is_empty() && !absolute {
-        path.push('.');
-    }
-    if !path.is_empty() && trailing {
-        path.push('/');
-    }
-    if absolute {
-        format!("/{path}")
-    } else {
-        path
-    }
+    ppo_common::node_path::Flavor::Posix.join(parts)
 }
 
 /// Where the Discord app listens: discord-ipc-0..9 (Windows pipes; Unix sockets, Flatpak and Snap too).

@@ -111,12 +111,12 @@ It registers `discord_setActivity` and `discord_gameState`.
   `Fn(PathBuf) -> Future<Option<Value>>`: the status object when the read is `fresh`.
 - replays, for the Discord activity: `readReplayHeader` as `Fn(String) -> Future<Result<DiscordReplay, String>>`: the
   header's `stageId`, `gameBuild` and its players' `displayName`, `characterId`, `teamId`, or the error's message.
-- `ppo-common`: used for `badges`, `profile`, `js`, `constants`, `product`. `path.posix.join` is missing from
-  `ppo_common::node_path`: `discord_rpc.rs` has a private one (`TODO(port)`).
+- `ppo-common`: used for `badges`, `profile`, `js`, `js_date`, `node_path`, `constants`, `product`.
 - `ppo-common::js`: `src/js.rs` has what this crate needed and `ppo_common::js` did not have: `JSON.stringify` of a
-  value (numbers the JavaScript way, also indented), `Number(string)`, `String(value)`, `Date.parse`, a string cut at
-  a UTF-16 length that says when it cut a character in half, `Number.isInteger` / `isSafeInteger` of a JSON value,
-  `Date.now`, `Math.random`.
+  value (numbers the JavaScript way, also indented), `String(value)`, a string cut at a UTF-16 length that says when
+  it cut a character in half, `Number.isInteger` / `isSafeInteger` of a JSON value, `Math.random`. `Number(string)`,
+  `Date.parse` (now V8's whole parser, where the copy read ISO dates only) and `Date.now` are ppo-common's since work
+  package 25, and `path.posix.join` (discord_rpc.rs) is `ppo_common::node_path`'s.
 - The workspace: this crate asks for `reqwest` 0.13 with `rustls`, `stream`, `gzip`, `brotli`, `deflate` and without
   `http2` (Node's `fetch` speaks HTTP/1.1). Other crates that use reqwest should agree on the version and the TLS
   choice. `fetch_client()` in `social_client.rs` is a reqwest client that asks as Node's `fetch` does (the headers it
