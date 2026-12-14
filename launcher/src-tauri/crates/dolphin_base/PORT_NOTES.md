@@ -36,6 +36,7 @@ This file is kept current with every commit of the crate.
 | `dolphin/app_image_env/app_image_env.ts` | `src/app_image_env/app_image_env.rs` | 12 / 12 | `misc.json`: 200 environments (Linux, macOS, Windows) |
 | `dolphin/rosetta/install_rosetta.ts` | `src/rosetta/install_rosetta.rs` | none in the original | none (it runs macOS's osascript) |
 | `dolphin/snapshot_makers.ts` | `src/snapshot_makers.rs` | 19 / 19 (and one of the record file's text) | `snapshot.json`: 54 settings files (the held settings, their stamp, or the TypeError), 6 save folders with file times (file, folder, save and target stamps), 8 file names, 40 orders |
+| `dolphin/mp4_concat.ts` | `src/mp4_concat.rs` | 3 / 3 | `mp4.json`: 87 files described; 203 joins (150 files by SHA-256, size and tracks; 53 errors with what was left of the output); 522 damaged files, each described and joined three ways (1566 joins: 921 files, 645 errors of 28 kinds) |
 
 Helpers the port stands on, written here until `ppo-common` has them:
 
@@ -47,7 +48,7 @@ Helpers the port stands on, written here until `ppo-common` has them:
 
 ## Not ported yet
 
-`mp4_concat.ts`, `render_queue.ts`, `search_game_art.ts`.
+`render_queue.ts`, `search_game_art.ts`.
 
 ## Needs from others
 

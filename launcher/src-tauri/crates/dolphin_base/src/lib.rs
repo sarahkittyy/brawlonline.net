@@ -24,6 +24,7 @@ pub mod hand_off_target;
 pub mod input_delay_handoff;
 pub mod last_online_delay;
 pub mod missing_dlls;
+pub mod mp4_concat;
 pub mod netplay_args;
 pub mod playback_textures;
 pub mod playkey;

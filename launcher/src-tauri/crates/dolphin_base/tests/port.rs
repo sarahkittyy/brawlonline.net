@@ -50,3 +50,5 @@ mod app_image_env;
 mod room_watch_files;
 #[path = "port/snapshot_makers.rs"]
 mod snapshot_makers;
+#[path = "port/mp4_concat.rs"]
+mod mp4_concat;
