@@ -213,6 +213,13 @@ pub fn install_error(err: IpcError) -> ppo_dolphin_install::error::InstallError 
     ppo_dolphin_install::error::InstallError::new(err.message)
 }
 
+/// The launch gate's rejection (app_updater.ts `assertUpToDate` throws a
+/// `LauncherUpdateRequiredError`) as the Dolphin manager's error, keeping the class's name: the
+/// page's rejection reads `LauncherUpdateRequiredError: Version ... of the launcher is out. ...`.
+pub fn launch_gate_error(err: ppo_main::app_updater::LauncherUpdateRequiredError) -> ppo_dolphin_install::error::InstallError {
+    ppo_dolphin_install::error::InstallError::named(ppo_main::app_updater::LauncherUpdateRequiredError::NAME, err.message())
+}
+
 /// The replay module's saved clip from the Dolphin manager's PLAYBACK_STATUS event.
 pub fn saved_clips(clips: &[ppo_dolphin_base::types::SavedClip]) -> Vec<ppo_replays::highlights::manual_clips::SavedClip> {
     clips
@@ -379,6 +386,16 @@ mod tests {
         assert_eq!(failure(error(None)).status, 0.0);
         assert_eq!(value_of(Ok(Js::UNDEFINED)), Ok(Value::Null));
         assert_eq!(value_of(Ok(Js::of(serde_json::json!({ "modRooms": [] })))), Ok(serde_json::json!({ "modRooms": [] })));
+    }
+
+    #[test]
+    fn the_launch_gate_rejects_with_the_update_required_error_by_name() {
+        let err = launch_gate_error(ppo_main::app_updater::LauncherUpdateRequiredError { version: "0.9.1".into() });
+        assert_eq!(err.name(), "LauncherUpdateRequiredError");
+        assert_eq!(err.message, "Version 0.9.1 of the launcher is out. Update before starting Dolphin.");
+        let ipc: IpcError = err.into();
+        assert_eq!(ipc.name, "LauncherUpdateRequiredError");
+        assert_eq!(ipc.message, "Version 0.9.1 of the launcher is out. Update before starting Dolphin.");
     }
 
     #[test]

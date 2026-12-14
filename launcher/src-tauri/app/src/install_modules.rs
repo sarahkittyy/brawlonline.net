@@ -169,7 +169,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
         let updater = updater.clone();
         dolphin.set_launch_gate(Arc::new(move || {
             let updater = updater.clone();
-            async move { updater.assert_up_to_date().await.map_err(|err| ppo_dolphin_install::error::InstallError::new(err.message())) }.boxed()
+            async move { updater.assert_up_to_date().await.map_err(adapters::launch_gate_error) }.boxed()
         }));
     }
     // appUpdater.setBusyCheck(() => dolphinManager.isBusy());
