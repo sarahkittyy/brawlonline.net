@@ -129,6 +129,7 @@ async fn readdir(dir: &str) -> std::io::Result<Vec<String>> {
     while let Some(entry) = entries.next_entry().await? {
         names.push(entry.file_name().to_string_lossy().into_owned());
     }
+    ppo_common::node_fs::sort_as_readdir(&mut names, |n| n);
     Ok(names)
 }
 

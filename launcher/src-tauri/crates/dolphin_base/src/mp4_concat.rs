@@ -811,6 +811,16 @@ struct Handle {
     cursor: u64,
 }
 
+#[cfg(unix)]
+fn read_at_position(file: &File, buf: &mut [u8], pos: u64) -> std::io::Result<usize> {
+    std::os::unix::fs::FileExt::read_at(file, buf, pos)
+}
+
+#[cfg(windows)]
+fn read_at_position(file: &File, buf: &mut [u8], pos: u64) -> std::io::Result<usize> {
+    std::os::windows::fs::FileExt::seek_read(file, buf, pos)
+}
+
 /// `handles[s.file].read(b, 0, s.size, s.offset)`'s bytes: fewer than `size` at the file's end.
 fn read_sample(handle: &mut Handle, size: u32, offset: f64) -> DolphinResult<Vec<u8>> {
     if size == 0 {
@@ -818,9 +828,20 @@ fn read_sample(handle: &mut Handle, size: u32, offset: f64) -> DolphinResult<Vec
     }
     let safe = offset.is_finite() && offset.trunc() == offset && offset.abs() <= 9_007_199_254_740_991.0;
     let at = if safe { offset as u64 } else { handle.cursor };
-    handle.file.seek(SeekFrom::Start(at))?;
-    let mut data = Vec::new();
-    (&mut handle.file).take(size as u64).read_to_end(&mut data)?;
+    // A read at a position, as libuv's (pread; ReadFile at an offset on Windows): a position past
+    // the end gives nothing. (A seek there fails on Linux with EINVAL beyond the file system's
+    // largest file, where pread answers 0 bytes.)
+    let mut data = vec![0u8; size as usize];
+    let mut done = 0;
+    while done < data.len() {
+        match read_at_position(&handle.file, &mut data[done..], at + done as u64) {
+            Ok(0) => break,
+            Ok(n) => done += n,
+            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(err) => return Err(err.into()),
+        }
+    }
+    data.truncate(done);
     if !safe {
         handle.cursor += data.len() as u64;
     }
