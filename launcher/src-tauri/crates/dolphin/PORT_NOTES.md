@@ -13,7 +13,8 @@ setup/ipc and the traits other crates wait for). Kept current with every commit.
 | `manager.ts` part A (see the table below) | `src/manager/` | 6 / 6 (`move_main_folder.test.ts`) | 41 steps (`manager.golden.ts`) |
 | `manager.ts` part B (see the table below) | `src/manager/` | 5 / 5 (`plus_family_sd_card_jobs.test.ts` 3, `remove_project_plus.test.ts` 2) | 19 steps (`manager.golden.ts`) |
 | `manager.ts` part C (card migration, snapshot makers: 1946-2497 but prepareSearchGames) | `src/manager/card_migration.rs`, `src/manager/snapshots.rs` | 5 / 5 (`one_card_migration.test.ts`) | 14 steps (`manager.golden.ts`) |
-| `setup.ts`, `ipc.ts` | | part C | |
+| `setup.ts`, `ipc.ts` | `src/setup.rs` (`setup`, `DolphinIpcHost`), `src/ipc.rs` (the 34 channel names, `DOLPHIN_EVENT`) | none in TypeScript | 50 steps (`endpoints.golden.ts`) |
+| `snapshot_makers.ts` | dolphin_base `src/snapshot_makers.rs` (done there, with its 19 tests and golden) | | |
 
 The stand-in program for Dolphin is the crate's bin `ppo-dolphin-stand-in` (`stand_in/main.rs`):
 tests and golden scripts start it, never the real Dolphin. Its own arguments come before `--`:
@@ -133,9 +134,17 @@ State: P = ported, T = proved by ported tests, G = proved by golden runs.
 | 4335-4357 | _onStart, _onProgress, _onComplete | A | `progress.rs` | P, G |
 | 4366-4425 | GameFilesMoveResult, MainFolderMoveResult, isInside, fileId, defaultGameFilesTarget, confirmAdoptGameFiles | A | `moving.rs` | P, G, T (fileId: the EmissaryRecomp links) |
 
-Left: part C's range (1946-2497 but prepareSearchGames). The next method is `startCardMigration`
-(1980) with `_oneCardPerGame`, `_onePPlusCard`, `_cardFolder`; `cards.rs::wait_card_migration`
-already awaits `State.card_migration`.
+Every method of manager.ts is ported.
+
+## setup.ts
+
+`setup(registry, events, manager, host)` registers the 34 handlers of setup.ts in its order, sends
+every manager event as `dolphin_dolphinEvent`, and gives the manager back (setup.ts answers
+`{ dolphinManager }`). `DolphinIpcHost` is what it took from Electron: `open_path`
+(`shell.openPath`) and `install_rosetta` (dolphin_base's `install_rosetta_elevated` by default).
+The handlers print what setup.ts prints with `console.log` ("configuring dolphin...") to stdout.
+`getPPlusVersions` and `removePPlusRelease` run on a blocking thread of the runtime (see Needs from
+others: dolphin_install's `PPlusVersions::states` future is not `Send`).
 
 ## Golden
 
@@ -178,6 +187,29 @@ the scratch folder with its text. The script gives the same file twice in a row.
   the game switch request without a status, its close (CLOSED, the log, its close callback); a
   replay without a disc; closing a playback Dolphin that is not open; Remove on Project+ (removed.json).
 
+- The card migration (6 steps) and the snapshot makers' queries (8 steps): see the method table.
+
+`tests/golden/endpoints.golden.ts` runs setup.ts itself (`setupDolphinIpc`) with the real manager and
+SettingsManager, ipcMain and the windows stood in for, `fetch` offline and Node's sockets throwing;
+`tests/golden_endpoints.rs` invokes the same 50 payloads through the Rust `Registry` and compares the
+answer as the bridge sends it (or the rejection's `String(err)`), the events sent to the windows (the
+settings' too), the folders opened, the log lines and every file, per step. installDolphin and
+bundledDolphinReady are stand-ins (a move calls them; the real ones get Project+'s files). Steps: the
+paths of both types; settings folders opened (the User folder seeded); the play key stored, checked
+(same, keys in another order, another key, not an object), removed twice; the Brawl Online folder
+moved, already there, onto a file; highlights played with `updateOnly`; renders of nothing and of a
+replay that is not one; the playback overlay set and cleared; render jobs and a cancel of none;
+missing DLLs; the Project+ versions offline, an older release removed, Project+ removed; close if
+idle; the search's games (none, not set up); the switch request; a room joined in-game (not a code,
+nothing running), room launches (a ruleset that is not one, not a code, cancels of another's and
+none, a launch and its cancel); the chat key (read, set, refused keys); Rosetta; Configure until it
+closes. One answer differs and the test expects the Rust text (see Deviations: the move onto a
+file).
+
+Not invoked by the endpoints golden: downloadDolphin, softResetDolphin, hardResetDolphin,
+preparePPlusRelease, getProjectPlus, launchNetplayDolphin, replaceProjectPlusCard, viewSlpReplay,
+and playHighlights/renderHighlights that play or queue: each gets Project+'s files (a download).
+
 Not covered by a golden run: everything that gets Project+'s files (it downloads its release from
 GitHub; the scripts never do): Play booting the game, a replay or render with a disc, Project
 Punch with a disc, a supported mod of Project+ (it also needs a real FAT card), preparePPlusRelease,
@@ -193,6 +225,13 @@ old files that cannot be deleted; `_repairBundledDolphin` with a broken install.
   (`process.env`; the default reads the process's). Also `search_game_art_host()`: Electron's
   `net.fetch` and `nativeImage` for a search game's picture (dolphin_base `SearchGameArtHost`); the
   default answers None, and then no picture is kept.
+- **dolphin_install**: `fsx::mkdir_p` (used by `move_game_files`) is `create_dir_all`, whose error
+  names the folder it could not make with EEXIST where Node's `mkdir(..., { recursive: true })`
+  names the file in the way with ENOTDIR (the Brawl Online folder moved onto a file: "ENOTDIR: not
+  a directory, mkdir '<file>'"). spectate's `js::mkdir_recursive_sync` makes folders as Node does.
+- **dolphin_install**: `PPlusVersions::states()`'s future is not `Send` (it holds an iterator of
+  closures across an await); collecting `listed` into a `Vec` first would let setup.rs await it on
+  the runtime instead of a blocking thread.
 - **dolphin_base**: `DolphinNetplayClosedEvent.exit_code` and `DolphinPlaybackClosedEvent.exit_code`
   are `Option<i32>`; a Windows exit code is a DWORD (a crash is 3221225477), which Node reports as
   is. The port casts (`closed_code`), so such a code wraps to a negative number until the type is
@@ -312,3 +351,21 @@ old files that cannot be deleted; `_repairBundledDolphin` with a broken install.
 - The play-anyway question's listener holds a weak reference to its playback instance (the
   original's closure keeps it alive).
 - `pplus_versions()` takes `TestHooks.pplus_versions_fetch` as the store's fetch when set (tests only).
+- setup.rs: a payload that is not what ipc.ts types is refused by the registry with its own text
+  ("<channel>: the payload is not what the endpoint takes: ..."), where setup.ts goes on with it: a
+  `dolphinType` other than "netplay"/"playback" (the original takes it as playback's), a playback
+  overlay without `toasts`. A `reason` of preparePPlusRelease other than "replay"/"download" is none.
+- The Brawl Online folder moved onto a file: "EEXIST: file already exists, mkdir '<file>\Brawl
+  Online\Game Files'" where the original says "ENOTDIR: not a directory, mkdir '<file>'" (dolphin_install,
+  see Needs from others).
+- `_cardJob`: a waiter whose job ended yields until the job's own task has taken its entry out of
+  the map (in the original the job's `finally` runs a tick before any waiter goes on; without the
+  yield a waiter could read the finished entry again and again on its thread, and a test hung one
+  run in five).
+- The card migration: a file of a copy's manifest whose path or hash is not text fails the copy with
+  "A file of the copy's manifest has no path or hash" (the original compares whatever is there).
+- The snapshot maker's Dolphin is started with CREATE_NO_WINDOW only (Node's `windowsHide` also asks
+  for SW_HIDE); its NAND copy follows links (Node's `cp` copies a link as a link); a spawn failure's
+  message is built from the error's code as Node words it.
+- checkPlayKeyExists: a play key file that is not JSON is logged with serde's parse error text, not V8's.
+- renderHighlights: a request without `names[0]` names the video "" (the original's `undefined`).

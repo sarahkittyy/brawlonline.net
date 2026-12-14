@@ -247,6 +247,13 @@ impl DolphinManager {
                     if let Some(id) = watcher {
                         running.watchers.lock().unwrap().retain(|(w, _)| *w != id);
                     }
+                    // The original's job deletes its entry before a waiter goes on (the waiter's `await done.catch()`
+                    // is a tick behind the job's own `await done`). Here the job's task may not have run yet: the
+                    // waiter lets it, rather than reading the finished entry again and again on its thread (where the
+                    // job's task, woken last, can wait behind it for ever).
+                    while self.state().plus_family_sd_card_jobs.get(card).is_some_and(|e| Arc::ptr_eq(&e.watchers, &running.watchers)) {
+                        tokio::task::yield_now().await;
+                    }
                 }
                 Turn::Mine(task, watchers) => {
                     let full = task.promise.clone();

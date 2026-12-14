@@ -593,7 +593,13 @@ impl DolphinManager {
     }
 
     /// Stops the playback instance `id` and forgets it once it closed (10 s at most).
-    pub(crate) async fn stop_playback(&self, id: &str, instance: &PlaybackDolphinInstance) {
+    pub(crate) fn stop_playback(&self, id: &str, instance: &PlaybackDolphinInstance) -> futures::future::BoxFuture<'static, ()> {
+        // (Owned and boxed: callers' futures stay provably Send through the IPC handlers' closures.)
+        let (this, id, instance) = (self.clone(), id.to_owned(), instance.clone());
+        async move { this.stop_playback_now(&id, &instance).await }.boxed()
+    }
+
+    async fn stop_playback_now(&self, id: &str, instance: &PlaybackDolphinInstance) {
         let (tx, rx) = tokio::sync::oneshot::channel::<()>();
         let tx = std::sync::Mutex::new(Some(tx));
         instance.once_close(move |_, _| {
