@@ -86,6 +86,7 @@ fn fixture() -> Fixture {
         accent: Some("#3366ff".into()),
         clip: Some("#ff9933".into()),
         toasts: Vec::new(),
+        raw: None,
     })));
     let statuses: Arc<Mutex<Vec<ReplayPlaybackStatus>>> = Arc::default();
     let files = RoomWatchFiles::new(RoomWatchFilesDeps {
@@ -128,11 +129,16 @@ async fn hands_on_each_new_clips_file_once_and_writes_the_seek_bars_side_when_it
     second["endFrame"] = json!(2600);
     more["savedClips"].as_array_mut().unwrap().push(second);
     write(&f.tmp.join(&[ROOM_WATCH_CLIPS_FILE]), more.to_string());
-    *f.overlay.lock().unwrap() = Some(PlaybackOverlayFile { accent: None, clip: None, toasts: Vec::new() });
+    *f.overlay.lock().unwrap() = Some(PlaybackOverlayFile { accent: None, clip: None, toasts: Vec::new(), raw: None });
     f.files.tick().await;
     assert_eq!(f.statuses.lock().unwrap().len(), 2);
     assert_eq!(f.statuses.lock().unwrap()[1].saved_clips.as_ref().unwrap().len(), 2);
     assert_eq!(serde_json::from_str::<Value>(&read(&overlay_file)).unwrap(), json!({ "toasts": [] }));
+
+    // The page's object is written as it came: no toasts, a field of its own, its key order.
+    *f.overlay.lock().unwrap() = Some(PlaybackOverlayFile::from_raw(json!({ "mine": 1, "accent": "#123456" })));
+    f.files.tick().await;
+    assert_eq!(read(&overlay_file), r##"{"mine":1,"accent":"#123456"}"##);
 
     *f.overlay.lock().unwrap() = None;
     f.files.tick().await;

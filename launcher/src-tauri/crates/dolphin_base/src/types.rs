@@ -151,7 +151,13 @@ pub struct PlaybackMark {
 
 /// The launcher's side of the playback Dolphin's seek bar (`<comm file>.overlay.json`, ReplayPlayback.h): the
 /// launcher's colour, and the renders asked for from its clip mode, as they go.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+///
+/// The page's object is written as it came (`raw`, see [`PlaybackOverlayFile::from_raw`]): the
+/// original passes it on to JSON.stringify unchecked, so an overlay without `toasts`, or with
+/// fields of its own, is written as it is. One made here (`raw` none) is written from its fields.
+#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Serialize, Deserialize)]
+#[serde(remote = "Self")]
 pub struct PlaybackOverlayFile {
     /// "#rrggbb".
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -159,7 +165,36 @@ pub struct PlaybackOverlayFile {
     /// "#rrggbb": clip mode's colour, opposite the accent (theme_color.ts clipColorOf).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clip: Option<String>,
+    #[serde(default)]
     pub toasts: Vec<PlaybackOverlayToast>,
+    /// The page's object, written in place of the fields when present.
+    #[serde(skip)]
+    pub raw: Option<serde_json::Value>,
+}
+
+impl Serialize for PlaybackOverlayFile {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match &self.raw {
+            Some(raw) => raw.serialize(serializer),
+            None => PlaybackOverlayFile::serialize(self, serializer),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for PlaybackOverlayFile {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        PlaybackOverlayFile::deserialize(deserializer)
+    }
+}
+
+impl PlaybackOverlayFile {
+    /// The page's overlay as the original keeps it: the object itself (`raw`), with the fields
+    /// read where they are what they should be (the rest default).
+    pub fn from_raw(value: serde_json::Value) -> Self {
+        let mut overlay: PlaybackOverlayFile = serde_json::from_value(value.clone()).unwrap_or_default();
+        overlay.raw = Some(value);
+        overlay
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
