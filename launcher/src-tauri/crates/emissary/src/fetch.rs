@@ -1,14 +1,13 @@
 //! `fetch` as emissary.ts uses it (its `Fetch` type): a GET or a HEAD, its own headers, a manual
 //! redirect, a signal; the answer's status, headers, final URL and body. [`NodeLikeFetch`] is the
-//! launcher's (Node's fetch: `ppo_common::node_fetch` for the GETs, with its headers and error
-//! texts); tests and `PPO_EMISSARY_RELEASES` ([`local_releases_fetch`]) give their own.
+//! launcher's (Node's fetch: `ppo_common::node_fetch`, byte for byte, with its error texts); tests and `PPO_EMISSARY_RELEASES` ([`local_releases_fetch`]) give their own.
 
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use futures::future::BoxFuture;
-use ppo_common::download::{Body, Transport};
+use ppo_common::download::Body;
 use ppo_common::fetch_error::JsError;
-use ppo_common::node_fetch::NodeFetch;
+use ppo_common::node_fetch::{HeadersInit, NodeFetch, Redirect, RequestInit};
 
 use crate::abort::AbortSignal;
 
@@ -112,27 +111,9 @@ impl Body for AbortableBody {
     }
 }
 
-/// The launcher's fetch: Node's (`ppo_common::node_fetch`) for a GET; a HEAD with a manual
-/// redirect (the latest-release page) through a client of its own with Node's request headers.
+/// The launcher's fetch: Node's (`ppo_common::node_fetch`, ppo-http's undici: the request written as Node's
+/// fetch writes it, `redirect: "manual"` handing the 3xx on).
 pub struct NodeLikeFetch;
-
-fn manual_client() -> &'static reqwest::Client {
-    static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-    CLIENT.get_or_init(|| {
-        let mut headers = reqwest::header::HeaderMap::new();
-        for (name, value) in [("connection", "keep-alive"), ("accept", "*/*"), ("accept-language", "*"), ("sec-fetch-mode", "cors"), ("user-agent", "node")] {
-            headers.insert(name, reqwest::header::HeaderValue::from_static(value));
-        }
-        reqwest::Client::builder()
-            .http1_only()
-            .redirect(reqwest::redirect::Policy::none())
-            .referer(false)
-            .connect_timeout(std::time::Duration::from_secs(10))
-            .default_headers(headers)
-            .build()
-            .expect("the HTTP client")
-    })
-}
 
 impl Fetch for NodeLikeFetch {
     fn fetch(&self, url: String, init: FetchInit) -> BoxFuture<'static, Result<Response, JsError>> {
@@ -141,30 +122,14 @@ impl Fetch for NodeLikeFetch {
                 return Err(aborted_error());
             }
             let request = async {
-                if init.method.is_none() && !init.redirect_manual {
-                    let answer = NodeFetch.fetch(&url, &init.headers).await?;
-                    return Ok(Response { status: answer.status, url: url.clone(), headers: answer.headers, body: answer.body });
-                }
-                let mut request = manual_client().request(reqwest::Method::from_bytes(init.method.unwrap_or("GET").as_bytes()).unwrap(), &url);
-                for (name, value) in &init.headers {
-                    request = request.header(name.to_ascii_lowercase(), value);
-                }
-                let encoding = if url.starts_with("https:") { "br, gzip, deflate" } else { "gzip, deflate" };
-                let response = request.header("accept-encoding", encoding).send().await.map_err(|err| {
-                    // (Node's own texts for a request without an answer are node_fetch's; this one says reqwest's.)
-                    let mut text = err.to_string();
-                    let mut source = std::error::Error::source(&err);
-                    while let Some(s) = source {
-                        text = s.to_string();
-                        source = s.source();
-                    }
-                    JsError::fetch_failed(JsError::error(text))
-                })?;
-                let headers = response.headers().iter().map(|(n, v)| (n.as_str().to_owned(), String::from_utf8_lossy(v.as_bytes()).into_owned())).collect();
-                let status = response.status().as_u16();
-                let final_url = response.url().to_string();
-                let bytes = response.bytes().await.map(|b| b.to_vec()).unwrap_or_default();
-                Ok(Response { status, url: final_url, headers, body: Some(Box::new(BytesBody(Some(bytes)))) })
+                let request_init = RequestInit {
+                    method: init.method.map(str::to_owned),
+                    headers: HeadersInit::List(init.headers.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect()),
+                    redirect: if init.redirect_manual { Redirect::Manual } else { Redirect::Follow },
+                    ..RequestInit::default()
+                };
+                let answer = NodeFetch.request(&url, request_init).await?;
+                Ok(Response { status: answer.status, url: answer.url, headers: answer.headers, body: answer.body })
             };
             let answer: Result<Response, JsError> = match init.signal.clone() {
                 Some(signal) => tokio::select! {

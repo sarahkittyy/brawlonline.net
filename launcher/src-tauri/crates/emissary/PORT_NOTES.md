@@ -76,8 +76,10 @@ game.json and staged.json have no golden file (current.json's, written by the sa
   would hand it on as it is. Only a hand-edited file has one.
 - `compareTags` of two tags with the same numbers ends with UTF-16 order (`ppo_common::js::compare`), not
   `localeCompare` (ICU). Tags are `[\w.+-]`; they differ only where a capital letter meets another letter (`v1a` / `v1B`: 4 of pure.golden.ts' 225 pairs, which the test checks as reversed).
-- The HEAD request to the latest-release page (`redirect: "manual"`) is reqwest's, with Node's request headers; a
-  request that gets no answer says reqwest's innermost error text, not undici's `cause`.
+- (Removed in package 27: every request, the HEAD to the latest-release page with `redirect: "manual"` included,
+  goes through `ppo_common::node_fetch`, ppo-http's undici, so it leaves as Node's fetch writes it and fails with
+  its texts; a GET's `res.url` is the address after redirects. ppo-http's own deviations remain: the TLS
+  ClientHello and TLS error texts are rustls'.)
 - `prepare_for_play` returns `Err` where the TypeScript's promise rejects (only when the staged version can't be
   switched to).
 - The bug-540 test (current.json held open as the game closes) holds the file without FILE_SHARE_DELETE: Rust's
