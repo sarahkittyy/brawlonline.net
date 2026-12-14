@@ -89,8 +89,10 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
   runs), the id's test of its text (`/^[a-z0-9][a-z0-9-]*$/.test(5)` passes) before `path.join`
   refuses one that is no text (ERR_INVALID_ARG_TYPE), `removeRelease`'s read of null's `release`
   for an undefined id while no download runs, a release that is no text found in no folder, and
-  utils/ipc.ts's hash failing for a BigInt after the answer. What still differs: a null payload is
-  no payload (ppo-ipc's plain value cannot tell them apart); an id or release that is no text goes
+  utils/ipc.ts's hash failing for a BigInt after the answer. The handlers take the bridge's value
+  (`Registry::handle_wire`), so a null payload is null as in the original ("of 'object null' as it
+  is null."; the eight null steps are compared with the original's own, six differed before). What
+  still differs: an id or release that is no text goes
   to the games manager as its text (its queue keeps the page's value, below); a Date's text names
   its zone by the IANA name.
 

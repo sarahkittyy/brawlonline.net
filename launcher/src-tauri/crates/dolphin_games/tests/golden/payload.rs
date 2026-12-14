@@ -3,10 +3,9 @@
 //! them or the rejection's text, events, calls of the managers, URLs fetched, folders opened and
 //! log lines.
 //!
-//! Two things the golden file has that the port cannot give, each compared as named here:
-//! - a null payload arrives as the bridge sends it, which is the same as no payload (ppo_ipc's
-//!   `plain`): that step is compared with the step of no payload;
-//! - a Date's text names its zone by the IANA name (V8: ICU's long name).
+//! One thing the golden file has that the port cannot give, compared as named here: a Date's text
+//! names its zone by the IANA name (V8: ICU's long name). A null payload is compared with the
+//! original's step for null (the handlers take the bridge's value, where null is not undefined).
 
 use crate::common::{response, TempDir};
 use futures::future::BoxFuture;
@@ -138,9 +137,6 @@ async fn the_endpoints_take_any_payload_as_the_original_did() {
     captured.take();
 
     let steps = g["steps"].as_array().unwrap();
-    let of = |channel: &str, name: &str| -> &Value {
-        steps.iter().find(|s| s["channel"] == channel && s["name"] == name).unwrap_or_else(|| panic!("no step {channel} {name}"))
-    };
     let mut wrong = Vec::new();
     for (i, step) in steps.iter().enumerate() {
         let channel = step["channel"].as_str().unwrap();
@@ -171,8 +167,7 @@ async fn the_endpoints_take_any_payload_as_the_original_did() {
         let escaped = serde_json::to_string(&dir).unwrap();
         let got = got.to_string().replace(&escaped[1..escaped.len() - 1], "<dir>");
 
-        // What the step's payload arrives as.
-        let theirs = if name == "payload null" { of(channel, "payload no payload") } else { step };
+        let theirs = step;
         let mut want = json!({});
         for key in ["result", "error", "events", "calls", "fetched", "opened", "log"] {
             if let Some(v) = theirs.get(key) {

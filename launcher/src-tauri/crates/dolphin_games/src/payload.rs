@@ -20,14 +20,10 @@ use ppo_ipc::IpcError;
 
 type Thrown<T> = Result<T, IpcError>;
 
-/// The payload as a handler's code had it. The bridge sends `undefined` and `null` alike as null
-/// (ppo_ipc's `plain`), so a null payload reads as undefined, which is what the page sends when it
-/// sends nothing.
+/// The payload as a handler's code had it: the handlers are registered with `handle_wire`, so this
+/// is the bridge's value, where no payload (undefined) and null are two things, as in Electron.
 pub fn of(payload: &Value) -> JsValue {
-    match payload {
-        Value::Null => JsValue::Undefined,
-        other => JsValue::from_wire(other),
-    }
+    JsValue::from_wire(payload)
 }
 
 /// V8's TypeError.

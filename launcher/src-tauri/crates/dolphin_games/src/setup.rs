@@ -200,7 +200,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GamesSetup) -> Games
     // handler's destructuring and the games manager read it, and after an answer, written for
     // utils/ipc.ts's hash (a BigInt in it fails the call).
     let (h, m) = (handle.clone(), mods.clone());
-    registry.handle(GAMES_GET_STATE, move |raw: Value| {
+    registry.handle_wire(GAMES_GET_STATE, move |raw: Value| {
         let (h, m) = (h.clone(), m.clone());
         async move {
             let p = js::of(&raw);
@@ -221,7 +221,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GamesSetup) -> Games
     });
 
     let (h, d, m) = (handle.clone(), dolphin.clone(), mods.clone());
-    registry.handle(GAMES_INSTALL, move |raw: Value| {
+    registry.handle_wire(GAMES_INSTALL, move |raw: Value| {
         let (h, d, m) = (h.clone(), d.clone(), m.clone());
         async move {
             let p = js::of(&raw);
@@ -237,7 +237,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GamesSetup) -> Games
     });
 
     let h = handle.clone();
-    registry.handle(GAMES_INSTALL_RELEASE, move |raw: Value| {
+    registry.handle_wire(GAMES_INSTALL_RELEASE, move |raw: Value| {
         let h = h.clone();
         async move {
             let p = js::of(&raw);
@@ -253,7 +253,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GamesSetup) -> Games
     });
 
     let h = handle.clone();
-    registry.handle(GAMES_CANCEL, move |raw: Value| {
+    registry.handle_wire(GAMES_CANCEL, move |raw: Value| {
         let h = h.clone();
         async move {
             let p = js::of(&raw);
@@ -263,7 +263,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GamesSetup) -> Games
     });
 
     let (h, d, m) = (handle.clone(), dolphin.clone(), mods.clone());
-    registry.handle(GAMES_REMOVE, move |raw: Value| {
+    registry.handle_wire(GAMES_REMOVE, move |raw: Value| {
         let (h, d, m) = (h.clone(), d.clone(), m.clone());
         async move {
             let p = js::of(&raw);
@@ -277,7 +277,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GamesSetup) -> Games
     });
 
     let h = handle.clone();
-    registry.handle(GAMES_REMOVE_RELEASE, move |raw: Value| {
+    registry.handle_wire(GAMES_REMOVE_RELEASE, move |raw: Value| {
         let h = h.clone();
         async move {
             let p = js::of(&raw);
@@ -301,7 +301,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GamesSetup) -> Games
     });
 
     let h = handle.clone();
-    registry.handle(GAMES_ON_DISK, move |raw: Value| {
+    registry.handle_wire(GAMES_ON_DISK, move |raw: Value| {
         let h = h.clone();
         async move {
             let p = js::of(&raw);
@@ -310,7 +310,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GamesSetup) -> Games
     });
 
     let h = handle.clone();
-    registry.handle(GAMES_OPEN_FOLDER, move |raw: Value| {
+    registry.handle_wire(GAMES_OPEN_FOLDER, move |raw: Value| {
         let (h, open_path) = (h.clone(), open_path.clone());
         async move {
             let p = js::of(&raw);
