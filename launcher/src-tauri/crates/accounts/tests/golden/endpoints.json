@@ -1,0 +1,4009 @@
+{
+ "groups": [
+  {
+   "name": "macOS in test mode: the tokens as they are",
+   "env": {
+    "PPO_ACCOUNTS_URL": "http://127.0.0.1:<port>"
+   },
+   "platform": "darwin",
+   "isPackaged": false,
+   "testModeActive": true,
+   "sessions": "{\n  \"version\": 1,\n  \"sessions\": {\n    \"0b6f2a5e-0000-4000-8000-000000000001\": \"plain:tok-1\",\n    \"0b6f2a5e-0000-4000-8000-000000000002\": \"enc:dGhlIGtleSBpcyBub3QgaGVyZQ==\",\n    \"weird\": \"secret\",\n    \"number\": 5,\n    \"empty\": \"plain:\"\n  }\n}",
+   "setupLog": [
+    "info (accounts): Accounts API: http://127.0.0.1:<port>"
+   ],
+   "returned": {
+    "serviceUrls": "{\"accountsApi\":\"http://127.0.0.1:<port>\",\"website\":\"http://127.0.0.1:<port>\",\"matchmakingHost\":\"mm.brawlonline.net\",\"launcherUpdates\":\"https://brawlonline.net/updates/launcher\"}"
+   },
+   "steps": [
+    {
+     "name": "serviceUrls",
+     "channel": "accounts_serviceUrls",
+     "payload": {},
+     "requests": [],
+     "result": {
+      "accountsApi": "http://127.0.0.1:<port>",
+      "website": "http://127.0.0.1:<port>",
+      "matchmakingHost": "mm.brawlonline.net",
+      "launcherUpdates": "https://brawlonline.net/updates/launcher"
+     },
+     "log": []
+    },
+    {
+     "name": "hasSession",
+     "channel": "accounts_hasSession",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "requests": [],
+     "result": {
+      "ok": true,
+      "value": true
+     },
+     "log": []
+    },
+    {
+     "name": "hasSession, a key it cannot decrypt",
+     "channel": "accounts_hasSession",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000002"
+     },
+     "requests": [],
+     "result": {
+      "ok": true,
+      "value": false
+     },
+     "log": [
+      "warn (accounts/sessions): Could not decrypt the stored session for 0b6f2a5e-0000-4000-8000-000000000002; it will need a new login Error: no cipher"
+     ]
+    },
+    {
+     "name": "hasSession, an encoding it does not know",
+     "channel": "accounts_hasSession",
+     "payload": {
+      "uid": "weird"
+     },
+     "requests": [],
+     "result": {
+      "ok": true,
+      "value": false
+     },
+     "log": [
+      "warn (accounts/sessions): Could not decrypt the stored session for weird; it will need a new login Error: unknown session encoding"
+     ]
+    },
+    {
+     "name": "hasSession, a number",
+     "channel": "accounts_hasSession",
+     "payload": {
+      "uid": "number"
+     },
+     "requests": [],
+     "result": {
+      "ok": true,
+      "value": false
+     },
+     "log": [
+      "warn (accounts/sessions): Could not decrypt the stored session for number; it will need a new login TypeError: stored.startsWith is not a function"
+     ]
+    },
+    {
+     "name": "hasSession, an empty token",
+     "channel": "accounts_hasSession",
+     "payload": {
+      "uid": "empty"
+     },
+     "requests": [],
+     "result": {
+      "ok": true,
+      "value": false
+     },
+     "log": []
+    },
+    {
+     "name": "hasSession, nobody",
+     "channel": "accounts_hasSession",
+     "payload": {
+      "uid": "nobody"
+     },
+     "requests": [],
+     "result": {
+      "ok": true,
+      "value": false
+     },
+     "log": []
+    },
+    {
+     "name": "hasSession without a uid",
+     "channel": "accounts_hasSession",
+     "payload": {},
+     "requests": [],
+     "result": {
+      "ok": true,
+      "value": false
+     },
+     "log": []
+    },
+    {
+     "name": "me",
+     "channel": "accounts_me",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"email\":\"alice@example.test\",\"emailVerified\":true,\"emailVerificationRequired\":true,\"displayName\":\"alice\",\"connectCode\":\"ALIC#1\",\"playKey\":\"pk\",\"latestVersion\":\"0.1.0\",\"role\":\"user\",\"userJson\":{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"playKey\":\"pk\",\"connectCode\":\"ALIC#1\",\"displayName\":\"alice\",\"latestVersion\":\"0.1.0\"}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+       "email": "alice@example.test",
+       "emailVerified": true,
+       "emailVerificationRequired": true,
+       "displayName": "alice",
+       "connectCode": "ALIC#1",
+       "playKey": "pk",
+       "latestVersion": "0.1.0",
+       "role": "user",
+       "userJson": {
+        "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+        "playKey": "pk",
+        "connectCode": "ALIC#1",
+        "displayName": "alice",
+        "latestVersion": "0.1.0"
+       }
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "me, an empty token",
+     "channel": "accounts_me",
+     "payload": {
+      "uid": "empty"
+     },
+     "requests": [],
+     "result": {
+      "ok": false,
+      "error": {
+       "code": "no_session",
+       "message": "Your session has expired. Please log in again.",
+       "status": 401
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "me, a number for the uid",
+     "channel": "accounts_me",
+     "payload": {
+      "uid": 5
+     },
+     "requests": [],
+     "result": {
+      "ok": false,
+      "error": {
+       "code": "no_session",
+       "message": "Your session has expired. Please log in again.",
+       "status": 401
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "me, null for the uid",
+     "channel": "accounts_me",
+     "payload": {
+      "uid": null
+     },
+     "requests": [],
+     "result": {
+      "ok": false,
+      "error": {
+       "code": "no_session",
+       "message": "Your session has expired. Please log in again.",
+       "status": 401
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "resendVerification",
+     "channel": "accounts_resendVerification",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 204
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/auth/verify-email/resend HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": null
+     },
+     "log": []
+    },
+    {
+     "name": "changeEmail",
+     "channel": "accounts_changeEmail",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "email": "new@example.test"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"email\":\"new@example.test\",\"emailVerified\":false,\"emailVerificationRequired\":true,\"displayName\":\"alice\",\"connectCode\":\"ALIC#1\",\"playKey\":\"pk\",\"latestVersion\":\"0.1.0\",\"role\":\"user\",\"userJson\":{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"playKey\":\"pk\",\"connectCode\":\"ALIC#1\",\"displayName\":\"alice\",\"latestVersion\":\"0.1.0\"}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/auth/change-email HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"email\":\"new@example.test\"}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+       "email": "new@example.test",
+       "emailVerified": false,
+       "emailVerificationRequired": true,
+       "displayName": "alice",
+       "connectCode": "ALIC#1",
+       "playKey": "pk",
+       "latestVersion": "0.1.0",
+       "role": "user",
+       "userJson": {
+        "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+        "playKey": "pk",
+        "connectCode": "ALIC#1",
+        "displayName": "alice",
+        "latestVersion": "0.1.0"
+       }
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "requestPasswordReset",
+     "channel": "accounts_requestPasswordReset",
+     "payload": {
+      "email": "a@b.c"
+     },
+     "answers": [
+      {
+       "status": 200
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/auth/password-reset/request HTTP/1.1",
+       "contentType": "application/json",
+       "body": "{\"email\":\"a@b.c\"}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": null
+     },
+     "log": []
+    },
+    {
+     "name": "requestPasswordReset without an email",
+     "channel": "accounts_requestPasswordReset",
+     "payload": {},
+     "answers": [
+      {
+       "status": 400,
+       "body": "{\"error\":{\"code\":\"bad_request\",\"message\":\"An email is needed\"}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/auth/password-reset/request HTTP/1.1",
+       "contentType": "application/json",
+       "body": "{}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": false,
+      "error": {
+       "code": "bad_request",
+       "message": "An email is needed",
+       "status": 400
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "initNetplay",
+     "channel": "accounts_initNetplay",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "codeStart": "ALIC"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"email\":\"alice@example.test\",\"emailVerified\":true,\"emailVerificationRequired\":true,\"displayName\":\"alice\",\"connectCode\":\"ALIC#1\",\"playKey\":\"pk\",\"latestVersion\":\"0.1.0\",\"role\":\"user\",\"userJson\":{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"playKey\":\"pk\",\"connectCode\":\"ALIC#1\",\"displayName\":\"alice\",\"latestVersion\":\"0.1.0\"}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/me/netplay HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"codeStart\":\"ALIC\"}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+       "email": "alice@example.test",
+       "emailVerified": true,
+       "emailVerificationRequired": true,
+       "displayName": "alice",
+       "connectCode": "ALIC#1",
+       "playKey": "pk",
+       "latestVersion": "0.1.0",
+       "role": "user",
+       "userJson": {
+        "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+        "playKey": "pk",
+        "connectCode": "ALIC#1",
+        "displayName": "alice",
+        "latestVersion": "0.1.0"
+       }
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "rename",
+     "channel": "accounts_rename",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "displayName": "ねこ"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"email\":\"alice@example.test\",\"emailVerified\":true,\"emailVerificationRequired\":true,\"displayName\":\"alice\",\"connectCode\":\"ALIC#1\",\"playKey\":\"pk\",\"latestVersion\":\"0.1.0\",\"role\":\"user\",\"userJson\":{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"playKey\":\"pk\",\"connectCode\":\"ALIC#1\",\"displayName\":\"alice\",\"latestVersion\":\"0.1.0\"}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/me/rename HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"displayName\":\"ねこ\"}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+       "email": "alice@example.test",
+       "emailVerified": true,
+       "emailVerificationRequired": true,
+       "displayName": "alice",
+       "connectCode": "ALIC#1",
+       "playKey": "pk",
+       "latestVersion": "0.1.0",
+       "role": "user",
+       "userJson": {
+        "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+        "playKey": "pk",
+        "connectCode": "ALIC#1",
+        "displayName": "alice",
+        "latestVersion": "0.1.0"
+       }
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "publicUser",
+     "channel": "accounts_publicUser",
+     "payload": {
+      "uid": "a b/c?d#e&f=g%h+i'j(k)*l!m~n.o_p-q\"r<s>t\\u|v^w`x{y}z@:;,$[]ñねこ😀"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"uid\":\"a b/c?d#e&f=g%h+i'j(k)*l!m~n.o_p-q\\\"r<s>t\\\\u|v^w`x{y}z@:;,$[]ñねこ😀\",\"displayName\":\"x\",\"rank\":null}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /user/a%20b%2Fc%3Fd%23e%26f%3Dg%25h%2Bi'j(k)*l!m~n.o_p-q%22r%3Cs%3Et%5Cu%7Cv%5Ew%60x%7By%7Dz%40%3A%3B%2C%24%5B%5D%C3%B1%E3%81%AD%E3%81%93%F0%9F%98%80?additionalFields=chatMessages,rank HTTP/1.1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "a b/c?d#e&f=g%h+i'j(k)*l!m~n.o_p-q\"r<s>t\\u|v^w`x{y}z@:;,$[]ñねこ😀",
+       "displayName": "x",
+       "rank": null
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "publicUser of a game",
+     "channel": "accounts_publicUser",
+     "payload": {
+      "game": "rex-0.5",
+      "uid": "0b6f2a5e-0000-4000-8000-000000000002"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000002\"}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /user/0b6f2a5e-0000-4000-8000-000000000002?additionalFields=chatMessages,rank&game=rex-0.5 HTTP/1.1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "0b6f2a5e-0000-4000-8000-000000000002"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "profile",
+     "channel": "accounts_profile",
+     "payload": {
+      "id": "ALIC#1"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"displayName\":\"alice\",\"connectCode\":\"ALIC#1\",\"link\":null,\"ranked\":{\"rank\":null}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/profiles/ALIC%231 HTTP/1.1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+       "displayName": "alice",
+       "connectCode": "ALIC#1",
+       "link": null,
+       "ranked": {
+        "rank": null
+       }
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "profile of a game",
+     "channel": "accounts_profile",
+     "payload": {
+      "game": "",
+      "id": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"displayName\":\"alice\",\"connectCode\":\"ALIC#1\",\"link\":null,\"ranked\":{\"rank\":null}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/profiles/0b6f2a5e-0000-4000-8000-000000000001 HTTP/1.1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+       "displayName": "alice",
+       "connectCode": "ALIC#1",
+       "link": null,
+       "ranked": {
+        "rank": null
+       }
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "updateProfile",
+     "channel": "accounts_updateProfile",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "update": {
+       "showMain": true,
+       "mains": [
+        "mario",
+        "luigi"
+       ],
+       "country": null,
+       "more": {
+        "a": 1
+       }
+      }
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"displayName\":\"alice\",\"connectCode\":\"ALIC#1\",\"link\":null,\"ranked\":{\"rank\":null}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "PUT /v1/me/profile HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"showMain\":true,\"mains\":[\"mario\",\"luigi\"],\"country\":null,\"more\":{\"a\":1}}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+       "displayName": "alice",
+       "connectCode": "ALIC#1",
+       "link": null,
+       "ranked": {
+        "rank": null
+       }
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "cooldownNotice, none",
+     "channel": "accounts_cooldownNotice",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"notice\":null}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me/cooldown HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": null
+     },
+     "log": []
+    },
+    {
+     "name": "cooldownNotice, no field",
+     "channel": "accounts_cooldownNotice",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me/cooldown HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": null
+     },
+     "log": []
+    },
+    {
+     "name": "cooldownNotice",
+     "channel": "accounts_cooldownNotice",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"notice\":{\"until\":\"2026-12-14T10:00:00Z\",\"reason\":\"quit\"}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me/cooldown HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "until": "2026-12-14T10:00:00Z",
+       "reason": "quit"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "dismissCooldownNotice",
+     "channel": "accounts_dismissCooldownNotice",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 204
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/me/cooldown/dismiss HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "$ppo": "undefined"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "dismissCooldownNotice, a body",
+     "channel": "accounts_dismissCooldownNotice",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"ok\":true}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/me/cooldown/dismiss HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "$ppo": "undefined"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "twitchLink",
+     "channel": "accounts_twitchLink",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"linked\":true,\"login\":\"alice\"}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me/twitch HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "linked": true,
+       "login": "alice"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "twitchConnect",
+     "channel": "accounts_twitchConnect",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"url\":\"https://id.twitch.tv/x\"}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/me/twitch/connect HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "url": "https://id.twitch.tv/x"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "twitchDisconnect",
+     "channel": "accounts_twitchDisconnect",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 204
+      }
+     ],
+     "requests": [
+      {
+       "line": "DELETE /v1/me/twitch HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "$ppo": "undefined"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "twitchStreams",
+     "channel": "accounts_twitchStreams",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"streams\":[{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000002\",\"login\":\"bob\",\"title\":\"t\"}]}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/twitch/streams HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": [
+       {
+        "uid": "0b6f2a5e-0000-4000-8000-000000000002",
+        "login": "bob",
+        "title": "t"
+       }
+      ]
+     },
+     "log": []
+    },
+    {
+     "name": "twitchStreams, no list",
+     "channel": "accounts_twitchStreams",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/twitch/streams HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "$ppo": "undefined"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "launcherSettings",
+     "channel": "accounts_launcherSettings",
+     "payload": {},
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"tournamentsUrl\":null,\"minVersion\":\"0.2.0\"}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/launcher HTTP/1.1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "tournamentsUrl": null,
+       "minVersion": "0.2.0"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "leaderboard",
+     "channel": "accounts_leaderboard",
+     "payload": {
+      "game": "rex-0.5",
+      "q": "a b/c?d#e&f=g%h+i'j(k)*l!m~n.o_p-q\"r<s>t\\u|v^w`x{y}z@:;,$[]ñねこ😀",
+      "after": "c 1",
+      "limit": 50
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"rows\":[{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"displayName\":\"alice\",\"rating\":1500}],\"next\":\"n1\"}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/ranked/leaderboard?limit=50&after=c+1&q=a+b%2Fc%3Fd%23e%26f%3Dg%25h%2Bi%27j%28k%29*l%21m%7En.o_p-q%22r%3Cs%3Et%5Cu%7Cv%5Ew%60x%7By%7Dz%40%3A%3B%2C%24%5B%5D%C3%B1%E3%81%AD%E3%81%93%F0%9F%98%80&game=rex-0.5 HTTP/1.1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "rows": [
+        {
+         "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+         "displayName": "alice",
+         "rating": 1500
+        }
+       ],
+       "next": "n1"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "leaderboard, nothing",
+     "channel": "accounts_leaderboard",
+     "payload": {},
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"rows\":[{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"displayName\":\"alice\",\"rating\":1500}],\"next\":\"n1\"}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/ranked/leaderboard HTTP/1.1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "rows": [
+        {
+         "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+         "displayName": "alice",
+         "rating": 1500
+        }
+       ],
+       "next": "n1"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "leaderboard, other fields",
+     "channel": "accounts_leaderboard",
+     "payload": {
+      "limit": 0,
+      "q": "",
+      "extra": "x"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"rows\":[{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"displayName\":\"alice\",\"rating\":1500}],\"next\":\"n1\"}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/ranked/leaderboard?limit=0 HTTP/1.1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "rows": [
+        {
+         "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+         "displayName": "alice",
+         "rating": 1500
+        }
+       ],
+       "next": "n1"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "opponents",
+     "channel": "accounts_opponents",
+     "payload": {
+      "q": "bo b",
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"players\":[{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000002\",\"displayName\":\"bob\"}]}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me/opponents?q=bo+b HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": [
+       {
+        "uid": "0b6f2a5e-0000-4000-8000-000000000002",
+        "displayName": "bob"
+       }
+      ]
+     },
+     "log": []
+    },
+    {
+     "name": "friendsLeaderboard",
+     "channel": "accounts_friendsLeaderboard",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"rows\":[{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"displayName\":\"alice\",\"rating\":1500}],\"next\":\"n1\"}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me/friends/leaderboard HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "rows": [
+        {
+         "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+         "displayName": "alice",
+         "rating": 1500
+        }
+       ],
+       "next": "n1"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "friendsLeaderboard of a game",
+     "channel": "accounts_friendsLeaderboard",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "game": "pplus"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"rows\":[{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"displayName\":\"alice\",\"rating\":1500}],\"next\":\"n1\"}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me/friends/leaderboard?game=pplus HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "rows": [
+        {
+         "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+         "displayName": "alice",
+         "rating": 1500
+        }
+       ],
+       "next": "n1"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "matchHistory",
+     "channel": "accounts_matchHistory",
+     "payload": {
+      "opponent": "0b6f2a5e-0000-4000-8000-000000000002",
+      "before": "2026-12-01",
+      "limit": 20,
+      "mode": "ranked",
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"matches\":[],\"next\":null}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me/matches?mode=ranked&limit=20&before=2026-12-01&opponent=0b6f2a5e-0000-4000-8000-000000000002 HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "matches": [],
+       "next": null
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "matchHistory, a mode only",
+     "channel": "accounts_matchHistory",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "mode": "all"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"matches\":[],\"next\":null}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me/matches?mode=all HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "matches": [],
+       "next": null
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "rooms",
+     "channel": "accounts_rooms",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"rooms\":[],\"yourRoom\":null}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/rooms HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "rooms": [],
+       "yourRoom": null
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "rooms, 503",
+     "channel": "accounts_rooms",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 503,
+       "body": "{\"error\":{\"code\":\"mm_unavailable\",\"message\":\"The matchmaking server is not answering. Try again later.\"}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/rooms HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": false,
+      "error": {
+       "code": "mm_unavailable",
+       "message": "The matchmaking server is not answering. Try again later.",
+       "status": 503
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "startSearch",
+     "channel": "accounts_startSearch",
+     "payload": {
+      "games": [
+       "pplus",
+       "rex-0.5"
+      ],
+      "mode": "ranked",
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 204
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/me/search HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"mode\":\"ranked\",\"games\":[\"pplus\",\"rex-0.5\"]}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "$ppo": "undefined"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "startSearch, 429",
+     "channel": "accounts_startSearch",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "mode": "unranked",
+      "games": []
+     },
+     "answers": [
+      {
+       "status": 429,
+       "body": "{\"error\":{\"code\":\"rate_limited\",\"message\":\"Slow down\"}}",
+       "headers": [
+        "retry-after: 17"
+       ]
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/me/search HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"mode\":\"unranked\",\"games\":[]}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": false,
+      "error": {
+       "code": "rate_limited",
+       "message": "Slow down",
+       "status": 429,
+       "retryAfter": 17
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "cancelSearch",
+     "channel": "accounts_cancelSearch",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 204
+      }
+     ],
+     "requests": [
+      {
+       "line": "DELETE /v1/me/search HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "$ppo": "undefined"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "searchStatus, searching",
+     "channel": "accounts_searchStatus",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"state\":\"searching\"}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me/search HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "state": "searching"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "searchStatus, found",
+     "channel": "accounts_searchStatus",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"state\":\"found\",\"found\":{\"type\":\"x\",\"pair\":12,\"mode\":\"ranked\",\"game\":\"pplus\",\"opponent\":{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000002\",\"displayName\":\"bob\",\"connectCode\":\"BOB#2\",\"more\":1}}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me/search HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "state": "found",
+       "found": {
+        "type": "search-found",
+        "pair": 12,
+        "mode": "ranked",
+        "game": "pplus",
+        "opponent": {
+         "uid": "0b6f2a5e-0000-4000-8000-000000000002",
+         "displayName": "bob",
+         "connectCode": "BOB#2"
+        }
+       }
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "searchStatus, none",
+     "channel": "accounts_searchStatus",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"state\":\"none\"}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me/search HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "state": "none"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "setRoomName",
+     "channel": "accounts_setRoomName",
+     "payload": {
+      "name": "friendlies",
+      "kind": "pplus",
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"kind\":\"pplus\",\"name\":\"friendlies\"}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "PUT /v1/me/room-name HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"kind\":\"pplus\",\"name\":\"friendlies\"}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": "friendlies"
+     },
+     "log": []
+    },
+    {
+     "name": "setRoomName, none",
+     "channel": "accounts_setRoomName",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "kind": "mods",
+      "name": null
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"kind\":\"mods\",\"name\":null}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "PUT /v1/me/room-name HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"kind\":\"mods\",\"name\":null}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": null
+     },
+     "log": []
+    },
+    {
+     "name": "setRoomName, no name in the payload",
+     "channel": "accounts_setRoomName",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "kind": "mods"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"kind\":\"mods\"}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "PUT /v1/me/room-name HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"kind\":\"mods\"}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "$ppo": "undefined"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "adminPlayers",
+     "channel": "accounts_adminPlayers",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"players\":[]}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/admin/players HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": []
+     },
+     "log": []
+    },
+    {
+     "name": "adminPlayers, a search",
+     "channel": "accounts_adminPlayers",
+     "payload": {
+      "q": "b",
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"players\":[{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000002\",\"displayName\":\"bob\",\"connectCode\":\"BOB#2\",\"muted\":false,\"nameLocked\":false,\"socialsLocked\":false,\"socials\":[],\"banned\":false,\"admin\":false}]}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/admin/players?q=b HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": [
+       {
+        "uid": "0b6f2a5e-0000-4000-8000-000000000002",
+        "displayName": "bob",
+        "connectCode": "BOB#2",
+        "muted": false,
+        "nameLocked": false,
+        "socialsLocked": false,
+        "socials": [],
+        "banned": false,
+        "admin": false
+       }
+      ]
+     },
+     "log": []
+    },
+    {
+     "name": "adminUser",
+     "channel": "accounts_adminUser",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "target": "0b6f2a5e-0000-4000-8000-000000000002"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000002\",\"displayName\":\"bob\",\"connectCode\":\"BOB#2\",\"muted\":false,\"nameLocked\":false,\"socialsLocked\":false,\"socials\":[],\"banned\":false,\"admin\":false}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/admin/users/0b6f2a5e-0000-4000-8000-000000000002 HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "0b6f2a5e-0000-4000-8000-000000000002",
+       "displayName": "bob",
+       "connectCode": "BOB#2",
+       "muted": false,
+       "nameLocked": false,
+       "socialsLocked": false,
+       "socials": [],
+       "banned": false,
+       "admin": false
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "adminSetMuted",
+     "channel": "accounts_adminSetMuted",
+     "payload": {
+      "muted": true,
+      "target": "0b6f2a5e-0000-4000-8000-000000000002",
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000002\",\"displayName\":\"bob\",\"connectCode\":\"BOB#2\",\"muted\":true,\"nameLocked\":false,\"socialsLocked\":false,\"socials\":[],\"banned\":false,\"admin\":false}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "PUT /v1/admin/users/0b6f2a5e-0000-4000-8000-000000000002/muted HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"muted\":true}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "0b6f2a5e-0000-4000-8000-000000000002",
+       "displayName": "bob",
+       "connectCode": "BOB#2",
+       "muted": true,
+       "nameLocked": false,
+       "socialsLocked": false,
+       "socials": [],
+       "banned": false,
+       "admin": false
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "adminSetBanned",
+     "channel": "accounts_adminSetBanned",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "target": "a b/c?d#e&f=g%h+i'j(k)*l!m~n.o_p-q\"r<s>t\\u|v^w`x{y}z@:;,$[]ñねこ😀",
+      "banned": false
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000002\",\"displayName\":\"bob\",\"connectCode\":\"BOB#2\",\"muted\":false,\"nameLocked\":false,\"socialsLocked\":false,\"socials\":[],\"banned\":false,\"admin\":false}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "PUT /v1/admin/users/a%20b%2Fc%3Fd%23e%26f%3Dg%25h%2Bi'j(k)*l!m~n.o_p-q%22r%3Cs%3Et%5Cu%7Cv%5Ew%60x%7By%7Dz%40%3A%3B%2C%24%5B%5D%C3%B1%E3%81%AD%E3%81%93%F0%9F%98%80/banned HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"banned\":false}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "0b6f2a5e-0000-4000-8000-000000000002",
+       "displayName": "bob",
+       "connectCode": "BOB#2",
+       "muted": false,
+       "nameLocked": false,
+       "socialsLocked": false,
+       "socials": [],
+       "banned": false,
+       "admin": false
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "adminUpdateUser",
+     "channel": "accounts_adminUpdateUser",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "target": "0b6f2a5e-0000-4000-8000-000000000002",
+      "update": {
+       "socialsLocked": true,
+       "displayName": "bobby"
+      }
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000002\",\"displayName\":\"bob\",\"connectCode\":\"BOB#2\",\"muted\":false,\"nameLocked\":false,\"socialsLocked\":false,\"socials\":[],\"banned\":false,\"admin\":false}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "PUT /v1/admin/users/0b6f2a5e-0000-4000-8000-000000000002 HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"socialsLocked\":true,\"displayName\":\"bobby\"}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "0b6f2a5e-0000-4000-8000-000000000002",
+       "displayName": "bob",
+       "connectCode": "BOB#2",
+       "muted": false,
+       "nameLocked": false,
+       "socialsLocked": false,
+       "socials": [],
+       "banned": false,
+       "admin": false
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "adminCodeOwner",
+     "channel": "accounts_adminCodeOwner",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "code": "BOB#2"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000002\",\"displayName\":\"bob\"}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/admin/codes?code=BOB%232 HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "0b6f2a5e-0000-4000-8000-000000000002",
+       "displayName": "bob"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "adminRenameRoom",
+     "channel": "accounts_adminRenameRoom",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "code": "ABCD",
+      "name": "a room"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"kind\":\"pplus\",\"name\":\"a room\"}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "PUT /v1/admin/rooms/ABCD/name HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"name\":\"a room\"}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": "a room"
+     },
+     "log": []
+    },
+    {
+     "name": "adminRenameRoom, not an admin",
+     "channel": "accounts_adminRenameRoom",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "code": "ABCD",
+      "name": null
+     },
+     "answers": [
+      {
+       "status": 403,
+       "body": "{\"error\":{\"code\":\"forbidden\",\"message\":\"Admins only\"}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "PUT /v1/admin/rooms/ABCD/name HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"name\":null}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": false,
+      "error": {
+       "code": "forbidden",
+       "message": "Admins only",
+       "status": 403
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "ruleset",
+     "channel": "accounts_ruleset",
+     "payload": {
+      "code": "BCDFGH"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"code\":\"BCDFGH\",\"ruleset\":{\"format\":1,\"name\":\"P+ default\",\"version\":0,\"by\":\"\",\"rules\":{\"style\":\"stock\",\"stocks\":4,\"timeMinutes\":8,\"damageRatio\":1,\"teamAttack\":true,\"pause\":\"normal\",\"itemFrequency\":0,\"itemSwitch\":[0,4,0,0,0,0,0,0],\"hazards\":false,\"hazardStages\":[],\"autoLCancel\":false,\"inputAssist\":false,\"scoreDisplay\":false,\"damageGauge\":true,\"mkStageClause\":false,\"stockControl\":false,\"special\":{},\"staminaType\":1},\"stages\":{\"starters\":[1,4,9,33,46],\"counterpicks\":[12,31,35,45]},\"bestOf\":0,\"stageChoice\":\"loser-picks\",\"alternateStages\":false,\"strikes\":[],\"bans\":0,\"dsr\":false},\"hash\":\"ab\",\"createdAt\":\"2026-10-09T12:00:00Z\",\"newer\":null,\"link\":\"l\",\"games\":3}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/rulesets/BCDFGH HTTP/1.1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "code": "BCDFGH",
+       "ruleset": {
+        "format": 1,
+        "name": "P+ default",
+        "version": 0,
+        "by": "",
+        "rules": {
+         "style": "stock",
+         "stocks": 4,
+         "timeMinutes": 8,
+         "damageRatio": 1,
+         "teamAttack": true,
+         "pause": "normal",
+         "itemFrequency": 0,
+         "itemSwitch": [
+          0,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "hazards": false,
+         "hazardStages": [],
+         "autoLCancel": false,
+         "inputAssist": false,
+         "scoreDisplay": false,
+         "damageGauge": true,
+         "mkStageClause": false,
+         "stockControl": false,
+         "special": {},
+         "staminaType": 1
+        },
+        "stages": {
+         "starters": [
+          1,
+          4,
+          9,
+          33,
+          46
+         ],
+         "counterpicks": [
+          12,
+          31,
+          35,
+          45
+         ]
+        },
+        "bestOf": 0,
+        "stageChoice": "loser-picks",
+        "alternateStages": false,
+        "strikes": [],
+        "bans": 0,
+        "dsr": false
+       },
+       "hash": "ab",
+       "createdAt": "2026-10-09T12:00:00Z",
+       "newer": null,
+       "link": "l",
+       "games": 3
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "ruleset, none",
+     "channel": "accounts_ruleset",
+     "payload": {
+      "code": "a b/c?d#e&f=g%h+i'j(k)*l!m~n.o_p-q\"r<s>t\\u|v^w`x{y}z@:;,$[]ñねこ😀"
+     },
+     "answers": [
+      {
+       "status": 404,
+       "body": "{\"error\":{\"code\":\"not_found\",\"message\":\"Not found\"}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/rulesets/a%20b%2Fc%3Fd%23e%26f%3Dg%25h%2Bi'j(k)*l!m~n.o_p-q%22r%3Cs%3Et%5Cu%7Cv%5Ew%60x%7By%7Dz%40%3A%3B%2C%24%5B%5D%C3%B1%E3%81%AD%E3%81%93%F0%9F%98%80 HTTP/1.1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": false,
+      "error": {
+       "code": "not_found",
+       "message": "Not found",
+       "status": 404
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "latestChangelog",
+     "channel": "accounts_latestChangelog",
+     "payload": {},
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"changelog\":{\"id\":3,\"version\":\"0.2.44\",\"title\":\"t\"}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/changelogs/latest HTTP/1.1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "id": 3,
+       "version": "0.2.44",
+       "title": "t"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "latestChangelog, none",
+     "channel": "accounts_latestChangelog",
+     "payload": {},
+     "answers": [
+      {
+       "status": 200,
+       "body": "{}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/changelogs/latest HTTP/1.1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": null
+     },
+     "log": []
+    },
+    {
+     "name": "changelogs",
+     "channel": "accounts_changelogs",
+     "payload": {
+      "emissary": 1,
+      "after": "a",
+      "before": "b",
+      "limit": 5
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"changelogs\":[],\"next\":null}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/changelogs?limit=5&before=b&after=a&emissary=1 HTTP/1.1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "changelogs": [],
+       "next": null
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "changelogs, nothing",
+     "channel": "accounts_changelogs",
+     "payload": {},
+     "answers": [
+      {
+       "status": 200,
+       "body": "{}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/changelogs HTTP/1.1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {}
+     },
+     "log": []
+    },
+    {
+     "name": "browseRulesets",
+     "channel": "accounts_browseRulesets",
+     "payload": {
+      "after": "x",
+      "limit": 10,
+      "game": "pplus",
+      "q": "stamina ねこ"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"rulesets\":[{\"code\":\"BCDFGH\",\"ruleset\":{\"format\":1,\"name\":\"P+ default\",\"version\":0,\"by\":\"\",\"rules\":{\"style\":\"stock\",\"stocks\":4,\"timeMinutes\":8,\"damageRatio\":1,\"teamAttack\":true,\"pause\":\"normal\",\"itemFrequency\":0,\"itemSwitch\":[0,4,0,0,0,0,0,0],\"hazards\":false,\"hazardStages\":[],\"autoLCancel\":false,\"inputAssist\":false,\"scoreDisplay\":false,\"damageGauge\":true,\"mkStageClause\":false,\"stockControl\":false,\"special\":{},\"staminaType\":1},\"stages\":{\"starters\":[1,4,9,33,46],\"counterpicks\":[12,31,35,45]},\"bestOf\":0,\"stageChoice\":\"loser-picks\",\"alternateStages\":false,\"strikes\":[],\"bans\":0,\"dsr\":false},\"hash\":\"ab\",\"createdAt\":\"2026-10-09T12:00:00Z\",\"newer\":null,\"link\":\"l\",\"games\":3}],\"next\":null}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/rulesets?q=stamina+%E3%81%AD%E3%81%93&game=pplus&limit=10&after=x HTTP/1.1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "rulesets": [
+        {
+         "code": "BCDFGH",
+         "ruleset": {
+          "format": 1,
+          "name": "P+ default",
+          "version": 0,
+          "by": "",
+          "rules": {
+           "style": "stock",
+           "stocks": 4,
+           "timeMinutes": 8,
+           "damageRatio": 1,
+           "teamAttack": true,
+           "pause": "normal",
+           "itemFrequency": 0,
+           "itemSwitch": [
+            0,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+           ],
+           "hazards": false,
+           "hazardStages": [],
+           "autoLCancel": false,
+           "inputAssist": false,
+           "scoreDisplay": false,
+           "damageGauge": true,
+           "mkStageClause": false,
+           "stockControl": false,
+           "special": {},
+           "staminaType": 1
+          },
+          "stages": {
+           "starters": [
+            1,
+            4,
+            9,
+            33,
+            46
+           ],
+           "counterpicks": [
+            12,
+            31,
+            35,
+            45
+           ]
+          },
+          "bestOf": 0,
+          "stageChoice": "loser-picks",
+          "alternateStages": false,
+          "strikes": [],
+          "bans": 0,
+          "dsr": false
+         },
+         "hash": "ab",
+         "createdAt": "2026-10-09T12:00:00Z",
+         "newer": null,
+         "link": "l",
+         "games": 3
+        }
+       ],
+       "next": null
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "myRulesets",
+     "channel": "accounts_myRulesets",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"published\":[{\"code\":\"BCDFGH\",\"ruleset\":{\"format\":1,\"name\":\"P+ default\",\"version\":0,\"by\":\"\",\"rules\":{\"style\":\"stock\",\"stocks\":4,\"timeMinutes\":8,\"damageRatio\":1,\"teamAttack\":true,\"pause\":\"normal\",\"itemFrequency\":0,\"itemSwitch\":[0,4,0,0,0,0,0,0],\"hazards\":false,\"hazardStages\":[],\"autoLCancel\":false,\"inputAssist\":false,\"scoreDisplay\":false,\"damageGauge\":true,\"mkStageClause\":false,\"stockControl\":false,\"special\":{},\"staminaType\":1},\"stages\":{\"starters\":[1,4,9,33,46],\"counterpicks\":[12,31,35,45]},\"bestOf\":0,\"stageChoice\":\"loser-picks\",\"alternateStages\":false,\"strikes\":[],\"bans\":0,\"dsr\":false},\"hash\":\"ab\",\"createdAt\":\"2026-10-09T12:00:00Z\",\"newer\":null,\"link\":\"l\",\"games\":3}],\"drafts\":[{\"id\":\"d1\",\"basedOn\":null,\"ruleset\":{\"format\":1,\"name\":\"P+ default\",\"version\":0,\"by\":\"\",\"rules\":{\"style\":\"stock\",\"stocks\":4,\"timeMinutes\":8,\"damageRatio\":1,\"teamAttack\":true,\"pause\":\"normal\",\"itemFrequency\":0,\"itemSwitch\":[0,4,0,0,0,0,0,0],\"hazards\":false,\"hazardStages\":[],\"autoLCancel\":false,\"inputAssist\":false,\"scoreDisplay\":false,\"damageGauge\":true,\"mkStageClause\":false,\"stockControl\":false,\"special\":{},\"staminaType\":1},\"stages\":{\"starters\":[1,4,9,33,46],\"counterpicks\":[12,31,35,45]},\"bestOf\":0,\"stageChoice\":\"loser-picks\",\"alternateStages\":false,\"strikes\":[],\"bans\":0,\"dsr\":false},\"problem\":null,\"createdAt\":\"c\",\"updatedAt\":\"u\"}]}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me/rulesets HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "published": [
+        {
+         "code": "BCDFGH",
+         "ruleset": {
+          "format": 1,
+          "name": "P+ default",
+          "version": 0,
+          "by": "",
+          "rules": {
+           "style": "stock",
+           "stocks": 4,
+           "timeMinutes": 8,
+           "damageRatio": 1,
+           "teamAttack": true,
+           "pause": "normal",
+           "itemFrequency": 0,
+           "itemSwitch": [
+            0,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+           ],
+           "hazards": false,
+           "hazardStages": [],
+           "autoLCancel": false,
+           "inputAssist": false,
+           "scoreDisplay": false,
+           "damageGauge": true,
+           "mkStageClause": false,
+           "stockControl": false,
+           "special": {},
+           "staminaType": 1
+          },
+          "stages": {
+           "starters": [
+            1,
+            4,
+            9,
+            33,
+            46
+           ],
+           "counterpicks": [
+            12,
+            31,
+            35,
+            45
+           ]
+          },
+          "bestOf": 0,
+          "stageChoice": "loser-picks",
+          "alternateStages": false,
+          "strikes": [],
+          "bans": 0,
+          "dsr": false
+         },
+         "hash": "ab",
+         "createdAt": "2026-10-09T12:00:00Z",
+         "newer": null,
+         "link": "l",
+         "games": 3
+        }
+       ],
+       "drafts": [
+        {
+         "id": "d1",
+         "basedOn": null,
+         "ruleset": {
+          "format": 1,
+          "name": "P+ default",
+          "version": 0,
+          "by": "",
+          "rules": {
+           "style": "stock",
+           "stocks": 4,
+           "timeMinutes": 8,
+           "damageRatio": 1,
+           "teamAttack": true,
+           "pause": "normal",
+           "itemFrequency": 0,
+           "itemSwitch": [
+            0,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+           ],
+           "hazards": false,
+           "hazardStages": [],
+           "autoLCancel": false,
+           "inputAssist": false,
+           "scoreDisplay": false,
+           "damageGauge": true,
+           "mkStageClause": false,
+           "stockControl": false,
+           "special": {},
+           "staminaType": 1
+          },
+          "stages": {
+           "starters": [
+            1,
+            4,
+            9,
+            33,
+            46
+           ],
+           "counterpicks": [
+            12,
+            31,
+            35,
+            45
+           ]
+          },
+          "bestOf": 0,
+          "stageChoice": "loser-picks",
+          "alternateStages": false,
+          "strikes": [],
+          "bans": 0,
+          "dsr": false
+         },
+         "problem": null,
+         "createdAt": "c",
+         "updatedAt": "u"
+        }
+       ]
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "recentRulesets",
+     "channel": "accounts_recentRulesets",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"rulesets\":[{\"code\":\"BCDFGH\",\"ruleset\":{\"format\":1,\"name\":\"P+ default\",\"version\":0,\"by\":\"\",\"rules\":{\"style\":\"stock\",\"stocks\":4,\"timeMinutes\":8,\"damageRatio\":1,\"teamAttack\":true,\"pause\":\"normal\",\"itemFrequency\":0,\"itemSwitch\":[0,4,0,0,0,0,0,0],\"hazards\":false,\"hazardStages\":[],\"autoLCancel\":false,\"inputAssist\":false,\"scoreDisplay\":false,\"damageGauge\":true,\"mkStageClause\":false,\"stockControl\":false,\"special\":{},\"staminaType\":1},\"stages\":{\"starters\":[1,4,9,33,46],\"counterpicks\":[12,31,35,45]},\"bestOf\":0,\"stageChoice\":\"loser-picks\",\"alternateStages\":false,\"strikes\":[],\"bans\":0,\"dsr\":false},\"hash\":\"ab\",\"createdAt\":\"2026-10-09T12:00:00Z\",\"newer\":null,\"link\":\"l\",\"games\":3,\"usedAt\":\"u\"}]}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me/rulesets/recent HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": [
+       {
+        "code": "BCDFGH",
+        "ruleset": {
+         "format": 1,
+         "name": "P+ default",
+         "version": 0,
+         "by": "",
+         "rules": {
+          "style": "stock",
+          "stocks": 4,
+          "timeMinutes": 8,
+          "damageRatio": 1,
+          "teamAttack": true,
+          "pause": "normal",
+          "itemFrequency": 0,
+          "itemSwitch": [
+           0,
+           4,
+           0,
+           0,
+           0,
+           0,
+           0,
+           0
+          ],
+          "hazards": false,
+          "hazardStages": [],
+          "autoLCancel": false,
+          "inputAssist": false,
+          "scoreDisplay": false,
+          "damageGauge": true,
+          "mkStageClause": false,
+          "stockControl": false,
+          "special": {},
+          "staminaType": 1
+         },
+         "stages": {
+          "starters": [
+           1,
+           4,
+           9,
+           33,
+           46
+          ],
+          "counterpicks": [
+           12,
+           31,
+           35,
+           45
+          ]
+         },
+         "bestOf": 0,
+         "stageChoice": "loser-picks",
+         "alternateStages": false,
+         "strikes": [],
+         "bans": 0,
+         "dsr": false
+        },
+        "hash": "ab",
+        "createdAt": "2026-10-09T12:00:00Z",
+        "newer": null,
+        "link": "l",
+        "games": 3,
+        "usedAt": "u"
+       }
+      ]
+     },
+     "log": []
+    },
+    {
+     "name": "publishRuleset, a ruleset",
+     "channel": "accounts_publishRuleset",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "req": {
+       "ruleset": {
+        "format": 1,
+        "name": "Stamina ねこ",
+        "version": 0,
+        "by": "",
+        "rules": {
+         "style": "stock",
+         "stocks": 4,
+         "timeMinutes": 8,
+         "damageRatio": 1,
+         "teamAttack": true,
+         "pause": "normal",
+         "itemFrequency": 0,
+         "itemSwitch": [
+          0,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "hazards": false,
+         "hazardStages": [],
+         "autoLCancel": false,
+         "inputAssist": false,
+         "scoreDisplay": false,
+         "damageGauge": false,
+         "mkStageClause": false,
+         "stockControl": false,
+         "special": {
+          "stamina": "stamina",
+          "size": "off"
+         },
+         "staminaType": 2
+        },
+        "stages": {
+         "starters": [
+          1,
+          4,
+          9,
+          33,
+          46
+         ],
+         "counterpicks": [
+          12,
+          31,
+          35,
+          45
+         ]
+        },
+        "bestOf": 0,
+        "stageChoice": "loser-picks",
+        "alternateStages": false,
+        "strikes": [],
+        "bans": 0,
+        "dsr": false,
+        "game": "rex-0.5"
+       },
+       "basedOn": null
+      }
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"code\":\"BCDFGH\",\"ruleset\":{\"format\":1,\"name\":\"P+ default\",\"version\":0,\"by\":\"\",\"rules\":{\"style\":\"stock\",\"stocks\":4,\"timeMinutes\":8,\"damageRatio\":1,\"teamAttack\":true,\"pause\":\"normal\",\"itemFrequency\":0,\"itemSwitch\":[0,4,0,0,0,0,0,0],\"hazards\":false,\"hazardStages\":[],\"autoLCancel\":false,\"inputAssist\":false,\"scoreDisplay\":false,\"damageGauge\":true,\"mkStageClause\":false,\"stockControl\":false,\"special\":{},\"staminaType\":1},\"stages\":{\"starters\":[1,4,9,33,46],\"counterpicks\":[12,31,35,45]},\"bestOf\":0,\"stageChoice\":\"loser-picks\",\"alternateStages\":false,\"strikes\":[],\"bans\":0,\"dsr\":false},\"hash\":\"ab\",\"createdAt\":\"2026-10-09T12:00:00Z\",\"newer\":null,\"link\":\"l\",\"games\":3}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/rulesets HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"ruleset\":{\"format\":1,\"name\":\"Stamina ねこ\",\"version\":0,\"by\":\"\",\"rules\":{\"style\":\"stock\",\"stocks\":4,\"timeMinutes\":8,\"damageRatio\":1,\"teamAttack\":true,\"pause\":\"normal\",\"itemFrequency\":0,\"itemSwitch\":[0,4,0,0,0,0,0,0],\"hazards\":false,\"hazardStages\":[],\"autoLCancel\":false,\"inputAssist\":false,\"stockControl\":false,\"special\":{\"stamina\":\"stamina\"},\"staminaType\":2,\"damageGauge\":false},\"stages\":{\"starters\":[1,4,9,33,46],\"counterpicks\":[12,31,35,45]},\"bestOf\":0,\"stageChoice\":\"loser-picks\",\"alternateStages\":false,\"strikes\":[],\"bans\":0,\"dsr\":false,\"game\":\"rex-0.5\"},\"basedOn\":null}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "code": "BCDFGH",
+       "ruleset": {
+        "format": 1,
+        "name": "P+ default",
+        "version": 0,
+        "by": "",
+        "rules": {
+         "style": "stock",
+         "stocks": 4,
+         "timeMinutes": 8,
+         "damageRatio": 1,
+         "teamAttack": true,
+         "pause": "normal",
+         "itemFrequency": 0,
+         "itemSwitch": [
+          0,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "hazards": false,
+         "hazardStages": [],
+         "autoLCancel": false,
+         "inputAssist": false,
+         "scoreDisplay": false,
+         "damageGauge": true,
+         "mkStageClause": false,
+         "stockControl": false,
+         "special": {},
+         "staminaType": 1
+        },
+        "stages": {
+         "starters": [
+          1,
+          4,
+          9,
+          33,
+          46
+         ],
+         "counterpicks": [
+          12,
+          31,
+          35,
+          45
+         ]
+        },
+        "bestOf": 0,
+        "stageChoice": "loser-picks",
+        "alternateStages": false,
+        "strikes": [],
+        "bans": 0,
+        "dsr": false
+       },
+       "hash": "ab",
+       "createdAt": "2026-10-09T12:00:00Z",
+       "newer": null,
+       "link": "l",
+       "games": 3
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "publishRuleset, a draft",
+     "channel": "accounts_publishRuleset",
+     "payload": {
+      "req": {
+       "draftId": "d1"
+      },
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"code\":\"BCDFGH\",\"ruleset\":{\"format\":1,\"name\":\"P+ default\",\"version\":0,\"by\":\"\",\"rules\":{\"style\":\"stock\",\"stocks\":4,\"timeMinutes\":8,\"damageRatio\":1,\"teamAttack\":true,\"pause\":\"normal\",\"itemFrequency\":0,\"itemSwitch\":[0,4,0,0,0,0,0,0],\"hazards\":false,\"hazardStages\":[],\"autoLCancel\":false,\"inputAssist\":false,\"scoreDisplay\":false,\"damageGauge\":true,\"mkStageClause\":false,\"stockControl\":false,\"special\":{},\"staminaType\":1},\"stages\":{\"starters\":[1,4,9,33,46],\"counterpicks\":[12,31,35,45]},\"bestOf\":0,\"stageChoice\":\"loser-picks\",\"alternateStages\":false,\"strikes\":[],\"bans\":0,\"dsr\":false},\"hash\":\"ab\",\"createdAt\":\"2026-10-09T12:00:00Z\",\"newer\":null,\"link\":\"l\",\"games\":3}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/rulesets HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"draftId\":\"d1\"}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "code": "BCDFGH",
+       "ruleset": {
+        "format": 1,
+        "name": "P+ default",
+        "version": 0,
+        "by": "",
+        "rules": {
+         "style": "stock",
+         "stocks": 4,
+         "timeMinutes": 8,
+         "damageRatio": 1,
+         "teamAttack": true,
+         "pause": "normal",
+         "itemFrequency": 0,
+         "itemSwitch": [
+          0,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "hazards": false,
+         "hazardStages": [],
+         "autoLCancel": false,
+         "inputAssist": false,
+         "scoreDisplay": false,
+         "damageGauge": true,
+         "mkStageClause": false,
+         "stockControl": false,
+         "special": {},
+         "staminaType": 1
+        },
+        "stages": {
+         "starters": [
+          1,
+          4,
+          9,
+          33,
+          46
+         ],
+         "counterpicks": [
+          12,
+          31,
+          35,
+          45
+         ]
+        },
+        "bestOf": 0,
+        "stageChoice": "loser-picks",
+        "alternateStages": false,
+        "strikes": [],
+        "bans": 0,
+        "dsr": false
+       },
+       "hash": "ab",
+       "createdAt": "2026-10-09T12:00:00Z",
+       "newer": null,
+       "link": "l",
+       "games": 3
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "setRulesetHidden",
+     "channel": "accounts_setRulesetHidden",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "code": "BCDFGH",
+      "hidden": true
+     },
+     "answers": [
+      {
+       "status": 204
+      }
+     ],
+     "requests": [
+      {
+       "line": "PUT /v1/me/rulesets/BCDFGH/hidden HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"hidden\":true}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": null
+     },
+     "log": []
+    },
+    {
+     "name": "createRulesetDraft",
+     "channel": "accounts_createRulesetDraft",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "req": {
+       "basedOn": "BCDFGH",
+       "ruleset": {
+        "format": 1,
+        "name": "P+ default",
+        "version": 0,
+        "by": "",
+        "rules": {
+         "style": "stock",
+         "stocks": 4,
+         "timeMinutes": 8,
+         "damageRatio": 1,
+         "teamAttack": true,
+         "pause": "normal",
+         "itemFrequency": 0,
+         "itemSwitch": [
+          0,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "hazards": false,
+         "hazardStages": [],
+         "autoLCancel": false,
+         "inputAssist": false,
+         "scoreDisplay": false,
+         "damageGauge": true,
+         "mkStageClause": false,
+         "stockControl": false,
+         "special": {},
+         "staminaType": 1
+        },
+        "stages": {
+         "starters": [
+          1,
+          4,
+          9,
+          33,
+          46
+         ],
+         "counterpicks": [
+          12,
+          31,
+          35,
+          45
+         ]
+        },
+        "bestOf": 0,
+        "stageChoice": "loser-picks",
+        "alternateStages": false,
+        "strikes": [],
+        "bans": 0,
+        "dsr": false
+       }
+      }
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"id\":\"d1\",\"basedOn\":null,\"ruleset\":{\"format\":1,\"name\":\"P+ default\",\"version\":0,\"by\":\"\",\"rules\":{\"style\":\"stock\",\"stocks\":4,\"timeMinutes\":8,\"damageRatio\":1,\"teamAttack\":true,\"pause\":\"normal\",\"itemFrequency\":0,\"itemSwitch\":[0,4,0,0,0,0,0,0],\"hazards\":false,\"hazardStages\":[],\"autoLCancel\":false,\"inputAssist\":false,\"scoreDisplay\":false,\"damageGauge\":true,\"mkStageClause\":false,\"stockControl\":false,\"special\":{},\"staminaType\":1},\"stages\":{\"starters\":[1,4,9,33,46],\"counterpicks\":[12,31,35,45]},\"bestOf\":0,\"stageChoice\":\"loser-picks\",\"alternateStages\":false,\"strikes\":[],\"bans\":0,\"dsr\":false},\"problem\":null,\"createdAt\":\"c\",\"updatedAt\":\"u\"}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/me/ruleset-drafts HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"basedOn\":\"BCDFGH\",\"ruleset\":{\"format\":1,\"name\":\"P+ default\",\"version\":0,\"by\":\"\",\"rules\":{\"style\":\"stock\",\"stocks\":4,\"timeMinutes\":8,\"damageRatio\":1,\"teamAttack\":true,\"pause\":\"normal\",\"itemFrequency\":0,\"itemSwitch\":[0,4,0,0,0,0,0,0],\"hazards\":false,\"hazardStages\":[],\"autoLCancel\":false,\"inputAssist\":false,\"stockControl\":false},\"stages\":{\"starters\":[1,4,9,33,46],\"counterpicks\":[12,31,35,45]},\"bestOf\":0,\"stageChoice\":\"loser-picks\",\"alternateStages\":false,\"strikes\":[],\"bans\":0,\"dsr\":false}}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "id": "d1",
+       "basedOn": null,
+       "ruleset": {
+        "format": 1,
+        "name": "P+ default",
+        "version": 0,
+        "by": "",
+        "rules": {
+         "style": "stock",
+         "stocks": 4,
+         "timeMinutes": 8,
+         "damageRatio": 1,
+         "teamAttack": true,
+         "pause": "normal",
+         "itemFrequency": 0,
+         "itemSwitch": [
+          0,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "hazards": false,
+         "hazardStages": [],
+         "autoLCancel": false,
+         "inputAssist": false,
+         "scoreDisplay": false,
+         "damageGauge": true,
+         "mkStageClause": false,
+         "stockControl": false,
+         "special": {},
+         "staminaType": 1
+        },
+        "stages": {
+         "starters": [
+          1,
+          4,
+          9,
+          33,
+          46
+         ],
+         "counterpicks": [
+          12,
+          31,
+          35,
+          45
+         ]
+        },
+        "bestOf": 0,
+        "stageChoice": "loser-picks",
+        "alternateStages": false,
+        "strikes": [],
+        "bans": 0,
+        "dsr": false
+       },
+       "problem": null,
+       "createdAt": "c",
+       "updatedAt": "u"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "updateRulesetDraft",
+     "channel": "accounts_updateRulesetDraft",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "id": "d 1",
+      "req": {
+       "ruleset": {
+        "format": 1,
+        "name": "Stamina ねこ",
+        "version": 0,
+        "by": "",
+        "rules": {
+         "style": "stock",
+         "stocks": 4,
+         "timeMinutes": 8,
+         "damageRatio": 1,
+         "teamAttack": true,
+         "pause": "normal",
+         "itemFrequency": 0,
+         "itemSwitch": [
+          0,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "hazards": false,
+         "hazardStages": [],
+         "autoLCancel": false,
+         "inputAssist": false,
+         "scoreDisplay": false,
+         "damageGauge": false,
+         "mkStageClause": false,
+         "stockControl": false,
+         "special": {
+          "stamina": "stamina",
+          "size": "off"
+         },
+         "staminaType": 2
+        },
+        "stages": {
+         "starters": [
+          1,
+          4,
+          9,
+          33,
+          46
+         ],
+         "counterpicks": [
+          12,
+          31,
+          35,
+          45
+         ]
+        },
+        "bestOf": 0,
+        "stageChoice": "loser-picks",
+        "alternateStages": false,
+        "strikes": [],
+        "bans": 0,
+        "dsr": false,
+        "game": "rex-0.5"
+       }
+      }
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"id\":\"d1\",\"basedOn\":null,\"ruleset\":{\"format\":1,\"name\":\"P+ default\",\"version\":0,\"by\":\"\",\"rules\":{\"style\":\"stock\",\"stocks\":4,\"timeMinutes\":8,\"damageRatio\":1,\"teamAttack\":true,\"pause\":\"normal\",\"itemFrequency\":0,\"itemSwitch\":[0,4,0,0,0,0,0,0],\"hazards\":false,\"hazardStages\":[],\"autoLCancel\":false,\"inputAssist\":false,\"scoreDisplay\":false,\"damageGauge\":true,\"mkStageClause\":false,\"stockControl\":false,\"special\":{},\"staminaType\":1},\"stages\":{\"starters\":[1,4,9,33,46],\"counterpicks\":[12,31,35,45]},\"bestOf\":0,\"stageChoice\":\"loser-picks\",\"alternateStages\":false,\"strikes\":[],\"bans\":0,\"dsr\":false},\"problem\":null,\"createdAt\":\"c\",\"updatedAt\":\"u\"}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "PUT /v1/me/ruleset-drafts/d%201 HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"ruleset\":{\"format\":1,\"name\":\"Stamina ねこ\",\"version\":0,\"by\":\"\",\"rules\":{\"style\":\"stock\",\"stocks\":4,\"timeMinutes\":8,\"damageRatio\":1,\"teamAttack\":true,\"pause\":\"normal\",\"itemFrequency\":0,\"itemSwitch\":[0,4,0,0,0,0,0,0],\"hazards\":false,\"hazardStages\":[],\"autoLCancel\":false,\"inputAssist\":false,\"stockControl\":false,\"special\":{\"stamina\":\"stamina\"},\"staminaType\":2,\"damageGauge\":false},\"stages\":{\"starters\":[1,4,9,33,46],\"counterpicks\":[12,31,35,45]},\"bestOf\":0,\"stageChoice\":\"loser-picks\",\"alternateStages\":false,\"strikes\":[],\"bans\":0,\"dsr\":false,\"game\":\"rex-0.5\"}}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "id": "d1",
+       "basedOn": null,
+       "ruleset": {
+        "format": 1,
+        "name": "P+ default",
+        "version": 0,
+        "by": "",
+        "rules": {
+         "style": "stock",
+         "stocks": 4,
+         "timeMinutes": 8,
+         "damageRatio": 1,
+         "teamAttack": true,
+         "pause": "normal",
+         "itemFrequency": 0,
+         "itemSwitch": [
+          0,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "hazards": false,
+         "hazardStages": [],
+         "autoLCancel": false,
+         "inputAssist": false,
+         "scoreDisplay": false,
+         "damageGauge": true,
+         "mkStageClause": false,
+         "stockControl": false,
+         "special": {},
+         "staminaType": 1
+        },
+        "stages": {
+         "starters": [
+          1,
+          4,
+          9,
+          33,
+          46
+         ],
+         "counterpicks": [
+          12,
+          31,
+          35,
+          45
+         ]
+        },
+        "bestOf": 0,
+        "stageChoice": "loser-picks",
+        "alternateStages": false,
+        "strikes": [],
+        "bans": 0,
+        "dsr": false
+       },
+       "problem": null,
+       "createdAt": "c",
+       "updatedAt": "u"
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "deleteRulesetDraft",
+     "channel": "accounts_deleteRulesetDraft",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "id": "d1"
+     },
+     "answers": [
+      {
+       "status": 204
+      }
+     ],
+     "requests": [
+      {
+       "line": "DELETE /v1/me/ruleset-drafts/d1 HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": null
+     },
+     "log": []
+    },
+    {
+     "name": "rememberedRuleset",
+     "channel": "accounts_rememberedRuleset",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"ruleset\":{\"code\":\"BCDFGH\",\"ruleset\":{\"format\":1,\"name\":\"P+ default\",\"version\":0,\"by\":\"\",\"rules\":{\"style\":\"stock\",\"stocks\":4,\"timeMinutes\":8,\"damageRatio\":1,\"teamAttack\":true,\"pause\":\"normal\",\"itemFrequency\":0,\"itemSwitch\":[0,4,0,0,0,0,0,0],\"hazards\":false,\"hazardStages\":[],\"autoLCancel\":false,\"inputAssist\":false,\"scoreDisplay\":false,\"damageGauge\":true,\"mkStageClause\":false,\"stockControl\":false,\"special\":{},\"staminaType\":1},\"stages\":{\"starters\":[1,4,9,33,46],\"counterpicks\":[12,31,35,45]},\"bestOf\":0,\"stageChoice\":\"loser-picks\",\"alternateStages\":false,\"strikes\":[],\"bans\":0,\"dsr\":false},\"hash\":\"ab\",\"createdAt\":\"2026-10-09T12:00:00Z\",\"newer\":null,\"link\":\"l\",\"games\":3}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me/ruleset HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "code": "BCDFGH",
+       "ruleset": {
+        "format": 1,
+        "name": "P+ default",
+        "version": 0,
+        "by": "",
+        "rules": {
+         "style": "stock",
+         "stocks": 4,
+         "timeMinutes": 8,
+         "damageRatio": 1,
+         "teamAttack": true,
+         "pause": "normal",
+         "itemFrequency": 0,
+         "itemSwitch": [
+          0,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "hazards": false,
+         "hazardStages": [],
+         "autoLCancel": false,
+         "inputAssist": false,
+         "scoreDisplay": false,
+         "damageGauge": true,
+         "mkStageClause": false,
+         "stockControl": false,
+         "special": {},
+         "staminaType": 1
+        },
+        "stages": {
+         "starters": [
+          1,
+          4,
+          9,
+          33,
+          46
+         ],
+         "counterpicks": [
+          12,
+          31,
+          35,
+          45
+         ]
+        },
+        "bestOf": 0,
+        "stageChoice": "loser-picks",
+        "alternateStages": false,
+        "strikes": [],
+        "bans": 0,
+        "dsr": false
+       },
+       "hash": "ab",
+       "createdAt": "2026-10-09T12:00:00Z",
+       "newer": null,
+       "link": "l",
+       "games": 3
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "rememberedRuleset, none",
+     "channel": "accounts_rememberedRuleset",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"ruleset\":null}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me/ruleset HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": null
+     },
+     "log": []
+    },
+    {
+     "name": "setRememberedRuleset",
+     "channel": "accounts_setRememberedRuleset",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "code": "BCDFGH"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"ruleset\":{\"code\":\"BCDFGH\",\"ruleset\":{\"format\":1,\"name\":\"P+ default\",\"version\":0,\"by\":\"\",\"rules\":{\"style\":\"stock\",\"stocks\":4,\"timeMinutes\":8,\"damageRatio\":1,\"teamAttack\":true,\"pause\":\"normal\",\"itemFrequency\":0,\"itemSwitch\":[0,4,0,0,0,0,0,0],\"hazards\":false,\"hazardStages\":[],\"autoLCancel\":false,\"inputAssist\":false,\"scoreDisplay\":false,\"damageGauge\":true,\"mkStageClause\":false,\"stockControl\":false,\"special\":{},\"staminaType\":1},\"stages\":{\"starters\":[1,4,9,33,46],\"counterpicks\":[12,31,35,45]},\"bestOf\":0,\"stageChoice\":\"loser-picks\",\"alternateStages\":false,\"strikes\":[],\"bans\":0,\"dsr\":false},\"hash\":\"ab\",\"createdAt\":\"2026-10-09T12:00:00Z\",\"newer\":null,\"link\":\"l\",\"games\":3}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "PUT /v1/me/ruleset HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"code\":\"BCDFGH\"}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "code": "BCDFGH",
+       "ruleset": {
+        "format": 1,
+        "name": "P+ default",
+        "version": 0,
+        "by": "",
+        "rules": {
+         "style": "stock",
+         "stocks": 4,
+         "timeMinutes": 8,
+         "damageRatio": 1,
+         "teamAttack": true,
+         "pause": "normal",
+         "itemFrequency": 0,
+         "itemSwitch": [
+          0,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+         ],
+         "hazards": false,
+         "hazardStages": [],
+         "autoLCancel": false,
+         "inputAssist": false,
+         "scoreDisplay": false,
+         "damageGauge": true,
+         "mkStageClause": false,
+         "stockControl": false,
+         "special": {},
+         "staminaType": 1
+        },
+        "stages": {
+         "starters": [
+          1,
+          4,
+          9,
+          33,
+          46
+         ],
+         "counterpicks": [
+          12,
+          31,
+          35,
+          45
+         ]
+        },
+        "bestOf": 0,
+        "stageChoice": "loser-picks",
+        "alternateStages": false,
+        "strikes": [],
+        "bans": 0,
+        "dsr": false
+       },
+       "hash": "ab",
+       "createdAt": "2026-10-09T12:00:00Z",
+       "newer": null,
+       "link": "l",
+       "games": 3
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "setRememberedRuleset, none",
+     "channel": "accounts_setRememberedRuleset",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+      "code": null
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"ruleset\":null}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "PUT /v1/me/ruleset HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "contentType": "application/json",
+       "body": "{\"code\":null}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": null
+     },
+     "log": []
+    },
+    {
+     "name": "an unreadable answer",
+     "channel": "accounts_me",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "<html>"
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": false,
+      "error": {
+       "code": "bad_response",
+       "message": "The account server sent an unreadable response.",
+       "status": 200
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "a session the server refuses is forgotten",
+     "channel": "accounts_twitchLink",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 401,
+       "body": "{\"error\":{\"code\":\"unauthorized\",\"message\":\"Not logged in\"}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me/twitch HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": false,
+      "error": {
+       "code": "unauthorized",
+       "message": "Not logged in",
+       "status": 401
+      }
+     },
+     "log": [],
+     "sessionsAfter": "{\n  \"version\": 1,\n  \"sessions\": {\n    \"0b6f2a5e-0000-4000-8000-000000000002\": \"enc:dGhlIGtleSBpcyBub3QgaGVyZQ==\",\n    \"weird\": \"secret\",\n    \"number\": 5,\n    \"empty\": \"plain:\"\n  }\n}"
+    },
+    {
+     "name": "then it has none",
+     "channel": "accounts_hasSession",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "requests": [],
+     "result": {
+      "ok": true,
+      "value": false
+     },
+     "log": []
+    },
+    {
+     "name": "nor a call with it",
+     "channel": "accounts_rooms",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "requests": [],
+     "result": {
+      "ok": false,
+      "error": {
+       "code": "no_session",
+       "message": "Your session has expired. Please log in again.",
+       "status": 401
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "signUp",
+     "channel": "accounts_signUp",
+     "payload": {
+      "req": {
+       "password": "pass ねこ",
+       "email": "new@example.test",
+       "displayName": "new",
+       "extra": 1
+      }
+     },
+     "answers": [
+      {
+       "status": 201,
+       "body": "{\"sessionToken\":\"tok-new\",\"user\":{\"uid\":\"uid-new\",\"email\":\"alice@example.test\",\"emailVerified\":true,\"emailVerificationRequired\":true,\"displayName\":\"alice\",\"connectCode\":\"ALIC#1\",\"playKey\":\"pk\",\"latestVersion\":\"0.1.0\",\"role\":\"user\",\"userJson\":{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"playKey\":\"pk\",\"connectCode\":\"ALIC#1\",\"displayName\":\"alice\",\"latestVersion\":\"0.1.0\"}}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/auth/signup HTTP/1.1",
+       "contentType": "application/json",
+       "body": "{\"email\":\"new@example.test\",\"password\":\"pass ねこ\",\"displayName\":\"new\"}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "uid-new",
+       "email": "alice@example.test",
+       "emailVerified": true,
+       "emailVerificationRequired": true,
+       "displayName": "alice",
+       "connectCode": "ALIC#1",
+       "playKey": "pk",
+       "latestVersion": "0.1.0",
+       "role": "user",
+       "userJson": {
+        "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+        "playKey": "pk",
+        "connectCode": "ALIC#1",
+        "displayName": "alice",
+        "latestVersion": "0.1.0"
+       }
+      }
+     },
+     "log": [],
+     "sessionsAfter": "{\n  \"version\": 1,\n  \"sessions\": {\n    \"0b6f2a5e-0000-4000-8000-000000000002\": \"enc:dGhlIGtleSBpcyBub3QgaGVyZQ==\",\n    \"weird\": \"secret\",\n    \"number\": 5,\n    \"empty\": \"plain:\",\n    \"uid-new\": \"plain:tok-new\"\n  }\n}"
+    },
+    {
+     "name": "signUp refused",
+     "channel": "accounts_signUp",
+     "payload": {
+      "req": {
+       "email": "e"
+      }
+     },
+     "answers": [
+      {
+       "status": 400,
+       "body": "{\"error\":{\"code\":\"bad_request\",\"message\":\"A display name is needed\"}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/auth/signup HTTP/1.1",
+       "contentType": "application/json",
+       "body": "{\"email\":\"e\"}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": false,
+      "error": {
+       "code": "bad_request",
+       "message": "A display name is needed",
+       "status": 400
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "login",
+     "channel": "accounts_login",
+     "payload": {
+      "password": "päss",
+      "email": "alice@example.test"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"sessionToken\":\"tok-9\",\"user\":{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"email\":\"alice@example.test\",\"emailVerified\":true,\"emailVerificationRequired\":true,\"displayName\":\"alice\",\"connectCode\":\"ALIC#1\",\"playKey\":\"pk\",\"latestVersion\":\"0.1.0\",\"role\":\"user\",\"userJson\":{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"playKey\":\"pk\",\"connectCode\":\"ALIC#1\",\"displayName\":\"alice\",\"latestVersion\":\"0.1.0\"}}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/auth/login HTTP/1.1",
+       "contentType": "application/json",
+       "body": "{\"email\":\"alice@example.test\",\"password\":\"päss\"}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+       "email": "alice@example.test",
+       "emailVerified": true,
+       "emailVerificationRequired": true,
+       "displayName": "alice",
+       "connectCode": "ALIC#1",
+       "playKey": "pk",
+       "latestVersion": "0.1.0",
+       "role": "user",
+       "userJson": {
+        "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+        "playKey": "pk",
+        "connectCode": "ALIC#1",
+        "displayName": "alice",
+        "latestVersion": "0.1.0"
+       }
+      }
+     },
+     "log": [],
+     "sessionsAfter": "{\n  \"version\": 1,\n  \"sessions\": {\n    \"0b6f2a5e-0000-4000-8000-000000000002\": \"enc:dGhlIGtleSBpcyBub3QgaGVyZQ==\",\n    \"weird\": \"secret\",\n    \"number\": 5,\n    \"empty\": \"plain:\",\n    \"uid-new\": \"plain:tok-new\",\n    \"0b6f2a5e-0000-4000-8000-000000000001\": \"plain:tok-9\"\n  }\n}"
+    },
+    {
+     "name": "login refused",
+     "channel": "accounts_login",
+     "payload": {
+      "email": "a@b.c",
+      "password": "nope"
+     },
+     "answers": [
+      {
+       "status": 401,
+       "body": "{\"error\":{\"code\":\"bad_credentials\",\"message\":\"Wrong email or password\"}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/auth/login HTTP/1.1",
+       "contentType": "application/json",
+       "body": "{\"email\":\"a@b.c\",\"password\":\"nope\"}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": false,
+      "error": {
+       "code": "bad_credentials",
+       "message": "Wrong email or password",
+       "status": 401
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "the login's session is used",
+     "channel": "accounts_me",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"email\":\"alice@example.test\",\"emailVerified\":true,\"emailVerificationRequired\":true,\"displayName\":\"alice\",\"connectCode\":\"ALIC#1\",\"playKey\":\"pk\",\"latestVersion\":\"0.1.0\",\"role\":\"user\",\"userJson\":{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"playKey\":\"pk\",\"connectCode\":\"ALIC#1\",\"displayName\":\"alice\",\"latestVersion\":\"0.1.0\"}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me HTTP/1.1",
+       "authorization": "Bearer tok-9",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+       "email": "alice@example.test",
+       "emailVerified": true,
+       "emailVerificationRequired": true,
+       "displayName": "alice",
+       "connectCode": "ALIC#1",
+       "playKey": "pk",
+       "latestVersion": "0.1.0",
+       "role": "user",
+       "userJson": {
+        "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+        "playKey": "pk",
+        "connectCode": "ALIC#1",
+        "displayName": "alice",
+        "latestVersion": "0.1.0"
+       }
+      }
+     },
+     "log": []
+    },
+    {
+     "name": "logout",
+     "channel": "accounts_logout",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 204
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/auth/logout HTTP/1.1",
+       "authorization": "Bearer tok-9",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": null
+     },
+     "log": [],
+     "sessionsAfter": "{\n  \"version\": 1,\n  \"sessions\": {\n    \"0b6f2a5e-0000-4000-8000-000000000002\": \"enc:dGhlIGtleSBpcyBub3QgaGVyZQ==\",\n    \"weird\": \"secret\",\n    \"number\": 5,\n    \"empty\": \"plain:\",\n    \"uid-new\": \"plain:tok-new\"\n  }\n}"
+    },
+    {
+     "name": "logout again",
+     "channel": "accounts_logout",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "requests": [],
+     "result": {
+      "ok": true,
+      "value": null
+     },
+     "log": []
+    },
+    {
+     "name": "logout, the server refusing",
+     "channel": "accounts_logout",
+     "payload": {
+      "uid": "uid-new"
+     },
+     "answers": [
+      {
+       "status": 500,
+       "body": "{\"error\":{\"code\":\"internal\",\"message\":\"Oops\"}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/auth/logout HTTP/1.1",
+       "authorization": "Bearer tok-new",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": null
+     },
+     "log": [],
+     "sessionsAfter": "{\n  \"version\": 1,\n  \"sessions\": {\n    \"0b6f2a5e-0000-4000-8000-000000000002\": \"enc:dGhlIGtleSBpcyBub3QgaGVyZQ==\",\n    \"weird\": \"secret\",\n    \"number\": 5,\n    \"empty\": \"plain:\"\n  }\n}"
+    },
+    {
+     "name": "logout without a uid",
+     "channel": "accounts_logout",
+     "payload": {},
+     "requests": [],
+     "result": {
+      "ok": true,
+      "value": null
+     },
+     "log": []
+    }
+   ]
+  },
+  {
+   "name": "no sessions file",
+   "env": {
+    "PPO_ACCOUNTS_URL": "http://127.0.0.1:<port>/"
+   },
+   "platform": "darwin",
+   "isPackaged": true,
+   "testModeActive": false,
+   "setupLog": [
+    "info (accounts): Accounts API: http://127.0.0.1:<port>"
+   ],
+   "returned": {
+    "serviceUrls": "{\"accountsApi\":\"http://127.0.0.1:<port>\",\"website\":\"http://127.0.0.1:<port>\",\"matchmakingHost\":\"mm.brawlonline.net\",\"launcherUpdates\":\"https://brawlonline.net/updates/launcher\"}"
+   },
+   "steps": [
+    {
+     "name": "serviceUrls",
+     "channel": "accounts_serviceUrls",
+     "payload": {},
+     "requests": [],
+     "result": {
+      "accountsApi": "http://127.0.0.1:<port>",
+      "website": "http://127.0.0.1:<port>",
+      "matchmakingHost": "mm.brawlonline.net",
+      "launcherUpdates": "https://brawlonline.net/updates/launcher"
+     },
+     "log": []
+    },
+    {
+     "name": "hasSession",
+     "channel": "accounts_hasSession",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "requests": [],
+     "result": {
+      "ok": true,
+      "value": false
+     },
+     "log": []
+    },
+    {
+     "name": "me",
+     "channel": "accounts_me",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "requests": [],
+     "result": {
+      "ok": false,
+      "error": {
+       "code": "no_session",
+       "message": "Your session has expired. Please log in again.",
+       "status": 401
+      }
+     },
+     "log": []
+    }
+   ]
+  },
+  {
+   "name": "a sessions file that is no JSON",
+   "env": {
+    "PPO_ACCOUNTS_URL": "  http://127.0.0.1:<port>//  ",
+    "PPO_TEST_MODE": "1"
+   },
+   "platform": "darwin",
+   "isPackaged": true,
+   "testModeActive": true,
+   "sessions": "{ not json",
+   "setupLog": [
+    "info (accounts): Accounts API: http://127.0.0.1:<port>"
+   ],
+   "returned": {
+    "serviceUrls": "{\"accountsApi\":\"http://127.0.0.1:<port>\",\"website\":\"http://127.0.0.1:<port>\",\"matchmakingHost\":\"mm.brawlonline.net\",\"launcherUpdates\":\"https://brawlonline.net/updates/launcher\"}"
+   },
+   "steps": [
+    {
+     "name": "hasSession",
+     "channel": "accounts_hasSession",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "requests": [],
+     "result": {
+      "ok": true,
+      "value": false
+     },
+     "log": []
+    },
+    {
+     "name": "login writes a new file",
+     "channel": "accounts_login",
+     "payload": {
+      "email": "a@b.c",
+      "password": "p"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"sessionToken\":\"tok-2\",\"user\":{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"email\":\"alice@example.test\",\"emailVerified\":true,\"emailVerificationRequired\":true,\"displayName\":\"alice\",\"connectCode\":\"ALIC#1\",\"playKey\":\"pk\",\"latestVersion\":\"0.1.0\",\"role\":\"user\",\"userJson\":{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"playKey\":\"pk\",\"connectCode\":\"ALIC#1\",\"displayName\":\"alice\",\"latestVersion\":\"0.1.0\"}}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "POST /v1/auth/login HTTP/1.1",
+       "contentType": "application/json",
+       "body": "{\"email\":\"a@b.c\",\"password\":\"p\"}",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+       "email": "alice@example.test",
+       "emailVerified": true,
+       "emailVerificationRequired": true,
+       "displayName": "alice",
+       "connectCode": "ALIC#1",
+       "playKey": "pk",
+       "latestVersion": "0.1.0",
+       "role": "user",
+       "userJson": {
+        "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+        "playKey": "pk",
+        "connectCode": "ALIC#1",
+        "displayName": "alice",
+        "latestVersion": "0.1.0"
+       }
+      }
+     },
+     "log": [],
+     "sessionsAfter": "{\n  \"version\": 1,\n  \"sessions\": {\n    \"0b6f2a5e-0000-4000-8000-000000000001\": \"plain:tok-2\"\n  }\n}"
+    }
+   ]
+  },
+  {
+   "name": "a sessions file of another version",
+   "env": {
+    "PPO_ACCOUNTS_URL": "http://127.0.0.1:<port>"
+   },
+   "platform": "darwin",
+   "isPackaged": false,
+   "testModeActive": true,
+   "sessions": "{\"version\":2,\"sessions\":{\"0b6f2a5e-0000-4000-8000-000000000001\":\"plain:tok-1\"}}",
+   "setupLog": [
+    "info (accounts): Accounts API: http://127.0.0.1:<port>"
+   ],
+   "returned": {
+    "serviceUrls": "{\"accountsApi\":\"http://127.0.0.1:<port>\",\"website\":\"http://127.0.0.1:<port>\",\"matchmakingHost\":\"mm.brawlonline.net\",\"launcherUpdates\":\"https://brawlonline.net/updates/launcher\"}"
+   },
+   "steps": [
+    {
+     "name": "hasSession",
+     "channel": "accounts_hasSession",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "requests": [],
+     "result": {
+      "ok": true,
+      "value": false
+     },
+     "log": []
+    }
+   ]
+  },
+  {
+   "name": "Windows: plain tokens are read",
+   "env": {
+    "PPO_ACCOUNTS_URL": "http://127.0.0.1:<port>",
+    "PPO_WEBSITE_URL": " https://site.test/x/ "
+   },
+   "platform": "win32",
+   "isPackaged": true,
+   "testModeActive": false,
+   "sessions": "{\n  \"version\": 1,\n  \"sessions\": {\n    \"0b6f2a5e-0000-4000-8000-000000000001\": \"plain:tok-1\"\n  }\n}",
+   "setupLog": [
+    "info (accounts): Accounts API: http://127.0.0.1:<port>"
+   ],
+   "returned": {
+    "serviceUrls": "{\"accountsApi\":\"http://127.0.0.1:<port>\",\"website\":\"https://site.test/x\",\"matchmakingHost\":\"mm.brawlonline.net\",\"launcherUpdates\":\"https://brawlonline.net/updates/launcher\"}"
+   },
+   "steps": [
+    {
+     "name": "serviceUrls",
+     "channel": "accounts_serviceUrls",
+     "payload": {},
+     "requests": [],
+     "result": {
+      "accountsApi": "http://127.0.0.1:<port>",
+      "website": "https://site.test/x",
+      "matchmakingHost": "mm.brawlonline.net",
+      "launcherUpdates": "https://brawlonline.net/updates/launcher"
+     },
+     "log": []
+    },
+    {
+     "name": "hasSession",
+     "channel": "accounts_hasSession",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "requests": [],
+     "result": {
+      "ok": true,
+      "value": true
+     },
+     "log": []
+    },
+    {
+     "name": "me",
+     "channel": "accounts_me",
+     "payload": {
+      "uid": "0b6f2a5e-0000-4000-8000-000000000001"
+     },
+     "answers": [
+      {
+       "status": 200,
+       "body": "{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"email\":\"alice@example.test\",\"emailVerified\":true,\"emailVerificationRequired\":true,\"displayName\":\"alice\",\"connectCode\":\"ALIC#1\",\"playKey\":\"pk\",\"latestVersion\":\"0.1.0\",\"role\":\"user\",\"userJson\":{\"uid\":\"0b6f2a5e-0000-4000-8000-000000000001\",\"playKey\":\"pk\",\"connectCode\":\"ALIC#1\",\"displayName\":\"alice\",\"latestVersion\":\"0.1.0\"}}",
+       "headers": []
+      }
+     ],
+     "requests": [
+      {
+       "line": "GET /v1/me HTTP/1.1",
+       "authorization": "Bearer tok-1",
+       "userAgent": "brawl-online-launcher/<version>"
+      }
+     ],
+     "result": {
+      "ok": true,
+      "value": {
+       "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+       "email": "alice@example.test",
+       "emailVerified": true,
+       "emailVerificationRequired": true,
+       "displayName": "alice",
+       "connectCode": "ALIC#1",
+       "playKey": "pk",
+       "latestVersion": "0.1.0",
+       "role": "user",
+       "userJson": {
+        "uid": "0b6f2a5e-0000-4000-8000-000000000001",
+        "playKey": "pk",
+        "connectCode": "ALIC#1",
+        "displayName": "alice",
+        "latestVersion": "0.1.0"
+       }
+      }
+     },
+     "log": []
+    }
+   ]
+  },
+  {
+   "name": "the default hosts",
+   "env": {},
+   "platform": "linux",
+   "isPackaged": true,
+   "testModeActive": false,
+   "setupLog": [
+    "info (accounts): Accounts API: https://brawlonline.net"
+   ],
+   "returned": {
+    "serviceUrls": "{\"accountsApi\":\"https://brawlonline.net\",\"website\":\"https://brawlonline.net\",\"matchmakingHost\":\"mm.brawlonline.net\",\"launcherUpdates\":\"https://brawlonline.net/updates/launcher\"}"
+   },
+   "steps": [
+    {
+     "name": "serviceUrls",
+     "channel": "accounts_serviceUrls",
+     "payload": {},
+     "requests": [],
+     "result": {
+      "accountsApi": "https://brawlonline.net",
+      "website": "https://brawlonline.net",
+      "matchmakingHost": "mm.brawlonline.net",
+      "launcherUpdates": "https://brawlonline.net/updates/launcher"
+     },
+     "log": []
+    }
+   ]
+  },
+  {
+   "name": "every host overridden",
+   "env": {
+    "PPO_ACCOUNTS_URL": "http://127.0.0.1:<port>",
+    "PPO_WEBSITE_URL": "https://w.test///",
+    "PPO_MM_HOST": " mm.test ",
+    "PPO_UPDATES_URL": "https://u.test/feed/"
+   },
+   "platform": "linux",
+   "isPackaged": true,
+   "testModeActive": false,
+   "setupLog": [
+    "info (accounts): Accounts API: http://127.0.0.1:<port>"
+   ],
+   "returned": {
+    "serviceUrls": "{\"accountsApi\":\"http://127.0.0.1:<port>\",\"website\":\"https://w.test\",\"matchmakingHost\":\"mm.test\",\"launcherUpdates\":\"https://u.test/feed\"}"
+   },
+   "steps": [
+    {
+     "name": "serviceUrls",
+     "channel": "accounts_serviceUrls",
+     "payload": {},
+     "requests": [],
+     "result": {
+      "accountsApi": "http://127.0.0.1:<port>",
+      "website": "https://w.test",
+      "matchmakingHost": "mm.test",
+      "launcherUpdates": "https://u.test/feed"
+     },
+     "log": []
+    }
+   ]
+  },
+  {
+   "name": "empty and blank overrides",
+   "env": {
+    "PPO_ACCOUNTS_URL": "   ",
+    "PPO_WEBSITE_URL": "",
+    "PPO_MM_HOST": "\t",
+    "PPO_UPDATES_URL": "/"
+   },
+   "platform": "win32",
+   "isPackaged": true,
+   "testModeActive": false,
+   "setupLog": [
+    "info (accounts): Accounts API: https://brawlonline.net"
+   ],
+   "returned": {
+    "serviceUrls": "{\"accountsApi\":\"https://brawlonline.net\",\"website\":\"https://brawlonline.net\",\"matchmakingHost\":\"mm.brawlonline.net\",\"launcherUpdates\":\"\"}"
+   },
+   "steps": [
+    {
+     "name": "serviceUrls",
+     "channel": "accounts_serviceUrls",
+     "payload": {},
+     "requests": [],
+     "result": {
+      "accountsApi": "https://brawlonline.net",
+      "website": "https://brawlonline.net",
+      "matchmakingHost": "mm.brawlonline.net",
+      "launcherUpdates": ""
+     },
+     "log": []
+    }
+   ]
+  },
+  {
+   "name": "a website without an accounts URL",
+   "env": {
+    "PPO_WEBSITE_URL": "http://site.test"
+   },
+   "platform": "win32",
+   "isPackaged": true,
+   "testModeActive": false,
+   "setupLog": [
+    "info (accounts): Accounts API: https://brawlonline.net"
+   ],
+   "returned": {
+    "serviceUrls": "{\"accountsApi\":\"https://brawlonline.net\",\"website\":\"http://site.test\",\"matchmakingHost\":\"mm.brawlonline.net\",\"launcherUpdates\":\"https://brawlonline.net/updates/launcher\"}"
+   },
+   "steps": [
+    {
+     "name": "serviceUrls",
+     "channel": "accounts_serviceUrls",
+     "payload": {},
+     "requests": [],
+     "result": {
+      "accountsApi": "https://brawlonline.net",
+      "website": "http://site.test",
+      "matchmakingHost": "mm.brawlonline.net",
+      "launcherUpdates": "https://brawlonline.net/updates/launcher"
+     },
+     "log": []
+    }
+   ]
+  }
+ ]
+}
