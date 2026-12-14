@@ -3,7 +3,8 @@
 //! and searches there while the game searches Unranked in ours. The first match found cancels the
 //! other search. A Brawlback match is played in Brawlback's Dolphin, on Project+'s unchanged card.
 //!
-//! The port of `types.ts` (the state the page gets is completed with the manager's port).
+//! The port of `types.ts`. Numbers the page gets are written as JavaScript writes them (`js_number`:
+//! a whole number without a fraction), so a state compares equal to the original's as JSON.
 
 use serde::{Deserialize, Serialize};
 
@@ -52,7 +53,9 @@ pub struct BrawlbackJob {
     /// game: another game's files for a room (vanilla Brawl's SD card, out of Brawlback's release).
     pub kind: JobKind,
     pub phase: JobPhase,
+    #[serde(serialize_with = "js_number")]
     pub current: f64,
+    #[serde(serialize_with = "js_number")]
     pub total: f64,
 }
 
@@ -155,4 +158,112 @@ pub enum BrawlbackStatus {
     Outdated,
     Off,
     Ready,
+}
+
+/// A number as `JSON.stringify` writes it (2 for 2.0); null for NaN and the infinities.
+pub fn js_number<S: serde::Serializer>(value: &f64, serializer: S) -> Result<S::Ok, S::Error> {
+    crate::protocol::num(*value).serialize(serializer)
+}
+
+fn js_opt_number<S: serde::Serializer>(value: &Option<f64>, serializer: S) -> Result<S::Ok, S::Error> {
+    match value {
+        Some(v) => js_number(v, serializer),
+        None => serializer.serialize_none(),
+    }
+}
+
+/// `BrawlbackState["dolphin"]["latest"]`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LatestDolphin {
+    pub version: String,
+    #[serde(serialize_with = "js_number")]
+    pub download_bytes: f64,
+}
+
+/// `BrawlbackState["dolphin"]`: the installed release, and the latest one when known.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DolphinVersions {
+    /// A copy of state.json's `dolphin` (`{ ...this.install.dolphin }`): version, bytes, url and compat
+    /// as far as they are there, in that order.
+    pub installed: Option<serde_json::Value>,
+    pub latest: Option<LatestDolphin>,
+}
+
+/// `BrawlbackState["disc"]`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DiscState {
+    pub status: BrawlbackDiscStatus,
+    pub md5: Option<String>,
+}
+
+/// A room on Brawlback's side (its "lobbies"): any game its Dolphin plays, 2 to 4 players.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrawlbackRoom {
+    pub id: String,
+    pub name: String,
+    /// Brawlback's key for the game (`project-plus`, `brawl`, `dolphin:<disc>`, a config's own).
+    pub game: String,
+    /// The game's name: ours for the games we know, else as the host's client named it.
+    pub game_name: String,
+    #[serde(serialize_with = "js_number")]
+    pub players: f64,
+    #[serde(serialize_with = "js_number")]
+    pub max_players: f64,
+    /// It asks for a password.
+    pub locked: bool,
+    pub playable: BrawlbackRoomPlayable,
+}
+
+/// One player of the room the player is in.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RoomMember {
+    pub id: String,
+    pub name: String,
+    pub host: bool,
+    pub me: bool,
+}
+
+/// The room the player is in (`BrawlbackRoom & { members }`). Its host starts the game; then it is a match.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct BrawlbackJoinedRoom {
+    #[serde(flatten)]
+    pub room: BrawlbackRoom,
+    pub members: Vec<RoomMember>,
+}
+
+/// `BrawlbackState`: what the page gets (`brawlback_getState`, the `brawlback_state` event), its keys in
+/// the original's order.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrawlbackState {
+    pub status: BrawlbackStatus,
+    /// `<netplay>/brawlback`.
+    pub folder: String,
+    pub account: Option<BrawlbackAccount>,
+    pub dolphin: DolphinVersions,
+    /// Project+'s unchanged card is in place and verified.
+    pub card_ready: bool,
+    /// What the card still needs on disk (0 once in place).
+    #[serde(serialize_with = "js_number")]
+    pub card_bytes: f64,
+    pub disc: DiscState,
+    /// The running download, copy or disc read; the set-up runs them one after another.
+    pub job: Option<BrawlbackJob>,
+    /// The player's switch (Settings `brawlbackCrossplay`): Unranked also searches Brawlback.
+    pub enabled: bool,
+    pub connection: BrawlbackConnection,
+    /// Players online on Brawlback's side, when its server said.
+    #[serde(serialize_with = "js_opt_number")]
+    pub online: Option<f64>,
+    pub queue: BrawlbackQueue,
+    pub r#match: Option<BrawlbackMatch>,
+    /// Brawlback's rooms, while a page lists them (`watchRooms`): null when nobody asked, the player is
+    /// not signed in, or its server has not answered yet.
+    pub rooms: Option<Vec<BrawlbackRoom>>,
+    /// The room the player is in, until they leave, it closes or its game starts.
+    pub room: Option<BrawlbackJoinedRoom>,
+    /// The last failure (sign-in, a download, the server), in its own words.
+    pub error: Option<String>,
 }
