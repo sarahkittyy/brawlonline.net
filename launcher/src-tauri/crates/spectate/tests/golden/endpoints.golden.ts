@@ -137,22 +137,21 @@ type World = {
   /** netplayOnlineDir() is a folder under a file: the ignore list cannot be written (its mkdir fails). */
   onlineUnderFile: boolean;
 };
-type Step =
-  /** `payload` as the bridge sends it (decoded for the handler); null: the page sent nothing. */
-  (
-    | { op: "invoke"; channel: string; payload: Record<string, Json> | null }
-    /** The invoke goes on while the next steps run; `finish` has its answer. */
-    | { op: "begin"; channel: string; payload: Record<string, Json> }
-    | { op: "finish" }
-    | { op: "push"; text: string }
-    | { op: "set"; world: Partial<World> }
-    /** The settings manager says Disable Chat changed. */
-    | { op: "setting"; key: string }
-    | { op: "files" }
-  ) & {
-    /** The stand-ins' calls of two chains that both wait for the disk: each chain's calls are in their order. */
-    race?: string;
-  };
+/** A step's `payload` is as the bridge sends it (decoded for the handler); null: the page sent nothing. */
+type Step = (
+  | { op: "invoke"; channel: string; payload: Record<string, Json> | null }
+  /** The invoke goes on while the next steps run; `finish` has its answer. */
+  | { op: "begin"; channel: string; payload: Record<string, Json> }
+  | { op: "finish" }
+  | { op: "push"; text: string }
+  | { op: "set"; world: Partial<World> }
+  /** The settings manager says Disable Chat changed. */
+  | { op: "setting"; key: string }
+  | { op: "files" }
+) & {
+  /** The stand-ins' calls of two chains that both wait for the disk: each chain's calls are in their order. */
+  race?: string;
+};
 
 const invoke = (channel: string, payload: Record<string, Json> | null = {}): Step => ({
   op: "invoke",
