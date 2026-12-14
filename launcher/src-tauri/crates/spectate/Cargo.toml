@@ -1,0 +1,28 @@
+[package]
+name = "ppo-spectate"
+description = "Watching live games: the list of live games, a live game's stream written as growing replay files for the playback Dolphin, and the spectator chat (src/spectate)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-core.workspace = true
+ppo-ipc.workspace = true
+ppo-common = { path = "../common" }
+# social/shared_files (the ignore list the spectator chat shares with the game), and the helpers the
+# social client already has for JavaScript's values and Node's fetch.
+ppo-social = { path = "../social" }
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+indexmap = "2"
+# zlib's inflate (an FRMS chunk's first bytes) and the trailer's CRC-32 (replay_format.ts crc32).
+flate2 = "1"
+crc32fast = "1"
+# HTTP/1.1 only, as Node's fetch; the same choice as ppo-social, whose client this one uses.
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "gzip", "brotli", "deflate"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
