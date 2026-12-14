@@ -26,18 +26,10 @@ pub struct TestPPlusRelease {
     pub version: String,
     pub url: String,
     /// A whole number above 0, kept as the double JavaScript has (`1e3` is a size too).
-    #[serde(serialize_with = "serialize_whole")]
+    /// (JSON.stringify writes 1234, not 1234.0.)
+    #[serde(with = "crate::js_number")]
     pub size: f64,
     pub sha256: String,
-}
-
-fn serialize_whole<S: serde::Serializer>(n: &f64, serializer: S) -> Result<S::Ok, S::Error> {
-    // JSON.stringify writes 1234, not 1234.0.
-    if n.fract() == 0.0 && n.abs() < 9_007_199_254_740_992.0 {
-        serializer.serialize_i64(*n as i64)
-    } else {
-        serializer.serialize_f64(*n)
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

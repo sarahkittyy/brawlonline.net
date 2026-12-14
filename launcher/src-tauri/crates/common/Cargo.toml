@@ -12,7 +12,8 @@ ppo-ipc.workspace = true
 # (miniz_oxide is more lenient with damaged ones). node_zlib.rs; the tests read gzipped golden files.
 flate2 = { version = "1", features = ["zlib-rs"] }
 serde.workspace = true
-serde_json.workspace = true
+# raw_value: js_number::JsNumber writes the numbers serde_json would spell another way than JavaScript.
+serde_json = { workspace = true, features = ["raw_value"] }
 tokio.workspace = true
 # ext::ReasonPhrase: the words a server sent after the status (fetch's statusText).
 hyper = { version = "1", features = ["client", "http1"] }

@@ -5,6 +5,7 @@
 pub mod js;
 pub mod js_date;
 pub mod js_json;
+pub mod js_number;
 pub mod js_value;
 pub mod lodash;
 pub mod js_regex;

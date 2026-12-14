@@ -458,6 +458,71 @@ pub fn stringify_pretty(value: &JsValue, indent: usize) -> Option<String> {
     Some(out)
 }
 
+/// `JSON.stringify(value)` (no indent). `None` where JavaScript gives `undefined`.
+pub fn stringify(value: &JsValue) -> Option<String> {
+    if value.is_undefined() {
+        return None;
+    }
+    let mut out = String::new();
+    write_compact(&mut out, value);
+    Some(out)
+}
+
+fn write_compact(out: &mut String, value: &JsValue) {
+    match value {
+        JsValue::Array(items) => {
+            out.push('[');
+            for (i, item) in items.iter().enumerate() {
+                if i != 0 {
+                    out.push(',');
+                }
+                write_compact(out, item);
+            }
+            out.push(']');
+        }
+        JsValue::Object(object) => {
+            out.push('{');
+            for (i, (key, item)) in object.iter().filter(|(_, item)| !item.is_undefined()).enumerate() {
+                if i != 0 {
+                    out.push(',');
+                }
+                out.push_str(&json_string(key));
+                out.push(':');
+                write_compact(out, item);
+            }
+            out.push('}');
+        }
+        // Scalars are written as the indented form writes them.
+        other => write(out, other, 0, 0),
+    }
+}
+
+/// A plain JSON value (no bridge tags) as the JavaScript value `JSON.parse` would have made of its
+/// text: every number a double, an object's index keys first.
+fn from_plain(value: &serde_json::Value) -> JsValue {
+    use serde_json::Value;
+    match value {
+        Value::Null => JsValue::Null,
+        Value::Bool(b) => JsValue::Bool(*b),
+        Value::Number(n) => JsValue::Number(n.as_f64().unwrap_or(f64::NAN)),
+        Value::String(s) => JsValue::String(s.clone()),
+        Value::Array(items) => JsValue::Array(items.iter().map(from_plain).collect()),
+        Value::Object(map) => JsValue::Object(map.iter().map(|(key, item)| (key.clone(), from_plain(item))).collect()),
+    }
+}
+
+/// `JSON.stringify(value)` of a plain JSON value: numbers as JavaScript writes its doubles (`1`
+/// where serde_json writes an `f64` 1 as `1.0`, `0.000005` where it writes `5e-6`), whatever kind
+/// serde_json holds them as. For a file, a request body or a log line made of a `serde_json::Value`.
+pub fn stringify_value(value: &serde_json::Value) -> String {
+    stringify(&from_plain(value)).unwrap_or_default()
+}
+
+/// `JSON.stringify(value, null, indent)` of a plain JSON value (`indent` 1 to 10 spaces).
+pub fn stringify_value_pretty(value: &serde_json::Value, indent: usize) -> String {
+    stringify_pretty(&from_plain(value), indent).unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -473,6 +538,24 @@ mod tests {
         assert_eq!(date_to_iso_string(-62198755200000.0).unwrap(), "-000001-01-01T00:00:00.000Z");
         assert_eq!(date_to_iso_string(f64::NAN), None);
         assert_eq!(date_to_iso_string(8.64e15 + 1.0), None);
+    }
+
+    /// A plain value whose numbers serde_json holds as doubles, written as Node writes the same
+    /// object (`node -e "console.log(JSON.stringify({b:[1,null,-0,0.5],'2':'x',a:{c:1e21,d:5e-7,e:' q\"'},g:[]}))"`).
+    #[test]
+    fn a_plain_value_is_written_with_javascripts_numbers() {
+        let value = serde_json::json!({ "b": [1.0, null, -0.0, 0.5], "2": "x", "a": { "c": 1e21, "d": 5e-7, "e": "\u{2028}q\"" }, "g": [] });
+        assert_eq!(serde_json::to_string(&value).unwrap(), "{\"b\":[1.0,null,-0.0,0.5],\"2\":\"x\",\"a\":{\"c\":1e+21,\"d\":5e-7,\"e\":\"\u{2028}q\\\"\"},\"g\":[]}");
+        assert_eq!(stringify_value(&value), "{\"2\":\"x\",\"b\":[1,null,0,0.5],\"a\":{\"c\":1e+21,\"d\":5e-7,\"e\":\"\u{2028}q\\\"\"},\"g\":[]}");
+        assert_eq!(
+            stringify_value_pretty(&value, 2),
+            "{\n  \"2\": \"x\",\n  \"b\": [\n    1,\n    null,\n    0,\n    0.5\n  ],\n  \"a\": {\n    \"c\": 1e+21,\n    \"d\": 5e-7,\n    \"e\": \"\u{2028}q\\\"\"\n  },\n  \"g\": []\n}"
+        );
+        let mut object = JsObject::new();
+        object.set("u", JsValue::Undefined);
+        object.set("n", JsValue::Array(vec![JsValue::Undefined, JsValue::Number(f64::NAN)]));
+        assert_eq!(stringify(&JsValue::Object(object)).as_deref(), Some("{\"n\":[null,null]}"));
+        assert_eq!(stringify(&JsValue::Undefined), None);
     }
 
     /// js_json.json.gz (tests/golden/js_json.golden.ts): texts through `JSON.parse`, each with what it
