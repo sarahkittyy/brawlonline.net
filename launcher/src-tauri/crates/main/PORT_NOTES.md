@@ -43,6 +43,97 @@ the app's life) and what `ppo-platform` has. Work in progress: see "What is left
 `getAppBootstrapSync` answers with `appUpdater.getUpdateState()`: `AppUpdater::get_update_state`.
 The events `brawlLink_arrived` is the app's too.
 
+## The install step (electron-updater 6.8.9, read from `launcher/node_modules/electron-updater/out`)
+
+This is what an `UpdateEngine` and its `Installer` have to do to be the same launcher. None of it
+is ported yet.
+
+The check (`AppUpdater.js`, `providers/GenericProvider.js`, `providers/Provider.js`, `util.js`):
+
+- Nothing is asked unless the app is packaged or `forceDevUpdateConfig` is set (the answer is
+  null). A check while one runs gets the running one's promise.
+- The feed is `launcherUpdates` with a `/` added to its path if it has none at its end. The file
+  asked for is `latest.yml` on Windows, `latest-mac.yml` on macOS, `latest-linux.yml` on Linux
+  x64 and `latest-linux-<arch>.yml` on other Linux (`process.arch`, e.g. `arm64`). The URL is
+  `new URL(file, base)`; the base's query, if it has one, is kept, else `noCache=<Date.now() in
+  base 32>` is added (`isAddNoCacheQuery`: always, as the launcher sets no request headers). The request carries the header
+  `x-user-staging-id` with the id of `<userData>/.updaterId` (made at the first check: a UUID v5
+  of 4096 random bytes) and is sent through Electron's `net` in the session partition
+  `electron-updater` (no cache).
+- A 404 is the error `Cannot find channel "<file>" update info: ...` with the code
+  `ERR_UPDATER_CHANNEL_FILE_NOT_FOUND`. `ECONNREFUSED` is tried again up to three times, after 0,
+  1 and 2 seconds. The answer is read with js-yaml.
+- The version must be a semver version (else `ERR_UPDATER_INVALID_VERSION`). Equal to the running
+  one: no update. `minimumSystemVersion` above `os.release()`: no update. `stagingPercentage`
+  (parseInt, of 100) against bytes 12 to 15 of the staging id as a big-endian number over
+  0xffffffff: no update when the id's share is not below it. Then newer by semver: an update
+  (older never: `allowDowngrade` is off). "update-not-available" or "update-available" is
+  emitted, and with `autoDownload` the download starts and its promise and cancellation token are
+  in the check's answer; a check during a download gets the same promise.
+- `checkForUpdatesAndNotify`: once the download's promise resolves, a system notification with
+  the title "A new update is ready to install" and the body "<app name> version <version> has
+  been downloaded and will be automatically installed on exit".
+
+The download (`AppUpdater.executeDownload`, `DownloadedUpdateHelper.js`):
+
+- The folder is `<cache>/<updaterCacheDirName of app-update.yml, else the app's name>/pending`,
+  where `<cache>` is `%LOCALAPPDATA%` (or `~/AppData/Local`) on Windows, `~/Library/Caches` on
+  macOS and `$XDG_CACHE_HOME` (or `~/.cache`) on Linux.
+- The file's name is the last part of the feed file's URL path. It is downloaded as
+  `temp-<name>` and renamed to `<name>` (a rename that fails with EBUSY is tried again every
+  500 ms, up to 60 times); `update-info.json` beside it then names the file and its SHA-512. A
+  file already there with the feed's SHA-512 is used again without a download. The SHA-512 of the
+  feed is checked as the file comes in; on Windows the installer's signature is then checked
+  (`update_signature.rs`, with `publisherName` of app-update.yml) before the rename.
+- "download-progress" carries total, delta, transferred, percent and bytesPerSecond;
+  "update-downloaded" follows, and the quit handler is added: when the app quits with exit code
+  0 and `autoInstallOnAppQuit` is on, `install(true, false)` runs. A cancelled download emits
+  "update-cancelled" and removes its files.
+
+`quitAndInstall(isSilent, isForceRunAfter)` logs "Install on explicit quitAndInstall", calls
+`install(isSilent, isSilent ? isForceRunAfter : autoRunAppAfterInstall)` and, if that answers
+true, emits `before-quit-for-update` on Electron's autoUpdater and calls `app.quit()` in the next
+turn of the loop. The launcher calls `quitAndInstall(false, true)`, so `isForceRunAfter` is
+`autoRunAppAfterInstall` (true by default). `install` does nothing a second time ("install call
+ignored: quitAndInstallCalled is set to true"), fails with "No update filepath provided, can't
+quit and install" when nothing was downloaded, logs `Install: isSilent: <b>, isForceRunAfter: <b>`
+and calls `doInstall`. `app_updater.ts` wraps `install` so the mark file is written first.
+
+- Windows (`NsisUpdater.doInstall`): the downloaded installer is started detached, with its
+  output ignored and the launcher's environment (so `BRAWL_ONLINE_UPDATE_DIR`), as
+  `<pending>\<Setup>.exe --updated [/S] [--force-run] [/D=<installDirectory>]
+  [--package-file=<file>]`: `/S` when silent (the install on quit), `--force-run` when
+  `isForceRunAfter`; the launcher sets no install directory and has no package file. Logged first:
+  `Executing: <file> with args: <args joined with commas>`. When the feed's file says
+  `isAdminRightsRequired`, or the start fails with `UNKNOWN` or `EACCES`, the same command line is
+  given to `<resources>\elevate.exe`; `ENOENT` opens the installer with `shell.openPath`; another
+  failure is the "error" event. Logged then: `Cannot run installer: error code: <code>, error
+  message: "<message>", will be executed again using elevate if EACCES, and will try to use
+  electron.shell.openItem if ENOENT`. The answer is true as soon as the start was asked for.
+- Linux (`AppImageUpdater.doInstall`, with `appimage_name.ts` around it): `APPIMAGE` must be an
+  absolute path (else `ERR_UPDATER_OLD_FILE_NOT_FOUND`). `appimage_name.ts` first renames the
+  downloaded file, inside `pending`, to the running AppImage's file name (on failure it warns and
+  goes on) and logs `Installing the update as <APPIMAGE>`. Then the running AppImage is deleted
+  (`unlinkSync`), and `mv -f <downloaded> <destination>` is run, where the destination is the
+  AppImage's own path when the two names are the same or the AppImage's name holds no `d.d.d`
+  version, else the downloaded file's name in the AppImage's folder (then
+  "appimage-filename-updated" is emitted). With `isForceRunAfter` the destination is started
+  detached with the environment plus `APPIMAGE_SILENT_INSTALL=true`; without it, it is run and
+  waited for with `APPIMAGE_EXIT_AFTER_INSTALL=true` as well.
+- macOS (`MacUpdater`, only when `MAC_SELF_UPDATE` is on; today the mode is "download" and
+  nothing is downloaded): the downloaded file is the zip (`.zip` of the feed, the arm64 one on
+  Apple silicon when the feed has one). After the download an HTTP server on `127.0.0.1`, port 0,
+  is started: `/` with the Basic credentials `autoupdater:<64 random bytes as base64 with / and +
+  replaced by _ and ->` answers `{ "url": "http://127.0.0.1:<port>/<128 hex digits>.zip" }`, and
+  that path answers the zip. Electron's own autoUpdater (Squirrel.Mac) is given that server as
+  its feed with the headers `Cache-Control: no-cache` and `Authorization`, "update-downloaded"
+  is emitted, and with `autoInstallOnAppQuit` Squirrel is told to check at once so it has the
+  update staged. `quitAndInstall()` calls Squirrel's `quitAndInstall()` when it has it, else
+  waits for Squirrel's "update-downloaded" (asking it to check if it was not asked yet) and calls
+  it then. Squirrel.Mac replaces the app bundle and restarts; there is no `install()`, which is
+  why `marksInstalls` is false there. WKWebView has no Squirrel: a Tauri macOS build needs its
+  own replacement of the bundle (unzip beside the bundle, swap, relaunch).
+
 ## Needs from others
 
 - `ppo-common`: Node's file times (`node_stat.rs` here is marked `TODO(port)`); `net.isIP`

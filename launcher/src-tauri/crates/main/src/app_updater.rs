@@ -164,6 +164,24 @@ pub trait UpdateEngine: Send + Sync {
     fn close_connections(&self) -> BoxFuture<'static, Result<(), String>>;
 }
 
+/// What electron-updater's `doInstall` is given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InstallOptions {
+    pub is_silent: bool,
+    pub is_force_run_after: bool,
+    /// `downloadedFileInfo.isAdminRightsRequired` of the feed's file.
+    pub is_admin_rights_required: bool,
+}
+
+/// The step that replaces the program: electron-updater's `doInstall` per platform, which an
+/// [`UpdateEngine`] ends its `install()` with (after [`AppUpdater::mark_install_started`]). What
+/// it does on Windows, macOS and Linux is written out in PORT_NOTES.md ("The install step").
+/// `installer_path` is the downloaded file in the updater's `pending` folder; the answer is
+/// `doInstall`'s (true: the installer was started, the app may quit).
+pub trait Installer: Send + Sync {
+    fn install(&self, installer_path: &str, options: InstallOptions) -> MainResult<bool>;
+}
+
 /// The SettingsManager, as this file uses it.
 pub trait UpdaterSettings: Send + Sync {
     /// `get().settings.autoUpdateLauncher`.
