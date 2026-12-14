@@ -14,7 +14,7 @@ per TypeScript file, with its name. Kept current with every commit.
    `src/` with `include_str!`), `card_codes`. (done)
 5. Cards: `netplay_menu`, `netplay_stages`, `room_stage`, `stage_substages`, `sd_listing`,
    `one_card`, `mod_textures`.
-6. The rest: `room_match`, `mods_args` (`known_builds`, `search_room`, `disc_info`, `folder_import` done).
+6. The rest: `mods_args` (`known_builds`, `search_room`, `disc_info`, `folder_import`, `room_match` done).
 
 `dolphin_codes_cli.ts` is a development tool (it makes `dolphin_codes.json`); the launcher never
 runs it. Not to be ported.
@@ -51,6 +51,7 @@ runs it. Not to be ported.
 | `mod_textures.ts` | `src/mod_textures.rs` | 6 / 6 | `textures.json`: 44 `textureGameIds` (launchers without, with several or a leading dot, UNC, roots); 35 GFX.ini texts (`readHiresTexturesSetting`, `readCacheHiresTexturesSetting`: case, spacing, BOM, no-break spaces, repeated keys, sections that almost match, lone CR, U+2028, quotes, invalid UTF-8, no file); 120 `hasTexturePack` over 15 folders (ID folders, short IDs, marker files deep down or in other case, a marker that is a folder, launcher IDs); 22 `findModTextures` over mods' Dolphin folders (launcher and SD card, up to three folders up, `user` in lower case, custom textures off, the netplay User folder's own in either case, relative and root paths) |
 | `disc_info.ts` | `src/disc_info.rs` | 6 / 6 | `discs.json`: 99 `DolphinTool header -j` texts to `parseHeaderJson` (damaged JSON, every field's wrong types, title IDs past 2^53, negatives, duplicate keys, a BOM); 18 files to `isPlainDiscImage` (each magic, short, split parts, a folder and a missing file with Node's texts); 10 `verify -a sha1` outputs and a failed spawn with the call DolphinTool gets; 6 header reads; 4 hashes with progress; 13 `discIdentity` cases (Brawl Rev 1/Rev 2 game data, other, null, empty, read failing, WADs); 9 `isBrawlGameId` |
 | `folder_import.ts` | `src/folder_import.rs` | 5 / 5 | `folders.json`: 111 folder names to `cleanFolderName` (dashes, `(Dolphin)`, any case, every JS white space, slashes, 64 UTF-16 units cutting a pair); 51 file lists to `pickLauncher`; 17 folder trees (nested archives, two folders, lower-case and upper-case folders as NTFS has them, cards as folders, a missing folder), each from its folder, its `User` and a missing one, to `findModParts` |
+| `room_match.ts` | `src/room_match.rs` | 16 / 16 | `room_match.json.gz`: 1500 rooms (no disc, an empty disc, each disc with or without a card, labels of every shape) against 0 to 5 builds (cards, empty and null SD paths, parts null or absent or without a card, built-in or not, game IDs, revisions), with or without a disc-alone table and a chosen ID (absent, empty, gone, each build): the build, every field and the choices; 400 `discLabel` |
 
 Helpers: `src/hash.rs` (hex digests), `src/node_rename.rs` (`fs.rename` as libuv does it on Windows: `MoveFileExW`; belongs in `ppo-common`, whose `move_tree::rename` uses Rust's rename and so says ENOTEMPTY where Node says EPERM for a folder renamed onto one with files), `src/serde_js.rs` (`x?: T | null` as `Option<Option<T>>`).
 
@@ -60,7 +61,7 @@ Golden files are made from `launcher/` with
 
 ## What is left
 
-Step 6 above: `mods_args`, `room_match`, with their tests and golden files.
+Step 6 above: `mods_args`, with its tests and golden file.
 
 ## Needs from others
 
@@ -150,6 +151,8 @@ Step 6 above: `mods_args`, `room_match`, with their tests and golden files.
   the DolphinTool runner as an `Option` (`None` = the real ones, `read_game_data_fn()`, `disc_content_sha1_fn()`); errors are
   `NodeError`s with DolphinTool's message and code.
 - `folder_import`: `find_mod_parts(folder)` (`_sync` on the caller's thread); its error is a `NodeError` with the original's text.
+- `room_match`: `match_room(room, &builds, disc_alone, chosen_id)` gives a `RoomMatch<'_>` whose `build` and `choices`
+  borrow from `builds`; it serializes as the original's object (`discOnly` absent unless true).
 - `online_release`: `catalog_games_first(builds, |b| catalog_id)` for any item type,
   `catalog_builds_first(&[ModBuild])`; `on_newest_release(&build, catalog_id, Option<&CatalogNewest>)`.
 
@@ -178,5 +181,7 @@ Step 6 above: `mods_args`, `room_match`, with their tests and golden files.
   `Error: <message>`, as `${err}` writes an Error (the closures cannot throw anything else here).
 - `one_card`: the TypeError of a manifest whose `files` is no array is the text ts-node's run of the original
   gives; the launcher's bundle may word it otherwise (its code is compiled).
+- `room_match`: the pick is left out of `choices` by address; the original by object, so the same object listed
+  twice in `builds` would be left out twice there (the builds are distinct objects in every caller).
 - `save_import`: a failed recursive `mkdir` reports the path asked for; Node's names the first
   folder it could not make.

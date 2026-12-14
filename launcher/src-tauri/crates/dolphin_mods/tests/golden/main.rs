@@ -12,6 +12,7 @@ mod hashes;
 mod leaves;
 mod menus;
 mod one_card;
+mod room_match;
 mod room_saves;
 mod room_stages;
 mod rooms;

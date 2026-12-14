@@ -27,6 +27,7 @@ pub mod one_card;
 pub mod online_release;
 pub mod plus_family;
 pub mod room_files;
+pub mod room_match;
 pub mod room_save;
 pub mod room_stage;
 pub mod save_import;

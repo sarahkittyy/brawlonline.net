@@ -18,6 +18,7 @@ mod netplay_stages;
 mod online_release;
 mod plus_family;
 mod room_files;
+mod room_match;
 mod room_save;
 mod room_stage;
 mod save_import;
