@@ -524,6 +524,6 @@ async fn install_trees_match_the_typescript() {
     let expected = expected["steps"].as_array().unwrap();
     assert_eq!(c.steps.len(), expected.len());
     for (got, want) in c.steps.iter().zip(expected) {
-        assert_eq!(whole_numbers(got.clone()), whole_numbers(want.clone()), "step {}", want["name"]);
+        ppo_common::assert_json_eq!(whole_numbers(got.clone()), whole_numbers(want.clone()), "step {}", want["name"]);
     }
 }

@@ -95,7 +95,7 @@ fn changes_the_paths_inside_the_moved_folder() {
         update("favoriteHighlights", json!([format!("{}|combo|120", join(&[&to, "2026-10", "a|b.brep"])), format!("{elsewhere}|lrz|5")])),
         update("manualClips", json!([clip(&join(&[&to, "2026-10", "a|b.brep"])), clip(&elsewhere)])),
     ];
-    assert_eq!(serde_json::to_value(&updates).unwrap(), serde_json::to_value(&expected).unwrap());
+    ppo_common::assert_json_eq!(serde_json::to_value(&updates).unwrap(), serde_json::to_value(&expected).unwrap());
 }
 
 #[test]

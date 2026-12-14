@@ -226,7 +226,7 @@ async fn keeps_the_old_releases_files_when_a_card_update_overwrites_them_no_down
     assert!(state.files_ready);
     // How they came: Settings > Mod Versions says so under the release.
     let kept = state.kept.unwrap();
-    assert_eq!((&kept["reason"], &kept["to"]), (&json!("update"), &json!("v2.0")));
+    ppo_common::assert_json_eq!((&kept["reason"], &kept["to"]), (&json!("update"), &json!("v2.0")));
     assert_eq!(c.versions.download("v1.0", None, None).await.unwrap(), 0);
     assert_eq!(c.host.blob_requests(), 0);
 }
@@ -238,7 +238,7 @@ async fn notes_how_a_releases_files_came_keeps_the_first_way_and_forgets_it_with
     c.versions.download("v1.0", None, None).await.unwrap();
     c.versions.note_kept("v1.0", &note(KeptReason::Replay, "2026-12-03T10:00:00.000Z")).await.unwrap();
     c.versions.note_kept("v1.0", &note(KeptReason::Download, "2026-12-04T10:00:00.000Z")).await.unwrap();
-    assert_eq!(c.versions.state("v1.0").await.kept, Some(json!({ "reason": "replay", "at": "2026-12-03T10:00:00.000Z" })));
+    ppo_common::assert_json_eq!(c.versions.state("v1.0").await.kept, Some(json!({ "reason": "replay", "at": "2026-12-03T10:00:00.000Z" })));
     c.versions.remove("v1.0").await.unwrap();
     assert_eq!(c.versions.state("v1.0").await.kept, None);
     c.versions.download("v1.0", None, None).await.unwrap();

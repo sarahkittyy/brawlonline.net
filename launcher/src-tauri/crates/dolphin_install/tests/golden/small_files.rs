@@ -217,7 +217,7 @@ async fn small_files_match_the_typescript() {
     // Each request's lines are compared exactly: the request line and every header's name, case, value and
     // place, as Node's fetch wrote them.
     for (i, w) in want.iter().enumerate().filter(|(_, w)| !crate::windows_answer(w)) {
-        assert_eq!(steps.get(i), Some(w), "step {}", w["name"]);
+        ppo_common::assert_json_eq!(steps.get(i), Some(w), "step {}", w["name"]);
     }
     assert_eq!(steps.len(), want.len());
 }

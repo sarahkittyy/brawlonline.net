@@ -180,7 +180,7 @@ async fn writes_the_listed_files_over_the_cards_own_keeps_them_and_gives_the_car
     assert_eq!(read_on_card(&first.image, menu).unwrap(), fixed);
     assert_eq!(read_on_card(&c.source, menu).unwrap(), own);
     let manifest = manifest_of(&first.manifest);
-    assert_eq!(manifest["files"], serde_json::json!([{ "sdPath": menu, "sha256": sha256(&fixed) }]));
+    ppo_common::assert_json_eq!(manifest["files"], serde_json::json!([{ "sdPath": menu, "sha256": sha256(&fixed) }]));
     assert_eq!(install_plugin_on_sd_card(with_files()).await.unwrap().action, SdInstallAction::Unchanged);
 
     // Overwritten on the copy (by hand, or an older launcher's copy): written again.

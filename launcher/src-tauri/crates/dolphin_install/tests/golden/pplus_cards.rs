@@ -248,7 +248,7 @@ async fn pplus_cards_match_the_typescript() {
     steps.push(orders);
 
     for (i, w) in want.iter().enumerate().filter(|(_, w)| !crate::windows_answer(w)) {
-        assert_eq!(steps.get(i), Some(w), "step {}", w["name"]);
+        ppo_common::assert_json_eq!(steps.get(i), Some(w), "step {}", w["name"]);
     }
     assert_eq!(steps.len(), want.len());
 }

@@ -452,7 +452,7 @@ async fn pplus_release_matches_the_typescript() {
 
     for (i, w) in want.iter().enumerate().filter(|(_, w)| !crate::windows_answer(w)) {
         let got = steps.get(i).cloned().map(as_recorded);
-        assert_eq!(got, Some(as_recorded(w.clone())), "step {}", w["name"]);
+        ppo_common::assert_json_eq!(got, Some(as_recorded(w.clone())), "step {}", w["name"]);
     }
     assert_eq!(steps.len(), want.len());
 }

@@ -133,9 +133,9 @@ async fn remote_zip_reads_archives_as_the_typescript_does() {
     let step = next("open");
     let zip = open(url.clone()).await.unwrap();
     assert_eq!(run.plain(&zip.url), step["url"]);
-    assert_eq!(json!(zip.size), step["size"]);
-    assert_eq!(json!(zip.entries.iter().map(entry_json).collect::<Vec<_>>()), step["entries"]);
-    assert_eq!(run.requests(), step["requests"]);
+    ppo_common::assert_json_eq!(json!(zip.size), step["size"]);
+    ppo_common::assert_json_eq!(json!(zip.entries.iter().map(entry_json).collect::<Vec<_>>()), step["entries"]);
+    ppo_common::assert_json_eq!(run.requests(), step["requests"]);
 
     let items = |zip: &RemoteZip, skip: &dyn Fn(&str) -> bool| -> Vec<ExtractItem> {
         zip.entries
@@ -159,12 +159,12 @@ async fn remote_zip_reads_archives_as_the_typescript_does() {
             let result =
                 extract_remote_entries(zip, &wanted, ExtractRemoteEntries { fetch: Some(&run.fetch), on_progress: Some(&mut on_progress), signal: None }).await;
             if !crate::windows_answer(&json!({ "name": name, "result": step["result"] })) {
-                assert_eq!(run.outcome(&result), step["result"], "{name}");
+                ppo_common::assert_json_eq!(run.outcome(&result), step["result"], "{name}");
             }
-            assert_eq!(run.requests(), step["requests"], "{name}");
-            assert_eq!(json!(progress), step["progress"], "{name}");
-            assert_eq!(json!(download_bytes(&wanted)), step["total"], "{name}");
-            assert_eq!(tree(out), step["tree"], "{name}");
+            ppo_common::assert_json_eq!(run.requests(), step["requests"], "{name}");
+            ppo_common::assert_json_eq!(json!(progress), step["progress"], "{name}");
+            ppo_common::assert_json_eq!(json!(download_bytes(&wanted)), step["total"], "{name}");
+            ppo_common::assert_json_eq!(tree(out), step["tree"], "{name}");
         }
     };
     let wanted = items(&zip, &|name| name.ends_with("skipped.bin") || name.ends_with("method12.bin"));
@@ -210,11 +210,11 @@ async fn remote_zip_reads_archives_as_the_typescript_does() {
             )
             .await;
             if !crate::windows_answer(&json!({ "name": what, "result": step["result"] })) {
-                assert_eq!(run.outcome(&result), step["result"], "{what}");
+                ppo_common::assert_json_eq!(run.outcome(&result), step["result"], "{what}");
             }
-            assert_eq!(run.requests(), step["requests"], "{what}");
-            assert_eq!(json!(*progress.lock().unwrap()), step["progress"], "{what}");
-            assert_eq!(tree(&dir), step["tree"], "{what}");
+            ppo_common::assert_json_eq!(run.requests(), step["requests"], "{what}");
+            ppo_common::assert_json_eq!(json!(*progress.lock().unwrap()), step["progress"], "{what}");
+            ppo_common::assert_json_eq!(tree(&dir), step["tree"], "{what}");
         }
     };
     for name in [
@@ -266,25 +266,25 @@ async fn remote_zip_reads_archives_as_the_typescript_does() {
         .await;
         if step["result"]["hang"] == true {
             // The original never finishes; this port fails as the large entry's way does.
-            assert_eq!(run.outcome(&result), step["largeResult"], "{name}");
-            assert_eq!(tree(&out_of), json!({}), "{name}");
+            ppo_common::assert_json_eq!(run.outcome(&result), step["largeResult"], "{name}");
+            ppo_common::assert_json_eq!(tree(&out_of), json!({}), "{name}");
         } else if entry.method == 9 {
             for (result, golden) in [(&result, &step["result"]), (&large_result, &step["largeResult"])] {
                 let message = &result.as_ref().unwrap_err().message;
                 assert_eq!(message, "The packed data is damaged.", "{name}");
                 assert!(golden["error"]["message"].as_str().unwrap().starts_with("The packed data is damaged ("), "{name}");
             }
-            assert_eq!(tree(&out_of), step["tree"], "{name}");
+            ppo_common::assert_json_eq!(tree(&out_of), step["tree"], "{name}");
         } else {
             if !crate::windows_answer(&json!({ "name": name, "result": step["result"] })) {
-                assert_eq!(run.outcome(&result), step["result"], "{name}");
+                ppo_common::assert_json_eq!(run.outcome(&result), step["result"], "{name}");
             }
-            assert_eq!(tree(&out_of), step["tree"], "{name}");
+            ppo_common::assert_json_eq!(tree(&out_of), step["tree"], "{name}");
         }
         if entry.method != 9 {
-            assert_eq!(run.outcome(&large_result), step["largeResult"], "{name}");
+            ppo_common::assert_json_eq!(run.outcome(&large_result), step["largeResult"], "{name}");
         }
-        assert_eq!(tree(&dir), step["largeTree"], "{name}");
+        ppo_common::assert_json_eq!(tree(&dir), step["largeTree"], "{name}");
     }
 
     // Files that are no archive.
@@ -298,9 +298,9 @@ async fn remote_zip_reads_archives_as_the_typescript_does() {
         run.fetch.clear();
         let result = open(file_url(&file)).await.map(|_| ());
         if !crate::windows_answer(&json!({ "name": name, "result": step["result"] })) {
-            assert_eq!(run.outcome(&result), step["result"], "{name}");
+            ppo_common::assert_json_eq!(run.outcome(&result), step["result"], "{name}");
         }
-        assert_eq!(run.requests(), step["requests"], "{name}");
+        ppo_common::assert_json_eq!(run.requests(), step["requests"], "{name}");
     }
 
     // Cancelled before it starts.
@@ -309,6 +309,6 @@ async fn remote_zip_reads_archives_as_the_typescript_does() {
     controller.abort();
     let signal = controller.signal();
     let cancelled = extract_remote_entries(&zip, &wanted, ExtractRemoteEntries { fetch: Some(&run.fetch), signal: Some(&signal), on_progress: None }).await;
-    assert_eq!(run.outcome(&cancelled), step["result"]);
+    ppo_common::assert_json_eq!(run.outcome(&cancelled), step["result"]);
     assert!(steps.next().is_none(), "every step of the golden file was run");
 }

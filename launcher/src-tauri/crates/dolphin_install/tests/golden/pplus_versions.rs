@@ -502,7 +502,7 @@ async fn pplus_versions_match_the_typescript() {
 
     for (i, w) in want.iter().enumerate().filter(|(_, w)| !crate::windows_answer(w)) {
         let got = run.steps.get(i).cloned().map(|s| requests_in_order(whole_numbers(s)));
-        assert_eq!(got, Some(requests_in_order(whole_numbers(w.clone()))), "step {}", w["name"]);
+        ppo_common::assert_json_eq!(got, Some(requests_in_order(whole_numbers(w.clone()))), "step {}", w["name"]);
     }
     assert_eq!(run.steps.len(), want.len());
 }

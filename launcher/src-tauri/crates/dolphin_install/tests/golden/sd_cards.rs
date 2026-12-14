@@ -133,7 +133,7 @@ impl Ctx {
                 eprintln!("not compared on this system (Windows' answer): {}", want["name"]);
                 continue;
             }
-            assert_eq!(whole_numbers(got.clone()), whole_numbers(want.clone()), "step {}", want["name"]);
+            ppo_common::assert_json_eq!(whole_numbers(got.clone()), whole_numbers(want.clone()), "step {}", want["name"]);
         }
         assert_eq!(self.steps.len(), expected.len());
     }

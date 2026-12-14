@@ -73,9 +73,9 @@ fn paths_match_the_typescript() {
         c["pplusStore"] = json!(project_plus_store_folder(&dir));
     }
     for key in ["constants", "executables", "launchTypes", "installFolders", "folders", "singles"] {
-        assert_eq!(got[key], want[key], "{key}");
+        ppo_common::assert_json_eq!(got[key], want[key], "{key}");
     }
     for (g, w) in got["cases"].as_array().unwrap().iter().zip(want["cases"].as_array().unwrap()) {
-        assert_eq!(g, w);
+        ppo_common::assert_json_eq!(g, w);
     }
 }
