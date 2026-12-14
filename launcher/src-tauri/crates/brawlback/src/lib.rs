@@ -5,10 +5,13 @@
 /// inflate64.ts: in its own crate (ppo-dolphin-install's remote_zip needs it, and this crate depends on that one).
 pub use ppo_brawlback_inflate64 as inflate64;
 
+pub mod controls;
 pub mod ini_text;
 pub mod jsv;
 pub mod protocol;
 pub mod qt_geometry;
+pub mod sdl_mapping;
+pub mod testing;
 pub mod text;
 pub mod transition_page;
 pub mod types;

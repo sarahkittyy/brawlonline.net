@@ -15,6 +15,10 @@ ppo-brawlback-inflate64 = { path = "../brawlback_inflate64" }
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
+# brawl_save (nandRootFor, BRAWL_SAVE_DIR); remote_zip.
+ppo-dolphin-install = { path = "../dolphin_install" }
+# mods/controllers (readDolphinControllers, defaultControllerKind).
+ppo-dolphin-mods = { path = "../dolphin_mods" }
 # js_json / js_value: JSON.parse as V8 parses it (server messages, status files, game configs), values as JavaScript holds them.
 ppo-settings = { path = "../settings" }
 sha2 = "0.11"
@@ -24,3 +28,7 @@ hex = "0.4"
 [dev-dependencies]
 hex = "0.4"
 sha2 = "0.11"
+tempfile = "3"
+tokio = { workspace = true, features = ["test-util"] }
+flate2 = "1"
+base64 = "0.22"

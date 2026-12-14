@@ -14,7 +14,7 @@ depends on `ppo-dolphin-install`, so it cannot live in this crate without a cycl
 1. `inflate64` - done
 2. `ini_text`, `qt_geometry`, `transition_page` (pure text), `types` (enums and small types) - done
 3. `protocol` (pure: messages, hashes, ticket, game configs) - done
-4. `sdl_mapping`, `controls` (file text; controls needs `mods/controllers` from `ppo-dolphin-mods`)
+4. `sdl_mapping`, `controls` (file text; `mods/controllers` from `ppo-dolphin-mods`) - done
 5. `pplus_card_blocks`, `card_build` (SD card from blocks; `ppo-brawl-assets`' writer)
 6. `types`, `server_api`, `ws_client`, `auth` (the wire; golden against stand-in servers)
 7. `peer_ping` (UDP), `match` (the child process, its files)
@@ -32,12 +32,15 @@ depends on `ppo-dolphin-install`, so it cannot live in this crate without a cycl
 | `qt_geometry.ts` | `src/qt_geometry.rs` | 4 / 4 | `text.json`: 19 saved geometries (escapes, long hex/octal runs, quoted, damaged), 5 Qt.ini files read/written per section, `ourGameGeometry` 15 |
 | `transition_page.ts` | `src/transition_page.rs` | 3 / 3 (its other describe tests controls.ts) | `text.json`: the page for 4 matches (escaping, colours), the 5 phase texts |
 | `protocol.ts` | `src/protocol.rs` (+ `src/jsv.rs`: `isRecord`/`isText`/`isInt`, `String(value)`, compact `JSON.stringify` over `ppo_settings::js_value::JsValue`) | 20 / 20 | `protocol.json`: 472 server messages (every field of a match_found, its players and a match_probe made wrong in turn with 18 odd values; every event type; lobbies, users, counts), 32 status files, 118 game configs through both parsers (with V8's SyntaxError texts), 3 game hashes, 9 release tags, 2 queue_join requests, 4 launch tickets (key order, overrides, codes hashing) |
+| `sdl_mapping.ts` | `src/sdl_mapping.rs` | 11 / 11 | `controls.json.gz`: 10 device names, 10 bitmaps (with BigInt's error text), evdev controls of 60 made-up nodes and their device names, 21 expressions and 8 section lines renamed for 3 backends |
+| `controls.ts` | `src/controls.rs` | 12 / 12 (+ 2 of `transition_page.test.ts` and 1 ini section case) | `controls.json.gz`: 4 saves x 10 tag names, 20 layouts, 180 User folders (5 Dolphin.ini x 3 GCPadNew.ini x 3 WiimoteNew.ini x 4 pick sets) x 4 runs: `carryOverControls`' answer and the files it leaves, `padNeedsOurGameToLetGo`, `controllerIsHeldByOurGame`, `ourPad`; `ourTag` over 11 last-tag.json files |
+| `testing.ts` | `src/testing.rs` | - | `saveWithTags` only so far (`makeZip`, the stand-in server and `until` come with install/brawlback) |
 | `types.ts` | `src/types.rs` | - | - (the state's struct comes with the manager's port: `installed` and `match` are spread copies of the manager's own objects) |
 
 ## What is left
 
-Everything from step 4 on (see the order above). Tests not yet ported: all of `*.test.ts` except
-`inflate64`, `qt_geometry`, `protocol`, the first describe of `transition_page`. `brawlback.e2e.test.ts` is not part of the normal test run (it needs
+Everything from step 5 on (see the order above). Tests not yet ported: all of `*.test.ts` except
+`inflate64`, `qt_geometry`, `protocol`, `sdl_mapping`, `controls`, `transition_page`. `brawlback.e2e.test.ts` is not part of the normal test run (it needs
 `BRAWLBACK_E2E=1`, Brawlback's real release, a card and a disc, and starts two real Dolphins): it is
 not to be ported as a test that runs; `updates.test.ts` runs in the normal run (install.ts'
 `releaseSettings`, `latestRelease`, `platformPackage`, `isReleaseAsset`, `checkedSettings`).
@@ -58,6 +61,13 @@ not to be ported as a test that runs; `updates.test.ts` runs in the normal run (
 - `ppo_brawlback_inflate64::{Inflate64, inflate64_sync, Inflate64Error}`.
 
 ## Looks wrong in the original
+
+- `sdl_mapping.ts` `evdevDeviceNames` answers a Map filled group by group, so its `values()` are not
+  in the nodes' order when one controller's nodes are apart; callers only `get` one node's name. The
+  Rust answers one name per node, in the nodes' order.
+- `controls.ts` `tagName` builds the name from UTF-16 units: a lone surrogate in a save's name
+  never equals a name from last-tag.json. Rust reads the units with `from_utf16_lossy` (U+FFFD), so
+  a tag named "\u{FFFD}" would match such a save; nothing else differs.
 
 - `protocol.ts` `parseMatchFound` checks `input_delay_mode` with `String(value)`, so `["safe"]` passes
   and the array goes on into the ticket and the session fingerprint; `parseDolphinStatus` the same
