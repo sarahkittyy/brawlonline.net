@@ -11,6 +11,7 @@ pub mod node_stat;
 pub mod net;
 
 pub mod check_iso;
+pub mod logs_archive;
 pub mod netplay_networks;
 pub mod network_diagnostics;
 pub mod network_report;
