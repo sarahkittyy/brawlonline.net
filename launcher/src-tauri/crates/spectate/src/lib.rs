@@ -3,8 +3,10 @@
 //! per TypeScript file, with the file's name; see PORT_NOTES.md.
 
 pub mod chain;
+pub mod ipc;
 pub mod js;
 pub mod live_game_file;
+pub mod setup;
 pub mod spectate_client;
 pub mod spectator_chat;
 pub mod types;
