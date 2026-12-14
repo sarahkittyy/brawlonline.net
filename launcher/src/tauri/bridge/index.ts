@@ -59,3 +59,17 @@ require("../../main/preload");
 if (!hadProcess) {
   delete globals.process;
 }
+
+// Nor anything else of the bridge's that a page script could list: what the Rust side handed over
+// is read by now, and Tauri's own objects (which its calls need at their names) are kept out of
+// `Object.keys(window)` and `for ... in window`, where Electron's page had `electron` and
+// `__electronLog` only.
+delete (window as unknown as Record<string, unknown>).__PPO_BRIDGE_START__;
+for (const name of Object.getOwnPropertyNames(window)) {
+  if (name.startsWith("__TAURI")) {
+    const descriptor = Object.getOwnPropertyDescriptor(window, name);
+    if (descriptor?.configurable && descriptor.enumerable) {
+      Object.defineProperty(window, name, { ...descriptor, enumerable: false });
+    }
+  }
+}

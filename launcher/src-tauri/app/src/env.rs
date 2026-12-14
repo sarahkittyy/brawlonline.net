@@ -31,6 +31,14 @@ pub struct AppEnv {
     pub asset_cache_root: PathBuf,
     /// `--remote-debugging-port` for the page (PPO_REMOTE_DEBUGGING_PORT), for end-to-end tests.
     pub remote_debugging_port: Option<u16>,
+    /// main.ts `isDevelopment`: NODE_ENV=development or DEBUG_PROD=true. Developer tools, the
+    /// "Inspect element" menu, Reload in the View menu, no minimum window size.
+    pub development: bool,
+    /// START_MINIMIZED (any value): the window starts minimized instead of shown.
+    pub start_minimized: bool,
+    /// Electron's `app.isPackaged`: an installed launcher, not a run from the checkout.
+    // TODO(port): from ppo-platform (AppInfo). No installer builds this yet.
+    pub packaged: bool,
 }
 
 fn env_path(name: &str) -> Option<PathBuf> {
@@ -87,6 +95,24 @@ impl AppEnv {
             user_data_dir,
             asset_cache_root,
             remote_debugging_port: std::env::var("PPO_REMOTE_DEBUGGING_PORT").ok().and_then(|v| v.parse().ok()),
+            development: std::env::var("NODE_ENV").as_deref() == Ok("development")
+                || std::env::var("DEBUG_PROD").as_deref() == Ok("true"),
+            start_minimized: std::env::var_os("START_MINIMIZED").is_some_and(|v| !v.is_empty()),
+            packaged: false,
+        }
+    }
+
+    /// Electron's `app.getName()`: the product's name, with "-dev" when run from the checkout
+    /// (main.ts `app.setName`). It is the window's title and part of the page's user agent.
+    // TODO(port): from ppo-platform (AppInfo).
+    pub fn app_name(&self) -> String {
+        if self.packaged {
+            PRODUCT_NAME.to_string()
+        } else {
+            format!("{PRODUCT_NAME}-dev")
         }
     }
 }
+
+/// common/product.ts PRODUCT_NAME.
+pub const PRODUCT_NAME: &str = "Brawl Online";

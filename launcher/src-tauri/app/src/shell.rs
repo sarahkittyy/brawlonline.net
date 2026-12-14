@@ -6,9 +6,12 @@ use serde::Deserialize;
 
 /// Endpoints that are this process's whatever `PPO_BACKEND` says: they act on the window itself,
 /// which the old main process does not have.
-pub fn owns(_channel: &str) -> bool {
-    false
+pub fn owns(channel: &str) -> bool {
+    WINDOW_CHANNELS.contains(&channel)
 }
+
+/// The launcher's endpoints that act on the window (main/setup.ts, main/app_scheme.ts).
+const WINDOW_CHANNELS: &[&str] = &["takeLegacyLocalStorage"];
 
 #[derive(Deserialize)]
 struct PathArg {
@@ -21,6 +24,13 @@ struct UrlArg {
 }
 
 pub fn register(registry: &mut Registry) {
+    // main/app_scheme.ts LegacyLocalStorage: the preload asks this once per start, at app://launcher/,
+    // for the localStorage a launcher before app:// kept at file://. Nothing to hand over here: the
+    // web view's profile is new. What an Electron profile kept (PORT_NOTES.md "What the page
+    // stores") is to be carried over through this same question.
+    // TODO(port): the Electron profile's localStorage, at the first start of this launcher.
+    registry.handle_sync("takeLegacyLocalStorage", || Ok(serde_json::Value::Null));
+
     registry.handle("ppo:fs.pathExists", |arg: PathArg| async move {
         Ok(tokio::fs::metadata(&arg.path).await.is_ok())
     });

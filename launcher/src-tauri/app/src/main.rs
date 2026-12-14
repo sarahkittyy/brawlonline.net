@@ -7,12 +7,33 @@ mod host;
 mod protocols;
 mod shell;
 mod sidecar;
+#[cfg(windows)]
+mod webview_windows;
 mod window;
 
 use std::sync::Arc;
-use tauri::Manager;
+
+/// This process's own log lines, on stderr until the launcher's log file is here.
+// TODO(port): from ppo-platform (main.log, with electron-log's format and levels).
+struct StderrLog;
+
+impl log::Log for StderrLog {
+    fn enabled(&self, metadata: &log::Metadata) -> bool {
+        metadata.target().starts_with("brawl_online") || metadata.level() <= log::Level::Warn
+    }
+
+    fn log(&self, record: &log::Record) {
+        if self.enabled(record.metadata()) {
+            eprintln!("[{}] {}", record.level().as_str().to_lowercase(), record.args());
+        }
+    }
+
+    fn flush(&self) {}
+}
 
 fn main() {
+    let _ = log::set_logger(&StderrLog);
+    log::set_max_level(if std::env::var_os("PPO_LOG_DEBUG").is_some() { log::LevelFilter::Debug } else { log::LevelFilter::Info });
     let env = env::AppEnv::read();
     let mut registry = ppo_ipc::Registry::new();
     shell::register(&mut registry);
@@ -33,8 +54,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![host::ipc_invoke, host::ipc_send])
         .setup(move |app| {
             for_setup.start(app.handle().clone());
-            window::open_main(app.handle(), &for_setup)?;
-            let _ = app.get_webview_window(window::MAIN_WINDOW);
+            window::open_main(app.handle(), &for_setup);
             Ok(())
         })
         .run(tauri::generate_context!())

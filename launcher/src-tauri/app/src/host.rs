@@ -14,6 +14,33 @@ pub struct Host {
     app: OnceLock<AppHandle>,
 }
 
+/// The settings the window itself needs (settings/types.ts AppSettings `settings`), as the settings
+/// module has them now.
+// TODO(port): from ppo-settings, when that crate is switched; until then asked of the old main process.
+#[derive(Debug, Clone)]
+pub struct AppSettings {
+    /// `interfaceZoom`, as stored (any JSON value: interface_zoom.rs snaps it to a level).
+    pub interface_zoom: Value,
+    /// `hardwareAcceleration` (Settings > Advanced).
+    pub hardware_acceleration: bool,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self { interface_zoom: Value::Null, hardware_acceleration: true }
+    }
+}
+
+impl AppSettings {
+    fn from_stored(stored: &Value) -> Self {
+        let settings = &stored["settings"];
+        Self {
+            interface_zoom: settings["interfaceZoom"].clone(),
+            hardware_acceleration: settings["hardwareAcceleration"].as_bool().unwrap_or(true),
+        }
+    }
+}
+
 /// Channels the page's bridge itself calls (launcher/src/tauri/bridge): they are not endpoints of
 /// the launcher's, and are always answered here.
 fn is_bridge_channel(channel: &str) -> bool {
@@ -86,6 +113,37 @@ impl Host {
         } else if let Some(sidecar) = self.sidecar.get() {
             sidecar.send(channel, args);
         }
+    }
+
+    /// The settings module's `getAppSettingsSync`, for the window's own use. The defaults when
+    /// nothing answers (`PPO_BACKEND=rust` before the settings crate is in).
+    pub async fn app_settings(&self) -> AppSettings {
+        match self.send_sync("getAppSettingsSync", Vec::new()).await {
+            Ok(stored) => AppSettings::from_stored(&stored),
+            Err(err) => {
+                log::warn!("The settings could not be read for the window: {err}");
+                AppSettings::default()
+            }
+        }
+    }
+
+    /// Changes one setting through the settings module's `updateSettings` endpoint.
+    pub async fn update_setting(&self, key: &str, value: Value) {
+        let payload = json!({ "updates": [{ "key": key, "value": value }] });
+        if let Err(err) = self.invoke("updateSettings", payload).await {
+            log::warn!("The setting {key} could not be changed: {err}");
+        }
+    }
+
+    /// Electron's `shell.openExternal`: the address in the player's browser.
+    pub fn open_external(&self, url: &str) {
+        if let Err(err) = open::that_detached(url) {
+            log::warn!("{url} could not be opened: {err}");
+        }
+    }
+
+    pub fn app(&self) -> Option<&AppHandle> {
+        self.app.get()
     }
 
     /// `ipcRenderer.sendSync`: the page waits for this.
