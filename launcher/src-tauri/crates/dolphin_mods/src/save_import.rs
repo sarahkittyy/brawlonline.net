@@ -382,6 +382,8 @@ pub(crate) fn read_dir_typed(dir: &str) -> std::io::Result<Vec<(String, bool, bo
         let t = entry.file_type()?;
         out.push((entry.file_name().to_string_lossy().into_owned(), t.is_dir(), t.is_file()));
     }
+    // fs.readdir's order (by the names' bytes on macOS and Linux).
+    ppo_common::node_fs::sort_as_readdir(&mut out, |(name, _, _)| name);
     Ok(out)
 }
 

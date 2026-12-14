@@ -46,10 +46,12 @@ pub fn clear_template_seeded_saves_sync(user_folder: &str, log: &dyn Fn(&str)) -
     // No build has kept a save yet: the marker still goes in, or the saves this Dolphin makes from
     // now on (without P+'s) would be cleared at the next launch.
     mkdir_p(&saves)?;
-    let entries: Vec<String> = fs::read_dir(&saves)
+    let mut entries: Vec<String> = fs::read_dir(&saves)
         .map_err(|e| NodeError::from_io(&e, "scandir", &saves))?
         .filter_map(|e| e.ok().map(|e| e.file_name().to_string_lossy().into_owned()))
         .collect();
+    // fs.readdir's order (by the names' bytes on macOS and Linux).
+    ppo_common::node_fs::sort_as_readdir(&mut entries, |name| name);
     if entries.iter().any(|e| e == TEMPLATE_SAVES_CLEARED) {
         return Ok(Vec::new());
     }

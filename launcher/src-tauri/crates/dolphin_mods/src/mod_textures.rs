@@ -15,7 +15,11 @@ use serde::Serialize;
 use crate::save_import::blocking;
 
 /// Dolphin's own name for it (D_LOAD_DIR); mods ship their User folder as `User` or `user`.
+/// (`path.join("User", "Load")`: the system's separator.)
+#[cfg(windows)]
 const LOAD_DIRS: [&str; 3] = ["Load", "User\\Load", "user\\Load"];
+#[cfg(not(windows))]
+const LOAD_DIRS: [&str; 3] = ["Load", "User/Load", "user/Load"];
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

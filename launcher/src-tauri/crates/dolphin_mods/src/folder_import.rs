@@ -31,12 +31,16 @@ fn is_file(p: &str) -> bool {
 /// `readdir(dir, { withFileTypes: true })` (none when it fails): each name, a file, a folder (links are neither).
 fn entries(dir: &str) -> Vec<(String, bool, bool)> {
     let Ok(read) = std::fs::read_dir(dir) else { return Vec::new() };
-    read.filter_map(Result::ok)
+    let mut entries: Vec<(String, bool, bool)> = read
+        .filter_map(Result::ok)
         .map(|e| {
             let t = e.file_type().ok();
             (e.file_name().to_string_lossy().into_owned(), t.is_some_and(|t| t.is_file()), t.is_some_and(|t| t.is_dir()))
         })
-        .collect()
+        .collect();
+    // fs.readdir's order (by the names' bytes on macOS and Linux).
+    ppo_common::node_fs::sort_as_readdir(&mut entries, |(name, _, _)| name);
+    entries
 }
 
 /// The folder itself, or its only subfolder when that holds the Dolphin (archives often nest one).

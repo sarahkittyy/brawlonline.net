@@ -133,13 +133,14 @@ fn read_json(file: &str) -> Option<JsValue> {
 /// The names of the folders in `dir` (`readdir` with file types, `isDirectory()`), or `None` when it cannot be read.
 fn folder_names(dir: &str) -> Option<Vec<String>> {
     let entries = std::fs::read_dir(dir).ok()?;
-    Some(
-        entries
-            .filter_map(Result::ok)
-            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-            .map(|e| e.file_name().to_string_lossy().into_owned())
-            .collect(),
-    )
+    let mut names: Vec<String> = entries
+        .filter_map(Result::ok)
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    // fs.readdir's order (by the names' bytes on macOS and Linux).
+    ppo_common::node_fs::sort_as_readdir(&mut names, |name| name);
+    Some(names)
 }
 
 /// The downloaded game whose files were the player's own copy at `card` (`own.sdPath` in its installed.json).
@@ -172,9 +173,12 @@ pub async fn plan_card_copies(netplay_dir: &str, games_dir: &str) -> Result<Vec<
 
 pub fn plan_card_copies_sync(netplay_dir: &str, games_dir: &str) -> Result<Vec<CardCopy>, NodeError> {
     let Ok(entries) = std::fs::read_dir(netplay_dir) else { return Ok(Vec::new()) };
+    let mut entries: Vec<(String, std::fs::DirEntry)> =
+        entries.filter_map(Result::ok).map(|e| (e.file_name().to_string_lossy().into_owned(), e)).collect();
+    // fs.readdir's order (by the names' bytes on macOS and Linux).
+    ppo_common::node_fs::sort_as_readdir(&mut entries, |(name, _)| name);
     let mut out = Vec::new();
-    for entry in entries.filter_map(Result::ok) {
-        let name = entry.file_name().to_string_lossy().into_owned();
+    for (name, entry) in entries {
         if !entry.file_type().is_ok_and(|t| t.is_dir()) || !name.starts_with(MOD_CARD_COPY_PREFIX) {
             continue;
         }
