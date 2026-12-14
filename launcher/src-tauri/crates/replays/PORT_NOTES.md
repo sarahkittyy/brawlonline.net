@@ -47,24 +47,25 @@ Helpers that are JavaScript's or Node's own behaviour, private to this crate whe
 not got them (each marked `TODO(port)`), checked by `tests/js.rs` against `js.json` (made by the
 launcher's Electron as Node). What `ppo-common` has is used from it: `Math.round`
 (`ppo_common::js::math_round`), `path.resolve`, `path.relative` and `path.isAbsolute`
-(`ppo_common::node_path`, called through this crate's `Flavor` and `Cwd`), `replayPplusRelease`
+(`ppo_common::node_path`), `replayPplusRelease`
 (`ppo_common::pplus_releases`), `chunk`, `is_subdirectory`, `trim`; the private copies of those are
-gone and every golden test passes with them. Two of its functions are not used because the golden
-files fail with them (see "Needs from others").
+gone and every golden test passes with them.
 
-What `ppo-common` lacks and is here: `js_date.rs` (all of it); `node_path.rs` `join`, `normalize`,
-`extname`, `basename`, `dirname`; `js.rs` `JSON.parse` and `JSON.stringify`, numbers as text,
-`Math.hypot`, V8's sort, `parseInt(text, 10)`, the order of an object's keys; `node_fs.rs` (Node's
-error for a failed file call); `zlib.rs`; and in `database_replay_provider/continuation.rs` base64
-as Node's `Buffer.from(text, "base64")` reads it.
+Since work package 25 the crate's copies of `js_date`, Node's `path` (`join`, `normalize`, `extname`,
+`basename`, `dirname`), its fs errors, `zlib`, and from `js.rs` numbers as text, `Math.hypot`, V8's sort,
+`parseInt(text, 10)` and the order of an object's keys are ppo-common's (`ppo_common::{js_date, node_path,
+node_error, node_fs::time_ms, node_zlib, js}`); `js.json` stays here and is also ppo-common's
+`js_v8.json` (made by the same script). What is still here: `js.rs`'s `JSON.parse` (`Json`) and
+`JSON.stringify` of tagged values, and in `database_replay_provider/continuation.rs` base64 as Node's
+`Buffer.from(text, "base64")` reads it.
 
 | Helper | What | Golden cases |
 | --- | --- | --- |
-| `src/js_date.rs` | `Date.parse` (V8's ES5 and legacy parsers), `new Date(y, m, d, h, min)`, the local getters, `toISOString` | 9230 parses, 1380 local dates and 1020 sets of local fields over 6 time zones, 170 ISO strings |
-| `src/node_path.rs` | `path.win32` and `path.posix`: join, normalize, resolve, relative, isAbsolute, extname, basename, dirname | 73 paths (6 functions each), 400 pairs and 400 lists per flavour; dirname: 55 paths per flavour (`list_units.json`) |
-| `src/js.rs` | `JSON.parse`, numbers as text, `JSON.stringify`, `Math.round`, `Math.hypot`, `Array.prototype.sort`, `parseInt(text, 10)`, the order of an object's keys | 86 texts, 533 numbers, 218 rounds, 5888 hypots, 300 sorts; 38 `parseInt` texts and 8 key lists (`list_units.json`) |
-| `src/node_fs.rs` | Node's file system error codes and messages | through `replay_format.json` (missing files) |
-| `src/zlib.rs` | `zlib.inflateSync` with `maxOutputLength` | through `replay_format.json` |
+| `ppo_common::js_date` | `Date.parse` (V8's ES5 and legacy parsers), `new Date(y, m, d, h, min)`, the local getters, `toISOString` | 9230 parses, 1380 local dates and 1020 sets of local fields over 6 time zones, 170 ISO strings |
+| `ppo_common::node_path` | `path.win32` and `path.posix`: join, normalize, resolve, relative, isAbsolute, extname, basename, dirname | 73 paths (6 functions each), 400 pairs and 400 lists per flavour; dirname: 55 paths per flavour (`list_units.json`) |
+| `src/js.rs` (+ `ppo_common::js`) | `JSON.parse`, numbers as text, `JSON.stringify`, `Math.round`, `Math.hypot`, `Array.prototype.sort`, `parseInt(text, 10)`, the order of an object's keys | 86 texts, 533 numbers, 218 rounds, 5888 hypots, 300 sorts; 38 `parseInt` texts and 8 key lists (`list_units.json`) |
+| `ppo_common::node_error` | Node's file system error codes and messages | through `replay_format.json` (missing files), `provider.json` (ENOTDIR) |
+| `ppo_common::node_zlib` | `zlib.inflateSync` with `maxOutputLength` | through `replay_format.json` |
 
 ## Not ported yet (part 1)
 
@@ -168,11 +169,12 @@ Part 2 (the list):
 
 ## Needs from others
 
-- `ppo-common`: JavaScript's `Date.parse`, local dates and `toISOString` (`js_date.rs`); Node's `path`
-  (`node_path.rs`: join, normalize, extname, basename, dirname); `JSON.parse` to a value that keeps
-  key order and numbers as doubles, number text, `Math.hypot`, V8's sort, `parseInt(text, 10)`
-  (`js.rs`); Node's fs errors (`node_fs.rs`); `inflateSync` (`zlib.rs`). All are here privately with
-  `TODO(port)`.
+- `ppo-common`: dates (`js_date`), Node's `path` (`node_path`), fs errors (`node_error`, `node_fs::time_ms`),
+  `inflateSync` (`node_zlib`), numbers as text, `Math.hypot`, `parseInt`, the order of an object's keys and
+  V8's sort (`js`) are ppo-common's since work package 25 (they were this crate's copies, moved there).
+  `js.rs` still has the JSON reader `Json` (it keeps 8 levels) and the writers of tagged values.
+  Windows' error 1920 (ERROR_CANT_ACCESS_FILE) is EACCES now, as in libuv's table (this crate's
+  table had ENOENT); nothing in the golden files has it.
 - slippi-js: `generateOverallStats` and `Timers.PUNISH_RESET_FRAMES` are ported in
   `stats/brawl_stats.rs`, with its `StatsType` shapes (`Stats`, `Conversion`, `Stock`, `ActionCounts`,
   `Overall`, `Ratio`); a field that is `undefined` there (`endFrame`, `endPercent`, `deathAnimation`,
@@ -216,13 +218,6 @@ Part 2 (the list):
   ReplayReadError>`. It is public and reads the file on the calling thread (`spawn_blocking`). A
   `DiscordReplay` is `meta.stage_id`, `meta.game_build` and each of `meta.players`'
   `display_name`, `character_id`, `team_id`; the error's message is `ReplayReadError::message()`.
-- `ppo-common` `js::number_to_string` writes another last digit than JavaScript where two shortest
-  texts are as near to the number: 188.787384033203125 is "188.78738403320312" in JavaScript and
-  "188.78738403320313" there (28 of `js.json`'s 533 numbers differ). This crate keeps its own
-  (`js::number_to_string`).
-- `ppo-common` `node_error::code_of` gives ENOENT for Windows' error 267 (ERROR_DIRECTORY: a file
-  listed as a folder), where libuv gives ENOTDIR ("ENOTDIR: not a directory, scandir '...'", in
-  `provider.json`'s log). This crate keeps its own table (`node_fs.rs`).
 - `ppo-database`:
   - `FileRepository::insert_file`, `GameRepository::insert_game` and `PlayerRepository::insert_player`
     write a fixed list of columns. kysely compiles an insert from the object it is given (a key

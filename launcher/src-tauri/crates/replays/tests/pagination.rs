@@ -6,7 +6,7 @@ use ppo_database::repositories::{Direction, OrderField};
 use ppo_database::schema::{NewFile, NewGame};
 use ppo_database::{migrate_to_latest, Database, FileRepository, GameRepository};
 use ppo_replays::database_replay_provider::DatabaseReplayProvider;
-use ppo_replays::js_date;
+use ppo_common::js_date;
 use ppo_replays::types::SearchGamesResult;
 use std::sync::Arc;
 

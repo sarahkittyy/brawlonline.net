@@ -3,7 +3,7 @@
 use ppo_database::repositories::GameAndFileRecord;
 use ppo_database::schema::PlayerRecord;
 
-use crate::node_path;
+use ppo_common::node_path;
 use crate::types::{FileResult, GameInfo, PlayerInfo};
 
 fn map_player_record_to_player_info(player: &PlayerRecord) -> PlayerInfo {

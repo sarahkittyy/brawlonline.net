@@ -7,7 +7,7 @@ use common::Diffs;
 use ppo_database::schema::NewFile;
 use ppo_database::sqlite::{all_objects, capture_statements, run, Param, Statement};
 use ppo_database::{migrate_to_latest, Connection, Database, DatabaseError, FileRepository};
-use ppo_replays::node_path;
+use ppo_common::node_path;
 use ppo_replays::rebase_replay_paths::{rebase_replay_paths, rebase_replay_paths_on, FolderMove};
 use serde_json::{json, Value};
 

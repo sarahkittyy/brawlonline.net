@@ -11,8 +11,8 @@ use icu_collator::preferences::CollationNumericOrdering;
 use icu_collator::{Collator, CollatorBorrowed, CollatorPreferences};
 use serde::Serialize;
 
-use crate::node_fs::{self, NodeFsError};
-use crate::node_path;
+use ppo_common::node_error::NodeError as NodeFsError;
+use ppo_common::node_path;
 use crate::own_replay_folder::{kind_of, Kind};
 use crate::replay_format::is_replay_file_name;
 use crate::types::FolderResult;
@@ -45,7 +45,7 @@ impl Dir {
     pub(crate) fn open(folder: &str) -> Result<Dir, NodeFsError> {
         match std::fs::read_dir(folder) {
             Ok(entries) => Ok(Dir { folder: folder.to_string(), entries }),
-            Err(err) => Err(node_fs::node_fs_error(&err, "opendir", folder)),
+            Err(err) => Err(NodeFsError::from_io(&err, "opendir", folder)),
         }
     }
 }
@@ -56,17 +56,17 @@ impl Iterator for Dir {
     fn next(&mut self) -> Option<Self::Item> {
         Some(match self.entries.next()? {
             Ok(entry) => Ok((entry.file_name().to_string_lossy().into_owned(), kind_of(&entry))),
-            Err(err) => Err(node_fs::node_fs_error(&err, "scandir", &self.folder)),
+            Err(err) => Err(NodeFsError::from_io(&err, "scandir", &self.folder)),
         })
     }
 }
 
 /// `fs.readdir(folder, { withFileTypes: true })`.
 pub(crate) fn read_dir(folder: &str) -> Result<Vec<(String, Kind)>, NodeFsError> {
-    let entries = std::fs::read_dir(folder).map_err(|err| node_fs::node_fs_error(&err, "scandir", folder))?;
+    let entries = std::fs::read_dir(folder).map_err(|err| NodeFsError::from_io(&err, "scandir", folder))?;
     let mut list = Vec::new();
     for entry in entries {
-        let entry = entry.map_err(|err| node_fs::node_fs_error(&err, "scandir", folder))?;
+        let entry = entry.map_err(|err| NodeFsError::from_io(&err, "scandir", folder))?;
         list.push((entry.file_name().to_string_lossy().into_owned(), kind_of(&entry)));
     }
     Ok(list)
@@ -74,7 +74,7 @@ pub(crate) fn read_dir(folder: &str) -> Result<Vec<(String, Kind)>, NodeFsError>
 
 /// `console.warn(`Error reading directory ${folder}:`, err)`: to the console, not to the log.
 fn warn(folder: &str, err: &NodeFsError) {
-    eprintln!("Error reading directory {folder}: {err}");
+    eprintln!("Error reading directory {folder}: Error: {}", err.message);
 }
 
 fn folder_result(folder: &str, name: String) -> FolderResult {

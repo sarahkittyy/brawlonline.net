@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use ppo_common::is_subdirectory::is_subdirectory;
 
-use crate::node_path;
+use ppo_common::node_path;
 use crate::streaming_folder_service::list_sub_folders_async;
 use crate::types::FolderResult;
 

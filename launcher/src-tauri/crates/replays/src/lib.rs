@@ -23,9 +23,6 @@ pub mod types;
 
 pub use setup::{setup, Replays, ReplaysSetup};
 
-// JavaScript's and Node's own behaviour that the results depend on (not files of the TypeScript).
+// JavaScript's own behaviour that the results depend on (not a file of the TypeScript); the rest of
+// it (dates, Node's path, fs errors, zlib) is ppo-common's.
 pub mod js;
-pub mod js_date;
-pub mod node_fs;
-pub mod node_path;
-pub mod zlib;

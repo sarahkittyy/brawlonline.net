@@ -13,7 +13,7 @@ use ppo_replays::database_replay_provider::game_ending_of;
 use ppo_replays::database_replay_provider::infer_start_time::infer_start_time_in;
 use ppo_replays::database_replay_provider::record_mapper::map_game_record_to_file_result;
 use ppo_replays::js;
-use ppo_replays::node_path::Flavor;
+use ppo_common::node_path::Flavor;
 use ppo_replays::replay_format::ReplayEnd;
 use serde_json::{json, Value};
 

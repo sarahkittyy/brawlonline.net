@@ -16,7 +16,7 @@ use ppo_database::sqlite::{all_objects, Statement};
 use ppo_database::{migrate_to_latest, Database};
 use ppo_replays::database_replay_provider::continuation::base64_bytes;
 use ppo_replays::database_replay_provider::{DatabaseReplayProvider, OnProgress, ProviderError, TrashItem};
-use ppo_replays::node_path;
+use ppo_common::node_path;
 use ppo_replays::replay_format::read_replay_file_info;
 use ppo_replays::replay_indexing_pool::replay_indexing_pool_manager::managed_replay_indexing_pool_for;
 use ppo_replays::replay_indexing_pool::ReplayIndexingPoolManager;

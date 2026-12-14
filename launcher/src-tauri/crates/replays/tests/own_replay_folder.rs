@@ -3,7 +3,7 @@
 mod common;
 
 use common::TempDir;
-use ppo_replays::node_path;
+use ppo_common::node_path;
 use ppo_replays::own_replay_folder::{own_replay_folder, with_own_replay_folder};
 
 struct Folders {

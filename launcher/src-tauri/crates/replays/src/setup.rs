@@ -21,7 +21,7 @@ use crate::highlights::manual_clips::{ManualClips, ManualClipsDeps, SavedClip};
 use crate::highlights::replay_marks::{request_marks, PlaybackMark};
 use crate::highlights::types::ManualClip;
 use crate::ipc::*;
-use crate::node_path;
+use ppo_common::node_path;
 use crate::rebase_replay_paths::{rebase_replay_paths, FolderMove};
 use crate::replay_format::is_replay_file_name;
 use crate::replay_indexing_pool::{create_managed_replay_indexing_pool, ReplayIndexingPoolManager};

@@ -2,18 +2,15 @@
 //! of a stranger's bytes, `JSON.stringify`'s numbers, `Math.round`, `Math.hypot`, `Array.prototype.sort`
 //! with a function that answers NaN. Not a file of the TypeScript: what its ports here share.
 //!
-//! `Math.round` is ppo-common's (`ppo_common::js`), given on from here. Its `number_to_string` is
-//! not used: it writes another last digit than JavaScript where two shortest texts are as near
-//! (188.787384033203125 is "188.78738403320312" in JavaScript and here, "188.78738403320313"
-//! there; 28 of js.json's 533 numbers).
+//! Numbers as text, `Math.round`, `Math.hypot`, `parseInt`, the order of an object's keys and V8's
+//! sort are ppo-common's (`ppo_common::js`), given on from here.
 //!
-//! TODO(port): the rest (the JSON reader and writer, numbers as text, `Math.hypot`, the sort,
-//! `parseInt`, the order of an object's keys) could move to ppo-common for the other crates.
+//! TODO(port): the JSON reader (`Json`, which keeps only 8 levels) and the writers of tagged values
+//! (`json_stringify`, `ipc_stringify`, `ser_f64`) are this crate's still.
 
 use serde::ser::SerializeMap;
 use serde::Serializer;
 use serde_json::Value;
-use std::cmp::Ordering;
 
 // ---------------------------------------------------------------------------------------------
 // JSON.parse
@@ -394,139 +391,9 @@ impl Parser<'_> {
 // Numbers
 // ---------------------------------------------------------------------------------------------
 
-/// `String(n)` / `${n}` / JSON.stringify's digits of a finite number.
-pub fn number_to_string(n: f64) -> String {
-    if n.is_nan() {
-        return "NaN".into();
-    }
-    if n == 0.0 {
-        return "0".into();
-    }
-    if n.is_infinite() {
-        return if n > 0.0 { "Infinity".into() } else { "-Infinity".into() };
-    }
-    let sign = if n < 0.0 { "-" } else { "" };
-    // The shortest digits that read back as the same double, as JavaScript picks them: Rust's `{:e}`.
-    let exp_form = format!("{:e}", n.abs());
-    let (mantissa, exponent) = exp_form.split_once('e').expect("an exponent");
-    let mut digits: String = mantissa.chars().filter(|c| *c != '.').collect();
-    // Where the double lies exactly half way between two candidates of that length, V8 takes the one
-    // with an even last digit and Rust the higher: 188.787384033203125 is "188.78738403320312".
-    let exact = format!("{:.800e}", n.abs());
-    let exact: String = exact.split_once('e').expect("an exponent").0.chars().filter(|c| *c != '.').collect();
-    let exact = exact.trim_end_matches('0');
-    if exact.len() == digits.len() + 1 && exact.ends_with('5') && exact[..digits.len()] != digits {
-        let lower = &exact[..digits.len()];
-        let even = (lower.as_bytes()[lower.len() - 1] - b'0') % 2 == 0;
-        let reads_back = format!("{}.{}e{exponent}", &lower[..1], &lower[1..]).parse::<f64>() == Ok(n.abs());
-        if even && reads_back {
-            digits = lower.to_string();
-        }
-    }
-    let k = digits.len() as i32;
-    // The number is 0.d1d2..dk * 10^point.
-    let point = exponent.parse::<i32>().expect("a number") + 1;
-    let body = if k <= point && point <= 21 {
-        format!("{digits}{}", "0".repeat((point - k) as usize))
-    } else if 0 < point && point <= 21 {
-        format!("{}.{}", &digits[..point as usize], &digits[point as usize..])
-    } else if -6 < point && point <= 0 {
-        format!("0.{}{digits}", "0".repeat((-point) as usize))
-    } else {
-        let e = point - 1;
-        let e_sign = if e < 0 { '-' } else { '+' };
-        if k == 1 {
-            format!("{digits}e{e_sign}{}", e.abs())
-        } else {
-            format!("{}.{}e{e_sign}{}", &digits[..1], &digits[1..], e.abs())
-        }
-    };
-    format!("{sign}{body}")
-}
-
-/// `parseInt(text, 10)`: white space, a sign, then digits as far as they go; NaN without a digit.
-pub fn parse_int_10(text: &str) -> f64 {
-    let rest = ppo_common::js::trim_start(text);
-    let (negative, rest) = match rest.as_bytes().first() {
-        Some(b'-') => (true, &rest[1..]),
-        Some(b'+') => (false, &rest[1..]),
-        _ => (false, rest),
-    };
-    let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
-    if digits == 0 {
-        return f64::NAN;
-    }
-    // (As many digits as there are: the nearest double, as V8's.)
-    let value: f64 = rest[..digits].parse().unwrap_or(f64::NAN);
-    if negative {
-        -value
-    } else {
-        value
-    }
-}
-
-/// The keys of an object in the order `Object.keys` (and JSON) gives them when they were set in
-/// this order: the keys that are array indexes (whole numbers below 2^32 - 1 as `String(n)` writes
-/// them) first and by their number, then the others as they were set. A key set again keeps its
-/// place, and `__proto__` is not a key (setting it sets the prototype).
-pub fn own_keys_in_order(keys: &[String]) -> Vec<String> {
-    let index_of = |key: &str| -> Option<u32> {
-        if key.is_empty() || key.len() > 10 || !key.bytes().all(|b| b.is_ascii_digit()) || (key.len() > 1 && key.starts_with('0')) {
-            return None;
-        }
-        key.parse::<u64>().ok().filter(|n| *n < u32::MAX as u64).map(|n| n as u32)
-    };
-    let mut indexes: Vec<u32> = Vec::new();
-    let mut names: Vec<&String> = Vec::new();
-    for key in keys {
-        if key == "__proto__" {
-            continue;
-        }
-        match index_of(key) {
-            Some(index) => {
-                if !indexes.contains(&index) {
-                    indexes.push(index);
-                }
-            }
-            None => {
-                if !names.contains(&key) {
-                    names.push(key);
-                }
-            }
-        }
-    }
-    indexes.sort_unstable();
-    indexes.iter().map(u32::to_string).chain(names.into_iter().cloned()).collect()
-}
-
-/// `Math.round(x)`: ppo-common's.
-pub use ppo_common::js::math_round;
-
-/// `Math.hypot(x, y)` as V8 computes it (scaled by the larger, Kahan-summed): not always the same
-/// last digit as `sqrt(x*x + y*y)`.
-pub fn math_hypot(x: f64, y: f64) -> f64 {
-    if x.is_infinite() || y.is_infinite() {
-        return f64::INFINITY;
-    }
-    if x.is_nan() || y.is_nan() {
-        return f64::NAN;
-    }
-    let values = [x.abs(), y.abs()];
-    let max = values[0].max(values[1]);
-    if max == 0.0 {
-        return 0.0;
-    }
-    let mut sum = 0.0f64;
-    let mut compensation = 0.0f64;
-    for v in values {
-        let n = v / max;
-        let summand = n * n - compensation;
-        let preliminary = sum + summand;
-        compensation = (preliminary - sum) - summand;
-        sum = preliminary;
-    }
-    sum.sqrt() * max
-}
+/// `Math.round`, `String(n)`, `parseInt(text, 10)`, the order of an object's keys, `Math.hypot` and
+/// V8's sort: ppo-common's.
+pub use ppo_common::js::{math_hypot, math_round, number_to_string, own_keys_in_order, parse_int_10, sort_by_number};
 
 /// `Number.isInteger(v) && v >= min && v <= max ? v : null` of a JSON number.
 pub fn integer_in(v: &Json, min: f64, max: f64) -> Option<i64> {
@@ -682,57 +549,6 @@ fn write_json_string(s: &str, out: &mut String) {
 // ---------------------------------------------------------------------------------------------
 // Array.prototype.sort
 // ---------------------------------------------------------------------------------------------
-
-/// `array.sort(compare)` where `compare` answers a number that may be NaN (a difference of scores
-/// that a damaged replay made NaN or infinite). V8 takes NaN as 0, and then the order it leaves
-/// depends on how it sorts; Rust's own sort may refuse such a function. This is V8's sort
-/// (third_party/v8/builtins/array-sort.tq) for an array of up to 63 items, where its minimum run is
-/// the whole array: the run at the start, then a binary insertion sort. It is used for any length:
-/// with a function that orders consistently every stable sort gives the same result, so it only
-/// differs from V8's merges for 64 items or more whose function is not consistent (PORT_NOTES.md).
-pub fn sort_by_number<T>(items: &mut Vec<T>, compare: impl Fn(&T, &T) -> f64) {
-    let order = |a: &T, b: &T| -> Ordering {
-        let v = compare(a, b);
-        if v < 0.0 {
-            Ordering::Less
-        } else if v > 0.0 {
-            Ordering::Greater
-        } else {
-            Ordering::Equal
-        }
-    };
-    let n = items.len();
-    if n < 2 {
-        return;
-    }
-    // V8's CountAndMakeRun: the run at the start, reversed when it strictly descends.
-    let mut run = 2;
-    let descending = order(&items[1], &items[0]) == Ordering::Less;
-    while run < n {
-        let less = order(&items[run], &items[run - 1]) == Ordering::Less;
-        if less != descending {
-            break;
-        }
-        run += 1;
-    }
-    if descending {
-        items[..run].reverse();
-    }
-    // V8's BinaryInsertionSort from the end of the run.
-    for start in run..n {
-        let mut left = 0;
-        let mut right = start;
-        while left < right {
-            let mid = left + ((right - left) >> 1);
-            if order(&items[start], &items[mid]) == Ordering::Less {
-                right = mid;
-            } else {
-                left = mid + 1;
-            }
-        }
-        items[left..=start].rotate_right(1);
-    }
-}
 
 #[cfg(test)]
 mod tests {

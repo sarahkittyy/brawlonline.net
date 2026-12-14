@@ -20,10 +20,12 @@ use super::analyze_replay::{has_forms, AnalyzeOptions, ClipPlayers};
 use super::detect_highlights::DETECTOR_VERSION;
 use super::highlights_worker::{analyze_replay_off_thread, calculate_stats, WorkerError};
 use super::types::ReplayHighlights;
-use crate::node_fs::{node_fs_error, time_ms, NodeFsError};
+use ppo_common::node_error::NodeError as NodeFsError;
+use ppo_common::node_fs::time_ms;
 use crate::replay_format::{read_replay_header, ReplayMeta};
 use crate::stats::brawl_stats::Stats;
-use crate::{js, js_date};
+use crate::js;
+use ppo_common::js_date;
 
 const LOG: Scope = Scope::new("highlights");
 
@@ -133,8 +135,8 @@ async fn stat(full_path: &str) -> Result<(f64, f64), NodeFsError> {
     let result = tokio::task::spawn_blocking(move || std::fs::metadata(&path)).await;
     let metadata = match result {
         Ok(Ok(metadata)) => metadata,
-        Ok(Err(err)) => return Err(node_fs_error(&err, "stat", full_path)),
-        Err(err) => return Err(node_fs_error(&std::io::Error::other(err.to_string()), "stat", full_path)),
+        Ok(Err(err)) => return Err(NodeFsError::from_io(&err, "stat", full_path)),
+        Err(err) => return Err(NodeFsError::from_io(&std::io::Error::other(err.to_string()), "stat", full_path)),
     };
     let mtime = metadata.modified().map(time_ms).unwrap_or(0.0);
     Ok((metadata.len() as f64, mtime.floor()))

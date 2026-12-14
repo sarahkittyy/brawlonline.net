@@ -18,7 +18,7 @@ use serde::Serialize;
 use super::highlight_service::{HighlightService, HighlightsError};
 use super::types::{AllHighlightsEvent, GameHighlights, ReplayHighlights};
 use crate::own_replay_folder::{entries_of, is_replay_name, Kind};
-use crate::{js_date, node_fs, node_path};
+use ppo_common::{js_date, node_path};
 
 const LOG: Scope = Scope::new("highlights");
 
@@ -78,7 +78,7 @@ pub fn replay_date_in(file: &str, tz: &Tz) -> String {
     let modified = std::fs::metadata(file).and_then(|metadata| metadata.modified());
     match modified {
         // (`new Date(mtimeMs)` drops the fraction; a time no Date holds makes `toISOString` throw.)
-        Ok(time) => js_date::to_iso_string(node_fs::time_ms(time).trunc()).unwrap_or_else(|| EPOCH.into()),
+        Ok(time) => js_date::to_iso_string(ppo_common::node_fs::time_ms(time).trunc()).unwrap_or_else(|| EPOCH.into()),
         Err(_) => EPOCH.into(),
     }
 }

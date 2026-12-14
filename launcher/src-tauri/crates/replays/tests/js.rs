@@ -6,8 +6,8 @@ mod common;
 
 use common::Diffs;
 use ppo_replays::js::{self, Json};
-use ppo_replays::js_date;
-use ppo_replays::node_path::{Cwd, Flavor};
+use ppo_common::js_date;
+use ppo_common::node_path::{Cwd, Flavor};
 use serde_json::{json, Value};
 
 fn number(text: &str) -> f64 {

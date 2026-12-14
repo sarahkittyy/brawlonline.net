@@ -9,7 +9,7 @@
 use ppo_database::sqlite::{run, Param, Statement};
 use ppo_database::{Connection, Database, DatabaseError};
 
-use crate::node_path;
+use ppo_common::node_path;
 
 /// A move of a folder: everything at or under `from` is now under `to`.
 // TODO(port): use the dolphin crate's `install::main_folder::FolderMove` once it is ported.

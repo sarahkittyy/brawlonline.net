@@ -19,12 +19,12 @@
 //! (launcher/src/replays/highlights/replay_frames.ts)
 
 use crate::js::{self, integer_in, Json};
-use crate::node_fs::{self, NodeFsError};
+use ppo_common::node_error::NodeError as NodeFsError;
 use crate::replay_format::{
     crc32, four_cc, is_game_build, u32_le, CHUNK_HEADER, FLAG_CRITICAL, FLAG_DEFLATE, HEADER_SIZE, MAGIC,
     MAX_FILE_SIZE, TRAILER_MAGIC, TRAILER_SIZE,
 };
-use crate::zlib::inflate_sync;
+use ppo_common::node_zlib::inflate_sync;
 use std::collections::HashMap;
 use std::fmt;
 
@@ -630,13 +630,13 @@ fn entry_id(ids: &[u32]) -> u32 {
 
 /// Reads and decodes a replay file.
 pub fn read_timeline(full_path: &str) -> Result<Timeline, ReadTimelineError> {
-    let meta = std::fs::metadata(full_path).map_err(|e| ReadTimelineError::Fs(node_fs::node_fs_error(&e, "stat", full_path)))?;
+    let meta = std::fs::metadata(full_path).map_err(|e| ReadTimelineError::Fs(NodeFsError::from_io(&e, "stat", full_path)))?;
     if meta.len() > MAX_FILE_SIZE {
         return Err(ReplayFramesError("the file is too large to be a replay".into()).into());
     }
     if meta.is_dir() {
-        return Err(ReadTimelineError::Fs(node_fs::is_a_directory()));
+        return Err(ReadTimelineError::Fs(NodeFsError::is_a_directory("read")));
     }
-    let data = std::fs::read(full_path).map_err(|e| ReadTimelineError::Fs(node_fs::node_fs_error(&e, "open", full_path)))?;
+    let data = std::fs::read(full_path).map_err(|e| ReadTimelineError::Fs(NodeFsError::from_io(&e, "open", full_path)))?;
     Ok(decode_timeline(&data)?)
 }

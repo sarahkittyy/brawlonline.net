@@ -25,8 +25,8 @@ use super::insert::{insert_file, insert_game, insert_player, Row};
 use super::record_mapper::map_game_record_to_file_result;
 use crate::extract_player_names::extract_player_names;
 use crate::js;
-use crate::js_date;
-use crate::node_path;
+use ppo_common::js_date;
+use ppo_common::node_path;
 use crate::replay_format::{read_replay_file_info, read_replay_header, ReplayEnd};
 use crate::replay_indexing_pool::{ParsedFileInfo, ReplayIndexingPoolManager};
 use crate::streaming_folder_service::{read_dir, stream_slp_files};
@@ -687,7 +687,7 @@ impl DatabaseReplayProvider {
                                 }
                             }
                         }
-                        Err(err) => LOG.warn(format!("Could not list {}: {err}", folders[i])),
+                        Err(err) => LOG.warn(format!("Could not list {}: Error: {}", folders[i], err.message)),
                     }
                 }
                 i += 1;

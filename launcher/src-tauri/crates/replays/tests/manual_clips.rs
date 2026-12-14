@@ -11,7 +11,7 @@ use ppo_replays::highlights::manual_clips::{
 };
 use ppo_replays::highlights::types::ManualClip;
 use ppo_replays::replay_format::{parse_replay_header, ReplayMeta};
-use ppo_replays::{js_date, node_path};
+use ppo_common::{js_date, node_path};
 use serde_json::{json, Value};
 
 fn info() -> Value {

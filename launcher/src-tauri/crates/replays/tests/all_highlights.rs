@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use common::{Diffs, TempDir};
 use ppo_replays::highlights::all_highlights::{find_replay_files, replay_date, replay_date_in, AllHighlights, HighlightsSource};
 use ppo_replays::highlights::types::{AllHighlightsEvent, ReplayHighlight, ReplayHighlights};
-use ppo_replays::{js_date, node_path};
+use ppo_common::{js_date, node_path};
 use serde_json::json;
 
 fn result(n: i64) -> ReplayHighlights {

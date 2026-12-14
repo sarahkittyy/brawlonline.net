@@ -14,10 +14,10 @@
 //! (launcher/src/replays/replay_format.ts)
 
 use crate::js::{self, Json};
-use crate::js_date;
-use crate::node_fs::{self, NodeFsError};
-use crate::node_path;
-use crate::zlib::inflate_sync;
+use ppo_common::js_date;
+use ppo_common::node_error::NodeError as NodeFsError;
+use ppo_common::node_path;
+use ppo_common::node_zlib::inflate_sync;
 use ppo_ipc::js::undefined_if_none;
 use serde::Serialize;
 use std::fmt;
@@ -469,18 +469,18 @@ pub fn read_replay_header(full_path: &str) -> Result<ReplayHeaderInfo, ReplayRea
         Err(_) if cfg!(windows) && std::path::Path::new(full_path).is_dir() => {
             return Ok(parse_replay_header(&[], &[], 0)?);
         }
-        Err(e) => return Err(node_fs::node_fs_error(&e, "open", full_path).into()),
+        Err(e) => return Err(NodeFsError::from_io(&e, "open", full_path).into()),
     };
-    let size = file.metadata().map_err(|e| node_fs::node_fd_error(&e, "fstat"))?.len();
+    let size = file.metadata().map_err(|e| NodeFsError::from_io_call(&e, "fstat"))?.len();
     if size > MAX_FILE_SIZE {
         return Err(ReplayFormatError("the file is too large to be a replay".into()).into());
     }
     let size_usize = size as usize;
     let mut head = vec![0u8; size_usize.min(HEADER_SIZE + CHUNK_HEADER + MAX_INFO)];
-    read_at(&mut file, &mut head, 0).map_err(|e| node_fs::node_fd_error(&e, "read"))?;
+    read_at(&mut file, &mut head, 0).map_err(|e| NodeFsError::from_io_call(&e, "read"))?;
     let mut tail = vec![0u8; size_usize.min(CHUNK_HEADER + MAX_ENDG + TRAILER_SIZE)];
     let tail_start = size - tail.len() as u64;
-    read_at(&mut file, &mut tail, tail_start).map_err(|e| node_fs::node_fd_error(&e, "read"))?;
+    read_at(&mut file, &mut tail, tail_start).map_err(|e| NodeFsError::from_io_call(&e, "read"))?;
     Ok(parse_replay_header(&head, &tail, size)?)
 }
 
@@ -637,7 +637,7 @@ pub fn read_replay_file_info(folder: &str, filename: &str) -> ReplayFileInfo {
     if let Ok(info) = std::fs::metadata(&full_path) {
         // (Node rounds the time to a whole millisecond for `birthtime`. Where the file system has no
         // creation time, libuv gives 0: 1970.)
-        let created = info.created().map(node_fs::time_ms).unwrap_or(0.0);
+        let created = info.created().map(ppo_common::node_fs::time_ms).unwrap_or(0.0);
         // (A folder given as a file: on Windows libuv's size of a folder is 0, its end of file,
         // where Rust's is the size of the folder's index.)
         size_bytes = if cfg!(windows) && info.is_dir() { 0 } else { info.len() };

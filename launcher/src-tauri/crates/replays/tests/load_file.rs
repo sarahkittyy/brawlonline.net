@@ -6,7 +6,7 @@ use common::TempDir;
 use futures::FutureExt;
 use ppo_database::{migrate_to_latest, Database};
 use ppo_replays::database_replay_provider::{DatabaseReplayProvider, TrashItem};
-use ppo_replays::node_path;
+use ppo_common::node_path;
 use std::sync::Arc;
 
 /// init_test_db.ts: a database in memory with every migration.

@@ -28,9 +28,10 @@ use tokio::time::Instant;
 
 use super::all_highlights::replay_date;
 use super::types::{HighlightPlayer, ManualClip};
-use crate::node_fs::node_fs_error;
+use ppo_common::node_error::NodeError;
 use crate::replay_format::{crc32, read_replay_header, ReplayHeaderInfo, ReplayMeta};
-use crate::{js, js_date, node_path};
+use crate::js;
+use ppo_common::{js_date, node_path};
 
 const LOG: Scope = Scope::new("highlights");
 
@@ -223,7 +224,7 @@ impl Inner {
                     let now = ppo_common::js::date_now();
                     dest = Some(
                         off_thread(move || {
-                            std::fs::create_dir_all(&folder).map_err(|err| format!("Error: {}", node_fs_error(&err, "mkdir", &folder).message))?;
+                            std::fs::create_dir_all(&folder).map_err(|err| format!("Error: {}", NodeError::from_io(&err, "mkdir", &folder).message))?;
                             Ok(free_name(&folder, &spectated_name(&header.meta, now)))
                         })
                         .await?,
@@ -430,7 +431,7 @@ impl KeptGame {
             };
             let whole = whole_length(&data);
             if whole.length as i64 > copied {
-                std::fs::write(&dest, &data[..whole.length]).map_err(|err| format!("Error: {}", node_fs_error(&err, "open", &dest).message))?;
+                std::fs::write(&dest, &data[..whole.length]).map_err(|err| format!("Error: {}", NodeError::from_io(&err, "open", &dest).message))?;
             }
             Ok(Some(whole))
         })

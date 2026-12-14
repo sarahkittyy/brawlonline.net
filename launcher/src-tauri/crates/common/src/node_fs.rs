@@ -403,6 +403,24 @@ fn on_link(dest_stat: Option<fs::Metadata>, src: &Path, dest: &Path) -> Result<(
     made.map_err(|err| NodeError::from_io_dest(&err, "symlink", &resolved_src, dest))
 }
 
+/// A file's time as Node's `Stats` has it in milliseconds (`mtimeMs`, `birthtimeMs`): seconds and
+/// nanoseconds made one double.
+pub fn time_ms(time: std::time::SystemTime) -> f64 {
+    let (seconds, nanos) = match time.duration_since(std::time::UNIX_EPOCH) {
+        Ok(d) => (d.as_secs() as f64, d.subsec_nanos() as f64),
+        // Before 1970: whole seconds down, the rest up, as a timespec has it.
+        Err(e) => {
+            let d = e.duration();
+            if d.subsec_nanos() == 0 {
+                (-(d.as_secs() as f64), 0.0)
+            } else {
+                (-(d.as_secs() as f64) - 1.0, 1e9 - d.subsec_nanos() as f64)
+            }
+        }
+    };
+    seconds * 1e3 + nanos / 1e6
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -6,7 +6,7 @@ mod common;
 
 use common::{golden, Diffs, TempDir};
 use ppo_replays::folder_tree_service::FolderTreeService;
-use ppo_replays::node_path;
+use ppo_common::node_path;
 use ppo_replays::streaming_folder_service::{
     compare_names, list_sub_folders_async, sort_folders, stream_slp_files, stream_sub_folders_chunked,
 };
