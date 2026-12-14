@@ -59,6 +59,10 @@ pub struct Prepared {
     /// main.log.
     pub log_file: PathBuf,
     pub log_file_level: ppo_core::log::Level,
+    /// Whether electron-log's `ipc` transport was on: not packaged and not development
+    /// ([`crate::log::ipc::transport_on`]). The app then gives the log a sender
+    /// ([`crate::log::Log::set_ipc`]).
+    pub log_ipc: bool,
 }
 
 /// `path.resolve(dir)`: absolute from `cwd`, with "." and ".." taken out.
@@ -171,6 +175,7 @@ pub fn prepare(input: &StartInput, system: System) -> Result<Prepared, TestModeE
         flags,
         remote_debugging_port,
         log_file,
+        log_ipc: log::ipc::transport_on(packaged, is_development),
     })
 }
 

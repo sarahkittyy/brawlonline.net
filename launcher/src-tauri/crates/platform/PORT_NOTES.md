@@ -5,8 +5,8 @@ What the old main process took from Electron's `app` object, the first steps of 
 Plain Rust: no Tauri dependency. The references are Electron 34.5.8 (Chromium 132, Node 20.19.1),
 electron-log 5.4.3 and os-name 5.1.0, as installed in `launcher/node_modules`.
 
-`cargo test -p ppo-platform` on Windows: 86 tests pass (77 unit tests, 7 in `tests/electron_log.rs`,
-2 in `tests/electron_live.rs`).
+`cargo test -p ppo-platform` on Windows: 89 tests pass (78 unit tests, 7 in `tests/electron_log.rs`,
+2 in `tests/electron_log_ipc.rs`, 2 in `tests/electron_live.rs`).
 
 ## What is ported
 
@@ -24,7 +24,7 @@ electron-log 5.4.3 and os-name 5.1.0, as installed in `launcher/node_modules`.
 | `main/bootstrap.ts` (with os-name and macos-release) | `bootstrap.rs` | 2 of 2 | `operating_system_name.json`: 59 platform and release pairs from the TypeScript. `os_release()` is compared with `os.release()` of the launcher's Electron. A test of the field order of `AppBootstrap` |
 | `main/changelog_version.ts` | `changelog_version.rs` | 4 of 4 | 1 more unit test |
 | `main/url_scheme.ts` and Electron's `setAsDefaultProtocolClient` / `isDefaultProtocolClient` | `url_scheme.rs` | 1 of 1 | `url_scheme.json`: the desktop entry for 9 AppImage paths and the entry's file name, from the TypeScript. Windows: `tests/electron_live.rs` lets Electron register a scheme made for the test, registers a second one from Rust, compares the two registry trees (`reg query /s`), and has each side read the other's key; both keys are deleted |
-| electron-log 5.4.3, file and console transports, `__ELECTRON_LOG__` | `log/` | electron-log's own tests are not ported | `electron_log.json`, made by electron-log under the launcher's Electron, see below |
+| electron-log 5.4.3, file, console and ipc transports, `__ELECTRON_LOG__` | `log/` | electron-log's own tests are not ported | `electron_log.json`, made by electron-log under the launcher's Electron, see below |
 | main.ts, the order of the first steps | `startup.rs` | none exist | 6 unit tests (a release, a development run, test mode, SteamOS, a staging file, the legacy folder) |
 
 ### The log's golden file
@@ -46,6 +46,15 @@ profile in a scratch folder and a fixed clock, and writes `electron_log.json`:
   typed array, a level electron-log does not know, a scope longer than any of the main process,
   and the file's level filter.
 - 7 error reports of the page (`cmd: "errorHandler"`), 4 questions of the page (`invoke`).
+- What the `ipc` transport sends the pages (`ipc` of every case above: the main process's calls,
+  none for the page's own messages, the page's error reports and an unknown question, which the
+  main process logs), and `ipcCases`: messages of the page that are not its logger's (no
+  `processType: "renderer"`: they go back as the main process's, with the page's own fields,
+  `variables` merged, a level it does not know written as info), a `__proto__` key (it makes no
+  key), falsy values, index keys, data deeper than the transport's depth 3, and a call below the
+  file's level (still sent). The golden run has no window: `externalApi.sendIpc` is replaced by one
+  that keeps the message, encoded with the bridge's codec. `tests/electron_log_ipc.rs` compares
+  every one, the date of messages the main process dated on arrival masked.
 - Rotation: 25 lines with a size limit of 600 bytes, with main.log and main.old.log as they are
   left; and the same when main.old.log's name cannot be taken (the cropped file).
 
@@ -145,10 +154,13 @@ When the sidecar is gone, `true`.
   target): `paths/mac.rs` and `paths/linux.rs` system calls, `locale.rs`'s macOS and Linux parts,
   `url_scheme.rs`'s Launch Services calls (`core-foundation`), `log/time.rs`'s `localtime_r`,
   `bootstrap.rs`'s `uname`. Their pure rules have unit tests that run on Windows.
-- electron-log's third transport, `ipc` (main process lines shown in the page's devtools console;
-  on when the launcher is not packaged and not in development mode), is not ported.
+- electron-log's third transport, `ipc` (`log/ipc.rs`: main process lines shown in the page's
+  devtools console), is ported, and off until the app gives it a sender: see "Needs from others".
 - The error box of electron-log's error handler ("A JavaScript error occurred in the browser
-  process") is not shown by this crate: a panic is logged; the box is the app's.
+  process") is not shown by this crate (it has no window code): a panic is logged; the app shows
+  the box (`app/src/applog.rs` `error_box` after a panic, and for the page's
+  `Outcome::ErrorBox` in `app/src/life.rs`). Its content for a panic is `log::panic_stack`, see
+  "Differences that remain".
 - `app.setPath("sessionData", ...)`: the web view's profile folder must be
   `prepared.app.paths.user_data`; that is the app's.
 
@@ -175,10 +187,25 @@ When the sidecar is gone, `true`.
 
 ## Differences that remain
 
-- A Rust error has no JavaScript stack. An `Arg::Error` carries what stands for the stack; for a
-  Rust error that is `Error: <message>`, the first line of what the old launcher wrote, without the
-  `    at ...` lines. The same for a page error report that has a message and no stack (the old
-  main process made the Error itself, so its frames were electron-log's files).
+- A Rust error has no JavaScript stack, and this cannot be removed. An `Arg::Error` carries what
+  stands for the stack; for a Rust error that is `Error: <message>`, the first line of what the old
+  launcher wrote, without the `    at ...` lines. In the Electron launcher those lines name its
+  bundle, minified: a line of main.log from a run of the Electron launcher in this worktree
+  (2026-12-13) is `Error: No playback Dolphin found at: ...` followed by
+  `    at EF.findDolphinExecutable (<launcher>\release\app\dist\main\app.js:115:7339)`,
+  `    at async EF.validate (...app.js:115:10223)`, `    at async qk.installDolphin (...app.js:124:12886)`
+  and two more: the class names are the minifier's (`EF`, `qk`), the line and column are places in
+  `app.js`, and both change with every build of the bundle; the path is where the launcher is
+  installed. None of it is something a Rust process has or could give the same: no frame text is
+  stable between two builds of the original itself. What an outsider can tell: an error line in
+  main.log has no `    at` lines under it (the first line, `Error: <message>` or `<Name>: <message>`,
+  is the same). The same for a page error report that has a message and no stack (the old main
+  process made the Error itself, so its frames were electron-log's files), and for what the `ipc`
+  transport sends of those.
+- The `ipc` transport, for a message of the page that is not its logger's (the page's logger
+  always sends `processType: "renderer"`, so the launcher's page sends none): a `variables` that is
+  a typed array is not spread into the message's `variables` by index (an object, a list and a
+  text are). Not compared with the original.
 - A panic line is `Unhandled Error: <message>` and `    at <file>:<line>:<column>` of the Rust source.
 - Every line is padded for the longest scope of the old main process (28 characters,
   `replay_indexing_pool_manager`) from the first line on. electron-log pads for the longest scope
@@ -200,7 +227,13 @@ When the sidecar is gone, `true`.
   `undefined` when `None`).
 - **App**: the calls of "How the app should call this at start"; the single instance lock; the
   error box for `Outcome::ErrorBox` and for a panic; the web view's remote debugging port and
-  profile folder; the choice of `write_log_file`.
+  profile folder; the choice of `write_log_file`. And electron-log's `ipc` transport: when
+  `prepared.log_ipc` (not packaged, not development), `log.set_ipc(Some(sender))` with a sender
+  that hands the value to every window's page as the event `log::ipc::CHANNEL`
+  (`__ELECTRON_LOG_IPC__`; Electron sends to each window whose page is neither destroyed nor
+  crashed; the bridge already listens), and must not log. Not done in `app/` yet: until it is,
+  the pages of an unpackaged build get no main process lines in their console. While the sidecar
+  writes main.log, its own electron-log sends its lines to no window (it has none).
 - **macOS bundle**: the Info.plist must declare the `brawlonline` scheme (`CFBundleURLTypes`), as
   electron-builder.json's `protocols` did; Launch Services only accepts a handler that declares it.
 - **Workspace `serde_json`**: it is built without the `float_roundtrip` feature, so reading a

@@ -233,7 +233,7 @@ fn a_full_log_becomes_the_old_log() {
     let transport = FileTransport::with_max_size(path.clone(), "silly", rotation["maxSize"].as_u64().unwrap());
     let label_length = rotation["labelLength"].as_u64().unwrap() as usize;
     for line in rotation["lines"].as_array().unwrap() {
-        let message = Message { level: "info".into(), scope: Some("dolphin/manager".into()), date: millis, data: vec![Arg::text(line.as_str().unwrap())], console_data: None };
+        let message = Message { level: "info".into(), scope: Some("dolphin/manager".into()), date: millis, data: vec![Arg::text(line.as_str().unwrap())], console_data: None, page: None };
         transport.write(&message, label_length, &|problem, error| panic!("{problem}: {error:?}"));
     }
     let localize = |expected: &str| {

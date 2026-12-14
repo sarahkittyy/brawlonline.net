@@ -157,7 +157,7 @@ pub fn log_message(message: &Value, now: i64) -> Option<(Message, String)> {
     let for_file: Vec<Arg> = data.iter().map(|item| arg_of(item, false)).collect();
     let for_console: Vec<Arg> = data.iter().map(|item| arg_of(item, true)).collect();
     let console_data = (for_console != for_file).then_some(for_console);
-    Some((Message { level, scope: text_field(message, "scope"), date, data: for_file, console_data }, sent_level))
+    Some((Message { level, scope: text_field(message, "scope"), date, data: for_file, console_data, page: Some(message.clone()) }, sent_level))
 }
 
 impl Log {

@@ -62,6 +62,19 @@ log.hooks.push((message, transport, name) => {
   return message;
 });
 
+// The ipc transport (on: the launcher is not packaged here) sends each message of the main process to
+// every window; there is none here, so what it would send is kept.
+let ipcSent = [];
+log.dependencies.externalApi.sendIpc = (channel, message) => {
+  if (channel !== "__ELECTRON_LOG_IPC__") {
+    throw new Error(`ipc channel ${channel}`);
+  }
+  ipcSent.push(encode(message));
+};
+if (log.transports.ipc.level !== "silly") {
+  throw new Error(`ipc transport level ${log.transports.ipc.level}`);
+}
+
 function readLog() {
   return fs.existsSync(logFile) ? fs.readFileSync(logFile, "utf8") : "";
 }
@@ -98,8 +111,10 @@ function record(name, level, scope, args, call) {
   const before = readLog();
   consoleCalls = [];
   lastConsoleMessage = null;
+  ipcSent = [];
   log.transports.console.useStyles = false;
   call();
+  const ipc = ipcSent.slice();
   const after = readLog();
   const consolePlain = consoleCalls.slice();
   let consoleAnsi = [];
@@ -119,6 +134,7 @@ function record(name, level, scope, args, call) {
     file: after.startsWith(before) ? after.slice(before.length) : `MISMATCH ${after}`,
     console: consolePlain,
     consoleAnsi,
+    ipc,
   });
 }
 
@@ -274,6 +290,7 @@ function renderer(name, level, scope, ...args) {
   const sent = serializeFn({ data: raw, transport: rendererIpc });
   const before = readLog();
   consoleCalls = [];
+  ipcSent = [];
   log.transports.console.useStyles = false;
   ipcMain.emit("__ELECTRON_LOG__", {}, structuredClone(sent));
   const after = readLog();
@@ -286,6 +303,7 @@ function renderer(name, level, scope, ...args) {
     fileLevel: log.transports.file.level,
     file: after.startsWith(before) ? after.slice(before.length) : `MISMATCH ${after}`,
     console: consoleCalls.slice(),
+    ipc: ipcSent.slice(),
   });
 }
 renderer("page plain", "info", null, "The page is up");
@@ -316,13 +334,16 @@ log.transports.file.level = "silly";
 const errorCases = [];
 function pageError(name, message, frames) {
   const before = readLog();
+  ipcSent = [];
   ipcMain.emit("__ELECTRON_LOG__", {}, structuredClone(message));
   let file = readLog().slice(before.length);
+  let ipc = ipcSent.slice();
   if (!frames) {
     // The Error is made in the main process: its stack's frames are electron-log's own files.
     file = file.split(/\r?\n {4}at /)[0] + require("os").EOL;
+    ipc = ipc.map((sent) => ({ ...sent, data: sent.data.map((item) => (typeof item === "string" ? item.split(/\n {4}at /)[0] : item)) }));
   }
-  errorCases.push({ name, message: encode(message), file });
+  errorCases.push({ name, message: encode(message), file, ipc });
 }
 log.errorHandler.setOptions({ showDialog: false });
 pageError("error with a stack", { cmd: "errorHandler", error: { message: "boom", stack: "Error: boom\n    at page.js:1:1", name: "Error" }, errorName: "Unhandled", logId: "default", showDialog: false }, true);
@@ -332,6 +353,32 @@ pageError("no stack", { cmd: "errorHandler", error: { message: "no stack" }, err
 pageError("no message", { cmd: "errorHandler", error: { code: 5, list: [1, "two"] }, errorName: "Unhandled", showDialog: false }, false);
 pageError("a text", { cmd: "errorHandler", error: "just a text", errorName: "Unhandled", showDialog: false }, false);
 pageError("nothing", { cmd: "errorHandler", errorName: "Unhandled", showDialog: false }, false);
+
+// Messages of the page that are not its logger's (no processType "renderer", as window.__electronLog.log
+// sends them) go back to the pages as the main process's; and what the ipc transport makes of data
+// deeper than its depth.
+const ipcCases = [];
+function pageIpc(name, message) {
+  ipcSent = [];
+  ipcMain.emit("__ELECTRON_LOG__", {}, structuredClone(message));
+  ipcCases.push({ name, page: encode(message), ipc: ipcSent.slice() });
+}
+pageIpc("page call without variables", { data: ["direct", { a: { b: { c: { d: 1 } } } }], level: "info" });
+pageIpc("page call with a date", { data: ["dated"], level: "warn", date: FIXED.toISOString(), extra: [1, new Map([["k", 1]])] });
+pageIpc("page call with variables", { level: "notice", variables: { processType: "worker", more: 1, 2: "two" }, data: [undefined, NaN, error("Error", "e", "Error: e\n    at page.js:3:3")], logId: "default", scope: "page" });
+pageIpc("page call with text variables", { data: ["t"], level: "info", variables: "ab" });
+pageIpc("page call with list variables", { data: ["l"], level: "info", variables: ["x", "y"] });
+function mainIpc(name, level, scope, ...args) {
+  ipcSent = [];
+  (scope === null ? log : log.scope(scope))[level](...args);
+  ipcCases.push({ name, level, scope, args: args.map(callerArg), ipc: ipcSent.slice() });
+}
+mainIpc("proto key", "info", null, JSON.parse('{"__proto__":{"a":1},"b":2,"__proto__x":3}'), JSON.parse('{"o":{"__proto__":5}}'));
+mainIpc("falsy and deep", "info", "accounts", 0, "", false, null, [[[[1]]], [], {}], { a: [{ b: [] }], e: {}, z: 0 });
+mainIpc("index keys", "warn", null, { b: 1, 10: { 3: { x: 1 } }, 2: 2, a: [{}] });
+log.transports.file.level = "warn";
+mainIpc("not filtered by the file's level", "debug", null, "still sent");
+log.transports.file.level = "silly";
 
 // 8. Rotation: main.log past maxSize becomes main.old.log.
 const rotation = { maxSize: 600, lines: [] };
@@ -370,8 +417,9 @@ const invokeHandler = ipcMain._invokeHandlers.get("__ELECTRON_LOG__");
 const invokes = [];
 for (const payload of [{ cmd: "getOptions" }, { cmd: "getOptions", logId: "default" }, { cmd: "other" }, {}]) {
   const before = readLog();
+  ipcSent = [];
   const answer = invokeHandler({}, structuredClone(payload));
-  invokes.push({ payload, answer: encode(answer), file: readLog().slice(before.length) });
+  invokes.push({ payload, answer: encode(answer), file: readLog().slice(before.length), ipc: ipcSent.slice() });
 }
 
 fs.writeFileSync(
@@ -388,6 +436,7 @@ fs.writeFileSync(
       cases,
       rendererCases,
       errorCases,
+      ipcCases,
       rotation,
       blocked,
       invokes,

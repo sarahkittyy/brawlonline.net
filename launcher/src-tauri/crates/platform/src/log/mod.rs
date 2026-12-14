@@ -17,6 +17,7 @@ pub mod console;
 pub mod file;
 pub mod format;
 pub mod inspect;
+pub mod ipc;
 pub mod renderer;
 pub mod time;
 
@@ -26,7 +27,7 @@ pub use time::LocalTime;
 use ppo_core::log::{Level, Line, Sink};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 /// The longest scope label of the old main process: `replay_indexing_pool_manager`. electron-log
 /// pads every scope to the longest one made so far, and the main process made all of its scopes as it
@@ -62,11 +63,14 @@ pub struct Message {
     /// fields before the pass through JSON, so a Map or a Set (the page can send them) is `{}` on
     /// the console while main.log has its entries.
     pub console_data: Option<Vec<Arg>>,
+    /// The page's message as it came (the bridge's encoding), when the page sent it; `None` for a
+    /// message of this process.
+    pub page: Option<serde_json::Value>,
 }
 
 impl Message {
     pub fn new(level: impl Into<String>, scope: Option<String>, date: i64, data: Vec<Arg>) -> Self {
-        Self { level: level.into(), scope, date, data, console_data: None }
+        Self { level: level.into(), scope, date, data, console_data: None, page: None }
     }
 }
 
@@ -111,6 +115,8 @@ pub struct Log {
     console: Option<console::ConsoleTransport>,
     /// `scope.maxLabelLength`.
     label_length: AtomicUsize,
+    /// The `ipc` transport, when it is on ([`ipc::transport_on`]).
+    ipc: RwLock<Option<ipc::Sender>>,
 }
 
 impl Log {
@@ -119,6 +125,7 @@ impl Log {
             file: options.write_file.then(|| file::FileTransport::new(options.file.clone(), options.file_level.name())),
             console: options.console.then(console::ConsoleTransport::new),
             label_length: AtomicUsize::new(MAIN_SCOPE_LABEL_LENGTH),
+            ipc: RwLock::new(None),
         }
     }
 
@@ -158,6 +165,21 @@ impl Log {
                 file.write(message, label_length, &report);
             }
         }
+        let ipc = self.ipc.read().unwrap().clone();
+        if let Some(send) = ipc {
+            if compare_levels(ipc::LEVEL, filter_level) {
+                if let Some(value) = ipc::message_value(message) {
+                    send(value);
+                }
+            }
+        }
+    }
+
+    /// electron-log's `ipc` transport: on with a sender (the app's, which hands each message to
+    /// every window's page on [`ipc::CHANNEL`]), off with `None`. Off until set; the app turns it on
+    /// when [`crate::startup::Prepared::log_ipc`] says the old launcher had it on.
+    pub fn set_ipc(&self, sender: Option<ipc::Sender>) {
+        *self.ipc.write().unwrap() = sender;
     }
 
     /// A log call with several arguments (`log.error("Could not ...:", err)`).
