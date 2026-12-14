@@ -1,0 +1,128 @@
+{
+ "cases": [
+  {
+   "name": "writePlayKeyFile",
+   "arg": "<tmp>\\missing\\x.json",
+   "error": "Error: ENOENT: no such file or directory, open '<tmp>\\missing\\x.json'",
+   "code": "ENOENT"
+  },
+  {
+   "name": "writePlayKeyFile",
+   "arg": "<tmp>\\folder",
+   "error": "Error: EISDIR: illegal operation on a directory, open '<tmp>\\folder'",
+   "code": "EISDIR"
+  },
+  {
+   "name": "writePlayKeyFile",
+   "arg": "<tmp>\\file\\x.json",
+   "error": "Error: ENOENT: no such file or directory, open '<tmp>\\file\\x.json'",
+   "code": "ENOENT"
+  },
+  {
+   "name": "deletePlayKeyFile",
+   "arg": "<tmp>\\folder",
+   "error": "Error: EPERM: operation not permitted, unlink '<tmp>\\folder'",
+   "code": "EPERM"
+  },
+  {
+   "name": "writeInputDelayRequest",
+   "arg": "<tmp>\\missing",
+   "error": "Error: ENOENT: no such file or directory, open '<tmp>\\missing\\input-delay.json.<id>.tmp'",
+   "code": "ENOENT"
+  },
+  {
+   "name": "writeRoomRequest",
+   "arg": "<tmp>\\missing",
+   "error": "Error: ENOENT: no such file or directory, open '<tmp>\\missing\\join-room.json.<id>.tmp'",
+   "code": "ENOENT"
+  },
+  {
+   "name": "closeIfIdle",
+   "arg": "<tmp>\\missing",
+   "error": "Error: ENOENT: no such file or directory, open '<tmp>\\missing\\quit-if-idle.json.<id>.tmp'",
+   "code": "ENOENT"
+  },
+  {
+   "name": "writeInputDelayRequest",
+   "arg": "<tmp>\\file",
+   "error": "Error: ENOENT: no such file or directory, open '<tmp>\\file\\input-delay.json.<id>.tmp'",
+   "code": "ENOENT"
+  },
+  {
+   "name": "writeRoomRequest",
+   "arg": "<tmp>\\file",
+   "error": "Error: ENOENT: no such file or directory, open '<tmp>\\file\\join-room.json.<id>.tmp'",
+   "code": "ENOENT"
+  },
+  {
+   "name": "closeIfIdle",
+   "arg": "<tmp>\\file",
+   "error": "Error: ENOENT: no such file or directory, open '<tmp>\\file\\quit-if-idle.json.<id>.tmp'",
+   "code": "ENOENT"
+  },
+  {
+   "name": "writeInputDelayRequest",
+   "arg": "<tmp>\\online",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\online\\input-delay.json.<id>.tmp' -> '<tmp>\\online\\input-delay.json'",
+   "code": "EPERM"
+  },
+  {
+   "name": "writeRoomRequest",
+   "arg": "<tmp>\\online",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\online\\join-room.json.<id>.tmp' -> '<tmp>\\online\\join-room.json'",
+   "code": "EPERM"
+  },
+  {
+   "name": "closeIfIdle",
+   "arg": "<tmp>\\online",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\online\\quit-if-idle.json.<id>.tmp' -> '<tmp>\\online\\quit-if-idle.json'",
+   "code": "EPERM"
+  },
+  {
+   "name": "findMissingDlls",
+   "arg": "<tmp>\\folder",
+   "error": "Error: EISDIR: illegal operation on a directory, read",
+   "code": "EISDIR"
+  },
+  {
+   "name": "findMissingDlls",
+   "arg": "<tmp>\\missing.exe",
+   "error": "Error: ENOENT: no such file or directory, open '<tmp>\\missing.exe'",
+   "code": "ENOENT"
+  },
+  {
+   "name": "findMissingDlls",
+   "arg": "<tmp>\\file\\x.exe",
+   "error": "Error: ENOENT: no such file or directory, open '<tmp>\\file\\x.exe'",
+   "code": "ENOENT"
+  },
+  {
+   "name": "mkdir",
+   "arg": "<tmp>\\file",
+   "error": "Error: EEXIST: file already exists, mkdir '<tmp>\\file'",
+   "code": "EEXIST"
+  },
+  {
+   "name": "mkdir",
+   "arg": "<tmp>\\file\\a\\b",
+   "error": "Error: ENOTDIR: not a directory, mkdir '<tmp>\\file'",
+   "code": "ENOTDIR"
+  },
+  {
+   "name": "mkdir",
+   "arg": "<tmp>\\folder",
+   "result": null
+  },
+  {
+   "name": "mkdir",
+   "arg": "<tmp>\\made\\a\\b",
+   "result": "<tmp>\\made"
+  },
+  {
+   "name": "mkdir",
+   "arg": "<tmp>\\folder\\file",
+   "error": "Error: EEXIST: file already exists, mkdir '<tmp>\\folder\\file'",
+   "code": "EEXIST"
+  }
+ ]
+}

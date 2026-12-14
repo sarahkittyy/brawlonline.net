@@ -1,9 +1,10 @@
 //! A thrown JavaScript `Error`, as the TypeScript's functions throw them: its `message`. Where the
 //! message reaches the player (a toast, an endpoint's failure) it is the TypeScript's text.
 //!
-//! An I/O failure's message is Rust's ("The system cannot find the file specified. (os error 2)"),
-//! not Node's ("ENOENT: no such file or directory, open '...'"): see PORT_NOTES.md. Its Node code
-//! is kept in `code`.
+//! A failed file call is Node's error (`DolphinError::fs` and the others: "ENOENT: no such file or
+//! directory, open '...'"); an `io::Error` turned into one by `?` keeps Rust's text ("The system
+//! cannot find the file specified. (os error 2)") with Node's code in `code` (PORT_NOTES.md says
+//! where that is left).
 
 use crate::node_errors::node_error_code;
 use std::fmt;
@@ -51,6 +52,29 @@ impl fmt::Display for DolphinError {
 }
 
 impl std::error::Error for DolphinError {}
+
+impl DolphinError {
+    /// The error Node throws when `syscall` on `path` failed with `err`:
+    /// `ENOENT: no such file or directory, open 'C:\x'`, with its code.
+    pub fn fs(err: &std::io::Error, syscall: &str, path: impl AsRef<std::path::Path>) -> Self {
+        Self::of_node(ppo_common::node_error::NodeError::from_io(err, syscall, path), err, syscall)
+    }
+
+    /// The same for a call with two paths: `EPERM: operation not permitted, rename 'a' -> 'b'`.
+    pub fn fs_dest(err: &std::io::Error, syscall: &str, path: impl AsRef<std::path::Path>, dest: impl AsRef<std::path::Path>) -> Self {
+        Self::of_node(ppo_common::node_error::NodeError::from_io_dest(err, syscall, path, dest), err, syscall)
+    }
+
+    /// `fs.readFile(path)`'s error (a folder is `EISDIR: illegal operation on a directory, read`).
+    pub fn read_file(err: &std::io::Error, path: impl AsRef<std::path::Path>) -> Self {
+        Self::of_node(ppo_common::node_error::NodeError::from_io_read_file(err, path), err, "open")
+    }
+
+    fn of_node(node: ppo_common::node_error::NodeError, err: &std::io::Error, syscall: &str) -> Self {
+        let code = if node.code == "EISDIR" { "EISDIR" } else { ppo_common::node_error::code_of_call(err, syscall) };
+        Self { message: node.message, code: Some(code), name: None }
+    }
+}
 
 impl From<std::io::Error> for DolphinError {
     fn from(err: std::io::Error) -> Self {

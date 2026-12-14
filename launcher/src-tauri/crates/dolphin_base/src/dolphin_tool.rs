@@ -130,7 +130,9 @@ where
     F: FnOnce(String) -> Fut,
     Fut: Future<Output = DolphinResult<T>>,
 {
-    let dir = mkdtemp(&in_tmpdir("brawl-dolphintool-")).await?;
+    let prefix = in_tmpdir("brawl-dolphintool-");
+    // (Node's error names the template: `mkdtemp '<prefix>XXXXXX'`.)
+    let dir = mkdtemp(&prefix).await.map_err(|e| crate::error::DolphinError::fs(&e, "mkdtemp", format!("{prefix}XXXXXX")))?;
     let result = f(dir.clone()).await;
     let _ = remove_tree(&dir, 4, 100).await;
     result

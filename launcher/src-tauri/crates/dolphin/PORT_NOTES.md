@@ -496,4 +496,7 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
   `ModsDolphinSetup::launch_plus_family_dolphin`) that does not read as dolphin_mods' `ModBuild`
   fails with a TypeError "Not a mod build: ..." (the original reads its fields as they are), and
   `set_mod_builds` leaves such builds out. Spectate's `comm` that is not an object is an empty
-  request. A manager error reaches settings and game_assets without its name (Needs from others).
+  request. (A manager error reaches settings and game_assets with its name since a993bafa5, and
+  since 12-14 a dolphin_base error keeps its class's name through `closing::from_dolphin` and
+  setup.rs's `dolphin_error`, as the original rethrows the same object; dolphin_base's file
+  errors are Node's text, its PORT_NOTES.)

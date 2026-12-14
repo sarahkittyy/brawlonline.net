@@ -400,7 +400,7 @@ impl Inner {
 
     async fn unique_output(&self, name: &str) -> DolphinResult<String> {
         let folder = (self.deps.folder)();
-        tokio::fs::create_dir_all(&folder).await?;
+        crate::node_fs::mkdir_recursive(&folder).await?;
         let mut n = 1u64;
         loop {
             let numbered = if n > 1 { format!(" ({n})") } else { String::new() };

@@ -72,8 +72,8 @@ pub async fn write_input_delay_request(online_dir: &str, change: InputDelayChang
     };
     let file = input_delay_request_path(online_dir);
     let tmp = format!("{file}.{}.tmp", req.id);
-    tokio::fs::write(&tmp, json_stringify_pretty(&req, 2)).await?;
-    tokio::fs::rename(&tmp, &file).await?;
+    tokio::fs::write(&tmp, json_stringify_pretty(&req, 2)).await.map_err(|e| DolphinError::fs(&e, "open", &tmp))?;
+    tokio::fs::rename(&tmp, &file).await.map_err(|e| DolphinError::fs_dest(&e, "rename", &tmp, &file))?;
     Ok(req)
 }
 

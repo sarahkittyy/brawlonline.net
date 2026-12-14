@@ -11,8 +11,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 /// A leaf module's thrown error as the manager rethrows it.
+/// (Its class's `name` kept: a TypeError stays one.)
 pub(crate) fn from_dolphin(err: DolphinError) -> InstallError {
-    let out = InstallError::new(err.message);
+    let out = match err.name {
+        Some(name) => InstallError::named(name, err.message),
+        None => InstallError::new(err.message),
+    };
     match err.code {
         Some(code) => out.with_code(code),
         None => out,

@@ -48,8 +48,9 @@ pub(crate) fn ipc_error(err: InstallError) -> IpcError {
     }
 }
 
+/// (Its class's `name` kept, as the rejection carries the thrown error.)
 fn dolphin_error(err: ppo_dolphin_base::error::DolphinError) -> IpcError {
-    IpcError::new(err.message)
+    err.into()
 }
 
 fn success() -> Value {

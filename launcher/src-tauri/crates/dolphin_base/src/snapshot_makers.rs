@@ -494,10 +494,11 @@ impl Inner {
 
     async fn write_record(&self, record: &Record) -> DolphinResult<()> {
         let file = (self.opts.record_file)();
-        tokio::fs::create_dir_all(node_path::dirname(&file)).await?;
+        let dir = node_path::dirname(&file);
+        crate::node_fs::mkdir_recursive(&dir).await?;
         let tmp = format!("{file}.tmp");
-        tokio::fs::write(&tmp, record.text()).await?;
-        tokio::fs::rename(&tmp, &file).await?;
+        tokio::fs::write(&tmp, record.text()).await.map_err(|e| DolphinError::fs(&e, "open", &tmp))?;
+        tokio::fs::rename(&tmp, &file).await.map_err(|e| DolphinError::fs_dest(&e, "rename", &tmp, &file))?;
         Ok(())
     }
 

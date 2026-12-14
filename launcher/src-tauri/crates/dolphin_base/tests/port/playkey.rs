@@ -8,7 +8,7 @@ use ppo_dolphin_base::types::{DolphinInstallation, DownloadAndInstallOptions, Va
 use ppo_dolphin_base::DolphinResult;
 
 /// An installation that only knows where its user.json is.
-struct KeyOnly(String);
+pub(crate) struct KeyOnly(pub(crate) String);
 
 impl DolphinInstallation for KeyOnly {
     fn installation_folder(&self) -> &str {

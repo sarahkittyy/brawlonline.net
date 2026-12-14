@@ -16,7 +16,7 @@
 //! in a game to close too: it stops the game, as when its window is closed, and answers `closing`.
 //! A Dolphin before `force` answers `in-game` as before.
 
-use crate::error::DolphinResult;
+use crate::error::{DolphinError, DolphinResult};
 use crate::js::{json_stringify, to_iso_string};
 use crate::node_path;
 use crate::room_handoff::{default_now, default_sleep, NowFn, SleepFn};
@@ -97,8 +97,8 @@ pub async fn close_if_idle(
     let tmp = format!("{file}.{id}.tmp");
     let request =
         Request { version: 1, id: &id, created_at: to_iso_string(now()), force: (opts.force == Some(true)).then_some(true) };
-    tokio::fs::write(&tmp, json_stringify(&request)).await?;
-    tokio::fs::rename(&tmp, &file).await?;
+    tokio::fs::write(&tmp, json_stringify(&request)).await.map_err(|e| DolphinError::fs(&e, "open", &tmp))?;
+    tokio::fs::rename(&tmp, &file).await.map_err(|e| DolphinError::fs_dest(&e, "rename", &tmp, &file))?;
     let mut deadline = now() + opts.answer_timeout_ms.unwrap_or(ANSWER_TIMEOUT_MS);
     let mut answered = false;
     let mut in_game = false;

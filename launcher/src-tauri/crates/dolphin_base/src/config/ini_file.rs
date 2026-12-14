@@ -334,7 +334,8 @@ impl IniFile {
             Ok(bytes) => bytes,
             Err(err) => {
                 if node_error_code(&err) != "ENOENT" {
-                    LOG.error(format!("failed to read file with error {err}"));
+                    // (`log.error("...", err)`: the error as `String(err)` writes it.)
+                    LOG.error(format!("failed to read file with error {}", crate::error::DolphinError::read_file(&err, file_name).js_string()));
                 }
                 return ini_file;
             }

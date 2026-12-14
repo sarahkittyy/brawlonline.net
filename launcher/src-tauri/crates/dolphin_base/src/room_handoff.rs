@@ -278,8 +278,8 @@ pub async fn write_room_request(
     }
     let file = request_path(online_dir);
     let tmp = format!("{file}.{id}.tmp");
-    tokio::fs::write(&tmp, json_stringify_pretty(&req, 2)).await?;
-    tokio::fs::rename(&tmp, &file).await?;
+    tokio::fs::write(&tmp, json_stringify_pretty(&req, 2)).await.map_err(|e| DolphinError::fs(&e, "open", &tmp))?;
+    tokio::fs::rename(&tmp, &file).await.map_err(|e| DolphinError::fs_dest(&e, "rename", &tmp, &file))?;
     Ok(req)
 }
 

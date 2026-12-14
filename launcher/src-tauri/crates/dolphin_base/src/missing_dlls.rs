@@ -167,7 +167,8 @@ struct Search<'a> {
 impl Search<'_> {
     fn visit<'s>(&'s mut self, file: String, label: String) -> BoxFuture<'s, DolphinResult<()>> {
         Box::pin(async move {
-            let Some(pe) = read_pe(&tokio::fs::read(&file).await?)? else {
+            let bytes = tokio::fs::read(&file).await.map_err(|e| DolphinError::read_file(&e, &file))?;
+            let Some(pe) = read_pe(&bytes)? else {
                 return Ok(());
             };
             for name in pe.imports {

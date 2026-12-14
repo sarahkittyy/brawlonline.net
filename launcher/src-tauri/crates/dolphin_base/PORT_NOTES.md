@@ -45,6 +45,7 @@ package. Some take what they need of another package as a parameter (see
 | `dolphin/render_queue.ts` | `src/render_queue.rs` | 6 / 6 | `render.json`: 197 names made safe; 400 statuses' progress, by the bits of the number; 158 queues run against a scripted Dolphin (404 jobs: 271 done, 67 cancelled, 66 failed in 9 ways; jobs cancelled and added at every moment): the 3429 states the queue reports in their order, what `add` returns, the 465 requests to 412 Dolphins, the files left |
 | Node's `child_process.spawn` / `execFile` on Windows (libuv 1.46's `uv_spawn`: command line, environment block, flags, start-up info, pipes, the global job) | `src/node_spawn.rs` (`spawn`); `spawn_probe/main.rs` is the probe the golden starts | 2 (quoting, environment order) | `spawn.json`: 17 spawns of the probe by Node and by the port: the raw `GetCommandLineW`, the environment block's names in order, the working folder, the start-up flags and show state, the C runtime's descriptor table, the handles it got; awkward arguments, a program in a folder with a space and non-ASCII name, no extension, verbatim arguments, hidden, detached, ignored output, names in any case, the launcher's environment, a kill, a missing program and folder |
 | `dolphin/search_game_art.ts` | `src/search_game_art.rs` | none in the original | `art.json`: 90 folders with older pictures and near misses in them, 182 calls (95 pictures kept, 9 that are no picture, 78 failures): the file's name, the size asked for, the folder afterwards. The picture and the download are stand-ins on both sides. `file_url.json` (made by `tests/golden/file_url.golden.js`, run with the launcher's Electron as Node: `ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron.exe src-tauri/crates/dolphin_base/tests/golden/file_url.golden.js`): 94 `file:` URLs (drive letters, `C\|`, hosts, encoded slashes and backslashes, bad escapes, non-ASCII hosts, not URLs) through `new URL` and Node 20's win32 `fileURLToPath`, the path or the error's text and code; `file_url_to_path` follows it, and a picture read from such a path fails with Node's `readFile` text |
+| A failed file call (Node's `err.message` and `err.code`) | `error.rs` (`DolphinError::fs`, `fs_dest`, `read_file`), `node_fs.rs` (`mkdir_recursive`) | none | `io_errors.json`: 21 calls of writePlayKeyFile, deletePlayKeyFile, writeInputDelayRequest, writeRoomRequest, closeIfIdle, findMissingDlls and `fs.promises.mkdir(recursive)` on a missing folder, a folder in a file's place and a file in a folder's: `String(err)` and `err.code`, or what it answered |
 
 Helpers the port stands on are ppo-common's since work package 25; the modules
 below are kept as thin forms of them for this crate's users (other crates call
@@ -116,9 +117,18 @@ replay folder for `get_online_settings`.
 
 ## Where the port differs
 
-- An I/O failure's message is Rust's ("The system cannot find the file
-  specified. (os error 2)"), not Node's ("ENOENT: no such file or directory,
-  open '...'"); `DolphinError.code` has Node's code. This shows in log lines.
+- A failed file call rejects with Node's text and code since 12-14 (`DolphinError::fs`,
+  `fs_dest`, `read_file`, and `node_fs::mkdir_recursive` for `mkdir(..., { recursive: true })`):
+  playkey, input_delay_handoff, room_handoff, quit_if_idle, missing_dlls, search_game_art's
+  write, snapshot_makers' record, render_queue's folder, room watch's overlay line, ini_file's
+  read error line, dolphin_tool's scratch folder (`mkdtemp '<prefix>XXXXXX'`). `io_errors.json`
+  proves the first five and the folder making (21 calls of the original on a missing folder, a
+  folder where a file is written, a file where a folder is looked into). Left with Rust's text
+  ("The system cannot find the path specified. (os error 3)", Node's code in `code`):
+  `IniFile::save` and config.rs's four writers, which answer `io::Result` to ppo-dolphin-install,
+  ppo-settings and ppo-dolphin-mods (a `DolphinError` there changes their error types; ppo-dolphin's
+  one caller words its failure as Node's `open` of the file), and from_others' `remove_tree` /
+  `move_tree` (see "Needs from others").
 - `serde_json` refuses what `JSON.parse` takes in three cases: an escape of
   half a surrogate pair, a number past a double's range (`1e999`), more than
   128 levels of nesting.

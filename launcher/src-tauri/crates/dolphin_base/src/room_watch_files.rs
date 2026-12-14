@@ -159,11 +159,11 @@ impl RoomWatchFiles {
             return;
         }
         let file = node_path::join(&[dir, ROOM_WATCH_OVERLAY_FILE]);
-        let result: std::io::Result<()> = async {
+        let result: Result<(), crate::error::DolphinError> = async {
             if overlay.is_some() {
                 let tmp = format!("{file}.tmp");
-                tokio::fs::write(&tmp, &text).await?;
-                tokio::fs::rename(&tmp, &file).await?;
+                tokio::fs::write(&tmp, &text).await.map_err(|e| crate::error::DolphinError::fs(&e, "open", &tmp))?;
+                tokio::fs::rename(&tmp, &file).await.map_err(|e| crate::error::DolphinError::fs_dest(&e, "rename", &tmp, &file))?;
             } else {
                 let _ = tokio::fs::remove_file(&file).await;
             }
