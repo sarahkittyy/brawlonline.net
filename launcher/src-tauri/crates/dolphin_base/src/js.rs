@@ -2,9 +2,9 @@
 //! port"): `String(number)`, `Number(string)`, `trim()`, `Date.parse`, `toISOString()`, `Math.round`.
 //!
 //! The number, text and date behaviour is ppo-common's (`ppo_common::js`, `js_date`), given on from
-//! here for the crates that use this module; `JsNumber` and the JSON writers are this crate's.
+//! here for the crates that use this module; `JsNumber` is ppo-common's too; the JSON writers are this crate's.
 
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::Serialize;
 
 /// ECMAScript's WhiteSpace and LineTerminator: what `trim()` removes (ppo-common's).
 pub fn is_js_whitespace(c: char) -> bool {
@@ -35,70 +35,8 @@ pub fn date_parse(text: &str) -> f64 {
     ppo_common::js_date::date_parse(text, &ppo_common::js_date::local_zone())
 }
 
-/// A JavaScript number in JSON, written as `JSON.stringify` writes it: a whole number without a
-/// fraction (`5`, where serde_json writes an `f64` as `5.0`), every other one with JavaScript's
-/// digits. NaN and the infinities are `null`.
-#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Default)]
-pub struct JsNumber(pub f64);
-
-impl JsNumber {
-    pub fn get(self) -> f64 {
-        self.0
-    }
-}
-
-impl From<f64> for JsNumber {
-    fn from(x: f64) -> Self {
-        Self(x)
-    }
-}
-
-impl From<i32> for JsNumber {
-    fn from(x: i32) -> Self {
-        Self(x as f64)
-    }
-}
-
-impl From<i64> for JsNumber {
-    fn from(x: i64) -> Self {
-        Self(x as f64)
-    }
-}
-
-impl From<u32> for JsNumber {
-    fn from(x: u32) -> Self {
-        Self(x as f64)
-    }
-}
-
-impl Serialize for JsNumber {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let x = self.0;
-        if !x.is_finite() {
-            serializer.serialize_unit()
-        } else if x.trunc() == x && x.abs() <= 9.007_199_254_740_992e15 {
-            serializer.serialize_i64(x as i64)
-        } else {
-            // serde_json writes a few doubles another way than JavaScript does (0.000005 as `5e-6`,
-            // 1e21 as `1e21`): those are written with JavaScript's text. (Only serde_json's own
-            // serializers know such a raw number; they are all the launcher's JSON goes through.)
-            let js = number_to_string(x);
-            match serde_json::to_string(&x) {
-                Ok(rust) if rust == js => serializer.serialize_f64(x),
-                _ => match serde_json::value::RawValue::from_string(js) {
-                    Ok(raw) => raw.serialize(serializer),
-                    Err(_) => serializer.serialize_f64(x),
-                },
-            }
-        }
-    }
-}
-
-impl<'de> Deserialize<'de> for JsNumber {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        f64::deserialize(deserializer).map(JsNumber)
-    }
-}
+/// A JavaScript number in JSON, written as `JSON.stringify` writes it (ppo-common's).
+pub use ppo_common::js_number::JsNumber;
 
 /// `JSON.stringify(value)`: serde_json's compact form is the same text for the values this crate
 /// writes (strings escaped alike, keys in the order written).
