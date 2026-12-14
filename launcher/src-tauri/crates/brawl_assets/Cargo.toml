@@ -7,6 +7,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+# Node's file system errors (code and text) for the files this crate opens, reads and writes.
+ppo-common = { path = "../common" }
 serde.workspace = true
 serde_json.workspace = true
 # The local time of day, for a FAT directory entry's dates (fat32_writer).

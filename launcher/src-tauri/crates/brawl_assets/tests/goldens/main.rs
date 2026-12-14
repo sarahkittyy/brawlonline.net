@@ -5,6 +5,7 @@
 mod common;
 
 mod deflate;
+mod fat;
 mod font;
 mod formats;
 mod sound;

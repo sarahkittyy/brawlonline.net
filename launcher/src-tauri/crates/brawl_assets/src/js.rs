@@ -39,9 +39,19 @@ impl Error {
         Error { message: message.into(), kind: ErrorKind::Range }
     }
 
-    /// An error of the file system, with Node's code for it where there is one.
-    pub fn io(err: &std::io::Error) -> Self {
-        Error { message: err.to_string(), kind: ErrorKind::Io { code: io_code(err).to_string() } }
+    /// A file system error as Node reports it: `ENOENT: no such file or directory, open 'C:\\x'`.
+    pub fn node(err: ppo_common::node_error::NodeError) -> Self {
+        Error { message: err.message, kind: ErrorKind::Io { code: err.code } }
+    }
+
+    /// `syscall` on `path` failed with `err`.
+    pub fn io_path(err: &std::io::Error, syscall: &str, path: impl AsRef<std::path::Path>) -> Self {
+        Error::node(ppo_common::node_error::NodeError::from_io(err, syscall, path))
+    }
+
+    /// `syscall` on an open file failed with `err`.
+    pub fn io_call(err: &std::io::Error, syscall: &str) -> Self {
+        Error::node(ppo_common::node_error::NodeError::from_io_call(err, syscall))
     }
 
     /// True for `instanceof FatError`.
@@ -58,27 +68,6 @@ impl Error {
     }
 }
 
-/// Node's `err.code` for the errors the code looks at.
-pub fn io_code(err: &std::io::Error) -> &'static str {
-    use std::io::ErrorKind as K;
-    match err.kind() {
-        K::NotFound => "ENOENT",
-        K::NotADirectory => "ENOTDIR",
-        K::PermissionDenied => "EACCES",
-        K::AlreadyExists => "EEXIST",
-        K::IsADirectory => "EISDIR",
-        K::DirectoryNotEmpty => "ENOTEMPTY",
-        _ => {
-            // Windows: ERROR_PATH_NOT_FOUND (3) is ENOENT to Node; ERROR_DIRECTORY (267) is ENOTDIR.
-            match err.raw_os_error() {
-                Some(3) if cfg!(windows) => "ENOENT",
-                Some(267) if cfg!(windows) => "ENOTDIR",
-                _ => "",
-            }
-        }
-    }
-}
-
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.message)
@@ -86,12 +75,6 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
-
-impl From<std::io::Error> for Error {
-    fn from(err: std::io::Error) -> Self {
-        Error::io(&err)
-    }
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Numbers.
@@ -194,6 +177,9 @@ pub fn align(v: usize, a: usize) -> usize {
 // ---------------------------------------------------------------------------------------------------------------
 // Buffer.
 
+/// `buffer.constants.MAX_LENGTH` of the launcher's Electron.
+pub const BUFFER_MAX_LENGTH: i64 = 34359738367;
+
 /// `Buffer.alloc(len)` for a length a file names: zeroed memory that is not touched until it is written, and an
 /// error (Node's `RangeError`) instead of the end of the process when there is no memory for it.
 pub fn alloc_zeroed(len: usize) -> Result<Vec<u8>> {
@@ -213,7 +199,19 @@ pub fn alloc_zeroed(len: usize) -> Result<Vec<u8>> {
     }
 }
 
-fn received(off: i64) -> String {
+/// `Buffer.alloc(size)` for a size worked out from a file's numbers, which may be below zero or past what a
+/// Buffer can be: Node's error for those.
+pub fn buffer_alloc(size: i64) -> Result<Vec<u8>> {
+    if !(0..=BUFFER_MAX_LENGTH).contains(&size) {
+        return Err(Error::range(format!(
+            "The value of \"size\" is out of range. It must be >= 0 && <= {BUFFER_MAX_LENGTH}. Received {}",
+            received(size)
+        )));
+    }
+    alloc_zeroed(size as usize)
+}
+
+pub fn received(off: i64) -> String {
     // Node writes whole numbers past 2^32 with separators (addNumericalSeparator).
     if off.unsigned_abs() > 1 << 32 {
         let digits = off.unsigned_abs().to_string();

@@ -6,6 +6,8 @@ mod common;
 mod archives;
 mod brsar;
 mod dsp_adpcm;
+mod fat32;
+mod fat32_writer;
 mod gx;
 mod lz77;
 mod png;

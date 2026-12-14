@@ -9,7 +9,8 @@ TrueType writers; FAT32 images; the launcher's look extracted from a player's ow
   async runtime runs these on a blocking thread (`tokio::task::spawn_blocking`).
 - Bytes are `Vec<u8>` / `&[u8]` where the TypeScript had a `Buffer`. Errors are `Error { message, kind }`
   (`src/js.rs`) with the original's message; `kind` tells a `RangeError` of a Buffer read, a `FatError`
-  and a file system error (with Node's `code`) from a plain `Error`.
+  and a file system error (with Node's `code`) from a plain `Error`. File system errors have Node's text
+  (`ENOENT: no such file or directory, open '...'`) from `ppo_common::node_error`.
 - `src/js.rs` has what the TypeScript took from Node's `Buffer` and from JavaScript's numbers: reads that
   throw past the end with Node's message, `buf[i]` that is `undefined` there, `subarray` and
   `toString("latin1")` that clamp, `Math.round`, V8's `Math.hypot`, `ToInt32`/`ToUint32`, UTF-16 lengths.
@@ -53,8 +54,11 @@ the Rust launcher keeps these.
 | `font/trace.ts` | `src/font/trace.rs` | in rfnt's | font.json: 300 (every coordinate's bits) |
 | `font/ttf.ts` | `src/font/ttf.rs` | in rfnt's | font.json: 575 fonts written and read back, 6 refused |
 | `font/convert.ts` | `src/font/convert.rs` | 2 / 2 (rfnt) | font.json: 50 fonts (TTF, sheets, metrics text) |
+| `fat32.ts` | `src/fat32.rs` | 3 / 4 (`tests/ported/fat32.rs`; the SD source case waits for `sources`) | fat.json: 346 damaged images read, and the reader's whole view in the 171 below |
+| `fat32_writer.ts` | `src/fat32_writer.rs` | 7 / 7 (`tests/ported/fat32_writer.rs`) | fat.json: 154 volumes (whole and damaged), 121 runs of writes with the image left, 7 files that are no image |
+| `testing/fat_image.ts` | `src/testing/fat_image.rs` | used by both | fat.json: 42 built images, 8 empty ones, 9 patterns |
 
-`cargo test -p ppo-brawl-assets`: 2 unit tests, 44 ported tests, 4 golden tests (7008 cases).
+`cargo test -p ppo-brawl-assets`: 2 unit tests, 54 ported tests, 6 golden tests (7695 cases).
 
 ### How the golden files work
 
@@ -71,17 +75,37 @@ About half of the parser cases are damaged files, so the error paths (which mess
 compared too. Not kept: cases where Node ended with `Array buffer allocation failed` (a damaged header
 naming gigabytes), which depends on the machine.
 
+### FAT images
+
+- `FatImage` and `Fat32Volume` take `&mut self` / `&self` and return `Result`; `FatImage::stat` and `exists`
+  never fail (as the original's never reject) but return `Result` like the rest.
+- `Fat32Volume::open(path)` is read-only, `open_with(path, writable)` the original's `{ writable }`.
+- The date and time of a new entry is the local clock's (`chrono::Local`), as `new Date()`'s getters are.
+  `Fat32Volume::set_now(Some(FatDateTime { .. }))` holds it still: the golden script replaces
+  `Date.prototype`'s getters for the same reason, and other packages' golden tests of files written to a
+  card need it too.
+- `testing::fat_image` is a public module of the crate (not test-only): the tests of other packages build
+  their cards with it, as the TypeScript's do.
+- fat.json writes an image down as its size, the length up to its last byte that is not zero, and the
+  SHA-256 of that much, which is the whole image without hashing megabytes of zeros. The 121 runs of
+  writes are the cases of `fat32_writer.test.ts` and 110 seeded runs of `writeFile`, `mkdir`, `delete`,
+  `flush`, reopening, `readFile`, `lookup` and `check` (names that are 8.3, lower case, long, of 13 and 26
+  units, Unicode, an emoji, refused ones, dozens of one 8.3 stem; paths with backslashes and doubled
+  slashes; a full card; a read-only one) on empty images of 1, 2, 4 and 8 sectors a cluster, with and
+  without a partition table, and on built images, half of those damaged; with the clock at dates
+  from 1601 to 2500. After each run: every answer, the volume's view, the image's bytes, `check()` after
+  reopening, and all the reader finds. A case in which a name had half a surrogate pair is not kept.
+
 ## Left to do
 
-- `fat32.ts`, `fat32_writer.ts`, `testing/fat_image.ts`
 - `catalog.ts`, `sources.ts`, `sounds.ts`, `items.ts`, `stages.ts`, `extract.ts`
 - `integration.test.ts`
 - `cli.ts` (a developer tool; last, if at all)
 
 ## Needs from others
 
-- `ppo_common`: `ITEM_SWITCH` (common/items) and `PPLUS_STAGES`, `stageIconTexture`, `StageInfo`
-  (common/stages), for `items.rs` and `stages.rs`. Not in `crates/common` yet.
+- `ppo_common::items::ITEM_SWITCH` and `ppo_common::stages::{PPLUS_STAGES, stage_icon_texture, StageInfo}`
+  are there since 1b60d9c17; `items.rs` and `stages.rs` use them.
 - The workspace's `Cargo.lock` gains this crate's dependencies (`chrono`, `encoding_rs`, `flate2`,
   `indexmap`, `sha2` for tests) when it is built; it is not committed from here.
 
@@ -98,9 +122,32 @@ naming gigabytes), which depends on the machine.
   `encode_png` wrote; nothing in the launcher shows its errors).
 - `ParsedTtf::family_name` of a damaged name table: half of a surrogate pair on its own becomes U+FFFD
   (a Rust string cannot hold it). The reader is for tests.
+- FAT long names: the same for a name on a card with half of a surrogate pair in it (U+FFFD in the name
+  the reader and the volume give; a long name's parts are joined as UTF-16 first, so a pair across two
+  slots is whole).
+- `Fat32Volume::free_slots` does not do what the original does for a folder with no cluster: see the
+  first entry of the next section.
+- `FatImage::open` and `Fat32Volume::open` of a folder: Node opens a folder on Windows (for reading and
+  for writing) and the first read fails with `EISDIR: illegal operation on a directory, read`; Windows
+  does not open one for Rust, so that error is made here when the path is a folder.
 
 ## Looks wrong in the original
 
+- `fat32_writer.ts` `freeSlots`: a file written into a folder whose directory entry names no cluster
+  (first cluster 0 or 1, or an end mark: a damaged card) costs the image its first sector. The folder's
+  chain is empty, so `chain[chain.length - 1]` is `undefined`; `setFat(undefined, ...)` marks FAT sector
+  `NaN` as changed; `flush` then writes a sector of zeros at position `NaN`, which Node takes as "where
+  the file is", the start: the boot sector (or the partition table) is gone. Seen with the launcher's
+  Electron: `writeFile("/D/x.txt")` after zeroing D's cluster in its entry, then `close()`, leaves 512
+  zeros at offset 0. The port does everything else the same (the new clusters are allocated and written,
+  linked from nowhere) but writes no such sector (`tests/goldens/fat.rs`,
+  `a_folder_with_no_cluster_does_not_cost_the_card_its_first_sector`).
+- `fat32_writer.ts` on a read-only volume: `writeFile` over an existing file frees the file's clusters in
+  the FAT in memory before the first write fails with `image opened read-only`, so `freeClusters()` and
+  `check()` of that volume are wrong from then on (nothing reaches the image). Ported as is.
+- `fat32.ts` `readChain` of a file whose chain is shorter than its size gives
+  `FAT: file is shorter than its directory entry`; `fat32_writer.ts` `readFile` gives the shorter bytes
+  without a word. Ported as is.
 - `wav.ts` `decodeWav`: a `fmt ` chunk with 0 channels and a `data` chunk that is not empty never
   returns (`frames` is Infinity and the loop over frames has no channel to read from). Here it is the
   error `WAV: no channels`.

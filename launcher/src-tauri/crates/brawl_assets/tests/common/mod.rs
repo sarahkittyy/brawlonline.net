@@ -178,10 +178,20 @@ pub fn differs(expected: &Value, got: Result<Value, ppo_brawl_assets::Error>) ->
             }
             match expected.get("ok") {
                 Some(ok) if canon(ok) == text => None,
+                Some(ok) => Some(first_difference(&text, &canon(ok))),
                 _ => Some(format!("gave {}, the original gave {}", brief_text(&text), brief(expected))),
             }
         }
     }
+}
+
+/// Where two JSON texts part, with what is around it in each.
+pub fn first_difference(got: &str, want: &str) -> String {
+    let a: Vec<char> = got.chars().collect();
+    let b: Vec<char> = want.chars().collect();
+    let at = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let around = |t: &[char]| t[at.saturating_sub(200)..(at + 200).min(t.len())].iter().collect::<String>();
+    format!("differs at character {at}:\n  gave     ...{}\n  original ...{}", around(&a), around(&b))
 }
 
 fn brief_text(text: &str) -> String {
@@ -214,7 +224,7 @@ pub fn run_cases(name: &str, mut run: impl FnMut(&Fixtures, &Value) -> Option<St
         "{name}: {} of {} cases differ:\n{}",
         wrong.len(),
         cases.len(),
-        wrong.iter().take(12).cloned().collect::<Vec<_>>().join("\n\n")
+        wrong.iter().take(6).cloned().collect::<Vec<_>>().join("\n\n")
     );
 }
 
@@ -464,5 +474,37 @@ impl Fixtures {
             return encode_wav(rate.as_f64().unwrap(), &channels).unwrap();
         }
         panic!("a fixture: {node}");
+    }
+}
+
+/// A new empty folder under the system's temporary one (`fs.mkdtemp(path.join(os.tmpdir(), prefix))`), removed
+/// when the value is dropped.
+pub struct TempDir(pub std::path::PathBuf);
+
+impl TempDir {
+    pub fn new(prefix: &str) -> TempDir {
+        static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos();
+        let dir = std::env::temp_dir().join(format!(
+            "{prefix}{}-{}-{nanos:x}",
+            std::process::id(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        TempDir(dir)
+    }
+
+    pub fn path(&self) -> &std::path::Path {
+        &self.0
+    }
+
+    pub fn join(&self, name: &str) -> std::path::PathBuf {
+        self.0.join(name)
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
     }
 }

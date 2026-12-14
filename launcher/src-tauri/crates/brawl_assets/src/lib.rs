@@ -10,10 +10,13 @@
 //! message. See PORT_NOTES.md.
 
 pub mod deflate;
+pub mod fat32;
+pub mod fat32_writer;
 pub mod font;
 pub mod formats;
 pub mod js;
 pub mod png;
+pub mod testing;
 pub mod wav;
 
 pub use js::{Error, ErrorKind, Result};
