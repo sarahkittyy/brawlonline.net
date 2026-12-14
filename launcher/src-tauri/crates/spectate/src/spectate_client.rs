@@ -856,12 +856,12 @@ impl SpectateClient {
     }
 
     /// Spectate's games filter, for Auto play (the page sends it as it changes; every game when it opens again).
-    /// `[...games]` of what the page sent: a list's items, a text's characters; anything else is not iterable.
+    /// `[...games]` of what the page sent: a list's items, a text's characters, a Set's or a Map's,
+    /// a typed array's; anything else is not iterable, in the words of the launcher's bundle
+    /// (app.js `setAutoPlayGames(e){this.autoPlayGames=[...e]`: V8 names the minified variable).
     pub fn set_auto_play_games(&self, games: Option<&Value>) -> Result<(), JsError> {
-        let games = match games {
-            Some(Value::Array(games)) => games.clone(),
-            Some(Value::String(text)) => text.chars().map(|c| Value::String(c.into())).collect(),
-            _ => return Err(IpcError::named("TypeError", "games is not iterable")),
+        let Some(games) = games.and_then(ppo_social::payload::spread) else {
+            return Err(IpcError::named("TypeError", "e is not iterable"));
         };
         self.section().auto_play_games = games;
         Ok(())

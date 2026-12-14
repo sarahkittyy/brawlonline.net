@@ -47,14 +47,10 @@ fn values_are_taken_as_javascript_takes_them() {
             None => Some("undefined".to_owned()),
             Some(v) => string_of(v),
         };
-        match text {
-            Some(text) => ppo_common::assert_json_eq!(json!({ "value": text }), case["string"], "String({name})"),
-            // A Date's text is not made (string_of's note): its weekday and a space.
-            None => {
-                let expected = case["string"]["value"].as_str().unwrap();
-                assert!(expected == "Invalid Date" || expected.as_bytes()[3] == b' ', "String({name}) is {expected}");
-            }
-        }
+        // (A Date's text in this computer's zone, which the script ran in, without the zone's name:
+        // V8 writes ICU's long name, string_of the IANA one.)
+        let zoneless = |v: Value| -> Value { serde_json::from_str(&ppo_common::js_payload::without_zone_names(&v.to_string())).unwrap() };
+        ppo_common::assert_json_eq!(zoneless(json!({ "value": text.expect("String(v) has a text") })), zoneless(case["string"].clone()), "String({name})");
         let object = json!({ "x": v.clone().unwrap_or_else(ppo_ipc::js::undefined) });
         let written = match to_json(&object) {
             Ok(json) => json!({ "value": ppo_social::js::json_stringify(&json.unwrap()) }),

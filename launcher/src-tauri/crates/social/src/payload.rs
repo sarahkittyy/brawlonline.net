@@ -94,6 +94,25 @@ pub fn truthy(v: &Value) -> bool {
     }
 }
 
+/// `[...v]`: the items of an iterable value (a list's, a text's characters by code point, a Set's,
+/// a Map's `[key, value]` pairs, a typed array's elements); `None` when it is not iterable.
+pub fn spread(v: &Value) -> Option<Vec<Value>> {
+    match v {
+        Value::Array(items) => Some(items.clone()),
+        Value::String(text) => Some(text.chars().map(|c| Value::String(c.into())).collect()),
+        Value::Object(_) => match tag(v) {
+            Some("set" | "map") => Some(v.get("v").and_then(Value::as_array).cloned().unwrap_or_default()),
+            Some("bytes") => match elements(v) {
+                Elements::Numbers(numbers) => Some(numbers.into_iter().map(|n| Number::from_f64(n).map_or(Value::Null, Value::Number)).collect()),
+                Elements::BigInts(texts) => Some(texts.into_iter().map(|t| serde_json::json!({ TAG: "bigint", "v": t })).collect()),
+                Elements::None => None,
+            },
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// `a === b` of two values cloned each on its own: an object is never another's.
 pub fn strict_equals(a: &Value, b: &Value) -> bool {
     let number = |v: &Value| match v {
@@ -116,8 +135,8 @@ pub fn strict_equals(a: &Value, b: &Value) -> bool {
     }
 }
 
-/// `String(v)`; `None` for a Date (its text in local time with the zone's name is not made here;
-/// it starts with a weekday's name and a space, so it is never a key the callers look up).
+/// `String(v)`: a Date's is its local time with the zone (ppo_common::js_payload::date_text, the
+/// zone named by its IANA name where V8 writes ICU's long one). (`Option` for the callers: always some.)
 pub fn string_of(v: &Value) -> Option<String> {
     Some(match v {
         Value::Null => "null".into(),
@@ -137,7 +156,7 @@ pub fn string_of(v: &Value) -> Option<String> {
             Some("undefined") => "undefined".into(),
             Some("number") => number_to_string(tagged_number(v)),
             Some("bigint") => text_field(v, "v").to_owned(),
-            Some("date") => return None,
+            Some("date") => ppo_common::js_payload::date_text(v.get("v").and_then(Value::as_f64).unwrap_or(f64::NAN)),
             Some("bytes") => match elements(v) {
                 Elements::Numbers(numbers) => numbers.iter().map(|n| number_to_string(*n)).collect::<Vec<_>>().join(","),
                 Elements::BigInts(texts) => texts.join(","),
@@ -215,7 +234,11 @@ pub fn to_json(v: &Value) -> Result<Option<Value>, IpcError> {
 }
 
 /// utils/ipc.ts's wrapper: after the handler, the payload is written with `JSON.stringify` (for
-/// its hash), which throws for a BigInt anywhere in it; the endpoint then rejects with that.
+/// its hash), which throws for a BigInt anywhere in it; the endpoint then rejects with that. It
+/// writes `payload || {}`: a falsy payload (0n) is written as `{}`, no error.
 pub fn payload_hash_error(payload: &Value) -> Option<IpcError> {
+    if !truthy(payload) {
+        return None;
+    }
     to_json(payload).err()
 }

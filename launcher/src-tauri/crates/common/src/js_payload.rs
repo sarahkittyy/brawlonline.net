@@ -154,7 +154,8 @@ pub fn date_text(ms: f64) -> String {
     let days = (local / js_date::MS_PER_DAY).floor();
     let weekday = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"][(days.rem_euclid(7.0)) as usize];
     let month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][f.month as usize];
-    let year = if f.year < 0 { format!("-{:06}", -f.year) } else { format!("{:04}", f.year) };
+    // (V8's "%04d": the sign counts in the width, so year -1 is "-001" and -29719 "-29719".)
+    let year = format!("{:04}", f.year);
     let sign = if offset < 0 { '-' } else { '+' };
     format!(
         "{weekday} {month} {:02} {year} {:02}:{:02}:{:02} GMT{sign}{:02}{:02} ({})",

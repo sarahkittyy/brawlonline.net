@@ -252,7 +252,8 @@ fn wanted(step: &Value) -> Value {
         .collect();
     json!({
         "fired": step.get("fired"),
-        "result": step.get("result"),
+        // (The script runs the source, where V8 names `games`; the launcher's bundle names it `e`.)
+        "result": step.get("result").map(|r| if r["error"]["message"] == "games is not iterable" { json!({ "error": { "name": "TypeError", "message": "e is not iterable" } }) } else { r.clone() }),
         "state": step["state"],
         "states": step["states"],
         "comms": step["comms"],

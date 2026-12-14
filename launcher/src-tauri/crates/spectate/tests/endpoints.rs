@@ -319,6 +319,9 @@ fn effects(calls: &Value) -> Value {
 }
 
 fn check(diffs: &mut Vec<String>, what: &str, ours: &Value, theirs: &Value) {
+    // (The script runs the source, where V8 names `games`; the launcher's bundle names it `e`.)
+    let bundle = |v: &Value| if v["error"] == "TypeError: games is not iterable" { json!({ "error": "TypeError: e is not iterable" }) } else { v.clone() };
+    let theirs = &bundle(theirs);
     if !ppo_common::testing::same_json(ours, theirs) {
         diffs.push(format!("{what}:\n  ours:   {ours}\n  theirs: {theirs}"));
     }

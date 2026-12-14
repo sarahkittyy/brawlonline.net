@@ -98,7 +98,12 @@ the settings manager are in Rust (below).
 - (Removed: a payload of `null` read as no payload. The handlers take the bridge's value through
   `Registry::handle_wire`, so `null` throws V8's "of 'object null' as it is null." as the original; checked by
   tests/endpoints.rs on the four channels that destructure, the golden file having no step of null.)
-- A Date sent as the `uid`: `sessionToken` gets "" where the original gets the Date's text in local time (no account
-  has either for a key); a BigInt `uid` is written in the chat file as the bridge's tagged value (the original's
-  `JSON.stringify` of the file throws in the Dolphin manager). Both reject at the end in any case (utils/ipc.ts's
-  payload hash, for the BigInt) or need a page that sends them.
+- A Date sent as the `uid`: `sessionToken` gets the Date's text in local time as the original, but with the zone
+  named by its IANA name where V8 writes ICU's long name (no account has either for a key). A BigInt `uid` is
+  written in the chat file as the bridge's tagged value (the original's `JSON.stringify` of the file throws in the
+  Dolphin manager); it rejects at the end in any case (utils/ipc.ts's payload hash).
+- tests/golden_payload.rs (tests/golden/payload.golden.ts, tools/golden/payload_cases.ts): the 6 channels given 219
+  odd payloads, signed out. It found, now fixed: a payload of 0n rejected with the BigInt hash error (the original
+  writes `payload || {}`), a Date `uid` asked for as "", `setAutoPlayGames` refusing a Set, a Map or a typed array
+  (all iterable), and its TypeError worded with the source's name (`games is not iterable`) where the launcher's
+  bundle has `e is not iterable` (tests/endpoints.rs and client_golden.rs now compare it so).

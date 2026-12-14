@@ -1,0 +1,4231 @@
+{
+ "zone": "Europe/Stockholm",
+ "steps": [
+  {
+   "channel": "spectate_list",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "error": "TypeError: Cannot destructure property 'uid' of 'undefined' as it is undefined.",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "payload null",
+   "payload": null,
+   "error": "TypeError: Cannot destructure property 'uid' of 'object null' as it is null.",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "payload 5",
+   "payload": 5,
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "undefined"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "undefined"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "undefined"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "payload []",
+   "payload": [],
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "undefined"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "payload true",
+   "payload": true,
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "undefined"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "undefined"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "undefined"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "undefined"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "undefined"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "payload {}",
+   "payload": {},
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "undefined"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "extra field",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "extra": 1
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "extra BigInt",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid missing",
+   "payload": {},
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "undefined"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid undefined",
+   "payload": {
+    "uid": {
+     "$ppo": "undefined"
+    }
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "undefined"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid null",
+   "payload": {
+    "uid": null
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "null"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid 5",
+   "payload": {
+    "uid": 5
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "5"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid 0",
+   "payload": {
+    "uid": 0
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "0"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid -1.5",
+   "payload": {
+    "uid": -1.5
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "-1.5"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid NaN",
+   "payload": {
+    "uid": {
+     "$ppo": "number",
+     "v": "NaN"
+    }
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "NaN"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid \"x\"",
+   "payload": {
+    "uid": "x"
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "x"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid \"\"",
+   "payload": {
+    "uid": ""
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     ""
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid \"5\"",
+   "payload": {
+    "uid": "5"
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "5"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid true",
+   "payload": {
+    "uid": true
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "true"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid false",
+   "payload": {
+    "uid": false
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "false"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid []",
+   "payload": {
+    "uid": []
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     ""
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid [\"x\"]",
+   "payload": {
+    "uid": [
+     "x"
+    ]
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "x"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid {}",
+   "payload": {
+    "uid": {}
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "[object Object]"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid {a: 1}",
+   "payload": {
+    "uid": {
+     "a": 1
+    }
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "[object Object]"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid 1n",
+   "payload": {
+    "uid": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "1"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid 0n",
+   "payload": {
+    "uid": {
+     "$ppo": "bigint",
+     "v": "0"
+    }
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "0"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_list",
+   "name": "uid Date",
+   "payload": {
+    "uid": {
+     "$ppo": "date",
+     "v": 0
+    }
+   },
+   "error": "Error: Log in to see live games.",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "Thu Jan 01 1970 01:00:00 GMT+0100 (Central European Standard Time)"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "error": "TypeError: Cannot destructure property 'uid' of 'undefined' as it is undefined.",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "payload null",
+   "payload": null,
+   "error": "TypeError: Cannot destructure property 'uid' of 'object null' as it is null.",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "extra field",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": "3fa9c0d1e2b4",
+    "extra": 1
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "extra BigInt",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": "3fa9c0d1e2b4",
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid missing",
+   "payload": {
+    "stream": "3fa9c0d1e2b4"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "undefined"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid undefined",
+   "payload": {
+    "uid": {
+     "$ppo": "undefined"
+    },
+    "stream": "3fa9c0d1e2b4"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "undefined"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid null",
+   "payload": {
+    "uid": null,
+    "stream": "3fa9c0d1e2b4"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "null"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid 5",
+   "payload": {
+    "uid": 5,
+    "stream": "3fa9c0d1e2b4"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "5"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid 0",
+   "payload": {
+    "uid": 0,
+    "stream": "3fa9c0d1e2b4"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "0"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid -1.5",
+   "payload": {
+    "uid": -1.5,
+    "stream": "3fa9c0d1e2b4"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "-1.5"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid NaN",
+   "payload": {
+    "uid": {
+     "$ppo": "number",
+     "v": "NaN"
+    },
+    "stream": "3fa9c0d1e2b4"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "NaN"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid \"x\"",
+   "payload": {
+    "uid": "x",
+    "stream": "3fa9c0d1e2b4"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "x"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid \"\"",
+   "payload": {
+    "uid": "",
+    "stream": "3fa9c0d1e2b4"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     ""
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid \"5\"",
+   "payload": {
+    "uid": "5",
+    "stream": "3fa9c0d1e2b4"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "5"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid true",
+   "payload": {
+    "uid": true,
+    "stream": "3fa9c0d1e2b4"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "true"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid false",
+   "payload": {
+    "uid": false,
+    "stream": "3fa9c0d1e2b4"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "false"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid []",
+   "payload": {
+    "uid": [],
+    "stream": "3fa9c0d1e2b4"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     ""
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid [\"x\"]",
+   "payload": {
+    "uid": [
+     "x"
+    ],
+    "stream": "3fa9c0d1e2b4"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "x"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid {}",
+   "payload": {
+    "uid": {},
+    "stream": "3fa9c0d1e2b4"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "[object Object]"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid {a: 1}",
+   "payload": {
+    "uid": {
+     "a": 1
+    },
+    "stream": "3fa9c0d1e2b4"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "[object Object]"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid 1n",
+   "payload": {
+    "uid": {
+     "$ppo": "bigint",
+     "v": "1"
+    },
+    "stream": "3fa9c0d1e2b4"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "1"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid 0n",
+   "payload": {
+    "uid": {
+     "$ppo": "bigint",
+     "v": "0"
+    },
+    "stream": "3fa9c0d1e2b4"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "0"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "uid Date",
+   "payload": {
+    "uid": {
+     "$ppo": "date",
+     "v": 0
+    },
+    "stream": "3fa9c0d1e2b4"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "Thu Jan 01 1970 01:00:00 GMT+0100 (Central European Standard Time)"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream missing",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream undefined",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": {
+     "$ppo": "undefined"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream null",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": null
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream 5",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": 5
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream 0",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": 0
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream -1.5",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": -1.5
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream NaN",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": {
+     "$ppo": "number",
+     "v": "NaN"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream \"x\"",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": "x"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream \"\"",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": ""
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream \"5\"",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": "5"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream true",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": true
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream false",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": false
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream []",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": []
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream [\"x\"]",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": [
+     "x"
+    ]
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream {}",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": {}
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream {a: 1}",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": {
+     "a": 1
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream 1n",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream 0n",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": {
+     "$ppo": "bigint",
+     "v": "0"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream Date",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": {
+     "$ppo": "date",
+     "v": 0
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream [\"3fa9c0d1e2b4\"]",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": [
+     "3fa9c0d1e2b4"
+    ]
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream 123456789012",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": 123456789012
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Log in to see live games."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ]
+   ],
+   "log": []
+  },
+  {
+   "channel": "spectate_watch",
+   "name": "stream \"3FA9C0D1E2B4\"",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": "3FA9C0D1E2B4"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_stop",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_stop",
+   "name": "payload null",
+   "payload": null,
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_stop",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_stop",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_stop",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_stop",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_stop",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_stop",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_stop",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_stop",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_stop",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_stop",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_stop",
+   "name": "extra field",
+   "payload": {
+    "extra": 1
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_stop",
+   "name": "extra BigInt",
+   "payload": {
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "payload null",
+   "payload": null,
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "extra field",
+   "payload": {
+    "extra": 1
+   },
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "extra BigInt",
+   "payload": {
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "error": "TypeError: Cannot destructure property 'on' of 'undefined' as it is undefined.",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay payload no payload",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "payload null",
+   "payload": null,
+   "error": "TypeError: Cannot destructure property 'on' of 'object null' as it is null.",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay payload null",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {
+        "$ppo": "undefined"
+       },
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay payload 5",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": {
+      "$ppo": "undefined"
+     },
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {
+        "$ppo": "undefined"
+       },
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay payload NaN",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": {
+      "$ppo": "undefined"
+     },
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {
+        "$ppo": "undefined"
+       },
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay payload \"x\"",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": {
+      "$ppo": "undefined"
+     },
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {
+        "$ppo": "undefined"
+       },
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay payload []",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": {
+      "$ppo": "undefined"
+     },
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {
+        "$ppo": "undefined"
+       },
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay payload true",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": {
+      "$ppo": "undefined"
+     },
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {
+        "$ppo": "undefined"
+       },
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay payload 1n",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": {
+      "$ppo": "undefined"
+     },
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {
+        "$ppo": "undefined"
+       },
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay payload 0n",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": {
+      "$ppo": "undefined"
+     },
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {
+        "$ppo": "undefined"
+       },
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay payload Date",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": {
+      "$ppo": "undefined"
+     },
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {
+        "$ppo": "undefined"
+       },
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay payload Map",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": {
+      "$ppo": "undefined"
+     },
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {
+        "$ppo": "undefined"
+       },
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay payload {}",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": {
+      "$ppo": "undefined"
+     },
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "extra field",
+   "payload": {
+    "on": true,
+    "extra": 1
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": true,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay extra field",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": true,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "extra BigInt",
+   "payload": {
+    "on": true,
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": true,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay extra BigInt",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": true,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on missing",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {
+        "$ppo": "undefined"
+       },
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on missing",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": {
+      "$ppo": "undefined"
+     },
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on undefined",
+   "payload": {
+    "on": {
+     "$ppo": "undefined"
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {
+        "$ppo": "undefined"
+       },
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on undefined",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": {
+      "$ppo": "undefined"
+     },
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on null",
+   "payload": {
+    "on": null
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": null,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on null",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": null,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on 5",
+   "payload": {
+    "on": 5
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": 5,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on 5",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": 5,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on 0",
+   "payload": {
+    "on": 0
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": 0,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on 0",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": 0,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on -1.5",
+   "payload": {
+    "on": -1.5
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": -1.5,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on -1.5",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": -1.5,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on NaN",
+   "payload": {
+    "on": {
+     "$ppo": "number",
+     "v": "NaN"
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {
+        "$ppo": "number",
+        "v": "NaN"
+       },
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on NaN",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": {
+      "$ppo": "number",
+      "v": "NaN"
+     },
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on \"x\"",
+   "payload": {
+    "on": "x"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": "x",
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on \"x\"",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": "x",
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on \"\"",
+   "payload": {
+    "on": ""
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": "",
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on \"\"",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": "",
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on \"5\"",
+   "payload": {
+    "on": "5"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": "5",
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on \"5\"",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": "5",
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on true",
+   "payload": {
+    "on": true
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": true,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on true",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": true,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on false",
+   "payload": {
+    "on": false
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on false",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on []",
+   "payload": {
+    "on": []
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": [],
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on []",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": [],
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on [\"x\"]",
+   "payload": {
+    "on": [
+     "x"
+    ]
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": [
+        "x"
+       ],
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on [\"x\"]",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": [
+      "x"
+     ],
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on {}",
+   "payload": {
+    "on": {}
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {},
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on {}",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": {},
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on {a: 1}",
+   "payload": {
+    "on": {
+     "a": 1
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {
+        "a": 1
+       },
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on {a: 1}",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": {
+      "a": 1
+     },
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on 1n",
+   "payload": {
+    "on": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {
+        "$ppo": "bigint",
+        "v": "1"
+       },
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on 1n",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": {
+      "$ppo": "bigint",
+      "v": "1"
+     },
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on 0n",
+   "payload": {
+    "on": {
+     "$ppo": "bigint",
+     "v": "0"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {
+        "$ppo": "bigint",
+        "v": "0"
+       },
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on 0n",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": {
+      "$ppo": "bigint",
+      "v": "0"
+     },
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlay",
+   "name": "on Date",
+   "payload": {
+    "on": {
+     "$ppo": "date",
+     "v": 0
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {
+        "$ppo": "date",
+        "v": 0
+       },
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_getState",
+   "name": "after setAutoPlay on Date",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": {
+      "$ppo": "date",
+      "v": 0
+     },
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "error": "TypeError: Cannot destructure property 'games' of 'undefined' as it is undefined.",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "payload null",
+   "payload": null,
+   "error": "TypeError: Cannot destructure property 'games' of 'object null' as it is null.",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "payload 5",
+   "payload": 5,
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "payload []",
+   "payload": [],
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "payload true",
+   "payload": true,
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "payload {}",
+   "payload": {},
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "extra field",
+   "payload": {
+    "games": [
+     "brawl"
+    ],
+    "extra": 1
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "extra BigInt",
+   "payload": {
+    "games": [
+     "brawl"
+    ],
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games missing",
+   "payload": {},
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games undefined",
+   "payload": {
+    "games": {
+     "$ppo": "undefined"
+    }
+   },
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games null",
+   "payload": {
+    "games": null
+   },
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games 5",
+   "payload": {
+    "games": 5
+   },
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games 0",
+   "payload": {
+    "games": 0
+   },
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games -1.5",
+   "payload": {
+    "games": -1.5
+   },
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games NaN",
+   "payload": {
+    "games": {
+     "$ppo": "number",
+     "v": "NaN"
+    }
+   },
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games \"x\"",
+   "payload": {
+    "games": "x"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games \"\"",
+   "payload": {
+    "games": ""
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games \"5\"",
+   "payload": {
+    "games": "5"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games true",
+   "payload": {
+    "games": true
+   },
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games false",
+   "payload": {
+    "games": false
+   },
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games []",
+   "payload": {
+    "games": []
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games [\"x\"]",
+   "payload": {
+    "games": [
+     "x"
+    ]
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games {}",
+   "payload": {
+    "games": {}
+   },
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games {a: 1}",
+   "payload": {
+    "games": {
+     "a": 1
+    }
+   },
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games 1n",
+   "payload": {
+    "games": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games 0n",
+   "payload": {
+    "games": {
+     "$ppo": "bigint",
+     "v": "0"
+    }
+   },
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games Date",
+   "payload": {
+    "games": {
+     "$ppo": "date",
+     "v": 0
+    }
+   },
+   "error": "TypeError: games is not iterable",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games [\"brawl\", \"pplus\"]",
+   "payload": {
+    "games": [
+     "brawl",
+     "pplus"
+    ]
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games Set",
+   "payload": {
+    "games": {
+     "$ppo": "set",
+     "v": [
+      "brawl"
+     ]
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games Map",
+   "payload": {
+    "games": {
+     "$ppo": "map",
+     "v": [
+      [
+       "brawl",
+       1
+      ]
+     ]
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "spectate_setAutoPlayGames",
+   "name": "games Uint8Array",
+   "payload": {
+    "games": {
+     "$ppo": "bytes",
+     "t": "Uint8Array",
+     "v": "AQ=="
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  }
+ ]
+}
