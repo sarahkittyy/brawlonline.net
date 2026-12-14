@@ -7,6 +7,7 @@
 use crate::chat_history::{ChatHistory, ChatHistoryOptions};
 use crate::ipc::*;
 use crate::js::safe_integer;
+use crate::payload::{self, payload_hash_error};
 use crate::social_client::{SocialClient, SocialClientDeps};
 use crate::types::SendResult;
 use futures::future::BoxFuture;
@@ -34,15 +35,33 @@ fn text<'a>(payload: &'a Value, key: &str) -> &'a str {
     payload.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
-/// `!!v`
-fn truthy(v: Option<&Value>) -> bool {
-    match v {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(b)) => *b,
-        Some(Value::Number(n)) => n.as_f64().is_some_and(|n| n != 0.0),
-        Some(Value::String(s)) => !s.is_empty(),
-        Some(_) => true,
+/// `async ({ first, ... }) => ...`: destructuring a payload that is not there throws. (The bridge
+/// sends `undefined` and `null` alike as `null` here: ppo_ipc's `plain`. Both read as
+/// `undefined`, which is what a page that calls `trigger()` without a payload sends.)
+fn destructure<'a>(payload: &'a Value, first: &str) -> IpcResult<&'a Value> {
+    if payload.is_null() {
+        return Err(IpcError::named("TypeError", format!("Cannot destructure property '{first}' of 'undefined' as it is undefined.")));
     }
+    Ok(payload)
+}
+
+/// `ipc_x.main!.handle(handler)` as utils/ipc.ts wraps it: after the handler, the payload is
+/// written as JSON for its hash, which fails for a BigInt in it (the handler has run by then).
+fn handle<F, Fut>(registry: &mut Registry, channel: &str, handler: F)
+where
+    F: Fn(Value) -> Fut + Send + Sync + 'static,
+    Fut: std::future::Future<Output = IpcResult<Value>> + Send + 'static,
+{
+    registry.handle(channel, move |payload: Value| {
+        let answer = handler(payload.clone());
+        async move {
+            let answer = answer.await?;
+            if let Some(err) = payload_hash_error(&payload) {
+                return Err(err);
+            }
+            Ok(answer)
+        }
+    });
 }
 
 pub fn setup(registry: &mut Registry, events: Events, deps: SocialSetup) -> SocialClient {
@@ -69,67 +88,83 @@ pub fn setup_with_http(registry: &mut Registry, events: Events, deps: SocialSetu
     let _ = client.on_event(move |event| events.emit(SOCIAL_EVENT, json!({ "event": event })));
 
     let c = client.clone();
-    registry.handle(SOCIAL_CONNECT, move |payload: Value| {
+    handle(registry, SOCIAL_CONNECT, move |payload| {
         let c = c.clone();
         async move {
-            c.connect(text(&payload, "uid")).await?;
-            Ok(Success::OK)
+            let payload = destructure(&payload, "uid")?;
+            c.connect(text(payload, "uid")).await?;
+            Ok(json!(Success::OK))
         }
     });
     let c = client.clone();
-    registry.handle(SOCIAL_DISCONNECT, move |_: Value| {
+    handle(registry, SOCIAL_DISCONNECT, move |_| {
         let c = c.clone();
         async move {
             c.disconnect();
-            Ok(Success::OK)
+            Ok(json!(Success::OK))
         }
     });
     let c = client.clone();
-    registry.handle(SOCIAL_GET_STATE, move |_: Value| {
+    handle(registry, SOCIAL_GET_STATE, move |_| {
         let c = c.clone();
         async move { Ok(json!({ "state": &*c.get_state() })) }
     });
     let c = client.clone();
-    registry.handle(SOCIAL_SEND_MESSAGE, move |payload: Value| {
-        let c = c.clone();
-        async move { Ok(json!({ "result": c.send_message(text(&payload, "to"), text(&payload, "text")).await })) }
-    });
-    let c = client.clone();
-    registry.handle(SOCIAL_INVITE, move |payload: Value| {
-        let c = c.clone();
-        async move { Ok(json!({ "result": c.invite(text(&payload, "to")).await })) }
-    });
-    let c = client.clone();
-    registry.handle(SOCIAL_ANSWER_INVITE, move |payload: Value| {
-        let c = c.clone();
-        async move { Ok(json!({ "result": c.answer_invite(text(&payload, "id"), payload.get("accept").cloned()).await })) }
-    });
-    let c = client.clone();
-    registry.handle(SOCIAL_DISMISS_INVITE, move |payload: Value| {
+    handle(registry, SOCIAL_SEND_MESSAGE, move |payload| {
         let c = c.clone();
         async move {
-            c.dismiss_invite(text(&payload, "id"));
-            Ok(Success::OK)
+            let payload = destructure(&payload, "to")?;
+            Ok(json!({ "result": c.send_message(text(payload, "to"), text(payload, "text")).await }))
         }
     });
     let c = client.clone();
-    registry.handle(SOCIAL_SET_IGNORED, move |payload: Value| {
+    handle(registry, SOCIAL_INVITE, move |payload| {
         let c = c.clone();
         async move {
-            c.set_ignored(text(&payload, "uid"), truthy(payload.get("ignored"))).await?;
-            Ok(Success::OK)
+            let payload = destructure(&payload, "to")?;
+            Ok(json!({ "result": c.invite(text(payload, "to")).await }))
         }
     });
     let c = client.clone();
-    registry.handle(SOCIAL_SEND_FRIEND_REQUEST, move |payload: Value| {
-        let c = c.clone();
-        async move { Ok(json!({ "result": c.send_friend_request(payload.get("to").and_then(Value::as_str)).await })) }
-    });
-    let c = client.clone();
-    registry.handle(SOCIAL_FRIEND_ACTION, move |payload: Value| {
+    handle(registry, SOCIAL_ANSWER_INVITE, move |payload| {
         let c = c.clone();
         async move {
-            let uid = text(&payload, "uid");
+            let payload = destructure(&payload, "id")?;
+            Ok(json!({ "result": c.answer_invite(text(payload, "id"), payload.get("accept").cloned()).await }))
+        }
+    });
+    let c = client.clone();
+    handle(registry, SOCIAL_DISMISS_INVITE, move |payload| {
+        let c = c.clone();
+        async move {
+            let payload = destructure(&payload, "id")?;
+            c.dismiss_invite(text(payload, "id"));
+            Ok(json!(Success::OK))
+        }
+    });
+    let c = client.clone();
+    handle(registry, SOCIAL_SET_IGNORED, move |payload| {
+        let c = c.clone();
+        async move {
+            let payload = destructure(&payload, "uid")?;
+            c.set_ignored(text(payload, "uid"), payload.get("ignored").is_some_and(payload::truthy)).await?;
+            Ok(json!(Success::OK))
+        }
+    });
+    let c = client.clone();
+    handle(registry, SOCIAL_SEND_FRIEND_REQUEST, move |payload| {
+        let c = c.clone();
+        async move {
+            let payload = destructure(&payload, "to")?;
+            Ok(json!({ "result": c.send_friend_request(payload.get("to").and_then(Value::as_str)).await }))
+        }
+    });
+    let c = client.clone();
+    handle(registry, SOCIAL_FRIEND_ACTION, move |payload| {
+        let c = c.clone();
+        async move {
+            let payload = destructure(&payload, "action")?;
+            let uid = text(payload, "uid");
             let result = match payload.get("action").and_then(Value::as_str) {
                 Some("accept") => c.accept_friend(uid).await,
                 Some("decline") => c.decline_friend(uid).await,
@@ -141,25 +176,32 @@ pub fn setup_with_http(registry: &mut Registry, events: Events, deps: SocialSetu
         }
     });
     let c = client.clone();
-    registry.handle(SOCIAL_DISMISS_REQUEST_POPUP, move |payload: Value| {
+    handle(registry, SOCIAL_DISMISS_REQUEST_POPUP, move |payload| {
         let c = c.clone();
         async move {
-            c.dismiss_request_popup(text(&payload, "uid"));
-            Ok(Success::OK)
+            let payload = destructure(&payload, "uid")?;
+            c.dismiss_request_popup(text(payload, "uid"));
+            Ok(json!(Success::OK))
         }
     });
     let c = client.clone();
-    registry.handle(SOCIAL_MARK_READ, move |payload: Value| {
+    handle(registry, SOCIAL_MARK_READ, move |payload| {
         let c = c.clone();
         async move {
-            c.mark_read(text(&payload, "uid"));
-            Ok(Success::OK)
+            let payload = destructure(&payload, "uid")?;
+            // `conversations[uid]`: the key is `String(uid)` (`[uid]` finds the uid's conversation).
+            let key = payload.get("uid").map_or(Some("undefined".to_owned()), payload::string_of);
+            if let Some(key) = key {
+                c.mark_read(&key);
+            }
+            Ok(json!(Success::OK))
         }
     });
     let c = client.clone();
-    registry.handle(SOCIAL_SET_FEEDS, move |payload: Value| {
+    handle(registry, SOCIAL_SET_FEEDS, move |payload| {
         let c = c.clone();
         async move {
+            let payload = destructure(&payload, "want")?;
             let want = match payload.get("want") {
                 // `want[feed]` of nothing.
                 None => return Err(IpcError::named("TypeError", "Cannot read properties of undefined (reading 'rooms')")),
@@ -168,61 +210,74 @@ pub fn setup_with_http(registry: &mut Registry, events: Events, deps: SocialSetu
                 }
                 Some(want) => want,
             };
-            c.set_feeds([want.get("rooms").cloned(), want.get("live").cloned()]);
-            Ok(Success::OK)
+            // A tagged value (a Date, bytes, a Map) has no `rooms` or `live`.
+            let field = |key: &str| if payload::is_tagged(want) { None } else { want.get(key).cloned() };
+            c.set_feeds([field("rooms"), field("live")]);
+            Ok(json!(Success::OK))
         }
     });
     let c = client.clone();
-    registry.handle(SOCIAL_HISTORY, move |payload: Value| {
+    handle(registry, SOCIAL_HISTORY, move |payload| {
         let c = c.clone();
         async move {
+            let payload = destructure(&payload, "uid")?;
             let before = match payload.get("before") {
                 Some(Value::Null) => Ok(None),
                 Some(Value::String(before)) => Ok(Some(before.as_str())),
                 _ => Err(()),
             };
-            Ok(json!({ "page": c.history(text(&payload, "uid"), before).await }))
+            Ok(json!({ "page": c.history(text(payload, "uid"), before).await }))
         }
     });
     let c = client.clone();
-    registry.handle(SOCIAL_CONVERSATIONS, move |_: Value| {
+    handle(registry, SOCIAL_CONVERSATIONS, move |_| {
         let c = c.clone();
         async move { Ok(json!({ "conversations": c.conversations().await })) }
     });
     let c = client.clone();
-    registry.handle(SOCIAL_IGNORED_PLAYERS, move |_: Value| {
+    handle(registry, SOCIAL_IGNORED_PLAYERS, move |_| {
         let c = c.clone();
         async move { Ok(json!({ "players": c.ignored_players().await })) }
     });
     let c = client.clone();
-    registry.handle(SOCIAL_SEND_GLOBAL, move |payload: Value| {
-        let c = c.clone();
-        async move { Ok(json!({ "result": c.send_global(text(&payload, "text")).await })) }
-    });
-    let c = client.clone();
-    registry.handle(SOCIAL_LOAD_OLDER_GLOBAL, move |_: Value| {
+    handle(registry, SOCIAL_SEND_GLOBAL, move |payload| {
         let c = c.clone();
         async move {
-            c.load_older_global().await;
-            Ok(Success::OK)
+            let payload = destructure(&payload, "text")?;
+            Ok(json!({ "result": c.send_global(text(payload, "text")).await }))
         }
     });
     let c = client.clone();
-    registry.handle(SOCIAL_DELETE_GLOBAL, move |payload: Value| {
-        let c = c.clone();
-        async move { Ok(json!({ "result": c.delete_global(safe_integer(payload.get("id"))).await })) }
-    });
-    let c = client.clone();
-    registry.handle(SOCIAL_REPORT_GLOBAL, move |payload: Value| {
-        let c = c.clone();
-        async move { Ok(json!({ "result": c.report_global(safe_integer(payload.get("id"))).await })) }
-    });
-    let c = client.clone();
-    registry.handle(SOCIAL_REPORT_DM, move |payload: Value| {
+    handle(registry, SOCIAL_LOAD_OLDER_GLOBAL, move |_| {
         let c = c.clone();
         async move {
+            c.load_older_global().await;
+            Ok(json!(Success::OK))
+        }
+    });
+    let c = client.clone();
+    handle(registry, SOCIAL_DELETE_GLOBAL, move |payload| {
+        let c = c.clone();
+        async move {
+            let payload = destructure(&payload, "id")?;
+            Ok(json!({ "result": c.delete_global(safe_integer(payload.get("id"))).await }))
+        }
+    });
+    let c = client.clone();
+    handle(registry, SOCIAL_REPORT_GLOBAL, move |payload| {
+        let c = c.clone();
+        async move {
+            let payload = destructure(&payload, "id")?;
+            Ok(json!({ "result": c.report_global(safe_integer(payload.get("id"))).await }))
+        }
+    });
+    let c = client.clone();
+    handle(registry, SOCIAL_REPORT_DM, move |payload| {
+        let c = c.clone();
+        async move {
+            let payload = destructure(&payload, "uid")?;
             let lines = payload.get("lines").and_then(Value::as_array).map(Vec::as_slice);
-            Ok(json!({ "result": c.report_dm(text(&payload, "uid"), lines).await }))
+            Ok(json!({ "result": c.report_dm(text(payload, "uid"), lines).await }))
         }
     });
     client

@@ -12,6 +12,7 @@
 
 use crate::crypto::{from_hex, to_hex};
 use crate::js::json_stringify_pretty;
+use ppo_common::node_error::{self, NodeError};
 use serde_json::{json, Value};
 use std::fs;
 use std::io::{self, ErrorKind, Write};
@@ -63,6 +64,20 @@ fn write_private(file: &Path, contents: &str, exclusive: bool) -> io::Result<()>
         options.mode(0o600);
     }
     options.open(file)?.write_all(contents.as_bytes())
+}
+
+/// `writeFile(file, contents, { mode: 0o600 })` with Node's error: `open` names the file,
+/// `write` does not.
+fn write_private_node(file: &Path, contents: &str) -> Result<(), NodeError> {
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut opened = options.open(file).map_err(|err| NodeError::from_io(&err, "open", file))?;
+    opened.write_all(contents.as_bytes()).map_err(|err| NodeError::from_io_call(&err, "write"))
 }
 
 /// `${file}.launcher.${process.pid}.tmp`
@@ -197,13 +212,72 @@ pub fn hidden_file_contents(uids: &[String]) -> String {
     json_stringify_pretty(&json!({ "hidden": list }), 2)
 }
 
-/// Writes the ignore list (or another list file: `name`) atomically.
-pub async fn write_hidden(online_dir: &Path, uids: &[String], name: &str) -> io::Result<()> {
-    fs::create_dir_all(online_dir)?;
+/// `mkdir(dir, { recursive: true })` of fs/promises, with Node's error: the folders that are not
+/// there are made from the top down; a call that fails names the folder it was making (Node's
+/// MKDirpAsync), and a file in the way of a folder above is ENOTDIR.
+fn mkdir_recursive(dir: &Path) -> Result<(), NodeError> {
+    let error = |code: &str, path: &Path| NodeError {
+        code: code.to_owned(),
+        message: format!("{code}: {}, mkdir '{}'", node_error::description(code), path.to_string_lossy()),
+        syscall: Some("mkdir".to_owned()),
+        path: Some(path.to_string_lossy().into_owned()),
+        dest: None,
+    };
+    let mut paths = vec![dir.to_path_buf()];
+    while let Some(next) = paths.pop() {
+        let Err(err) = fs::create_dir(&next) else { continue };
+        let code = node_error::code_of_call(&err, "mkdir");
+        match code {
+            "EACCES" | "ENOSPC" | "ENOTDIR" | "EPERM" => return Err(NodeError::from_io(&err, "mkdir", &next)),
+            "ENOENT" => match next.parent().filter(|parent| !parent.as_os_str().is_empty() && *parent != next) {
+                Some(parent) => {
+                    let parent = parent.to_path_buf();
+                    paths.push(next);
+                    paths.push(parent);
+                }
+                None => return Err(error("EEXIST", &next)),
+            },
+            _ => match fs::metadata(&next) {
+                Ok(st) if !st.is_dir() => {
+                    return Err(error(if code == "EEXIST" && !paths.is_empty() { "ENOTDIR" } else { "EEXIST" }, &next))
+                }
+                Ok(_) => {}
+                Err(err) => return Err(NodeError::from_io(&err, "mkdir", &next)),
+            },
+        }
+    }
+    Ok(())
+}
+
+/// `fs.rename` as libuv does it: on Windows `MoveFileExW` with `MOVEFILE_REPLACE_EXISTING` (Rust's
+/// own rename replaces an empty folder, which libuv refuses).
+fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Storage::FileSystem::{MoveFileExW, MOVEFILE_REPLACE_EXISTING};
+        let wide = |p: &Path| p.as_os_str().encode_wide().chain(std::iter::once(0)).collect::<Vec<u16>>();
+        let (from, to) = (wide(from), wide(to));
+        // SAFETY: both names are NUL-terminated wide strings that live through the call.
+        if unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), MOVEFILE_REPLACE_EXISTING) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        fs::rename(from, to)
+    }
+}
+
+/// Writes the ignore list (or another list file: `name`) atomically. A failure is Node's error
+/// (`mkdir`, `open` or `write` of the temporary file, `rename`).
+pub async fn write_hidden(online_dir: &Path, uids: &[String], name: &str) -> Result<(), NodeError> {
+    mkdir_recursive(online_dir)?;
     let file = online_dir.join(name);
     let tmp = tmp_beside(&file);
     let write = async {
-        write_private(&tmp, &hidden_file_contents(uids), false)?;
+        write_private_node(&tmp, &hidden_file_contents(uids))?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -212,11 +286,11 @@ pub async fn write_hidden(online_dir: &Path, uids: &[String], name: &str) -> io:
         // On Windows a rename fails while the game has the file open for reading: try again.
         let mut attempt = 0;
         loop {
-            match fs::rename(&tmp, &file) {
+            match rename(&tmp, &file) {
                 Ok(()) => return Ok(()),
                 Err(err) => {
                     if attempt >= 9 || !is_busy(&err) {
-                        return Err(err);
+                        return Err(NodeError::from_io_dest(&err, "rename", &tmp, &file));
                     }
                     tokio::time::sleep(Duration::from_millis(50)).await;
                 }
@@ -224,7 +298,7 @@ pub async fn write_hidden(online_dir: &Path, uids: &[String], name: &str) -> io:
             attempt += 1;
         }
     };
-    let result: io::Result<()> = write.await;
+    let result: Result<(), NodeError> = write.await;
     if result.is_err() {
         let _ = fs::remove_file(&tmp);
     }

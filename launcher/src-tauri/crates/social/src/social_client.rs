@@ -24,6 +24,7 @@ use crate::crypto::{
     verify_message, MAX_BOX_BYTES,
 };
 use crate::feeds::{apply_feed_event, room_list_of, Obj};
+use crate::payload;
 use crate::js::{date_parse, integer, json_stringify, safe_integer, slice_whole, string_of};
 use crate::search_found::parse_search_found;
 use crate::shared_files::{
@@ -396,17 +397,6 @@ pub fn parse_queue(v: Option<&Value>) -> Nullable<QueueState> {
     }
 }
 
-/// `!!v`
-fn truthy(v: &Value) -> bool {
-    match v {
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => n.as_f64().is_some_and(|n| n != 0.0),
-        Value::String(s) => !s.is_empty(),
-        _ => true,
-    }
-}
-
 /// What a request with the session came to; a refusal keeps the server's error code too.
 enum Answer {
     Ok(Value),
@@ -740,8 +730,10 @@ impl SocialClient {
             let timers = s.timers;
             self.every(HIDDEN_POLL_MS, timers, |client| {
                 tokio::spawn(async move {
+                    // `void this.pollHidden()`: nothing catches it; electron-log's error handler
+                    // (main.ts `log.errorHandler.startCatching()`) logs it on the unscoped log.
                     if let Err(err) = client.poll_hidden().await {
-                        LOG.warn(format!("ignore list {err}"));
+                        Scope::new("").error(format!("Unhandled rejection {}", err.js_string()));
                     }
                 });
             });
@@ -951,12 +943,15 @@ impl SocialClient {
         let mut changed = false;
         for (feed, on) in Feed::ALL.into_iter().zip(want) {
             let Some(on) = on else { continue };
-            // `on === this.feedWant[feed]`: an object is only ever itself.
-            if !on.is_object() && !on.is_array() && on == s.feed_want[feed_index(feed)] {
+            // `on === this.feedWant[feed]` (an object is only ever itself), `!on`: of the page's values.
+            if payload::is_tagged(&on) && payload::tag_is_undefined(&on) {
+                continue;
+            }
+            if payload::strict_equals(&on, &s.feed_want[feed_index(feed)]) {
                 continue;
             }
             changed = true;
-            let off = !truthy(&on);
+            let off = !payload::truthy(&on);
             s.feed_want[feed_index(feed)] = on;
             if off {
                 s.drop_feed(feed);
@@ -978,9 +973,11 @@ impl SocialClient {
             if s.state.feeds.is_none() {
                 return;
             }
-            (s.uid.clone(), json!({ "rooms": s.feed_want[0], "live": s.feed_want[1] }))
+            // `{ ...this.feedWant }` as JSON.stringify writes it (a BigInt fails inside the request).
+            let want = payload::to_json(&json!({ "rooms": s.feed_want[0], "live": s.feed_want[1] }));
+            (s.uid.clone(), want.map(Option::unwrap_or_default))
         };
-        let res = self.request_as(uid, "POST", "/v1/social/feeds", Some(want)).await;
+        let res = self.request_body_as(uid, "POST", "/v1/social/feeds", Some(want)).await;
         if let Answer::Refused { message, .. } = res {
             let mut s = self.section();
             if s.state.feeds.is_some() {
@@ -1095,7 +1092,7 @@ impl SocialClient {
         let dir = (self.deps().online_dir)()?;
         self.section().account_ignores = Some(list.clone());
         let current = read_hidden(&dir);
-        let io = |err: std::io::Error| IpcError::new(err.to_string());
+        let io = |err: ppo_common::node_error::NodeError| IpcError::new(err.to_string());
         if current.len() != list.len() || current.iter().any(|u| !list.contains(u)) {
             write_hidden(&dir, &list, HIDDEN_FILE).await.map_err(io)?;
         }
@@ -1561,7 +1558,11 @@ impl SocialClient {
         let mut messages: Vec<Value> = lines
             .iter()
             .filter_map(|l| {
-                let proof = get(l, "proof").filter(|p| truthy(p) && !get(l, "own").is_some_and(truthy))?;
+                // `l && !l.own && l.proof`, of the page's values.
+                if !payload::truthy(l) || payload::is_tagged(l) {
+                    return None;
+                }
+                let proof = get(l, "proof").filter(|p| payload::truthy(p) && !get(l, "own").is_some_and(payload::truthy))?;
                 let p = parse_proof(get(proof, "seq"), get(proof, "sig"), get(proof, "raw"))?;
                 let text = p.raw.as_deref().or_else(|| get_str(l, "text")).unwrap_or("");
                 (1..=MAX_SIGNED_TEXT_BYTES)
@@ -1589,6 +1590,12 @@ impl SocialClient {
 
     /// A request with the session of `uid` (the account when the TypeScript's `request` was called).
     async fn request_as(&self, uid: Option<String>, method: &str, path: &str, body: Option<Value>) -> Answer {
+        self.request_body_as(uid, method, path, body.map(Ok)).await
+    }
+
+    /// `request_as` with a body that `JSON.stringify` may have thrown for (inside the request's
+    /// `try`, after the token: "Can't reach the server.").
+    async fn request_body_as(&self, uid: Option<String>, method: &str, path: &str, body: Option<IpcResult<Value>>) -> Answer {
         let token = match uid {
             Some(uid) => (self.deps().get_token)(uid).await,
             None => None,
@@ -1597,6 +1604,11 @@ impl SocialClient {
             return Answer::Refused { message: "Log in again.".into(), code: None };
         };
         let unreachable = || Answer::Refused { message: "Can't reach the server.".into(), code: None };
+        let body = match body {
+            Some(Ok(body)) => Some(body),
+            Some(Err(_)) => return unreachable(),
+            None => None,
+        };
         let method = reqwest::Method::from_bytes(method.as_bytes()).expect("an HTTP method");
         let base = &self.deps().base_url;
         let mut request = self.shared.http.request(method.clone(), format!("{base}{path}")).header("Authorization", format!("Bearer {token}"));
@@ -1699,11 +1711,10 @@ impl SocialClient {
             s.update(|st| st.invites.retain(|i| i.id != id));
             (s.uid.clone(), from)
         };
-        let mut body = json!({ "from": from });
-        if let Some(accept) = accept {
-            body["accept"] = accept;
-        }
-        match self.call_as(uid, "POST", "/v1/social/invite/answer", Some(body)).await.refusal() {
+        // `{ from, accept }` as JSON.stringify writes it (a BigInt fails inside the request).
+        let body = payload::to_json(&json!({ "from": from, "accept": accept.unwrap_or_else(ppo_ipc::js::undefined) }))
+            .map(Option::unwrap_or_default);
+        match self.request_body_as(uid, "POST", "/v1/social/invite/answer", Some(body)).await.refusal() {
             Some(message) => SendResult::Refused(message),
             None => SendResult::Ok,
         }
@@ -1962,7 +1973,7 @@ impl Section<'_> {
 
     fn on_feed(&mut self, feed: Feed, ev: &Value) {
         let i = feed_index(feed);
-        let (true, Some(feeds)) = (truthy(&self.feed_want[i]), self.state.feeds) else {
+        let (true, Some(feeds)) = (payload::truthy(&self.feed_want[i]), self.state.feeds) else {
             return;
         };
         let Some(copy) = apply_feed_event(self.feed_copies[i].as_ref(), ev) else {

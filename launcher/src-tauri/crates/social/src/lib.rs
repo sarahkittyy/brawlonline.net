@@ -7,6 +7,7 @@ pub mod crypto;
 pub mod discord;
 pub mod chat_history;
 pub mod js;
+pub mod payload;
 pub mod shared_files;
 pub mod types;
 pub mod feeds;

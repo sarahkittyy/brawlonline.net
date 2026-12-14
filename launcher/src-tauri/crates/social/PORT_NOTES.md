@@ -15,7 +15,7 @@
 | `social_client.ts` | `src/social_client.rs` | 30 / 30 (`tests/social_client.rs`: "global chat" 7, "feeds" 3, the other 15 of "social client", "friends and the account's ignore list" 5) | `wire.json`: 26 requests of a fixed run, as they arrived at a TCP server; `stream.json`: 17 steps (5 refusals of the stream with their waits, a welcome in pieces, 34 events, line endings, a stream that ends, 4 refusals for good, a ban), after each the state as the page gets it, the events, the waits and the log lines |
 | `types.ts` | `src/types.rs` | - | the states and events of `stream.json` |
 | `ipc.ts` | `src/ipc.rs` (the channel names) | - | - |
-| `setup.ts` | `src/setup.rs` (`ppo_social::setup`) | - (it has none); `tests/setup.rs`: 2 of this crate's own | - |
+| `setup.ts` | `src/setup.rs` (`ppo_social::setup`), `src/payload.rs` | - (it has none); `tests/setup.rs`: 2 of this crate's own | `payload.json`: 64 values of every kind the page can send (`!!v`, `String(v)`, `JSON.stringify`, `===` of every pair), 894 calls of the endpoints with payloads of every shape; `hidden_write.json`: 8 writes of the ignore list (5 that fail) and `social_setIgnored`'s rejection and log line |
 | `discord/discord_rpc.ts` | `src/discord/discord_rpc.rs` | 5 / 5 (`tests/discord.rs`; the client's two against a named pipe, or a Unix socket, the test opens) | `discord.json`: 22 activities as Discord gets them, 6 frames written, 10 buffers read, the places looked at for 11 platforms and environments |
 | `discord/types.ts` | `src/discord/types.rs` | - | - |
 | `discord/ipc.ts` | `src/discord/ipc.rs` (the channel names) | - | - |
@@ -23,7 +23,20 @@
 
 Golden files are in `tests/golden/`, each made by the `*.golden.ts` beside it (the command is at the top of the script).
 `tests/golden.rs` reads the crypto, text, file and feed ones; `tests/social_client.rs` (its last test) `wire.json`;
-`tests/stream.rs` `stream.json`; `tests/discord.rs` `discord.json`.
+`tests/stream.rs` `stream.json`; `tests/discord.rs` `discord.json`; `tests/payload.rs` `payload.json`;
+`tests/hidden_write.rs` `hidden_write.json` (Windows). `tests/poll_hidden.rs` holds the unhandled rejection of a
+failed look at the ignore list to electron-log's line (run under Electron 34's Node with electron-log 5.4.3: an
+`async` function that throws, called with `void` from `setInterval`, logs `[error] Unhandled rejection Error: <message>`
+on the unscoped log, then the stack).
+
+The endpoints take their payload as the Electron launcher's main process had it, a structured clone of what the page
+sent (`payload.rs`, against `payload.json`): a payload that is not there fails to destructure with V8's `TypeError`;
+`ignored`, a feed's `want` and a reported line's `own` and `proof` are taken by JavaScript's truth (`NaN`, `-0`, `0n`
+are false); a feed's `want` is compared with `===` (`-0` is `0`, `NaN` never equal); `markRead`'s `uid` is a key by
+`String(uid)` (`[uid]` finds the uid's conversation); `accept` and the feeds are sent as `JSON.stringify` writes them
+(a Date as its ISO text, bytes as an object of indices, NaN as null) and a BigInt in them fails inside the request
+("Can't reach the server."); after the handler, a BigInt anywhere in the payload rejects the call with
+`TypeError: Do not know how to serialize a BigInt` (utils/ipc.ts writes the payload as JSON for its hash).
 
 How the client's tests run: the TypeScript's tests gave the client a `fetch` of their own. Here the client makes real
 HTTP requests to a small server that the test starts (`tests/common/mod.rs`): the stream is pushed by the test, the
@@ -136,8 +149,8 @@ It registers `discord_setActivity` and `discord_gameState`.
   read and the `\n` that starts the next count as two line ends (an empty line: the event is cut there). Ported as it
   is (the server writes `\n`).
 - `social_client.ts` `connect`: `setInterval(() => void this.pollHidden(), ...)`: when `onlineDir()` throws, the promise
-  is rejected and nothing catches it. Here the failure is logged (`ignore list <error>`, a warning) and the next look
-  comes as before.
+  is rejected and nothing catches it. Ported as it is: electron-log's error handler logs it on the unscoped log,
+  `Unhandled rejection Error: <message>` (`tests/poll_hidden.rs`), and the next look comes as before.
 - `social_client.ts` `sendMessage`: the sequence number is taken before the request, so a refused or failed send
   leaves a gap in the numbers (the receiver only needs them to rise). Ported as it is.
 - `social_client.ts` `streamOnce`: a refusal's `error.message` goes to the state's `message` as `String(value)` (an
@@ -159,7 +172,14 @@ It registers `discord_setActivity` and `discord_gameState`.
   event whose JSON has a lone surrogate escape (`"\ud800"`) is not read at all here (serde_json refuses it), where the
   TypeScript read the event and refused the one string. The same for a number too large for a double (`1e400`).
 - Log lines that print an error object (`log.warn("can't save a chat line", err)`, `log.error("chat identity key",
-  err)`, `log.warn("ignore list", err)`) have Rust's text of the error after the same words, not Node's.
+  err)`) have Rust's text of the error after the same words, not Node's. `log.warn("ignore list", err)` of a failed
+  write of the list has Node's (`write_hidden` answers Node's error: `mkdir` as fs/promises' recursive mkdir names it,
+  `open` and `write` of the temporary file, `rename` as libuv's `MoveFileExW`; `hidden_write.json`).
+- An error that electron-log writes is its `stack`: the message's line, then lines naming the JavaScript functions it
+  passed through (`at async Object.rename (node:internal/fs/promises:782:10)`, `at async writeHidden (...)`, and for
+  the unhandled rejection of `pollHidden` its own frames). Here only the first line is written: the frames are places
+  in the Electron launcher's bundle, which this launcher has not got. Someone reading main.log sees the same first line
+  and no `    at ...` lines after it.
 - Requests: the same request line, the same headers with the same values and the same body, byte for byte
   (`wire.json`), but the headers' names are written in lower case and in another order (Node wrote `Authorization`,
   `Content-Type`, `User-Agent`, `X-Chat-Key` as the code spelled them; hyper writes every name in lower case). The
@@ -169,10 +189,11 @@ It registers `discord_setActivity` and `discord_gameState`.
 - JavaScript ran a method up to its first `await` when it was called; a Rust future does that at its first poll. The
   endpoints poll at once. (`tests/social_client.rs` polls `send_global` once by hand where the TypeScript's test
   looked at the state between the call and its answer.)
-- A payload field of the wrong type (which the page never sends): a string field that is not a string is taken as
-  `""` and refused by the method as the TypeScript's method refused it, with the same answer in the cases tried
-  (`tests/setup.rs`); where the TypeScript would have thrown a `TypeError` from deeper inside, this does not, except
-  `social_setFeeds` without `want`, which answers with the TypeScript's `TypeError`.
+- Payloads, two cases that the bridge's form loses before a handler sees the payload (ppo_ipc's `plain`, another
+  crate's; the page sends neither): a payload that is `null` is taken as `undefined`, so the destructuring error reads
+  `of 'undefined' as it is undefined.` where the original's reads `of 'object null' as it is null.`; and an object of
+  the page's own that has a `$ppo` key reads as the value that key names (`{ $ppo: "number", v: "NaN" }` as NaN).
+  Every other payload in `payload.json` gets the original's answer, rejection and file.
 - Discord's pipe on Windows when every instance of it is taken (`ERROR_PIPE_BUSY`): Node waited for one inside
   libuv (30 s at a time); here the open is tried again every 50 ms for 30 s, then given up until the next retry.
 - `Discord connection error: <text>`: the text is Rust's for the error, not Node's.

@@ -1,0 +1,123 @@
+{
+ "writes": [
+  {
+   "name": "the folder is there",
+   "make": [
+    "Online/"
+   ],
+   "online": "Online",
+   "error": null,
+   "after": [
+    "Online/",
+    "Online/chat-hidden.json 64"
+   ]
+  },
+  {
+   "name": "no folder",
+   "make": [],
+   "online": "User/Online",
+   "error": null,
+   "after": [
+    "User/",
+    "User/Online/",
+    "User/Online/chat-hidden.json 64"
+   ]
+  },
+  {
+   "name": "the online folder is a file",
+   "make": [
+    "Online"
+   ],
+   "online": "Online",
+   "error": {
+    "code": "EEXIST",
+    "message": "EEXIST: file already exists, mkdir '<dir>\\Online'"
+   },
+   "after": [
+    "Online 1"
+   ]
+  },
+  {
+   "name": "a folder above is a file",
+   "make": [
+    "User"
+   ],
+   "online": "User/Online",
+   "error": {
+    "code": "ENOTDIR",
+    "message": "ENOTDIR: not a directory, mkdir '<dir>\\User'"
+   },
+   "after": [
+    "User 1"
+   ]
+  },
+  {
+   "name": "two folders above are files",
+   "make": [
+    "User"
+   ],
+   "online": "User/Deeper/Online",
+   "error": {
+    "code": "ENOTDIR",
+    "message": "ENOTDIR: not a directory, mkdir '<dir>\\User'"
+   },
+   "after": [
+    "User 1"
+   ]
+  },
+  {
+   "name": "the list is an empty folder",
+   "make": [
+    "Online/chat-hidden.json/"
+   ],
+   "online": "Online",
+   "error": {
+    "code": "EPERM",
+    "message": "EPERM: operation not permitted, rename '<dir>\\Online\\chat-hidden.json.launcher.<pid>.tmp' -> '<dir>\\Online\\chat-hidden.json'"
+   },
+   "after": [
+    "Online/",
+    "Online/chat-hidden.json/"
+   ]
+  },
+  {
+   "name": "the list is a folder with a file",
+   "make": [
+    "Online/chat-hidden.json/",
+    "Online/chat-hidden.json/x"
+   ],
+   "online": "Online",
+   "error": {
+    "code": "EPERM",
+    "message": "EPERM: operation not permitted, rename '<dir>\\Online\\chat-hidden.json.launcher.<pid>.tmp' -> '<dir>\\Online\\chat-hidden.json'"
+   },
+   "after": [
+    "Online/",
+    "Online/chat-hidden.json/",
+    "Online/chat-hidden.json/x 1"
+   ]
+  },
+  {
+   "name": "the temporary file is a folder",
+   "make": [
+    "Online/chat-hidden.json.launcher.<pid>.tmp/"
+   ],
+   "online": "Online",
+   "error": {
+    "code": "EISDIR",
+    "message": "EISDIR: illegal operation on a directory, open '<dir>\\Online\\chat-hidden.json.launcher.<pid>.tmp'"
+   },
+   "after": [
+    "Online/",
+    "Online/chat-hidden.json.launcher.<pid>.tmp/"
+   ]
+  }
+ ],
+ "endpoint": {
+  "rejected": "Error invoking remote method 'social_setIgnored': Error: EPERM: operation not permitted, rename '<dir>\\Online\\chat-hidden.json.launcher.<pid>.tmp' -> '<dir>\\Online\\chat-hidden.json'",
+  "logged": [
+   "warn: ignore list Error: EPERM: operation not permitted, rename '<dir>\\Online\\chat-hidden.json.launcher.<pid>.tmp' -> '<dir>\\Online\\chat-hidden.json'",
+   "error: Error: EPERM: operation not permitted, rename '<dir>\\Online\\chat-hidden.json.launcher.<pid>.tmp' -> '<dir>\\Online\\chat-hidden.json'"
+  ]
+ }
+}
