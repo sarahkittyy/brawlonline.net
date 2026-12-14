@@ -46,6 +46,11 @@ impl FolderTreeService {
         tree
     }
 
+    /// Whether the tree has no folder (`select` then finds none without looking at what it is given).
+    pub fn is_empty(&self) -> bool {
+        self.tree.lock().unwrap().is_empty()
+    }
+
     pub async fn select(&self, folder: &str) -> Result<Vec<FolderResult>, FolderTreeError> {
         let (this, folder) = (self.clone(), folder.to_string());
         tokio::task::spawn_blocking(move || this.select_blocking(&folder))

@@ -42,6 +42,7 @@ Golden files: `node src-tauri/tools/golden/run.js src-tauri/crates/replays/tests
 | `folder_tree_service.ts` | `src/folder_tree_service.rs` | none exist (1 Rust test added) | `folder_services.json`: 44 steps on 6 trees (roots that are missing, given twice or inside each other, folders opened from the top and from deep down first, folders that are not in the tree, another spelling of a folder, a tree in Swedish, German, Japanese and Turkish), the whole tree after each |
 | `ipc.ts` | `src/ipc.rs` | none exist | the 12 channels' names and every answer's shape through `endpoints.json` |
 | `setup.ts` | `src/setup.rs` | none exist (1 Rust test added: the database in the user data folder, and in memory where that cannot be opened) | `endpoints.json` (`tests/endpoints.rs`): setup.ts itself with Electron, the settings and the Dolphin manager stood in for, 48 steps: 43 calls of the 12 channels (the defaults of a search, limits that are no limit, the player search's limit kept between 1 and 20 and left out, a replay's stats and highlights, a file that is no replay, one that is another game's, one that is missing, the Highlights tab's fill with its events), and what setup gives the Dolphin manager and the app (a replay's marks, a moved replay folder, the quit); for each the answer as the bridge sends it or the rejection's text, the events and the log's lines |
+| (not a file: payloads of any shape) | `src/payload.rs`, `src/setup.rs` | none exist | `payload.json` (`tests/payload.rs`): setup.ts with the database as the launcher makes it (kysely-sqlite-worker, in memory), 540 calls of the 12 channels: no payload, null, 6 values that are no object, an extra field and an extra BigInt for each, every field missing, null, 5, -1.5, NaN, "x", "", "5", true, false, [], ["x"], {}, {a: 1}, 1n and a Date, the lists' elements 5, null, undefined, true, [], {}, 1n, a Date and NaN (the search's order and its field and direction too); the answer or rejection, the events, the log lines and the files given to the bin |
 
 Helpers that are JavaScript's or Node's own behaviour, private to this crate where `ppo-common` has
 not got them (each marked `TODO(port)`), checked by `tests/js.rs` against `js.json` (made by the
@@ -200,9 +201,35 @@ Part 2 (the list):
   from a table of the common codes (Linux's and macOS' numbers), not compared.
 - `setup` takes the indexing pool, the settings and the Dolphin manager's functions in
   `ReplaysSetup`, and gives what the original handed the Dolphin manager and Electron's `app` as
-  methods of `Replays` (see "Needs from others"). A payload that is not what a channel takes (a
-  text where a list is expected) is refused by the registry with its own message; the original's
-  handlers failed later with a TypeError.
+  methods of `Replays` (see "Needs from others").
+- The 12 endpoints take their payload as the original's handlers had it, whatever its shape
+  (`src/payload.rs`; `tests/payload.rs` against `payload.json`): a missing payload fails to
+  destructure, a field of another kind goes on to where JavaScript or Node fails on it, with their
+  texts (`TypeError [ERR_INVALID_ARG_TYPE]: The "path" argument must be of type string. Received
+  type number (5)`, kysely's "modifiers is not a function" and "Invalid order by direction",
+  `Cannot mix BigInt and other types`, better-sqlite3's "SQLite3 can only bind ..."), or is taken
+  as JavaScript takes it (`limit + 1` of a text, `Math.max` of a list, a continuation read by
+  `Buffer.from`, a text gone through by its characters, a falsy match id skipped); a BigInt
+  anywhere fails utils/ipc.ts's hash after the handler. Texts that name a variable are the
+  launcher's bundle's (release/app/dist/main/app.js: `e.map`, `n.endsWith`, `e.reduce`, `e.trim`,
+  `e.slice`, `t.slice`), as the Electron launcher has them; run from the TypeScript they name the
+  source's variables. What still differs, each for a payload the page never sends:
+  - a null payload reads as no payload, and an `undefined` in a list as null (ppo_ipc's plain
+    value has one null for both): "of 'undefined' as it is undefined." where the original says
+    "of 'object null' as it is null.", `Received null` for `Received undefined`;
+  - a Date's text (the log line of a search given one as its folder, a continuation given one)
+    names its zone by its IANA name; V8 writes ICU's long name ("Central European Standard
+    Time");
+  - a filter of a type the launcher knows whose fields are not of their types is refused with
+    "TypeError: the filter is not what the launcher reads: ..." (`ppo-database`'s filters are
+    typed); the original builds its query with whatever it is given;
+  - a typed array (bytes) in a field is taken as an object without elements (the original's
+    `Buffer` and typed arrays have `map`, `slice` and bind as a blob);
+  - a match id that is a number is looked for as SQLite's text of a REAL ("5.0"), written by the
+    port for whole numbers below 1e15 and as JavaScript's text otherwise (SQLite's `%!.15g`).
+  Found on the way, as the original does it (listed under its faults): a stats call given "" or a
+  relative name indexes a file of the launcher's working folder, and a delete of that file's id
+  sends the working folder itself to the bin.
 - The database's own log lines at start are those of `ppo-database`'s `create_database`.
 - `Replays::database` and `Replays::provider`, `setup_with_pool`, `managed_replay_indexing_pool_for` and
   `DatabaseReplayProvider::with_options` are for the tests (a pool for a given number of cores, a
@@ -210,6 +237,11 @@ Part 2 (the list):
   needs none of them.
 
 ## Needs from others
+
+- `ppo-common`'s `NodeFsError::from_io` names a path as it was given; Node on Windows names it made
+  absolute (`stat 'x'` fails as `stat 'D:\launcher\x'`, checked with the launcher's Electron:
+  `fs.promises.stat`, `statSync` and `readFile` alike; "" stays ""). `highlight_service.rs`'s
+  `stat` does it itself; other callers of `from_io` given a relative path would differ.
 
 - `ppo-common`: dates (`js_date`), Node's `path` (`node_path`), fs errors (`node_error`, `node_fs::time_ms`),
   `inflateSync` (`node_zlib`), numbers as text, `Math.hypot`, `parseInt`, the order of an object's keys and
@@ -302,6 +334,13 @@ Part 2 (the list):
   (`"12"`, `"Oct 12"`, `"2026 UTC+5"`): a damaged or hand-made file gets a date from them.
 
 Part 2 (the list):
+
+- `setup.ts` passes a payload's paths on unchecked: `calculateStadiumStats` (and the file half of
+  `calculateGameStats`) given "" or a relative name indexes that name in the launcher's working
+  folder ("" is the working folder itself, listed with folder "." and an empty name), and a
+  `deleteReplays` with that row's id gives the working folder itself to `shell.trashItem`
+  (`payload.json`'s script refuses it in its stand-in for the bin; the launcher's would move the
+  folder to the Recycle Bin). The page sends neither. Ported as it is.
 
 - `database_replay_provider.ts`: a batch inserts a replay's players even when it has none (a file
   that is no replay, a replay without players), which is a statement SQLite refuses. The file and

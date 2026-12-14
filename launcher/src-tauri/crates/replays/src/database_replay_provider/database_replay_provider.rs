@@ -66,6 +66,8 @@ impl fmt::Display for ProviderError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ProviderError::Database(err) => err.fmt(f),
+            // (An error made with its whole text has no name of its own.)
+            ProviderError::Js { name: "", message } => f.write_str(message),
             ProviderError::Js { name, message } => write!(f, "{name}: {message}"),
         }
     }
@@ -192,6 +194,160 @@ async fn path_exists(path: &str) -> bool {
     blocking(move || std::fs::metadata(path).is_ok()).await
 }
 
+/// A search's folder as the page gave it (setup.ts passes the payload's `folderPath` on as it is).
+#[derive(Debug, Clone, PartialEq)]
+pub enum FolderArg {
+    Undefined,
+    Null,
+    Text(String),
+    /// A value that is no text, with its `String` (the log line's): fs-extra's `pathExists` says
+    /// it is not there, and `inFolderTree` fails on it.
+    Other(String),
+}
+
+impl FolderArg {
+    pub fn of(folder: Option<&str>) -> Self {
+        folder.map_or(FolderArg::Undefined, |folder| FolderArg::Text(folder.to_string()))
+    }
+
+    /// `${folder ?? "all"}`.
+    fn log_text(&self) -> &str {
+        match self {
+            FolderArg::Undefined | FolderArg::Null => "all",
+            FolderArg::Text(text) | FolderArg::Other(text) => text,
+        }
+    }
+
+    /// `folder ?? null` as the repository takes it: a value that is no text fails in
+    /// `inFolderTree` (file_repository.ts), as the launcher's bundle names it.
+    fn query(&self) -> Result<Option<String>, ProviderError> {
+        match self {
+            FolderArg::Undefined | FolderArg::Null => Ok(None),
+            FolderArg::Text(text) => Ok(Some(text.clone())),
+            FolderArg::Other(_) => Err(ProviderError::Js { name: "TypeError", message: "n.endsWith is not a function".into() }),
+        }
+    }
+}
+
+/// A search's `limit`: what `limit + 1` is in JavaScript.
+#[derive(Debug, Clone, PartialEq)]
+pub enum LimitArg {
+    /// A number, or what `+` makes a number of (true, false, null).
+    Number(f64),
+    /// What `+ 1` writes after as text: a text, a list, an object, a Date (its `String`).
+    Text(String),
+    BigInt,
+}
+
+/// A search's `continuation` as `Continuation.fromString` reads it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ContinuationArg {
+    /// A falsy value: no token.
+    None,
+    Text(String),
+    /// What `Buffer.from(value, "base64")` gave for a value that is no text.
+    Bytes(Vec<u8>),
+    /// `Buffer.from`'s TypeError.
+    Refused(ProviderError),
+}
+
+/// A search's `orderBy` as the provider reads it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OrderArg {
+    /// `None`: `orderBy` is null, whose `field` cannot be read.
+    pub field: Option<OrderFieldArg>,
+    /// `orderBy.direction ?? "desc"` as kysely takes it: a falsy value that is no text is no
+    /// direction (SQLite's ascending), another text or a value that is no function kysely's error.
+    pub direction: Result<Direction, ProviderError>,
+}
+
+/// `orderBy.field`: the column is the start time only for "startTime"; a token's value is read as
+/// a number only for "lastFrame".
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OrderFieldArg {
+    pub start_time: bool,
+    pub last_frame: bool,
+}
+
+impl OrderArg {
+    pub fn of((field, direction): (OrderField, Option<Direction>)) -> Self {
+        OrderArg {
+            field: Some(OrderFieldArg { start_time: field == OrderField::StartTime, last_frame: field == OrderField::LastFrame }),
+            direction: Ok(direction.unwrap_or(Direction::Desc)),
+        }
+    }
+
+    fn field(&self) -> Result<OrderFieldArg, ProviderError> {
+        self.field.ok_or_else(|| ProviderError::Js { name: "TypeError", message: "Cannot read properties of null (reading 'field')".into() })
+    }
+}
+
+impl OrderFieldArg {
+    fn column(self) -> OrderField {
+        if self.start_time {
+            OrderField::StartTime
+        } else {
+            OrderField::LastFrame
+        }
+    }
+}
+
+/// A search's `filters`, or the error `applyFilters` meets in them (a list that is not one, an
+/// element without a `type` to read).
+pub type FiltersArg = Result<Vec<ReplayFilter>, ProviderError>;
+
+/// What `searchReplays` was given.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SearchArgs {
+    pub folder: FolderArg,
+    pub limit: LimitArg,
+    pub continuation: ContinuationArg,
+    pub order: OrderArg,
+    pub filters: FiltersArg,
+}
+
+/// A match id of `findReplaysForMatches`, as SQLite is given it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum MatchIdArg {
+    /// A falsy value: skipped.
+    Skip,
+    /// The text SQLite compares the session with (a number is bound as a REAL and read with the
+    /// column's text affinity), and the answer's key (`String(id)`).
+    Bound { session: String, key: String },
+    /// A value better-sqlite3 cannot bind (true, a list, an object, a Date).
+    Unbindable,
+}
+
+/// The text of a JavaScript number bound as SQLite's REAL, as a TEXT column's affinity makes it.
+pub fn sqlite_real_text(n: f64) -> String {
+    if n.is_finite() && n.fract() == 0.0 && n.abs() < 1e15 {
+        format!("{}.0", n as i64)
+    } else {
+        js::number_to_string(n)
+    }
+}
+
+/// The page's value of `limit + 1` as SQLite takes it in `limit ?`: text is given numeric affinity
+/// (a whole number in it is that number; anything else is SQLite's "datatype mismatch", as NaN is).
+fn sqlite_limit(limit: &LimitArg) -> Result<f64, ProviderError> {
+    match limit {
+        LimitArg::Number(n) => Ok(n + 1.0),
+        LimitArg::Text(text) => {
+            let text = format!("{text}1");
+            let trimmed = text.trim_matches(|c: char| c.is_ascii_whitespace());
+            let numeric = !trimmed.is_empty()
+                && trimmed.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'+' | b'-' | b'.' | b'e' | b'E'));
+            Ok(match trimmed.parse::<f64>() {
+                Ok(n) if numeric && n.fract() == 0.0 => n,
+                _ => f64::NAN,
+            })
+        }
+        LimitArg::BigInt => {
+            Err(ProviderError::Js { name: "TypeError", message: "Cannot mix BigInt and other types, use explicit conversions".into() })
+        }
+    }
+}
+
 impl DatabaseReplayProvider {
     pub fn new(db: Database, worker_pool: Option<Arc<ReplayIndexingPoolManager>>, trash_item: TrashItem) -> Self {
         Self::with_options(db, worker_pool, trash_item, js_date::local_zone(), None)
@@ -258,12 +414,35 @@ impl DatabaseReplayProvider {
         filters: &[ReplayFilter],
         on_progress: Option<OnProgress>,
     ) -> Result<SearchGamesResult, ProviderError> {
+        let continuation = match continuation {
+            Some(text) if !text.is_empty() => ContinuationArg::Text(text.to_string()),
+            _ => ContinuationArg::None,
+        };
+        let args = SearchArgs {
+            folder: FolderArg::of(folder),
+            limit: LimitArg::Number(limit),
+            continuation,
+            order: OrderArg::of(order_by),
+            filters: Ok(filters.to_vec()),
+        };
+        self.search_replays_js(args, on_progress).await
+    }
+
+    /// [`DatabaseReplayProvider::search_replays`] with its arguments as the page gave them
+    /// (setup.ts passes them on as they are).
+    pub async fn search_replays_js(&self, args: SearchArgs, on_progress: Option<OnProgress>) -> Result<SearchGamesResult, ProviderError> {
+        let SearchArgs { folder, limit, continuation, order, filters } = args;
         // Increment request ID for this search
         let request_id = self.inner.current_search_request_id.fetch_add(1, Ordering::SeqCst) + 1;
         let search_start_time = Instant::now();
-        LOG.info(format!("[Request {request_id}] Starting searchReplays for folder: {}", folder.unwrap_or("all")));
+        LOG.info(format!("[Request {request_id}] Starting searchReplays for folder: {}", folder.log_text()));
 
-        let maybe_continuation_token = Continuation::from_string(continuation);
+        let maybe_continuation_token = match continuation {
+            ContinuationArg::None => None,
+            ContinuationArg::Text(text) => Continuation::from_string(Some(&text)),
+            ContinuationArg::Bytes(bytes) => Continuation::from_bytes(&bytes),
+            ContinuationArg::Refused(err) => return Err(err),
+        };
         let continuation_value = maybe_continuation_token.as_ref().map(|token| token.get_value().to_string());
         let next_id_inclusive = maybe_continuation_token.as_ref().map(Continuation::get_next_id_inclusive);
         let first_page = continuation_value.is_none() && next_id_inclusive.is_none();
@@ -271,7 +450,9 @@ impl DatabaseReplayProvider {
 
         // Sync the database first (add new files, remove deleted files)
         // Only sync if we're not using continuation (i.e., first page of results) and folder is specified
-        if let (Some(folder), true) = (folder, first_page) {
+        // (fs-extra's pathExists says a value that is no text is not there.)
+        if let (FolderArg::Text(folder), true) = (&folder, first_page) {
+            let folder = folder.as_str();
             // Only sync if the folder exists on disk
             if path_exists(folder).await {
                 let sync_start_time = Instant::now();
@@ -290,9 +471,9 @@ impl DatabaseReplayProvider {
         let mut game_builds: Option<Vec<Option<String>>> = None;
         if first_page {
             let count_start_time = Instant::now();
-            let (folder_owned, filters_owned) = (folder.map(str::to_string), filters.to_vec());
+            let (folder_owned, filters_owned) = (folder.query()?, filters.clone()?);
             let count = self.call(move |db| GameRepository::count_games(db, folder_owned.as_deref(), &filters_owned)).await?;
-            let folder_owned = folder.map(str::to_string);
+            let folder_owned = folder.query()?;
             game_builds = Some(self.call(move |db| GameRepository::game_builds(db, folder_owned.as_deref())).await?);
             total_count = Some(count);
             let count_duration = ms_since(count_start_time);
@@ -307,19 +488,23 @@ impl DatabaseReplayProvider {
         let typed_continuation_value: Option<ContinuationValue> = match continuation_value {
             None => None,
             Some(value) if value == "null" => None,
-            Some(value) if order_by.0 == OrderField::LastFrame => Some(ContinuationValue::Number(js::parse_int_10(&value))),
+            Some(value) if order.field()?.last_frame => Some(ContinuationValue::Number(js::parse_int_10(&value))),
             Some(value) => Some(ContinuationValue::String(value)),
         };
 
         // Use GameRepository.searchGames which supports filters
         let query_start_time = Instant::now();
+        // (The options' object is made before the call: `limit + 1`, then `orderBy.field`; the
+        // repository then reads the folder, the filters and the direction, in that order.)
+        let sql_limit = sqlite_limit(&limit)?;
+        let field = order.field()?;
+        let (folder_owned, filters_owned) = (folder.query()?, filters.clone()?);
         let options = SearchGamesOptions {
-            limit: limit + 1.0,
-            order_by: OrderBy { field: order_by.0, direction: order_by.1.unwrap_or(Direction::Desc) },
+            limit: sql_limit,
+            order_by: OrderBy { field: field.column(), direction: order.direction.clone()? },
             continuation_value: typed_continuation_value,
             next_id_inclusive,
         };
-        let (folder_owned, filters_owned) = (folder.map(str::to_string), filters.to_vec());
         let records =
             self.call(move |db| GameRepository::search_games(db, folder_owned.as_deref(), &filters_owned, &options)).await?;
         let query_duration = ms_since(query_start_time);
@@ -332,14 +517,20 @@ impl DatabaseReplayProvider {
             return Ok(superseded());
         }
 
-        let (records_to_return, new_continuation) = Continuation::truncate(records, limit, |record| {
-            let field = if order_by.0 == OrderField::StartTime { "start_time" } else { "last_frame" };
+        // (`records.length === limit + 1` holds for a limit that `+ 1` keeps a number only.)
+        let truncate_limit = match limit {
+            LimitArg::Number(n) => n,
+            _ => f64::NAN,
+        };
+        let start_time = field.start_time;
+        let (records_to_return, new_continuation) = Continuation::truncate(records, truncate_limit, |record| {
+            let field = if start_time { "start_time" } else { "last_frame" };
             // (No record: `limit` is -1 and nothing was asked for.)
             let record = record.ok_or_else(|| ProviderError::Js {
                 name: "TypeError",
                 message: format!("Cannot read properties of undefined (reading '{field}')"),
             })?;
-            let value = if order_by.0 == OrderField::StartTime {
+            let value = if start_time {
                 record.start_time.clone().unwrap_or_else(|| "null".to_string())
             } else {
                 record.last_frame.map_or_else(|| "null".to_string(), |frame| frame.to_string())
@@ -364,9 +555,26 @@ impl DatabaseReplayProvider {
         match_ids: &[String],
         folders: &[String],
     ) -> Result<Vec<(String, Vec<MatchReplay>)>, ProviderError> {
+        let match_ids: Vec<MatchIdArg> = match_ids
+            .iter()
+            .take(200)
+            .map(|id| if id.is_empty() { MatchIdArg::Skip } else { MatchIdArg::Bound { session: id.clone(), key: id.clone() } })
+            .collect();
+        let folders: Vec<Option<String>> = folders.iter().take(16).map(|folder| Some(folder.clone())).collect();
+        self.find_replays_for_matches_js(&match_ids, &folders).await
+    }
+
+    /// [`DatabaseReplayProvider::find_replays_for_matches`] with the lists as the page gave them,
+    /// already cut to their first 200 and 16 (a folder that is no text is `None`: fs-extra's
+    /// `pathExists` says it is not there).
+    pub async fn find_replays_for_matches_js(
+        &self,
+        match_ids: &[MatchIdArg],
+        folders: &[Option<String>],
+    ) -> Result<Vec<(String, Vec<MatchReplay>)>, ProviderError> {
         // The replay folders and their month folders (Dolphin's ReplayMonthlyFolders), indexed first:
         // only files the database has can be found by match.
-        for folder in folders.iter().take(16) {
+        for folder in folders.iter().take(16).flatten() {
             if path_exists(folder).await {
                 self.sync_folder_tree(folder, None, None).await?;
             }
@@ -374,10 +582,18 @@ impl DatabaseReplayProvider {
         let mut found: HashMap<String, Vec<MatchReplay>> = HashMap::new();
         let mut keys: Vec<String> = Vec::new();
         for match_id in match_ids.iter().take(200) {
-            if match_id.is_empty() {
-                continue;
-            }
-            let filters = vec![ReplayFilter::Session(SessionFilter { session_ids: vec![match_id.clone()], negate: None })];
+            let (session, key) = match match_id {
+                MatchIdArg::Skip => continue,
+                MatchIdArg::Unbindable => {
+                    return Err(ProviderError::Js {
+                        name: "TypeError",
+                        message: "SQLite3 can only bind numbers, strings, bigints, buffers, and null".into(),
+                    })
+                }
+                MatchIdArg::Bound { session, key } => (session.clone(), key.clone()),
+            };
+            let match_id = &key;
+            let filters = vec![ReplayFilter::Session(SessionFilter { session_ids: vec![session], negate: None })];
             let records = self
                 .call(move |db| {
                     GameRepository::get_all_file_paths(
@@ -451,17 +667,25 @@ impl DatabaseReplayProvider {
         order_by: (OrderField, Option<Direction>),
         filters: &[ReplayFilter],
     ) -> Result<Vec<String>, ProviderError> {
+        self.get_all_file_paths_js(FolderArg::of(folder), OrderArg::of(order_by), Ok(filters.to_vec())).await
+    }
+
+    /// [`DatabaseReplayProvider::get_all_file_paths`] with its arguments as the page gave them.
+    pub async fn get_all_file_paths_js(&self, folder: FolderArg, order_by: OrderArg, filters: FiltersArg) -> Result<Vec<String>, ProviderError> {
         // Sync the database first (add new files, remove deleted files)
         // Only sync if folder is specified and exists on disk
-        if let Some(folder) = folder {
+        if let FolderArg::Text(folder) = &folder {
             if path_exists(folder).await {
                 self.sync_folder_tree(folder, None, None).await?;
             }
         }
 
         // Query all file paths using the dedicated repository method
-        let (folder_owned, filters_owned) = (folder.map(str::to_string), filters.to_vec());
-        let order = OrderBy { field: order_by.0, direction: order_by.1.unwrap_or(Direction::Desc) };
+        // (`{ field: orderBy.field, ... }` is made first; the repository reads the folder, the
+        // filters, then the direction.)
+        let field = order_by.field()?;
+        let (folder_owned, filters_owned) = (folder.query()?, filters?);
+        let order = OrderBy { field: field.column(), direction: order_by.direction? };
         let records = self
             .call(move |db| GameRepository::get_all_file_paths(db, folder_owned.as_deref(), &filters_owned, order))
             .await?;

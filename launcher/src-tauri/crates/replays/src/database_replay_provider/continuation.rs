@@ -24,7 +24,13 @@ impl Continuation {
     pub fn from_string(continuation: Option<&str>) -> Option<Continuation> {
         let continuation = continuation.filter(|text| !text.is_empty())?;
 
-        let decoded = decode_from_base64(continuation);
+        Self::from_bytes(&base64_bytes(continuation))
+    }
+
+    /// The rest of [`Continuation::from_string`] for what `Buffer.from(continuation, "base64")`
+    /// gave: a token that is no text but a value `Buffer.from` takes (a list of numbers, a Date).
+    pub fn from_bytes(bytes: &[u8]) -> Option<Continuation> {
+        let decoded = js::utf8_to_string(bytes);
         let parts: Vec<&str> = decoded.split(SEPARATOR).collect();
         if parts.len() == 2 {
             let value = parts[0];
@@ -130,9 +136,4 @@ pub fn base64_bytes(val: &str) -> Vec<u8> {
         _ => {}
     }
     out
-}
-
-/// `Buffer.from(val, "base64").toString()`.
-fn decode_from_base64(val: &str) -> String {
-    js::utf8_to_string(&base64_bytes(val))
 }

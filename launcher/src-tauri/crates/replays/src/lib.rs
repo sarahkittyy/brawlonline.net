@@ -13,6 +13,7 @@ pub mod folder_tree_service;
 pub mod highlights;
 pub mod ipc;
 pub mod own_replay_folder;
+pub mod payload;
 pub mod rebase_replay_paths;
 pub mod replay_format;
 pub mod replay_indexing_pool;

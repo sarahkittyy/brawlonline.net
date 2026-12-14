@@ -11,4 +11,7 @@ pub mod infer_start_time;
 pub mod insert;
 pub mod record_mapper;
 
-pub use database_replay_provider::{game_ending_of, DatabaseReplayProvider, OnProgress, ProviderError, TrashItem};
+pub use database_replay_provider::{
+    game_ending_of, sqlite_real_text, ContinuationArg, DatabaseReplayProvider, FiltersArg, FolderArg, LimitArg, MatchIdArg, OnProgress,
+    OrderArg, OrderFieldArg, ProviderError, SearchArgs, TrashItem,
+};

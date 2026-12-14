@@ -10,10 +10,18 @@ use futures::future::{BoxFuture, FutureExt, Shared};
 use ppo_core::Scope;
 use ppo_database::repositories::{Direction, OrderField};
 use ppo_database::{create_database, Database, DatabaseError};
-use ppo_ipc::{Empty, Events, IpcError, IpcResult, Registry, Success};
+use ppo_ipc::{Events, IpcError, IpcResult, Registry, Success};
 use serde_json::{Map, Value};
 
-use crate::database_replay_provider::{DatabaseReplayProvider, OnProgress, TrashItem};
+use crate::database_replay_provider::{
+    sqlite_real_text, ContinuationArg, DatabaseReplayProvider, FiltersArg, FolderArg, LimitArg, MatchIdArg, OnProgress, OrderArg,
+    OrderFieldArg, ProviderError, SearchArgs, TrashItem,
+};
+use crate::highlights::detect_highlights::DETECTOR_VERSION;
+use crate::highlights::types::ReplayHighlights;
+use crate::payload;
+use ppo_common::js_value::JsValue;
+use ppo_database::filters::types::ReplayFilter;
 use crate::folder_tree_service::FolderTreeService;
 use crate::highlights::all_highlights::AllHighlights;
 use crate::highlights::highlight_service::{DatabasePromise, HighlightService, HighlightSettings};
@@ -25,7 +33,7 @@ use ppo_common::node_path;
 use crate::rebase_replay_paths::{rebase_replay_paths, FolderMove};
 use crate::replay_format::is_replay_file_name;
 use crate::replay_indexing_pool::{create_managed_replay_indexing_pool, ReplayIndexingPoolManager};
-use crate::types::{Progress, SearchGamesOptions, SearchOrderBy};
+use crate::types::Progress;
 
 /// `import log from "electron-log"`: no scope.
 const LOG: Scope = Scope::new("");
@@ -164,14 +172,6 @@ where
     futures::future::try_join(settled(tokio::spawn(a)), settled(tokio::spawn(b))).await
 }
 
-/// `orderBy = { field: "startTime", direction: "desc" }`.
-fn order_of(order_by: Option<SearchOrderBy>) -> (OrderField, Option<Direction>) {
-    match order_by {
-        Some(order_by) => (order_by.field, order_by.direction),
-        None => (OrderField::StartTime, Some(Direction::Desc)),
-    }
-}
-
 async fn create_replay_provider(
     user_data: String,
     is_development: bool,
@@ -228,6 +228,7 @@ pub fn setup_with_pool(
         async move { Ok(created.await?.0) }.boxed().shared()
     };
     let highlight_settings = deps.highlight_settings;
+    let settings_of_highlights = highlight_settings.clone();
     let highlight_service = HighlightService::new(database, move || highlight_settings());
 
     let replay_folders = deps.replay_folders;
@@ -259,35 +260,88 @@ pub fn setup_with_pool(
         async move { created.await.map(|(_, provider)| provider).map_err(thrown) }
     };
 
-    registry.handle(GET_ALL_HIGHLIGHTS, move |_: Empty| {
+    // The handlers take their payload as the original's did, whatever its shape (payload.rs): a
+    // structured clone of what the page sent, read as JavaScript reads it; after a handler,
+    // utils/ipc.ts's hash of the payload fails for a BigInt in it (`payload::hashed`).
+    registry.handle(GET_ALL_HIGHLIGHTS, move |raw: Value| {
         let all_highlights = all_highlights.clone();
-        async move { Ok(all_highlights.list().await) }
+        async move {
+            let payload = payload::of(&raw);
+            payload::hashed(&payload, all_highlights.list().await)
+        }
     });
 
     let service = highlight_service.clone();
-    registry.handle(GET_REPLAY_HIGHLIGHTS, move |payload: FilePath| {
-        let service = service.clone();
-        async move { service.get_highlights(&payload.file_path).await.map_err(thrown) }
+    registry.handle(GET_REPLAY_HIGHLIGHTS, move |raw: Value| {
+        let (service, settings) = (service.clone(), settings_of_highlights.clone());
+        async move {
+            let payload = payload::of(&raw);
+            let file_path = payload::destructure(&payload, "filePath")?;
+            let highlights = match &file_path {
+                JsValue::String(file_path) => service.get_highlights(file_path).await.map_err(thrown)?,
+                other => {
+                    // (`stat` is the first to read the path, after the settings are looked at.)
+                    let s = settings();
+                    if !s.detect_highlights && !s.clip_on_lrz {
+                        ReplayHighlights::empty(DETECTOR_VERSION)
+                    } else {
+                        return Err(payload::invalid_arg_type("path", "string or an instance of Buffer or URL", other));
+                    }
+                }
+            };
+            payload::hashed(&payload, highlights)
+        }
     });
 
     let tree = tree_service.clone();
-    registry.handle(INITIALIZE_FOLDER_TREE, move |payload: InitializeFolderTree| {
+    registry.handle(INITIALIZE_FOLDER_TREE, move |raw: Value| {
         let tree = tree.clone();
-        async move { Ok(tree.init(&payload.folders)) }
+        async move {
+            let payload = payload::of(&raw);
+            let folders = payload::destructure(&payload, "folders")?;
+            // `rootFolders.map((fullPath) => path.basename(fullPath) ...)`
+            let folders: Vec<String> = match &folders {
+                JsValue::Array(items) => {
+                    let mut texts = Vec::with_capacity(items.len());
+                    for item in items {
+                        texts.push(payload::path_text("path", item)?.to_string());
+                    }
+                    texts
+                }
+                nullish @ (JsValue::Undefined | JsValue::Null) => return Err(payload::read(nullish, "map").unwrap_err()),
+                _ => return Err(payload::thrown("TypeError: e.map is not a function")),
+            };
+            payload::hashed(&payload, tree.init(&folders))
+        }
     });
 
-    registry.handle(SELECT_TREE_FOLDER, move |payload: SelectTreeFolder| {
+    registry.handle(SELECT_TREE_FOLDER, move |raw: Value| {
         let tree = tree_service.clone();
-        async move { tree.select(&payload.folder_path).await.map_err(thrown) }
+        async move {
+            let payload = payload::of(&raw);
+            let folder_path = payload::destructure(&payload, "folderPath")?;
+            let answer = match &folder_path {
+                JsValue::String(folder_path) => tree.select(folder_path).await.map_err(thrown)?,
+                // `nodes.find(({ fullPath }) => fullPath === folder || isSubdirectory(fullPath, folder))`:
+                // isSubdirectory's `path.relative` refuses it, unless there is no node to look at.
+                other if tree.is_empty() => return Err(IpcError::new(format!("Could not find folder {}", payload::string_of(other)))),
+                other => return Err(payload::invalid_arg_type("to", "string", other)),
+            };
+            payload::hashed(&payload, answer)
+        }
     });
 
     let (provider, service) = (replay_provider.clone(), highlight_service);
-    registry.handle(CALCULATE_GAME_STATS, move |payload: FilePath| {
+    registry.handle(CALCULATE_GAME_STATS, move |raw: Value| {
         let (provider, service) = (provider.clone(), service.clone());
         async move {
+            let payload = payload::of(&raw);
+            let file_path = payload::destructure(&payload, "filePath")?;
             let replay_provider = provider().await?;
+            // (`isReplayFileName(filePath)`'s `path.extname` reads it first.)
+            let file_path = payload::path_text("path", &file_path)?.to_string();
             // Ours (.brep) from the recorded fighter memory, in the highlights' worker (stats/brawl_stats.rs).
-            let (stats_provider, stats_path) = (replay_provider.clone(), payload.file_path.clone());
+            let (stats_provider, stats_path) = (replay_provider.clone(), file_path.clone());
             let stats = async move {
                 if is_replay_file_name(&stats_path) {
                     service.get_stats(&stats_path).await.map_err(thrown)
@@ -299,101 +353,283 @@ pub fn setup_with_pool(
                     }
                 }
             };
-            let file = async move { replay_provider.load_file(&payload.file_path).await.map_err(thrown) };
+            let file = async move { replay_provider.load_file(&file_path).await.map_err(thrown) };
             let (stats, file) = promise_all(stats, file).await?;
-            Ok(GameStats { file, stats })
+            payload::hashed(&payload, GameStats { file, stats })
         }
     });
 
     let provider = replay_provider.clone();
-    registry.handle(CALCULATE_STADIUM_STATS, move |payload: FilePath| {
+    registry.handle(CALCULATE_STADIUM_STATS, move |raw: Value| {
         let provider = provider.clone();
         async move {
+            let payload = payload::of(&raw);
+            let file_path = payload::destructure(&payload, "filePath")?;
             let replay_provider = provider().await?;
-            let (stats_provider, stats_path) = (replay_provider.clone(), payload.file_path.clone());
+            // (`loadFile`'s `path.basename` refuses what is no text.)
+            let file_path = payload::path_text("path", &file_path)?.to_string();
+            let (stats_provider, stats_path) = (replay_provider.clone(), file_path.clone());
             let stadium_stats = async move { stats_provider.calculate_stadium_stats(&stats_path).await.map_err(thrown) };
-            let file = async move { replay_provider.load_file(&payload.file_path).await.map_err(thrown) };
+            let file = async move { replay_provider.load_file(&file_path).await.map_err(thrown) };
             let (stadium_stats, file) = promise_all(stadium_stats, file).await?;
-            Ok(StadiumStats { file, stadium_stats })
+            payload::hashed(&payload, StadiumStats { file, stadium_stats })
         }
     });
 
     let provider = replay_provider.clone();
-    registry.handle(SEARCH_GAMES, move |options: SearchGamesOptions| {
+    registry.handle(SEARCH_GAMES, move |raw: Value| {
         let (provider, events) = (provider.clone(), events.clone());
         async move {
+            let options = payload::of(&raw);
             let replay_provider = provider().await?;
-            let limit = options.limit.unwrap_or(20.0);
+            // `const { limit = 20, continuation, orderBy = { ... }, filters } = options`
+            let limit = payload::read(&options, "limit")?;
+            let continuation = payload::prop(&options, "continuation");
+            let order_by = payload::prop(&options, "orderBy");
+            let filters = payload::prop(&options, "filters");
 
             // Progress callback for database sync
             let on_progress: OnProgress = Arc::new(move |progress: Progress| events.emit(LOAD_PROGRESS_UPDATED_EVENT, progress));
 
-            replay_provider
-                .search_replays(
-                    options.folder_path.as_deref(),
-                    limit,
-                    options.continuation.as_deref(),
-                    order_of(options.order_by),
-                    options.filters.as_deref().unwrap_or(&[]),
-                    Some(on_progress),
-                )
-                .await
-                .map_err(thrown)
+            let args = SearchArgs {
+                folder: folder_arg(&payload::prop(&options, "folderPath")),
+                limit: limit_arg(&limit),
+                continuation: continuation_arg(&continuation),
+                order: order_arg(&order_by),
+                filters: filters_arg(&filters),
+            };
+            let found = replay_provider.search_replays_js(args, Some(on_progress)).await.map_err(thrown)?;
+            payload::hashed(&options, found)
         }
     });
 
     let provider = replay_provider.clone();
-    registry.handle(SEARCH_PLAYERS, move |payload: SearchPlayers| {
+    registry.handle(SEARCH_PLAYERS, move |raw: Value| {
         let provider = provider.clone();
         async move {
+            let payload = payload::of(&raw);
+            let query = payload::destructure(&payload, "query")?;
+            let limit = payload::prop(&payload, "limit");
             let replay_provider = provider().await?;
             // `Math.min(Math.max(limit, 1), 20)`
-            let limit = match payload.limit {
-                Some(limit) if !limit.is_nan() => limit.max(1.0).min(20.0),
-                _ => f64::NAN,
+            let limit = payload::to_number(&limit)?;
+            let limit = if limit.is_nan() { f64::NAN } else { limit.max(1.0).min(20.0) };
+            // (`query.trim()`.)
+            let query = match &query {
+                JsValue::String(query) => query.clone(),
+                nullish @ (JsValue::Undefined | JsValue::Null) => return Err(payload::read(nullish, "trim").unwrap_err()),
+                _ => return Err(payload::thrown("TypeError: e.trim is not a function")),
             };
-            replay_provider.search_players(&payload.query, limit).await.map_err(thrown)
+            let players = replay_provider.search_players(&query, limit).await.map_err(thrown)?;
+            payload::hashed(&payload, players)
         }
     });
 
     let provider = replay_provider.clone();
-    registry.handle(GET_ALL_FILE_PATHS, move |options: SearchGamesOptions| {
+    registry.handle(GET_ALL_FILE_PATHS, move |raw: Value| {
         let provider = provider.clone();
         async move {
+            let options = payload::of(&raw);
             let replay_provider = provider().await?;
-            replay_provider
-                .get_all_file_paths(options.folder_path.as_deref(), order_of(options.order_by), options.filters.as_deref().unwrap_or(&[]))
+            // `const { orderBy = { ... }, filters } = options`
+            let order_by = payload::read(&options, "orderBy")?;
+            let filters = payload::prop(&options, "filters");
+            let paths = replay_provider
+                .get_all_file_paths_js(folder_arg(&payload::prop(&options, "folderPath")), order_arg(&order_by), filters_arg(&filters))
                 .await
-                .map_err(thrown)
+                .map_err(thrown)?;
+            payload::hashed(&options, paths)
         }
     });
 
     let provider = replay_provider.clone();
-    registry.handle(REPLAY_VERSION_COUNTS, move |_: Empty| {
-        let provider = provider.clone();
-        async move { provider().await?.version_counts().await.map_err(thrown) }
-    });
-
-    let provider = replay_provider.clone();
-    registry.handle(DELETE_REPLAYS, move |payload: DeleteReplays| {
+    registry.handle(REPLAY_VERSION_COUNTS, move |raw: Value| {
         let provider = provider.clone();
         async move {
-            provider().await?.delete_replays(&payload.file_ids).await.map_err(thrown)?;
-            Ok(Success::OK)
+            let payload = payload::of(&raw);
+            let counts = provider().await?.version_counts().await.map_err(thrown)?;
+            payload::hashed(&payload, counts)
         }
     });
 
-    registry.handle(FIND_REPLAYS_FOR_MATCHES, move |payload: FindReplaysForMatches| {
+    let provider = replay_provider.clone();
+    registry.handle(DELETE_REPLAYS, move |raw: Value| {
+        let provider = provider.clone();
+        async move {
+            let payload = payload::of(&raw);
+            let file_ids = payload::destructure(&payload, "fileIds")?;
+            let replay_provider = provider().await?;
+            // `log.info(`Deleting ${fileIds.length} replay(s) by ID`)`, then `fileIds.map((id) => parseInt(id, 10))`.
+            let file_ids: Vec<String> = match &file_ids {
+                JsValue::Array(items) => items.iter().map(payload::string_of).collect(),
+                nullish @ (JsValue::Undefined | JsValue::Null) => return Err(payload::read(nullish, "length").unwrap_err()),
+                other => {
+                    let length = match other {
+                        JsValue::String(text) => ppo_common::js::length(text).to_string(),
+                        _ => "undefined".to_string(),
+                    };
+                    LOG.info(format!("Deleting {length} replay(s) by ID"));
+                    return Err(payload::thrown("TypeError: e.map is not a function"));
+                }
+            };
+            replay_provider.delete_replays(&file_ids).await.map_err(thrown)?;
+            payload::hashed(&payload, Success::OK)
+        }
+    });
+
+    registry.handle(FIND_REPLAYS_FOR_MATCHES, move |raw: Value| {
         let provider = replay_provider.clone();
         async move {
-            let found = provider().await?.find_replays_for_matches(&payload.match_ids, &payload.folders).await.map_err(thrown)?;
+            let payload = payload::of(&raw);
+            let match_ids = payload::destructure(&payload, "matchIds")?;
+            let folders = payload::prop(&payload, "folders");
+            let replay_provider = provider().await?;
+            // `for (const folder of folders.slice(0, 16))`, then `for (const matchId of matchIds.slice(0, 200))`.
+            let folders: Vec<Option<String>> = sliced(&folders, 16, "t")?
+                .into_iter()
+                .map(|folder| match folder {
+                    JsValue::String(text) => Some(text),
+                    _ => None,
+                })
+                .collect();
+            // (The match ids are read after the folders were indexed: their errors come then.)
+            let match_ids: Result<Vec<MatchIdArg>, IpcError> = sliced(&match_ids, 200, "e").map(|ids| ids.iter().map(match_id_arg).collect());
+            let found = match match_ids {
+                Ok(match_ids) => replay_provider.find_replays_for_matches_js(&match_ids, &folders).await.map_err(thrown)?,
+                Err(err) => {
+                    replay_provider.find_replays_for_matches_js(&[], &folders).await.map_err(thrown)?;
+                    return Err(err);
+                }
+            };
             let mut answer = Map::new();
             for (match_id, replays) in found {
                 answer.insert(match_id, serde_json::to_value(replays)?);
             }
-            Ok(Value::Object(answer))
+            payload::hashed(&payload, Value::Object(answer))
         }
     });
-
     replays
+}
+
+/// A payload's `folderPath` as `searchReplays` and `getAllFilePaths` take it.
+fn folder_arg(v: &JsValue) -> FolderArg {
+    match v {
+        JsValue::Undefined => FolderArg::Undefined,
+        JsValue::Null => FolderArg::Null,
+        JsValue::String(text) => FolderArg::Text(text.clone()),
+        other => FolderArg::Other(payload::string_of(other)),
+    }
+}
+
+/// `limit = 20`, and what `limit + 1` makes of it.
+fn limit_arg(v: &JsValue) -> LimitArg {
+    match v {
+        JsValue::Undefined => LimitArg::Number(20.0),
+        JsValue::Null => LimitArg::Number(0.0),
+        JsValue::Bool(b) => LimitArg::Number(f64::from(u8::from(*b))),
+        JsValue::Number(n) => LimitArg::Number(*n),
+        other if payload::is_bigint(other) => LimitArg::BigInt,
+        other => LimitArg::Text(payload::string_of(other)),
+    }
+}
+
+/// `Continuation.fromString(continuation)`'s first steps: no token for a falsy value, else
+/// `Buffer.from(continuation, "base64")`.
+fn continuation_arg(v: &JsValue) -> ContinuationArg {
+    if payload::falsy(v) {
+        return ContinuationArg::None;
+    }
+    match v {
+        JsValue::String(text) => ContinuationArg::Text(text.clone()),
+        other => match payload::buffer_from_base64(other) {
+            Ok(bytes) => ContinuationArg::Bytes(bytes),
+            Err(err) => ContinuationArg::Refused(ProviderError::Js { name: "", message: err.message }),
+        },
+    }
+}
+
+/// `orderBy = { field: "startTime", direction: "desc" }`, read as the provider and kysely read it.
+fn order_arg(v: &JsValue) -> OrderArg {
+    match v {
+        JsValue::Undefined => OrderArg::of((OrderField::StartTime, Some(Direction::Desc))),
+        JsValue::Null => OrderArg {
+            field: None,
+            direction: Err(ProviderError::Js { name: "TypeError", message: "Cannot read properties of null (reading 'direction')".into() }),
+        },
+        other => {
+            let field = payload::prop(other, "field");
+            let direction = match payload::prop(other, "direction") {
+                // `orderBy.direction ?? "desc"`
+                JsValue::Undefined | JsValue::Null => Ok(Direction::Desc),
+                JsValue::String(text) => match text.as_str() {
+                    "asc" => Ok(Direction::Asc),
+                    "desc" => Ok(Direction::Desc),
+                    _ => Err(ProviderError::error(format!("Invalid order by direction: {text}"))),
+                },
+                // (No direction: SQLite's own order, ascending.)
+                falsy if payload::falsy(&falsy) => Ok(Direction::Asc),
+                _ => Err(ProviderError::Js { name: "TypeError", message: "modifiers is not a function".into() }),
+            };
+            OrderArg {
+                field: Some(OrderFieldArg {
+                    start_time: field == JsValue::String("startTime".into()),
+                    last_frame: field == JsValue::String("lastFrame".into()),
+                }),
+                direction,
+            }
+        }
+    }
+}
+
+/// `filters = []` as `applyFilters` reads it: `filters.reduce(...)` and each filter's `type`.
+fn filters_arg(v: &JsValue) -> FiltersArg {
+    let type_error = |message: String| ProviderError::Js { name: "TypeError", message };
+    match v {
+        JsValue::Undefined => Ok(Vec::new()),
+        JsValue::Null => Err(type_error("Cannot read properties of null (reading 'reduce')".into())),
+        JsValue::Array(items) => {
+            let mut filters = Vec::with_capacity(items.len());
+            for item in items {
+                match item {
+                    JsValue::Undefined => return Err(type_error("Cannot read properties of undefined (reading 'type')".into())),
+                    JsValue::Null => return Err(type_error("Cannot read properties of null (reading 'type')".into())),
+                    JsValue::Object(object) if matches!(object.get("type"), Some(JsValue::String(_))) => {
+                        // (A filter of a type the launcher knows whose fields are not what it reads is
+                        // refused here: PORT_NOTES.md.)
+                        let filter: ReplayFilter = serde_json::from_value(item.to_plain())
+                            .map_err(|err| type_error(format!("the filter is not what the launcher reads: {err}")))?;
+                        filters.push(filter);
+                    }
+                    // (`switch (filter.type)` with no case for it: the query as it was.)
+                    _ => filters.push(ReplayFilter::Unknown),
+                }
+            }
+            Ok(filters)
+        }
+        _ => Err(type_error("e.reduce is not a function".into())),
+    }
+}
+
+/// `for (const x of list.slice(0, n))` where the bundle names the list `name`: a text is cut and
+/// gone through by its characters.
+fn sliced(v: &JsValue, n: i64, name: &str) -> Result<Vec<JsValue>, IpcError> {
+    match v {
+        JsValue::Array(items) => Ok(items.iter().take(n as usize).cloned().collect()),
+        JsValue::String(text) => Ok(ppo_common::js::slice(text, 0, Some(n)).chars().map(|c| JsValue::String(c.to_string())).collect()),
+        nullish @ (JsValue::Undefined | JsValue::Null) => Err(payload::read(nullish, "slice").unwrap_err()),
+        _ => Err(payload::thrown(format!("TypeError: {name}.slice is not a function or its return value is not iterable"))),
+    }
+}
+
+/// A match id as `findReplaysForMatches` gives it to SQLite.
+fn match_id_arg(v: &JsValue) -> MatchIdArg {
+    if payload::falsy(v) {
+        return MatchIdArg::Skip;
+    }
+    match v {
+        JsValue::String(text) => MatchIdArg::Bound { session: text.clone(), key: text.clone() },
+        JsValue::Number(n) => MatchIdArg::Bound { session: sqlite_real_text(*n), key: payload::string_of(v) },
+        other if payload::is_bigint(other) => MatchIdArg::Bound { session: payload::string_of(other), key: payload::string_of(other) },
+        _ => MatchIdArg::Unbindable,
+    }
 }

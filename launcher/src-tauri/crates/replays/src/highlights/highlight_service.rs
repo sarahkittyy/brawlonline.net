@@ -144,6 +144,10 @@ pub struct HighlightService {
 /// `stat(fullPath)`: the file's size and `Math.floor(mtimeMs)`.
 async fn stat(full_path: &str) -> Result<(f64, f64), NodeFsError> {
     let path = full_path.to_string();
+    // (On Windows Node gives libuv the path made absolute, `path.toNamespacedPath`, and its error
+    // names that path: `stat 'D:\launcher\x'` for "x"; an empty path stays empty.)
+    #[cfg(windows)]
+    let full_path = &if full_path.is_empty() { String::new() } else { ppo_common::node_path::resolve(&[full_path]) };
     let result = tokio::task::spawn_blocking(move || std::fs::metadata(&path)).await;
     let metadata = match result {
         Ok(Ok(metadata)) => metadata,
