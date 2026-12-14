@@ -292,7 +292,11 @@ impl GameAssetsManager {
                 return Err(IpcError::named("TypeError", "Cannot read properties of null (reading 'length')"))
             }
             Some(Value::Array(list)) if !list.is_empty() => Some(js::js_join(list, ", ")),
+            // What has a length and is no list: a text, or an object with a `length` of its own.
             Some(Value::String(s)) if !s.is_empty() => {
+                return Err(IpcError::named("TypeError", "manifest.missing.join is not a function"))
+            }
+            Some(Value::Object(map)) if map.get("length").is_some_and(|length| js::to_number(length) > 0.0) => {
                 return Err(IpcError::named("TypeError", "manifest.missing.join is not a function"))
             }
             Some(_) => None,

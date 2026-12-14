@@ -1,7 +1,7 @@
 //! What the module's TypeScript took from JavaScript and Node: `JSON.parse` with a JavaScript object's
 //! key order, truthiness, `fs.stat`'s numbers, and the file calls with Node's error texts. Not a file
 //! of the TypeScript.
-// TODO(port): ppo-common should have these (see PORT_NOTES.md, "Needs from others"); ppo-main's
+// TODO(port): these belong in ppo-common (PORTING.md, package 25); ppo-main's
 // node_stat.rs and ppo-brawl-assets' extract.rs carry the same.
 
 use std::path::Path;
@@ -83,6 +83,19 @@ pub fn truthy(v: Option<&Value>) -> bool {
     }
 }
 
+/// `Number(value)` of a JSON value, as a comparison with a number makes it.
+pub fn to_number(v: &Value) -> f64 {
+    match v {
+        Value::Null => 0.0,
+        Value::Bool(b) => f64::from(u8::from(*b)),
+        Value::Number(n) => n.as_f64().unwrap_or(f64::NAN),
+        Value::String(s) => ppo_common::js::string_to_number(s),
+        // A list is its text first: "" of an empty one, the one element's of a list of one.
+        Value::Array(list) => to_number(&Value::String(js_join(list, ","))),
+        Value::Object(_) => f64::NAN,
+    }
+}
+
 /// `String(value)` of a JSON value, as `Array.prototype.join` and a template literal write an element.
 pub fn to_js_string(v: &Value) -> String {
     match v {
@@ -150,10 +163,30 @@ pub fn ms_from_time(time: SystemTime) -> f64 {
     sec * 1000.0 + nsec / 1_000_000.0
 }
 
-/// `fs.statSync(path)`, with Node's error (`ENOENT: no such file or directory, stat '...'`).
+/// A path as an error of Node's `fs` names it. On Windows every `fs` call is given
+/// `path.toNamespacedPath(path)`, and the error's text has that without its `\\?\`: an absolute
+/// path with a drive or a share is written resolved (backslashes, no `..`), any other as it came.
+pub fn error_path(path: &str) -> String {
+    if !cfg!(windows) || path.is_empty() {
+        return path.to_string();
+    }
+    let resolved = ppo_common::node_path::resolve(&[path]);
+    let bytes = resolved.as_bytes();
+    let drive = bytes.len() > 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && bytes[2] == b'\\';
+    let share = bytes.len() > 2 && bytes[0] == b'\\' && bytes[1] == b'\\' && bytes[2] != b'?' && bytes[2] != b'.';
+    if drive || share {
+        resolved
+    } else {
+        path.to_string()
+    }
+}
+
+/// `fs.statSync(path)`, with Node's error (`ENOENT: no such file or directory, stat '...'`). On
+/// Windows libuv says a folder's size is 0 (Windows itself gives some folders a size, System32 one).
 pub fn stat_sync(path: &str) -> Result<Stats, NodeError> {
-    let meta = std::fs::metadata(path).map_err(|e| NodeError::from_io(&e, "stat", path))?;
-    Ok(Stats { size: meta.len() as f64, mtime_ms: meta.modified().map(ms_from_time).unwrap_or(0.0) })
+    let meta = std::fs::metadata(path).map_err(|e| NodeError::from_io(&e, "stat", &error_path(path)))?;
+    let size = if cfg!(windows) && meta.is_dir() { 0.0 } else { meta.len() as f64 };
+    Ok(Stats { size, mtime_ms: meta.modified().map(ms_from_time).unwrap_or(0.0) })
 }
 
 /// `fs.promises.mkdir(dir, { recursive: true })`, with Node's error when something is in the way.
@@ -167,7 +200,7 @@ pub fn mkdir_recursive_sync(dir: &str) -> Result<(), NodeError> {
         if let Ok(meta) = std::fs::metadata(at) {
             if meta.is_file() {
                 let code = if at == Path::new(dir) { "EEXIST" } else { "ENOTDIR" };
-                let message = format!("{code}: {}, mkdir '{}'", description(code), at.to_string_lossy());
+                let message = format!("{code}: {}, mkdir '{}'", description(code), error_path(&at.to_string_lossy()));
                 return Err(NodeError::with_code(code, message));
             }
             break;
@@ -177,17 +210,17 @@ pub fn mkdir_recursive_sync(dir: &str) -> Result<(), NodeError> {
             _ => break,
         }
     }
-    Err(NodeError::from_io(&e, "mkdir", dir))
+    Err(NodeError::from_io(&e, "mkdir", &error_path(dir)))
 }
 
 /// `fs.promises.writeFile(file, data)`.
 pub fn write_file_sync(file: &str, data: &[u8]) -> Result<(), NodeError> {
     std::fs::write(file, data).map_err(|e| {
         if cfg!(windows) && std::fs::metadata(file).is_ok_and(|m| m.is_dir()) {
-            let message = format!("EISDIR: {}, open '{file}'", description("EISDIR"));
+            let message = format!("EISDIR: {}, open '{}'", description("EISDIR"), error_path(file));
             return NodeError::with_code("EISDIR", message);
         }
-        NodeError::from_io(&e, "open", file)
+        NodeError::from_io(&e, "open", &error_path(file))
     })
 }
 
@@ -218,6 +251,17 @@ mod tests {
         assert_eq!(ms_from_time(time), 1_797_156_000.0 * 1000.0 + 123_456_700.0 / 1e6);
         assert_eq!(ms_from_time(UNIX_EPOCH), 0.0);
         assert_eq!(ms_from_time(UNIX_EPOCH - Duration::new(1, 250_000_000)), -2.0 * 1000.0 + 750.0);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_errors_path_is_the_resolved_one() {
+        assert_eq!(error_path("C:/a/b/../c.iso"), "C:\\a\\c.iso");
+        assert_eq!(error_path("C:\\a\\b\\"), "C:\\a\\b");
+        assert_eq!(error_path("//server/share/x/"), "\\\\server\\share\\x");
+        assert_eq!(error_path("\\\\?\\C:\\a/b"), "\\\\?\\C:\\a/b");
+        assert_eq!(error_path(""), "");
+        assert_eq!(stat_sync("C:/no such folder here/x").unwrap_err().message, "ENOENT: no such file or directory, stat 'C:\\no such folder here\\x'");
     }
 
     #[test]

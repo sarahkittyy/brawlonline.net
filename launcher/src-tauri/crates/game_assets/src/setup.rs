@@ -72,8 +72,7 @@ pub struct GameAssetsSetup {
 /// that is nothing.
 fn read_env(env: &(dyn Fn(&str) -> Option<String> + Send + Sync), name: &str) -> Option<String> {
     let value = env(name)?;
-    // (`String.prototype.trim` takes off what `char::is_whitespace` knows and the byte order mark.)
-    let trimmed = value.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
+    let trimmed = ppo_common::js::trim(&value);
     (!trimmed.is_empty()).then(|| trimmed.to_string())
 }
 
