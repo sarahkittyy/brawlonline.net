@@ -116,8 +116,9 @@ impl Place {
     }
 }
 
+/// A Dolphin manager error as the page reads it: with its class's name (DiskSpaceError) when it has one.
 fn of_dolphin(err: DolphinError) -> IpcError {
-    IpcError::new(err.message)
+    err.into()
 }
 
 struct Inner {
@@ -352,7 +353,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GameAssetsSetup) -> 
         when_ready.await;
         LOG.info(format!("Game asset cache: {cache_dir}"));
         if let Err(err) = inner.dolphin_manager.ensure_netplay_user_folder().await {
-            LOG.warn(format!("Could not prepare the Dolphin User folder: Error: {}", err.message));
+            LOG.warn(format!("Could not prepare the Dolphin User folder: {}", err.js_string()));
         }
         manager.refresh(false).await.map(|_| ())
     };
@@ -363,4 +364,16 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GameAssetsSetup) -> 
     });
 
     game_assets
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_dolphin_manager_error_reaches_the_page_with_its_class_name() {
+        let err = of_dolphin(DolphinError::named("DiskSpaceError", "Not enough space"));
+        assert_eq!(err.js_string(), "DiskSpaceError: Not enough space");
+        assert_eq!(of_dolphin(DolphinError::new("gone")).js_string(), "Error: gone");
+    }
 }

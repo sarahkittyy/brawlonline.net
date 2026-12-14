@@ -115,7 +115,8 @@ impl From<SettingsError> for Rejection {
 
 impl From<DolphinError> for Rejection {
     fn from(err: DolphinError) -> Self {
-        Rejection(format!("Error: {err}"))
+        // `${err}`: the class's name (DiskSpaceError) or "Error".
+        Rejection(err.js_string())
     }
 }
 
@@ -778,6 +779,8 @@ mod tests {
         calls: Mutex<Vec<String>>,
         /// The calls that fail (by their text).
         failing: Mutex<Vec<String>>,
+        /// The `name` of the error class they fail with (`None`: a plain `Error`).
+        failing_name: Mutex<Option<&'static str>>,
         listeners: Mutex<Vec<EventListener>>,
     }
 
@@ -788,7 +791,11 @@ mod tests {
                 self.calls.lock().unwrap().push(call.clone());
                 NextTurn(false).await;
                 if self.failing.lock().unwrap().contains(&call) {
-                    Err(DolphinError::new(format!("{call} failed")))
+                    let message = format!("{call} failed");
+                    Err(match *self.failing_name.lock().unwrap() {
+                        Some(name) => DolphinError::named(name, message),
+                        None => DolphinError::new(message),
+                    })
                 } else {
                     Ok(())
                 }
@@ -1130,6 +1137,16 @@ mod tests {
             vec![failing, r#"playback.updateSettings({"inputDisplay":{"enabled":true,"x":30,"y":40,"width":200}})"#]
         );
         assert_eq!(logged(&captured, Level::Error), vec![format!("Unhandled rejection Error: {failing} failed")]);
+
+        // An error class with a name (disk_space.ts' DiskSpaceError): `${err}` names it.
+        let failing = r#"netplay.updateSettings({"inputDisplay":{"enabled":false,"x":1,"y":2,"width":60}})"#;
+        launcher.asked.failing.lock().unwrap().push(failing.into());
+        *launcher.asked.failing_name.lock().unwrap() = Some("DiskSpaceError");
+        launcher.settings.update_setting("inputDisplay", json!({ "enabled": false, "x": 1, "y": 2, "width": 60 })).await.unwrap();
+        settle(&launcher).await;
+        assert_eq!(launcher.asked.take()[0], failing);
+        assert_eq!(logged(&captured, Level::Error), vec![format!("Unhandled rejection DiskSpaceError: {failing} failed")]);
+        *launcher.asked.failing_name.lock().unwrap() = None;
 
         // The disc's folder is not added when "launchGameOnPlay" could not be saved.
         launcher.settings.update_setting("launchGameOnPlay", false).await.unwrap();
