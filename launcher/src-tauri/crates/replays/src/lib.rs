@@ -10,7 +10,7 @@ pub mod highlights;
 // pub mod own_replay_folder;
 // pub mod rebase_replay_paths;
 pub mod replay_format;
-// pub mod stats;
+pub mod stats;
 pub mod types;
 
 // JavaScript's and Node's own behaviour that the results depend on (not files of the TypeScript).

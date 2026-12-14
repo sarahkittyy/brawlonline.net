@@ -21,6 +21,7 @@ Golden files: `node src-tauri/tools/golden/run.js src-tauri/crates/replays/tests
 | `highlights/lrz_clips.ts` | `src/highlights/lrz_clips.rs` | (the same 13) | (the same 210: the longest hold, the clips for 5 hotkeys) |
 | `highlights/analyze_replay.ts` | `src/highlights/analyze_replay.rs` | (the same 13) | (the same 210: 4 analyses each) and 11 files on disk (whole, in progress, no fighter memory, empty, missing, a folder) |
 | `highlights/match_frames.ts` | `src/highlights/match_frames.rs` | none exist | the 11 files on disk (results with and without their frames, of one frame, last before first) |
+| `stats/brawl_stats.ts` (with slippi-js's `generateOverallStats`, `overall.esm.js`) | `src/stats/brawl_stats.rs` | 14 / 14 (`tests/brawl_stats.rs`) | `stats.json`: 56 replays (44 seeded games with wavedashes, dash dances, rolls, named moves, specials by the stick, KOs, with and without the hit record and the L-cancel counters, of 1 to 4 fighters; teams; trades; a quiet game; one and two frames), the whole `StatsType` of each, and 6 files on disk through `read_stats` |
 
 Helpers that are JavaScript's or Node's own behaviour, private to this crate until `ppo-common` has
 them (each marked `TODO(port)`), checked by `tests/js.rs` against `js.json` (made by the launcher's
@@ -37,8 +38,7 @@ Electron as Node):
 ## Not ported yet (part 1)
 
 `highlights/replay_marks.ts`, `all_highlights.ts`, `manual_clips.ts`, `highlight_service.ts`,
-`highlights.worker(.interface).ts`, `stats/brawl_stats.ts`, `own_replay_folder.ts`,
-`rebase_replay_paths.ts`.
+`highlights.worker(.interface).ts`, `own_replay_folder.ts`, `rebase_replay_paths.ts`.
 
 ## Left for part 2
 
@@ -72,6 +72,10 @@ Electron as Node):
   (`node_path.rs`); `JSON.parse` to a value that keeps key order and numbers as doubles, number text,
   `Math.round`, `Math.hypot`, V8's sort (`js.rs`); Node's fs errors (`node_fs.rs`); `inflateSync`
   (`zlib.rs`). All are here privately with `TODO(port)`.
+- slippi-js: `generateOverallStats` and `Timers.PUNISH_RESET_FRAMES` are ported in
+  `stats/brawl_stats.rs`, with its `StatsType` shapes (`Stats`, `Conversion`, `Stock`, `ActionCounts`,
+  `Overall`, `Ratio`); a field that is `undefined` there (`endFrame`, `endPercent`, `deathAnimation`,
+  `ratio`) is written as the bridge's `undefined`.
 - `common/clip_hotkey.ts`: `DEFAULT_CLIP_BUTTONS` is copied in `highlights/lrz_clips.rs`.
 - `common/pplus_releases.ts`: a private copy of what `replay_format.ts` uses is in
   `replay_format.rs` (`pplus_releases`).
