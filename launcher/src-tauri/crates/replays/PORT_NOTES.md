@@ -130,15 +130,30 @@ Part 2 (the list):
 - The indexing workers are threads of this process (`replay-indexing-N`), not threads.js workers:
   the same number for a number of cores, started at the first batch and ended after five idle
   minutes or at the quit, a batch shared out the same way, the same log lines in the same order.
-  A worker cannot fail to start, so "Failed to create worker N", "Worker pool creation failed" and
-  setup's "Failed to create replay indexing pool manager" are never logged; a worker that panics
-  fails its batch with the panic's text.
-- A file the pool did not parse is parsed again inside the batch's transaction, on the database's
-  thread (the original awaited the pool there, on the main thread).
-- The log line of a batch's failed files ("Failed to add N replay(s):  ...") has SQLite's own text
-  ("SqliteError: near ...") as the golden file has it. In the Electron launcher the database is
-  behind kysely's worker and the text there is "[object Object]". A rejection that reaches the page
-  is "[object Object]" here too, as `ppo-database`'s `Database` gives it.
+  This cannot be made the same where a worker fails to start, which neither side can be made to do
+  on purpose: the lines are ported ("Failed to create worker N/M: ...", register_worker's unscoped
+  error line, and "Error: Failed to create any workers for the pool" when none started), but what
+  makes them differs. In the original a threads.js worker fails when its script cannot be loaded or
+  does not answer within 30 s (the line then has threads.js' error with its stack); here when the
+  system refuses a thread (the line has Rust's text of the system's error). setup.ts's "Failed to
+  create replay indexing pool manager" is never logged by either: `createManagedReplayIndexingPool`
+  only makes an object and cannot throw. A worker that panics fails its batch with the panic's text.
+- A batch's file that the pool did not parse is parsed again inside the batch's transaction, on the
+  database's thread, where the original awaited the pool inside the transaction on the main thread.
+  Not a difference anyone can see: in both the transaction holds the only connection while it
+  waits (kysely's connection is taken; here the database's thread is), so other queries wait for
+  the commit in both, and the statements run in the same order. (The case does not arise with
+  either's pool: its parse of a file does not fail.)
+- The log line of a batch's failed files is "Failed to add N replay(s):  { code: 'SQLITE_ERROR' }"
+  for SQLite's errors, as in the Electron launcher, where the database is behind
+  kysely-sqlite-worker and better-sqlite3's error reaches the main thread as a structured clone, a
+  plain object with only `code`, which electron-log writes as that object
+  (`tests/golden/batch_error.golden.ts` runs the launcher's `createDatabase` and formats the line as
+  electron-log does; `provider.json`'s script has the database in its own thread, and
+  `tests/provider.rs` reads its lines as the launcher's). An error of the original's own in that
+  line ("RangeError: Invalid time value") was written with its stack: here its first line. A
+  rejection that reaches the page is "[object Object]" here too, as `ppo-database`'s `Database`
+  gives it.
 - `DatabaseReplayProvider::search_replays` takes the limit and the order (the defaults, 20 and
   newest first, are the endpoint's, as they were); `find_replays_for_matches` answers a list of
   pairs in the order of the original object's keys. `calculate_game_stats` is always its error.

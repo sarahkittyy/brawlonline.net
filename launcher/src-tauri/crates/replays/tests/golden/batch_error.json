@@ -1,0 +1,19 @@
+{
+"files": [
+{"name":"a_good.brep","base64":"iUJSUA0KGgoBAAAAIAAAAKurq6urq6urq6urq6urq6tJTkZPAQAAAJMAAAC2AAAA7GxkaXicPY4xC8IwFIT/y7mm8lLB4a3i4FKXTopDSB5YtEl5SQcp/e+SCsJNx3cft2B6u49oBt8XTEkL2BrMQwBjtjAIQ65I50YB4xoFBj7FKL6cUti67ryrpH86db6IXgL4UKlc5rqi9WGQi9PSD5ulpfbYWNuQ7S0x1eyJ6AaD8edUF18SYKDikwZR8P/eun4BMTQ3mQ=="},
+{"name":"b_no_players.brep","base64":"iUJSUA0KGgoBAAAAIAAAAKurq6urq6urq6urq6urq6tJTkZPAQAAAFoAAABbAAAA1wEdIXicFco9CoAwDAbQu3xzK0kHh5zDSXEoNoP4U4ldpPTuUnjjq3jO+Km9kGV1eEu0Mu2XQhAojJ7ZE09MQt1ARDMcrpz6sHgfmuBgumVLapCKJ1uBcGs/1XkbNg=="},
+{"name":"c_not_a_replay.brep","base64":"bm90IGEgcmVwbGF5"}
+],
+"listed": [
+"c_not_a_replay.brep",
+"b_no_players.brep",
+"a_good.brep"
+],
+"log": [
+"info (): [Request 1] Starting searchReplays for folder: <dir>",
+"info (): [Request 1] Found 3 .slp files on disk (scanned 3 entries), 0 files in database",
+"info (): No replays to delete",
+"info (): Adding 3 new replays to database",
+"warn (): Failed to add 2 replay(s):  { code: 'SQLITE_ERROR' }"
+]
+}

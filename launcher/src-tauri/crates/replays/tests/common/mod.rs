@@ -377,3 +377,17 @@ pub fn game_holding(moves: &[i32], hold: usize) -> Vec<Frame> {
 pub fn game(moves: &[i32]) -> Vec<Frame> {
     game_pressing(moves, 0, L_R_Z)
 }
+
+/// A log line of the golden file as the launcher wrote it: a batch's failed file there has the
+/// error kysely-sqlite-worker hands over, `{ code: ... }` (tests/golden/batch_error.golden.ts runs the
+/// launcher's database), where the script's database had better-sqlite3's SqliteError. Every such
+/// line of the golden files is the players' insert of a file without players, SQLITE_ERROR.
+pub fn as_in_the_launcher(line: String) -> String {
+    match line.split_once("replay(s):  SqliteError: ") {
+        Some((before, message)) => {
+            assert_eq!(message, "near \")\": syntax error", "{line}");
+            format!("{before}replay(s):  {{ code: 'SQLITE_ERROR' }}")
+        }
+        None => line,
+    }
+}

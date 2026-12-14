@@ -270,7 +270,7 @@ async fn the_endpoints_answer_as_the_typescripts_do() {
         let events: Vec<Value> = sent.into_iter().map(|(channel, payload)| json!([channel, payload])).collect();
         let log: Vec<String> =
             captured.take().iter().map(|line| log_line(&format!("{} ({}): {}", line.level.name(), line.scope, line.text))).collect();
-        let theirs_log: Vec<String> = step["log"].as_array().unwrap().iter().map(|line| log_line(line.as_str().unwrap())).collect();
+        let theirs_log: Vec<String> = step["log"].as_array().unwrap().iter().map(|line| common::as_in_the_launcher(log_line(line.as_str().unwrap()))).collect();
 
         let mut case = step.as_object().unwrap().clone();
         for key in ["output", "events", "log"] {

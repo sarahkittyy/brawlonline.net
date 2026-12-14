@@ -440,7 +440,7 @@ async fn the_replay_list_does_what_the_typescript_does_on_the_same_folders() {
             .collect();
         let mut log: Vec<String> =
             captured.take().iter().map(|line| without_times(&format!("{} ({}): {}", line.level.name(), line.scope, line.text))).collect();
-        let mut theirs_log: Vec<String> = step["log"].as_array().unwrap().iter().map(|l| l.as_str().unwrap().to_string()).collect();
+        let mut theirs_log: Vec<String> = step["log"].as_array().unwrap().iter().map(|l| common::as_in_the_launcher(l.as_str().unwrap().to_string())).collect();
         if op == "race" {
             // (Two searches' lines, each in its order; how they fall between each other is the moment's.)
             log.sort();

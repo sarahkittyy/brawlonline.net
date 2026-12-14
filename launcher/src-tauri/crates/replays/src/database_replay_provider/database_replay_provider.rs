@@ -120,6 +120,19 @@ impl InsertError {
             InsertError::Other(err) => err,
         }
     }
+
+    /// The error of a file of a batch as the log line has it (`log.warn("Failed to add N
+    /// replay(s): ", err)`, electron-log formatting the error as an argument of its own). SQLite's
+    /// error comes from kysely-sqlite-worker's thread as a structured clone of better-sqlite3's
+    /// SqliteError, which is a plain object with only `code` (its message is not an own enumerable
+    /// field): `{ code: 'SQLITE_ERROR' }`. An Error of the original's own was written with its stack,
+    /// of which this is the first line.
+    fn batch_text(self) -> String {
+        match self {
+            InsertError::Database(DatabaseError::Sqlite(e) | DatabaseError::Worker(e)) => format!("{{ code: '{}' }}", e.code),
+            other => other.into_provider().to_string(),
+        }
+    }
 }
 
 /// `onProgress`.
@@ -910,7 +923,7 @@ impl DatabaseReplayProvider {
                                 insert_player(trx, &new_players)?;
                                 Ok(())
                             });
-                            results.push(inserted.map_err(|err: InsertError| err.into_provider().to_string()));
+                            results.push(inserted.map_err(InsertError::batch_text));
                         }
 
                         Ok(results)
