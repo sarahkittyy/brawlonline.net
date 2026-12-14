@@ -172,6 +172,55 @@ macro_rules! assert_json_eq {
     };
 }
 
+/// What the page reads of a value in the bridge's form (an answer, an event's payload, codec.ts
+/// `encode`'s output in a golden file): the same value with its numbers written one way (`1.0` and
+/// `1` are one number to the page, which parses them), and `undefined`, NaN, -0, a Date and bytes
+/// kept as their tags, so that a key that is `undefined` is not the same as a key left out.
+pub fn page_value(wire: &Value) -> Value {
+    crate::js_value::JsValue::from_wire(wire).to_wire()
+}
+
+/// `json_difference` of what the page reads of two bridge-form values (`page_value`): key order,
+/// `undefined` keys, array holes (`undefined` items), NaN, -0 and Dates count; how a number is
+/// written does not.
+pub fn page_difference(got: &Value, want: &Value) -> Option<String> {
+    json_difference(&page_value(got), &page_value(want))
+}
+
+/// Panics, naming `what` and the first difference, unless the page reads `got` as `want`
+/// (`page_difference`).
+#[track_caller]
+pub fn assert_same_page_value(got: &Value, want: &Value, what: impl std::fmt::Display) {
+    if let Some(difference) = page_difference(got, want) {
+        panic!("{what}: {difference}\n  got  {got}\n  want {want}");
+    }
+}
+
+/// `assert_json_eq!` for what the page receives: the port's wire answer or event payload against
+/// a golden recorded in the bridge's form (codec.ts `encode`), compared as `page_difference` does.
+/// Takes what `assert_json_eq!` takes (values, `Option`s, lists of them).
+#[macro_export]
+macro_rules! assert_page_eq {
+    ($got:expr, $want:expr $(,)?) => {
+        match (&$got, &$want) {
+            (got, want) => $crate::testing::assert_same_page_value(
+                &$crate::testing::CarriesJson::compared(got),
+                &$crate::testing::CarriesJson::compared(want),
+                format_args!("{} == {}", stringify!($got), stringify!($want)),
+            ),
+        }
+    };
+    ($got:expr, $want:expr, $($arg:tt)+) => {
+        match (&$got, &$want) {
+            (got, want) => $crate::testing::assert_same_page_value(
+                &$crate::testing::CarriesJson::compared(got),
+                &$crate::testing::CarriesJson::compared(want),
+                format_args!($($arg)+),
+            ),
+        }
+    };
+}
+
 /// `value` with every object's keys sorted, at every depth: for comparing a part whose key order
 /// the original does not fix (a test applies it to both sides, and says why the order is free).
 pub fn without_key_order(value: &Value) -> Value {
@@ -254,6 +303,23 @@ mod tests {
         assert!(!same_js_value(&JsValue::Number(f64::NAN), &JsValue::Null));
         assert!(!same_js_value(&JsValue::Date(0.0), &JsValue::Number(0.0)));
         assert!(same_js_value(&JsValue::Number(f64::NAN), &JsValue::Number(f64::NAN)));
+    }
+
+    /// What the page reads: an undefined key is not a missing key, a hole is an undefined item, but
+    /// `1.0` and `1` (and a Date's time either way) are the same.
+    #[test]
+    fn page_values_keep_undefined_and_ignore_number_text() {
+        let undefined = json!({ "$ppo": "undefined" });
+        let with = json!({ "a": 1, "b": undefined });
+        assert!(page_difference(&with, &json!({ "a": 1 })).is_some());
+        assert!(page_difference(&json!({ "a": 1 }), &with).is_some());
+        assert!(page_difference(&json!({ "b": undefined, "a": 1 }), &with).is_some());
+        assert!(page_difference(&json!([undefined]), &json!([null])).is_some());
+        assert!(page_difference(&json!({ "n": { "$ppo": "number", "v": "-0" } }), &json!({ "n": 0 })).is_some());
+        assert!(page_difference(&json!({ "a": 1.0, "b": undefined }), &with).is_none());
+        assert!(page_difference(&json!({ "$ppo": "date", "v": 5.0 }), &json!({ "$ppo": "date", "v": 5 })).is_none());
+        crate::assert_page_eq!(Some(json!({ "a": 1.0, "b": undefined })), Some(&with), "{}", 1);
+        assert!(std::panic::catch_unwind(|| crate::assert_page_eq!(json!({ "a": 1 }), with)).is_err());
     }
 
     #[test]
