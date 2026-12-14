@@ -28,6 +28,10 @@ This file is kept current with every commit of the crate.
 | `dolphin/brawl_disc.ts` | `src/brawl_disc.rs` | none in the original | none (two constants) |
 | `dolphin/setup_progress.ts` | `src/setup_progress.rs` | 5 / 5 | none |
 | `dolphin/repeat_play.ts` | `src/repeat_play.rs` | 5 / 5 | `leaves.json`: 7 `repeatsStart` calls |
+| `dolphin/missing_dlls.ts` | `src/missing_dlls.rs` | 5 / 5 | `tools.json`: 473 PE files (whole, cut short, damaged): the imports, or Node's out-of-range error text |
+| `dolphin/dolphin_tool.ts` | `src/dolphin_tool.rs` | none in the original | none |
+| `dolphin/game_data.ts` | `src/game_data.rs` | 5 / 5 | `tools.json`: 63 `gamedata` answers (parsed, described, or the error), 24 progress lines, 18 file headers, 301 numbers in base 16 |
+| `dolphin/playkey.ts` | `src/playkey.rs` | none in the original | `tools.json`: 4 `user.json` files |
 
 Helpers the port stands on, written here until `ppo-common` has them:
 
@@ -39,7 +43,6 @@ Helpers the port stands on, written here until `ppo-common` has them:
 
 ## Not ported yet
 
-`missing_dlls.ts`, `game_data.ts`, `dolphin_tool.ts`, `playkey.ts`,
 `room_watch_files.ts`, `app_image_env/`, `rosetta/`, `mp4_concat.ts`,
 `render_queue.ts`, `snapshot_makers.ts`, `search_game_art.ts`.
 

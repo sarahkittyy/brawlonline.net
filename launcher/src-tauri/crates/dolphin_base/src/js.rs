@@ -366,7 +366,7 @@ impl Serialize for JsNumber {
         let x = self.0;
         if !x.is_finite() {
             serializer.serialize_unit()
-        } else if x.trunc() == x && x.abs() < 9.007_199_254_740_992e15 {
+        } else if x.trunc() == x && x.abs() <= 9.007_199_254_740_992e15 {
             serializer.serialize_i64(x as i64)
         } else {
             serializer.serialize_f64(x)
@@ -399,4 +399,144 @@ pub fn json_stringify_pretty<T: Serialize>(value: &T, indent: usize) -> String {
 /// How JavaScript's default `sort()` orders two strings: by UTF-16 code units.
 pub fn cmp_utf16(a: &str, b: &str) -> std::cmp::Ordering {
     a.encode_utf16().cmp(b.encode_utf16())
+}
+
+/// `JSON.stringify(value, null, indent)` of parsed JSON (`JSON.parse`'s value written again): the
+/// keys in their order, the numbers as JavaScript writes its doubles (`1`, not `1.0`).
+pub fn json_stringify_value_pretty(value: &serde_json::Value, indent: usize) -> String {
+    let mut out = String::new();
+    write_value(value, indent, 0, &mut out);
+    out
+}
+
+/// `JSON.stringify(value)` of parsed JSON.
+pub fn json_stringify_value(value: &serde_json::Value) -> String {
+    let mut out = String::new();
+    write_value(value, 0, 0, &mut out);
+    out
+}
+
+fn write_value(value: &serde_json::Value, indent: usize, depth: usize, out: &mut String) {
+    use serde_json::Value;
+    let newline = |out: &mut String, depth: usize| {
+        if indent > 0 {
+            out.push('\n');
+            out.push_str(&" ".repeat(indent * depth));
+        }
+    };
+    match value {
+        Value::Number(n) => {
+            let x = n.as_f64().unwrap_or(f64::NAN);
+            out.push_str(&if x.is_finite() { number_to_string(x) } else { "null".to_string() });
+        }
+        Value::Array(items) => {
+            if items.is_empty() {
+                out.push_str("[]");
+                return;
+            }
+            out.push('[');
+            for (i, item) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                newline(out, depth + 1);
+                write_value(item, indent, depth + 1, out);
+            }
+            newline(out, depth);
+            out.push(']');
+        }
+        Value::Object(map) => {
+            if map.is_empty() {
+                out.push_str("{}");
+                return;
+            }
+            out.push('{');
+            for (i, (key, item)) in map.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                newline(out, depth + 1);
+                out.push_str(&serde_json::to_string(key).expect("a string"));
+                out.push(':');
+                if indent > 0 {
+                    out.push(' ');
+                }
+                write_value(item, indent, depth + 1, out);
+            }
+            newline(out, depth);
+            out.push('}');
+        }
+        other => out.push_str(&serde_json::to_string(other).expect("a JSON value")),
+    }
+}
+
+/// `x.toString(16)`, as V8 writes it (DoubleToRadixCString): the double's own hexadecimal digits,
+/// whole and fraction ("f800000", "ff.c", "-0.8"). (Only base 16, which game_data.ts uses: in a
+/// base that is not a power of two V8's digits past 2^53 are neither the number's nor zeros.)
+pub fn number_to_string_hex(x: f64) -> String {
+    if !x.is_finite() {
+        return number_to_string(x);
+    }
+    if x == 0.0 {
+        return "0".to_string();
+    }
+    const CHARS: &[u8] = b"0123456789abcdef";
+    let radix = 16.0;
+    let negative = x < 0.0;
+    let value = x.abs();
+    let mut integer = value.floor();
+    let mut fraction = value - integer;
+    let next = f64::from_bits(value.to_bits() + 1);
+    let mut delta = (0.5 * (next - value)).max(f64::from_bits(1));
+    let mut fraction_digits: Vec<u8> = Vec::new();
+    if fraction >= delta {
+        loop {
+            fraction *= radix;
+            delta *= radix;
+            let digit = fraction as u32;
+            fraction_digits.push(digit as u8);
+            fraction -= digit as f64;
+            if (fraction > 0.5 || (fraction == 0.5 && digit & 1 == 1)) && fraction + delta > 1.0 {
+                // Round up, carrying into the digits before.
+                loop {
+                    match fraction_digits.pop() {
+                        None => {
+                            integer += 1.0;
+                            break;
+                        }
+                        Some(last) => {
+                            if last + 1 < 16 {
+                                fraction_digits.push(last + 1);
+                                break;
+                            }
+                        }
+                    }
+                }
+                break;
+            }
+            if fraction < delta {
+                break;
+            }
+        }
+    }
+    // (Dividing a double by 16 is exact, so these are the integer's own digits at any size.)
+    let mut integer_digits: Vec<u8> = Vec::new();
+    loop {
+        let remainder = integer % radix;
+        integer_digits.push(remainder as u8);
+        integer = (integer - remainder) / radix;
+        if integer <= 0.0 {
+            break;
+        }
+    }
+    let mut out = String::new();
+    if negative {
+        out.push('-');
+    }
+    out.extend(integer_digits.iter().rev().map(|d| CHARS[*d as usize] as char));
+    if !fraction_digits.is_empty() {
+        out.push('.');
+        out.extend(fraction_digits.iter().map(|d| CHARS[*d as usize] as char));
+    }
+    out
 }

@@ -38,3 +38,9 @@ mod config;
 mod leaves;
 #[path = "port/netplay_args.rs"]
 mod netplay_args;
+#[path = "port/game_data.rs"]
+mod game_data;
+#[path = "port/missing_dlls.rs"]
+mod missing_dlls;
+#[path = "port/playkey.rs"]
+mod playkey;
