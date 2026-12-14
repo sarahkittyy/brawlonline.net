@@ -177,6 +177,101 @@ pub fn math_round(n: f64) -> f64 {
     }
 }
 
+/// `Number(s)` of a string: white space trimmed, "" is 0, decimal with an optional exponent,
+/// `0x`/`0o`/`0b` whole numbers, `Infinity`; anything else NaN.
+pub fn string_to_number(s: &str) -> f64 {
+    let t = trim(s);
+    if t.is_empty() {
+        return 0.0;
+    }
+    for (prefixes, radix) in [(["0x", "0X"], 16u32), (["0o", "0O"], 8), (["0b", "0B"], 2)] {
+        if let Some(digits) = t.strip_prefix(prefixes[0]).or_else(|| t.strip_prefix(prefixes[1])) {
+            if digits.is_empty() || !digits.chars().all(|c| c.is_digit(radix)) {
+                return f64::NAN;
+            }
+            // Exact while it fits 128 bits (then rounded once, as JavaScript does); longer ones are
+            // far past any number the launcher reads.
+            return match u128::from_str_radix(digits, radix) {
+                Ok(n) => n as f64,
+                Err(_) => digits.chars().fold(0.0, |acc, c| acc * f64::from(radix) + f64::from(c.to_digit(radix).unwrap_or(0))),
+            };
+        }
+    }
+    let (negative, body) = match t.as_bytes()[0] {
+        b'-' => (true, &t[1..]),
+        b'+' => (false, &t[1..]),
+        _ => (false, t),
+    };
+    let magnitude = if body == "Infinity" {
+        f64::INFINITY
+    } else {
+        // StrDecimalLiteral: digits [. [digits]] [exponent] or . digits [exponent].
+        let bytes = body.as_bytes();
+        let mut i = 0;
+        let mut int_digits = 0;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            i += 1;
+            int_digits += 1;
+        }
+        let mut frac_digits = 0;
+        if i < bytes.len() && bytes[i] == b'.' {
+            i += 1;
+            while i < bytes.len() && bytes[i].is_ascii_digit() {
+                i += 1;
+                frac_digits += 1;
+            }
+        }
+        if int_digits == 0 && frac_digits == 0 {
+            return f64::NAN;
+        }
+        if i < bytes.len() && (bytes[i] == b'e' || bytes[i] == b'E') {
+            i += 1;
+            if i < bytes.len() && (bytes[i] == b'+' || bytes[i] == b'-') {
+                i += 1;
+            }
+            let mut exp_digits = 0;
+            while i < bytes.len() && bytes[i].is_ascii_digit() {
+                i += 1;
+                exp_digits += 1;
+            }
+            if exp_digits == 0 {
+                return f64::NAN;
+            }
+        }
+        if i != bytes.len() {
+            return f64::NAN;
+        }
+        match body.parse::<f64>() {
+            Ok(n) => n,
+            Err(_) => return f64::NAN,
+        }
+    };
+    if negative {
+        -magnitude
+    } else {
+        magnitude
+    }
+}
+
+/// ToInt32: what a number is to `&`, `|`, `>>`: its whole part modulo 2^32, as a signed 32-bit value.
+pub fn to_int32(n: f64) -> i32 {
+    if !n.is_finite() {
+        return 0;
+    }
+    let wrapped = n.trunc().rem_euclid(4_294_967_296.0);
+    (wrapped as u32) as i32
+}
+
+/// ToUint32: what a number is to `>>>`.
+pub fn to_uint32(n: f64) -> u32 {
+    to_int32(n) as u32
+}
+
+/// `Number.isInteger(n)`.
+pub fn is_integer(n: f64) -> bool {
+    n.is_finite() && n.fract() == 0.0
+}
+
 /// `JSON.stringify(s)` of a string.
 pub fn json_string(s: &str) -> String {
     serde_json::to_string(s).expect("a string is JSON")
@@ -249,6 +344,18 @@ mod tests {
             assert_eq!(s.to_uppercase(), case["upper"].as_str().unwrap(), "{case}");
             assert_eq!(json_string(s), case["json"].as_str().unwrap(), "{case}");
             assert_eq!(slice(s, 1, Some(-1)), case["slice"].as_str().unwrap(), "{case}");
+            count += 1;
+        }
+        for case in golden["stringToNumber"].as_array().unwrap() {
+            let n = string_to_number(case["s"].as_str().unwrap());
+            assert_eq!(format!("{:016x}", n.to_bits()), case["bits"].as_str().unwrap(), "{case}");
+            count += 1;
+        }
+        for case in golden["toInt32"].as_array().unwrap() {
+            let n = bits(&case["bits"]);
+            assert_eq!(i64::from(to_int32(n)), case["int32"].as_i64().unwrap(), "{case}");
+            assert_eq!(u64::from(to_uint32(n)), case["uint32"].as_u64().unwrap(), "{case}");
+            assert_eq!(is_integer(n), case["isInteger"].as_bool().unwrap(), "{case}");
             count += 1;
         }
         let sorted: Vec<&str> = golden["sorted"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();

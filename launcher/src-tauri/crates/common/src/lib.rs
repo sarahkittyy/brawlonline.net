@@ -4,10 +4,14 @@
 pub mod js;
 
 // src/common
+pub mod chat_key;
 pub mod chunk;
+pub mod clip_hotkey;
 pub mod clip_resolution;
 pub mod constants;
 pub mod delay;
+pub mod input_delay;
+pub mod input_display;
 pub mod interface_zoom;
 pub mod launcher_update;
 pub mod preconditions;

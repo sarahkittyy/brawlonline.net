@@ -21,6 +21,10 @@ default sort order, `String(n)`, `toFixed`, `Math.round`, `setTimeout`'s delay).
 | `common/chunk.ts` | `chunk.rs` | no test file | - |
 | `common/clip_resolution.ts` | `clip_resolution.rs` | no test file | - |
 | `common/interface_zoom.ts` | `interface_zoom.rs` | no test file | - |
+| `common/chat_key.ts` | `chat_key.rs` | 5 / 5 | `chat_key.json`: 6696 key presses (every code, 20 layouts' symbols, 4 platforms, modifiers), 194 labels |
+| `common/input_display.ts` | `input_display.rs` (not `INPUT_DISPLAY_LAYOUTS`, the page's preview) | 2 / 3 | `input_display.json`: 1035 stored values, 8 picture shapes |
+| `common/input_delay.ts` | `input_delay.rs` | 14 / 14 | `input_delay.json`: 74 stored values, 26 numbers through every function, 624 offline cases |
+| `common/clip_hotkey.ts` | `clip_hotkey.rs` | 5 / 5 | `clip_hotkey.json`: 340 masks, 224 histories each at 11 times and with 6 new hotkeys |
 | `utils/is_subdirectory.ts` | `is_subdirectory.rs` (+ `node_path.rs`: Node's `path.relative`/`resolve`/`isAbsolute`, win32 and posix) | no test file | `is_subdirectory.json`: 3182 pairs, each with win32 and posix `resolve`, `relative`, `isAbsolute`, `isSubdirectory` |
 | `utils/file_exists.ts` | `file_exists.rs` | no test file | - |
 | `utils/copy_file.ts` | `copy_file.rs` | 13 / 13 | `copy_file.json`: 30 hashes with their progress reports, 24 `throttleProgress` runs, the read-only copy |
@@ -55,7 +59,18 @@ How TypeScript shapes became Rust ones:
 - `node_fs::rm_recursive_force` and `node_fs::cp_recursive` are Node's `fs.promises.rm(p, { recursive: true, force: true })`
   and `fs.promises.cp(a, b, { recursive: true, errorOnExist: true, force: false })` by Node's own
   steps (rimraf.js, cp.js), for other ports that call them directly.
+- A setting that can hold anything (the settings file, Dolphin.ini, a payload) is taken as
+  `&serde_json::Value`, as the TypeScript takes `unknown`: `normalize_input_delay(&Value)`,
+  `normalize_input_display(&Value)`, `clip_buttons_at(&[Value], time)`. What comes out is typed
+  (`i32` delays, `InputDisplaySettings`, `u32` button masks). JSON has no `undefined` or `NaN`: a
+  missing setting is `Value::Null` (or `&[]` for a list, `None` where the TypeScript tells the two apart).
 - `appVersion` reads `release/app/package.json` with `include_str!` at build time (no copy).
+
+## Tests not ported
+
+- `input_display.test.ts` "draws every controller inside its 200 x 100 canvas": it tests
+  `INPUT_DISPLAY_LAYOUTS`, which only the page's preview draws (`src/renderer`), so the layouts are
+  not in the crate.
 
 ## Differences
 
