@@ -218,6 +218,38 @@ pplusVersionStates (it reads the hosted versions index); EmissaryRecomp (play, p
 the move refusals while a Project+ download or a render runs; a replays move that fails half-way;
 old files that cannot be deleted; `_repairBundledDolphin` with a broken install.
 
+## What is left
+
+Every method, setup.ts, ipc.ts and the traits are ported. Left: golden steps of the launch paths
+that need Project+'s files, which no golden run has yet (the "Not covered" list above). The next
+step, exactly:
+
+1. In `manager.golden.ts` (and the same in `golden_manager.rs`), a section `installed()` on a
+   fresh folder with the stand-in as Dolphin (`PPO_DOLPHIN_PATH`, `PPO_DOLPHIN_USER_TEMPLATE` as
+   `closing()` sets them) and a made-up installed Project+ v3.2.1, so that
+   `missingProjectPlusFiles` (install/pplus_release.ts) answers nothing and nothing is downloaded:
+   `<userData>/netplay/User/Wii/sd.raw` a FAT image with a `/Project+` folder (the script makes it
+   with the TypeScript FAT writer one_card_migration.test.ts uses, the Rust test with
+   ppo-brawl-assets' `fat32_writer`; both write the same bytes only if the writer is the same:
+   compare the tree's card as "<card>" and not its bytes), the two DOLs
+   `User/Launcher/Project+ Netplay Launcher.dol` and `... Offline Launcher.dol`,
+   `<userData>/netplay/pplus/pplus.json` `{"version":"v3.2.1"}` and
+   `<userData>/netplay/pplus/NetplaySave/` with one file. `TestHooks.load_plugin` (and the script's
+   `vi.mock` stand-in, as `plus_family_sd_card_jobs.test.ts` does) gives the plugin; `fetch` offline.
+2. Steps: Play (`launchNetplayDolphin`) without a disc set (the error), then with a made-up disc
+   file as `isoPath` (the stand-in's command line and environment, the card's plugin files, the
+   CLOSED event); a replay with that disc (`launchPlaybackDolphin`: the comm file, the command
+   line); a render (`launchRenderDolphin` through the render queue: the render User folder, its
+   command line); the move refusals while a render runs ("Wait for the videos being rendered to
+   finish first.") and while `projectPlusInstall` is set (set it through a download that a
+   stand-in `fetch` holds open: the refusal text, then let it fail); `_repairBundledDolphin`
+   with a packaged bundle whose executable is gone (as `bundled()` makes it).
+3. EmissaryRecomp launch and close need an EmissaryRecomp stand-in (`set_emissary` with
+   `EmissaryOptions` pointing at a copy of the stand-in as its program): Play with
+   `playProjectPlusWith: "emissary"`, its CLOSED event, `closeEmissaryForUpdate` while it runs.
+4. Then the endpoints golden can take downloadDolphin, softResetDolphin, hardResetDolphin,
+   launchNetplayDolphin, viewSlpReplay and playing/queuing highlights on the same made-up install.
+
 ## Needs from others
 
 - **The app (`DolphinHost`)**: `show_message_box(MessageBoxOptions) -> u32` as
