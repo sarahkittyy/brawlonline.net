@@ -1,0 +1,203 @@
+//! The launcher's old main process (Electron, no window), run beside this one while the port is
+//! under way: launcher/src/tauri/sidecar/main.ts. It answers every endpoint that Rust does not have
+//! yet. One JSON message per line over a local socket.
+
+use crate::env::AppEnv;
+use anyhow::{anyhow, Context, Result};
+use interprocess::local_socket::tokio::prelude::*;
+use interprocess::local_socket::{GenericFilePath, ListenerOptions};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::sync::{mpsc, oneshot, watch};
+
+/// How long a call waits for the old main process to come up (it loads 2 MB of JavaScript first).
+const READY_TIMEOUT: Duration = Duration::from_secs(60);
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Ready {
+    pub channels: HashSet<String>,
+    #[serde(rename = "sendChannels")]
+    pub send_channels: HashSet<String>,
+    pub version: String,
+}
+
+type Reply = Result<Value, String>;
+
+pub struct Sidecar {
+    outgoing: mpsc::UnboundedSender<String>,
+    pending: Mutex<HashMap<u64, oneshot::Sender<Reply>>>,
+    next_id: AtomicU64,
+    ready: watch::Receiver<Option<Arc<Ready>>>,
+}
+
+fn socket_path() -> String {
+    let id = std::process::id();
+    if cfg!(windows) {
+        format!(r"\\.\pipe\ppo-sidecar-{id}")
+    } else {
+        std::env::temp_dir().join(format!("ppo-sidecar-{id}.sock")).to_string_lossy().into_owned()
+    }
+}
+
+impl Sidecar {
+    /// Starts the process. `on_event` gets each event it sends to the page's windows.
+    pub fn start(env: &AppEnv, on_event: impl Fn(String, Vec<Value>) + Send + Sync + 'static) -> Arc<Self> {
+        let (outgoing, mut to_write) = mpsc::unbounded_channel::<String>();
+        let (ready_tx, ready) = watch::channel(None);
+        let sidecar = Arc::new(Self { outgoing, pending: Mutex::new(HashMap::new()), next_id: AtomicU64::new(1), ready });
+
+        let this = sidecar.clone();
+        let env = env.clone();
+        tauri::async_runtime::spawn(async move {
+            // (The socket and the process belong to the async runtime: made here, inside it.)
+            let path = socket_path();
+            let started = (|| -> Result<_> {
+                #[cfg(unix)]
+                let _ = std::fs::remove_file(&path);
+                let name = path.as_str().to_fs_name::<GenericFilePath>()?;
+                let listener = ListenerOptions::new().name(name).create_tokio().context("the sidecar's socket")?;
+                let mut command = tokio::process::Command::new(&env.electron);
+                command
+                    .arg(&env.sidecar_dir)
+                    .current_dir(&env.launcher_dir)
+                    .env("PPO_SIDECAR_PIPE", &path)
+                    .env("PPO_SIDECAR_USER_DATA", &env.user_data_dir)
+                    .env("PPO_ASSET_CACHE", &env.asset_cache_root)
+                    .env("NODE_ENV", "production")
+                    .env_remove("ELECTRON_RUN_AS_NODE")
+                    .kill_on_drop(true);
+                let child = command.spawn().with_context(|| format!("starting {}", env.electron.display()))?;
+                Ok((listener, child))
+            })();
+            let (listener, mut child) = match started {
+                Ok(started) => started,
+                Err(err) => {
+                    log::error!("The launcher's main process did not start: {err:#}");
+                    eprintln!("The launcher's main process did not start: {err:#}");
+                    return;
+                }
+            };
+            let connection = tokio::select! {
+                connection = listener.accept() => connection,
+                status = child.wait() => {
+                    log::error!("The sidecar ended before it connected: {status:?}");
+                    return;
+                }
+            };
+            let connection = match connection {
+                Ok(connection) => connection,
+                Err(err) => {
+                    log::error!("The sidecar did not connect: {err}");
+                    return;
+                }
+            };
+            let (reader, mut writer) = connection.split();
+            tauri::async_runtime::spawn(async move {
+                while let Some(line) = to_write.recv().await {
+                    if writer.write_all(line.as_bytes()).await.is_err() || writer.write_all(b"\n").await.is_err() {
+                        break;
+                    }
+                }
+            });
+            let mut lines = BufReader::new(reader).lines();
+            loop {
+                tokio::select! {
+                    line = lines.next_line() => match line {
+                        Ok(Some(line)) => this.on_line(&line, &ready_tx, &on_event),
+                        _ => break,
+                    },
+                    _ = child.wait() => break,
+                }
+            }
+            log::error!("The sidecar is gone");
+            // Calls still waiting fail now instead of never.
+            for (_, waiter) in this.pending.lock().unwrap().drain() {
+                let _ = waiter.send(Err("Error: the launcher's main process stopped".into()));
+            }
+            let _ = ready_tx.send(None);
+        });
+        sidecar
+    }
+
+    fn on_line(&self, line: &str, ready_tx: &watch::Sender<Option<Arc<Ready>>>, on_event: &(impl Fn(String, Vec<Value>) + ?Sized)) {
+        let Ok(mut message) = serde_json::from_str::<Value>(line) else {
+            log::warn!("The sidecar sent a line that is not JSON: {line:.200}");
+            return;
+        };
+        match message.get("type").and_then(Value::as_str) {
+            Some("ready") => match serde_json::from_value::<Ready>(message) {
+                Ok(ready) => {
+                    log::info!("The sidecar is ready: launcher {}, {} endpoints", ready.version, ready.channels.len());
+                    let _ = ready_tx.send(Some(Arc::new(ready)));
+                }
+                Err(err) => log::error!("The sidecar's ready message: {err}"),
+            },
+            Some("event") => {
+                let channel = message.get("channel").and_then(Value::as_str).unwrap_or_default().to_string();
+                let args = match message.get_mut("args").map(Value::take) {
+                    Some(Value::Array(args)) => args,
+                    _ => Vec::new(),
+                };
+                on_event(channel, args);
+            }
+            _ => {
+                let Some(id) = message.get("id").and_then(Value::as_u64) else { return };
+                let Some(waiter) = self.pending.lock().unwrap().remove(&id) else { return };
+                let reply = if message.get("ok").and_then(Value::as_bool) == Some(true) {
+                    Ok(message.get_mut("value").map(Value::take).unwrap_or(Value::Null))
+                } else {
+                    Err(message.get("error").and_then(Value::as_str).unwrap_or("Error").to_string())
+                };
+                let _ = waiter.send(reply);
+            }
+        }
+    }
+
+    /// What the process has handlers for, once it is up.
+    pub async fn ready(&self) -> Result<Arc<Ready>> {
+        let mut ready = self.ready.clone();
+        let wait = async {
+            loop {
+                if let Some(ready) = ready.borrow_and_update().clone() {
+                    return Ok(ready);
+                }
+                if ready.changed().await.is_err() {
+                    return Err(anyhow!("the launcher's main process stopped"));
+                }
+            }
+        };
+        tokio::time::timeout(READY_TIMEOUT, wait).await.map_err(|_| anyhow!("the launcher's main process did not start"))?
+    }
+
+    async fn request(&self, mut message: Value) -> Reply {
+        self.ready().await.map_err(|err| format!("Error: {err}"))?;
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        message["id"] = json!(id);
+        let (tx, rx) = oneshot::channel();
+        self.pending.lock().unwrap().insert(id, tx);
+        if self.outgoing.send(message.to_string()).is_err() {
+            self.pending.lock().unwrap().remove(&id);
+            return Err("Error: the launcher's main process stopped".into());
+        }
+        rx.await.unwrap_or_else(|_| Err("Error: the launcher's main process stopped".into()))
+    }
+
+    /// `ipcRenderer.invoke`: the handler's answer (already `{ result, payloadHash }`), or the thrown
+    /// value's text.
+    pub async fn invoke(&self, channel: &str, payload: Value) -> Reply {
+        self.request(json!({ "type": "invoke", "channel": channel, "payload": payload })).await
+    }
+
+    pub async fn send_sync(&self, channel: &str, args: Vec<Value>) -> Reply {
+        self.request(json!({ "type": "sendSync", "channel": channel, "args": args })).await
+    }
+
+    pub fn send(&self, channel: &str, args: Vec<Value>) {
+        let _ = self.outgoing.send(json!({ "type": "send", "channel": channel, "args": args }).to_string());
+    }
+}

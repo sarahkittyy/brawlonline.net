@@ -1,0 +1,222 @@
+# The launcher in Rust (Tauri)
+
+Branch `tauri-launcher`. The goal: the same launcher, in every way a player or the servers can tell,
+with its main process written in Rust and its window a Tauri one. Nothing is "close enough": a
+difference from the Electron launcher is a bug of the port, unless it is listed under
+[Differences that are decided](#differences-that-are-decided).
+
+## How it fits together
+
+```
+launcher/
+  src/renderer/         the page: React, unchanged, one build for both launchers
+  src/main/preload.ts   what the page calls (window.electron): unchanged
+  src/*/ipc.ts          the endpoints' names and payloads: unchanged, the contract
+  src/*/api.ts          the page's half of each endpoint: unchanged
+  src/tauri/bridge/     the preload built for the Tauri page ("electron" is a stand-in there)
+  src/tauri/codec.ts    values JSON cannot carry (undefined, Date, bytes), both ways
+  src/tauri/sidecar/    TEMPORARY: the old main process without a window
+  src-tauri/
+    app/                the Tauri app: window, app:// and game-asset:// pages, call routing
+    crates/ipc/         Registry (handlers), Events (to the page), js (undefined, dates, bytes)
+    crates/core/        AppInfo (name, version, folders), Scope (the log)
+    crates/<module>/    one crate per module of the old main process
+    tools/parity/       compares the two launchers while both run
+    tools/golden/       makes reference answers from the TypeScript
+```
+
+The page does not know which launcher it is in. Under Electron its preload talks to the main process
+over Electron's IPC. Under Tauri the same preload code is the "bridge", and every call
+(`ipcRenderer.invoke(channel, payload)`) reaches `app/src/host.rs`, which gives it to the endpoint's
+Rust handler if one is registered, and otherwise to the **sidecar**: the launcher's Electron main
+process started hidden, with all of its modules, answering over a local socket. So the Tauri
+launcher works in full today, and each endpoint moves to Rust when its handler is registered. When
+the last one has moved, the sidecar and `src/tauri/sidecar` are deleted.
+
+`PPO_BACKEND` picks the routing: `mixed` (default: Rust where registered, else the sidecar), `node`
+(the sidecar for everything it has), `rust` (no sidecar; an endpoint without a handler fails).
+
+A module is switched to Rust **whole**: the modules share state inside one process (the settings,
+the Dolphin manager), so half a module in each process would have two copies of it. Until a module's
+crate is complete and every crate it depends on is switched, its handlers are not registered in
+`app/src/main.rs` and the sidecar keeps answering. A finished crate is still proved on its own, by
+its tests and golden files.
+
+## Building and running
+
+All from `launcher/`. Rust builds go to `E:\brawl-online-testing\tauri-launcher\target`: set
+`CARGO_TARGET_DIR=E:/brawl-online-testing/tauri-launcher/target` in every shell (D: is nearly full).
+
+```
+npm run tauri:build          # bridge + sidecar + page (run again after changing src/)
+npm run build:main           # the Electron launcher's main process, for the reference launcher
+cargo build --manifest-path src-tauri/Cargo.toml -p brawl-online-launcher
+cargo test  --manifest-path src-tauri/Cargo.toml -p <your crate>
+```
+
+(`npx`/`npm run` fail in sessions with a very long PATH: run the tools with node, e.g.
+`NODE_ENV=production TS_NODE_TRANSPILE_ONLY=true node node_modules/webpack/bin/webpack.js --config ./.erb/configs/webpack.config.tauri.bridge.ts`,
+`node node_modules/eslint/bin/eslint.js <files>`, and vitest as
+`ELECTRON_RUN_AS_NODE=true node_modules/electron/dist/electron.exe ./node_modules/vitest/vitest.mjs --run <path>` with `NODE_ENV` unset.)
+
+The two launchers side by side, each with its own scratch profile (never the real ones):
+
+```
+# Tauri (debug build), page debugging on 9333
+PPO_USER_DATA_DIR='E:\brawl-online-testing\tauri-launcher\<you>-t' PPO_REMOTE_DEBUGGING_PORT=9333 \
+  E:/brawl-online-testing/tauri-launcher/target/debug/brawl-online.exe
+# Electron (the reference), page debugging on 9334
+NODE_ENV=production PPO_USER_DATA_DIR='E:\brawl-online-testing\tauri-launcher\<you>-e' PPO_REMOTE_DEBUGGING_PORT=9334 \
+  node_modules/electron/dist/electron.exe release/app
+```
+
+Pick your own ports and profile folders (`PARITY_TAURI_PORT`, `PARITY_ELECTRON_PORT`) so two people
+testing at once do not meet. Stop what you started, by the PID you started, when you are done.
+Servers: use the local staging servers (`tools/staging/staging.py`, see its `--help`) for anything
+that logs in or writes; never production.
+
+## Proving a port is the same
+
+Three kinds of proof. A work package is done when all that apply are in the repo and pass.
+
+1. **The module's own tests, ported.** Every `*.test.ts` case of the module has a Rust test of the
+   same name (snake_case) asserting the same values. Port the test before the code it tests. A case
+   that cannot be ported is listed in the crate's `PORT_NOTES.md` with the reason.
+
+2. **Golden files** for anything that turns an input into an output (parsers, formatters, file
+   writers, argument builders): a TypeScript script calls the real function on many inputs (the
+   tests' own, edge cases, random ones from a fixed seed) and prints JSON; the Rust test reads the
+   file and must match exactly. `node src-tauri/tools/golden/run.js <script.ts> > crates/<crate>/tests/golden/<name>.json`
+   (see `tools/golden/example.ts`). Keep the script beside the JSON as `<name>.golden.ts` so the
+   file can be made again. Files the launcher writes (settings, ini, sqlite, SD card images, zips)
+   are compared byte for byte, or field by field where bytes hold a time.
+
+3. **Parity probes** for endpoints, once the module is switched: `tools/parity/probes/<module>.js`
+   calls the endpoints through `window.electron` in both running launchers and `parity.mjs probe`
+   compares the answers, key order included. `parity.mjs shot` compares screenshots of a page.
+   A probe file starts with `/* eslint-disable */` (it is one expression, not a module).
+
+## Rules of the port
+
+**The TypeScript is the specification.** Port what the code does, including what looks odd. Do not
+fix, tidy or improve behaviour in passing: note it in `PORT_NOTES.md` under "Looks wrong in the
+original" and port it as it is. Keep the original's comments that explain *why* (the bug reports,
+the measurements): they move with the code.
+
+**Names.** One crate per module: `crates/<module>` named `ppo-<module>` (`ppo-settings`,
+`ppo-dolphin-install`). Files and functions keep the TypeScript's names in snake_case, so
+`mods/room_save.ts` `readRoomSave` is `room_save.rs` `read_room_save`. Each crate that has
+endpoints exposes `pub fn setup(registry: &mut Registry, events: Events, ...) -> ...` mirroring the
+module's `setup.ts`, taking what `setup.ts` takes.
+
+**Endpoints.** Channel names and payload shapes are those of `ipc.ts`, exactly.
+
+```rust
+registry.handle("checkValidIso", move |input: CheckValidIso| { let this = this.clone(); async move {
+    Ok(IsoAnswer { path: input.path, valid: this.check(&input.path).await? })
+}});
+events.emit("isoVerificationProgress", Progress { path, current, total });
+```
+
+- Field names are the TypeScript's: `#[serde(rename_all = "camelCase")]`.
+- Key order reaches the page (`Object.keys`, lists made from maps): declare struct fields in the
+  order the TypeScript object literal writes them; for maps use `serde_json::Map` or `indexmap`
+  in insertion order, never `HashMap`/`BTreeMap`.
+- `null`, `undefined` and absent are three things to the page. An `Option` is `null` by default.
+  Field left out by the original: `#[serde(skip_serializing_if = "Option::is_none")]`. Field
+  written with value `undefined`: `#[serde(serialize_with = "ppo_ipc::js::undefined_if_none")]`.
+  A payload's `undefined` fields arrive absent. Dates and bytes: `ppo_ipc::js::{JsDate, JsBytes}`.
+- Numbers: JavaScript has one number type (a double). Keep the original's arithmetic where a
+  result is shown or stored: integer division, rounding (`Math.round` rounds half up, also for
+  negatives), `toFixed`, bit operations on 32 bits, sums that pass 2^53. JSON has no `NaN` or
+  `Infinity`: `JSON.stringify` writes `null` for them, the page's bridge writes a tag (codec.ts).
+- Errors: a handler's `Err(IpcError::new(msg))` reaches the page as Electron's
+  `Error invoking remote method '<channel>': Error: <msg>`. A TypeScript error class that sets
+  `name` needs `IpcError::named(name, msg)`. The page often shows `message` to the player: the
+  text must be the original's, character for character.
+- Strings shown to the player or written to logs and files are copied exactly. JavaScript strings
+  are UTF-16: `length`, `slice`, `padEnd`, sorting (`localeCompare`, default `sort()`) and
+  `toLowerCase` differ from Rust's on non-ASCII text. Where the original's result depends on it,
+  do it the JavaScript way and test it with non-ASCII input.
+- Sorting: `Array.prototype.sort` is stable, and so is `slice::sort_by`. Default `sort()` compares
+  UTF-16 code units.
+- Time: `Date.now()` is milliseconds; timers and timeouts keep their values.
+- Files on disk keep their formats, names and places: a player goes from the Electron launcher to
+  this one (and back) with the same profile folder.
+- HTTP: the same requests (method, path, headers, body bytes where a server could tell), the same
+  timeouts and retries. Use `reqwest` (rustls). The `User-Agent` and other headers the old code
+  sent are part of the contract.
+- Logging: `const LOG: Scope = Scope::new("accounts");` with the original's scope name and the
+  original's text. Bug reports are read by their log lines.
+- Child processes: the same executable, arguments, environment, working folder and stdio.
+
+**What a crate may depend on.** `ppo-ipc`, `ppo-core`, and crates of modules its TypeScript
+imports that are already in `crates/`. If the original imports something that is not ported yet, or
+that would make two crates depend on each other, take it as a parameter: a trait or a closure
+defined in your crate, as `setup.ts` already passes managers and callbacks around. Say so in
+`PORT_NOTES.md` ("Needs from others") so the wiring is done when the other side exists. Do not port
+another package's files to get unblocked.
+
+**Third-party crates.** Declare them in your crate's `Cargo.toml` (not the workspace's). Prefer the
+ones already used in the workspace (`cargo tree`), pure Rust, no C toolchain needs beyond what
+`rusqlite` (bundled) has. `tokio` for async, `reqwest` for HTTP, `rusqlite` for SQLite,
+`tokio-tungstenite` for WebSockets, `zip`/`flate2` for archives, RustCrypto crates for hashes and
+ciphers.
+
+## Working in this checkout
+
+Several agents work in this worktree at the same time.
+
+- Touch only your crate (`src-tauri/crates/<yours>/`), your probe and golden files. Not the
+  workspace `Cargo.toml` (members are `crates/*`: a new crate is picked up), not `app/`, not other
+  crates, not `src/` (the TypeScript is read-only for the port), not this file: put status and
+  questions in your crate's `PORT_NOTES.md` and in your final report.
+- `cargo test -p <your crate>` only. The build folder is shared: cargo waits for another build to
+  finish ("Blocking waiting for file lock"), that is normal. Do not `cargo clean`, do not
+  `cargo build` the whole workspace, do not run more than one cargo at a time yourself.
+- Commit locally, never push. Commit only your own files, by path:
+  `git add <paths>` then `git commit -F <message file> -- <paths>`. Never `git add -A`, `git commit -a`,
+  `git stash`, `git reset --hard`, `git checkout -- .` or anything else that touches files that are not yours.
+  Commits are authored as the repo's user with no co-author or tool trailer. No `--no-verify`.
+  If `git` reports `index.lock`, wait a few seconds and try again.
+- Commit messages say what the launcher does now and how it was checked, in full sentences, like
+  the rest of `git log`. No quotes of anyone's messages.
+- Do not start helper agents. Every wait has a timeout (10 minutes at most) and checks that what it
+  waits for is alive.
+- Stop only processes you started, by PID. Never by name or window title: other launchers,
+  Dolphins and servers on this PC belong to other people's work.
+- Scratch files go under `E:\brawl-online-testing\tauri-launcher\<your package>\` only; delete them
+  when done. Nothing in `E:\` root, nothing in the real profile folders
+  (`%APPDATA%\Brawl Online`, `Brawl Online-dev`).
+- No production writes of any kind. Reading the public site is fine.
+- The worktree has junctions (`launcher/node_modules`, `launcher/src/node_modules`,
+  `launcher/release/app/node_modules`): never delete folders recursively above them.
+
+## Differences that are decided
+
+None yet. Candidates found so far are in [Open questions](#open-questions).
+
+## Open questions
+
+- **The page's engine.** Tauri uses the system's web view: WebView2 on Windows (Chromium, but the
+  installed version, 158 on this PC, not Electron 34's Chromium 132), WKWebView on macOS, WebKitGTK
+  on Linux. The landing page lays out the same on Windows; text antialiasing differs in about 0.7 %
+  of pixels. macOS and Linux are untested. Tauri 3 (alpha) has a Chromium (CEF) runtime, which would
+  make the engine the same everywhere.
+- **`game-asset://` on Windows.** WebView2 serves custom schemes as `http://<scheme>.<host>/`, and
+  the page builds asset URLs from the constant `game-asset://cache/` (game_assets/types.ts).
+- **User agent** of the page's own requests: Electron's names the launcher and Electron.
+- **The window's size**: Electron's 1280x750 is the outer size (1264x711 of page on Windows 11).
+- **Updating** from the Electron launcher to this one, and this one's own updates (the feed and
+  signature check stay; the installer differs).
+- **The profile's web storage** (localStorage of app://launcher in Electron's profile) has to be
+  carried over at the first start, as main/app_scheme.ts carried file:// over.
+
+## Work packages
+
+Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files pass), `switched`
+(its endpoints are answered by Rust in the app, probes pass).
+
+| # | Package | TypeScript | Crate | Status |
+|---|---------|------------|-------|--------|
+| 0 | Foundation: shell, bridge, sidecar, ipc, core, parity tools | - | `app`, `ppo-ipc`, `ppo-core` | done |

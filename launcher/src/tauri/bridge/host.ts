@@ -1,0 +1,122 @@
+/**
+ * The page's line to the Tauri launcher's Rust side (src-tauri/app). Everything the preload script
+ * did through Electron's `ipcRenderer` goes through here.
+ */
+import { decode, encode } from "../codec";
+
+type TauriInternals = {
+  invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown>;
+};
+
+/** What the Rust side put in the page before any script (src-tauri/app/src/window.rs). */
+export type BridgeStart = {
+  /** "win32", "darwin" or "linux", as Node's process.platform. */
+  platform: string;
+  /** The launcher's working folder (Node's process.cwd() in Electron's preload). */
+  cwd: string;
+  /** Windows' per-drive working folders ("=C:" and so on), which path.resolve reads. */
+  driveCwds: Record<string, string>;
+  /** Where an `ipcRenderer.sendSync` asks: a URL the page fetches synchronously. */
+  syncUrl: string;
+};
+
+const globals = window as unknown as {
+  __TAURI_INTERNALS__: TauriInternals;
+  __PPO_BRIDGE_START__: BridgeStart;
+};
+
+export const start: BridgeStart = globals.__PPO_BRIDGE_START__;
+
+function tauri(): TauriInternals {
+  return globals.__TAURI_INTERNALS__;
+}
+
+type InvokeAnswer = { native: boolean; value: unknown };
+
+/** A call the Rust side answers itself (names start with "ppo:"), not one of the launcher's endpoints. */
+export async function hostCall<T>(name: string, payload: unknown = {}): Promise<T> {
+  const answer = (await tauri().invoke("ipc_invoke", { channel: name, payload: encode(payload) })) as InvokeAnswer;
+  return decode(answer.value) as T;
+}
+
+/** utils/ipc.ts `toJSONPreservingUndefined` + `hash`, which Electron's main process ran on each call's payload. */
+async function payloadHash(payload: unknown): Promise<string> {
+  const snapshot = JSON.stringify(payload || {}, (_, v) => (v === undefined ? "__undefined" : v)).replace(
+    /"__undefined"/g,
+    "undefined",
+  );
+  const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(snapshot));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** `ipcRenderer.invoke`: rejects with the text Electron gives a handler's failure. */
+export async function invoke(channel: string, payload: unknown): Promise<unknown> {
+  let answer: InvokeAnswer;
+  try {
+    answer = (await tauri().invoke("ipc_invoke", { channel, payload: encode(payload) })) as InvokeAnswer;
+  } catch (err) {
+    throw new Error(`Error invoking remote method '${channel}': ${err}`);
+  }
+  const value = decode(answer.value);
+  if (!answer.native) {
+    // The old main process answered: its answer is already what Electron's handler returned.
+    return value;
+  }
+  // utils/ipc.ts wraps every handler's answer like this.
+  return { result: value, payloadHash: await payloadHash(decode(encode(payload))) };
+}
+
+export function send(channel: string, args: unknown[]): void {
+  // Encoded here, not later: Electron clones the arguments as `send` is called (and throws for a function).
+  const encoded = args.map(encode);
+  void tauri().invoke("ipc_send", { channel, args: encoded });
+}
+
+export function sendSync(channel: string, args: unknown[]): unknown {
+  const request = new XMLHttpRequest();
+  request.open("POST", `${start.syncUrl}${encodeURIComponent(channel)}`, false);
+  request.send(JSON.stringify(args.map(encode)));
+  if (request.status !== 200) {
+    throw new Error(`${channel}: ${request.status} ${request.responseText}`);
+  }
+  return decode(JSON.parse(request.responseText));
+}
+
+type Listener = (event: unknown, ...args: unknown[]) => void;
+
+const listeners = new Map<string, Listener[]>();
+
+export function on(channel: string, listener: Listener): void {
+  const list = listeners.get(channel) ?? [];
+  list.push(listener);
+  listeners.set(channel, list);
+}
+
+export function off(channel: string, listener: Listener): void {
+  const list = listeners.get(channel);
+  if (!list) {
+    return;
+  }
+  const at = list.lastIndexOf(listener);
+  if (at >= 0) {
+    list.splice(at, 1);
+  }
+}
+
+/** The Rust side calls this for each event the main process sends to the windows. */
+function deliver(channel: string, args: unknown[]): void {
+  const list = listeners.get(channel);
+  if (!list) {
+    return;
+  }
+  const decoded = args.map(decode);
+  for (const listener of [...list]) {
+    try {
+      listener({ sender: null }, ...decoded);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+}
+
+Object.defineProperty(window, "__PPO_IPC__", { value: Object.freeze({ deliver }), enumerable: false });

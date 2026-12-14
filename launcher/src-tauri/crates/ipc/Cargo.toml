@@ -1,0 +1,15 @@
+[package]
+name = "ppo-ipc"
+description = "The launcher's IPC endpoints: handlers the page invokes, events sent to the page"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
