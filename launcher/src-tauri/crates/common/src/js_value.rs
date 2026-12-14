@@ -162,7 +162,7 @@ impl JsValue {
                 Some("undefined") => JsValue::Undefined,
                 Some("number") => JsValue::Number(match map.get("v").and_then(Value::as_str) {
                     Some("-0") => -0.0,
-                    Some(text) => ppo_common::js::string_to_number(text),
+                    Some(text) => crate::js::string_to_number(text),
                     None => f64::NAN,
                 }),
                 // (An invalid date's time is NaN, which the bridge's JSON writes as null.)

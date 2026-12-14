@@ -16,6 +16,8 @@ serde_json.workspace = true
 tokio.workspace = true
 # ext::ReasonPhrase: the words a server sent after the status (fetch's statusText).
 hyper = { version = "1", features = ["client", "http1"] }
+# An object's keys in JavaScript's order (js_value.rs).
+indexmap = "2"
 md-5 = "0.11"
 # Node's fetch for utils/download.ts (node_fetch.rs).
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "gzip", "brotli", "deflate"] }

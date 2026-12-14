@@ -1,11 +1,11 @@
 /* eslint-disable */
 /**
  * `JSON.parse` and `JSON.stringify(value, null, 2)` of the launcher's JavaScript engine, for the
- * Rust port's test `js_json_golden` (crates/settings/src/js_json.rs): what electron-settings reads
+ * Rust port's test `js_json_golden` (crates/common/src/js_json.rs): what electron-settings reads
  * the Settings file with and writes it with.
  *
  *   cd launcher
- *   node src-tauri/tools/golden/run.js src-tauri/crates/settings/tests/golden/js_json.golden.ts | gzip -9 -n > src-tauri/crates/settings/tests/golden/js_json.json.gz
+ *   node src-tauri/tools/golden/run.js src-tauri/crates/common/tests/golden/js_json.golden.ts | gzip -9 -n > src-tauri/crates/common/tests/golden/js_json.json.gz
  *
  * (No text here has half a surrogate pair: the port's strings cannot hold one.)
  */

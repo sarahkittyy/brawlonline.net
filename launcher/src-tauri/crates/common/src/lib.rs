@@ -4,6 +4,9 @@
 // JavaScript's own behaviour (V8's) the ports stand on.
 pub mod js;
 pub mod js_date;
+pub mod js_json;
+pub mod js_value;
+pub mod lodash;
 pub mod js_regex;
 
 // JavaScript's AbortController.

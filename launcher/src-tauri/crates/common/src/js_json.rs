@@ -1,5 +1,5 @@
 //! `JSON.parse` and `JSON.stringify(value, null, 2)` as V8 does them: what electron-settings reads
-//! the Settings file with and writes it with. Not a file of the TypeScript.
+//! the Settings file with and writes it with. Not a file of the TypeScript. (From ppo-settings' copy, moved here in work package 25.)
 //!
 //! * [`parse`] gives what `JSON.parse` gives (every number a double, `1e999` infinity, a repeated key
 //!   once with its last value, index keys first) or its `SyntaxError`'s message, which the launcher
@@ -8,7 +8,7 @@
 //!   ISO text, `undefined` left out of an object and `null` in an array, NaN and infinities `null`.
 
 use crate::js_value::{JsObject, JsValue};
-use ppo_common::js::{json_string, number_to_string};
+use crate::js::{json_string, number_to_string};
 
 /// Positions in a message count UTF-16 units, as JavaScript's strings do.
 struct Parser<'a> {

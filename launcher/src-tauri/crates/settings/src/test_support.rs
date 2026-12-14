@@ -37,9 +37,3 @@ pub fn golden(name: &str) -> serde_json::Value {
     }
     serde_json::from_str(text.trim_start_matches('\u{feff}')).unwrap_or_else(|err| panic!("{}: {err}", path.display()))
 }
-
-/// A golden file's value (in the bridge's form) as text, its numbers written as this crate writes
-/// them: the file has `12345678901234567000` where serde_json writes that double as `1.2345678901234567e19`.
-pub fn wire_text(value: &serde_json::Value) -> String {
-    serde_json::to_string(&crate::js_value::JsValue::from_wire(value).to_wire()).unwrap()
-}

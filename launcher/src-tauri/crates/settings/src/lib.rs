@@ -3,12 +3,13 @@
 pub mod default_settings;
 pub mod electron_settings;
 pub mod ipc;
-pub mod js_json;
-pub mod js_value;
-pub mod lodash;
 pub mod settings_manager;
 pub mod setup;
 pub mod types;
+
+// JSON.parse / JSON.stringify, JavaScript values, lodash's set and merge: ppo-common's (they were
+// this crate's), given on under this crate's names for its users.
+pub use ppo_common::{js_json, js_value, lodash};
 
 pub use electron_settings::SettingsError;
 pub use settings_manager::{Saved, SettingChangeEvent, SettingsManager, Unsubscribe};

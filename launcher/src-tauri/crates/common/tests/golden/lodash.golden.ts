@@ -1,11 +1,11 @@
 /* eslint-disable */
 /**
  * lodash's `set` and `merge` as the launcher has them (node_modules/lodash), for the Rust port's
- * test `lodash_golden` (crates/settings/src/lodash.rs): `set(object, path, value)` is how a change
+ * test `lodash_golden` (crates/common/src/lodash.rs): `set(object, path, value)` is how a change
  * gets into the stored settings, `merge({}, defaults, stored)` is `SettingsManager.get()`.
  *
  *   cd launcher
- *   node src-tauri/tools/golden/run.js src-tauri/crates/settings/tests/golden/lodash.golden.ts | gzip -9 -n > src-tauri/crates/settings/tests/golden/lodash.json.gz
+ *   node src-tauri/tools/golden/run.js src-tauri/crates/common/tests/golden/lodash.golden.ts | gzip -9 -n > src-tauri/crates/common/tests/golden/lodash.json.gz
  *
  * Left out, because the port's values cannot show them or the original breaks on them: a path
  * through a member of Object.prototype (`toString.x` sets a property on the built-in function), an

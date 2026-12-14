@@ -1,7 +1,7 @@
 //! lodash's `set` and `merge` (4.18.1), as the settings use them: `set(object, "settings.isoPath", value)`
 //! puts a change into the stored object (the SettingsManager's own copy, and electron-settings' copy
 //! read from the file), and `merge({}, defaults, stored)` is what `SettingsManager.get()` gives.
-//! Not a file of the TypeScript.
+//! Not a file of the TypeScript. (From ppo-settings' copy, moved here in work package 25.)
 //!
 //! Written from `_baseSet.js`, `_castPath.js`, `_isKey.js`, `_stringToPath.js`, `_baseMerge.js`,
 //! `_baseMergeDeep.js` and `_assignMergeValue.js`, for the values of [`JsValue`].

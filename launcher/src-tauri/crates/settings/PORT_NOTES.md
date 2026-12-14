@@ -12,8 +12,8 @@ page's two endpoints. `cargo test -p ppo-settings`: 37 pass (36 unit tests, 1 in
 | `settings/default_settings.ts` | `default_settings.rs` | no test file | `default_settings.json`: 7 (the replay folder's default with the product's folder there, an earlier name's, both, neither, no Documents folder) |
 | `settings/settings_manager.ts` | `settings_manager.rs` | 5 / 5 of `settings_manager.test.ts`, same names (4 more of the port's own) | `settings_manager.json.gz`: 80 scenarios, 312 steps (below) |
 | electron-settings 4.0.4 and write-file-atomic 3.0.3, as the manager uses them | `electron_settings.rs` | not ours (6 tests of the port's own) | in `settings_manager.json.gz` |
-| lodash 4.18.1 `set` and `merge`, as electron-settings and the manager use them | `lodash.rs` | not ours | `lodash.json.gz`: 716 `set` calls, 539 merges |
-| `JSON.parse`, `JSON.stringify(value, null, 2)`, `Date.prototype.toISOString` | `js_json.rs` | not ours | `js_json.json.gz`: 569 texts parsed (152 read, 417 refused with V8's message), 44 values written |
+| lodash 4.18.1 `set` and `merge`, as electron-settings and the manager use them | `ppo_common::lodash` (moved there in work package 25; `ppo_settings::lodash` is it) | not ours | `lodash.json.gz`: 716 `set` calls, 539 merges |
+| `JSON.parse`, `JSON.stringify(value, null, 2)`, `Date.prototype.toISOString` | `ppo_common::js_json` (moved; `ppo_settings::js_json` is it) | not ours | `js_json.json.gz`: 569 texts parsed (152 read, 417 refused with V8's message), 44 values written |
 | a JavaScript value (key order, `undefined`, Date, NaN) and the bridge's form of it | `js_value.rs` | not ours (3 tests of the port's own) | - |
 | `settings/ipc.ts` | `ipc.rs` | no test file | - |
 | `settings/setup.ts` | `setup.rs` | no test file (10 tests of the port's own) | - |
@@ -36,8 +36,8 @@ The golden files are made again from `launcher/`:
 
 ```
 node src-tauri/tools/golden/run.js src-tauri/crates/settings/tests/golden/default_settings.golden.ts > src-tauri/crates/settings/tests/golden/default_settings.json
-node src-tauri/tools/golden/run.js src-tauri/crates/settings/tests/golden/js_json.golden.ts | gzip -9 -n > src-tauri/crates/settings/tests/golden/js_json.json.gz
-node src-tauri/tools/golden/run.js src-tauri/crates/settings/tests/golden/lodash.golden.ts | gzip -9 -n > src-tauri/crates/settings/tests/golden/lodash.json.gz
+node src-tauri/tools/golden/run.js src-tauri/crates/common/tests/golden/js_json.golden.ts | gzip -9 -n > src-tauri/crates/common/tests/golden/js_json.json.gz
+node src-tauri/tools/golden/run.js src-tauri/crates/common/tests/golden/lodash.golden.ts | gzip -9 -n > src-tauri/crates/common/tests/golden/lodash.json.gz
 node src-tauri/tools/golden/run.js src-tauri/crates/settings/tests/golden/settings_manager.golden.ts | gzip -9 -n > src-tauri/crates/settings/tests/golden/settings_manager.json.gz
 ```
 
