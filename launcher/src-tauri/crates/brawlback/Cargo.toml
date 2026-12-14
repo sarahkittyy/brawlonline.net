@@ -40,6 +40,10 @@ md-5 = "0.11"
 hex = "0.4"
 # peer_ping.rs: udp6 sockets that take IPv4 too, as Node's.
 socket2 = "0.6"
+# testing.rs: makeZip's deflated entries.
+flate2 = "1"
+# brawlback.rs ourSearchOf: our own search as the social link has it (SocialState's queue).
+ppo-social = { path = "../social" }
 
 [dev-dependencies]
 hex = "0.4"
