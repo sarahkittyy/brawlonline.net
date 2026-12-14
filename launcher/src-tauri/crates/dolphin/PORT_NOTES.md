@@ -236,7 +236,7 @@ them did. They now hold a CLOSED event's keys (`{type, instanceId, dolphinType, 
 playback, `{type, dolphinType, instanceId, exitCode}` for Configure's) and a mark's
 (`{path, startFrame, endFrame, position}`, replay_marks.ts).
 
-`tests/golden/launch.golden.ts` / `tests/golden_launch.rs` (35 steps, the same harness as the
+`tests/golden/launch.golden.ts` / `tests/golden_launch.rs` (37 steps, the same harness as the
 manager golden plus the comm files' text and the stand-in's arguments, raw command line
 (`GetCommandLineW`), environment and working folder from its `--out` file) run on a made-up installed Project+ v3.2.1 that both sides put in
 place (`installed()`): the stand-in as both Dolphins in Settings, `Wii/sd.raw` a FAT card with
@@ -249,8 +249,10 @@ throws. Nothing is downloaded.
   plugin files, settings written); Play again while it starts; its close (CLOSED, settings taken
   back); with the test mode's harness port and extra arguments; its close; without the game; its
   close; a crash with 3221225477 (the CLOSED code as Windows gives it, the crash log kept).
-- Replays (6): a replay with the disc (the comm file, the stars hook's marks written into it); a
-  second request queued (commandId c2) in the same Dolphin; its close; play anyway answered yes and
+- Replays (8): a replay with the disc (the comm file, the stars hook's marks written into it); a
+  second request queued (commandId c2) in the same Dolphin; its close; a replay without a commandId
+  (play's random id, scrubbed as "<random>", in the comm file, the status and the stars' write) and
+  its close; play anyway answered yes and
   no (the message box, the comm file written again or not); a playback Dolphin closed by the
   manager.
 - Renders (2): ended (the video, RENDER_PROGRESS events, the render folder gone) and failed.
@@ -275,8 +277,7 @@ real release's GCT fingerprint in the card), a supported mod of Project+ with it
 fingerprints of real mod files), EmissaryRecomp really started and its close branches (needs a
 ready install: current.json, the engine, its game files and the latest-release check answered),
 Project Punch with a disc, preparePPlusRelease, pplusVersionStates with the hosted index, a
-playback without a commandId (its random id is in the comm file, which the scrub does not cover),
-a replays move that fails half-way, old files that cannot be deleted. A Dolphin closed by the
+replays move that fails half-way, old files that cannot be deleted. A Dolphin closed by the
 manager and one that never answers the quit request are in the manager golden (netplay).
 
 ## What is left
@@ -296,8 +297,6 @@ Every method, setup.ts, ipc.ts and the traits are ported, and the launch paths h
    the mod's launch.
 3. The cross-crate items still open under "Needs from others" (project_punch's `Result`,
    dolphin_base's `DolphinError` name, the app's launch gate).
-4. A playback without a commandId: scrub the comm file's random id in both harnesses (as
-   `render-<t>-N`), then add the step.
 
 ## Needs from others
 
@@ -447,9 +446,15 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
   (a JavaScript promise cannot be dropped).
 - `_resolveReplayTarget` runs for one replay after another (the original runs them at once): the
   answers are the same, and a mod's card is looked for once (see "Looks wrong").
-- `launchPlaybackDolphin` takes the request as a JSON map (its keys keep their order); the
+- `launchPlaybackDolphin` takes the request as a JSON map (its keys keep their order). The
   `commandId` it adds to a request without one is set in the manager's copy, where the original
-  writes it into the caller's object.
+  writes it into the caller's object: not a difference anyone can tell, since no caller reads its
+  object again (setup.ts's viewSlpReplay and playHighlights, main.ts's playReplayAndShowStats and
+  spectate's client pass an object literal made for the call and answer the page with
+  `decideReplayRelease`'s result; render_queue.ts always sets its own id; the manager's own
+  `addReplayMarks` reads the copy that has the id, as the original reads the object it changed).
+  A `commandId` that is not text (playHighlights takes any value) is replaced by a random id where
+  the original keeps a truthy one, and the stars hook skips it (the page sends text).
 - `find_mod_textures` and `find_playback_textures` answer None for any failure, so the original's
   warnings for a failed look ("Could not look for the mod folder's HD textures: ...") never appear.
 - Without `DolphinHost::search_game_art_host`, a search game's picture is not kept (no warning).

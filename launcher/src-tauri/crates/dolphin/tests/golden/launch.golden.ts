@@ -141,7 +141,9 @@ const scrub = (s: string) =>
     .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g, "<time>")
     .replace(/\d{4}-\d{2}-\d{2}-\d{6}/g, "<date>")
     .replace(/playback-comms-[0-9a-f]{24}/g, "playback-comms-<id>")
-    .replace(/render-[0-9a-z]+-(\d+)/g, "render-<t>-$1");
+    .replace(/render-[0-9a-z]+-(\d+)/g, "render-<t>-$1")
+    // (instance.ts's random commandId, Math.random().toString(36).slice(2); the steps' own ids are shorter.)
+    .replace(/(\\?"commandId\\?":\s*\\?")[0-9a-z]{8,}(\\?")/g, "$1<random>$2");
 const told = (value: unknown): any => (value === undefined ? null : JSON.parse(scrub(JSON.stringify(value))));
 
 /** A FAT card's files, sorted by path, with their texts. */
@@ -433,6 +435,19 @@ async function playback() {
     return { open: manager.isPlaybackOpen("p1") };
   });
   await step("playback: it closes", async () => {
+    write(go);
+    await until(() => closed());
+    fs.rmSync(go);
+    return { open: manager.isPlaybackOpen("p1"), busy: manager.isBusy() };
+  });
+  // A request without a commandId: play gives it a random one (scrubbed), which the stars use.
+  await step("playback: a replay without a commandId", async () => {
+    await manager.launchPlaybackDolphin("p1", { mode: "normal", replay: at("r.brep") } as any, {});
+    const run = await ran();
+    await until(() => ofType("PLAYBACK_STATUS").length > 0 && commHas('"commandId"', '"marks"'));
+    return { run, open: manager.isPlaybackOpen("p1") };
+  });
+  await step("playback: it closes again", async () => {
     write(go);
     await until(() => closed());
     fs.rmSync(go);

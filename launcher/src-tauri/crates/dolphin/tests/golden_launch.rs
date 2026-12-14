@@ -113,7 +113,9 @@ impl Run {
         let s = Regex::new(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z").unwrap().replace_all(&s, "<time>");
         let s = Regex::new(r"\d{4}-\d{2}-\d{2}-\d{6}").unwrap().replace_all(&s, "<date>");
         let s = Regex::new("playback-comms-[0-9a-f]{24}").unwrap().replace_all(&s, "playback-comms-<id>");
-        Regex::new(r"render-[0-9a-z]+-(\d+)").unwrap().replace_all(&s, "render-<t>-$1").into_owned()
+        let s = Regex::new(r"render-[0-9a-z]+-(\d+)").unwrap().replace_all(&s, "render-<t>-$1");
+        // (instance.ts's random commandId, Math.random().toString(36).slice(2); the steps' own ids are shorter.)
+        Regex::new(r#"(\\?"commandId\\?":\s*\\?")[0-9a-z]{8,}(\\?")"#).unwrap().replace_all(&s, "$1<random>$2").into_owned()
     }
 
     fn told(&self, v: &Value) -> Value {
@@ -476,6 +478,21 @@ async fn playback(r: &mut Run) {
     std::fs::remove_file(&go).unwrap();
     let o = Ok(json!({ "open": m.is_playback_open("p1"), "busy": m.is_busy() }));
     r.record("playback: it closes", o);
+    // A request without a commandId: play gives it a random one (scrubbed), which the stars use.
+    let o = match m.launch_playback_dolphin("p1", comm(json!({ "mode": "normal", "replay": r.at(&["r.brep"]) })), None, None).await {
+        Ok(()) => {
+            let run = r.ran().await;
+            r.until(|r| !r.of_type("PLAYBACK_STATUS").is_empty() && r.comm_has(&["\"commandId\"", "\"marks\""])).await;
+            Ok(json!({ "run": run, "open": m.is_playback_open("p1") }))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("playback: a replay without a commandId", o);
+    write(&go, "x");
+    r.until(|r| r.closed()).await;
+    std::fs::remove_file(&go).unwrap();
+    let o = Ok(json!({ "open": m.is_playback_open("p1"), "busy": m.is_busy() }));
+    r.record("playback: it closes again", o);
 
     // (No stars from here: their write and play anyway's race for the comm file, in either order.)
     m.set_replay_marks(None);
