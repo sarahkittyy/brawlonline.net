@@ -291,21 +291,19 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   nothing differs on screen).
 - `ppo-platform`: a Rust error's log line has no JavaScript stack (the original's names its
   minified bundle's positions, which change with every build).
-- `ppo-social`: a `null`
-  payload reads as undefined (`ppo-ipc`'s plain value cannot tell them apart; `ppo-spectate` and
-  `ppo-settings` the same).
 - `ppo-replays`: a kept game's name cut inside a surrogate pair is the same file on disk
   (Node writes U+FFFD too) but the clip's path in the settings file and the path the page gets
   have U+FFFD where the original keeps the half pair; the three "failed to create worker / pool /
   manager" lines are ported but nothing can make them appear on either side.
 - `ppo-dolphin-base` (the full list is in its `PORT_NOTES.md`, "Where the port differs"): a failed
-  file call has Node's text and code but in `IniFile::save`, the four config writers,
-  `remove_tree` and `move_tree` (they answer `io::Result` to other crates); a render status
-  whose `index` or `rendered` is no number counts as 0; `game_data` and `dolphin_tool` decode a
+  file call has Node's text and code (71 golden calls), but `remove_tree` of a file another
+  program holds open and `move_tree`'s delete after a copy remove the name at once where Node
+  leaves it pending and fails with EPERM (a Node-style delete in `ppo-common`: being done), and
+  six writes still rename as Rust does; `game_data` and `dolphin_tool` decode a
   child's output whole (Node: each piece the pipe gave it, so the original itself varies where a
   read cuts a multi-byte character); `mp4_concat` fails as the original past V8's argument
   limit, taken as 124,850 samples a track where the original's own limit moved between 124,850
-  and 124,882 from run to run, and sorts NaN times its own way.
+  and 124,882 from run to run.
 - `ppo-brawl-assets`: `default_exec` is not compared with Node off Windows, nor for a program
   that fails while printing nothing.
 - `ppo-settings`: a stored value of the wrong type read through the typed `get()` is the default
@@ -316,8 +314,7 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   not text, is still refused with the registry's message (a payload that is not iterable, a null
   in the list and a BigInt fail as the original, with the shipped bundle's text `e is not
   iterable`: the name is the minifier's).
-- `ppo-game-assets`: `gameAssets_getGameStageIcons` with a `game` that is not text answers
-  without calling `findGameCard` (same answer, events and files; one call fewer). The app's
+- `ppo-game-assets`: the app's
   `protocols.rs` still gives its own `game-asset://` answer and `env.rs` its own cache root
   (no development case, `PPO_ASSET_CACHE` not trimmed): the switch-over calls
   `GameAssets::handle_game_asset_protocol` and `cache_dir()` instead.
@@ -352,15 +349,21 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   `shell.openPath`, and hands the `ModsManager` to the games' setup as its `GamesMods`.
 - `ppo-dolphin` (its `PORT_NOTES.md`, "Deviations"): logged errors have no stack;
   `configureDolphin`'s error listener logs where the original throws an uncaught exception in
-  the main process; its endpoints refuse an overlay without `toasts`, and a mod build that does
-  not parse as `ModBuild` fails with a TypeError; the snapshot maker's NAND copy copies what a
-  link points to (Node's `cp` makes the link again, which on Windows needs the symbolic-link
-  right and fails with EPERM without it); replays are resolved all at once with one shared cache
-  as the original's, but no golden counts the file reads. Not proved by a golden: EmissaryRecomp
-  starting and its close branches, the main-folder move with Project+ present.
-- `ppo-ipc`: a null payload and no payload arrive the same (the plain value has no `undefined`),
-  so `ppo-project-punch`'s getState given null names `'undefined'` in its error where the
-  original names `'object null'`, and the like in other crates.
+  the main process; a mod build that does
+  not parse as `ModBuild` fails with a TypeError; the snapshot maker's NAND copy is Node 20's
+  `fs.cp` (links made as links), with the EPERM a PC without the right to make links would give
+  unproved (this PC has it); replays are resolved all at once with one shared cache as the
+  original's, but no golden counts the file reads. Not proved by a golden: EmissaryRecomp
+  starting and its close branches (being done); a card of another real Project+ release or a
+  supported mod (their check is the sha256 of the release's real files).
+- `ppo-ipc` and the bridge: a value the page passes reaches a handler as Electron's structured
+  clone gives it (58 kinds of value recorded from Electron; undefined, null, holes, NaN, -0,
+  BigInt, Date, Map, Set, bytes, what cannot be cloned) but an object that contains itself (the
+  bridge refuses it) and RegExp, `new Boolean`, `new String` (sent as plain objects); a handler
+  on the typed path still reads null and undefined alike, the ones that can tell use
+  `Registry::handle_wire`. Odd payloads are proved channel by channel for replays, mods, games,
+  Project Punch, settings, and for null in social, spectate and game assets; the sweep of the
+  other crates is being done.
 - The app (`app/PORT_NOTES.md`, "Closing (22d)"): a lone surrogate in a stored key or value
   arrives as U+FFFD, and what the Electron launcher stores after the first start is not carried
   again; Tauri's own names on `window` (`__TAURI_INTERNALS__`, `__TAURI_EVENT_PLUGIN_INTERNALS__`,
@@ -471,11 +474,19 @@ For the owner to decide. The window's are detailed, with choices and costs, in `
 ## Work packages
 
 "Windows" in a status means the crate was written and proved on Windows. `UNIX_BUILD.md` has what
-each finished crate does on macOS (arm64) and Linux (arm64, Docker): on 2026-12-14 nineteen crates
-compiled and passed their tests there (1,469 each), with the golden cases whose answers are
-Windows' not compared, the golden scripts not run there, and the Keychain and Secret Service
-code compiled but never exercised. `ppo-brawlback`, `ppo-dolphin`, `ppo-dolphin-mods`, `ppo-http`
-and the app have not been built off Windows. Some golden tests pass only in the time zone the
+each crate does on macOS (arm64) and Linux (arm64, Docker). In the second round (2026-12-14)
+every crate and the app compiled on both, and their tests gave 2,037 passed and 18 failed on
+macOS, 2,038 and 18 on Linux. Of the 18, the same on both, 17 are golden files made on Windows
+where the original itself answers by platform (path separators, D3D against Vulkan, a crash
+code, the quoted program, listing order, error codes, case-sensitive names): they need the
+golden scripts run on each platform, which has not been done; one is `ppo-brawlback`'s endpoints
+golden timing out, cause not found. The app started once on the Mac and its page loaded; on
+Linux it was built and unit-tested only. What the app still lacks to run there as on Windows is
+listed in `UNIX_BUILD.md` (fifteen items: web view settings, per-profile web storage, drag and
+drop, the hand-over window, dialogs and downloads, notifications, system values, links and
+file types, single instance, packaging and updates, the Keychain and Secret Service never run,
+golden files per platform); the first of them waits for the owner's choice of page engine
+(open questions). Some golden tests pass only in the time zone the
 golden files were made in (America/New_York): `ppo-dolphin-base`'s date parse and
 `ppo-dolphin-install`'s FAT card bytes; they are to set the zone themselves.
 
