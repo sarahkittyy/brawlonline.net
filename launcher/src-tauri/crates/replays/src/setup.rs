@@ -1,0 +1,387 @@
+//! (launcher/src/replays/setup.ts) The replay database and its provider, the highlights and clips,
+//! and the module's endpoints.
+
+use std::fmt::Display;
+use std::future::Future;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use futures::future::{BoxFuture, FutureExt, Shared};
+use ppo_core::Scope;
+use ppo_database::repositories::{Direction, OrderField};
+use ppo_database::{create_database, Database, DatabaseError};
+use ppo_ipc::{Empty, Events, IpcError, IpcResult, Registry, Success};
+use serde_json::{Map, Value};
+
+use crate::database_replay_provider::{DatabaseReplayProvider, OnProgress, TrashItem};
+use crate::folder_tree_service::FolderTreeService;
+use crate::highlights::all_highlights::AllHighlights;
+use crate::highlights::highlight_service::{DatabasePromise, HighlightService, HighlightSettings};
+use crate::highlights::manual_clips::{ManualClips, ManualClipsDeps, SavedClip};
+use crate::highlights::replay_marks::{request_marks, PlaybackMark};
+use crate::highlights::types::ManualClip;
+use crate::ipc::*;
+use crate::node_path;
+use crate::rebase_replay_paths::{rebase_replay_paths, FolderMove};
+use crate::replay_format::is_replay_file_name;
+use crate::replay_indexing_pool::{create_managed_replay_indexing_pool, ReplayIndexingPoolManager};
+use crate::types::{Progress, SearchGamesOptions, SearchOrderBy};
+
+/// `import log from "electron-log"`: no scope.
+const LOG: Scope = Scope::new("");
+
+const REPLAY_DATABASE_NAME: &str = "replays.sqlite";
+
+/// What `setupReplaysIpc` took from the rest of the main process: Electron's `app` and `shell`,
+/// the settings manager and the Dolphin manager.
+pub struct ReplaysSetup {
+    /// `app.getPath("userData")`: the replay database is its `replays.sqlite`.
+    pub user_data: String,
+    /// `app.getLocale()`: the language folder names are ordered in (V8's default locale in the
+    /// original's main process, which `localeCompare` used).
+    pub locale: String,
+    /// `process.env.NODE_ENV === "development"`: the database is in memory.
+    pub is_development: bool,
+    /// The folder `createDatabase` says it runs the migrations in (its log line only).
+    pub migrations_folder: PathBuf,
+    /// `shell.trashItem(path)`.
+    pub trash_item: TrashItem,
+    /// `settingsManager.get().settings`: `{ detectHighlights: !disableHighlightDetection, clipOnLrz,
+    /// clipHotkeys: clipHotkeys ?? [] }`.
+    pub highlight_settings: Arc<dyn Fn() -> HighlightSettings + Send + Sync>,
+    /// `settingsManager.get().settings`: `[rootSlpPath, ...extraSlpPaths]`.
+    pub replay_folders: Arc<dyn Fn() -> Vec<String> + Send + Sync>,
+    /// `settingsManager.get().settings.manualClips`.
+    pub manual_clips: Arc<dyn Fn() -> Vec<ManualClip> + Send + Sync>,
+    /// `settingsManager.updateSetting("manualClips", clips)`; what it fails with is `String(err)`.
+    pub save_manual_clips: Arc<dyn Fn(Vec<ManualClip>) -> BoxFuture<'static, Result<(), String>> + Send + Sync>,
+    /// `settingsManager.getRootSlpPath()`.
+    pub root_slp_path: Arc<dyn Fn() -> String + Send + Sync>,
+    /// `dolphinManager.spectateDir()`.
+    pub spectate_dir: Arc<dyn Fn() -> String + Send + Sync>,
+    /// `path.join(dolphinManager.netplayOnlineDir(), ROOM_WATCH_FOLDER)`.
+    pub room_watch_dir: Arc<dyn Fn() -> String + Send + Sync>,
+}
+
+type Created = Shared<BoxFuture<'static, Result<(Database, DatabaseReplayProvider), DatabaseError>>>;
+
+/// What `setupReplaysIpc` gave the Dolphin manager and Electron's `app`: the caller hands each on.
+#[derive(Clone)]
+pub struct Replays {
+    created: Created,
+    worker_pool_manager: Arc<ReplayIndexingPoolManager>,
+    highlight_service: HighlightService,
+    manual_clips: Arc<ManualClips>,
+    clips: Arc<dyn Fn() -> Vec<ManualClip> + Send + Sync>,
+}
+
+impl Replays {
+    /// `dolphinManager.setReplayPathRebaser(...)`'s function: a replay folder moved into the Brawl
+    /// Online folder keeps its indexed games and highlights.
+    pub async fn rebase_replay_paths(&self, folder_move: &FolderMove) -> Result<(), DatabaseError> {
+        let (database, _) = self.created.clone().await?;
+        rebase_replay_paths(&database, folder_move).await
+    }
+
+    /// `dolphinManager.events.subscribe(...)`'s work for an event of type PLAYBACK_STATUS: the
+    /// status' `savedClips`.
+    pub fn on_playback_status(&self, saved_clips: &[SavedClip]) {
+        self.manual_clips.on_status(saved_clips);
+    }
+
+    /// `dolphinManager.replayMarks`: a replay played gets its highlights, hotkey clips and manual
+    /// clips as stars on the seek bar.
+    pub async fn replay_marks(&self, paths: &[String]) -> Vec<PlaybackMark> {
+        let service = self.highlight_service.clone();
+        request_marks(
+            paths,
+            move |path: String| {
+                let service = service.clone();
+                async move { service.get_highlights(&path).await }
+            },
+            &(self.clips)(),
+        )
+        .await
+    }
+
+    /// `app.on("quit", ...)`: the indexing workers end with the launcher.
+    pub async fn quit(&self) {
+        LOG.info("App quitting, terminating worker pool...");
+        self.worker_pool_manager.terminate().await;
+    }
+
+    /// The module's highlight service (the one the endpoints answer from).
+    pub fn highlight_service(&self) -> &HighlightService {
+        &self.highlight_service
+    }
+
+    /// The replay list's provider, once the database is open.
+    pub async fn provider(&self) -> Result<DatabaseReplayProvider, DatabaseError> {
+        Ok(self.created.clone().await?.1)
+    }
+}
+
+/// A rejection as the page's `invoke` has it: the thrown value's `String`.
+fn thrown(err: impl Display) -> IpcError {
+    let text = err.to_string();
+    for name in ["Error", "TypeError", "RangeError", "SqliteError"] {
+        if let Some(message) = text.strip_prefix(name).and_then(|rest| rest.strip_prefix(": ")) {
+            return IpcError::named(name, message);
+        }
+    }
+    // (What is no Error: the database worker's plain object, "[object Object]".)
+    IpcError::named("", text)
+}
+
+/// `Promise.all([a, b])`: both run to their ends whatever the other does, and the answer is both
+/// values or the first failure.
+async fn promise_all<A, B>(
+    a: impl Future<Output = IpcResult<A>> + Send + 'static,
+    b: impl Future<Output = IpcResult<B>> + Send + 'static,
+) -> IpcResult<(A, B)>
+where
+    A: Send + 'static,
+    B: Send + 'static,
+{
+    async fn settled<T>(task: tokio::task::JoinHandle<IpcResult<T>>) -> IpcResult<T> {
+        match task.await {
+            Ok(settled) => settled,
+            Err(err) => Err(IpcError::new(err.to_string())),
+        }
+    }
+    futures::future::try_join(settled(tokio::spawn(a)), settled(tokio::spawn(b))).await
+}
+
+/// `orderBy = { field: "startTime", direction: "desc" }`.
+fn order_of(order_by: Option<SearchOrderBy>) -> (OrderField, Option<Direction>) {
+    match order_by {
+        Some(order_by) => (order_by.field, order_by.direction),
+        None => (OrderField::StartTime, Some(Direction::Desc)),
+    }
+}
+
+async fn create_replay_provider(
+    user_data: String,
+    is_development: bool,
+    migrations_folder: PathBuf,
+    worker_pool_manager: Arc<ReplayIndexingPoolManager>,
+    trash_item: TrashItem,
+) -> Result<(Database, DatabaseReplayProvider), DatabaseError> {
+    let replay_database_folder = node_path::join(&[&user_data, REPLAY_DATABASE_NAME]);
+    let database_path = if is_development { None } else { Some(Path::new(&replay_database_folder)) };
+    let database = match create_database(database_path, &migrations_folder).await {
+        Ok(database) => database,
+        Err(err) => {
+            LOG.error(format!(
+                "Failed to initialize replay database at {replay_database_folder}: {err}. Using in-memory database instead."
+            ));
+            create_database(None, &migrations_folder).await?
+        }
+    };
+    let provider = DatabaseReplayProvider::new(database.clone(), Some(worker_pool_manager), trash_item);
+    Ok((database, provider))
+}
+
+/// `setupReplaysIpc`. Called on the async runtime: the database is opened by a task that starts
+/// now, as the original's `createReplayProvider()` did.
+///
+/// The original also called `dolphinManager.followRoomWatchClips()`, and gave the Dolphin manager
+/// and `app` what [`Replays`] has: those are the caller's to do.
+pub fn setup(registry: &mut Registry, events: Events, deps: ReplaysSetup) -> Replays {
+    // Create the managed replay indexing pool (lazy initialization + idle timeout)
+    // Workers will be created on-demand and automatically shut down after 5 minutes of inactivity
+    setup_with_pool(registry, events, deps, create_managed_replay_indexing_pool())
+}
+
+/// [`setup`] with the indexing pool's manager given: for the tests, whose pool is that of a
+/// computer with a number of cores of their choice.
+#[doc(hidden)]
+pub fn setup_with_pool(
+    registry: &mut Registry,
+    events: Events,
+    deps: ReplaysSetup,
+    worker_pool_manager: Arc<ReplayIndexingPoolManager>,
+) -> Replays {
+    let tree_service = FolderTreeService::new(&deps.locale);
+    LOG.info("Replay indexing pool manager created (workers will be created on-demand)");
+
+    let created: Created =
+        create_replay_provider(deps.user_data, deps.is_development, deps.migrations_folder, worker_pool_manager.clone(), deps.trash_item)
+            .boxed()
+            .shared();
+    tokio::spawn(created.clone());
+
+    let database: DatabasePromise = {
+        let created = created.clone();
+        async move { Ok(created.await?.0) }.boxed().shared()
+    };
+    let highlight_settings = deps.highlight_settings;
+    let highlight_service = HighlightService::new(database, move || highlight_settings());
+
+    let replay_folders = deps.replay_folders;
+    let to_page = events.clone();
+    let all_highlights =
+        Arc::new(AllHighlights::new(highlight_service.clone(), move || replay_folders(), move |event| to_page.emit(ALL_HIGHLIGHTS_EVENT, event)));
+
+    // The playback Dolphin's seek bar clips (Clip, then "Save as highlight"): Replays > Highlights > Manual Clips.
+    // Room watch's in the netplay game too (dolphin/room_watch_files.ts), as statuses of its own.
+    let (clips, save, spectate_dir, room_watch_dir, replay_dir) =
+        (deps.manual_clips.clone(), deps.save_manual_clips, deps.spectate_dir, deps.room_watch_dir, deps.root_slp_path);
+    let manual_clips = Arc::new(ManualClips::new(ManualClipsDeps {
+        clips: Box::new(move || clips()),
+        save: Box::new(move |clips| save(clips)),
+        spectate_dir: Box::new(move || spectate_dir()),
+        room_watch_dir: Some(Box::new(move || room_watch_dir())),
+        replay_dir: Box::new(move || replay_dir()),
+    }));
+
+    let replays = Replays {
+        created: created.clone(),
+        worker_pool_manager,
+        highlight_service: highlight_service.clone(),
+        manual_clips,
+        clips: deps.manual_clips,
+    };
+    let replay_provider = move || {
+        let created = created.clone();
+        async move { created.await.map(|(_, provider)| provider).map_err(thrown) }
+    };
+
+    registry.handle(GET_ALL_HIGHLIGHTS, move |_: Empty| {
+        let all_highlights = all_highlights.clone();
+        async move { Ok(all_highlights.list().await) }
+    });
+
+    let service = highlight_service.clone();
+    registry.handle(GET_REPLAY_HIGHLIGHTS, move |payload: FilePath| {
+        let service = service.clone();
+        async move { service.get_highlights(&payload.file_path).await.map_err(thrown) }
+    });
+
+    let tree = tree_service.clone();
+    registry.handle(INITIALIZE_FOLDER_TREE, move |payload: InitializeFolderTree| {
+        let tree = tree.clone();
+        async move { Ok(tree.init(&payload.folders)) }
+    });
+
+    registry.handle(SELECT_TREE_FOLDER, move |payload: SelectTreeFolder| {
+        let tree = tree_service.clone();
+        async move { tree.select(&payload.folder_path).await.map_err(thrown) }
+    });
+
+    let (provider, service) = (replay_provider.clone(), highlight_service);
+    registry.handle(CALCULATE_GAME_STATS, move |payload: FilePath| {
+        let (provider, service) = (provider.clone(), service.clone());
+        async move {
+            let replay_provider = provider().await?;
+            // Ours (.brep) from the recorded fighter memory, in the highlights' worker (stats/brawl_stats.rs).
+            let (stats_provider, stats_path) = (replay_provider.clone(), payload.file_path.clone());
+            let stats = async move {
+                if is_replay_file_name(&stats_path) {
+                    service.get_stats(&stats_path).await.map_err(thrown)
+                } else {
+                    // (It has no stats of a file that is not ours: this is its rejection.)
+                    match stats_provider.calculate_game_stats(&stats_path).await {
+                        Err(err) => Err(thrown(err)),
+                        Ok(_) => Err(IpcError::new(crate::types::STATS_NOT_AVAILABLE)),
+                    }
+                }
+            };
+            let file = async move { replay_provider.load_file(&payload.file_path).await.map_err(thrown) };
+            let (stats, file) = promise_all(stats, file).await?;
+            Ok(GameStats { file, stats })
+        }
+    });
+
+    let provider = replay_provider.clone();
+    registry.handle(CALCULATE_STADIUM_STATS, move |payload: FilePath| {
+        let provider = provider.clone();
+        async move {
+            let replay_provider = provider().await?;
+            let (stats_provider, stats_path) = (replay_provider.clone(), payload.file_path.clone());
+            let stadium_stats = async move { stats_provider.calculate_stadium_stats(&stats_path).await.map_err(thrown) };
+            let file = async move { replay_provider.load_file(&payload.file_path).await.map_err(thrown) };
+            let (stadium_stats, file) = promise_all(stadium_stats, file).await?;
+            Ok(StadiumStats { file, stadium_stats })
+        }
+    });
+
+    let provider = replay_provider.clone();
+    registry.handle(SEARCH_GAMES, move |options: SearchGamesOptions| {
+        let (provider, events) = (provider.clone(), events.clone());
+        async move {
+            let replay_provider = provider().await?;
+            let limit = options.limit.unwrap_or(20.0);
+
+            // Progress callback for database sync
+            let on_progress: OnProgress = Arc::new(move |progress: Progress| events.emit(LOAD_PROGRESS_UPDATED_EVENT, progress));
+
+            replay_provider
+                .search_replays(
+                    options.folder_path.as_deref(),
+                    limit,
+                    options.continuation.as_deref(),
+                    order_of(options.order_by),
+                    options.filters.as_deref().unwrap_or(&[]),
+                    Some(on_progress),
+                )
+                .await
+                .map_err(thrown)
+        }
+    });
+
+    let provider = replay_provider.clone();
+    registry.handle(SEARCH_PLAYERS, move |payload: SearchPlayers| {
+        let provider = provider.clone();
+        async move {
+            let replay_provider = provider().await?;
+            // `Math.min(Math.max(limit, 1), 20)`
+            let limit = match payload.limit {
+                Some(limit) if !limit.is_nan() => limit.max(1.0).min(20.0),
+                _ => f64::NAN,
+            };
+            replay_provider.search_players(&payload.query, limit).await.map_err(thrown)
+        }
+    });
+
+    let provider = replay_provider.clone();
+    registry.handle(GET_ALL_FILE_PATHS, move |options: SearchGamesOptions| {
+        let provider = provider.clone();
+        async move {
+            let replay_provider = provider().await?;
+            replay_provider
+                .get_all_file_paths(options.folder_path.as_deref(), order_of(options.order_by), options.filters.as_deref().unwrap_or(&[]))
+                .await
+                .map_err(thrown)
+        }
+    });
+
+    let provider = replay_provider.clone();
+    registry.handle(REPLAY_VERSION_COUNTS, move |_: Empty| {
+        let provider = provider.clone();
+        async move { provider().await?.version_counts().await.map_err(thrown) }
+    });
+
+    let provider = replay_provider.clone();
+    registry.handle(DELETE_REPLAYS, move |payload: DeleteReplays| {
+        let provider = provider.clone();
+        async move {
+            provider().await?.delete_replays(&payload.file_ids).await.map_err(thrown)?;
+            Ok(Success::OK)
+        }
+    });
+
+    registry.handle(FIND_REPLAYS_FOR_MATCHES, move |payload: FindReplaysForMatches| {
+        let provider = replay_provider.clone();
+        async move {
+            let found = provider().await?.find_replays_for_matches(&payload.match_ids, &payload.folders).await.map_err(thrown)?;
+            let mut answer = Map::new();
+            for (match_id, replays) in found {
+                answer.insert(match_id, serde_json::to_value(replays)?);
+            }
+            Ok(Value::Object(answer))
+        }
+    });
+
+    replays
+}

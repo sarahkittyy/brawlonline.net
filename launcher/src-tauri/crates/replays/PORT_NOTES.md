@@ -38,8 +38,10 @@ Golden files: `node src-tauri/tools/golden/run.js src-tauri/crates/replays/tests
 | `replay_indexing_pool/replay_indexing.worker.ts`, `replay_indexing.worker.interface.ts` | `src/replay_indexing_pool/replay_indexing_worker.rs` | none exist | through `provider.json` (the pools' scenarios) |
 | `replay_indexing_pool/replay_indexing_pool.ts` | `src/replay_indexing_pool/replay_indexing_pool.rs` | none exist | through `provider.json`: the pool's size for 8, 2 and 3 cores, how a batch is shared out, each log line of its start and end |
 | `replay_indexing_pool/replay_indexing_pool_manager.ts` | `src/replay_indexing_pool/replay_indexing_pool_manager.rs` | none exist | through `provider.json`: made at the first batch, its size and whether it is active, ended twice |
-| `streaming_folder_service.ts` | `src/streaming_folder_service.rs` | none exist | the file lists through `provider.json`; the folder lists are not checked beside the TypeScript yet |
-| `folder_tree_service.ts` | `src/folder_tree_service.rs` | none exist | not checked beside the TypeScript yet |
+| `streaming_folder_service.ts` | `src/streaming_folder_service.rs` | none exist | `folder_services.json` (`tests/folder_services.rs`): on a tree of 180 folders and files, 37 lists of a folder's folders (30 of them a folder of 96 names in 30 languages), 16 scans of folders and 16 of replay files with every progress yield (chunks of 1 to 200 and 0, a missing folder, a file given as a folder), and the order of 140 names in 30 languages (the whole list sorted, and 150 pairs each) |
+| `folder_tree_service.ts` | `src/folder_tree_service.rs` | none exist (1 Rust test added) | `folder_services.json`: 44 steps on 6 trees (roots that are missing, given twice or inside each other, folders opened from the top and from deep down first, folders that are not in the tree, another spelling of a folder, a tree in Swedish, German, Japanese and Turkish), the whole tree after each |
+| `ipc.ts` | `src/ipc.rs` | none exist | the 12 channels' names and every answer's shape through `endpoints.json` |
+| `setup.ts` | `src/setup.rs` | none exist (1 Rust test added: the database in the user data folder, and in memory where that cannot be opened) | `endpoints.json` (`tests/endpoints.rs`): setup.ts itself with Electron, the settings and the Dolphin manager stood in for, 48 steps: 43 calls of the 12 channels (the defaults of a search, limits that are no limit, the player search's limit kept between 1 and 20 and left out, a replay's stats and highlights, a file that is no replay, one that is another game's, one that is missing, the Highlights tab's fill with its events), and what setup gives the Dolphin manager and the app (a replay's marks, a moved replay folder, the quit); for each the answer as the bridge sends it or the rejection's text, the events and the log's lines |
 
 Helpers that are JavaScript's or Node's own behaviour, private to this crate until `ppo-common` has
 them (each marked `TODO(port)`), checked by `tests/js.rs` against `js.json` (made by the launcher's
@@ -59,8 +61,7 @@ Nothing. Part 1's files are all here.
 
 ## Not ported yet (part 2)
 
-`setup.ts` and `ipc.ts` (the endpoints and the wiring); the golden file of the folder services.
-`api.ts` is the page's and is not ported. In `types.ts` the `ReplayProvider` and `ReplayService`
+Nothing: `api.ts` is the page's and is not ported. In `types.ts` the `ReplayProvider` and `ReplayService`
 interfaces have no trait: `DatabaseReplayProvider` and `FolderTreeService` are the only ones.
 
 ## Differences from the TypeScript

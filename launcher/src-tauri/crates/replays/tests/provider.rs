@@ -8,7 +8,7 @@
 
 mod common;
 
-use common::{base64, golden, Diffs, TempDir};
+use common::{base64, golden, without_times, Diffs, TempDir};
 use futures::FutureExt;
 use ppo_database::filters::types::ReplayFilter;
 use ppo_database::repositories::{Direction, OrderField};
@@ -52,47 +52,6 @@ fn order_of(step: &Value) -> (OrderField, Option<Direction>) {
 
 fn filters_of(step: &Value) -> Vec<ReplayFilter> {
     step.get("filters").map(|filters| serde_json::from_value(filters.clone()).unwrap()).unwrap_or_default()
-}
-
-/// "123ms" is "Nms", and "(123 files/sec" and "(avg 123 files/sec" have N: the times taken.
-fn without_times(line: &str) -> String {
-    let chars: Vec<char> = line.chars().collect();
-    let mut out = String::new();
-    let mut i = 0;
-    while i < chars.len() {
-        if chars[i].is_ascii_digit() && (i == 0 || !(chars[i - 1].is_alphanumeric() || chars[i - 1] == '_')) {
-            let mut end = i;
-            while end < chars.len() && chars[end].is_ascii_digit() {
-                end += 1;
-            }
-            let after: String = chars[end..].iter().take(3).collect();
-            let word_ends = |n: usize| chars.get(end + n).is_none_or(|c| !(c.is_alphanumeric() || *c == '_'));
-            if after.starts_with("ms") && word_ends(2) {
-                out.push('N');
-                i = end;
-                continue;
-            }
-        }
-        out.push(chars[i]);
-        i += 1;
-    }
-    for prefix in ["(", "(avg "] {
-        let mut from = 0;
-        while let Some(at) = out[from..].find(" files/sec") {
-            let at = from + at;
-            let start = out[..at].rfind(prefix).map(|p| p + prefix.len());
-            if let Some(start) = start {
-                let number = &out[start..at];
-                if number == "Infinity" || number == "NaN" || (!number.is_empty() && number.bytes().all(|b| b.is_ascii_digit())) {
-                    out.replace_range(start..at, "N");
-                    from = start + 1 + " files/sec".len();
-                    continue;
-                }
-            }
-            from = at + 1;
-        }
-    }
-    out
 }
 
 struct Run {
