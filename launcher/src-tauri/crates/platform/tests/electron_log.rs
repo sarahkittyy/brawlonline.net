@@ -246,6 +246,9 @@ fn a_full_log_becomes_the_old_log() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+// Windows' answer: the golden file was made on Windows, and the end that is kept is the file's last
+// bytes, so with one-byte line ends it starts two bytes earlier in the text (UNIX_BUILD.md).
+#[cfg(windows)]
 #[test]
 fn a_log_that_cannot_take_its_old_name_keeps_its_end() {
     let golden = golden();
@@ -313,18 +316,19 @@ fn the_log_is_where_every_scope_writes() {
     log.write(&Line { level: Level::Warn, scope: "dolphin/manager", text: "Dolphin exit code: 0".into() });
     log.write(&Line { level: Level::Error, scope: "", text: "Could not clear temp folder on startup due to:\n      EBUSY".into() });
     let text = read(&file);
-    let lines: Vec<&str> = text.split(EOL).collect();
-    assert_eq!(lines.len(), 3, "{text:?}");
-    assert_eq!(&lines[0][25..], " [warn]  (dolphin/manager)              Dolphin exit code: 0");
+    // Two lines, each ended by the system's line end. (Split at the first line end and the last,
+    // not at every one: on macOS and Linux the line break inside the second text is one too.)
+    let (first, second) = text.split_once(EOL).unwrap_or_else(|| panic!("{text:?}"));
+    let second = second.strip_suffix(EOL).unwrap_or_else(|| panic!("{text:?}"));
+    assert_eq!(&first[25..], " [warn]  (dolphin/manager)              Dolphin exit code: 0");
     // A line break inside a text is written as it is; only the line's own end is the system's.
-    assert_eq!(&lines[1][25..], format!(" [error]{} Could not clear temp folder on startup due to:\n      EBUSY", " ".repeat(31)));
-    assert_eq!(lines[2], "");
-    assert_eq!(&lines[0][..12], &stamp(&before)[..12]);
+    assert_eq!(&second[25..], format!(" [error]{} Could not clear temp folder on startup due to:\n      EBUSY", " ".repeat(31)));
+    assert_eq!(&first[..12], &stamp(&before)[..12]);
 
     // An error nothing caught, as electron-log's errorHandler wrote it.
     log.unhandled("Unhandled", "Error: index out of bounds\n    at crates/x/src/lib.rs:10:5");
-    let text = read(&file);
-    let last = text.split(EOL).nth(2).unwrap();
+    let last = read(&file)[text.len()..].to_string();
+    let last = last.strip_suffix(EOL).unwrap_or_else(|| panic!("{last:?}"));
     assert_eq!(&last[25..], format!(" [error]{} Unhandled Error: index out of bounds\n    at crates/x/src/lib.rs:10:5", " ".repeat(31)));
 
     // The sidecar's time: this process leaves main.log to the old main process.
