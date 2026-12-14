@@ -11,6 +11,8 @@ use ppo_common::node_path;
 use ppo_common::test_mode::read_test_mode;
 use ppo_core::Scope;
 use ppo_ipc::{Events, IpcError, Registry, Success};
+use ppo_common::js_value::JsValue;
+use ppo_ipc::js::TAG;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 
@@ -87,14 +89,62 @@ impl PunchHandle {
     }
 }
 
-fn truthy(v: Option<&Value>) -> bool {
-    match v {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(b)) => *b,
-        Some(Value::Number(n)) => n.as_f64().is_some_and(|f| f != 0.0),
-        Some(Value::String(s)) => !s.is_empty(),
-        Some(_) => true,
+/// The payload as the handler's code had it: a structured clone of what the page sent, any value.
+/// The bridge sends `undefined` and `null` alike as null (ppo_ipc's `plain`), so a null payload
+/// reads as undefined, which is what the page sends when it sends nothing.
+fn payload_of(payload: &Value) -> JsValue {
+    match payload {
+        Value::Null => JsValue::Undefined,
+        other => JsValue::from_wire(other),
     }
+}
+
+fn type_error(message: &str) -> IpcError {
+    IpcError::named("TypeError", message)
+}
+
+fn tag(v: &JsValue) -> Option<&str> {
+    match v {
+        JsValue::Other(Value::Object(map)) => map.get(TAG).and_then(Value::as_str),
+        _ => None,
+    }
+}
+
+fn has_bigint(v: &JsValue) -> bool {
+    match v {
+        JsValue::Array(items) => items.iter().any(has_bigint),
+        JsValue::Object(object) => object.iter().any(|(_, item)| has_bigint(item)),
+        JsValue::Other(Value::Object(map)) => {
+            tag(v) == Some("bigint") || (tag(v) == Some("bytes") && matches!(map.get("t").and_then(Value::as_str), Some("BigInt64Array" | "BigUint64Array")))
+        }
+        _ => false,
+    }
+}
+
+/// utils/ipc.ts's wrapper: after the handler answered, the payload is written with
+/// `JSON.stringify` for its hash, which throws for a BigInt anywhere in it; the endpoint then
+/// rejects with that, after what the handler did.
+fn hashed<T>(payload: &JsValue, answer: T) -> Result<T, IpcError> {
+    if has_bigint(payload) {
+        return Err(type_error("Do not know how to serialize a BigInt"));
+    }
+    Ok(answer)
+}
+
+/// getState's `async ({ refresh })`: undefined and null cannot be destructured; any other value's
+/// `refresh` is its own property (a primitive's is undefined), taken for its truthiness.
+fn refresh_of(payload: &JsValue) -> Result<bool, IpcError> {
+    let refresh = match payload {
+        JsValue::Undefined => return Err(type_error("Cannot destructure property 'refresh' of 'undefined' as it is undefined.")),
+        JsValue::Null => return Err(type_error("Cannot destructure property 'refresh' of 'object null' as it is null.")),
+        JsValue::Object(object) => object.get("refresh").cloned().unwrap_or(JsValue::Undefined),
+        _ => JsValue::Undefined,
+    };
+    Ok(match &refresh {
+        // `!!0n` is false; any other BigInt is true.
+        JsValue::Other(Value::Object(map)) if tag(&refresh) == Some("bigint") => map.get("v").and_then(Value::as_str) != Some("0"),
+        other => other.truthy(),
+    })
 }
 
 /// setup.ts.
@@ -102,45 +152,51 @@ pub fn setup(registry: &mut Registry, events: Events, deps: PunchSetup) -> Punch
     let handle = PunchHandle(Arc::new(HandleInner { setup: deps, events, store: Mutex::new(None) }));
 
     let h = handle.clone();
-    registry.handle(PROJECT_PUNCH_GET_STATE, move |payload: Value| {
-        let h = h.clone();
-        async move { Ok(h.project_punch().state(truthy(payload.get("refresh"))).await) }
-    });
-
-    let h = handle.clone();
-    registry.handle(PROJECT_PUNCH_INSTALL, move |_: Value| {
+    registry.handle(PROJECT_PUNCH_GET_STATE, move |raw: Value| {
         let h = h.clone();
         async move {
-            Ok(match h.project_punch().install().await {
-                Ok(state) => json!({ "ok": true, "state": state }),
-                Err(err) => json!({ "ok": false, "cancelled": err.is_cancelled(), "message": err.message }),
-            })
+            let payload = payload_of(&raw);
+            let refresh = refresh_of(&payload)?;
+            let state = h.project_punch().state(refresh).await;
+            hashed(&payload, state)
         }
     });
 
     let h = handle.clone();
-    registry.handle(PROJECT_PUNCH_CANCEL, move |_: Value| {
+    registry.handle(PROJECT_PUNCH_INSTALL, move |raw: Value| {
+        let h = h.clone();
+        async move {
+            let answer = match h.project_punch().install().await {
+                Ok(state) => json!({ "ok": true, "state": state }),
+                Err(err) => json!({ "ok": false, "cancelled": err.is_cancelled(), "message": err.message }),
+            };
+            hashed(&payload_of(&raw), answer)
+        }
+    });
+
+    let h = handle.clone();
+    registry.handle(PROJECT_PUNCH_CANCEL, move |raw: Value| {
         let h = h.clone();
         async move {
             h.project_punch().cancel();
-            Ok(Success::OK)
+            hashed(&payload_of(&raw), Success::OK)
         }
     });
 
     let h = handle.clone();
-    registry.handle(PROJECT_PUNCH_REMOVE, move |_: Value| {
+    registry.handle(PROJECT_PUNCH_REMOVE, move |raw: Value| {
         let h = h.clone();
         async move {
             let pp = h.project_punch();
             // EmissaryRecomp's link to the card, when it played it, goes with it.
             let card = pp.card_image();
             h.0.setup.dolphin.remove_card_with_emissary_links(card, Box::new(move || Box::pin(async move { pp.remove().await }))).await?;
-            Ok(Success::OK)
+            hashed(&payload_of(&raw), Success::OK)
         }
     });
 
     let h = handle.clone();
-    registry.handle(PROJECT_PUNCH_PLAY, move |_: Value| {
+    registry.handle(PROJECT_PUNCH_PLAY, move |raw: Value| {
         let h = h.clone();
         async move {
             let pp = h.project_punch();
@@ -148,7 +204,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: PunchSetup) -> Punch
             pp.set_running(true);
             let closed = pp.clone();
             match h.0.setup.dolphin.launch_project_punch(card, Box::new(move || closed.set_running(false))).await {
-                Ok(answer) => Ok(answer),
+                Ok(answer) => hashed(&payload_of(&raw), answer),
                 Err(err) => {
                     pp.set_running(false);
                     Err(err)

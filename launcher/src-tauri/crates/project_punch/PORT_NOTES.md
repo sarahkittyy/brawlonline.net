@@ -15,6 +15,7 @@ comes from below, with `String(err)`. `api.ts` is the page's half: not ported.
 | `project_punch.ts` | `src/project_punch.rs` | 12 / 12 (`tests/project_punch.rs`: "helpers" 4, "ProjectPunch" 8) | `tests/golden/project_punch.json.gz`: `parseRelease` of 45 GitHub answers (every field wrong in turn), `cardPathOf` of 27 names, `patchBootToTraining` and `addMenuPadCodes` of 23 codesets, MENU_PAD_CODES; and the steps below through the real setup.ts |
 | `ipc.ts` | `src/ipc.rs` | (channel names) | - |
 | `setup.ts` | `src/setup.rs` | no TS tests | `tests/golden/project_punch.json.gz`: the real setup.ts with Electron, the Dolphin manager and GitHub (`fetch`) stood in for, 118 steps on P+'s cards made by makeEmptyFat32Image and fat32_writer: every channel; GitHub answering 404, HTML, nothing, no release, an error, a BOM; a fresh card, a reinstall, an update keeping what the game wrote, Play (with EmissaryRecomp's fallback, failing, closed), installs refused while it plays, 19 zips (damaged in every way node-stream-zip reports, duplicates, index names, too many or too large files, stored), a wrong sha256 or size, the download failing or cancelled, a new P+ release, P+'s card missing or with codesets it cannot change, a move of the netplay folder, the tag in test mode and where it does not apply; answers as the bridge sends them, states sent, calls of the Dolphin manager, requests to GitHub, log lines, the folder (manifest.json as text) and every file on the card |
+| `setup.ts` (payloads) | `src/setup.rs` | - | `tests/golden/payload.json` (`tests/golden_payload.rs`, a binary of its own): the real setup.ts on 72 payloads, GitHub answering 404 and no P+ card: every channel given no payload, null, a number, a text, a list, a boolean, a BigInt, a Date, `{}`, an extra field and an extra BigInt, and getState's `refresh` as each of 17 values; answers as the bridge sends them or the rejection's text, states sent, calls of the Dolphin manager, requests to GitHub, log lines |
 
 ## Needs from others
 
@@ -57,3 +58,9 @@ comes from below, with `String(err)`. `api.ts` is the page's half: not ported.
   developer's environment can tell.
 - The progress throttle (150 ms) is kept inside `ProjectPunch` (`progress`), not a
   `throttleProgress` closure.
+- The endpoints take any payload, as setup.ts's handlers did: getState destructures `refresh`
+  (no payload is V8's TypeError, a primitive's is undefined) and takes its truthiness; after a
+  handler answered, a BigInt anywhere in the payload rejects with utils/ipc.ts's "Do not know how
+  to serialize a BigInt", once what the handler did is done. A null payload arrives as no payload
+  (ppo_ipc's plain value has no undefined), so getState given null rejects with the text of
+  undefined ("of 'undefined' as it is undefined.") where the original names 'object null'.
