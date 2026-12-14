@@ -34,6 +34,21 @@ fn seq(items: &[&[u8]]) -> Vec<u8> {
     der(0x30, &items.concat())
 }
 
+/// The day `days` after 1970-01-01 as an X.509 UTCTime at midnight (`YYMMDD000000Z`).
+fn utc_time(days: i64) -> String {
+    // Howard Hinnant's civil_from_days.
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!("{:02}{month:02}{day:02}000000Z", year % 100)
+}
+
 /// A self-signed P-256 certificate for 127.0.0.1 and its key.
 pub fn test_certificate() -> (CertificateDer<'static>, PrivateKeyDer<'static>) {
     let rng = SystemRandom::new();
@@ -49,15 +64,20 @@ pub fn test_certificate() -> (CertificateDer<'static>, PrivateKeyDer<'static>) {
         &seq(&[&der(0x06, &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01]), &der(0x06, &[0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07])]),
         &der(0x03, &bits),
     ]);
+    // extKeyUsage serverAuth, and valid from a day ago for 800 days: macOS takes a TLS server's
+    // certificate only with both (Apple's rules apply to a root the program adds too), and refused
+    // the one of ten years without a key usage with ERR_CERT_AUTHORITY_INVALID.
+    let eku = seq(&[&der(0x06, &[0x55, 0x1d, 0x25]), &der(0x04, &seq(&[&der(0x06, &[0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x01])]))]);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64 / 86_400;
     let tbs = seq(&[
         &der(0xa0, &der(0x02, &[2])),
         &der(0x02, &[1]),
         &algorithm,
         &name,
-        &seq(&[&der(0x17, b"250101000000Z"), &der(0x17, b"350101000000Z")]),
+        &seq(&[&der(0x17, utc_time(now - 1).as_bytes()), &der(0x17, utc_time(now + 799).as_bytes())]),
         &name,
         &spki,
-        &der(0xa3, &seq(&[&san])),
+        &der(0xa3, &seq(&[&san, &eku])),
     ]);
     let signature = pair.sign(&rng, &tbs).unwrap();
     let mut sig_bits = vec![0u8];
