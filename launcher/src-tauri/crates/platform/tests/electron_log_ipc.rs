@@ -46,8 +46,9 @@ fn dated(mut values: Vec<Value>, millis: i64) -> Vec<Value> {
 
 fn check(found: &mut Vec<String>, name: &str, expected: &Value, actual: Vec<Value>) {
     let actual = Value::Array(actual);
-    if *expected != actual {
-        found.push(format!("--- {name}\nexpected: {expected}\nactual:   {actual}"));
+    // Key order included: the page's electron-log reads the message's keys as they were sent.
+    if let Some(difference) = ppo_common::testing::json_difference(&actual, expected) {
+        found.push(format!("--- {name}: {difference}\nexpected: {expected}\nactual:   {actual}"));
     }
 }
 

@@ -246,7 +246,7 @@ mod tests {
             ]
         );
         assert!(ppo_ipc::js::is_undefined(&json["updateState"]));
-        assert_eq!(json["flags"], serde_json::json!({ "enableI18n": true }));
+        ppo_common::assert_json_eq!(json["flags"], serde_json::json!({ "enableI18n": true }));
         assert_eq!(json["locale"], "en-US");
         assert_eq!(json["testMode"], true);
         assert_eq!(json["operatingSystem"], operating_system_name(app.platform.node_name(), &os_release()));

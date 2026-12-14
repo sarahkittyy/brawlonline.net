@@ -198,7 +198,7 @@ mod tests {
     #[test]
     fn deeper_than_three_is_a_mark() {
         let data = [Arg::text("a"), Arg::Json(json!({ "a": { "b": { "c": 1 } }, "l": [[1]], "2": 0, "1": "" }))];
-        assert_eq!(transform_data(&data), Some(json!(["a", { "1": "", "2": 0, "a": { "b": "[object]" }, "l": ["[array]"] }])));
+        ppo_common::assert_json_eq!(transform_data(&data), Some(json!(["a", { "1": "", "2": 0, "a": { "b": "[object]" }, "l": ["[array]"] }])));
         assert_eq!(transform_data(&[Arg::BigInt("1".into())]), None);
         assert!(transport_on(false, false) && !transport_on(true, false) && !transport_on(false, true));
     }
