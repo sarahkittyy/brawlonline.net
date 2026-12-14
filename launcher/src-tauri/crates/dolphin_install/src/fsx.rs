@@ -58,9 +58,69 @@ pub(crate) async fn exists(p: &str) -> bool {
     tokio::fs::metadata(p).await.is_ok()
 }
 
-/// `fs.promises.mkdir(dir, { recursive: true })`.
+/// `fs.promises.mkdir(dir, { recursive: true })`, as libuv's recursive mkdir fails: a file in the way
+/// above the folder is `ENOTDIR` naming that file, a file where the folder goes is `EEXIST` naming it.
 pub(crate) async fn mkdir_p(dir: &str) -> InstallResult<()> {
-    tokio::fs::create_dir_all(dir).await.map_err(|err| InstallError::io(&err, "mkdir", dir))
+    let dir = dir.to_owned();
+    match tokio::task::spawn_blocking(move || mkdir_recursive_sync(&dir)).await {
+        Ok(made) => Ok(made?),
+        Err(err) => Err(InstallError::new(err.to_string())),
+    }
+}
+
+/// Node's `fs.mkdirSync(path, { recursive: true })` (lib/internal/fs/utils + libuv's MKDirpSync): each missing
+/// folder made from the top down, and the error of the folder that could not be made (a copy of
+/// ppo-spectate's `js::mkdir_recursive_sync`, to fold into ppo-common).
+fn mkdir_recursive_sync(path: &str) -> Result<(), ppo_common::node_error::NodeError> {
+    use ppo_common::node_error::{code_of, description, NodeError};
+    let failed = |code: &str, at: &str| {
+        let mut err = NodeError::with_code(code, format!("{code}: {}, mkdir '{at}'", description(code)));
+        err.syscall = Some("mkdir".into());
+        err.path = Some(at.to_owned());
+        err
+    };
+    let mut paths = vec![path.to_owned()];
+    while let Some(next) = paths.pop() {
+        let mut made = std::fs::create_dir(&next).map_err(|err| code_of(&err));
+        loop {
+            match made {
+                Ok(()) => {}
+                Err(code @ ("EACCES" | "ENOSPC" | "ENOTDIR" | "EPERM")) => return Err(failed(code, &next)),
+                Err("ENOENT") => {
+                    let parent = match next.rfind(std::path::MAIN_SEPARATOR) {
+                        Some(at) => &next[..at],
+                        None => next.as_str(),
+                    };
+                    if parent != next {
+                        let parent = parent.to_owned();
+                        paths.push(next.clone());
+                        paths.push(parent);
+                    } else if paths.is_empty() {
+                        made = Err("EEXIST");
+                        continue;
+                    }
+                }
+                // Something is there, or another error: what is there decides.
+                Err(code) => {
+                    let found = std::fs::metadata(&next);
+                    if code == "EEXIST" && !paths.is_empty() {
+                        match found {
+                            Ok(found) if found.is_dir() => {}
+                            _ => return Err(failed("ENOTDIR", &next)),
+                        }
+                    } else {
+                        return match found {
+                            Ok(found) if found.is_dir() => Ok(()),
+                            Ok(_) => Err(failed("EEXIST", &next)),
+                            Err(err) => Err(failed(code_of(&err), &next)),
+                        };
+                    }
+                }
+            }
+            break;
+        }
+    }
+    Ok(())
 }
 
 /// `fs.promises.rm(p, { recursive: true, force: true })`.
