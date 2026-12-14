@@ -17,7 +17,9 @@ futures = "0.3"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 # preserve_order: an object's keys reach the page in the order they were written, as from JavaScript.
-serde_json = { version = "1", features = ["preserve_order"] }
+# float_roundtrip: a number is read to the nearest double, as JSON.parse reads it (without it some
+# long numbers come out one step off and are written back differently).
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 thiserror = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "fs", "process", "net"] }
 

@@ -88,7 +88,9 @@ Three kinds of proof. A work package is done when all that apply are in the repo
    tests' own, edge cases, random ones from a fixed seed) and prints JSON; the Rust test reads the
    file and must match exactly. `node src-tauri/tools/golden/run.js <script.ts> > crates/<crate>/tests/golden/<name>.json`
    (see `tools/golden/example.ts`). Keep the script beside the JSON as `<name>.golden.ts` so the
-   file can be made again. Files the launcher writes (settings, ini, sqlite, SD card images, zips)
+   file can be made again. (What needs Electron's main process itself, `app` or `dialog`, is a
+   script run as `node_modules/electron/dist/electron.exe <script.js>`: see
+   `crates/platform/tests/golden`. The pre-commit hook reformats committed scripts with prettier.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
    are compared byte for byte, or field by field where bytes hold a time.
 
 3. **Parity probes** for endpoints, once the module is switched: `tools/parity/probes/<module>.js`
@@ -172,7 +174,9 @@ Several agents work in this worktree at the same time.
   crates, not `src/` (the TypeScript is read-only for the port), not this file: put status and
   questions in your crate's `PORT_NOTES.md` and in your final report.
 - `cargo test -p <your crate>` only. The build folder is shared: cargo waits for another build to
-  finish ("Blocking waiting for file lock"), that is normal. Do not `cargo clean`, do not
+  finish ("Blocking waiting for file lock"), sometimes for minutes; that is normal. A new crate must
+  have its `Cargo.toml` and `src/lib.rs` from its first moment on disk: a half-made member stops
+  every other agent's cargo. Do not `cargo clean`, do not
   `cargo build` the whole workspace, do not run more than one cargo at a time yourself.
 - Commit locally, never push. Commit only your own files, by path, with the script that gives the
   repo's hooks a PATH they can run with (a plain `git commit` from an agent's shell fails with
@@ -212,6 +216,9 @@ None yet. Candidates found so far are in [Open questions](#open-questions).
 - **The window's size**: Electron's 1280x750 is the outer size (1264x711 of page on Windows 11).
 - **Updating** from the Electron launcher to this one, and this one's own updates (the feed and
   signature check stay; the installer differs).
+- **The legacy profile folder move never happens** in the Electron launcher (asking Electron for
+  the userData path creates the folder, so main/legacy_user_data.ts always finds the new one
+  there). Ported as it is.
 - **The profile's web storage** (localStorage of app://launcher in Electron's profile) has to be
   carried over at the first start, as main/app_scheme.ts carried file:// over.
 
@@ -227,7 +234,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 2 | brawl_assets | `brawl_assets/` | `ppo-brawl-assets` | doing |
 | 3 | database | `database/` | `ppo-database` | doing |
 | 4 | dolphin base | `dolphin/types.ts`, `config/`, leaf files | `ppo-dolphin-base` | doing |
-| 5 | platform | start of `main/main.ts`, electron-log, url scheme, bootstrap | `ppo-platform` | doing |
+| 5 | platform | start of `main/main.ts`, electron-log, url scheme, bootstrap | `ppo-platform` | ported (Windows; macOS/Linux system code never built) |
 | 6 | the window | window, web view behaviour, menus, dialogs, drag and drop | `app`, `src/tauri/bridge` | doing |
 | 7 | social | `social/`, `social/discord/` | `ppo-social` | doing |
 | 8 | replays 1: the files | `replays/` format, stats, highlights | `ppo-replays` | doing |
@@ -242,7 +249,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 17 | emissary | `dolphin/emissary/` | `ppo-emissary` | todo (after 14) |
 | 18 | brawlback | `dolphin/brawlback/` | `ppo-brawlback` | todo (after 14) |
 | 19 | dolphin core | `manager.ts`, `instance.ts`, `setup.ts`, what 4 left | `ppo-dolphin` | todo (after 14-18) |
-| 20 | main services | ISO check, network diagnostics, logs archive, GPU events, hang watch, updater, `main/setup.ts` | `ppo-main` | todo |
+| 20 | main services | ISO check, network diagnostics, logs archive, GPU events, hang watch, updater, `main/setup.ts` | `ppo-main` | doing |
 | 21 | life of the app | single instance, links, opened files, quitting | `app` | todo (after 6) |
 | 22 | switch-over | every crate wired into `app`, `PPO_BACKEND=rust`, all probes, sidecar deleted | `app` | todo |
 | 23 | packaging | installers, file association, update feed, CI, staging builds | - | todo |
