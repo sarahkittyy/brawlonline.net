@@ -57,7 +57,7 @@ const originalLoad = (Module as any)._load;
       discIdentity: async (_tool: string, disc: string) => (disc.includes("melee") ? MELEE_DISC : BRAWL_DISC),
       readDiscInfo: async (_tool: string, disc: string) =>
         disc.includes("melee")
-          ? { gameId: "GALE01", title: "Super Smash Bros. Melee", revision: 2, platform: "gamecube" }
+          ? { gameId: "GALE01", title: "Super Smash Bros. Melee", revision: 2, platform: "gamecube", titleId: null }
           : { gameId: "RSBE01", title: "Super Smash Bros. Brawl", revision: 1, platform: "wii", titleId: "0001000052534245" },
     };
   }

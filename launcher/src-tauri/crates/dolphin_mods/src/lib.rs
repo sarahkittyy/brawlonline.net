@@ -1,7 +1,7 @@
-//! Other Games' files (launcher/src/dolphin/mods, without the manager and its endpoints): what a
+//! Other Games (launcher/src/dolphin/mods): what a
 //! mod build is (the hashes of its disc, SD card and codes, which both players' launchers must
 //! compute alike), Gecko code files and Dolphin's game ini sections, Wii and GameCube saves, SD
-//! card listings and Dolphin's command lines for a room.
+//! card listings, Dolphin's command lines for a room, the mods manager and its endpoints.
 //!
 //! One module per TypeScript file, with its name; see PORT_NOTES.md for what is here and what is not.
 
@@ -19,6 +19,7 @@ pub mod controllers;
 pub mod disc_info;
 pub mod folder_import;
 pub mod gc_save;
+pub mod ipc;
 pub mod known_builds;
 pub mod mod_textures;
 pub mod mods_args;
@@ -36,6 +37,7 @@ pub mod save_import;
 pub mod sd_hash;
 pub mod sd_listing;
 pub mod search_room;
+pub mod setup;
 pub mod stage_substages;
 pub mod template_saves;
 pub mod types;

@@ -131,9 +131,10 @@ impl From<crate::room_save::RoomSaveFailure> for ModsError {
 
 impl From<ppo_brawl_assets::js::Error> for ModsError {
     fn from(err: ppo_brawl_assets::js::Error) -> Self {
+        // (FatError sets no name of its own: it is an "Error", as a file system error is.)
         let name = match err.kind {
-            ppo_brawl_assets::js::ErrorKind::Error => "Error".to_owned(),
-            ref other => format!("{other:?}"),
+            ppo_brawl_assets::js::ErrorKind::Range => "RangeError",
+            _ => "Error",
         };
         ModsError::named(name, err.message)
     }
