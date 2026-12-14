@@ -205,7 +205,7 @@ the scratch folder with its text. The script gives the same file twice in a row.
 
 `tests/golden/endpoints.golden.ts` runs setup.ts itself (`setupDolphinIpc`) with the real manager and
 SettingsManager, ipcMain and the windows stood in for, `fetch` offline and Node's sockets throwing;
-`tests/golden_endpoints.rs` invokes the same 77 payloads through the Rust `Registry` and compares the
+`tests/golden_endpoints.rs` invokes the same 79 payloads through the Rust `Registry` and compares the
 answer as the bridge sends it (or the rejection's `String(err)`), the events sent to the windows (the
 settings' too), the folders opened, the log lines and every file, per step. installDolphin and
 bundledDolphinReady are stand-ins (a move calls them; the real ones get Project+'s files). Steps: the
@@ -224,7 +224,9 @@ none); overlays without `toasts`, with a field of their own, and no overlay; dow
 softResetDolphin and hardResetDolphin, of the two types and of "nonsense", none, 5 and `[1, null]`
 (the value in DOWNLOAD_START, the stand-in's installDolphin given it); renders whose request has no
 names (the render queue's TypeError, nothing queued); viewSlpReplay and launchNetplayDolphin refused for the missing
-disc after the netplay set-up. Every answer is the original's.
+disc after the netplay set-up; the Brawl Online folder moved with Project+ in it (its card, launcher
+DOLs, release marker and save store go with it; the Dolphins set up again; the paths after). Every
+answer is the original's.
 
 Not invoked by the endpoints golden: preparePPlusRelease, getProjectPlus, replaceProjectPlusCard,
 and playHighlights/renderHighlights that play or queue: each gets Project+'s files (a download).
@@ -236,7 +238,7 @@ them did. They now hold a CLOSED event's keys (`{type, instanceId, dolphinType, 
 playback, `{type, dolphinType, instanceId, exitCode}` for Configure's) and a mark's
 (`{path, startFrame, endFrame, position}`, replay_marks.ts).
 
-`tests/golden/launch.golden.ts` / `tests/golden_launch.rs` (42 steps, the same harness as the
+`tests/golden/launch.golden.ts` / `tests/golden_launch.rs` (45 steps, the same harness as the
 manager golden plus the comm files' text and the stand-in's arguments, raw command line
 (`GetCommandLineW`), environment and working folder from its `--out` file) run on a made-up installed Project+ v3.2.1 that both sides put in
 place (`installed()`): the stand-in as both Dolphins in Settings, `Wii/sd.raw` a FAT card with
@@ -272,14 +274,20 @@ throws. Nothing is downloaded.
   line.
 - The bundled Dolphin repaired (3, packaged): installed at start; its executable gone, Play installs
   it again with its progress and starts it; its close.
+- Another Project+ build (3): a card whose NETPLAY.GCT is no release's and whose info.xml says 3.0
+  (`wrongPPlusBuild` with `cardRelease` "v3.0", the warning, nothing started); the same with "3.2"
+  (a player's own codes on the right release: the game starts) and its close.
 
 The download step reaches its server over 127.0.0.1; one full `cargo test -p ppo-dolphin` run had
 it fail (every field of that step differed), while it passed alone and in every later run. A slow loopback under load is the likely cause.
 
-Not covered by a golden run: a Project+ build other than the launcher's (wrongPPlusBuild: needs a
-real release's GCT fingerprint in the card), a supported mod of Project+ with its card (needs the
-fingerprints of real mod files), EmissaryRecomp really started and its close branches (needs a
-ready install: current.json, the engine, its game files and the latest-release check answered),
+Not covered by a golden run: a card that is another release's by its NETPLAY.GCT (the sha256 of
+that release's real file, pplus_build_fingerprints.json: a made-up card cannot carry it, and the
+real file is not in the repo, so that branch, the earliest release by `publishedAt` with that
+hash, is only proved by ppo-dolphin-install's tests of the list), a supported mod of Project+ with its card (plus_family.ts compares the sha256 of the boot
+DOL and the codesets against its list: the same, a made-up card cannot match), EmissaryRecomp
+really started and its close branches (needs a ready install: current.json, the engine, its game
+files and the latest-release check answered; not built yet, see "What is left"),
 Project Punch with a disc, preparePPlusRelease, pplusVersionStates with the hosted index, a
 replays move that fails half-way, old files that cannot be deleted. A Dolphin closed by the
 manager and one that never answers the quit request are in the manager golden (netplay).
@@ -295,10 +303,10 @@ Every method, setup.ts, ipc.ts and the traits are ported, and the launch paths h
    `isInstalled` checks them, and the latest-release check answered by the test mode's release
    instead of GitHub), then Play with `playProjectPlusWith: "emissary"` (the stand-in's command
    line, `started`), its CLOSED event, `closeEmissaryForUpdate` while it runs, and a replay in it.
-2. A Project+ build other than the launcher's and a supported mod of Project+: a card whose GCT
-   carries the fingerprint `install/pplus_builds.ts` looks for (take the bytes it compares from the
-   real release once, and write only those into the made-up card), then Play (wrongPPlusBuild) and
-   the mod's launch.
+2. A card of another release by its fingerprint and a supported mod of Project+: both are sha256
+   comparisons against real files (a release's NETPLAY.GCT; a mod's boot DOL and codesets), so a
+   golden run needs those files on the machine that runs it; the made-up card's older-info.xml case
+   is in the launch golden.
 3. The cross-crate items still open under "Needs from others" (project_punch's `Result`,
    dolphin_base's `DolphinError` name, the app's launch gate).
 

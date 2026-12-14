@@ -4334,6 +4334,273 @@
      "userData/playback/User/"
     ]
    ]
+  },
+  {
+   "channel": "moveMainFolder",
+   "payload": {
+    "folder": "<tmp>\\With P+"
+   },
+   "result": {
+    "action": "moved",
+    "folder": "<tmp>\\With P+",
+    "replays": "moved",
+    "replaysError": null,
+    "leftBehind": []
+   },
+   "events": [
+    [
+     "dolphin_dolphinEvent",
+     {
+      "type": "DOWNLOAD_START",
+      "dolphinType": "netplay"
+     }
+    ],
+    [
+     "settings_settingChanged",
+     {
+      "updates": [
+       {
+        "key": "gameFilesFolder",
+        "value": "<tmp>\\With P+\\Game Files"
+       }
+      ]
+     }
+    ],
+    [
+     "settings_settingChanged",
+     {
+      "updates": [
+       {
+        "key": "rootSlpPath",
+        "value": "<tmp>\\With P+\\Replays"
+       }
+      ]
+     }
+    ],
+    [
+     "settings_settingChanged",
+     {
+      "updates": [
+       {
+        "key": "mainFolder",
+        "value": "<tmp>\\With P+"
+       }
+      ]
+     }
+    ]
+   ],
+   "opened": [],
+   "log": [
+    "info (dolphin/manager): Moving to the Brawl Online folder <tmp>\\With P+: game files from <tmp>\\Main\\Game Files, replays from <tmp>\\Main\\Replays",
+    "info (stand-in): bundledDolphinReady",
+    "info (dolphin/manager): Game files moved from <tmp>\\Main\\Game Files to <tmp>\\With P+\\Game Files; renamed: pplus, User",
+    "info (dolphin/manager): Replays moved from <tmp>\\Main\\Replays to <tmp>\\With P+\\Replays",
+    "info (stand-in): installDolphin netplay",
+    "info (stand-in): installDolphin playback"
+   ],
+   "tree": [
+    [
+     "With P+/"
+    ],
+    [
+     "With P+/Game Files/"
+    ],
+    [
+     "With P+/Game Files/User/"
+    ],
+    [
+     "With P+/Game Files/User/Config/"
+    ],
+    [
+     "With P+/Game Files/User/Config/Dolphin.ini",
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ],
+    [
+     "With P+/Game Files/User/Launcher/"
+    ],
+    [
+     "With P+/Game Files/User/Launcher/Project+ Netplay Launcher.dol",
+     "netplay dol"
+    ],
+    [
+     "With P+/Game Files/User/Launcher/Project+ Offline Launcher.dol",
+     "offline dol"
+    ],
+    [
+     "With P+/Game Files/User/Online/"
+    ],
+    [
+     "With P+/Game Files/User/Online/quick-chat.json",
+     "{\"version\":1,\"messages\":[\"ggs\",\"brb\",\"good luck\",\"one more\",\"sorry\",\"lol\",\"nerf jigglypuff\",\"my b\",\"gotta go\",\"let's play again later\",\"bad connection\",\"one sec\",\"well played\",\"thanks\",\"too good\",\"that was fun\"]}"
+    ],
+    [
+     "With P+/Game Files/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ],
+    [
+     "With P+/Game Files/User/Wii/"
+    ],
+    [
+     "With P+/Game Files/User/Wii/sd.raw",
+     "the card"
+    ],
+    [
+     "With P+/Game Files/pplus/"
+    ],
+    [
+     "With P+/Game Files/pplus/NetplaySave/"
+    ],
+    [
+     "With P+/Game Files/pplus/NetplaySave/title/"
+    ],
+    [
+     "With P+/Game Files/pplus/NetplaySave/title/00010000/"
+    ],
+    [
+     "With P+/Game Files/pplus/NetplaySave/title/00010000/52534245/"
+    ],
+    [
+     "With P+/Game Files/pplus/NetplaySave/title/00010000/52534245/data/"
+    ],
+    [
+     "With P+/Game Files/pplus/NetplaySave/title/00010000/52534245/data/autosv0.bin",
+     "save"
+    ],
+    [
+     "With P+/Game Files/pplus/pplus.json",
+     "{\"version\":\"v3.2.1\"}"
+    ],
+    [
+     "With P+/Game Files/pplus/removed.json",
+     "{\n  \"release\": \"v3.2.1\",\n  \"removedAt\": \"<time>\"\n}\n"
+    ],
+    [
+     "With P+/Replays/"
+    ],
+    [
+     "a file",
+     "x"
+    ],
+    [
+     "none.brep",
+     "not a replay"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
+  },
+  {
+   "channel": "getDolphinPaths",
+   "payload": {
+    "dolphinType": "netplay"
+   },
+   "result": {
+    "executable": "<tmp>\\bin\\Dolphin.exe",
+    "userFolder": "<tmp>\\With P+\\Game Files\\User",
+    "playKeyFile": "<tmp>\\With P+\\Game Files\\User\\Online\\user.json",
+    "gameFilesFolder": "<tmp>\\With P+\\Game Files"
+   },
+   "events": [],
+   "opened": [],
+   "log": [],
+   "tree": [
+    [
+     "With P+/"
+    ],
+    [
+     "With P+/Game Files/"
+    ],
+    [
+     "With P+/Game Files/User/"
+    ],
+    [
+     "With P+/Game Files/User/Config/"
+    ],
+    [
+     "With P+/Game Files/User/Config/Dolphin.ini",
+     "[General]\n\n[Online]\nChatKey = `T`\nReplayDir = <tmp>\\Main\\Replays\nSaveReplays = True\nReplayMonthlyFolders = True\nInputDelay = 0\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nShowRank = True\nClipHotkey = 112\n"
+    ],
+    [
+     "With P+/Game Files/User/Launcher/"
+    ],
+    [
+     "With P+/Game Files/User/Launcher/Project+ Netplay Launcher.dol",
+     "netplay dol"
+    ],
+    [
+     "With P+/Game Files/User/Launcher/Project+ Offline Launcher.dol",
+     "offline dol"
+    ],
+    [
+     "With P+/Game Files/User/Online/"
+    ],
+    [
+     "With P+/Game Files/User/Online/quick-chat.json",
+     "{\"version\":1,\"messages\":[\"ggs\",\"brb\",\"good luck\",\"one more\",\"sorry\",\"lol\",\"nerf jigglypuff\",\"my b\",\"gotta go\",\"let's play again later\",\"bad connection\",\"one sec\",\"well played\",\"thanks\",\"too good\",\"that was fun\"]}"
+    ],
+    [
+     "With P+/Game Files/User/Online/search-games.json",
+     "{\"version\":1,\"games\":[],\"onlyThis\":false}"
+    ],
+    [
+     "With P+/Game Files/User/Wii/"
+    ],
+    [
+     "With P+/Game Files/User/Wii/sd.raw",
+     "the card"
+    ],
+    [
+     "With P+/Game Files/pplus/"
+    ],
+    [
+     "With P+/Game Files/pplus/NetplaySave/"
+    ],
+    [
+     "With P+/Game Files/pplus/NetplaySave/title/"
+    ],
+    [
+     "With P+/Game Files/pplus/NetplaySave/title/00010000/"
+    ],
+    [
+     "With P+/Game Files/pplus/NetplaySave/title/00010000/52534245/"
+    ],
+    [
+     "With P+/Game Files/pplus/NetplaySave/title/00010000/52534245/data/"
+    ],
+    [
+     "With P+/Game Files/pplus/NetplaySave/title/00010000/52534245/data/autosv0.bin",
+     "save"
+    ],
+    [
+     "With P+/Game Files/pplus/pplus.json",
+     "{\"version\":\"v3.2.1\"}"
+    ],
+    [
+     "With P+/Game Files/pplus/removed.json",
+     "{\n  \"release\": \"v3.2.1\",\n  \"removedAt\": \"<time>\"\n}\n"
+    ],
+    [
+     "With P+/Replays/"
+    ],
+    [
+     "a file",
+     "x"
+    ],
+    [
+     "none.brep",
+     "not a replay"
+    ],
+    [
+     "userData/playback/"
+    ],
+    [
+     "userData/playback/User/"
+    ]
+   ]
   }
  ],
  "printed": [

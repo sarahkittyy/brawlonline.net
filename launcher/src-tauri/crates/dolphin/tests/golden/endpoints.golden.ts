@@ -359,6 +359,17 @@ async function invoke(channel: string, payload: unknown = {}, settle: () => bool
   await invoke("viewSlpReplay", { files: [{ path: at("none.brep") }] });
   await invoke("launchNetplayDolphin", { bootGame: true });
 
+  // The Brawl Online folder moved with Project+ in it (its card, launcher DOLs, release marker and save store, as an
+  // install leaves them; the card a stand-in file): all of it goes, and the Dolphins are set up again there.
+  const netplay: string = (manager as any).netplayFolder();
+  write(path.join(netplay, "User", "Wii", "sd.raw"), "the card");
+  write(path.join(netplay, "User", "Launcher", "Project+ Netplay Launcher.dol"), "netplay dol");
+  write(path.join(netplay, "User", "Launcher", "Project+ Offline Launcher.dol"), "offline dol");
+  write(path.join(netplay, "pplus", "pplus.json"), JSON.stringify({ version: "v3.2.1" }));
+  write(path.join(netplay, "pplus", "NetplaySave", "title", "00010000", "52534245", "data", "autosv0.bin"), "save");
+  await invoke("moveMainFolder", { folder: at("With P+") });
+  await invoke("getDolphinPaths", { dolphinType: "netplay" });
+
   delete process.env.PPO_DOLPHIN_PATH;
   delete process.env.PPO_DOLPHIN_USER_TEMPLATE;
   print(JSON.stringify({ steps, printed }, null, 1));

@@ -333,6 +333,16 @@ async fn every_channel_answers_as_setup_ts_does() {
     r.invoke("viewSlpReplay", json!({ "files": [{ "path": none }] })).await;
     r.invoke("launchNetplayDolphin", json!({ "bootGame": true })).await;
 
+    // The Brawl Online folder moved with Project+ in it.
+    let netplay = r.manager.netplay_folder();
+    write(&join(&[&netplay, "User", "Wii", "sd.raw"]), "the card");
+    write(&join(&[&netplay, "User", "Launcher", "Project+ Netplay Launcher.dol"]), "netplay dol");
+    write(&join(&[&netplay, "User", "Launcher", "Project+ Offline Launcher.dol"]), "offline dol");
+    write(&join(&[&netplay, "pplus", "pplus.json"]), r#"{"version":"v3.2.1"}"#);
+    write(&join(&[&netplay, "pplus", "NetplaySave", "title", "00010000", "52534245", "data", "autosv0.bin"]), "save");
+    r.invoke("moveMainFolder", json!({ "folder": r.at(&["With P+"]) })).await;
+    r.invoke("getDolphinPaths", json!({ "dolphinType": "netplay" })).await;
+
     let want = &golden["steps"].as_array().unwrap()[1..];
     assert_eq!(r.steps.len(), want.len());
     let mut wrong = Vec::new();

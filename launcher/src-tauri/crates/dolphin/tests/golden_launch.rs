@@ -774,6 +774,40 @@ async fn repair(r: &mut Run) {
     r.host.env.lock().unwrap().remove("PPO_BUNDLED_DOLPHIN");
 }
 
+/// A card whose NETPLAY.GCT is no release's: refused when its info.xml names an older version than v3.2.1's,
+/// played when it names the same.
+async fn other_build(r: &mut Run) {
+    let go = r.at(&["bin", "go-other"]);
+    for (name, version) in [("an older Project+", "3.0"), ("the same Project+ with the player's own codes", "3.2")] {
+        r.installed().await;
+        r.set("isoPath", json!(r.at(&["disc.iso"]))).await;
+        let card = r.at(&["userData", "netplay", "User", "Wii", "sd.raw"]);
+        make_empty_fat32_image(&card, EmptyFat32::default()).unwrap();
+        let mut vol = Fat32Volume::open_with(&card, true).unwrap();
+        vol.write_file("/Project+/pf/info.txt", b"Project+ v3.2.1").unwrap();
+        vol.write_file("/Project+/NETPLAY.GCT", b"a player's own codes").unwrap();
+        vol.write_file("/Project+/info.xml", format!("<info>\n  <version> {version} </version>\n</info>\n").as_bytes()).unwrap();
+        vol.close().unwrap();
+        r.stand_in(&["--linger", &go]);
+        let m = r.manager.clone();
+        let o = match m.launch_netplay_dolphin(Some(true)).await {
+            Ok(result) => {
+                let started = json!(result)["status"] == "started";
+                let mut out = json!({ "result": result });
+                if started {
+                    out["run"] = r.ran().await;
+                }
+                Ok(r.merged(out))
+            }
+            Err(e) => Err(e),
+        };
+        r.record(&format!("play: a card of {name}"), o);
+        if m.is_netplay_running() {
+            close(r, &format!("play: a card of {name} closes"), go.clone()).await;
+        }
+    }
+}
+
 fn val<T: serde::Serialize>(r: Result<T, ppo_dolphin_install::InstallError>) -> Outcome {
     r.map(|v| serde_json::to_value(v).unwrap())
 }
@@ -812,6 +846,7 @@ async fn the_launch_paths_do_what_the_typescript_did() {
     emissary_fallbacks(&mut run).await;
     refusals(&mut run).await;
     repair(&mut run).await;
+    other_build(&mut run).await;
 
     let want = golden["steps"].as_array().unwrap();
     let mut wrong = Vec::new();

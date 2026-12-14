@@ -691,6 +691,41 @@ async function repair() {
   app.isPackaged = false;
 }
 
+/**
+ * A card whose NETPLAY.GCT is no release's (a player's own codes): refused when its info.xml names an older version
+ * than v3.2.1's "3.2" (wrongPPlusBuild), played when it names the same. (A card of another release by its GCT's
+ * sha256 needs that release's real file, which the script does not have.)
+ */
+async function otherBuild() {
+  const card = at("userData", "netplay", "User", "Wii", "sd.raw");
+  const go = at("bin", "go-other");
+  for (const [name, version] of [
+    ["an older Project+", "3.0"],
+    ["the same Project+ with the player's own codes", "3.2"],
+  ]) {
+    await installed();
+    await settings.updateSetting("isoPath", at("disc.iso"));
+    await makeCard(card, [
+      ["/Project+/pf/info.txt", "Project+ v3.2.1"],
+      ["/Project+/NETPLAY.GCT", "a player's own codes"],
+      ["/Project+/info.xml", `<info>\n  <version> ${version} </version>\n</info>\n`],
+    ]);
+    standIn("--linger", go);
+    await step(`play: a card of ${name}`, async () => {
+      const result = await manager.launchNetplayDolphin({ bootGame: true });
+      return result.status === "started" ? { result, run: await ran(), ...state() } : { result, ...state() };
+    });
+    if (manager.isNetplayRunning()) {
+      await step(`play: a card of ${name} closes`, async () => {
+        write(go);
+        await until(() => closed());
+        fs.rmSync(go);
+        return state();
+      });
+    }
+  }
+}
+
 (async () => {
   process.env.PPO_PLUGIN_PATH = at("bin", "PPOnline.rel");
   process.env.PPO_DOLPHIN_USER_TEMPLATE = at("bin", "template");
@@ -704,6 +739,7 @@ async function repair() {
   await emissaryFallbacks();
   await refusals();
   await repair();
+  await otherBuild();
   console.log(JSON.stringify({ steps }, null, 1));
   fs.rmSync(dir, { recursive: true, force: true });
   process.exit(0);
