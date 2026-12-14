@@ -95,6 +95,19 @@
   align-self: start;
 }
 
+/* A row out of the page's view is neither laid out nor painted (a ~58px placeholder, its last size once it has been
+   shown). With every row painted, a new game's pulse (.fresh, about one a second at ~250 live games) painted the whole
+   list each frame. */
+.list > li:not(.more) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 58px;
+}
+
+/* After the rows shown, while more are left out (useRowsShown): scrolled near, it adds the next ones. */
+.more {
+  height: 1px;
+}
+
 .row {
   all: unset;
   box-sizing: border-box;

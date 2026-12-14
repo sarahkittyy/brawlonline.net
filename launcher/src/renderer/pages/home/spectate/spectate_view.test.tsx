@@ -7,7 +7,7 @@ import { useGameAssets } from "@/styles/game_theme";
 
 import { SpectateMessages as Messages } from "./spectate.messages";
 import type { SpectateListState } from "./spectate_view";
-import { gameClock, pickFeatured, setScore, SpectateView } from "./spectate_view";
+import { gameClock, pickFeatured, ROWS_STEP, setScore, SpectateView } from "./spectate_view";
 
 const fetchProfile = vi.fn(async (uid: string) => ({
   uid,
@@ -649,6 +649,65 @@ describe("SpectateView", () => {
     );
     expect(v.getAllByTestId("game-time")[0].textContent).toBe("1:07");
     expect(characterIcons.calls).toBe(0);
+  });
+
+  it("ticks the clocks by itself without a time given, without drawing the rows again", () => {
+    vi.useFakeTimers({ now: NOW, toFake: ["Date", "setInterval", "clearInterval"] });
+    try {
+      const v = view({ kind: "ready", games }, { now: undefined });
+      expect(v.getAllByTestId("game-time")[0].textContent).toBe("1:05");
+      characterIcons.calls = 0;
+      act(() => {
+        vi.advanceTimersByTime(2000);
+      });
+      expect(v.getAllByTestId("game-time")[0].textContent).toBe("1:07");
+      expect(characterIcons.calls).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the first rows and adds the next ones each time the list's end comes near", () => {
+    const observers: { cb: IntersectionObserverCallback; on: boolean }[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        o: { cb: IntersectionObserverCallback; on: boolean };
+        constructor(cb: IntersectionObserverCallback) {
+          this.o = { cb, on: false };
+          observers.push(this.o);
+        }
+        observe() {
+          this.o.on = true;
+        }
+        disconnect() {
+          this.o.on = false;
+        }
+      },
+    );
+    try {
+      const many = Array.from({ length: ROWS_STEP * 2 + 5 }, (_, i) =>
+        game(`g${String(i).padStart(11, "0")}`, new Date(NOW - (i + 1) * 60_000).toISOString()),
+      );
+      const { container } = view({ kind: "ready", games: many });
+      const rows = () => container.querySelectorAll("[data-stream]").length;
+      const near = () =>
+        act(() => {
+          const o = observers.filter((x) => x.on).at(-1)!;
+          o.cb([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+        });
+      expect(rows()).toBe(ROWS_STEP);
+      // Newest first: the rows shown are the newest games.
+      expect(container.querySelector("[data-stream]")!.getAttribute("data-stream")).toBe(many[0].id);
+      near();
+      expect(rows()).toBe(ROWS_STEP * 2);
+      near();
+      expect(rows()).toBe(many.length);
+      // Every row shown: nothing left to watch for.
+      expect(observers.some((x) => x.on)).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("shows the empty, logged-out and unreachable states", () => {

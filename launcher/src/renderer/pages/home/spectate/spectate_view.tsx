@@ -34,6 +34,7 @@ import { MiniProfileTooltip } from "@/components/profile/mini_profile";
 import { TwitchGlyph, TwitchStreamCard } from "@/components/twitch/twitch";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
 import { usePlayerMenuOpener } from "@/lib/social/use_player_menu";
+import { useNow } from "@/lib/spectate/use_spectate";
 import { openTwitch } from "@/lib/twitch/use_twitch";
 import { getGameCharacterIcon } from "@/lib/utils";
 import chipStyles from "@/pages/play/game_chips/game_chips.module.css";
@@ -68,8 +69,11 @@ export type SpectateViewProps = {
   onWatch: (game: LiveGameEntry) => void;
   onRetry: () => void;
   onLogIn: () => void;
-  /** The time now (ms): each row's game time is counted from its start. */
-  now: number;
+  /**
+   * The time now (ms): each row's game time is counted from its start. Without it the clocks tick by themselves
+   * (LiveClock), and a tick redraws only them, not the page.
+   */
+  now?: number;
   /** Games that appeared since the tab opened: they slide in and pulse once. */
   freshIds?: ReadonlySet<string>;
   sort?: LiveSort;
@@ -128,6 +132,66 @@ const NowContext = React.createContext(0);
 
 /** "4:05" since `startedAt`, ticking with the page's clock. */
 const GameClock = ({ startedAt }: { startedAt: string }) => <>{gameClock(startedAt, React.useContext(NowContext))}</>;
+
+/**
+ * The clocks' time, ticking each second (useNow, stopped while the launcher is quiet) under a page that is given none:
+ * a tick re-renders this and the clocks only. The page used to tick itself, drawing its header, filter, search and
+ * featured game again every second.
+ */
+const LiveClock = ({ children }: { children: React.ReactNode }) => (
+  <NowContext.Provider value={useNow(1000)}>{children}</NowContext.Provider>
+);
+
+/** The clocks' time: `now` when the page is given it, else LiveClock's. */
+const ClockProvider = ({ now, children }: { now?: number; children: React.ReactNode }) =>
+  now === undefined ? (
+    <LiveClock>{children}</LiveClock>
+  ) : (
+    <NowContext.Provider value={now}>{children}</NowContext.Provider>
+  );
+
+/** How many rows the list shows at first, and adds each time it is scrolled near its end. */
+export const ROWS_STEP = 40;
+
+/**
+ * How many of the list's rows to show: ROWS_STEP, and ROWS_STEP more each time the marker after the last shown row
+ * comes within a screen of the list's scrolled view (`marker`, rendered while rows are left out). With ~250 live games
+ * every row in the page made each list update (every 2 s) and each new game's pulse redraw all of them.
+ */
+function useRowsShown(total: number): { shown: number; marker: (el: HTMLElement | null) => void } {
+  const [shown, setShown] = useState(ROWS_STEP);
+  const [el, marker] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!el || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    // The page scrolls inside its own box: the margin has to be the scroller's (on the window it would be clipped away).
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setShown((n) => n + ROWS_STEP);
+        }
+      },
+      { root: scrollParent(el), rootMargin: "100% 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+    // Observed again after each step (a new observer reports at once): still in view, the next step comes.
+  }, [el, shown]);
+  // Without IntersectionObserver (tests) every row shows.
+  return { shown: typeof IntersectionObserver === "undefined" ? total : Math.min(shown, total), marker };
+}
+
+/** The nearest ancestor that scrolls up and down; null for the window. */
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const overflow = getComputedStyle(p).overflowY;
+    if (overflow === "auto" || overflow === "scroll") {
+      return p;
+    }
+  }
+  return null;
+}
 
 const NO_STREAMS: ReadonlyMap<string, TwitchStream> = new Map();
 /** The live streams by player uid, for the names in the list and the featured game. */
@@ -258,7 +322,24 @@ export const SpectateView = ({
     [state, pickedGames],
   );
   // The search filters the list only: the featured game and the Twitch row stay as they are (Sarah's board).
-  const featured = showFeatured && state.kind === "ready" ? pickFeatured(state.games, uid) : null;
+  const featured = useMemo(
+    () => (showFeatured && state.kind === "ready" ? pickFeatured(state.games, uid) : null),
+    [showFeatured, state, uid],
+  );
+  // The list's games: the featured game is out of the list, but a search lists every game it matches, the featured
+  // one too.
+  const searching = search.trim() !== "";
+  const featuredId = featured?.id;
+  const listed = useMemo(() => {
+    if (state.kind !== "ready") {
+      return [];
+    }
+    const shown = searchLiveGames(state.games, search).filter(
+      (g) => (searching || g.id !== featuredId) && (pickedGames.length === 0 || pickedGames.includes(liveGameOf(g))),
+    );
+    return sortLiveGames(shown, sort);
+  }, [state, search, searching, featuredId, pickedGames, sort]);
+  const rows = useRowsShown(listed.length);
   const watchedId = watching && watching.status !== "idle" && watching.status !== "error" ? watching.stream : null;
   // With the Twitch row's cards showing, the featured game is a card beside them, one band for both (so the live
   // games below keep their room); else the wide box under the row's heading.
@@ -275,7 +356,7 @@ export const SpectateView = ({
     />
   );
   return (
-    <NowContext.Provider value={now}>
+    <ClockProvider now={now}>
       <GameArtContext.Provider value={gameArt}>
         <StreamsContext.Provider value={streamOf}>
           <div className={styles.block}>
@@ -321,11 +402,11 @@ export const SpectateView = ({
               {filterGames.length > 1 && renderGameFilter()}
               {state.kind === "ready" && <div className={styles.barControls}>{renderListControls()}</div>}
             </div>
-            <div className={styles.body}>{renderBody(featured?.id)}</div>
+            <div className={styles.body}>{renderBody()}</div>
           </div>
         </StreamsContext.Provider>
       </GameArtContext.Provider>
-    </NowContext.Provider>
+    </ClockProvider>
   );
 
   function renderTwitchRow() {
@@ -460,7 +541,7 @@ export const SpectateView = ({
     );
   }
 
-  function renderBody(featuredId?: string) {
+  function renderBody() {
     switch (state.kind) {
       case "logged-out":
         return (
@@ -500,16 +581,10 @@ export const SpectateView = ({
             </div>
           );
         }
-        // The featured game is out of the list, but a search lists every game it matches, the featured one too.
-        const searching = search.trim() !== "";
-        const shown = searchLiveGames(state.games, search).filter(
-          (g) =>
-            (searching || g.id !== featuredId) && (pickedGames.length === 0 || pickedGames.includes(liveGameOf(g))),
-        );
-        if (shown.length === 0 && !searching && featuredId) {
+        if (listed.length === 0 && !searching && featuredId) {
           return null;
         }
-        if (shown.length === 0 && !searching) {
+        if (listed.length === 0 && !searching) {
           // The picked games have no live game now.
           return (
             <div className={styles.centered}>
@@ -521,7 +596,7 @@ export const SpectateView = ({
             </div>
           );
         }
-        if (shown.length === 0) {
+        if (listed.length === 0) {
           return (
             <div className={styles.centered}>
               <SearchOffOutlinedIcon style={{ fontSize: 48 }} />
@@ -531,7 +606,7 @@ export const SpectateView = ({
         }
         return (
           <ul className={styles.list}>
-            {sortLiveGames(shown, sort).map((game) => (
+            {listed.slice(0, rows.shown).map((game) => (
               <li key={game.id}>
                 <LiveGameRow
                   game={game}
@@ -544,6 +619,8 @@ export const SpectateView = ({
                 />
               </li>
             ))}
+            {/* The rows left out come as this marker nears the view (useRowsShown). */}
+            {rows.shown < listed.length && <li ref={rows.marker} className={styles.more} aria-hidden={true} />}
           </ul>
         );
       }

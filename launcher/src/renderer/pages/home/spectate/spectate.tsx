@@ -8,7 +8,7 @@ import { useLibrary } from "@/lib/home_games/use_library";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
 import { useToasts } from "@/lib/hooks/use_toasts";
-import { useLiveGames, useNow, useSpectateState } from "@/lib/spectate/use_spectate";
+import { useLiveGames, useSpectateState } from "@/lib/spectate/use_spectate";
 import { ensureWatchGame } from "@/lib/spectate/watch_game";
 import { useTwitchLink, useTwitchStreams } from "@/lib/twitch/use_twitch";
 import { GameArt } from "@/pages/home/mods/game_art";
@@ -35,7 +35,6 @@ export const Spectate = React.memo(function Spectate() {
   const { showError } = useToasts();
   const { modsService } = useServices();
   const watching = useSpectateState();
-  const now = useNow(1000);
   const [autoPlay, setAutoPlay] = useLocalStorage(AUTO_PLAY_STORAGE_KEY, false);
   const [sort, setSort] = useLocalStorage<LiveSort>(SORT_STORAGE_KEY, "newest");
   const [twitchCollapsed, setTwitchCollapsed] = useLocalStorage(TWITCH_COLLAPSED_STORAGE_KEY, false);
@@ -117,7 +116,6 @@ export const Spectate = React.memo(function Spectate() {
         onWatch={onWatch}
         onRetry={() => void query.refetch()}
         onLogIn={openLogin}
-        now={now}
         freshIds={freshIds}
         sort={sort === "elo" ? "elo" : "newest"}
         onSortChange={setSort}
