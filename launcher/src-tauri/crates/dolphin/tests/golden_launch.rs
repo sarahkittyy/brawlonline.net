@@ -249,7 +249,7 @@ impl Run {
             run["env"].as_array().unwrap().iter().filter(|e| e[0].as_str().unwrap().starts_with("BRAWL_ONLINE")).cloned().collect();
         let own = std::env::current_dir().unwrap().to_string_lossy().into_owned();
         let cwd = if run["cwd"] == own.as_str() { json!("<own>") } else { run["cwd"].clone() };
-        json!({ "argv": run["argv"], "env": env, "cwd": cwd })
+        json!({ "argv": run["argv"], "env": env, "cwd": cwd, "cmdline": run["cmdline"] })
     }
 
     fn state(&self) -> Value {
@@ -383,6 +383,31 @@ async fn play(r: &mut Run) {
     r.record("play: Dolphin without the game", o);
     close(r, "play: Dolphin without the game closes", go.clone()).await;
 
+    // The launcher quits with the game open: its exit lines come before the quit's last line, also
+    // when the close listener is slow between taking the instance out and logging them (here it
+    // waits 400 ms there, while the quit looks every 100 ms whether the game is gone).
+    r.set("launchGameOnPlay", json!(true)).await;
+    let online = m.netplay_online_dir();
+    r.stand_in(&["--online", &online, "--answer", "closing"]);
+    let o = match m.launch_netplay_dolphin(None).await {
+        Ok(result) => {
+            let run = r.ran().await;
+            Ok(r.merged(json!({ "result": result, "run": run })))
+        }
+        Err(e) => Err(e),
+    };
+    r.record("play: the game open when the launcher quits", o);
+    m.set_test_hooks(ppo_dolphin::manager::TestHooks {
+        netplay_exit_lines: Some(Arc::new(|| tokio::time::sleep(Duration::from_millis(400)).boxed())),
+        ..Default::default()
+    });
+    let o = m.close_netplay_for_quit().await;
+    r.until(|r| r.closed()).await;
+    m.set_test_hooks(ppo_dolphin::manager::TestHooks::default());
+    let o = o.map(|()| r.state());
+    r.record("play: the launcher quits", o);
+    r.set("launchGameOnPlay", json!(false)).await;
+
     write(&r.at(&["userData", "netplay", "User", "Logs", "dolphin.log"]), "the crashed run");
     r.stand_in(&["--exit", "3221225477"]);
     let o = match m.launch_netplay_dolphin(Some(true)).await {
@@ -406,13 +431,15 @@ async fn playback(r: &mut Run) {
     r.installed().await;
     r.set("isoPath", json!(r.at(&["disc.iso"]))).await;
     r.manager.set_replay_marks(Some(Arc::new(|replays: Vec<String>| {
+        // The marks as the replays module makes them, handed over as the app's adapter does (through
+        // their JSON).
         let marks = replays
             .iter()
             .enumerate()
             .map(|(i, p)| {
                 let i = i as f64;
-                serde_json::from_value(json!({ "startFrame": 10.0 * i, "endFrame": 10.0 * i + 5.0, "position": i + 1.0, "path": p }))
-                    .unwrap()
+                let mark = ppo_replays::highlights::replay_marks::PlaybackMark { path: p.clone(), start_frame: 10.0 * i, end_frame: 10.0 * i + 5.0, position: 0 };
+                serde_json::from_value(serde_json::to_value(&mark).unwrap()).unwrap()
             })
             .collect();
         async move { Ok(marks) }.boxed()
@@ -441,6 +468,9 @@ async fn playback(r: &mut Run) {
         Err(e) => Err(e),
     };
     r.record("playback: two replays in the same Dolphin", o);
+    m.set_playback_overlay_undefined().await;
+    m.set_playback_overlay(None).await;
+    r.record("playback: an overlay of undefined, then of null", Ok(json!({ "open": m.is_playback_open("p1") })));
     write(&go, "x");
     r.until(|r| r.closed()).await;
     std::fs::remove_file(&go).unwrap();
@@ -730,11 +760,17 @@ async fn the_launch_paths_do_what_the_typescript_did() {
     let mut wrong = Vec::new();
     for (got, want) in run.steps.iter().zip(want) {
         for key in ["step", "result", "error", "events", "log", "dialogs", "calls", "settings", "tree"] {
-            if got.get(key) != want.get(key) {
+            if !same_json(got.get(key), want.get(key)) {
                 wrong.push(format!("step {}, {key}:\n  got  {}\n  want {}", want["step"], got.get(key).map(|v| v.to_string()).unwrap_or_default(), want.get(key).map(|v| v.to_string()).unwrap_or_default()));
             }
         }
     }
     assert_eq!(run.steps.len(), want.len(), "{}", wrong.join("\n"));
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Equal values with their keys in the same order (serde_json's `Map` equality ignores the order;
+/// the page and the files get the keys in the order they are written).
+fn same_json(got: Option<&Value>, want: Option<&Value>) -> bool {
+    got == want && got.map(Value::to_string) == want.map(Value::to_string)
 }

@@ -4,8 +4,9 @@
 //! recorded. The lines of a `stand-in.args` file next to the program come before them (a copy the
 //! launcher starts as its Dolphin gets its arguments so):
 //!
-//! - `--out <file>`: writes `{ argv, env, cwd }` there as JSON (`argv`: every argument after
-//!   the program, `env`: the whole environment as `[name, value]` pairs in the order given).
+//! - `--out <file>`: writes `{ argv, env, cwd, cmdline }` there as JSON (`argv`: every argument after
+//!   the program, `env`: the whole environment as `[name, value]` pairs in the order given,
+//!   `cmdline`: the command line as the process got it, `GetCommandLineW` on Windows).
 //! - `--stderr <text>`: writes the text to stderr (may be given several times; each is a write).
 //! - `--version <text>`: prints the text and a line feed on stdout and exits 0 (Dolphin's `--version`
 //!   is looked for anywhere in the launcher's arguments).
@@ -43,6 +44,25 @@ fn json_string(s: &str) -> String {
     }
     out.push('"');
     out
+}
+
+/// The command line as the process got it.
+#[cfg(windows)]
+fn command_line() -> String {
+    // SAFETY: GetCommandLineW gives the process's NUL-terminated command line, alive as long as it is.
+    unsafe {
+        let p = windows_sys::Win32::System::Environment::GetCommandLineW();
+        let mut n = 0;
+        while *p.add(n) != 0 {
+            n += 1;
+        }
+        String::from_utf16_lossy(std::slice::from_raw_parts(p, n))
+    }
+}
+
+#[cfg(not(windows))]
+fn command_line() -> String {
+    std::env::args().collect::<Vec<_>>().join(" ")
 }
 
 fn main() {
@@ -105,7 +125,13 @@ fn main() {
             .map(|(k, v)| format!("[{},{}]", json_string(&k.to_string_lossy()), json_string(&v.to_string_lossy())))
             .collect();
         let cwd = std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
-        let text = format!("{{\"argv\":[{}],\"env\":[{}],\"cwd\":{}}}", argv.join(","), env.join(","), json_string(&cwd));
+        let text = format!(
+            "{{\"argv\":[{}],\"env\":[{}],\"cwd\":{},\"cmdline\":{}}}",
+            argv.join(","),
+            env.join(","),
+            json_string(&cwd),
+            json_string(&command_line())
+        );
         std::fs::write(out, text).unwrap();
     }
     if let Some(version) = version {

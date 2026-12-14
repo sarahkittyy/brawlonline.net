@@ -12,6 +12,7 @@ pub mod js;
 pub mod node_errors;
 pub mod node_fs;
 pub mod node_path;
+pub mod node_spawn;
 
 pub mod app_image_env;
 pub mod brawl_disc;

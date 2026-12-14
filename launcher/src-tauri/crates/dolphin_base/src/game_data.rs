@@ -7,7 +7,7 @@
 //! `gameData`; a disc whose game data was changed, lost or moved has another or none. A GameCube
 //! disc has no hashes to check: its `gameData` is null.
 
-use crate::dolphin_tool::{hidden_command, with_scratch_user_folder};
+use crate::dolphin_tool::{spawn_hidden, with_scratch_user_folder};
 use crate::error::{DolphinError, DolphinResult};
 use crate::js::{js_trim, number_to_string, number_to_string_hex, string_to_number, JsNumber};
 use crate::node_path;
@@ -15,7 +15,6 @@ use crate::spawn_refused::SpawnFailure;
 use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::AsyncReadExt;
@@ -163,14 +162,13 @@ fn line_end(text: &str) -> Option<(usize, usize)> {
 
 async fn run_game_data(tool_path: &str, disc_path: &str, user_dir: String, on_progress: Option<ByteProgress>) -> DolphinResult<GameData> {
     let args: Vec<String> = ["gamedata", "-u", &user_dir, "-i", disc_path, "-p"].iter().map(|s| s.to_string()).collect();
-    let mut command = hidden_command(tool_path, &args);
-    command.stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
-    let mut child = command.spawn().map_err(|err| {
+    let mut child = spawn_hidden(tool_path, &args).map_err(|err| {
         let failure = SpawnFailure::from_io(&err, tool_path);
-        DolphinError { message: failure.message, code: Some(crate::node_errors::node_error_code(&err)) }
+        DolphinError { message: failure.message, code: Some(crate::node_errors::node_error_code(&err)), name: None }
     })?;
     let mut stdout_pipe = child.stdout.take().expect("a piped stdout");
     let mut stderr_pipe = child.stderr.take().expect("a piped stderr");
+    let killer = child.killer();
     let run = async {
         let read_out = async {
             let mut out = Vec::new();
@@ -212,7 +210,8 @@ async fn run_game_data(tool_path: &str, disc_path: &str, user_dir: String, on_pr
         (out, err, child.wait().await)
     };
     let Ok((out, err, status)) = tokio::time::timeout(Duration::from_millis(GAME_DATA_TIMEOUT_MS), run).await else {
-        // (The child is ended as this returns: `kill_on_drop`.)
+        // `child.kill()`.
+        killer.kill();
         return Err(DolphinError::new("Checking the disc took too long."));
     };
     let code = status.ok().and_then(|status| status.code());

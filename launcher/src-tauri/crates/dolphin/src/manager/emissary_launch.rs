@@ -291,6 +291,8 @@ impl DolphinManager {
                     let mut state = manager.state();
                     if state.netplay_dolphin_instance.as_ref().is_some_and(|i| i.same(&closed)) {
                         state.netplay_dolphin_instance = None;
+                        // (Still open for a closer's wait until its exit line is logged.)
+                        state.netplay_closing = Some(closed.clone());
                         state.netplay_is_emissary = false;
                         state.netplay_other_game = None;
                         state.netplay_plus_family = None;
@@ -304,6 +306,9 @@ impl DolphinManager {
                 });
             }
             LOG.warn(format!("EmissaryRecomp exit code: {}, signal: {}", exit_code_hex(exit_code), signal_text(signal.as_deref())));
+            if let Some(manager) = &manager {
+                manager.netplay_exit_logged(&closed);
+            }
             // Its core's log, out of the rotation the next Dolphin starts (crash_log.ts).
             let logs = logs.clone();
             start_now(async move {

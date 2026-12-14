@@ -104,7 +104,7 @@ async fn one_check_per_image_with_its_progress_and_log_lines() {
     );
     let rvz = dir.write("brawl.rvz", b"RVZ\x01 and the rest");
     let failing: GameDataFn = Arc::new(|_disc: String, _on_progress: Option<ByteProgress>| {
-        async { Err(DolphinError { message: "spawn DolphinTool.exe EPERM".into(), code: Some("EPERM") }) }.boxed()
+        async { Err(DolphinError { message: "spawn DolphinTool.exe EPERM".into(), code: Some("EPERM"), name: None }) }.boxed()
     });
     assert_eq!(checker.check_iso(&rvz, failing).await, IsoValidity::Invalid);
     let gone = dir.path("gone.iso");

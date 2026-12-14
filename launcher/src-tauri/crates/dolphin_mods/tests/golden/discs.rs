@@ -46,7 +46,7 @@ fn recording_exec(out: Option<String>) -> (ExecFn, Arc<Mutex<Vec<Value>>>) {
         call.push(timeout.to_string());
         c.lock().unwrap().push(json!(call));
         let out = out.clone();
-        Box::pin(async move { out.ok_or(DolphinError { message: "spawn tool ENOENT".into(), code: Some("ENOENT") }) })
+        Box::pin(async move { out.ok_or(DolphinError { message: "spawn tool ENOENT".into(), code: Some("ENOENT"), name: None }) })
     });
     (exec, calls)
 }

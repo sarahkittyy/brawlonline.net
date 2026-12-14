@@ -15,7 +15,7 @@ use ppo_dolphin_base::playback_textures::{find_playback_textures, GfxTextureSett
 use ppo_dolphin_base::render_queue::{RenderDolphin, RenderKey};
 use ppo_dolphin_base::types::{
     DolphinClosedEvent, DolphinErrorEvent, DolphinEvent, DolphinLaunchType, DolphinPlaybackClosedEvent, DolphinPlaybackStatusEvent, DolphinRosettaRequiredEvent,
-    DolphinSetupPhase, PlaybackOverlayFile, ReplayCommunication, ReplayPlaybackStatus,
+    DolphinSetupPhase, PlaybackOverlayFile, ReplayPlaybackStatus,
 };
 use ppo_dolphin_base::config::config::PartialSyncedDolphinSettings;
 use ppo_dolphin_base::from_others::InputDisplaySettings;
@@ -29,6 +29,9 @@ use ppo_settings::types::PlayProjectPlusWith;
 use serde_json::{Map, Value};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
+
+/// `${err}` of `writeFile(tmp, JSON.stringify(undefined))` (Node 20): writeOverlay of an overlay that is `undefined`.
+pub const OVERLAY_OF_UNDEFINED: &str = "TypeError [ERR_INVALID_ARG_TYPE]: The \"data\" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received undefined";
 
 /// `Pick<TestModeOptions, "active" | "harnessPort" | "dolphinExtraArgs">`.
 pub(crate) fn netplay_test_mode(test: &TestModeOptions) -> NetplayTestMode {
@@ -74,13 +77,9 @@ impl RenderHandle {
 }
 
 impl RenderDolphin for RenderHandle {
-    fn play(&self, comm: ReplayCommunication) -> BoxFuture<'_, DolphinResult<()>> {
+    fn play(&self, comm: Map<String, Value>) -> BoxFuture<'_, DolphinResult<()>> {
         async move {
             let manager = self.manager()?;
-            let comm = match serde_json::to_value(&comm) {
-                Ok(Value::Object(map)) => map,
-                _ => Map::new(),
-            };
             let render = RenderDolphinSettings { music: self.key.music, resolution: self.key.resolution };
             manager
                 .launch_playback_dolphin(RENDER_ID, comm, self.key.release.clone(), Some(render))
@@ -148,16 +147,29 @@ impl DolphinManager {
 
     /// The seek bar's launcher side for the playback Dolphins (also each one started later).
     pub async fn set_playback_overlay(&self, overlay: Option<PlaybackOverlayFile>) {
+        self.set_overlay(overlay, false).await;
+    }
+
+    /// setPlaybackOverlay without `overlay` (`undefined`): none for room watch, and each playback Dolphin's write of
+    /// it fails as `writeFile(tmp, JSON.stringify(undefined))` does, logged.
+    pub async fn set_playback_overlay_undefined(&self) {
+        self.set_overlay(None, true).await;
+    }
+
+    async fn set_overlay(&self, overlay: Option<PlaybackOverlayFile>, undefined: bool) {
         let value = overlay.as_ref().map(|o| serde_json::to_value(o).expect("an overlay is JSON"));
         let instances: Vec<PlaybackDolphinInstance> = {
             let mut state = self.state();
             state.playback_overlay = overlay;
+            state.playback_overlay_undefined = undefined;
             state.playback_dolphin_instances.iter().filter(|(id, _)| id != RENDER_ID && id != "configure").map(|(_, i)| i.clone()).collect()
         };
         let writes = instances.iter().map(|instance| {
             let value = value.clone();
             async move {
-                if let Err(err) = instance.write_overlay(value.as_ref()).await {
+                if undefined {
+                    LOG.warn(format!("overlay: {OVERLAY_OF_UNDEFINED}"));
+                } else if let Err(err) = instance.write_overlay(value.as_ref()).await {
                     LOG.warn(format!("overlay: {}", error_text(&err)));
                 }
             }
@@ -336,9 +348,14 @@ impl DolphinManager {
 
         let result: ManagerResult<()> = async {
             if render.is_none() && id != "configure" {
-                let overlay = self.state().playback_overlay.clone();
+                let (overlay, undefined) = {
+                    let state = self.state();
+                    (state.playback_overlay.clone(), state.playback_overlay_undefined)
+                };
                 let overlay = overlay.map(|o| serde_json::to_value(o).expect("an overlay is JSON"));
-                if let Err(err) = playback_instance.write_overlay(overlay.as_ref()).await {
+                if undefined {
+                    LOG.warn(format!("overlay: {OVERLAY_OF_UNDEFINED}"));
+                } else if let Err(err) = playback_instance.write_overlay(overlay.as_ref()).await {
                     LOG.warn(format!("overlay: {}", error_text(&err)));
                 }
             }
@@ -537,6 +554,7 @@ impl DolphinManager {
                     instance_id: id.clone(),
                     exit_code: super::configure::closed_code(exit_code),
                     replaced: created.replaced().then_some(true),
+                    dolphin_type_first: false,
                 })));
                 // Remove the instance from the map on close (not a newer one started for the same id meanwhile)
                 let mut state = manager.state();

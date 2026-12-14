@@ -1195,6 +1195,7 @@ mod tests {
             instance_id: "a".into(),
             exit_code: Some(0),
             replaced: None,
+            dolphin_type_first: false,
         })));
         settle(&launcher).await;
         assert_eq!(launcher.own_folder_calls.lock().unwrap().len(), 1);

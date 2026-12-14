@@ -140,8 +140,21 @@ impl RoomWatchFiles {
     }
 
     async fn write_overlay(&self, state: &mut State, dir: &str) {
-        let overlay = (self.deps.overlay)();
-        let text = overlay.as_ref().map(json_stringify).unwrap_or_default();
+        // (`overlay ? ... : ""`: an overlay of `false`, `0` or `""` is none.)
+        let overlay = (self.deps.overlay)().filter(|o| match &o.raw {
+            Some(serde_json::Value::Bool(b)) => *b,
+            Some(serde_json::Value::Number(n)) => n.as_f64() != Some(0.0),
+            Some(serde_json::Value::String(s)) => !s.is_empty(),
+            _ => true,
+        });
+        // (The page's object as `JSON.stringify` writes it: its numbers as V8 writes them.)
+        let text = overlay
+            .as_ref()
+            .map(|o| match &o.raw {
+                Some(raw) => crate::js::json_stringify_value(raw),
+                None => json_stringify(o),
+            })
+            .unwrap_or_default();
         if state.overlay_written.as_ref().is_some_and(|(d, t)| d == dir && *t == text) {
             return;
         }

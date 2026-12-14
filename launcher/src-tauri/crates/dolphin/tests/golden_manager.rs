@@ -800,10 +800,16 @@ async fn the_manager_does_what_the_typescript_did() {
     let mut wrong = Vec::new();
     for (got, want) in run.steps.iter().zip(want) {
         for key in ["result", "error", "events", "log", "dialogs", "calls", "settings", "tree"] {
-            if got.get(key) != want.get(key) {
+            if !same_json(got.get(key), want.get(key)) {
                 wrong.push(format!("step {}, {key}:\n  got  {:?}\n  want {:?}", want["step"], got.get(key), want.get(key)));
             }
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Equal values with their keys in the same order (serde_json's `Map` equality ignores the order;
+/// the page and the files get the keys in the order they are written).
+fn same_json(got: Option<&Value>, want: Option<&Value>) -> bool {
+    got == want && got.map(Value::to_string) == want.map(Value::to_string)
 }

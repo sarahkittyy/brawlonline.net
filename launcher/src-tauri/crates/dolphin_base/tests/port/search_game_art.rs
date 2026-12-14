@@ -1,6 +1,6 @@
 //! tests/golden/art.json (launcher/src/dolphin/search_game_art.ts has no tests of its own).
 
-use crate::support::{golden, TempDir};
+use crate::support::{assert_json, golden, TempDir};
 use futures::future::BoxFuture;
 use ppo_dolphin_base::node_path;
 use ppo_dolphin_base::search_game_art::{keep_search_game_art, ArtImage, ArtResponse, SearchGameArtHost, SEARCH_GAME_ART_FOLDER};
@@ -102,7 +102,7 @@ async fn golden_kept_pictures() {
                 }
                 Err(err) => json!({ "error": if err.code.is_some() { "io".to_string() } else { err.message } }),
             };
-            assert_eq!(result, call["result"], "case {i}, call {k}: {call}");
+            assert_json(&result, &call["result"], format!("case {i}, call {k}: {call}"));
             let files: Option<Vec<String>> = std::fs::read_dir(&dir).ok().map(|entries| {
                 let mut files: Vec<String> = entries
                     .map(|e| {
@@ -119,7 +119,7 @@ async fn golden_kept_pictures() {
                 files.sort_by(|a, b| ppo_dolphin_base::js::cmp_utf16(a, b));
                 files
             });
-            assert_eq!(json!(files), call["files"], "case {i}, call {k}: {call}");
+            assert_json(&json!(files), &call["files"], format!("case {i}, call {k}: {call}"));
         }
     }
     assert!(kept > 60, "{kept}");

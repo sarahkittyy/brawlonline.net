@@ -1,6 +1,6 @@
 //! game_data.test.ts, and the golden file of tests/golden/tools.golden.ts.
 
-use crate::support::{from_bits, golden, number};
+use crate::support::{assert_json, from_bits, golden, number};
 use ppo_dolphin_base::game_data::{
     describe_game_data, describe_game_data_problem, disc_container, parse_game_data, parse_tool_progress, DiscPlatform,
     ToolProgress, BRAWL_NTSC_U_DISC,
@@ -95,7 +95,7 @@ fn golden_game_data() {
         let text = case["text"].as_str().unwrap();
         match parse_game_data(text) {
             Ok(data) => {
-                assert_eq!(serde_json::to_value(&data).unwrap(), case["out"], "{text}");
+                assert_json(&serde_json::to_value(&data).unwrap(), &case["out"], text);
                 assert_eq!(describe_game_data(&data), case["described"].as_str().unwrap(), "{text}");
                 assert_eq!(describe_game_data_problem(&data), case["problem"].as_str().unwrap(), "{text}");
             }

@@ -225,9 +225,15 @@ Not invoked by the endpoints golden: preparePPlusRelease, getProjectPlus, replac
 and playHighlights/renderHighlights that play or queue: each gets Project+'s files (a download).
 The manager calls behind them that play are in the launch golden.
 
-`tests/golden/launch.golden.ts` / `tests/golden_launch.rs` (32 steps, the same harness as the
-manager golden plus the comm files' text and the stand-in's command line, environment and working
-folder from its `--out` file) run on a made-up installed Project+ v3.2.1 that both sides put in
+The three goldens compare each part of a step with its keys' order (equal values and equal JSON
+text: `serde_json`'s `==` takes no account of order even with `preserve_order`); before 12-14 none of
+them did. They now hold a CLOSED event's keys (`{type, instanceId, dolphinType, exitCode, replaced}` for
+playback, `{type, dolphinType, instanceId, exitCode}` for Configure's) and a mark's
+(`{path, startFrame, endFrame, position}`, replay_marks.ts).
+
+`tests/golden/launch.golden.ts` / `tests/golden_launch.rs` (35 steps, the same harness as the
+manager golden plus the comm files' text and the stand-in's arguments, raw command line
+(`GetCommandLineW`), environment and working folder from its `--out` file) run on a made-up installed Project+ v3.2.1 that both sides put in
 place (`installed()`): the stand-in as both Dolphins in Settings, `Wii/sd.raw` a FAT card with
 `/Project+/pf/info.txt` (made with the TypeScript FAT writer and dolphin_install's; listed as its
 files), the two Launcher DOLs, `pplus/pplus.json` `{"version":"v3.2.1"}`, `pplus/NetplaySave` with
@@ -332,11 +338,12 @@ Every method, setup.ts, ipc.ts and the traits are ported, and the launch paths h
   release's version then. A `Result` there would carry the error. Not done: `ProjectPunch::state`
   reads it and answers a state, not a `Result`, so the change goes through project_punch's state
   and its handlers (only a broken test mode file meets it).
-- **dolphin_base**: `DolphinError` has no `name`, so settings' and game_assets' rejections of a
-  manager error read "Error: <message>" where the original's has the class's name (`DiskSpaceError`
-  is the one a settings call can meet; GameFilesMoveError sets no name, so it reads "Error:" in both).
-  Not done: a `name` field breaks the struct literals of main's and dolphin_mods' tests (crates this
-  package does not edit); a constructor-only change needs those tests changed with it.
+- **settings, game_assets**: `DolphinError` now has the class's `name` (`for_others::dolphin_error`
+  keeps `DiskSpaceError`; `DolphinError::js_string()` is the original's `${err}`, and
+  `IpcError::from(DolphinError)` keeps the name). Left to those crates: settings/src/setup.rs's
+  `Rejection` writes `format!("Error: {err}")` and should write `err.js_string()`; game_assets/src/setup.rs's
+  `of_dolphin` makes `IpcError::new(err.message)` and should be `err.into()`. Until then their
+  rejections of a manager error read "Error: <message>" (`DiskSpaceError` is the one they can meet).
 
 ### What other crates waited for (from their PORT_NOTES; done in part C, see above)
 
@@ -422,10 +429,12 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
 
 ## Deviations
 
-- instance.rs: the program name is always quoted by Rust's std on Windows (libuv quotes it only when
-  needed); the job object is assigned right after the spawn (libuv creates the process suspended and
-  assigns it first); stdout is read and dropped (Node buffers it); a status file that is an array or
-  has wrong types reads as no status.
+- instance.rs: stdout is read and dropped (Node buffers it); a status file that is an array or has
+  wrong types reads as no status. Dolphin, EmissaryRecomp and the snapshot makers are started by
+  dolphin_base's `node_spawn` (libuv's command line, environment block, flags and global job, checked
+  against Node's own spawns in dolphin_base's `spawn.json`; `launch.json` keeps each start's raw
+  command line). libuv 1.46 assigns the job after CreateProcessW too (it does not create the process
+  suspended).
 - Log lines of errors have no stack (electron-log writes the stack of an `Error`).
 - `Map`s of the class (playback instances, releases, engines, render settings) are `Vec`s in insertion
   order (`map_set` keeps a key's place, as `Map.set` does).
@@ -448,18 +457,17 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
   or hardResetDolphin (the original sets up the playback folder and sends DOWNLOAD_START /
   DOWNLOAD_COMPLETE events carrying the page's value as their `dolphinType`, which the typed events
   cannot carry; the page sends only the two). A `reason` of preparePPlusRelease other than
-  "replay"/"download" is none. setPlaybackOverlay without `overlay` clears it (the original stores
-  `undefined`, and writing it to an open playback Dolphin fails with a logged "overlay: TypeError
-  ..."); an overlay of `false`, `0` or `""` is written as that JSON where room watch's writer leaves
-  the file out for the original's falsy value.
+  "replay"/"download" is none. (setPlaybackOverlay as the original since 12-14: no `overlay` is
+  `undefined`, whose write to each open playback Dolphin is logged as the original's TypeError
+  (launch.json "playback: an overlay of undefined, then of null"); `false`, `0` and `""` leave room
+  watch's file out, dolphin_base misc.json.)
 - `_cardJob`: a waiter whose job ended yields until the job's own task has taken its entry out of
   the map (in the original the job's `finally` runs a tick before any waiter goes on; without the
   yield a waiter could read the finished entry again and again on its thread, and a test hung one
   run in five).
 - The card migration: a file of a copy's manifest whose path or hash is not text fails the copy with
   "A file of the copy's manifest has no path or hash" (the original compares whatever is there).
-- The snapshot maker's Dolphin is started with CREATE_NO_WINDOW only (Node's `windowsHide` also asks
-  for SW_HIDE); its NAND copy follows links (Node's `cp` copies a link as a link); a spawn failure's
+- The snapshot maker's NAND copy follows links (Node's `cp` copies a link as a link); a spawn failure's
   message is built from the error's code as Node words it.
 - for_others.rs: a mod build given as JSON (`ModsDolphin::launch_mods_dolphin`,
   `ModsDolphinSetup::launch_plus_family_dolphin`) that does not read as dolphin_mods' `ModBuild`

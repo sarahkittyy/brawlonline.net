@@ -9,7 +9,6 @@ use crate::spawn_refused::SpawnFailure;
 use futures::future::BoxFuture;
 use ppo_core::Platform;
 use std::future::Future;
-use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::AsyncReadExt;
@@ -28,16 +27,9 @@ pub fn dolphin_tool_next_to(dolphin_executable: &str) -> String {
 /// `(file, args, timeoutMs)`: runs a program and gives its standard output.
 pub type ExecFn = Arc<dyn Fn(String, Vec<String>, u64) -> BoxFuture<'static, DolphinResult<String>> + Send + Sync>;
 
-/// A child process as Node starts one with `windowsHide: true`: no console window on Windows.
-pub(crate) fn hidden_command(file: &str, args: &[String]) -> tokio::process::Command {
-    let mut command = tokio::process::Command::new(file);
-    command.args(args).stdin(Stdio::null());
-    #[cfg(windows)]
-    {
-        // CREATE_NO_WINDOW
-        command.creation_flags(0x0800_0000);
-    }
-    command
+/// A child process as Node starts one with `{ windowsHide: true }` (three pipes; libuv's spawn on Windows).
+pub(crate) fn spawn_hidden(file: &str, args: &[String]) -> std::io::Result<crate::node_spawn::NodeChild> {
+    crate::node_spawn::spawn(file, args, &crate::node_spawn::NodeSpawnOptions { windows_hide: true, ..Default::default() })
 }
 
 /// execFile's `maxBuffer`.
@@ -65,9 +57,7 @@ async fn read_capped(pipe: &mut (impl tokio::io::AsyncRead + Unpin), into: &mut 
 /// (Node's `execFile(file, args, { windowsHide: true, maxBuffer: 4 MiB, timeout })`: the program is
 /// ended when it runs longer than `timeout_ms` (0: no limit) or writes more than 4 MiB.)
 pub async fn exec_tool(file: String, args: Vec<String>, timeout_ms: u64) -> DolphinResult<String> {
-    let mut command = hidden_command(&file, &args);
-    command.stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
-    let mut child = match command.spawn() {
+    let mut child = match spawn_hidden(&file, &args) {
         // `String(err)` of spawn's error.
         Err(err) => return Err(DolphinError::new(format!("Error: {}", SpawnFailure::from_io(&err, &file).message))),
         Ok(child) => child,
@@ -104,7 +94,7 @@ pub async fn exec_tool(file: String, args: Vec<String>, timeout_ms: u64) -> Dolp
         }
     }
     if overflow.is_some() || failed {
-        let _ = child.start_kill();
+        child.killer().kill();
     }
     let status = child.wait().await;
     let ok = !failed && overflow.is_none() && matches!(&status, Ok(status) if status.success());

@@ -1,6 +1,6 @@
 //! launcher/src/dolphin/mp4_concat.test.ts, and tests/golden/mp4.json.
 
-use crate::support::{golden, sha256_hex, TempDir};
+use crate::support::{assert_json, golden, sha256_hex, TempDir};
 use ppo_dolphin_base::js::json_stringify;
 use ppo_dolphin_base::mp4_concat::{concat_mp4, describe_mp4, Mp4Edit, Mp4TrackDescription};
 use ppo_dolphin_base::DolphinError;
@@ -261,7 +261,7 @@ async fn golden_joins() {
     for (i, case) in joins.iter().enumerate() {
         let parts: Vec<String> = case["parts"].as_array().unwrap().iter().map(|p| pool.name(p.as_u64().unwrap())).collect();
         let out = join(&pool.dir, &parts).await;
-        assert_eq!(out, case["out"], "join {i} of {}", case["parts"]);
+        assert_json(&out, &case["out"], format!("join {i} of {}", case["parts"]));
         joined += usize::from(out.get("sha256").is_some());
     }
     assert!(joined > 100, "{joined}");
@@ -285,9 +285,9 @@ async fn golden_damaged_files() {
         }
         std::fs::write(&damaged, &data).unwrap();
         let what = format!("damaged {i}: file {base}, {} cut {}", case["patches"], case["cut"]);
-        assert_eq!(describe(&pool.dir, &damaged).await, case["described"], "{what}");
-        assert_eq!(join(&pool.dir, &[damaged.clone()]).await, case["alone"], "{what}, alone");
-        assert_eq!(join(&pool.dir, &[pool.name(base), damaged.clone()]).await, case["after"], "{what}, after");
-        assert_eq!(join(&pool.dir, &[damaged.clone(), pool.name(base)]).await, case["before"], "{what}, before");
+        assert_json(&describe(&pool.dir, &damaged).await, &case["described"], format!("{what}"));
+        assert_json(&join(&pool.dir, &[damaged.clone()]).await, &case["alone"], format!("{what}, alone"));
+        assert_json(&join(&pool.dir, &[pool.name(base), damaged.clone()]).await, &case["after"], format!("{what}, after"));
+        assert_json(&join(&pool.dir, &[damaged.clone(), pool.name(base)]).await, &case["before"], format!("{what}, before"));
     }
 }

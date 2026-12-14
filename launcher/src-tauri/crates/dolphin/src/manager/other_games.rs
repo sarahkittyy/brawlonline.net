@@ -156,10 +156,12 @@ impl DolphinManager {
         let dolphin_instance = DolphinInstance::new(&dolphin_path, params, SpawnOptions::default());
         let weak = self.weak();
         let user_folder = installation.user_folder().to_owned();
+        let closed = dolphin_instance.clone();
         dolphin_instance.on_close(move |exit_code, signal| {
             let manager = DolphinManager::from_weak(&weak);
             let on_close = on_close.clone();
             let user_folder = user_folder.clone();
+            let closed = closed.clone();
             async move {
                 let Some(manager) = manager else {
                     return;
@@ -167,6 +169,8 @@ impl DolphinManager {
                 {
                     let mut state = manager.state();
                     state.netplay_dolphin_instance = None;
+                    // (Still open for a closer's wait until its exit line is logged.)
+                    state.netplay_closing = Some(closed.clone());
                     state.netplay_other_game = None;
                     state.netplay_plus_family = None;
                 }
@@ -174,6 +178,7 @@ impl DolphinManager {
                     exit_code: super::configure::closed_code(exit_code),
                 })));
                 LOG.warn(format!("Dolphin (Brawl Mods) exit code: {}, signal: {}", exit_code_hex(exit_code), signal_text(signal.as_deref())));
+                manager.netplay_exit_logged(&closed);
                 // The room file's last words first (why a join failed), then it goes.
                 run_on_close(on_close.as_ref(), true).await;
                 let online = manager.netplay_online_dir();
@@ -273,10 +278,12 @@ impl DolphinManager {
         let weak = self.weak();
         let user_folder = installation.user_folder().to_owned();
         let closing = on_close.clone();
+        let closed = dolphin_instance.clone();
         dolphin_instance.on_close(move |exit_code, signal| {
             let manager = DolphinManager::from_weak(&weak);
             let on_close = closing.clone();
             let user_folder = user_folder.clone();
+            let closed = closed.clone();
             async move {
                 let Some(manager) = manager else {
                     return;
@@ -287,6 +294,8 @@ impl DolphinManager {
                 {
                     let mut state = manager.state();
                     state.netplay_dolphin_instance = None;
+                    // (Still open for a closer's wait until its exit line is logged.)
+                    state.netplay_closing = Some(closed.clone());
                     state.netplay_other_game = None;
                     state.netplay_plus_family = None;
                 }
@@ -294,6 +303,7 @@ impl DolphinManager {
                     exit_code: super::configure::closed_code(exit_code),
                 })));
                 LOG.warn(format!("Dolphin (Project Punch) exit code: {}, signal: {}", exit_code_hex(exit_code), signal_text(signal.as_deref())));
+                manager.netplay_exit_logged(&closed);
                 run_on_close(on_close.as_ref(), true).await;
                 manager.keep_crash_log(&user_folder, exit_code, signal.as_deref()).await;
             }
@@ -588,6 +598,8 @@ impl DolphinManager {
                         state.netplay_closed_on_purpose = None;
                     }
                     state.netplay_dolphin_instance = None;
+                    // (Still open for a closer's wait until its exit line is logged.)
+                    state.netplay_closing = Some(closed.clone());
                     state.netplay_other_game = None;
                     state.netplay_plus_family = None;
                     state.netplay_catalog_id = None;
@@ -603,6 +615,7 @@ impl DolphinManager {
                     clear_room_request(&online, None).await;
                 });
                 LOG.warn(format!("Dolphin ({build_id}) exit code: {}, signal: {}", exit_code_hex(exit_code), signal_text(signal.as_deref())));
+                manager.netplay_exit_logged(&closed);
                 run_on_close(on_close.as_ref(), true).await;
                 if !on_purpose {
                     manager.keep_crash_log(&user_folder, exit_code, signal.as_deref()).await;

@@ -311,10 +311,16 @@ async fn every_channel_answers_as_setup_ts_does() {
     let mut wrong = Vec::new();
     for (got, want) in r.steps.iter().zip(want) {
         for key in ["payload", "result", "error", "events", "opened", "log", "tree"] {
-            if got.get(key) != want.get(key) {
+            if !same_json(got.get(key), want.get(key)) {
                 wrong.push(format!("step {}, {key}:\n  got  {:?}\n  want {:?}", want["channel"], got.get(key), want.get(key)));
             }
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Equal values with their keys in the same order (serde_json's `Map` equality ignores the order;
+/// the page and the files get the keys in the order they are written).
+fn same_json(got: Option<&Value>, want: Option<&Value>) -> bool {
+    got == want && got.map(Value::to_string) == want.map(Value::to_string)
 }

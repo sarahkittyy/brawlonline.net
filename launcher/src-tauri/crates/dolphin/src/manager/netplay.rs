@@ -203,7 +203,13 @@ impl DolphinManager {
                 {
                     let mut state = manager.state();
                     state.netplay_dolphin_instance = None;
+                    // (Still open for a closer's wait until the two lines below are logged.)
+                    state.netplay_closing = Some(closed.clone());
                     state.netplay_start = None;
+                }
+                let exit_lines = manager.hooks().netplay_exit_lines;
+                if let Some(hook) = exit_lines {
+                    hook().await;
                 }
                 // A room request the game never picked up must not act on the next start.
                 let online = manager.netplay_online_dir();
@@ -212,6 +218,7 @@ impl DolphinManager {
                 });
                 LOG.warn(format!("Dolphin exit code: {}{}", exit_code_hex(exit_code), if on_purpose { " (closed for a Brawlback match)" } else { "" }));
                 LOG.warn(format!("Dolphin exit signal: {}", signal_text(signal.as_deref())));
+                manager.netplay_exit_logged(&closed);
                 if !on_purpose {
                     manager.keep_crash_log(&user_folder, exit_code, signal.as_deref()).await;
                 }

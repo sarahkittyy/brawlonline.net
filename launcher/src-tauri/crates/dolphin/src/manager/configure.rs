@@ -88,6 +88,7 @@ impl DolphinManager {
                         instance_id: instance_id.to_owned(),
                         exit_code: closed_code(exit_code),
                         replaced: None,
+                        dolphin_type_first: true,
                     })));
                     // Remove the instance from the map on close
                     map_delete(&mut manager.state().playback_dolphin_instances, instance_id);

@@ -116,24 +116,25 @@ fn out_of_range(name: &str, range: &str, received: &str) -> DolphinError {
     DolphinError {
         message: format!("The value of \"{name}\" is out of range. It must be {range}. Received {received}"),
         code: Some("ERR_OUT_OF_RANGE"),
+        name: Some("RangeError"),
     }
 }
 
 /// `boundsError(offset, length - width)`: a read or write of `width` bytes past a buffer's end.
 fn bounds_error(len: usize, offset: u64, width: u64) -> DolphinError {
     if (len as u64) < width {
-        return DolphinError { message: "Attempt to access memory outside buffer bounds".into(), code: Some("ERR_BUFFER_OUT_OF_BOUNDS") };
+        return DolphinError { message: "Attempt to access memory outside buffer bounds".into(), code: Some("ERR_BUFFER_OUT_OF_BOUNDS"), name: Some("RangeError") };
     }
     out_of_range("offset", &format!(">= 0 and <= {}", len as u64 - width), &received_number(offset as f64))
 }
 
 /// `BigInt(x)`'s RangeError for a number that is not whole.
 fn not_a_bigint(x: f64) -> DolphinError {
-    DolphinError::new(format!("The number {} cannot be converted to a BigInt because it is not an integer", number_to_string(x)))
+    DolphinError::named("RangeError", format!("The number {} cannot be converted to a BigInt because it is not an integer", number_to_string(x)))
 }
 
 fn type_error_undefined(property: &str) -> DolphinError {
-    DolphinError::new(format!("Cannot read properties of undefined (reading '{property}')"))
+    DolphinError::named("TypeError", format!("Cannot read properties of undefined (reading '{property}')"))
 }
 
 /// How many numbers one of the joiner's lists holds before V8 refuses the next ("Invalid array
@@ -142,7 +143,7 @@ fn type_error_undefined(property: &str) -> DolphinError {
 const MAX_LISTED: u64 = 112_813_858;
 
 fn invalid_array_length() -> DolphinError {
-    DolphinError::new("Invalid array length")
+    DolphinError::named("RangeError", "Invalid array length")
 }
 
 /// `for (let k = 0; k < c; k++) list.push(value)`.

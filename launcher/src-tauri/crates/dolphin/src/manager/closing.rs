@@ -29,9 +29,26 @@ fn log_info() -> Arc<dyn Fn(&str) + Send + Sync> {
 }
 
 impl DolphinManager {
-    /// `this.netplayDolphinInstance === instance`.
+    /// `this.netplayDolphinInstance === instance`, as a closer's wait sees it: an instance whose
+    /// close listener has not logged its exit lines yet still counts (`State::netplay_closing`).
     pub(crate) fn is_current_netplay(&self, instance: &DolphinInstance) -> bool {
-        self.state().netplay_dolphin_instance.as_ref().is_some_and(|open| open.same(instance))
+        let state = self.state();
+        state.netplay_dolphin_instance.as_ref().is_some_and(|open| open.same(instance))
+            || state.netplay_closing.as_ref().is_some_and(|closing| closing.same(instance))
+    }
+
+    /// A close listener has logged its exit lines: its instance is gone for the closers' waits too.
+    pub(crate) fn netplay_exit_logged(&self, instance: &DolphinInstance) {
+        let mut state = self.state();
+        if state.netplay_closing.as_ref().is_some_and(|closing| closing.same(instance)) {
+            state.netplay_closing = None;
+        }
+    }
+
+    /// `this.netplayDolphinInstance` is set, as a closer's wait sees it (see [`Self::is_current_netplay`]).
+    fn netplay_open_for_closers(&self) -> bool {
+        let state = self.state();
+        state.netplay_dolphin_instance.is_some() || state.netplay_closing.is_some()
     }
 
     /// Brawlback's matchmaking found a match first (brawlback/brawlback.ts): the open netplay game
@@ -121,7 +138,7 @@ impl DolphinManager {
         }
         let dir = self.netplay_online_dir();
         mkdir_p(&dir).await?;
-        let is_open = || self.is_netplay_running();
+        let is_open = || self.netplay_open_for_closers();
         close_if_idle(&dir, &is_open, QuitIfIdleOptions { log: Some(log_info()), ..Default::default() }).await.map_err(from_dolphin)
     }
 

@@ -120,6 +120,7 @@ globalThis.fetch = (async (url: unknown) => {
 }) as any;
 
 import { DolphinManager } from "@dolphin/manager";
+import { replayMarks } from "@replays/highlights/replay_marks";
 import { EmissaryRecomp } from "@dolphin/emissary/emissary";
 import { SettingsManager } from "@settings/settings_manager";
 import { FatImage } from "@brawl_assets/fat32";
@@ -253,6 +254,7 @@ async function ran(): Promise<unknown> {
     argv: run.argv,
     env: run.env.filter(([name]: [string]) => name.startsWith("BRAWL_ONLINE")),
     cwd: run.cwd === process.cwd() ? "<own>" : run.cwd,
+    cmdline: run.cmdline,
   };
 }
 
@@ -375,6 +377,20 @@ async function play() {
     return state();
   });
 
+  // The launcher quits with the game open: its exit lines come before the quit's last line.
+  await settings.updateSetting("launchGameOnPlay", true);
+  standIn("--online", manager.netplayOnlineDir(), "--answer", "closing");
+  await step("play: the game open when the launcher quits", async () => {
+    const result = await manager.launchNetplayDolphin();
+    return { result, run: await ran(), ...state() };
+  });
+  await step("play: the launcher quits", async () => {
+    await manager.closeNetplayForQuit();
+    await until(() => closed());
+    return state();
+  });
+  await settings.updateSetting("launchGameOnPlay", false);
+
   write(at("userData", "netplay", "User", "Logs", "dolphin.log"), "the crashed run");
   standIn("--exit", "3221225477");
   await step("play: a crash with a Windows code past 2^31", async () => {
@@ -388,8 +404,11 @@ async function play() {
 async function playback() {
   await installed();
   await settings.updateSetting("isoPath", at("disc.iso"));
+  // The marks as the replays module makes them (replay_marks.ts: its keys' order is what reaches the comm file).
   manager.replayMarks = async (replays: string[]) =>
-    replays.map((p, i) => ({ startFrame: 10 * i, endFrame: 10 * i + 5, position: i + 1, path: p }));
+    replays.flatMap((p, i) =>
+      replayMarks(p, { highlights: [{ startFrame: 10 * i, endFrame: 10 * i + 5 }], clips: [] } as any, []),
+    );
   const go = at("bin", "go-playback");
   standIn("--play", go);
   const statusOf = (id: string) => ofType("PLAYBACK_STATUS").some((e: any) => e.status?.commandId === id);
@@ -406,6 +425,11 @@ async function playback() {
     ];
     await manager.launchPlaybackDolphin("p1", { mode: "queue", queue, commandId: "c2" } as any, {});
     await until(() => statusOf("c2") && commHas('"c2"', '"marks"'));
+    return { open: manager.isPlaybackOpen("p1") };
+  });
+  await step("playback: an overlay of undefined, then of null", async () => {
+    await manager.setPlaybackOverlay(undefined as any);
+    await manager.setPlaybackOverlay(null);
     return { open: manager.isPlaybackOpen("p1") };
   });
   await step("playback: it closes", async () => {

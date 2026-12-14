@@ -1,0 +1,1732 @@
+{
+ "runs": [
+  {
+   "name": "no arguments",
+   "program": "plain",
+   "args": [],
+   "env": [
+    [
+     "PPO_PROBE_STDOUT",
+     "out é"
+    ],
+    [
+     "PPO_PROBE_STDERR",
+     "err"
+    ],
+    [
+     "PPO_PROBE_EXIT",
+     "3"
+    ]
+   ],
+   "result": {
+    "code": 3,
+    "signal": null,
+    "stdout": "out é",
+    "stderr": "err"
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\ppo-spawn-probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "PPO_PROBE_EXIT",
+      "3"
+     ],
+     [
+      "PPO_PROBE_OUT",
+      "<dir>\\out-0.json"
+     ],
+     [
+      "PPO_PROBE_STDERR",
+      "err"
+     ],
+     [
+      "PPO_PROBE_STDOUT",
+      "out é"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ]
+   }
+  },
+  {
+   "name": "awkward arguments",
+   "program": "plain",
+   "args": [
+    "plain",
+    "two words",
+    "",
+    "a\"quote",
+    "a\\\"b",
+    "trailing\\",
+    "trailing space\\",
+    "back\\\\slashes",
+    "tab\there",
+    "\"",
+    "\\\\\"",
+    "ünïcödé 漢字 🎮",
+    "-u",
+    "C:\\Users\\Some One\\Brawl Online\\netplay\\User"
+   ],
+   "env": [
+    [
+     "PPO_PROBE_STDOUT",
+     "out é"
+    ],
+    [
+     "PPO_PROBE_STDERR",
+     "err"
+    ],
+    [
+     "PPO_PROBE_EXIT",
+     "3"
+    ]
+   ],
+   "result": {
+    "code": 3,
+    "signal": null,
+    "stdout": "out é",
+    "stderr": "err"
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\ppo-spawn-probe.exe plain \"two words\" \"\" \"a\\\"quote\" \"a\\\\\\\"b\" trailing\\ \"trailing space\\\\\" back\\\\slashes \"tab\there\" \"\\\"\" \"\\\\\\\\\\\"\" \"ünïcödé 漢字 🎮\" -u \"C:\\Users\\Some One\\Brawl Online\\netplay\\User\"",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "PPO_PROBE_EXIT",
+      "3"
+     ],
+     [
+      "PPO_PROBE_OUT",
+      "<dir>\\out-1.json"
+     ],
+     [
+      "PPO_PROBE_STDERR",
+      "err"
+     ],
+     [
+      "PPO_PROBE_STDOUT",
+      "out é"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ]
+   }
+  },
+  {
+   "name": "a program path with spaces",
+   "program": "spaced",
+   "args": [
+    "plain",
+    "two words",
+    "",
+    "a\"quote",
+    "a\\\"b",
+    "trailing\\",
+    "trailing space\\",
+    "back\\\\slashes",
+    "tab\there",
+    "\"",
+    "\\\\\"",
+    "ünïcödé 漢字 🎮",
+    "-u",
+    "C:\\Users\\Some One\\Brawl Online\\netplay\\User"
+   ],
+   "env": [
+    [
+     "PPO_PROBE_STDOUT",
+     "out é"
+    ],
+    [
+     "PPO_PROBE_STDERR",
+     "err"
+    ],
+    [
+     "PPO_PROBE_EXIT",
+     "3"
+    ]
+   ],
+   "result": {
+    "code": 3,
+    "signal": null,
+    "stdout": "out é",
+    "stderr": "err"
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\with space\\pröbe 漢字.exe\" plain \"two words\" \"\" \"a\\\"quote\" \"a\\\\\\\"b\" trailing\\ \"trailing space\\\\\" back\\\\slashes \"tab\there\" \"\\\"\" \"\\\\\\\\\\\"\" \"ünïcödé 漢字 🎮\" -u \"C:\\Users\\Some One\\Brawl Online\\netplay\\User\"",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "PPO_PROBE_EXIT",
+      "3"
+     ],
+     [
+      "PPO_PROBE_OUT",
+      "<dir>\\out-2.json"
+     ],
+     [
+      "PPO_PROBE_STDERR",
+      "err"
+     ],
+     [
+      "PPO_PROBE_STDOUT",
+      "out é"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ]
+   }
+  },
+  {
+   "name": "a program without its ending",
+   "program": "noext",
+   "args": [
+    "x y"
+   ],
+   "env": [
+    [
+     "PPO_PROBE_STDOUT",
+     "out é"
+    ],
+    [
+     "PPO_PROBE_STDERR",
+     "err"
+    ],
+    [
+     "PPO_PROBE_EXIT",
+     "3"
+    ]
+   ],
+   "result": {
+    "code": 3,
+    "signal": null,
+    "stdout": "out é",
+    "stderr": "err"
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\ppo-spawn-probe \"x y\"",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "PPO_PROBE_EXIT",
+      "3"
+     ],
+     [
+      "PPO_PROBE_OUT",
+      "<dir>\\out-3.json"
+     ],
+     [
+      "PPO_PROBE_STDERR",
+      "err"
+     ],
+     [
+      "PPO_PROBE_STDOUT",
+      "out é"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ]
+   }
+  },
+  {
+   "name": "verbatim arguments",
+   "program": "spaced",
+   "args": [
+    "\"quoted\"",
+    "two words",
+    ""
+   ],
+   "env": [
+    [
+     "PPO_PROBE_STDOUT",
+     "out é"
+    ],
+    [
+     "PPO_PROBE_STDERR",
+     "err"
+    ],
+    [
+     "PPO_PROBE_EXIT",
+     "3"
+    ]
+   ],
+   "windowsVerbatimArguments": true,
+   "result": {
+    "code": 3,
+    "signal": null,
+    "stdout": "out é",
+    "stderr": "err"
+   },
+   "seen": {
+    "cmdline": "<dir>\\with space\\pröbe 漢字.exe \"quoted\" two words ",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "PPO_PROBE_EXIT",
+      "3"
+     ],
+     [
+      "PPO_PROBE_OUT",
+      "<dir>\\out-4.json"
+     ],
+     [
+      "PPO_PROBE_STDERR",
+      "err"
+     ],
+     [
+      "PPO_PROBE_STDOUT",
+      "out é"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ]
+   }
+  },
+  {
+   "name": "hidden",
+   "program": "plain",
+   "args": [
+    "-b"
+   ],
+   "env": [
+    [
+     "PPO_PROBE_STDOUT",
+     "out é"
+    ],
+    [
+     "PPO_PROBE_STDERR",
+     "err"
+    ],
+    [
+     "PPO_PROBE_EXIT",
+     "3"
+    ]
+   ],
+   "windowsHide": true,
+   "result": {
+    "code": 3,
+    "signal": null,
+    "stdout": "out é",
+    "stderr": "err"
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\ppo-spawn-probe.exe -b",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "PPO_PROBE_EXIT",
+      "3"
+     ],
+     [
+      "PPO_PROBE_OUT",
+      "<dir>\\out-5.json"
+     ],
+     [
+      "PPO_PROBE_STDERR",
+      "err"
+     ],
+     [
+      "PPO_PROBE_STDOUT",
+      "out é"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "startup": {
+     "flags": 257,
+     "show": 0,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ]
+   }
+  },
+  {
+   "name": "detached",
+   "program": "plain",
+   "args": [],
+   "env": [
+    [
+     "PPO_PROBE_STDOUT",
+     "out é"
+    ],
+    [
+     "PPO_PROBE_STDERR",
+     "err"
+    ],
+    [
+     "PPO_PROBE_EXIT",
+     "3"
+    ]
+   ],
+   "detached": true,
+   "result": {
+    "code": 3,
+    "signal": null,
+    "stdout": "out é",
+    "stderr": "err"
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\ppo-spawn-probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "PPO_PROBE_EXIT",
+      "3"
+     ],
+     [
+      "PPO_PROBE_OUT",
+      "<dir>\\out-6.json"
+     ],
+     [
+      "PPO_PROBE_STDERR",
+      "err"
+     ],
+     [
+      "PPO_PROBE_STDOUT",
+      "out é"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ]
+   }
+  },
+  {
+   "name": "hidden and detached",
+   "program": "plain",
+   "args": [],
+   "env": [
+    [
+     "PPO_PROBE_STDOUT",
+     "out é"
+    ],
+    [
+     "PPO_PROBE_STDERR",
+     "err"
+    ],
+    [
+     "PPO_PROBE_EXIT",
+     "3"
+    ]
+   ],
+   "detached": true,
+   "windowsHide": true,
+   "result": {
+    "code": 3,
+    "signal": null,
+    "stdout": "out é",
+    "stderr": "err"
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\ppo-spawn-probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "PPO_PROBE_EXIT",
+      "3"
+     ],
+     [
+      "PPO_PROBE_OUT",
+      "<dir>\\out-7.json"
+     ],
+     [
+      "PPO_PROBE_STDERR",
+      "err"
+     ],
+     [
+      "PPO_PROBE_STDOUT",
+      "out é"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "startup": {
+     "flags": 257,
+     "show": 0,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ]
+   }
+  },
+  {
+   "name": "output ignored",
+   "program": "plain",
+   "args": [],
+   "env": [
+    [
+     "PPO_PROBE_STDOUT",
+     "out é"
+    ],
+    [
+     "PPO_PROBE_STDERR",
+     "err"
+    ],
+    [
+     "PPO_PROBE_EXIT",
+     "3"
+    ]
+   ],
+   "stdio": "ignore",
+   "result": {
+    "code": 3,
+    "signal": null,
+    "stdout": "",
+    "stderr": ""
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\ppo-spawn-probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "PPO_PROBE_EXIT",
+      "3"
+     ],
+     [
+      "PPO_PROBE_OUT",
+      "<dir>\\out-8.json"
+     ],
+     [
+      "PPO_PROBE_STDERR",
+      "err"
+     ],
+     [
+      "PPO_PROBE_STDOUT",
+      "out é"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      65,
+      65,
+      65
+     ]
+    },
+    "handles": [
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 2,
+      "name": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "output ignored, hidden",
+   "program": "plain",
+   "args": [],
+   "env": [
+    [
+     "PPO_PROBE_STDOUT",
+     "out é"
+    ],
+    [
+     "PPO_PROBE_STDERR",
+     "err"
+    ],
+    [
+     "PPO_PROBE_EXIT",
+     "3"
+    ]
+   ],
+   "stdio": "ignore",
+   "windowsHide": true,
+   "result": {
+    "code": 3,
+    "signal": null,
+    "stdout": "",
+    "stderr": ""
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\ppo-spawn-probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "PPO_PROBE_EXIT",
+      "3"
+     ],
+     [
+      "PPO_PROBE_OUT",
+      "<dir>\\out-9.json"
+     ],
+     [
+      "PPO_PROBE_STDERR",
+      "err"
+     ],
+     [
+      "PPO_PROBE_STDOUT",
+      "out é"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "startup": {
+     "flags": 257,
+     "show": 0,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      65,
+      65,
+      65
+     ]
+    },
+    "handles": [
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 2,
+      "name": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "a working folder",
+   "program": "plain",
+   "args": [],
+   "env": [
+    [
+     "PPO_PROBE_STDOUT",
+     "out é"
+    ],
+    [
+     "PPO_PROBE_STDERR",
+     "err"
+    ],
+    [
+     "PPO_PROBE_EXIT",
+     "3"
+    ]
+   ],
+   "cwd": "with space",
+   "result": {
+    "code": 3,
+    "signal": null,
+    "stdout": "out é",
+    "stderr": "err"
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\ppo-spawn-probe.exe",
+    "cwd": "<dir>\\with space",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "PPO_PROBE_EXIT",
+      "3"
+     ],
+     [
+      "PPO_PROBE_OUT",
+      "<dir>\\out-10.json"
+     ],
+     [
+      "PPO_PROBE_STDERR",
+      "err"
+     ],
+     [
+      "PPO_PROBE_STDOUT",
+      "out é"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ]
+   }
+  },
+  {
+   "name": "names in any case and order",
+   "program": "plain",
+   "args": [],
+   "env": [
+    [
+     "zeta",
+     "1"
+    ],
+    [
+     "Alpha",
+     "2"
+    ],
+    [
+     "ALPHA",
+     "3"
+    ],
+    [
+     "alpha",
+     "4"
+    ],
+    [
+     "PPO_PROBE_b",
+     "5"
+    ],
+    [
+     "ppo_probe_B",
+     "6"
+    ],
+    [
+     "_under",
+     "7"
+    ],
+    [
+     "Ω",
+     "8"
+    ],
+    [
+     "é",
+     "9"
+    ],
+    [
+     "E",
+     "10"
+    ],
+    [
+     "path",
+     "C:\\nowhere"
+    ],
+    [
+     "SystemRoot",
+     "C:\\Windows"
+    ],
+    [
+     "PPO_PROBE_STDOUT",
+     "out é"
+    ],
+    [
+     "PPO_PROBE_STDERR",
+     "err"
+    ],
+    [
+     "PPO_PROBE_EXIT",
+     "3"
+    ]
+   ],
+   "result": {
+    "code": 3,
+    "signal": null,
+    "stdout": "out é",
+    "stderr": "err"
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\ppo-spawn-probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "ALPHA"
+     ],
+     [
+      "E"
+     ],
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "path"
+     ],
+     [
+      "PPO_PROBE_b",
+      "5"
+     ],
+     [
+      "PPO_PROBE_EXIT",
+      "3"
+     ],
+     [
+      "PPO_PROBE_OUT",
+      "<dir>\\out-11.json"
+     ],
+     [
+      "PPO_PROBE_STDERR",
+      "err"
+     ],
+     [
+      "PPO_PROBE_STDOUT",
+      "out é"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SystemRoot"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ],
+     [
+      "zeta"
+     ],
+     [
+      "_under"
+     ],
+     [
+      "é"
+     ],
+     [
+      "Ω"
+     ]
+    ],
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ]
+   }
+  },
+  {
+   "name": "the launcher's environment",
+   "program": "plain",
+   "args": [
+    "a b"
+   ],
+   "result": {
+    "code": 0,
+    "signal": null,
+    "stdout": "",
+    "stderr": ""
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\ppo-spawn-probe.exe \"a b\"",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "PPO_PROBE_OUT",
+      "<dir>\\out-12.json"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ]
+   }
+  },
+  {
+   "name": "execFile",
+   "program": "spaced",
+   "args": [
+    "a b",
+    ""
+   ],
+   "env": [
+    [
+     "PPO_PROBE_STDOUT",
+     "out é"
+    ],
+    [
+     "PPO_PROBE_STDERR",
+     "err"
+    ],
+    [
+     "PPO_PROBE_EXIT",
+     "3"
+    ]
+   ],
+   "execFile": true,
+   "result": {
+    "code": 3,
+    "signal": null,
+    "stdout": "out é",
+    "stderr": "err"
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\with space\\pröbe 漢字.exe\" \"a b\" \"\"",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "PPO_PROBE_EXIT",
+      "3"
+     ],
+     [
+      "PPO_PROBE_OUT",
+      "<dir>\\out-13.json"
+     ],
+     [
+      "PPO_PROBE_STDERR",
+      "err"
+     ],
+     [
+      "PPO_PROBE_STDOUT",
+      "out é"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ]
+   }
+  },
+  {
+   "name": "killed",
+   "program": "plain",
+   "args": [],
+   "env": [
+    [
+     "PPO_PROBE_STDOUT",
+     "out é"
+    ],
+    [
+     "PPO_PROBE_STDERR",
+     "err"
+    ],
+    [
+     "PPO_PROBE_EXIT",
+     "3"
+    ],
+    [
+     "PPO_PROBE_LINGER",
+     "50000"
+    ]
+   ],
+   "kill": true,
+   "result": {
+    "code": null,
+    "signal": "SIGTERM",
+    "stdout": "out é",
+    "stderr": "err"
+   },
+   "seen": {
+    "cmdline": "<dir>\\plain\\ppo-spawn-probe.exe",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "PPO_PROBE_EXIT",
+      "3"
+     ],
+     [
+      "PPO_PROBE_LINGER",
+      "50000"
+     ],
+     [
+      "PPO_PROBE_OUT",
+      "<dir>\\out-14.json"
+     ],
+     [
+      "PPO_PROBE_STDERR",
+      "err"
+     ],
+     [
+      "PPO_PROBE_STDOUT",
+      "out é"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ]
+   }
+  },
+  {
+   "name": "a program that is not there",
+   "program": "missing",
+   "args": [],
+   "env": [
+    [
+     "PPO_PROBE_STDOUT",
+     "out é"
+    ],
+    [
+     "PPO_PROBE_STDERR",
+     "err"
+    ],
+    [
+     "PPO_PROBE_EXIT",
+     "3"
+    ]
+   ],
+   "result": {
+    "error": "ENOENT"
+   },
+   "seen": null
+  },
+  {
+   "name": "a working folder that is not there",
+   "program": "plain",
+   "args": [],
+   "env": [
+    [
+     "PPO_PROBE_STDOUT",
+     "out é"
+    ],
+    [
+     "PPO_PROBE_STDERR",
+     "err"
+    ],
+    [
+     "PPO_PROBE_EXIT",
+     "3"
+    ]
+   ],
+   "cwd": "no such folder",
+   "result": {
+    "error": "ENOENT"
+   },
+   "seen": null
+  }
+ ]
+}

@@ -237,6 +237,9 @@ pub struct TestHooks {
         Option<Arc<dyn Fn(String) -> cards::HookFuture<ppo_dolphin_install::sd_card_in_place::InPlaceResult> + Send + Sync>>,
     /// The fetch of the Project+ versions store (pplus_versions.ts), so that no test reads the hosted index.
     pub pplus_versions_fetch: Option<Arc<dyn ppo_dolphin_install::fetch::Fetch>>,
+    /// Waited for by Play's close listener between taking the instance out and logging its exit
+    /// lines (a test makes the listener slow there, as another thread can be).
+    pub netplay_exit_lines: Option<Arc<dyn Fn() -> BoxFuture<'static, ()> + Send + Sync>>,
 }
 
 /// Every field of the original class (in its order), behind the manager's one lock.
@@ -252,6 +255,9 @@ pub(crate) struct State {
     pub render_settings: Vec<(String, String)>,
     /// The seek bar's launcher side (`<comm>.overlay.json`): the renderer's (use_playback_overlay.ts), for every playback Dolphin.
     pub playback_overlay: Option<PlaybackOverlayFile>,
+    /// setPlaybackOverlay was given no `overlay`: the original keeps `undefined`, which a playback Dolphin's
+    /// overlay write refuses ([`OVERLAY_OF_UNDEFINED`](playback::OVERLAY_OF_UNDEFINED)).
+    pub playback_overlay_undefined: bool,
     /// A replay's stars on the seek bar (its highlights, hotkey clips and manual clips: replays/replay_marks.ts), given
     /// to every replay played (`normal` / `queue`) once they are known; none without it.
     pub replay_marks: Option<ReplayMarksFn>,
@@ -266,6 +272,12 @@ pub(crate) struct State {
     /// Cards put aside whose files were already taken for their release this run (pplusVersionStates).
     pub aside_cards_read: HashSet<String>,
     pub netplay_dolphin_instance: Option<DolphinInstance>,
+    /// The netplay instance a close listener has just taken out of `netplay_dolphin_instance`, until
+    /// it has logged its exit lines. In the original the listener clears the field and logs those
+    /// lines in one run of code, so a close-if-idle wait (quit_if_idle.ts, on the same thread)
+    /// cannot see it gone before them; here the wait runs on another thread and counts this
+    /// instance as still open (see [`DolphinManager::is_current_netplay`]).
+    pub netplay_closing: Option<DolphinInstance>,
     pub emissary: Option<EmissaryFn>,
     /// A Brawlback match is on, in Brawlback's own Dolphin (brawlback/setup.ts).
     pub brawlback_match: Arc<dyn Fn() -> bool + Send + Sync>,
@@ -325,6 +337,7 @@ impl State {
             playback_engines: Vec::new(),
             render_settings: Vec::new(),
             playback_overlay: None,
+            playback_overlay_undefined: false,
             replay_marks: None,
             mod_builds: None,
             game_releases: None,
@@ -335,6 +348,7 @@ impl State {
             emissary: None,
             brawlback_match: Arc::new(|| false),
             netplay_closed_on_purpose: None,
+            netplay_closing: None,
             netplay_is_emissary: false,
             netplay_start: None,
             netplay_other_game: None,

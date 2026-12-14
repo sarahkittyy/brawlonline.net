@@ -13,6 +13,7 @@ use ppo_common::node_error::code_of;
 use ppo_common::node_path;
 use ppo_core::{Platform, Scope};
 use ppo_dolphin_base::app_image_env::app_image_env::{process_env, sanitize_app_image_env, Env};
+use ppo_dolphin_base::node_spawn::{self, NodeChild, NodeChildOutput, NodeKiller, NodeSpawnOptions, NodeStdio};
 use ppo_dolphin_base::spawn_refused::{spawn_refused_error, SpawnFailure};
 use ppo_dolphin_base::types::ReplayPlaybackStatus;
 use ppo_dolphin_install::InstallError;
@@ -102,9 +103,7 @@ struct Listeners {
 
 /// What `stop()` needs of the running process.
 struct Running {
-    pid: u32,
-    #[cfg(windows)]
-    handle: isize,
+    killer: NodeKiller,
     alive: bool,
 }
 
@@ -247,42 +246,25 @@ impl DolphinInstance {
         } else {
             Some(merge_env(sanitize_app_image_env(), opts.env.as_deref().unwrap_or(&[])))
         };
-        let mut command = tokio::process::Command::new(&executable_path);
-        add_args(&mut command, params);
-        if let Some(env) = env {
-            command.env_clear();
-            command.envs(env);
-        }
-        if let Some(cwd) = &opts.cwd {
-            command.current_dir(cwd);
-        }
-        if opts.ignore_output {
-            command.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+        let stdio = if opts.ignore_output {
+            [NodeStdio::Ignore; 3]
         } else if exec_file {
-            command.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
+            // (Unix keeps what there was: execFile's stdin is not read.)
+            [NodeStdio::Ignore, NodeStdio::Pipe, NodeStdio::Pipe]
         } else {
-            command.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
-        }
-        command.kill_on_drop(false);
-        let mut child = match command.spawn() {
+            [NodeStdio::Pipe; 3]
+        };
+        let options = NodeSpawnOptions { env, cwd: opts.cwd.clone(), stdio, ..Default::default() };
+        let mut child = match node_spawn::spawn(&executable_path, params, &options) {
             Ok(child) => child,
             Err(err) => return Err(self.spawn_failed(&err, &executable_path, platform)),
         };
-        let pid = child.id().unwrap_or(0);
-        #[cfg(windows)]
-        let handle = child.raw_handle().map(|h| h as isize).unwrap_or(0);
-        #[cfg(windows)]
-        assign_to_global_job(handle);
+        let pid = child.id();
         {
             let mut state = self.0.process.lock().unwrap();
             state.started = true;
             state.pid = Some(pid);
-            state.running = Some(Running {
-                pid,
-                #[cfg(windows)]
-                handle,
-                alive: true,
-            });
+            state.running = Some(Running { killer: child.killer(), alive: true });
         }
 
         let stdin = child.stdin.take();
@@ -305,7 +287,6 @@ impl DolphinInstance {
                 }
                 state.killed
             };
-            drop(child);
             match status {
                 Ok(status) => {
                     let (code, signal) = exit_of(&status, killed);
@@ -341,40 +322,32 @@ impl DolphinInstance {
 }
 
 /// `spawn(exe, args, { cwd, env: { ...process.env, ...extra }, stdio: "ignore", windowsHide: true })` (the game
-/// switch snapshot makers): in libuv's global job, its command line quoted as libuv quotes it.
-pub(crate) fn spawn_hidden(exe: &str, args: &[String], cwd: &str, extra: &[(String, String)]) -> std::io::Result<tokio::process::Child> {
-    let mut command = tokio::process::Command::new(exe);
-    add_args(&mut command, args);
-    command.env_clear();
-    command.envs(merge_env(process_env(), extra));
-    command.current_dir(cwd);
-    command.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
-    #[cfg(windows)]
-    {
-        // windowsHide's CREATE_NO_WINDOW (its SW_HIDE start-up flag is not settable here: PORT_NOTES.md, "Deviations").
-        command.creation_flags(0x0800_0000);
-    }
-    command.kill_on_drop(false);
-    let child = command.spawn()?;
-    #[cfg(windows)]
-    assign_to_global_job(child.raw_handle().map(|h| h as isize).unwrap_or(0));
-    Ok(child)
+/// switch snapshot makers), spawned as libuv spawns it.
+pub(crate) fn spawn_hidden(exe: &str, args: &[String], cwd: &str, extra: &[(String, String)]) -> std::io::Result<NodeChild> {
+    let options = NodeSpawnOptions {
+        env: Some(merge_env(process_env(), extra)),
+        cwd: Some(cwd.to_owned()),
+        stdio: [NodeStdio::Ignore; 3],
+        windows_hide: true,
+        ..Default::default()
+    };
+    node_spawn::spawn(exe, args, &options)
 }
 
 /// `os.setPriority(pid, os.constants.priority.PRIORITY_BELOW_NORMAL)` (errors ignored, as the original's catch does).
-pub(crate) fn set_below_normal_priority(child: &tokio::process::Child) {
+pub(crate) fn set_below_normal_priority(child: &NodeChild) {
     #[cfg(windows)]
-    if let Some(handle) = child.raw_handle() {
+    {
         // SAFETY: the child's process handle, open while `child` lives.
         unsafe {
-            windows_sys::Win32::System::Threading::SetPriorityClass(handle as _, windows_sys::Win32::System::Threading::BELOW_NORMAL_PRIORITY_CLASS);
+            windows_sys::Win32::System::Threading::SetPriorityClass(child.raw_handle() as _, windows_sys::Win32::System::Threading::BELOW_NORMAL_PRIORITY_CLASS);
         }
     }
     #[cfg(unix)]
-    if let Some(pid) = child.id() {
+    {
         // SAFETY: setpriority(2) with a pid.
         unsafe {
-            libc::setpriority(libc::PRIO_PROCESS, pid as libc::id_t, 10);
+            libc::setpriority(libc::PRIO_PROCESS, child.id() as libc::id_t, 10);
         }
     }
 }
@@ -396,118 +369,9 @@ fn merge_env(mut base: Env, extra: &[(String, String)]) -> Env {
     base
 }
 
-#[cfg(windows)]
-fn add_args(command: &mut tokio::process::Command, params: &[String]) {
-    // libuv's quoting of each argument (quote_cmd_arg), as Node's spawn writes the command line.
-    for param in params {
-        command.raw_arg(quote_cmd_arg(param));
-    }
-}
-
-#[cfg(not(windows))]
-fn add_args(command: &mut tokio::process::Command, params: &[String]) {
-    command.args(params);
-}
-
-/// libuv's `quote_cmd_arg` (src/win/process.c).
-pub fn quote_cmd_arg(source: &str) -> String {
-    if source.is_empty() {
-        // Need double quotation for empty argument
-        return "\"\"".to_owned();
-    }
-    if !source.contains([' ', '\t', '"']) {
-        // No quotation needed
-        return source.to_owned();
-    }
-    if !source.contains(['"', '\\']) {
-        // No embedded double quotes or backlashes, so I can just wrap quote marks around the whole thing.
-        return format!("\"{source}\"");
-    }
-    // Expected input/output:
-    //   input : hello"world
-    //   output: "hello\"world"
-    //   input : hello""world
-    //   output: "hello\"\"world"
-    //   input : hello\world
-    //   output: hello\world
-    //   input : hello\\world
-    //   output: hello\\world
-    //   input : hello\"world
-    //   output: "hello\\\"world"
-    //   input : hello\\"world
-    //   output: "hello\\\\\"world"
-    //   input : hello world\
-    //   output: "hello world\\"
-    let chars: Vec<char> = source.chars().collect();
-    let mut target: Vec<char> = vec!['"'];
-    let mut quote_hit = true;
-    for &c in chars.iter().rev() {
-        target.push(c);
-        if quote_hit && c == '\\' {
-            target.push('\\');
-        } else if c == '"' {
-            quote_hit = true;
-            target.push('\\');
-        } else {
-            quote_hit = false;
-        }
-    }
-    target.push('"');
-    target.into_iter().rev().collect()
-}
-
-/// libuv's global job object: every child not detached is in it, so it ends when the launcher does
-/// (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) and a crash of it shows no error box
-/// (`JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION`).
-#[cfg(windows)]
-fn assign_to_global_job(process: isize) {
-    use std::sync::OnceLock;
-    use windows_sys::Win32::System::JobObjects::{
-        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_BREAKAWAY_OK, JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION,
-        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK,
-    };
-    static JOB: OnceLock<isize> = OnceLock::new();
-    let job = *JOB.get_or_init(|| unsafe {
-        // SAFETY: plain Win32 calls with valid arguments; the handle lives as long as the process.
-        let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
-        if job.is_null() {
-            return 0;
-        }
-        let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
-        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_BREAKAWAY_OK
-            | JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK
-            | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION
-            | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        SetInformationJobObject(
-            job,
-            JobObjectExtendedLimitInformation,
-            &info as *const _ as *const std::ffi::c_void,
-            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
-        );
-        job as isize
-    });
-    if job != 0 && process != 0 {
-        // SAFETY: both handles are valid; a failure (a process already in another job) is ignored, as libuv
-        // ignores ERROR_ACCESS_DENIED there.
-        unsafe {
-            AssignProcessToJobObject(job as _, process as _);
-        }
-    }
-}
-
 /// `child.kill()`: Windows `TerminateProcess(handle, 1)`, elsewhere SIGTERM. True when it was sent.
-#[cfg(windows)]
 fn kill(running: &Running) -> bool {
-    let _ = running.pid;
-    // SAFETY: the handle is the child's, still open (the waiting task closes it after `alive` is false).
-    unsafe { windows_sys::Win32::System::Threading::TerminateProcess(running.handle as _, 1) != 0 }
-}
-
-#[cfg(unix)]
-fn kill(running: &Running) -> bool {
-    // SAFETY: kill(2) with a pid and a signal number.
-    unsafe { libc::kill(running.pid as libc::pid_t, libc::SIGTERM) == 0 }
+    running.killer.kill()
 }
 
 /// Node's `(code, signal)` of an exit. On Windows the code is the process's DWORD (a crash is
@@ -556,7 +420,7 @@ fn signal_name(signal: i32) -> String {
 
 /// The child's stdout: read and dropped (Node buffers what nobody reads; execFile keeps it, and ends
 /// the child once it passes `maxBuffer`).
-async fn drain(stdout: Option<tokio::process::ChildStdout>, max_buffer: Option<usize>, instance: DolphinInstance) {
+async fn drain(stdout: Option<NodeChildOutput>, max_buffer: Option<usize>, instance: DolphinInstance) {
     let Some(mut stdout) = stdout else {
         return;
     };
@@ -574,7 +438,7 @@ async fn drain(stdout: Option<tokio::process::ChildStdout>, max_buffer: Option<u
 }
 
 /// The child's stderr, logged once nothing more came for half a second (lodash `debounce`, 500 ms).
-async fn read_stderr(stderr: Option<tokio::process::ChildStderr>, max_buffer: Option<usize>, instance: DolphinInstance) {
+async fn read_stderr(stderr: Option<NodeChildOutput>, max_buffer: Option<usize>, instance: DolphinInstance) {
     let Some(mut stderr) = stderr else {
         return;
     };
@@ -1024,24 +888,5 @@ async fn write_json(file: &str, data: Option<&Value>) -> Result<(), InstallError
             }
         }
         attempt += 1;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn quotes_as_libuv() {
-        assert_eq!(quote_cmd_arg(""), "\"\"");
-        assert_eq!(quote_cmd_arg("hello"), "hello");
-        assert_eq!(quote_cmd_arg("hello world"), "\"hello world\"");
-        assert_eq!(quote_cmd_arg("hello\"world"), "\"hello\\\"world\"");
-        assert_eq!(quote_cmd_arg("hello\"\"world"), "\"hello\\\"\\\"world\"");
-        assert_eq!(quote_cmd_arg("hello\\world"), "hello\\world");
-        assert_eq!(quote_cmd_arg("hello\\\\world"), "hello\\\\world");
-        assert_eq!(quote_cmd_arg("hello\\\"world"), "\"hello\\\\\\\"world\"");
-        assert_eq!(quote_cmd_arg("hello\\\\\"world"), "\"hello\\\\\\\\\\\"world\"");
-        assert_eq!(quote_cmd_arg("hello world\\"), "\"hello world\\\\\"");
     }
 }

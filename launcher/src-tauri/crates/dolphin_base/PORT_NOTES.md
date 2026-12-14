@@ -37,12 +37,13 @@ package. Some take what they need of another package as a parameter (see
 | `dolphin/dolphin_tool.ts` | `src/dolphin_tool.rs` | none in the original | none |
 | `dolphin/game_data.ts` | `src/game_data.rs` | 5 / 5 | `tools.json`: 63 `gamedata` answers (parsed, described, or the error), 24 progress lines, 18 file headers, 301 numbers in base 16 |
 | `dolphin/playkey.ts` | `src/playkey.rs` | none in the original | `tools.json`: 4 `user.json` files |
-| `dolphin/room_watch_files.ts` | `src/room_watch_files.rs` | 4 / 4 | `misc.json`: 73 clips files, 6 overlay files byte for byte |
+| `dolphin/room_watch_files.ts` | `src/room_watch_files.rs` | 4 / 4 | `misc.json`: 73 clips files, 13 overlays (6 objects and 7 other values; `false`, `0` and `""` leave no file) byte for byte |
 | `dolphin/app_image_env/app_image_env.ts` | `src/app_image_env/app_image_env.rs` | 12 / 12 | `misc.json`: 200 environments (Linux, macOS, Windows) |
 | `dolphin/rosetta/install_rosetta.ts` | `src/rosetta/install_rosetta.rs` | none in the original | none (it runs macOS's osascript) |
 | `dolphin/snapshot_makers.ts` | `src/snapshot_makers.rs` | 19 / 19 (and one of the record file's text) | `snapshot.json`: 54 settings files (the held settings, their stamp, or the TypeError), 6 save folders with file times (file, folder, save and target stamps), 8 file names, 40 orders |
 | `dolphin/mp4_concat.ts` | `src/mp4_concat.rs` | 3 / 3 | `mp4.json`: 87 files described; 203 joins (150 files by SHA-256, size and tracks; 53 errors with what was left of the output); 522 damaged files, each described and joined three ways (1566 joins: 921 files, 645 errors of 28 kinds) |
 | `dolphin/render_queue.ts` | `src/render_queue.rs` | 6 / 6 | `render.json`: 197 names made safe; 400 statuses' progress, by the bits of the number; 158 queues run against a scripted Dolphin (404 jobs: 271 done, 67 cancelled, 66 failed in 9 ways; jobs cancelled and added at every moment): the 3429 states the queue reports in their order, what `add` returns, the 465 requests to 412 Dolphins, the files left |
+| Node's `child_process.spawn` / `execFile` on Windows (libuv 1.46's `uv_spawn`: command line, environment block, flags, start-up info, pipes, the global job) | `src/node_spawn.rs` (`spawn`); `spawn_probe/main.rs` is the probe the golden starts | 2 (quoting, environment order) | `spawn.json`: 17 spawns of the probe by Node and by the port: the raw `GetCommandLineW`, the environment block's names in order, the working folder, the start-up flags and show state, the C runtime's descriptor table, the handles it got; awkward arguments, a program in a folder with a space and non-ASCII name, no extension, verbatim arguments, hidden, detached, ignored output, names in any case, the launcher's environment, a kill, a missing program and folder |
 | `dolphin/search_game_art.ts` | `src/search_game_art.rs` | none in the original | `art.json`: 90 folders with older pictures and near misses in them, 182 calls (95 pictures kept, 9 that are no picture, 78 failures): the file's name, the size asked for, the folder afterwards. The picture and the download are stand-ins on both sides |
 
 Helpers the port stands on are ppo-common's since work package 25; the modules
@@ -63,6 +64,15 @@ Golden files are made from `launcher/` with
 `node src-tauri/tools/golden/run.js src-tauri/crates/dolphin_base/tests/golden/<name>.golden.ts > src-tauri/crates/dolphin_base/tests/golden/<name>.json`,
 on Windows (paths in them are Windows'; the command line and spawn cases are
 only compared on the platform they were made on).
+
+JSON in the golden tests is compared with its keys' order (`support::assert_json`:
+equal values and equal text), since `serde_json`'s `==` takes no account of
+order even with `preserve_order`. Before, `render.json`, `config.json`,
+`tools.json`, `leaves.json`, `misc.json`, `art.json` and `mp4.json` were
+compared without it; with it, `render.json` showed the render request written
+with `commandId` before `queue` (render_queue.ts writes `mode, output, height,
+queue, commandId, playAnyway`), now built in that order (`RenderDolphin::play`
+takes the request as an ordered JSON object).
 
 ## Ported with a parameter
 
@@ -120,8 +130,10 @@ replay folder for `get_online_settings`.
   queue (see "Looks wrong").
 - `missing_dlls`: `read_pe` returns the error the original throws.
 - `game_data`, `dolphin_tool`: the child's output is decoded whole (the
-  original decodes each chunk); a timeout kills the child at once (Node sends
-  SIGTERM).
+  original decodes each chunk: a character split between two chunks is
+  U+FFFD characters there, itself here). They are started with `node_spawn` (as Node's
+  `spawn`/`execFile` with `windowsHide`), and a timeout ends the child as
+  `child.kill()` does (Windows: `TerminateProcess` with 1; elsewhere SIGTERM).
 - `playkey`: `write_play_key_file` takes the page's JSON as it was sent.
 - `app_image_env`: the environment is a list of pairs of text (a variable
   that is not Unicode is read with replacement characters).
@@ -157,6 +169,9 @@ replay folder for `get_online_settings`.
   - a name cut at 150 UTF-16 units inside a pair has U+FFFD where the
     original's string has half the pair (the file's name is the same: Node
     writes U+FFFD too).
+- `node_spawn` on macOS and Linux is tokio's `Command` (only Windows' spawn is
+  libuv's own: there a SIGTERM is sent by `kill`, and `detached` is a new
+  process group).
 - `search_game_art`: a `file:` URL's path is the `url` crate's reading of it,
   not Node's `fileURLToPath` (their errors' texts differ, and Node refuses an
   encoded slash).

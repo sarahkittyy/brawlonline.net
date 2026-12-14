@@ -2,7 +2,7 @@
 //! Dolphin's command lines and the messages for a Dolphin that cannot be used, as the TypeScript
 //! gives them.
 
-use crate::support::{golden, list, number, read, strings, write, TempDir};
+use crate::support::{assert_json, golden, list, number, read, strings, write, TempDir};
 use ppo_core::Platform;
 use ppo_dolphin_base::brawl_online_build::{
     is_brawl_online_dolphin_version, is_older_release_dolphin, not_brawl_online_dolphin_message, older_release_dolphin_message,
@@ -57,7 +57,7 @@ fn golden_codes() {
         // (queueOf takes queue targets only: the TypeScript's type.)
         if is_queue_target(code) {
             let queue = queue_of(code);
-            assert_eq!(json!({ "queue": queue.queue, "paired": queue.paired }), case["queueOf"], "{code}");
+            assert_json(&json!({ "queue": queue.queue, "paired": queue.paired }), &case["queueOf"], code);
         }
         assert_eq!(correct_room_code(code), case["corrected"].as_str().unwrap(), "{code}");
     }
@@ -100,7 +100,7 @@ async fn golden_game_status() {
         write(&status_path(&dir), case["text"].as_str().unwrap());
         let read = read_game_status(&dir, case["now"].as_i64().unwrap()).await;
         assert_eq!(read.kind(), case["kind"].as_str().unwrap(), "{case}");
-        assert_eq!(read.status().map(|s| s.value()).unwrap_or(Value::Null), case["status"], "{case}");
+        assert_json(&read.status().map(|s| s.value()).unwrap_or(Value::Null), &case["status"], case);
     }
 }
 

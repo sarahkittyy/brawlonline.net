@@ -1,6 +1,6 @@
 //! room_watch_files.test.ts, and the golden file of tests/golden/misc.golden.ts.
 
-use crate::support::{exists, golden, read, write, TempDir};
+use crate::support::{assert_json, exists, golden, read, write, TempDir};
 use ppo_dolphin_base::room_watch_files::{
     parse_room_watch_clips, RoomWatchFiles, RoomWatchFilesDeps, ROOM_WATCH_CLIPS_FILE, ROOM_WATCH_OVERLAY_FILE,
 };
@@ -165,7 +165,7 @@ fn golden_clips_files() {
     assert!(cases.len() > 60);
     for case in cases {
         let text = case["text"].as_str().unwrap();
-        assert_eq!(parsed(text), case["out"], "{text}");
+        assert_json(&parsed(text), &case["out"], text);
     }
 }
 
@@ -174,8 +174,10 @@ async fn golden_overlay_files() {
     let g = golden("misc");
     for case in g["overlays"].as_array().unwrap() {
         let f = fixture();
-        *f.overlay.lock().unwrap() = Some(serde_json::from_value(case["overlay"].clone()).unwrap());
+        *f.overlay.lock().unwrap() = Some(PlaybackOverlayFile::from_raw(case["overlay"].clone()));
         f.files.tick().await;
-        assert_eq!(read(&f.tmp.join(&[ROOM_WATCH_OVERLAY_FILE])), case["text"].as_str().unwrap());
+        let file = f.tmp.join(&[ROOM_WATCH_OVERLAY_FILE]);
+        let text = if exists(&file) { Some(read(&file)) } else { None };
+        assert_eq!(text.as_deref(), case["text"].as_str(), "{}", case["overlay"]);
     }
 }

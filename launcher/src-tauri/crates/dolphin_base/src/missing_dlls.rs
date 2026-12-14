@@ -26,7 +26,7 @@ pub struct PeInfo {
 /// Node's error for a `buf.readUIntXXLE(offset)` past the end of the buffer (`width` bytes at `offset`).
 fn out_of_range(len: usize, offset: u64, width: u64) -> DolphinError {
     if (len as u64) < width {
-        return DolphinError { message: "Attempt to access memory outside buffer bounds".into(), code: Some("ERR_BUFFER_OUT_OF_BOUNDS") };
+        return DolphinError { message: "Attempt to access memory outside buffer bounds".into(), code: Some("ERR_BUFFER_OUT_OF_BOUNDS"), name: Some("RangeError") };
     }
     // Node writes an integer past 2^32 with "_" between its thousands.
     let mut received = offset.to_string();
@@ -46,6 +46,7 @@ fn out_of_range(len: usize, offset: u64, width: u64) -> DolphinError {
             len as u64 - width
         ),
         code: Some("ERR_OUT_OF_RANGE"),
+        name: Some("RangeError"),
     }
 }
 

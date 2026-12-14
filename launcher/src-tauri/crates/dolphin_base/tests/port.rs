@@ -56,3 +56,5 @@ mod mp4_concat;
 mod render_queue;
 #[path = "port/search_game_art.rs"]
 mod search_game_art;
+#[path = "port/node_spawn.rs"]
+mod node_spawn;

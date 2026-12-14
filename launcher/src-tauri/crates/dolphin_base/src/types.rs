@@ -141,12 +141,16 @@ impl ReplayCommunication {
 }
 
 /// A star on the playback Dolphin's seek bar (`path`: only on that replay of the request).
+///
+/// Its keys are written as replay_marks.ts writes a replay's marks (`{ path, startFrame, endFrame,
+/// position }`): they go to Dolphin's comm file. A list's marks (no `path`) are the page's objects,
+/// passed on as JSON.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlaybackMark {
-    #[serde(flatten)]
-    pub mark: HighlightListMark,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
+    #[serde(flatten)]
+    pub mark: HighlightListMark,
 }
 
 /// The launcher's side of the playback Dolphin's seek bar (`<comm file>.overlay.json`, ReplayPlayback.h): the
@@ -870,14 +874,52 @@ pub struct DolphinPlaybackClosedEvent {
     /// Closed by the launcher to start it again (on another Project+ release's card), not by the player.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replaced: Option<bool>,
+    /// The key order of the object the original sends: a playback or render Dolphin's close
+    /// (manager.ts `_launchPlaybackDolphin`) writes `{type, instanceId, dolphinType, exitCode,
+    /// replaced}`; Configure's (`configureDolphin`) writes `{type, dolphinType, instanceId,
+    /// exitCode}` (true here). Not a field of the event.
+    #[serde(skip)]
+    pub dolphin_type_first: bool,
 }
 
 /// `DolphinEventMap[CLOSED]`: `DolphinNetplayClosedEvent | DolphinPlaybackClosedEvent`, told apart by `dolphinType`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+///
+/// Written with its keys in the order of the original's object literal (see
+/// [`DolphinPlaybackClosedEvent::dolphin_type_first`]): the page gets them in that order.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(tag = "dolphinType", rename_all = "lowercase")]
 pub enum DolphinClosedEvent {
     Netplay(DolphinNetplayClosedEvent),
     Playback(DolphinPlaybackClosedEvent),
+}
+
+impl Serialize for DolphinClosedEvent {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        match self {
+            DolphinClosedEvent::Netplay(event) => {
+                let mut map = serializer.serialize_map(Some(2))?;
+                map.serialize_entry("dolphinType", "netplay")?;
+                map.serialize_entry("exitCode", &event.exit_code)?;
+                map.end()
+            }
+            DolphinClosedEvent::Playback(event) => {
+                let mut map = serializer.serialize_map(None)?;
+                if event.dolphin_type_first {
+                    map.serialize_entry("dolphinType", "playback")?;
+                    map.serialize_entry("instanceId", &event.instance_id)?;
+                } else {
+                    map.serialize_entry("instanceId", &event.instance_id)?;
+                    map.serialize_entry("dolphinType", "playback")?;
+                }
+                map.serialize_entry("exitCode", &event.exit_code)?;
+                if let Some(replaced) = event.replaced {
+                    map.serialize_entry("replaced", &replaced)?;
+                }
+                map.end()
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

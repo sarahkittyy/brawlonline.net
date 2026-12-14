@@ -1,6 +1,6 @@
 //! config/config.test.ts, and the golden file of tests/golden/config.golden.ts.
 
-use crate::support::{golden, read, write, TempDir};
+use crate::support::{assert_json, golden, read, write, TempDir};
 use ppo_dolphin_base::config::config::{
     get_chat_key, get_online_settings, set_chat_key, set_online_settings, PartialSyncedDolphinSettings, SyncedDolphinSettings,
 };
@@ -286,7 +286,7 @@ async fn golden_files_written_and_settings_read() {
             checked += 1;
         }
         let settings = get_online_settings(&mut IniFile::init(&file).await, default_replays);
-        assert_eq!(serde_json::to_value(&settings).unwrap(), case["settings"], "case {i}");
+        assert_json(&serde_json::to_value(&settings).unwrap(), &case["settings"], format!("case {i}"));
         let hotkeys_file = tmp.join(&[&format!("{i}-hotkeys.ini")]);
         if let Some(hotkeys) = case["hotkeys"].as_str() {
             write(&hotkeys_file, hotkeys);

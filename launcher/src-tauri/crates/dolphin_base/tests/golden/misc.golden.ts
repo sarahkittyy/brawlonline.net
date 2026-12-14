@@ -89,6 +89,14 @@ const overlays = [
   { toasts: [{ ...toast, progress: 0 }, { ...toast, id: "job-2", progress: 1, state: "done", folder: true, toast: false }, { ...toast, id: "job-3", progress: 1 / 3, state: "queued" }] },
   { toasts: [{ ...toast, progress: 0.000005 }, { ...toast, progress: 1e-7 }, { ...toast, progress: 0.1 + 0.2 }, { ...toast, startFrame: 2 ** 53, endFrame: 1e21 }] },
   { accent: "#000000", clip: "#ffffff", toasts: [{ ...toast, state: "error", text: "Could not render: \"disk full\"\n\ttry again \u2028 \ud83d\ude00 \u0007", label: "" }] },
+  // (Not what the page sends, but setPlaybackOverlay keeps any value: a falsy one is no file.)
+  false,
+  0,
+  "",
+  true,
+  1,
+  "x",
+  [],
 ];
 
 function envCase(platform: string, env: [string, string][]) {
@@ -119,7 +127,8 @@ async function main() {
     const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "misc-golden-"));
     const files = new RoomWatchFiles({ onlineDir: () => dir, overlay: () => overlay as any, onStatus: () => undefined });
     await files.tick();
-    overlayCases.push({ overlay, text: await fs.promises.readFile(path.join(dir, ROOM_WATCH_OVERLAY_FILE), "utf8") });
+    const text = await fs.promises.readFile(path.join(dir, ROOM_WATCH_OVERLAY_FILE), "utf8").catch(() => null);
+    overlayCases.push({ overlay, text });
     await fs.promises.rm(dir, { recursive: true, force: true });
   }
 

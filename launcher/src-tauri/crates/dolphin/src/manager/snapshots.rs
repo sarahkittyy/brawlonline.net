@@ -6,6 +6,7 @@ use super::emissary_launch::{code_folders, from_emissary};
 use super::netplay::now_ms;
 use super::{error_text, DolphinManager, ManagerResult, LOG};
 use crate::instance::{exit_code_and_signal, set_below_normal_priority, spawn_hidden, start_now};
+use ppo_dolphin_base::node_spawn::NodeChild;
 use futures::FutureExt;
 use ppo_common::js_value::JsValue;
 use ppo_common::node_error::{code_of, NodeError};
@@ -103,19 +104,21 @@ enum Waited {
 /// Waits for a maker's exit, its timeout or the abort; on the last two the child is ended (`child.kill()`), and its
 /// exit is then waited for on its own, `after` getting it (the original's exit listener still runs).
 async fn wait_maker(
-    mut child: tokio::process::Child,
+    child: NodeChild,
     signal: &AbortSignal,
     after: impl FnOnce(Option<i64>, Option<String>) + Send + 'static,
 ) -> Waited {
+    let killer = child.killer();
+    let mut exit = Box::pin(child.wait());
     let waited = tokio::select! {
-        status = child.wait() => Waited::Exited(status),
+        status = &mut exit => Waited::Exited(status),
         _ = tokio::time::sleep(Duration::from_millis(SNAPSHOT_MAKER_TIMEOUT_MS)) => Waited::TimedOut,
         _ = signal.cancelled() => Waited::Aborted,
     };
     if !matches!(waited, Waited::Exited(_)) {
-        let _ = child.start_kill();
+        killer.kill();
         tokio::spawn(async move {
-            if let Ok(status) = child.wait().await {
+            if let Ok(status) = exit.await {
                 let (code, signal) = exit_code_and_signal(&status, true);
                 after(code, signal);
             }
@@ -593,8 +596,7 @@ impl DolphinManager {
                 set_below_normal_priority(&child);
             }
             if signal.aborted() {
-                let mut child = child;
-                let _ = child.start_kill();
+                child.killer().kill();
                 tokio::spawn(async move {
                     let _ = child.wait().await;
                 });

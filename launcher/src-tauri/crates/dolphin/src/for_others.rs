@@ -21,15 +21,17 @@ use ppo_ipc::{IpcError, IpcResult};
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
 
-/// An error of the manager as dolphin_base's error (its message and Node's code; dolphin_base's
-/// error has no name: PORT_NOTES.md, "Needs from others").
+/// An error of the manager as dolphin_base's error (its message, Node's code and its class's name).
 fn dolphin_error(err: InstallError) -> DolphinError {
     const CODES: [&str; 16] = [
         "ENOENT", "EPERM", "EACCES", "EBUSY", "EEXIST", "ENOTDIR", "EISDIR", "ENOTEMPTY", "ENOSPC", "EINVAL", "EMFILE", "EXDEV",
         "ELOOP", "ENAMETOOLONG", "EROFS", "EIO",
     ];
     let code = CODES.iter().find(|c| **c == err.code()).copied();
-    DolphinError { message: err.message, code }
+    // (Only a class that sets `name` has one other than "Error": DiskSpaceError, and the launch
+    // gate's LauncherUpdateRequiredError; built-in classes' names too.)
+    let name = Some(err.name()).filter(|name| *name != "Error");
+    DolphinError { message: err.message, code, name }
 }
 
 /// The manager's events, for a listener that lives as long as the app (the originals never take
@@ -539,5 +541,19 @@ impl SpectateDolphin for DolphinManager {
 
     fn close_playback_dolphin(&self, id: &str) {
         DolphinManager::close_playback_dolphin(self, id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_manager_error_keeps_its_class_name() {
+        let err = dolphin_error(ppo_dolphin_install::disk_space::disk_space_error("Not enough space"));
+        assert_eq!((err.name, err.js_string().as_str()), (Some("DiskSpaceError"), "DiskSpaceError: Not enough space"));
+        // GameFilesMoveError sets no name: "Error" in the original too.
+        let err = dolphin_error(InstallError::new("moved").with_code("ENOENT"));
+        assert_eq!((err.name, err.code, err.js_string().as_str()), (None, Some("ENOENT"), "Error: moved"));
     }
 }

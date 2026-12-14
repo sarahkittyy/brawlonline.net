@@ -1,0 +1,837 @@
+//! Node's `child_process.spawn` (and `execFile`, which spawns the same way) as the launcher's Electron
+//! starts a program on Windows: libuv 1.46's `uv_spawn` (src/win/process.c, process-stdio.c, pipe.c),
+//! not Rust's `std::process::Command`, so that the child sees the same process as under the original:
+//!
+//! - its command line: the program and each argument quoted only when needed (`quote_cmd_arg`), or
+//!   as they are with `windowsVerbatimArguments` (`make_program_args`); Rust's std always quotes the
+//!   program;
+//! - its environment block: Node keeps one of names that differ only in case (the first in sorted
+//!   order, `normalizeSpawnArguments`), libuv sorts the block by the names in upper case and adds
+//!   the variables Windows programs need (`SYSTEMROOT`, `TEMP`, ...) from the launcher's own when the
+//!   block lacks them (`make_program_env`);
+//! - the program as libuv finds it (`search_path`: the name, then `.com` and `.exe` appended), the
+//!   working folder (the launcher's own when none is given);
+//! - its standard handles: named pipes `\\?\pipe\uv\<address>-<pid>` (both ways, as Node asks for
+//!   `pipe`) or the NUL device (`ignore`), given to the child with the C runtime's descriptor table
+//!   (`lpReserved2`) as libuv writes it;
+//! - the creation flags and start-up information: `CREATE_UNICODE_ENVIRONMENT`, `CREATE_NO_WINDOW`
+//!   for `windowsHide`, `DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP` for `detached`, `SW_HIDE` or
+//!   `SW_SHOWDEFAULT`, handles inherited;
+//! - libuv's global job object (a child ends with the launcher and shows no crash box), assigned
+//!   right after `CreateProcessW` as libuv 1.46 does (the process is not created suspended), unless
+//!   detached.
+//!
+//! On macOS and Linux it is tokio's spawn, as the port had it.
+
+use std::io;
+use std::pin::Pin;
+use tokio::io::AsyncRead;
+
+/// One of the child's first three handles: Node's `"pipe"` or `"ignore"`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NodeStdio {
+    Pipe,
+    Ignore,
+}
+
+/// The options of `spawn(file, args, options)` the launcher uses.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NodeSpawnOptions {
+    /// `env` as `[name, value]` pairs in the object's order; `None`: `process.env`.
+    pub env: Option<Vec<(String, String)>>,
+    pub cwd: Option<String>,
+    pub stdio: [NodeStdio; 3],
+    pub detached: bool,
+    pub windows_hide: bool,
+    pub windows_verbatim_arguments: bool,
+}
+
+impl Default for NodeSpawnOptions {
+    fn default() -> Self {
+        Self {
+            env: None,
+            cwd: None,
+            stdio: [NodeStdio::Pipe; 3],
+            detached: false,
+            windows_hide: false,
+            windows_verbatim_arguments: false,
+        }
+    }
+}
+
+/// A child's output pipe (its stdout or stderr) for the launcher to read.
+pub type NodeChildOutput = Pin<Box<dyn AsyncRead + Send + Sync>>;
+
+/// libuv's `quote_cmd_arg` (src/win/process.c): an argument as it is written into the command line.
+pub fn quote_cmd_arg(source: &str) -> String {
+    if source.is_empty() {
+        // Need double quotation for empty argument
+        return "\"\"".to_owned();
+    }
+    if !source.contains([' ', '\t', '"']) {
+        // No quotation needed
+        return source.to_owned();
+    }
+    if !source.contains(['"', '\\']) {
+        // No embedded double quotes or backlashes, so I can just wrap quote marks around the whole thing.
+        return format!("\"{source}\"");
+    }
+    // Expected input/output:
+    //   input : hello"world
+    //   output: "hello\"world"
+    //   input : hello""world
+    //   output: "hello\"\"world"
+    //   input : hello\world
+    //   output: hello\world
+    //   input : hello\\world
+    //   output: hello\\world
+    //   input : hello\"world
+    //   output: "hello\\\"world"
+    //   input : hello\\"world
+    //   output: "hello\\\\\"world"
+    //   input : hello world\
+    //   output: "hello world\\"
+    // (UTF-16 units, as libuv walks them; a pair is never a quote or a backslash, so chars do.)
+    let mut target: Vec<char> = vec!['"'];
+    let mut quote_hit = true;
+    for c in source.chars().rev() {
+        target.push(c);
+        if quote_hit && c == '\\' {
+            target.push('\\');
+        } else if c == '"' {
+            quote_hit = true;
+            target.push('\\');
+        } else {
+            quote_hit = false;
+        }
+    }
+    target.push('"');
+    target.into_iter().rev().collect()
+}
+
+/// libuv's `make_program_args` of Node's `[file, ...args]`: the command line `CreateProcessW` gets.
+pub fn command_line(file: &str, args: &[String], verbatim_arguments: bool) -> String {
+    std::iter::once(file)
+        .chain(args.iter().map(String::as_str))
+        .map(|arg| if verbatim_arguments { arg.to_owned() } else { quote_cmd_arg(arg) })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Node's `envPairs` on Windows (child_process.js `normalizeSpawnArguments`): the names sorted as
+/// JavaScript sorts text (UTF-16 units), and of names that differ only in case the first kept.
+pub fn node_env_pairs(env: &[(String, String)]) -> Vec<(String, String)> {
+    let mut keys: Vec<&(String, String)> = env.iter().collect();
+    keys.sort_by(|a, b| a.0.encode_utf16().cmp(b.0.encode_utf16()));
+    let mut seen = std::collections::HashSet::new();
+    keys.into_iter().filter(|(name, _)| seen.insert(name.to_uppercase())).cloned().collect()
+}
+
+/// libuv's `required_vars`, sorted: added to a child's block from the launcher's own environment
+/// when the block lacks them.
+pub const REQUIRED_VARS: [&str; 11] =
+    ["HOMEDRIVE", "HOMEPATH", "LOGONSERVER", "PATH", "SYSTEMDRIVE", "SYSTEMROOT", "TEMP", "USERDOMAIN", "USERNAME", "USERPROFILE", "WINDIR"];
+
+/// libuv's `make_program_env` of `KEY=VALUE` entries: those with a `=`, sorted by their name (up to
+/// the first `=`) in upper case (`upper`: LCMapStringW's invariant upper case on Windows), with the
+/// required variables `own` has (`own(name)`: the launcher's value) put in where missing.
+pub fn program_env(entries: &[String], upper: &dyn Fn(&str) -> Vec<u16>, own: &dyn Fn(&str) -> Option<String>) -> Vec<String> {
+    let name_of = |entry: &str| -> Vec<u16> {
+        let name = &entry[..entry.find('=').unwrap_or(entry.len())];
+        upper(name)
+    };
+    let mut sorted: Vec<(Vec<u16>, &String)> = entries.iter().filter(|e| e.contains('=')).map(|e| (name_of(e), e)).collect();
+    // (qsort is not stable; Node has left no two names that compare equal.)
+    sorted.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut out = Vec::new();
+    let mut required = REQUIRED_VARS.iter().peekable();
+    let mut entries = sorted.into_iter().peekable();
+    loop {
+        let cmp = match (required.peek(), entries.peek()) {
+            (None, None) => break,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (Some(name), Some((key, _))) => upper(name).cmp(key),
+        };
+        match cmp {
+            std::cmp::Ordering::Less => {
+                let name = required.next().unwrap();
+                if let Some(value) = own(name) {
+                    out.push(format!("{name}={value}"));
+                }
+            }
+            ordering => {
+                let (_, entry) = entries.next().unwrap();
+                out.push(entry.clone());
+                if ordering == std::cmp::Ordering::Equal {
+                    required.next();
+                }
+            }
+        }
+    }
+    out
+}
+
+/// `child_process.spawn(file, args, options)`. An `Err` is what Node's spawn reports for it (its
+/// `code` is libuv's for the system's error).
+pub fn spawn(file: &str, args: &[String], options: &NodeSpawnOptions) -> io::Result<NodeChild> {
+    imp::spawn(file, args, options)
+}
+
+/// A child process started by [`spawn`].
+pub struct NodeChild {
+    pid: u32,
+    process: imp::Process,
+    /// The parent's end of its stdin (kept open until it exits, as Node keeps it), for `Pipe`.
+    pub stdin: Option<imp::Stdin>,
+    pub stdout: Option<NodeChildOutput>,
+    pub stderr: Option<NodeChildOutput>,
+}
+
+impl NodeChild {
+    /// `child.pid`.
+    pub fn id(&self) -> u32 {
+        self.pid
+    }
+
+    /// What ends it (`child.kill()`), usable while [`NodeChild::wait`] waits.
+    pub fn killer(&self) -> NodeKiller {
+        NodeKiller(self.process.killer())
+    }
+
+    /// The process handle (Windows), while the child lives.
+    #[cfg(windows)]
+    pub fn raw_handle(&self) -> isize {
+        self.process.raw()
+    }
+
+    /// Waits for it to exit.
+    pub async fn wait(self) -> io::Result<std::process::ExitStatus> {
+        self.process.wait().await
+    }
+}
+
+/// `child.kill()` of a [`NodeChild`]: Windows `TerminateProcess(handle, 1)`, elsewhere SIGTERM.
+#[derive(Clone)]
+pub struct NodeKiller(imp::Killer);
+
+impl NodeKiller {
+    /// True when the signal was sent.
+    pub fn kill(&self) -> bool {
+        self.0.kill()
+    }
+}
+
+#[cfg(windows)]
+mod imp {
+    use super::{command_line, node_env_pairs, program_env, NodeChild, NodeSpawnOptions, NodeStdio};
+    use std::io;
+    use std::os::windows::io::{FromRawHandle, OwnedHandle, RawHandle};
+    use std::sync::{Arc, Once, OnceLock};
+    use windows_sys::Win32::Foundation::{
+        CloseHandle, GetLastError, SetHandleInformation, ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED,
+        HANDLE, INVALID_HANDLE_VALUE,
+    };
+    use windows_sys::Win32::Globalization::LCMapStringW;
+    use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
+    use windows_sys::Win32::Storage::FileSystem::{CreateFileA, CreateFileW, GetFileAttributesW};
+    use windows_sys::Win32::System::Console::GetStdHandle;
+    use windows_sys::Win32::System::Environment::{GetCurrentDirectoryW, GetEnvironmentVariableW};
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+    };
+    use windows_sys::Win32::System::Pipes::{ConnectNamedPipe, CreateNamedPipeA};
+    use windows_sys::Win32::System::Threading::{
+        CreateProcessW, GetExitCodeProcess, TerminateProcess, WaitForSingleObject, INFINITE, PROCESS_INFORMATION, STARTUPINFOW,
+    };
+
+    const CREATE_UNICODE_ENVIRONMENT: u32 = 0x0000_0400;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    const DETACHED_PROCESS: u32 = 0x0000_0008;
+    const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+    const STARTF_USESHOWWINDOW: u32 = 0x0000_0001;
+    const STARTF_USESTDHANDLES: u32 = 0x0000_0100;
+    const SW_HIDE: u16 = 0;
+    const SW_SHOWDEFAULT: u16 = 10;
+    const PIPE_ACCESS_INBOUND: u32 = 0x1;
+    const PIPE_ACCESS_OUTBOUND: u32 = 0x2;
+    const FILE_FLAG_OVERLAPPED: u32 = 0x4000_0000;
+    const FILE_FLAG_FIRST_PIPE_INSTANCE: u32 = 0x0008_0000;
+    const WRITE_DAC: u32 = 0x0004_0000;
+    const GENERIC_READ: u32 = 0x8000_0000;
+    const GENERIC_WRITE: u32 = 0x4000_0000;
+    const FILE_READ_ATTRIBUTES: u32 = 0x80;
+    const FILE_GENERIC_READ: u32 = 0x0012_0089;
+    const FILE_GENERIC_WRITE: u32 = 0x0012_0116;
+    const OPEN_EXISTING: u32 = 3;
+    const FILE_SHARE_READ_WRITE: u32 = 0x3;
+    const PIPE_TYPE_BYTE_READMODE_BYTE_WAIT: u32 = 0;
+    const LOCALE_INVARIANT: u32 = 0x7f;
+    const LCMAP_UPPERCASE: u32 = 0x200;
+    const HANDLE_FLAG_INHERIT: u32 = 0x1;
+    const INVALID_FILE_ATTRIBUTES: u32 = u32::MAX;
+    const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
+    /// The C runtime's descriptor flags (process-stdio.c).
+    const FOPEN: u8 = 0x01;
+    const FPIPE: u8 = 0x08;
+    const FDEV: u8 = 0x40;
+
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    /// LCMapStringW(LOCALE_INVARIANT, LCMAP_UPPERCASE): libuv's `env_strncmp`'s upper case.
+    pub(super) fn upper(name: &str) -> Vec<u16> {
+        let src: Vec<u16> = name.encode_utf16().collect();
+        if src.is_empty() {
+            return src;
+        }
+        let mut out = vec![0u16; src.len()];
+        // SAFETY: both buffers are `src.len()` units long.
+        let n = unsafe { LCMapStringW(LOCALE_INVARIANT, LCMAP_UPPERCASE, src.as_ptr(), src.len() as i32, out.as_mut_ptr(), out.len() as i32) };
+        if n as usize != src.len() {
+            return name.to_uppercase().encode_utf16().collect();
+        }
+        out
+    }
+
+    /// GetEnvironmentVariableW of the launcher's own environment (`None` when it has none).
+    fn own_var(name: &str) -> Option<String> {
+        let w = wide(name);
+        // SAFETY: a null buffer of size 0 asks for the size.
+        let size = unsafe { GetEnvironmentVariableW(w.as_ptr(), std::ptr::null_mut(), 0) };
+        if size == 0 {
+            return None;
+        }
+        let mut buf = vec![0u16; size as usize];
+        // SAFETY: `buf` has `size` units.
+        let n = unsafe { GetEnvironmentVariableW(w.as_ptr(), buf.as_mut_ptr(), size) };
+        buf.truncate(n as usize);
+        Some(String::from_utf16_lossy(&buf))
+    }
+
+    fn current_dir() -> io::Result<Vec<u16>> {
+        // SAFETY: size query, then a buffer of that size.
+        let len = unsafe { GetCurrentDirectoryW(0, std::ptr::null_mut()) };
+        if len == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let mut buf = vec![0u16; len as usize];
+        let r = unsafe { GetCurrentDirectoryW(len, buf.as_mut_ptr()) };
+        if r == 0 || r >= len {
+            return Err(io::Error::last_os_error());
+        }
+        buf.truncate(r as usize);
+        Ok(buf)
+    }
+
+    fn is_sep(c: u16) -> bool {
+        c == b'\\' as u16 || c == b'/' as u16 || c == b':' as u16
+    }
+
+    /// libuv's `search_path_join_test`.
+    fn join_test(mut dir: &[u16], name: &[u16], ext: &[u16], cwd: &[u16]) -> Option<Vec<u16>> {
+        let slash = |c: u16| c == b'\\' as u16 || c == b'/' as u16;
+        let mut cwd_len = cwd.len();
+        if dir.len() > 2 && slash(dir[0]) && slash(dir[1]) {
+            // It's a UNC path so ignore cwd
+            cwd_len = 0;
+        } else if !dir.is_empty() && slash(dir[0]) {
+            // It's a full path without drive letter, use cwd's drive letter only
+            cwd_len = 2;
+        } else if dir.len() >= 2 && dir[1] == b':' as u16 && (dir.len() < 3 || !slash(dir[2])) {
+            // A relative path with drive letter: the cwd when it is on the same drive.
+            let same_drive = cwd_len >= 2
+                && char::from_u32(cwd[0] as u32).map(|c| c.to_ascii_lowercase()) == char::from_u32(dir[0] as u32).map(|c| c.to_ascii_lowercase())
+                && cwd[1] == dir[1];
+            if !same_drive {
+                cwd_len = 0;
+            } else {
+                dir = &dir[2..];
+            }
+        } else if dir.len() > 2 && dir[1] == b':' as u16 {
+            // It's an absolute path with drive letter: don't use the cwd at all
+            cwd_len = 0;
+        }
+        let cwd_len = cwd_len.min(cwd.len());
+        let mut result: Vec<u16> = cwd[..cwd_len].to_vec();
+        if cwd_len > 0 && !is_sep(*result.last().unwrap()) {
+            result.push(b'\\' as u16);
+        }
+        result.extend_from_slice(dir);
+        if !dir.is_empty() && !is_sep(*result.last().unwrap()) {
+            result.push(b'\\' as u16);
+        }
+        result.extend_from_slice(name);
+        if !ext.is_empty() {
+            if !name.is_empty() && *result.last().unwrap() != b'.' as u16 {
+                result.push(b'.' as u16);
+            }
+            result.extend_from_slice(ext);
+        }
+        let mut z = result.clone();
+        z.push(0);
+        // SAFETY: a NUL-terminated path.
+        let attrs = unsafe { GetFileAttributesW(z.as_ptr()) };
+        (attrs != INVALID_FILE_ATTRIBUTES && attrs & FILE_ATTRIBUTE_DIRECTORY == 0).then_some(result)
+    }
+
+    /// libuv's `path_search_walk_ext`.
+    fn walk_ext(dir: &[u16], name: &[u16], cwd: &[u16], name_has_ext: bool) -> Option<Vec<u16>> {
+        if name_has_ext {
+            if let Some(found) = join_test(dir, name, &[], cwd) {
+                return Some(found);
+            }
+        }
+        let com: Vec<u16> = "com".encode_utf16().collect();
+        let exe: Vec<u16> = "exe".encode_utf16().collect();
+        join_test(dir, name, &com, cwd).or_else(|| join_test(dir, name, &exe, cwd))
+    }
+
+    /// libuv's `search_path`: the program file CreateProcessW is given.
+    fn search_path(file: &[u16], cwd: &[u16], path: &[u16]) -> Option<Vec<u16>> {
+        if file.is_empty() || (file.len() == 1 && file[0] == b'.' as u16) {
+            return None;
+        }
+        let start = file.iter().rposition(|&c| is_sep(c)).map_or(0, |i| i + 1);
+        let name = &file[start..];
+        let name_has_ext = name.iter().position(|&c| c == b'.' as u16).is_some_and(|dot| dot + 1 < name.len());
+        if start != 0 {
+            // The file has a path inside, don't use path
+            return walk_ext(&file[..start], name, cwd, name_has_ext);
+        }
+        // The file is really only a name; look in cwd first, then scan path
+        if let Some(found) = walk_ext(&[], file, cwd, name_has_ext) {
+            return Some(found);
+        }
+        let mut i = 0usize;
+        let mut first = true;
+        while i < path.len() {
+            if !first || path[0] == b';' as u16 {
+                i += 1;
+            }
+            first = false;
+            if i > path.len() {
+                break;
+            }
+            let dir_start = i;
+            let mut end = i;
+            if end < path.len() && (path[end] == b'"' as u16 || path[end] == b'\'' as u16) {
+                let quote = path[end];
+                end = path[end + 1..].iter().position(|&c| c == quote).map_or(path.len(), |p| end + 1 + p);
+            }
+            end = path[end.min(path.len())..].iter().position(|&c| c == b';' as u16).map_or(path.len(), |p| end + p);
+            i = end;
+            if end == dir_start {
+                continue;
+            }
+            let mut dir = &path[dir_start..end];
+            if dir[0] == b'"' as u16 || dir[0] == b'\'' as u16 {
+                dir = &dir[1..];
+            }
+            if let Some(&last) = dir.last() {
+                if last == b'"' as u16 || last == b'\'' as u16 {
+                    dir = &dir[..dir.len() - 1];
+                }
+            }
+            if let Some(found) = walk_ext(dir, file, cwd, name_has_ext) {
+                return Some(found);
+            }
+        }
+        None
+    }
+
+    /// `uv_disable_stdio_inheritance` (Node calls it at start): the launcher's own standard handles
+    /// are not inherited.
+    fn disable_stdio_inheritance() {
+        static ONCE: Once = Once::new();
+        ONCE.call_once(|| {
+            for n in [-10i32, -11, -12] {
+                // SAFETY: GetStdHandle and SetHandleInformation on whatever handle is there.
+                unsafe {
+                    let h = GetStdHandle(n as u32);
+                    if !h.is_null() && h != INVALID_HANDLE_VALUE {
+                        SetHandleInformation(h, HANDLE_FLAG_INHERIT, 0);
+                    }
+                }
+            }
+        });
+    }
+
+    /// libuv's global job object (`uv__init_global_job_handle`).
+    pub(crate) fn global_job() -> isize {
+        static JOB: OnceLock<isize> = OnceLock::new();
+        *JOB.get_or_init(|| unsafe {
+            // SAFETY: plain Win32 calls with valid arguments; the handle lives as long as the process.
+            let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            if job.is_null() {
+                return 0;
+            }
+            let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+            info.BasicLimitInformation.LimitFlags = windows_sys::Win32::System::JobObjects::JOB_OBJECT_LIMIT_BREAKAWAY_OK
+                | windows_sys::Win32::System::JobObjects::JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK
+                | windows_sys::Win32::System::JobObjects::JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION
+                | windows_sys::Win32::System::JobObjects::JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            SetInformationJobObject(
+                job,
+                JobObjectExtendedLimitInformation,
+                &info as *const _ as *const std::ffi::c_void,
+                std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+            );
+            job as isize
+        })
+    }
+
+    /// Puts a process in libuv's global job object (a failure, a process in another job that
+    /// allows no nesting, is ignored as libuv ignores ERROR_ACCESS_DENIED).
+    pub fn assign_to_global_job(process: isize) {
+        let job = global_job();
+        if job != 0 && process != 0 {
+            // SAFETY: both handles are valid.
+            unsafe {
+                AssignProcessToJobObject(job as HANDLE, process as HANDLE);
+            }
+        }
+    }
+
+    /// libuv's `uv__create_stdio_pipe_pair` for Node's `pipe` (readable and writable for the
+    /// child): the server end for the launcher (overlapped), the client end for the child (inherited).
+    fn pipe_pair() -> io::Result<(OwnedHandle, OwnedHandle)> {
+        // (libuv names the pipe after its handle's address and the process id.)
+        let mark = Box::new(0u8);
+        let mut random = &*mark as *const u8 as usize;
+        let server_access = PIPE_ACCESS_INBOUND | PIPE_ACCESS_OUTBOUND | FILE_FLAG_OVERLAPPED | WRITE_DAC;
+        let client_access = GENERIC_READ | GENERIC_WRITE | WRITE_DAC;
+        let pid = std::process::id();
+        let (server, name) = loop {
+            let name = format!("\\\\?\\pipe\\uv\\{random:016X}-{pid}\0");
+            // SAFETY: a NUL-terminated name.
+            let h = unsafe {
+                CreateNamedPipeA(
+                    name.as_ptr(),
+                    server_access | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                    PIPE_TYPE_BYTE_READMODE_BYTE_WAIT,
+                    1,
+                    65536,
+                    65536,
+                    0,
+                    std::ptr::null(),
+                )
+            };
+            if h != INVALID_HANDLE_VALUE {
+                break (unsafe { OwnedHandle::from_raw_handle(h as RawHandle) }, name);
+            }
+            let err = unsafe { GetLastError() };
+            if err != ERROR_PIPE_BUSY && err != ERROR_ACCESS_DENIED {
+                return Err(io::Error::from_raw_os_error(err as i32));
+            }
+            random = random.wrapping_add(1);
+        };
+        let sa = SECURITY_ATTRIBUTES { nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32, lpSecurityDescriptor: std::ptr::null_mut(), bInheritHandle: 1 };
+        // SAFETY: the pipe's NUL-terminated name.
+        let client = unsafe { CreateFileA(name.as_ptr(), client_access, 0, &sa, OPEN_EXISTING, 0, std::ptr::null_mut()) };
+        if client == INVALID_HANDLE_VALUE {
+            return Err(io::Error::last_os_error());
+        }
+        let client = unsafe { OwnedHandle::from_raw_handle(client as RawHandle) };
+        use std::os::windows::io::AsRawHandle;
+        // SAFETY: the server end, connected already (both ends exist).
+        if unsafe { ConnectNamedPipe(server.as_raw_handle() as HANDLE, std::ptr::null_mut()) } == 0 {
+            let err = unsafe { GetLastError() };
+            if err != ERROR_PIPE_CONNECTED {
+                return Err(io::Error::from_raw_os_error(err as i32));
+            }
+        }
+        drop(mark);
+        Ok((server, client))
+    }
+
+    /// `uv__create_nul_handle`.
+    fn nul_handle(access: u32) -> io::Result<OwnedHandle> {
+        let sa = SECURITY_ATTRIBUTES { nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32, lpSecurityDescriptor: std::ptr::null_mut(), bInheritHandle: 1 };
+        let name = wide("NUL");
+        // SAFETY: a NUL-terminated name.
+        let h = unsafe { CreateFileW(name.as_ptr(), access, FILE_SHARE_READ_WRITE, &sa, OPEN_EXISTING, 0, std::ptr::null_mut()) };
+        if h == INVALID_HANDLE_VALUE {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(unsafe { OwnedHandle::from_raw_handle(h as RawHandle) })
+    }
+
+    pub struct Stdin(#[allow(dead_code)] OwnedHandle);
+
+    struct ProcessHandle(HANDLE);
+    // SAFETY: a process handle may be used from any thread.
+    unsafe impl Send for ProcessHandle {}
+    unsafe impl Sync for ProcessHandle {}
+    impl Drop for ProcessHandle {
+        fn drop(&mut self) {
+            // SAFETY: the handle is ours and closed once.
+            unsafe {
+                CloseHandle(self.0);
+            }
+        }
+    }
+
+    pub struct Process(Arc<ProcessHandle>);
+
+    #[derive(Clone)]
+    pub struct Killer(Arc<ProcessHandle>);
+
+    impl Killer {
+        pub fn kill(&self) -> bool {
+            // SAFETY: the handle is open while this lives.
+            unsafe { TerminateProcess(self.0 .0, 1) != 0 }
+        }
+    }
+
+    impl Process {
+        pub fn killer(&self) -> Killer {
+            Killer(self.0.clone())
+        }
+
+        pub fn raw(&self) -> isize {
+            self.0 .0 as isize
+        }
+
+        pub async fn wait(self) -> io::Result<std::process::ExitStatus> {
+            let handle = self.0.clone();
+            tokio::task::spawn_blocking(move || {
+                // SAFETY: the handle is open while `handle` lives.
+                unsafe {
+                    WaitForSingleObject(handle.0, INFINITE);
+                    let mut code = 0u32;
+                    if GetExitCodeProcess(handle.0, &mut code) == 0 {
+                        return Err(io::Error::last_os_error());
+                    }
+                    use std::os::windows::process::ExitStatusExt;
+                    Ok(std::process::ExitStatus::from_raw(code))
+                }
+            })
+            .await
+            .map_err(io::Error::other)?
+        }
+    }
+
+    fn output(server: OwnedHandle) -> io::Result<super::NodeChildOutput> {
+        use std::os::windows::io::IntoRawHandle;
+        // SAFETY: an overlapped named pipe handle we own, handed over.
+        let pipe = unsafe { tokio::net::windows::named_pipe::NamedPipeServer::from_raw_handle(server.into_raw_handle())? };
+        Ok(Box::pin(pipe))
+    }
+
+    pub fn spawn(file: &str, args: &[String], options: &NodeSpawnOptions) -> io::Result<NodeChild> {
+        disable_stdio_inheritance();
+        let application = wide(file);
+        let mut arguments = wide(&command_line(file, args, options.windows_verbatim_arguments));
+        let env_pairs = match &options.env {
+            Some(env) => node_env_pairs(env),
+            None => node_env_pairs(&std::env::vars_os().map(|(k, v)| (k.to_string_lossy().into_owned(), v.to_string_lossy().into_owned())).collect::<Vec<_>>()),
+        };
+        let entries: Vec<String> = env_pairs.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        let block = program_env(&entries, &upper, &own_var);
+        let mut env: Vec<u16> = Vec::new();
+        for entry in &block {
+            env.extend(entry.encode_utf16());
+            env.push(0);
+        }
+        env.push(0);
+        let cwd: Vec<u16> = match &options.cwd {
+            Some(cwd) => cwd.encode_utf16().collect(),
+            None => current_dir()?,
+        };
+        // PATH: the child's block's (find_path: the first entry named PATH in any case), else ours.
+        let path: Vec<u16> = block
+            .iter()
+            .find(|e| e.len() >= 5 && e[..5].eq_ignore_ascii_case("PATH="))
+            .map(|e| e[5..].encode_utf16().collect())
+            .or_else(|| own_var("PATH").map(|p| p.encode_utf16().collect()))
+            .unwrap_or_default();
+
+        // The child's handles (made before the program is looked for, as libuv does).
+        let mut servers: Vec<Option<OwnedHandle>> = Vec::new();
+        let mut child_handles: Vec<OwnedHandle> = Vec::new();
+        let mut flags: Vec<u8> = Vec::new();
+        for (i, stdio) in options.stdio.iter().enumerate() {
+            match stdio {
+                NodeStdio::Pipe => {
+                    let (server, client) = pipe_pair()?;
+                    servers.push(Some(server));
+                    child_handles.push(client);
+                    flags.push(FOPEN | FPIPE);
+                }
+                NodeStdio::Ignore => {
+                    let access = if i == 0 { FILE_GENERIC_READ } else { FILE_GENERIC_WRITE | FILE_READ_ATTRIBUTES };
+                    servers.push(None);
+                    child_handles.push(nul_handle(access)?);
+                    flags.push(FOPEN | FDEV);
+                }
+            }
+        }
+        use std::os::windows::io::AsRawHandle;
+        // The C runtime's descriptor table: int count, a flag byte each, a HANDLE each (unaligned).
+        let mut buffer: Vec<u8> = Vec::new();
+        buffer.extend_from_slice(&(3i32).to_le_bytes());
+        buffer.extend_from_slice(&flags);
+        for h in &child_handles {
+            buffer.extend_from_slice(&(h.as_raw_handle() as usize).to_le_bytes());
+        }
+
+        let Some(mut application_path) = search_path(&application[..application.len() - 1], &cwd, &path) else {
+            return Err(io::Error::from_raw_os_error(ERROR_FILE_NOT_FOUND as i32));
+        };
+        application_path.push(0);
+        let mut cwd_z = cwd.clone();
+        cwd_z.push(0);
+
+        // SAFETY: zeroed plain data, filled below.
+        let mut startup: STARTUPINFOW = unsafe { std::mem::zeroed() };
+        startup.cb = std::mem::size_of::<STARTUPINFOW>() as u32;
+        startup.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
+        startup.cbReserved2 = buffer.len() as u16;
+        startup.lpReserved2 = buffer.as_mut_ptr();
+        startup.hStdInput = child_handles[0].as_raw_handle() as HANDLE;
+        startup.hStdOutput = child_handles[1].as_raw_handle() as HANDLE;
+        startup.hStdError = child_handles[2].as_raw_handle() as HANDLE;
+        let mut process_flags = CREATE_UNICODE_ENVIRONMENT;
+        // (No handle is inherited from the launcher: "pipe" and "ignore" only.)
+        if options.windows_hide {
+            process_flags |= CREATE_NO_WINDOW;
+        }
+        startup.wShowWindow = if options.windows_hide { SW_HIDE } else { SW_SHOWDEFAULT };
+        if options.detached {
+            process_flags |= DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP;
+        }
+        // SAFETY: zeroed plain data the call fills.
+        let mut info: PROCESS_INFORMATION = unsafe { std::mem::zeroed() };
+        // SAFETY: every pointer is to a live, NUL-terminated buffer of ours.
+        let ok = unsafe {
+            CreateProcessW(
+                application_path.as_ptr(),
+                arguments.as_mut_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                1,
+                process_flags,
+                env.as_ptr() as *const std::ffi::c_void,
+                cwd_z.as_ptr(),
+                &startup,
+                &mut info,
+            )
+        };
+        if ok == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        if !options.detached {
+            assign_to_global_job(info.hProcess as isize);
+        }
+        // SAFETY: the thread handle is ours; libuv closes it at once.
+        unsafe {
+            CloseHandle(info.hThread);
+        }
+        // (The child's ends are closed now that it has them: uv__stdio_destroy.)
+        drop(child_handles);
+        let mut servers = servers.into_iter();
+        let stdin = servers.next().flatten().map(Stdin);
+        let stdout = servers.next().flatten().map(output).transpose()?;
+        let stderr = servers.next().flatten().map(output).transpose()?;
+        Ok(NodeChild { pid: info.dwProcessId, process: Process(Arc::new(ProcessHandle(info.hProcess))), stdin, stdout, stderr })
+    }
+}
+
+#[cfg(windows)]
+pub use imp::assign_to_global_job;
+
+/// LCMapStringW's invariant upper case of a name (Windows), as libuv compares environment names.
+#[cfg(windows)]
+pub fn env_upper(name: &str) -> Vec<u16> {
+    imp::upper(name)
+}
+
+#[cfg(not(windows))]
+mod imp {
+    use super::{NodeChild, NodeSpawnOptions, NodeStdio};
+    use std::io;
+    use std::process::Stdio;
+
+    pub struct Stdin(#[allow(dead_code)] tokio::process::ChildStdin);
+
+    pub struct Process(tokio::process::Child, u32);
+
+    #[derive(Clone)]
+    pub struct Killer(u32);
+
+    impl Killer {
+        pub fn kill(&self) -> bool {
+            // SAFETY: kill(2) with a pid and a signal number.
+            unsafe { libc::kill(self.0 as libc::pid_t, libc::SIGTERM) == 0 }
+        }
+    }
+
+    impl Process {
+        pub fn killer(&self) -> Killer {
+            Killer(self.1)
+        }
+
+        pub async fn wait(mut self) -> io::Result<std::process::ExitStatus> {
+            self.0.wait().await
+        }
+    }
+
+    pub fn spawn(file: &str, args: &[String], options: &NodeSpawnOptions) -> io::Result<NodeChild> {
+        let mut command = tokio::process::Command::new(file);
+        command.args(args);
+        if let Some(env) = &options.env {
+            command.env_clear();
+            command.envs(env.iter().map(|(k, v)| (k, v)));
+        }
+        if let Some(cwd) = &options.cwd {
+            command.current_dir(cwd);
+        }
+        let stdio = |s: NodeStdio| if s == NodeStdio::Pipe { Stdio::piped() } else { Stdio::null() };
+        command.stdin(stdio(options.stdio[0])).stdout(stdio(options.stdio[1])).stderr(stdio(options.stdio[2]));
+        if options.detached {
+            command.process_group(0);
+        }
+        command.kill_on_drop(false);
+        let mut child = command.spawn()?;
+        let pid = child.id().unwrap_or(0);
+        let stdin = child.stdin.take().map(Stdin);
+        let stdout = child.stdout.take().map(|s| Box::pin(s) as super::NodeChildOutput);
+        let stderr = child.stderr.take().map(|s| Box::pin(s) as super::NodeChildOutput);
+        Ok(NodeChild { pid, process: Process(child, pid), stdin, stdout, stderr })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quotes_as_libuv() {
+        assert_eq!(quote_cmd_arg(""), "\"\"");
+        assert_eq!(quote_cmd_arg("hello"), "hello");
+        assert_eq!(quote_cmd_arg("hello world"), "\"hello world\"");
+        assert_eq!(quote_cmd_arg("hello\"world"), "\"hello\\\"world\"");
+        assert_eq!(quote_cmd_arg("hello\"\"world"), "\"hello\\\"\\\"world\"");
+        assert_eq!(quote_cmd_arg("hello\\world"), "hello\\world");
+        assert_eq!(quote_cmd_arg("hello\\\\world"), "hello\\\\world");
+        assert_eq!(quote_cmd_arg("hello\\\"world"), "\"hello\\\\\\\"world\"");
+        assert_eq!(quote_cmd_arg("hello\\\\\"world"), "\"hello\\\\\\\\\\\"world\"");
+        assert_eq!(quote_cmd_arg("hello world\\"), "\"hello world\\\\\"");
+        assert_eq!(command_line("C:\\x\\Dolphin.exe", &["-u".into(), "C:\\a b".into()], false), "C:\\x\\Dolphin.exe -u \"C:\\a b\"");
+        assert_eq!(command_line("C:\\a b\\D.exe", &["".into()], false), "\"C:\\a b\\D.exe\" \"\"");
+        assert_eq!(command_line("C:\\a b\\D.exe", &["x y".into()], true), "C:\\a b\\D.exe x y");
+    }
+
+    #[test]
+    fn sorts_the_environment_as_node_and_libuv() {
+        let env = vec![("b".to_owned(), "1".to_owned()), ("Path".to_owned(), "p".to_owned()), ("B".to_owned(), "2".to_owned()), ("a".to_owned(), "3".to_owned())];
+        // Node: sorted by code units, "B" before "b" (the first of the two kept).
+        assert_eq!(node_env_pairs(&env), vec![("B".into(), "2".into()), ("Path".into(), "p".into()), ("a".into(), "3".into())]);
+        let upper = |s: &str| s.to_uppercase().encode_utf16().collect::<Vec<u16>>();
+        let own = |name: &str| (name == "TEMP" || name == "WINDIR").then(|| format!("own {name}"));
+        let entries: Vec<String> = ["Path=p", "a=3", "B=2", "zz=1"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(program_env(&entries, &upper, &own), ["a=3", "B=2", "Path=p", "TEMP=own TEMP", "WINDIR=own WINDIR", "zz=1"]);
+    }
+}

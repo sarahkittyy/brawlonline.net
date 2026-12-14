@@ -54,10 +54,10 @@ pub trait SearchGameArtHost: Send + Sync {
 async fn art_bytes(host: &dyn SearchGameArtHost, url: &str) -> DolphinResult<Vec<u8>> {
     if url.starts_with("file:") {
         // (`fileURLToPath`: the url crate's reading of a file URL. See PORT_NOTES.md.)
-        let parsed = url::Url::parse(url).map_err(|_| DolphinError { message: "Invalid URL".into(), code: Some("ERR_INVALID_URL") })?;
+        let parsed = url::Url::parse(url).map_err(|_| DolphinError { message: "Invalid URL".into(), code: Some("ERR_INVALID_URL"), name: Some("TypeError") })?;
         let file = parsed
             .to_file_path()
-            .map_err(|()| DolphinError { message: "File URL path must be absolute".into(), code: Some("ERR_INVALID_FILE_URL_PATH") })?;
+            .map_err(|()| DolphinError { message: "File URL path must be absolute".into(), code: Some("ERR_INVALID_FILE_URL_PATH"), name: Some("TypeError") })?;
         return Ok(tokio::fs::read(file).await?);
     }
     let response = host.fetch(url, ART_TIMEOUT_MS).await?;

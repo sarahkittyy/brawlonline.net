@@ -15,7 +15,7 @@ use crate::mp4_concat::concat_mp4;
 use crate::node_path;
 use crate::room_handoff::{default_now, default_sleep, NowFn, SleepFn};
 use crate::types::{
-    RenderJobInfo, RenderJobState, ReplayCommunication, ReplayCommunicationMode, ReplayPlaybackState, ReplayPlaybackStatus, ReplayQueueItem,
+    RenderJobInfo, RenderJobState, ReplayCommunicationMode, ReplayPlaybackState, ReplayPlaybackStatus, ReplayQueueItem,
 };
 use futures::future::BoxFuture;
 use ppo_core::Scope;
@@ -35,7 +35,10 @@ const MAX_NAME: usize = 150;
 
 /// What renders jobs: the render Dolphin for one key (DolphinManager.launchRenderDolphin), started by its first `play`.
 pub trait RenderDolphin: Send + Sync {
-    fn play(&self, comm: ReplayCommunication) -> BoxFuture<'_, DolphinResult<()>>;
+    /// Plays a request (`ReplayCommunication`) given as the object render_queue.ts writes: its keys
+    /// in that literal's order (`mode, output, height, queue, commandId, playAnyway`), which is the
+    /// comm file's.
+    fn play(&self, comm: serde_json::Map<String, serde_json::Value>) -> BoxFuture<'_, DolphinResult<()>>;
     fn read_status(&self) -> BoxFuture<'_, DolphinResult<Option<ReplayPlaybackStatus>>>;
     fn is_open(&self) -> bool;
     fn close(&self) -> BoxFuture<'_, DolphinResult<()>>;
@@ -522,22 +525,26 @@ impl Inner {
                 d
             }
         };
-        let mut comm = ReplayCommunication::new(ReplayCommunicationMode::Render);
-        comm.output = Some(file.to_string());
-        comm.height = Some(JsNumber(key.resolution as f64));
-        comm.queue = Some(
-            items
-                .iter()
-                .map(|item| ReplayQueueItem {
-                    path: item.path.clone(),
-                    start_frame: Some(item.start_frame),
-                    end_frame: Some(item.end_frame),
-                    ..ReplayQueueItem::default()
-                })
-                .collect(),
-        );
-        comm.command_id = Some(command_id.to_string());
-        comm.play_anyway = key.play_anyway.then_some(true);
+        // `{ mode, output, height, queue, commandId, playAnyway }`, in that order.
+        let queue: Vec<ReplayQueueItem> = items
+            .iter()
+            .map(|item| ReplayQueueItem {
+                path: item.path.clone(),
+                start_frame: Some(item.start_frame),
+                end_frame: Some(item.end_frame),
+                ..ReplayQueueItem::default()
+            })
+            .collect();
+        let mut comm = serde_json::Map::new();
+        comm.insert("mode".into(), serde_json::to_value(ReplayCommunicationMode::Render).expect("a mode is JSON"));
+        comm.insert("output".into(), serde_json::Value::String(file.to_string()));
+        comm.insert("height".into(), serde_json::to_value(JsNumber(key.resolution as f64)).expect("a number is JSON"));
+        comm.insert("queue".into(), serde_json::to_value(queue).expect("a queue is JSON"));
+        comm.insert("commandId".into(), serde_json::Value::String(command_id.to_string()));
+        // (`playAnyway: key.playAnyway || undefined`: no key in the file when false.)
+        if key.play_anyway {
+            comm.insert("playAnyway".into(), serde_json::Value::Bool(true));
+        }
         dolphin.play(comm).await?;
         let mut last_text = String::new();
         let mut last_change = now();

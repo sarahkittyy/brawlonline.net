@@ -97,3 +97,12 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::Digest;
     sha2::Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
+
+/// `got == want` with the keys of each object in the same order: serde_json's `Map` equality ignores
+/// the order, but the page and the files get the keys in the order they are written.
+#[track_caller]
+pub fn assert_json(got: &Value, want: &Value, what: impl std::fmt::Display) {
+    if got != want || got.to_string() != want.to_string() {
+        panic!("{what}:\n  got  {got}\n  want {want}");
+    }
+}

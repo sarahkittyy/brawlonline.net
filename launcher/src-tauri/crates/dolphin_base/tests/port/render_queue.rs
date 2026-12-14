@@ -1,6 +1,6 @@
 //! launcher/src/dolphin/render_queue.test.ts, and tests/golden/render.json.
 
-use crate::support::{from_bits, golden, list, TempDir};
+use crate::support::{assert_json, from_bits, golden, list, TempDir};
 use futures::future::BoxFuture;
 use ppo_dolphin_base::from_others::HighlightPlayItem;
 use ppo_dolphin_base::node_path;
@@ -65,6 +65,8 @@ struct FakeState {
     closed: u32,
     polls: u32,
     requests: Vec<ReplayCommunication>,
+    /// The requests as they were given (their keys in their order).
+    written: Vec<serde_json::Map<String, Value>>,
     status: Option<ReplayPlaybackStatus>,
     steps: VecDeque<ReplayPlaybackStatus>,
 }
@@ -84,8 +86,9 @@ impl FakeDolphin {
 }
 
 impl RenderDolphin for FakeDolphin {
-    fn play(&self, comm: ReplayCommunication) -> BoxFuture<'_, DolphinResult<()>> {
+    fn play(&self, request: serde_json::Map<String, Value>) -> BoxFuture<'_, DolphinResult<()>> {
         Box::pin(async move {
+            let comm: ReplayCommunication = serde_json::from_value(Value::Object(request.clone())).unwrap();
             if self.kind == "play-fails" {
                 return Err(DolphinError::new("could not write the request"));
             }
@@ -94,6 +97,7 @@ impl RenderDolphin for FakeDolphin {
             let id = comm.command_id.clone();
             let n = comm.queue.as_ref().map_or(0, Vec::len);
             state.requests.push(comm);
+            state.written.push(request);
             let mut steps = Vec::new();
             if self.kind == "other-id" {
                 steps.push(json!({ "commandId": "other", "state": "playing", "index": 0 }));
@@ -488,8 +492,9 @@ async fn run(sc: &Value) -> Value {
             let requests: Vec<Value> = state
                 .requests
                 .iter()
-                .map(|r| {
-                    let mut value = serde_json::to_value(r).unwrap();
+                .zip(&state.written)
+                .map(|(r, written)| {
+                    let mut value = Value::Object(written.clone());
                     value["commandId"] = json!(id(r.command_id.as_deref().unwrap_or("")));
                     value["output"] = json!(node_path::basename(r.output.as_deref().unwrap_or("")));
                     value
@@ -531,7 +536,7 @@ async fn golden_queues() {
     for (i, expected) in runs.iter().enumerate() {
         let ours = run(&expected["scenario"]).await;
         for key in ["added", "busyAfterAdd", "busy", "events", "jobs", "dolphins", "files"] {
-            assert_eq!(ours[key], expected[key], "run {i}, {key}: {}", expected["scenario"]);
+            assert_json(&ours[key], &expected[key], format!("run {i}, {key}: {}", expected["scenario"]));
         }
     }
 }

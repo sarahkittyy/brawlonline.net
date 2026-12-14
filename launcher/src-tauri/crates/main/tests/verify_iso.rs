@@ -59,7 +59,7 @@ fn game_data(data: GameData) -> GameDataFn {
 
 fn failing(message: &'static str, code: Option<&'static str>) -> GameDataFn {
     Arc::new(move |_disc_path: String, _on_progress: Option<ByteProgress>| {
-        async move { Err(DolphinError { message: message.into(), code }) }.boxed()
+        async move { Err(DolphinError { message: message.into(), code, name: None }) }.boxed()
     })
 }
 

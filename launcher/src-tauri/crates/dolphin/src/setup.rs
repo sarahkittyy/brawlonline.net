@@ -143,10 +143,10 @@ struct RenderPayload {
     choice: Option<ReplayPlayChoice>,
 }
 
-/// `{ overlay }`: any value, passed on as setup.ts does (`null` or missing: none).
+/// `{ overlay }`: any value, passed on as setup.ts does (`null`: none; missing: `undefined`).
 #[derive(Deserialize)]
 struct OverlayPayload {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "present")]
     overlay: Option<Value>,
 }
 
@@ -431,7 +431,11 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
     registry.handle(SET_PLAYBACK_OVERLAY, move |p: OverlayPayload| {
         let m = m.clone();
         async move {
-            m.set_playback_overlay(p.overlay.map(PlaybackOverlayFile::from_raw)).await;
+            match p.overlay {
+                None => m.set_playback_overlay_undefined().await,
+                Some(Value::Null) => m.set_playback_overlay(None).await,
+                Some(overlay) => m.set_playback_overlay(Some(PlaybackOverlayFile::from_raw(overlay))).await,
+            }
             Ok(success())
         }
     });

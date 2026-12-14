@@ -1090,6 +1090,34 @@
     ]
    },
    "text": "{\"accent\":\"#000000\",\"clip\":\"#ffffff\",\"toasts\":[{\"id\":\"job-1\",\"path\":\"C:\\\\Replays\\\\José\\\\a.brep\",\"startFrame\":600,\"endFrame\":1800,\"label\":\"\",\"text\":\"Could not render: \\\"disk full\\\"\\n\\ttry again   😀 \\u0007\",\"progress\":0.12,\"state\":\"error\",\"toast\":true,\"folder\":false}]}"
+  },
+  {
+   "overlay": false,
+   "text": null
+  },
+  {
+   "overlay": 0,
+   "text": null
+  },
+  {
+   "overlay": "",
+   "text": null
+  },
+  {
+   "overlay": true,
+   "text": "true"
+  },
+  {
+   "overlay": 1,
+   "text": "1"
+  },
+  {
+   "overlay": "x",
+   "text": "\"x\""
+  },
+  {
+   "overlay": [],
+   "text": "[]"
   }
  ],
  "appImageEnv": [
