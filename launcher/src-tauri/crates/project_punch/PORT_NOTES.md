@@ -46,7 +46,8 @@ comes from below, with `String(err)`. `api.ts` is the page's half: not ported.
 
 ## Deviations
 
-- The fetch is ppo-common's `Transport` (Node's fetch); an abort is a select on the request and on
+- The fetch is ppo-common's `Transport` (Node's fetch: since package 27 ppo-http's undici, so the release API
+  and download requests leave byte for byte as the original's, `Accept` and `User-Agent` in their case and order); an abort is a select on the request and on
   each piece of the body, where the original hands the signal to fetch.
 - A zip that cannot be opened is closed again (node-stream-zip leaves its file open): after such a
   download the original cannot delete its download folder or, from then on, Remove Project Punch
