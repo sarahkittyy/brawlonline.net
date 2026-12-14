@@ -87,7 +87,9 @@ pub trait EngineListener: Send + Sync {
     /// The feed's info with `downloadedFile`.
     fn update_downloaded(&self, _info: &JsValue) {}
     fn update_cancelled(&self, _info: &JsValue) {}
-    fn error(&self, _error: &CodedError) {}
+    /// The error and the text electron-updater emits with it (its stack, or "Cannot check for
+    /// updates: " and the stack for a check that failed).
+    fn error(&self, _error: &CodedError, _message: &str) {}
     fn appimage_filename_updated(&self, _path: &str) {}
 }
 
@@ -322,9 +324,14 @@ impl AutoUpdater {
 
     /// `emit("error", e)`: AppUpdater's own listener logs it.
     fn dispatch_error(&self, e: &CodedError) {
+        self.emit_error(e, &e.stack());
+    }
+
+    /// `emit("error", e, message)`.
+    fn emit_error(&self, e: &CodedError, message: &str) {
         self.log_error(&format!("Error: {}", e.stack()));
         if let Some(l) = self.listener() {
-            l.error(e);
+            l.error(e, message);
         }
     }
 
@@ -366,7 +373,7 @@ impl AutoUpdater {
             let result = this.do_check_for_updates().await;
             this.0.state.lock().unwrap().check = None;
             if let Err(e) = &result {
-                this.dispatch_error(e);
+                this.emit_error(e, &format!("Cannot check for updates: {}", e.stack()));
             }
             result
         }
@@ -586,12 +593,17 @@ impl AutoUpdater {
         let future: DownloadFuture = async move {
             let result = this.execute_download(info.clone(), file_info, extension, token).await;
             this.0.state.lock().unwrap().download = None;
-            if let Err(e) = &result {
-                if !e.is_cancellation() {
-                    this.dispatch_error(e);
+            match result {
+                Err(e) if e.is_cancellation() => {
+                    // A CancellationError's name is "Error" to whoever catches it.
+                    Err(CodedError { name: "Error".into(), ..e })
                 }
+                Err(e) => {
+                    this.dispatch_error(&e);
+                    Err(e)
+                }
+                ok => ok,
             }
-            result
         }
         .boxed()
         .shared();
