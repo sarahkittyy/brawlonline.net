@@ -44,6 +44,8 @@ tokio = { workspace = true, features = ["test-util"] }
 tempfile = "3"
 # The golden test scrubs what changes from run to run (UUIDs, times) as its script does.
 regex = "1"
+# Real FAT cards for the card migration's tests (one_card_migration.test.ts makes them so).
+ppo-brawl-assets = { path = "../brawl_assets" }
 
 # The stand-in for Dolphin the tests start: it writes how it was started and exits, crashes, lingers
 # or answers the quit-if-idle request as told (never the real Dolphin in a test).

@@ -49,7 +49,7 @@ pub(crate) struct RecompStart {
 }
 
 /// mods/plus_family.ts `codeFolders`, which emissary/launch.ts imports.
-fn code_folders() -> CodeFolders {
+pub(crate) fn code_folders() -> CodeFolders {
     Arc::new(|folder: &str| ppo_dolphin_mods::plus_family::code_folders(folder))
 }
 
@@ -76,7 +76,7 @@ pub(crate) fn signal_text(signal: Option<&str>) -> String {
 }
 
 /// An EmissaryRecomp error as the manager rethrows it.
-fn from_emissary(err: ppo_emissary::error::EmissaryError) -> InstallError {
+pub(crate) fn from_emissary(err: ppo_emissary::error::EmissaryError) -> InstallError {
     InstallError::new(err.message().to_owned())
 }
 

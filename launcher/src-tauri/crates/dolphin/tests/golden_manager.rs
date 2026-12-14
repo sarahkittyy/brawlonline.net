@@ -7,6 +7,8 @@ use ppo_common::node_path::join;
 use ppo_core::AppInfo;
 use ppo_dolphin::manager::{ConfigureOptions, DolphinHost, DolphinManager, MessageBoxOptions, OnClosed, TestHooks};
 use ppo_dolphin_base::input_delay_handoff::InputDelayChange;
+use ppo_dolphin_base::snapshot_makers::{SnapshotEngine, SnapshotTarget};
+use ppo_emissary::emissary::{EmissaryOptions, EmissaryRecomp};
 use ppo_dolphin_base::types::{ReplayPlayChoice, SearchGameLook};
 use ppo_dolphin_mods::mods_args::ModsOfflineSaves;
 use ppo_dolphin_mods::types::ModBuild;
@@ -651,6 +653,123 @@ async fn launching(r: &mut Run) {
     r.host.env.lock().unwrap().clear();
 }
 
+/// `fs.utimesSync(file, secs, secs)` (the modification time is what is read).
+fn set_time(file: &str, secs: u64) {
+    let time = std::time::UNIX_EPOCH + Duration::from_secs(secs);
+    std::fs::File::options().write(true).open(file).unwrap().set_modified(time).unwrap();
+}
+
+async fn migration(r: &mut Run) {
+    r.fresh(false, false);
+    let netplay = r.at(&["userData", "netplay"]);
+    let recomp = join(&[&netplay, "emissary-recomp"]);
+    let root = recomp.clone();
+    r.manager.set_emissary(Arc::new(move || {
+        EmissaryRecomp::new(EmissaryOptions::new(root.clone(), Arc::new(|| None), Arc::new(|| false), Arc::new(String::new)))
+    }));
+    let manifest = |source: Value, extra: Value| -> String {
+        let mut m = json!({ "version": 1, "source": source, "plugin": { "sdPath": "/a/PPOnline.rel", "sha256": "ab" } });
+        if let (Value::Object(m), Value::Object(extra)) = (&mut m, extra) {
+            m.extend(extra);
+        }
+        m.to_string()
+    };
+    write(&join(&[&netplay, "pponline-sd-a", "sd.raw"]), "copy a");
+    std::fs::create_dir_all(join(&[&recomp, "playback", "UserData"])).unwrap();
+    std::fs::hard_link(join(&[&netplay, "pponline-sd-a", "sd.raw"]), join(&[&recomp, "playback", "UserData", "sd.raw"])).unwrap();
+    write(&join(&[&netplay, "pponline-sd-b", "sd.raw"]), "copy b");
+    write(&join(&[&netplay, "pponline-sd-b", "manifest.json"]), &manifest(json!({ "path": r.at(&["gone", "sd.raw"]), "size": 1 }), json!({})));
+    write(&r.at(&["theirs", "sd.raw"]), "their card");
+    write(&join(&[&netplay, "pponline-sd-c", "sd.raw"]), "copy c");
+    write(&join(&[&netplay, "pponline-sd-c", "manifest.json"]), &manifest(json!({ "path": r.at(&["theirs", "sd.raw"]), "size": 3 }), json!({})));
+    write(&join(&[&netplay, "pponline-sd-d"]), "a file");
+    write(&join(&[&netplay, "pponline-sd", "sd.raw"]), "P+ copy");
+    write(
+        &join(&[&netplay, "games", "rex", "installed.json"]),
+        &json!({ "id": "rex", "complete": true, "own": { "sdPath": r.at(&["REX", "sd.raw"]) } }).to_string(),
+    );
+    write(&join(&[&netplay, "games", "pm", "installed.json"]), &json!({ "id": "pm", "complete": false, "own": {} }).to_string());
+    write(&join(&[&recomp, "UserData", "sd.raw"]), "an old card");
+    r.manager.start_card_migration().await;
+    r.record("card migration: old copies deleted", Ok(Value::Null));
+
+    let pplus_manifest = join(&[&netplay, "pponline-sd", "manifest.json"]);
+    let (copy, card) = (join(&[&netplay, "pponline-sd", "sd.raw"]), join(&[&netplay, "User", "Wii", "sd.raw"]));
+    write(&pplus_manifest, &manifest(json!({ "path": 5, "size": 4 }), json!({})));
+    r.manager.start_card_migration().await;
+    r.record("card migration: P+'s copy folder without its card", Ok(Value::Null));
+
+    write(&card, "card");
+    write(&copy, "copy");
+    write(&pplus_manifest, &manifest(json!({ "path": 5, "size": 4 }), json!({})));
+    r.manager.start_card_migration().await;
+    r.record("card migration: P+'s manifest with a card path that is no text", Ok(Value::Null));
+
+    write(&copy, "copy");
+    set_time(&card, 1700000002);
+    write(&pplus_manifest, &manifest(json!({ "path": card, "size": 4, "mtimeMs": 1 }), json!({})));
+    r.manager.start_card_migration().await;
+    r.record("card migration: P+'s copy of a card changed since", Ok(Value::Null));
+
+    write(&copy, "copy");
+    write(&pplus_manifest, &manifest(json!({ "path": card, "size": 4, "mtimeMs": 1700000002000u64 }), json!({})));
+    r.manager.start_card_migration().await;
+    r.record("card migration: P+'s copy of the card as it is, the card no FAT image", Ok(Value::Null));
+
+    write(&pplus_manifest, &manifest(json!({ "path": 5 }), json!({ "variant": "x" })));
+    write(&copy, "copy");
+    r.manager.start_card_migration().await;
+    r.record("card migration: P+'s copy of another variant", Ok(Value::Null));
+}
+
+async fn snapshots(r: &mut Run) {
+    r.fresh(false, false);
+    let netplay = r.at(&["userData", "netplay"]);
+    let m = r.manager.clone();
+    let o = m.snapshot_request().await.map(|_| Value::Null);
+    r.record("snapshots: a request with nothing open", o);
+    let o = Ok(json!(m.last_search_keys().await));
+    r.record("snapshots: no last search", o);
+    let search = join(&[&netplay, "User", "Online", "search-games.json"]);
+    write(&search, &json!({ "games": [{ "key": "a" }, { "key": 5 }, {}, { "key": "b" }, { "name": "c" }] }).to_string());
+    let o = Ok(json!(m.last_search_keys().await));
+    r.record("snapshots: the last search's keys", o);
+    write(&search, &json!({ "games": [{ "key": "a" }, null] }).to_string());
+    let o = Ok(json!(m.last_search_keys().await));
+    r.record("snapshots: a last search with a game that is null", o);
+    write(&search, &json!({ "games": { "key": "a" } }).to_string());
+    let o = Ok(json!(m.last_search_keys().await));
+    r.record("snapshots: a last search whose games are no list", o);
+    let o = val(m.snapshot_targets().await);
+    r.record("snapshots: targets with nothing set up", o);
+    r.host.env.lock().unwrap().insert("PPO_DOLPHIN_PATH".into(), join(&[&netplay, "Dolphin.exe"]));
+    let target = SnapshotTarget {
+        engine: SnapshotEngine::Dolphin,
+        key: "pplus".into(),
+        name: "Project+".into(),
+        card: r.at(&["card.raw"]),
+        boot: r.at(&["boot.dol"]),
+        folder: None,
+    };
+    let o = val(m.snapshot_inputs(&target).await);
+    r.record("snapshots: inputs without a Dolphin", o);
+    write(&join(&[&netplay, "Dolphin.exe"]), "exe");
+    write(&join(&[&netplay, "dolphin.json"]), r#"{"version":"1","executable":"Dolphin.exe","entries":["Dolphin.exe"],"files":1,"size":3}"#);
+    set_time(&join(&[&netplay, "Dolphin.exe"]), 1700000000);
+    write(
+        &join(&[&netplay, "User", "Config", "Dolphin.ini"]),
+        "[Core]\nCPUCore = 1\nGFXBackend = Vulkan\n[Online]\nMusic = False\nDelay = 4\n[Interface]\nX = 1\n",
+    );
+    write(&join(&[&netplay, "User", "Config", "GFX.ini"]), "[Settings]\nMSAA = 4\n[Hacks]\nEFBToTextureEnable = False\n");
+    let save = join(&[&netplay, "User", "Wii", "title", "00010000", "52534245", "data"]);
+    write(&join(&[&save, "autosv0.bin"]), &"a".repeat(0x300));
+    write(&join(&[&save, "other.bin"]), "other");
+    set_time(&join(&[&save, "other.bin"]), 1700000001);
+    let o = val(m.snapshot_inputs(&target).await);
+    r.record("snapshots: inputs of a Dolphin target", o);
+    r.host.env.lock().unwrap().clear();
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_manager_does_what_the_typescript_did() {
     let golden: Value = serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/manager.json")).unwrap()).unwrap();
@@ -673,6 +792,8 @@ async fn the_manager_does_what_the_typescript_did() {
     closing(&mut run).await;
     bundled(&mut run).await;
     launching(&mut run).await;
+    migration(&mut run).await;
+    snapshots(&mut run).await;
 
     let want = golden["steps"].as_array().unwrap();
     assert_eq!(run.steps.len(), want.len());

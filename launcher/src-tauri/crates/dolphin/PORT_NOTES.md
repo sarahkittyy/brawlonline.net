@@ -12,7 +12,7 @@ setup/ipc and the traits other crates wait for). Kept current with every commit.
 | `instance.ts` | `src/instance.rs` | 2 / 2 (`instance.test.ts`; 4 of the port's own, 1 unit) | none |
 | `manager.ts` part A (see the table below) | `src/manager/` | 6 / 6 (`move_main_folder.test.ts`) | 41 steps (`manager.golden.ts`) |
 | `manager.ts` part B (see the table below) | `src/manager/` | 5 / 5 (`plus_family_sd_card_jobs.test.ts` 3, `remove_project_plus.test.ts` 2) | 19 steps (`manager.golden.ts`) |
-| `manager.ts` part C (card migration, snapshot makers: 1946-2497 but prepareSearchGames) | | 0 / 3 (`one_card_migration.test.ts`) | |
+| `manager.ts` part C (card migration, snapshot makers: 1946-2497 but prepareSearchGames) | `src/manager/card_migration.rs`, `src/manager/snapshots.rs` | 5 / 5 (`one_card_migration.test.ts`) | 14 steps (`manager.golden.ts`) |
 | `setup.ts`, `ipc.ts` | | part C | |
 
 The stand-in program for Dolphin is the crate's bin `ppo-dolphin-stand-in` (`stand_in/main.rs`):
@@ -107,7 +107,8 @@ State: P = ported, T = proved by ported tests, G = proved by golden runs.
 | 1844 | launchPlusFamilyDolphin, _launchPlusFamilyDolphin (2542) | B | `other_games.rs` | P, G (files missing, not a supported card) |
 | 1871 | gameSwitchRequest | B | `game_switch_request` | P, G (nothing open; open without a status) |
 | 1895 | _onlineGameSetup | B | `online_game_setup` (pub: the snapshot makers use it) | P, G (nothing set up) |
-| 1946-2497 | startSnapshotMakers, startCardMigration, _oneCardPerGame, _onePPlusCard, _snapshot*, _cardFolder, _lastSearchKeys, _make*Snapshot | C | | not started |
+| 1946-2052 | startCardMigration, _oneCardPerGame, _onePPlusCard | C | `card_migration.rs` (`start_card_migration` answers the promise) | P, T, G (copies without a FAT read: unfinished, card gone, card changed, a file, P+'s without a manifest, of another variant, of a changed card, of a card that is no FAT image, a manifest path that is no text; own games released; the recomp's last-name link) |
+| 1946, 2118-2496 | startSnapshotMakers, _snapshotRequest, _cardFolder, _snapshotTargets, _lastSearchKeys, _snapshotInputs, _makeDolphinSnapshot, _makeEmissarySnapshot | C | `snapshots.rs` (the makers are dolphin_base's `SnapshotMakers`) | P, G (a request with nothing open, last search keys with odd files, targets with nothing set up, inputs with and without a Dolphin); the makers' runs are not proved (they boot a game) |
 | 2498 | prepareSearchGames | B | `prepare_search_games` | P, G (no games; games not set up, a colour) |
 | 2677 | configureDolphin | A | `configure_dolphin` | P, G |
 | 2738 | reinstallDolphin | A | `reinstall_dolphin` | P, G (refused while open) |

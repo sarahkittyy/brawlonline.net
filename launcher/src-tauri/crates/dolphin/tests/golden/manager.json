@@ -4968,6 +4968,820 @@
      "userData/playback/User/"
     ]
    ]
+  },
+  {
+   "step": "card migration: old copies deleted",
+   "result": null,
+   "events": [],
+   "log": [
+    "warn (dolphin/manager): Deleted the SD card copy <tmp>\\userData\\netplay\\pponline-sd-a (0.0 GB): no finished copy",
+    "warn (dolphin/manager): Deleted the SD card copy <tmp>\\userData\\netplay\\pponline-sd-b (0.0 GB): its card <tmp>\\gone\\sd.raw is gone",
+    "warn (dolphin/manager): Deleted the SD card copy <tmp>\\userData\\netplay\\pponline-sd-c (0.0 GB): its card <tmp>\\theirs\\sd.raw changed since (another release)",
+    "warn (dolphin/manager): Deleted P+'s SD card copy <tmp>\\userData\\netplay\\pponline-sd\\sd.raw (0.0 GB): not made from P+'s card as it is now",
+    "warn (dolphin/manager): rex was the player's own copy at <tmp>\\REX\\sd.raw: the launcher makes its own card at its next download",
+    "warn (dolphin/manager): Deleted EmissaryRecomp's <tmp>\\userData\\netplay\\emissary-recomp\\UserData\\sd.raw (0.0 GB): no game has that card now"
+   ],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "theirs/"
+    ],
+    [
+     "theirs/sd.raw",
+     "their card"
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/UserData/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/playback/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/playback/UserData/"
+    ],
+    [
+     "userData/netplay/games/"
+    ],
+    [
+     "userData/netplay/games/pm/"
+    ],
+    [
+     "userData/netplay/games/pm/installed.json",
+     "{\"id\":\"pm\",\"complete\":false,\"own\":{}}"
+    ],
+    [
+     "userData/netplay/games/rex/"
+    ],
+    [
+     "userData/netplay/games/rex/installed.json",
+     "{\n  \"id\": \"rex\",\n  \"complete\": false,\n  \"own\": {\n    \"sdPath\": \"<tmp>\\\\REX\\\\sd.raw\"\n  }\n}"
+    ],
+    [
+     "userData/netplay/pponline-sd-d",
+     "a file"
+    ]
+   ]
+  },
+  {
+   "step": "card migration: P+'s copy folder without its card",
+   "result": null,
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "theirs/"
+    ],
+    [
+     "theirs/sd.raw",
+     "their card"
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/UserData/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/playback/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/playback/UserData/"
+    ],
+    [
+     "userData/netplay/games/"
+    ],
+    [
+     "userData/netplay/games/pm/"
+    ],
+    [
+     "userData/netplay/games/pm/installed.json",
+     "{\"id\":\"pm\",\"complete\":false,\"own\":{}}"
+    ],
+    [
+     "userData/netplay/games/rex/"
+    ],
+    [
+     "userData/netplay/games/rex/installed.json",
+     "{\n  \"id\": \"rex\",\n  \"complete\": false,\n  \"own\": {\n    \"sdPath\": \"<tmp>\\\\REX\\\\sd.raw\"\n  }\n}"
+    ],
+    [
+     "userData/netplay/pponline-sd-d",
+     "a file"
+    ]
+   ]
+  },
+  {
+   "step": "card migration: P+'s manifest with a card path that is no text",
+   "result": null,
+   "events": [],
+   "log": [
+    "warn (dolphin/manager): One SD card per game: The \"paths[0]\" argument must be of type string. Received type number (5)"
+   ],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "theirs/"
+    ],
+    [
+     "theirs/sd.raw",
+     "their card"
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Wii/"
+    ],
+    [
+     "userData/netplay/User/Wii/sd.raw",
+     "card"
+    ],
+    [
+     "userData/netplay/emissary-recomp/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/UserData/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/playback/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/playback/UserData/"
+    ],
+    [
+     "userData/netplay/games/"
+    ],
+    [
+     "userData/netplay/games/pm/"
+    ],
+    [
+     "userData/netplay/games/pm/installed.json",
+     "{\"id\":\"pm\",\"complete\":false,\"own\":{}}"
+    ],
+    [
+     "userData/netplay/games/rex/"
+    ],
+    [
+     "userData/netplay/games/rex/installed.json",
+     "{\n  \"id\": \"rex\",\n  \"complete\": false,\n  \"own\": {\n    \"sdPath\": \"<tmp>\\\\REX\\\\sd.raw\"\n  }\n}"
+    ],
+    [
+     "userData/netplay/pponline-sd/"
+    ],
+    [
+     "userData/netplay/pponline-sd/manifest.json",
+     "{\"version\":1,\"source\":{\"path\":5,\"size\":4},\"plugin\":{\"sdPath\":\"/a/PPOnline.rel\",\"sha256\":\"ab\"}}"
+    ],
+    [
+     "userData/netplay/pponline-sd/sd.raw",
+     "copy"
+    ],
+    [
+     "userData/netplay/pponline-sd-d",
+     "a file"
+    ]
+   ]
+  },
+  {
+   "step": "card migration: P+'s copy of a card changed since",
+   "result": null,
+   "events": [],
+   "log": [
+    "warn (dolphin/manager): Deleted P+'s SD card copy <tmp>\\userData\\netplay\\pponline-sd\\sd.raw (0.0 GB): not made from P+'s card as it is now"
+   ],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "theirs/"
+    ],
+    [
+     "theirs/sd.raw",
+     "their card"
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Wii/"
+    ],
+    [
+     "userData/netplay/User/Wii/sd.raw",
+     "card"
+    ],
+    [
+     "userData/netplay/emissary-recomp/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/UserData/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/playback/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/playback/UserData/"
+    ],
+    [
+     "userData/netplay/games/"
+    ],
+    [
+     "userData/netplay/games/pm/"
+    ],
+    [
+     "userData/netplay/games/pm/installed.json",
+     "{\"id\":\"pm\",\"complete\":false,\"own\":{}}"
+    ],
+    [
+     "userData/netplay/games/rex/"
+    ],
+    [
+     "userData/netplay/games/rex/installed.json",
+     "{\n  \"id\": \"rex\",\n  \"complete\": false,\n  \"own\": {\n    \"sdPath\": \"<tmp>\\\\REX\\\\sd.raw\"\n  }\n}"
+    ],
+    [
+     "userData/netplay/pponline-sd-d",
+     "a file"
+    ]
+   ]
+  },
+  {
+   "step": "card migration: P+'s copy of the card as it is, the card no FAT image",
+   "result": null,
+   "events": [],
+   "log": [
+    "warn (dolphin/manager): Could not put <tmp>\\userData\\netplay\\pponline-sd\\sd.raw in <tmp>\\userData\\netplay\\User\\Wii\\sd.raw's place: FAT: read past end of image at 4"
+   ],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "theirs/"
+    ],
+    [
+     "theirs/sd.raw",
+     "their card"
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Wii/"
+    ],
+    [
+     "userData/netplay/User/Wii/sd.raw",
+     "card"
+    ],
+    [
+     "userData/netplay/emissary-recomp/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/UserData/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/playback/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/playback/UserData/"
+    ],
+    [
+     "userData/netplay/games/"
+    ],
+    [
+     "userData/netplay/games/pm/"
+    ],
+    [
+     "userData/netplay/games/pm/installed.json",
+     "{\"id\":\"pm\",\"complete\":false,\"own\":{}}"
+    ],
+    [
+     "userData/netplay/games/rex/"
+    ],
+    [
+     "userData/netplay/games/rex/installed.json",
+     "{\n  \"id\": \"rex\",\n  \"complete\": false,\n  \"own\": {\n    \"sdPath\": \"<tmp>\\\\REX\\\\sd.raw\"\n  }\n}"
+    ],
+    [
+     "userData/netplay/pponline-sd/"
+    ],
+    [
+     "userData/netplay/pponline-sd/manifest.json",
+     "{\"version\":1,\"source\":{\"path\":\"<tmp>\\\\userData\\\\netplay\\\\User\\\\Wii\\\\sd.raw\",\"size\":4,\"mtimeMs\":1700000002000},\"plugin\":{\"sdPath\":\"/a/PPOnline.rel\",\"sha256\":\"ab\"}}"
+    ],
+    [
+     "userData/netplay/pponline-sd/sd.raw",
+     "copy"
+    ],
+    [
+     "userData/netplay/pponline-sd-d",
+     "a file"
+    ]
+   ]
+  },
+  {
+   "step": "card migration: P+'s copy of another variant",
+   "result": null,
+   "events": [],
+   "log": [
+    "warn (dolphin/manager): Deleted P+'s SD card copy <tmp>\\userData\\netplay\\pponline-sd\\sd.raw (0.0 GB): not made from P+'s card as it is now"
+   ],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "theirs/"
+    ],
+    [
+     "theirs/sd.raw",
+     "their card"
+    ],
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Wii/"
+    ],
+    [
+     "userData/netplay/User/Wii/sd.raw",
+     "card"
+    ],
+    [
+     "userData/netplay/emissary-recomp/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/UserData/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/playback/"
+    ],
+    [
+     "userData/netplay/emissary-recomp/playback/UserData/"
+    ],
+    [
+     "userData/netplay/games/"
+    ],
+    [
+     "userData/netplay/games/pm/"
+    ],
+    [
+     "userData/netplay/games/pm/installed.json",
+     "{\"id\":\"pm\",\"complete\":false,\"own\":{}}"
+    ],
+    [
+     "userData/netplay/games/rex/"
+    ],
+    [
+     "userData/netplay/games/rex/installed.json",
+     "{\n  \"id\": \"rex\",\n  \"complete\": false,\n  \"own\": {\n    \"sdPath\": \"<tmp>\\\\REX\\\\sd.raw\"\n  }\n}"
+    ],
+    [
+     "userData/netplay/pponline-sd-d",
+     "a file"
+    ]
+   ]
+  },
+  {
+   "step": "snapshots: a request with nothing open",
+   "result": null,
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": []
+  },
+  {
+   "step": "snapshots: no last search",
+   "result": [],
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": []
+  },
+  {
+   "step": "snapshots: the last search's keys",
+   "result": [
+    "a",
+    "b"
+   ],
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"games\":[{\"key\":\"a\"},{\"key\":5},{},{\"key\":\"b\"},{\"name\":\"c\"}]}"
+    ]
+   ]
+  },
+  {
+   "step": "snapshots: a last search with a game that is null",
+   "result": [],
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"games\":[{\"key\":\"a\"},null]}"
+    ]
+   ]
+  },
+  {
+   "step": "snapshots: a last search whose games are no list",
+   "result": [],
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"games\":{\"key\":\"a\"}}"
+    ]
+   ]
+  },
+  {
+   "step": "snapshots: targets with nothing set up",
+   "result": [],
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"games\":{\"key\":\"a\"}}"
+    ]
+   ]
+  },
+  {
+   "step": "snapshots: inputs without a Dolphin",
+   "error": {
+    "name": "Error",
+    "message": "No netplay Dolphin found at: <tmp>\\userData\\netplay\\Dolphin.exe. Set the Dolphin executable in Settings > Dolphin."
+   },
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"games\":{\"key\":\"a\"}}"
+    ]
+   ]
+  },
+  {
+   "step": "snapshots: inputs of a Dolphin target",
+   "result": [
+    "3@1700000000000",
+    "75ad2048086d8fc0",
+    "6fd28daa7069f780",
+    "4173cc59e0add9a6"
+   ],
+   "events": [],
+   "log": [],
+   "dialogs": [],
+   "calls": [],
+   "settings": {
+    "mainFolder": null,
+    "gameFilesFolder": null,
+    "rootSlpPath": "<tmp>\\home\\Documents\\Brawl Online",
+    "favoriteHighlights": [],
+    "clipsFolder": null,
+    "netplayDolphinPath": null,
+    "playbackDolphinPath": null,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "enableNetplayReplays": true,
+    "useMonthlySubfolders": true,
+    "enableStreamGames": true
+   },
+   "tree": [
+    [
+     "userData/netplay/"
+    ],
+    [
+     "userData/netplay/Dolphin.exe",
+     "<binary>"
+    ],
+    [
+     "userData/netplay/User/"
+    ],
+    [
+     "userData/netplay/User/Config/"
+    ],
+    [
+     "userData/netplay/User/Config/Dolphin.ini",
+     "[Core]\nCPUCore = 1\nGFXBackend = Vulkan\n[Online]\nMusic = False\nDelay = 4\n[Interface]\nX = 1\n"
+    ],
+    [
+     "userData/netplay/User/Config/GFX.ini",
+     "[Settings]\nMSAA = 4\n[Hacks]\nEFBToTextureEnable = False\n"
+    ],
+    [
+     "userData/netplay/User/Online/"
+    ],
+    [
+     "userData/netplay/User/Online/search-games.json",
+     "{\"games\":{\"key\":\"a\"}}"
+    ],
+    [
+     "userData/netplay/User/Wii/"
+    ],
+    [
+     "userData/netplay/User/Wii/title/"
+    ],
+    [
+     "userData/netplay/User/Wii/title/00010000/"
+    ],
+    [
+     "userData/netplay/User/Wii/title/00010000/52534245/"
+    ],
+    [
+     "userData/netplay/User/Wii/title/00010000/52534245/data/"
+    ],
+    [
+     "userData/netplay/User/Wii/title/00010000/52534245/data/autosv0.bin",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    [
+     "userData/netplay/User/Wii/title/00010000/52534245/data/other.bin",
+     "other"
+    ],
+    [
+     "userData/netplay/dolphin.json",
+     "{\"version\":\"1\",\"executable\":\"Dolphin.exe\",\"entries\":[\"Dolphin.exe\"],\"files\":1,\"size\":3}"
+    ]
+   ]
   }
  ]
 }

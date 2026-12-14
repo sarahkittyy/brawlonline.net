@@ -39,8 +39,9 @@ const logged: string[] = [];
 const logOf = (scope: string) => {
   const log: Record<string, unknown> = {};
   for (const level of ["error", "warn", "info", "verbose", "debug", "silly"]) {
-    log[level] = (...args: unknown[]) =>
+    log[level] = (...args: unknown[]) => {
       logged.push(`${level} (${scope}): ${args.map((a) => (a instanceof Error ? String(a) : a)).join(" ")}`);
+    };
   }
   return log;
 };
@@ -612,11 +613,122 @@ async function launching() {
   delete process.env.PPO_DOLPHIN_USER_TEMPLATE;
 }
 
+/** The start's card migration on copies that need no FAT card read (those are one_card_migration.test.ts's). */
+async function migration() {
+  fresh();
+  const netplay = at("userData", "netplay");
+  const recomp = path.join(netplay, "emissary-recomp");
+  manager.setEmissary(
+    () =>
+      ({
+        userData: path.join(recomp, "UserData"),
+        playbackUserData: path.join(recomp, "playback", "UserData"),
+        makerUserData: path.join(recomp, "snapshot-maker", "UserData"),
+      } as any),
+  );
+  const manifest = (source: unknown, extra: Record<string, unknown> = {}) =>
+    JSON.stringify({ version: 1, source, plugin: { sdPath: "/a/PPOnline.rel", sha256: "ab" }, ...extra });
+  // No manifest: not a finished copy; EmissaryRecomp's playback link to it goes with it.
+  write(path.join(netplay, "pponline-sd-a", "sd.raw"), "copy a");
+  fs.mkdirSync(path.join(recomp, "playback", "UserData"), { recursive: true });
+  fs.linkSync(path.join(netplay, "pponline-sd-a", "sd.raw"), path.join(recomp, "playback", "UserData", "sd.raw"));
+  // Its card is gone.
+  write(path.join(netplay, "pponline-sd-b", "sd.raw"), "copy b");
+  write(path.join(netplay, "pponline-sd-b", "manifest.json"), manifest({ path: at("gone", "sd.raw"), size: 1 }));
+  // Its card changed since.
+  write(at("theirs", "sd.raw"), "their card");
+  write(path.join(netplay, "pponline-sd-c", "sd.raw"), "copy c");
+  write(path.join(netplay, "pponline-sd-c", "manifest.json"), manifest({ path: at("theirs", "sd.raw"), size: 3 }));
+  // A copy's folder that is a file: not one.
+  write(path.join(netplay, "pponline-sd-d"), "a file");
+  // P+'s copy without a manifest.
+  write(path.join(netplay, "pponline-sd", "sd.raw"), "P+ copy");
+  // A game that was the player's own copy, no copy of it: not whole.
+  write(
+    path.join(netplay, "games", "rex", "installed.json"),
+    JSON.stringify({ id: "rex", complete: true, own: { sdPath: at("REX", "sd.raw") } }),
+  );
+  write(path.join(netplay, "games", "pm", "installed.json"), JSON.stringify({ id: "pm", complete: false, own: {} }));
+  // EmissaryRecomp's link that is its card's last name.
+  write(path.join(recomp, "UserData", "sd.raw"), "an old card");
+  await step("card migration: old copies deleted", () => manager.startCardMigration());
+
+  write(path.join(netplay, "pponline-sd", "manifest.json"), manifest({ path: 5, size: 4 }));
+  await step("card migration: P+'s copy folder without its card", () => manager.startCardMigration());
+
+  write(path.join(netplay, "User", "Wii", "sd.raw"), "card");
+  write(path.join(netplay, "pponline-sd", "sd.raw"), "copy");
+  write(path.join(netplay, "pponline-sd", "manifest.json"), manifest({ path: 5, size: 4 }));
+  await step("card migration: P+'s manifest with a card path that is no text", () => manager.startCardMigration());
+
+  write(path.join(netplay, "pponline-sd", "sd.raw"), "copy");
+  fs.utimesSync(path.join(netplay, "User", "Wii", "sd.raw"), 1700000002, 1700000002);
+  write(
+    path.join(netplay, "pponline-sd", "manifest.json"),
+    manifest({ path: path.join(netplay, "User", "Wii", "sd.raw"), size: 4, mtimeMs: 1 }),
+  );
+  await step("card migration: P+'s copy of a card changed since", () => manager.startCardMigration());
+
+  write(path.join(netplay, "pponline-sd", "sd.raw"), "copy");
+  write(
+    path.join(netplay, "pponline-sd", "manifest.json"),
+    manifest({ path: path.join(netplay, "User", "Wii", "sd.raw"), size: 4, mtimeMs: 1700000002000 }),
+  );
+  await step("card migration: P+'s copy of the card as it is, the card no FAT image", () =>
+    manager.startCardMigration(),
+  );
+
+  write(path.join(netplay, "pponline-sd", "manifest.json"), manifest({ path: 5 }, { variant: "x" }));
+  write(path.join(netplay, "pponline-sd", "sd.raw"), "copy");
+  await step("card migration: P+'s copy of another variant", () => manager.startCardMigration());
+}
+
+/** The snapshot makers' look at what to make (nothing here makes one: no game is set up). */
+async function snapshots() {
+  fresh();
+  const netplay = at("userData", "netplay");
+  const m = manager as any;
+  await step("snapshots: a request with nothing open", () => m._snapshotRequest());
+  await step("snapshots: no last search", () => m._lastSearchKeys());
+  write(
+    path.join(netplay, "User", "Online", "search-games.json"),
+    JSON.stringify({ games: [{ key: "a" }, { key: 5 }, {}, { key: "b" }, { name: "c" }] }),
+  );
+  await step("snapshots: the last search's keys", () => m._lastSearchKeys());
+  write(path.join(netplay, "User", "Online", "search-games.json"), JSON.stringify({ games: [{ key: "a" }, null] }));
+  await step("snapshots: a last search with a game that is null", () => m._lastSearchKeys());
+  write(path.join(netplay, "User", "Online", "search-games.json"), JSON.stringify({ games: { key: "a" } }));
+  await step("snapshots: a last search whose games are no list", () => m._lastSearchKeys());
+  await step("snapshots: targets with nothing set up", () => m._snapshotTargets());
+  process.env.PPO_DOLPHIN_PATH = path.join(netplay, "Dolphin.exe");
+  const target = { engine: "dolphin", key: "pplus", name: "Project+", card: at("card.raw"), boot: at("boot.dol") };
+  await step("snapshots: inputs without a Dolphin", () => m._snapshotInputs(target));
+  write(path.join(netplay, "Dolphin.exe"), "exe");
+  write(
+    path.join(netplay, "dolphin.json"),
+    JSON.stringify({ version: "1", executable: "Dolphin.exe", entries: ["Dolphin.exe"], files: 1, size: 3 }),
+  );
+  fs.utimesSync(path.join(netplay, "Dolphin.exe"), 1700000000, 1700000000);
+  write(
+    path.join(netplay, "User", "Config", "Dolphin.ini"),
+    "[Core]\nCPUCore = 1\nGFXBackend = Vulkan\n[Online]\nMusic = False\nDelay = 4\n[Interface]\nX = 1\n",
+  );
+  write(path.join(netplay, "User", "Config", "GFX.ini"), "[Settings]\nMSAA = 4\n[Hacks]\nEFBToTextureEnable = False\n");
+  const save = path.join(netplay, "User", "Wii", "title", "00010000", "52534245", "data");
+  write(path.join(save, "autosv0.bin"), "a".repeat(0x300));
+  write(path.join(save, "other.bin"), "other");
+  fs.utimesSync(path.join(save, "other.bin"), 1700000001, 1700000001);
+  await step("snapshots: inputs of a Dolphin target", () => m._snapshotInputs(target));
+  delete process.env.PPO_DOLPHIN_PATH;
+}
+
 (async () => {
   await moves();
   await closing();
   await bundled();
   await launching();
+  await migration();
+  await snapshots();
   console.log(JSON.stringify({ steps }, null, 1));
   fs.rmSync(dir, { recursive: true, force: true });
   process.exit(0);

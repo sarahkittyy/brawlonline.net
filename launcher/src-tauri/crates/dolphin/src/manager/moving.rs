@@ -127,6 +127,41 @@ fn file_id_now(file: &str) -> Option<String> {
     (meta.ino() != 0).then(|| format!("{}:{}", meta.dev(), meta.ino()))
 }
 
+/// `stat(file)`'s `size` and `nlink` (the names the file has); `None` when there is no file.
+pub(crate) async fn size_and_links(file: &str) -> Option<(u64, u64)> {
+    let file = file.to_owned();
+    tokio::task::spawn_blocking(move || size_and_links_now(&file)).await.ok().flatten()
+}
+
+#[cfg(windows)]
+fn size_and_links_now(file: &str) -> Option<(u64, u64)> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{
+        GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE,
+        FILE_SHARE_READ, FILE_SHARE_WRITE,
+    };
+    let handle = std::fs::OpenOptions::new()
+        .access_mode(FILE_READ_ATTRIBUTES)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(file)
+        .ok()?;
+    let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+    if unsafe { GetFileInformationByHandle(handle.as_raw_handle() as _, &mut info) } == 0 {
+        return None;
+    }
+    let size = (u64::from(info.nFileSizeHigh) << 32) | u64::from(info.nFileSizeLow);
+    Some((size, u64::from(info.nNumberOfLinks)))
+}
+
+#[cfg(unix)]
+fn size_and_links_now(file: &str) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    let meta = std::fs::metadata(file).ok()?;
+    Some((meta.size(), meta.nlink()))
+}
+
 /// `readdir(dir).catch(() => [])`: the names in `dir` in the system's order.
 async fn read_names(dir: &str) -> Vec<String> {
     let dir = dir.to_owned();

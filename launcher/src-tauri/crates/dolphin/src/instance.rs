@@ -340,6 +340,50 @@ impl DolphinInstance {
     }
 }
 
+/// `spawn(exe, args, { cwd, env: { ...process.env, ...extra }, stdio: "ignore", windowsHide: true })` (the game
+/// switch snapshot makers): in libuv's global job, its command line quoted as libuv quotes it.
+pub(crate) fn spawn_hidden(exe: &str, args: &[String], cwd: &str, extra: &[(String, String)]) -> std::io::Result<tokio::process::Child> {
+    let mut command = tokio::process::Command::new(exe);
+    add_args(&mut command, args);
+    command.env_clear();
+    command.envs(merge_env(process_env(), extra));
+    command.current_dir(cwd);
+    command.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        // windowsHide's CREATE_NO_WINDOW (its SW_HIDE start-up flag is not settable here: PORT_NOTES.md, "Deviations").
+        command.creation_flags(0x0800_0000);
+    }
+    command.kill_on_drop(false);
+    let child = command.spawn()?;
+    #[cfg(windows)]
+    assign_to_global_job(child.raw_handle().map(|h| h as isize).unwrap_or(0));
+    Ok(child)
+}
+
+/// `os.setPriority(pid, os.constants.priority.PRIORITY_BELOW_NORMAL)` (errors ignored, as the original's catch does).
+pub(crate) fn set_below_normal_priority(child: &tokio::process::Child) {
+    #[cfg(windows)]
+    if let Some(handle) = child.raw_handle() {
+        // SAFETY: the child's process handle, open while `child` lives.
+        unsafe {
+            windows_sys::Win32::System::Threading::SetPriorityClass(handle as _, windows_sys::Win32::System::Threading::BELOW_NORMAL_PRIORITY_CLASS);
+        }
+    }
+    #[cfg(unix)]
+    if let Some(pid) = child.id() {
+        // SAFETY: setpriority(2) with a pid.
+        unsafe {
+            libc::setpriority(libc::PRIO_PROCESS, pid as libc::id_t, 10);
+        }
+    }
+}
+
+/// Node's `(code, signal)` of a child's exit (`killed`: ended by `child.kill()`).
+pub(crate) fn exit_code_and_signal(status: &std::process::ExitStatus, killed: bool) -> (Option<i64>, Option<String>) {
+    exit_of(status, killed)
+}
+
 /// `{ ...base, ...extra }`: a variable named again keeps its place and takes the new value
 /// (Windows: names are compared without case, as Node's env object for the child is built).
 fn merge_env(mut base: Env, extra: &[(String, String)]) -> Env {

@@ -26,6 +26,7 @@
 #![allow(dead_code)]
 
 mod bundled;
+mod card_migration;
 mod cards;
 mod closing;
 mod configure;
@@ -38,6 +39,7 @@ mod playback;
 mod pplus_files;
 mod progress;
 mod releases;
+mod snapshots;
 mod to_game;
 
 pub use cards::HookFuture;
