@@ -220,6 +220,8 @@ Several agents work in this worktree at the same time.
   in, and the two overwrite each other's builds). An edit to a crate others depend on must build
   at every save, as a new crate must: if the tree does not build because of someone else's
   half-made edit, wait a few minutes and try again.
+- A test's own scratch may be in the system temp folder through `tempfile` (the original's tests
+  use `os.tmpdir()`), and must leave nothing there.
 - Touch only your crate (`src-tauri/crates/<yours>/`), your probe and golden files. Not the
   workspace `Cargo.toml` (members are `crates/*`: a new crate is picked up), not `app/`, not other
   crates, not `src/` (the TypeScript is read-only for the port), not this file: put status and
@@ -396,7 +398,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 14 | dolphin install | `dolphin/install/`, `brawlback/remote_zip.ts` | `ppo-dolphin-install` | ported (Windows; golden files for the SD card files, saves and releases still to make) |
 | 15 | dolphin mods: the files | `dolphin/mods/` except the manager | `ppo-dolphin-mods` | doing |
 | 15b | dolphin mods: the manager | `mods_manager.ts`, `setup.ts`, `ipc.ts` | `ppo-dolphin-mods` | todo (after 15) |
-| 16 | games, Project Punch | `dolphin/games/`, `dolphin/project_punch/` | `ppo-dolphin-games`, `ppo-project-punch` | doing |
+| 16 | games, Project Punch | `dolphin/games/`, `dolphin/project_punch/` | `ppo-dolphin-games`, `ppo-project-punch` | tests ported (Windows); golden files and its listed deviations: doing |
 | 17 | emissary | `dolphin/emissary/` | `ppo-emissary` | doing |
 | 18 | brawlback | `dolphin/brawlback/` (without `remote_zip`) | `ppo-brawlback` | doing |
 | 19 | dolphin core | `manager.ts`, `instance.ts`, `setup.ts`, what 4 left | `ppo-dolphin` | todo (after 14-18) |
