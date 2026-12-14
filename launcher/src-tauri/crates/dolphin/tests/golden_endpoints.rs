@@ -43,8 +43,12 @@ impl DolphinIpcHost for Host {
         async { String::new() }.boxed()
     }
 
-    /// The script's machine is not a Mac either: dolphin_base's answer there.
+    /// The script's machine was not a Mac: dolphin_base's answer there, 0. On a Mac the real call
+    /// would ask for an administrator's password and run softwareupdate, which a test must never do.
     fn install_rosetta(&self) -> BoxFuture<'static, i32> {
+        if cfg!(target_os = "macos") {
+            return async { 0 }.boxed();
+        }
         ppo_dolphin_base::rosetta::install_rosetta::install_rosetta_elevated().boxed()
     }
 }
