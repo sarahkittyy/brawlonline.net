@@ -135,7 +135,7 @@ fn main() {
     let app_events = Arc::new(install_modules::AppEvents::default());
     let modules = if env.backend == env::Backend::Rust {
         let _runtime = tauri::async_runtime::handle().inner().enter();
-        match install_modules::install(&mut registry, ppo_ipc::Events::new(app_events.clone()), &services) {
+        match install_modules::install(&mut registry, ppo_ipc::Events::new(app_events.clone()), &services, prepared.flags) {
             Ok(modules) => Some(Arc::new(modules)),
             Err(err) => {
                 // `new SettingsManager()` threw at the top of main.ts: Electron's box, and the

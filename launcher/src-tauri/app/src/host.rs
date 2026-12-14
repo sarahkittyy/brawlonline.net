@@ -113,6 +113,18 @@ fn truthy(value: &Value) -> bool {
     }
 }
 
+/// utils/ipc.ts's log: `electronLog.scope("ipc")`.
+const IPC_LOG: ppo_core::Scope = ppo_core::Scope::new("ipc");
+
+/// `log.error(err)` of what an endpoint's handler threw: an Error as its stack (here its first
+/// line: a Rust error has no JavaScript stack), any other value as its text.
+fn endpoint_error_line(err: &IpcError) -> String {
+    if err.name.is_empty() {
+        return err.message.clone();
+    }
+    ppo_platform::log::format_text(&[ppo_platform::log::Arg::Error(err.js_string())])
+}
+
 /// Channels the page's bridge itself calls (launcher/src/tauri/bridge): they are not endpoints of
 /// the launcher's, and are always answered here.
 fn is_bridge_channel(channel: &str) -> bool {
@@ -210,7 +222,14 @@ impl Host {
             return match self.registry.invoke(channel, payload) {
                 Some(answer) => match answer.await {
                     Ok(value) => Ok(json!({ "native": endpoint, "value": value })),
-                    Err(err) => Err(err.js_string()),
+                    Err(err) => {
+                        // utils/ipc.ts: every endpoint's handler logs what it threw (`log.error(err)`
+                        // on the "ipc" scope) before the page gets it.
+                        if endpoint && !is_bridge_channel(channel) {
+                            IPC_LOG.error(endpoint_error_line(&err));
+                        }
+                        Err(err.js_string())
+                    }
                 },
                 None => Err(IpcError::new(format!("No handler registered for '{channel}'")).js_string()),
             };

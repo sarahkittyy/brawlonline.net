@@ -102,7 +102,7 @@ fn unhandled_rejection(error: &str) {
 }
 
 /// `installModules(flags)`. Called inside the async runtime, before the app is ready.
-pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>) -> Result<Modules, ppo_settings::SettingsError> {
+pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, flags: ppo_platform::flags::ConfigFlags) -> Result<Modules, ppo_settings::SettingsError> {
     let app = s.app_info.clone();
     let env = s.env();
     let user_data = s.user_data();
@@ -361,6 +361,16 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>) -
         },
     );
     engine.set_listener(Arc::new(update_events));
+    // main/setup.ts `ipcMain.on("getAppBootstrapSync", ...)`: left to the app by ppo-main
+    // (`LEFT_TO_THE_APP`), at setupMainIpc's place.
+    {
+        let (app, updater, test_mode, is_development) = (app.clone(), updater.clone(), s.test_mode_active, !s.node_env_production);
+        registry.handle_sync("getAppBootstrapSync", move || {
+            let update_state = updater.get_update_state().map(|state| serde_json::to_value(state).expect("an update state is JSON"));
+            let env = ppo_platform::bootstrap::BootstrapEnv { is_development, test_mode, flags: &flags };
+            Ok(serde_json::to_value(ppo_platform::bootstrap::get_app_bootstrap(&app, env, update_state)).expect("the bootstrap is JSON"))
+        });
+    }
 
     Ok(Modules { settings, dolphin, updater, engine, discord, brawlback, replays, game_assets })
 }
