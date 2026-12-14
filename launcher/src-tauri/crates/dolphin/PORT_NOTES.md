@@ -212,6 +212,15 @@ deleted, `installDolphin` with Project+ itself (it downloads its release from Gi
 - `sd_card_starts`, `netplay_starts`, `plus_family_starts` are in `Inner`, ready for launching.
 - Log a thrown error as `error_text(&err)`; turn a settings save error with `settings_error`; a
   dolphin_base error with `closing::from_dolphin`.
+- Left for part B/C: ppo-dolphin-games' `gameReleases` hook now answers
+  `GamesResult<Vec<KeptRelease>>`, and `KeptRelease.reason` / `.at` are JSON values. The
+  manager's `GameReleasesFn` (mod.rs) still answers `ManagerResult<...>`: whoever sets the hook
+  (setup, part C) or reads it (replay release choice, part B) maps the games error into an
+  `InstallError` with the same name and message (or changes the alias).
+- `rebase_paths` uses dolphin_install's `try_rebase_settings`: a manual clip that is null or has
+  no text `path` fails the move with the original's TypeError.
+- A committed binary fixture whose ending is not `.gz`/`.zip`/`.sqlite`/`.dat` needs a line in
+  `launcher/src-tauri/.gitattributes`.
 - `configure.rs::closed_code` turns an exit code into the CLOSED event's `i32` (see Needs from others).
 - Tests: `TestHooks` stands in for `vi.spyOn(manager, "installDolphin" | "bundledDolphinReady")`;
   add hooks there for other spied methods. The stand-in program and `tests/golden_manager.rs`'s

@@ -9,7 +9,7 @@ use ppo_common::product::PRODUCT_NAME;
 use ppo_common::remove_tree::remove_tree;
 use ppo_dolphin_base::types::{DolphinLaunchType, DolphinSetupPhase};
 use ppo_dolphin_install::main_folder::{
-    choose_main_folder, is_own_replay_folder, rebase_settings, same_path, FolderMove, RebaseSettingsInput, MAIN_FOLDER_GAME_FILES,
+    choose_main_folder, is_own_replay_folder, same_path, try_rebase_settings, FolderMove, RebaseSettingsInput, MAIN_FOLDER_GAME_FILES,
     MAIN_FOLDER_REPLAYS,
 };
 use ppo_dolphin_install::move_game_files::{
@@ -300,7 +300,9 @@ impl DolphinManager {
     async fn rebase_paths(&self, folder_move: FolderMove) -> ManagerResult<()> {
         let updates = {
             let settings = self.0.settings.get().settings;
-            rebase_settings(RebaseSettingsInput::from(&settings), std::slice::from_ref(&folder_move))
+            // (A manual clip that is null or has no text path throws a TypeError, as in the original:
+            // the move fails there, or the replays stay where they were.)
+            try_rebase_settings(RebaseSettingsInput::from(&settings), std::slice::from_ref(&folder_move))?
         };
         if !updates.is_empty() {
             let keys: Vec<&str> = updates.iter().map(|u| u.key.as_str()).collect();
