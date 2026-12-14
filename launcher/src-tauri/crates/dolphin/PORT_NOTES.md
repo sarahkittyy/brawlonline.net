@@ -170,6 +170,53 @@ deleted, `installDolphin` with Project+ itself (it downloads its release from Gi
   `set_brawlback_match`, `set_emissary`, `set_replay_marks`, `set_mod_builds`, `set_game_releases`,
   `set_project_plus_look`, `follow_room_watch_clips`, `pplus_versions`, `project_plus_removed`.
 
+### What other crates wait for (from their PORT_NOTES, for part C)
+
+- settings: `DolphinManagerForSettings` (get_installation, input_delay_for_running_game,
+  send_input_delay_to_game, send_input_display_to_game, send_rank_display_to_game,
+  send_clip_hotkey_to_game, send_chat_settings_to_game, write_quick_chat, install_dolphin,
+  subscribe_events, is_netplay_running, is_emissary_running, netplay_online_dir) and
+  `DolphinInstallationForSettings` (user_folder, add_game_path, set_default_iso, update_settings).
+- spectate: `SpectateDolphin` (spectateDir, netplayOnlineDir, writePlaybackChat,
+  writePlaybackSpectators, launchPlaybackDolphin(id, comm, {pplusRelease}), playbackStatus,
+  isPlaybackOpen, closePlaybackDolphin).
+- main: `DolphinManagerForMain` (the two User folders, Brawlback's, EmissaryRecomp's UserData
+  folders, the render User folder, each type's executable and cached version, describeSdCard of
+  the netplay card), `isBusy` for AppUpdater's busy check, and the launch gate calling
+  AppUpdater's assert_up_to_date (`set_launch_gate`).
+- game data / game_assets: bundledDolphinReady, dolphinToolPath, netplay_sd_card_image,
+  ensure_netplay_user_folder, on_dolphin_event (`subscribe`), project_plus_look keep/refresh
+  (`set_project_plus_look`).
+- games: netplayFolder, runningCatalogId, set_game_releases, startCardMigration (part C).
+- project_punch: netplayFolder, plainSdCardImage, pplusReleaseVersion, removeCardWithEmissaryLinks,
+  launchProjectPunch(card, onClosed) (part B).
+- emissary: netplayFolder, dolphinToolPath, isEmissaryRunning, netplayOnlineDir,
+  closeEmissaryForUpdate.
+- social (Discord): is_netplay_running, running_plus_family, running_other_game,
+  netplay_online_dir, is_playback_open, playback_status.
+- replays: spectateDir, netplayOnlineDir (RoomWatch), setReplayPathRebaser, PLAYBACK_STATUS events,
+  followRoomWatchClips, replayMarks (`set_replay_marks`).
+- app shutdown (app/PORT_NOTES.md section 7): BeforeQuit closes the netplay Dolphin
+  (is_netplay_running, close_netplay_for_quit; a failure logged "Could not close the netplay
+  Dolphin on quit:"), the snapshot makers 60 s after ready (part C), play_replay_and_show_stats.
+
+## What parts B and C must know
+
+- Add methods in new files under `src/manager/` and move the stub of `launch_render_dolphin` out of
+  `stubs.rs` (its signature may change: `renders()` is its only caller).
+- Every field is in `State` already (playback maps as `Vec<(String, _)>` with `map_set`/`map_get`/
+  `map_delete`, `netplay_*`, `plus_family_sd_card_jobs`, `card_migration`, `snapshot_*`,
+  `aside_cards_read`, ...). Take `state()` only between waits; copy what is needed out.
+- Use `deferred()` for a promise stored in a field (store, then `start()` outside the lock);
+  `instance::start_now` for a fire-and-forget async listener.
+- `sd_card_starts`, `netplay_starts`, `plus_family_starts` are in `Inner`, ready for launching.
+- Log a thrown error as `error_text(&err)`; turn a settings save error with `settings_error`; a
+  dolphin_base error with `closing::from_dolphin`.
+- `configure.rs::closed_code` turns an exit code into the CLOSED event's `i32` (see Needs from others).
+- Tests: `TestHooks` stands in for `vi.spyOn(manager, "installDolphin" | "bundledDolphinReady")`;
+  add hooks there for other spied methods. The stand-in program and `tests/golden_manager.rs`'s
+  `Run` harness can be reused for launching goldens.
+
 ## Looks wrong in the original
 
 - `configureDolphin`'s `instance.on("error", (err) => { log.error(err); throw err; })`: the throw
