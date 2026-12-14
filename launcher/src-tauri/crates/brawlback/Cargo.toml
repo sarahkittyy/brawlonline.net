@@ -53,3 +53,12 @@ tokio = { workspace = true, features = ["test-util"] }
 flate2 = "1"
 base64 = "0.22"
 url = "2"
+
+# The stand-in program put where Brawlback's Dolphin would be (tests/spawn.rs): ppo-common's node_probe, built
+# here so that this crate's tests have it. Never a real program.
+[[bin]]
+name = "ppo-brawlback-probe"
+path = "../common/node_probe/main.rs"
+test = false
+doctest = false
+bench = false

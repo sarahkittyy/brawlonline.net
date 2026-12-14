@@ -50,46 +50,32 @@ pub struct Spawned {
 /// `spawnProcess(program, args, env)`: how a match's Dolphin is started (tests hand in a stand-in).
 pub type SpawnProcess = Arc<dyn Fn(&str, &[String], &[(String, String)]) -> Spawned + Send + Sync>;
 
-/// `spawn(program, args, { env, stdio: "ignore", windowsHide: false })`.
+/// `spawn(program, args, { env, stdio: "ignore", windowsHide: false })`, as Node starts it
+/// (ppo-common's node_spawn); `kill` is `child.kill()` (SIGTERM: on Windows the exit then has no
+/// code and the signal's name, as libuv reports it).
 pub fn node_spawn(program: &str, args: &[String], env: &[(String, String)]) -> Spawned {
+    use ppo_common::node_spawn as ns;
     let (tx, rx) = mpsc::unbounded_channel();
-    let mut command = tokio::process::Command::new(program);
-    command.args(args).env_clear().envs(env.iter().map(|(k, v)| (k, v))).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
-    match command.spawn() {
+    let options = ns::NodeSpawnOptions { env: Some(env.to_vec()), stdio: [ns::NodeStdio::Ignore; 3], windows_hide: false, ..Default::default() };
+    match ns::spawn(program, args, &options) {
         Err(err) => {
-            let _ = tx.send(ChildEvent::Error(format!("spawn {program} {}", ppo_common::node_error::code_of(&err))));
+            let code = ppo_common::node_error::code_of(&err);
+            // (A code Node throws from spawn itself, a batch file's EINVAL, is `spawn EINVAL`.)
+            let message = if code.is_empty() || ns::spawn_error_is_emitted(code) { format!("spawn {program} {code}") } else { format!("spawn {code}") };
+            let _ = tx.send(ChildEvent::Error(message));
             Spawned { events: rx, kill: Box::new(|| {}) }
         }
-        Ok(mut child) => {
-            let (kill_tx, mut kill_rx) = mpsc::unbounded_channel::<()>();
+        Ok(child) => {
+            let killer = child.killer();
             tokio::spawn(async move {
-                let status = loop {
-                    tokio::select! {
-                        status = child.wait() => break status,
-                        Some(()) = kill_rx.recv() => { let _ = child.start_kill(); }
-                    }
-                };
-                let event = match status {
-                    Ok(status) => {
-                        #[cfg(windows)]
-                        let code = status.code().map(|c| i64::from(c as u32));
-                        #[cfg(not(windows))]
-                        let code = status.code().map(i64::from);
-                        #[cfg(unix)]
-                        let signal = {
-                            use std::os::unix::process::ExitStatusExt;
-                            status.signal().map(|s| format!("SIG{s}"))
-                        };
-                        #[cfg(not(unix))]
-                        let signal = None;
-                        ChildEvent::Exit { code, signal }
-                    }
+                let event = match child.wait_exit().await {
+                    Ok(exit) => ChildEvent::Exit { code: exit.code, signal: exit.signal },
                     Err(err) => ChildEvent::Error(err.to_string()),
                 };
                 let _ = tx.send(event);
             });
             Spawned { events: rx, kill: Box::new(move || {
-                let _ = kill_tx.send(());
+                killer.kill();
             }) }
         }
     }

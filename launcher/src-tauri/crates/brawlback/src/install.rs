@@ -398,7 +398,8 @@ pub trait ExecFile: Send + Sync {
 
 /// The environment of a Brawlback Dolphin: the launcher's, and on Linux `APPIMAGE_EXTRACT_AND_RUN=1`.
 pub fn dolphin_env(platform: &str) -> Vec<(String, String)> {
-    let mut env: Vec<(String, String)> = std::env::vars().collect();
+    // { ...process.env }: without Windows' hidden `=C:`-like names.
+    let mut env: Vec<(String, String)> = ppo_common::node_spawn::process_env();
     if platform == "linux" {
         env.retain(|(k, _)| k != "APPIMAGE_EXTRACT_AND_RUN");
         env.push(("APPIMAGE_EXTRACT_AND_RUN".into(), "1".into()));
@@ -417,65 +418,38 @@ pub fn this_platform() -> &'static str {
     }
 }
 
-/// Node's `execFile`: the program started hidden, its output read whole, killed (SIGTERM) after the
-/// timeout or on the signal.
+/// Node's `execFile(program, args, { windowsHide: true, timeout, signal, env })`: ppo-common's
+/// (started as libuv starts it, output read and decoded as Node does, ended with SIGTERM after the
+/// timeout, the AbortError at once on the signal).
 pub struct NodeExecFile;
 
 impl ExecFile for NodeExecFile {
     fn exec_file<'a>(&'a self, program: &'a str, args: &'a [String], env: &'a [(String, String)], timeout_ms: Option<u64>, signal: Option<&'a AbortSignal>) -> BoxFuture<'a, ExecResult> {
+        use ppo_common::node_exec::{exec_file_node, ErrorCode, ExecFileOptions};
         Box::pin(async move {
-            let command_line = std::iter::once(program.to_string()).chain(args.iter().cloned()).collect::<Vec<_>>().join(" ");
-            if signal.is_some_and(|s| s.aborted()) {
-                return ExecResult { error: Some(("The operation was aborted".into(), ExecCode::Named("ABORT_ERR".into()))), stdout: String::new(), stderr: String::new(), exit_code: None };
-            }
-            let mut command = tokio::process::Command::new(program);
-            command.args(args).env_clear().envs(env.iter().map(|(k, v)| (k, v))).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).kill_on_drop(true);
-            #[cfg(windows)]
-            {
-                // windowsHide: CREATE_NO_WINDOW.
-                command.creation_flags(0x0800_0000);
-            }
-            let child = match command.spawn() {
-                Ok(child) => child,
-                Err(err) => {
-                    let code = ppo_common::node_error::code_of(&err).to_string();
-                    return ExecResult { error: Some((format!("spawn {program} {code}"), ExecCode::Named(code))), stdout: String::new(), stderr: String::new(), exit_code: None };
-                }
+            let options = ExecFileOptions {
+                env: Some(env.to_vec()),
+                timeout_ms: timeout_ms.unwrap_or(0),
+                windows_hide: true,
+                signal: signal.cloned(),
+                ..Default::default()
             };
-            let id = child.id();
-            let output = child.wait_with_output();
-            let timeout = async {
-                match timeout_ms {
-                    Some(ms) => tokio::time::sleep(std::time::Duration::from_millis(ms)).await,
-                    None => std::future::pending().await,
-                }
-            };
-            let aborted = async {
-                match signal {
-                    Some(s) => s.cancelled().await,
-                    None => std::future::pending().await,
-                }
-            };
-            tokio::select! {
-                output = output => {
-                    let Ok(output) = output else {
-                        return ExecResult { error: Some((format!("Command failed: {command_line}\n"), ExecCode::None)), stdout: String::new(), stderr: String::new(), exit_code: None };
-                    };
-                    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
-                    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
-                    let exit_code = output.status.code().map(i64::from);
-                    let error = match exit_code {
-                        Some(0) => None,
-                        Some(code) => Some((format!("Command failed: {command_line}\n{stderr}"), ExecCode::Exit(code))),
-                        None => Some((format!("Command failed: {command_line}\n{stderr}"), ExecCode::None)),
-                    };
-                    ExecResult { error, stdout, stderr, exit_code }
-                }
-                () = timeout => {
-                    let _ = id;
-                    ExecResult { error: Some((format!("Command failed: {command_line}\n"), ExecCode::None)), stdout: String::new(), stderr: String::new(), exit_code: None }
-                }
-                () = aborted => ExecResult { error: Some(("The operation was aborted".into(), ExecCode::Named("ABORT_ERR".into()))), stdout: String::new(), stderr: String::new(), exit_code: None },
+            match exec_file_node(program, args, &options).await {
+                Ok(result) => ExecResult {
+                    error: result.error.map(|e| {
+                        let code = match e.code {
+                            Some(ErrorCode::Number(n)) => ExecCode::Exit(n),
+                            Some(ErrorCode::Text(t)) => ExecCode::Named(t),
+                            Some(ErrorCode::Null) | None => ExecCode::None,
+                        };
+                        (e.message, code)
+                    }),
+                    stdout: result.stdout.text(),
+                    stderr: result.stderr.text(),
+                    exit_code: result.exit_code,
+                },
+                // Thrown from execFile itself (a batch file's EINVAL): the caller's promise rejects with it.
+                Err(thrown) => ExecResult { error: Some((thrown.message, ExecCode::Named(thrown.code))), stdout: String::new(), stderr: String::new(), exit_code: None },
             }
         })
     }
