@@ -49,6 +49,13 @@ constexpr char CREATE_TICKET[] = "create-ticket";
 constexpr char CREATE_TICKET_RESP[] = "create-ticket-resp";
 constexpr char GET_TICKET_RESP[] = "get-ticket-resp";
 
+// The search's line when mm cannot be reached (Slippi's "Failed to connect to mm server" said
+// nothing a player could act on; bug report #697: Dolphin's packets to mm were dropped on the
+// player's side while the launcher's own UDP reached the internet). Both halves are the rooms'
+// existing lines (Rooms.cpp TEXT_NO_SERVER, the room-unreachable notice); the game shows them as
+// two lines.
+constexpr char TEXT_NO_SERVER[] = "Can't reach the server.\nA VPN or firewall can block it.";
+
 constexpr int MM_CHANNELS = 3;
 // Not in Slippi (its netplay client keeps servicing the same ENet host after the connect window):
 // a backend that binds its own socket releases the link right away, so give the peer's side of
@@ -772,7 +779,7 @@ void Matchmaking::StartMatchmaking()
   {
     // Slippi does not check this; enet_host_connect to 0.0.0.0 then fails the 10 s connect.
     m_state = State::ErrorEncountered;
-    SetError(ErrorSource::Client, "Failed to connect to mm server");
+    SetError(ErrorSource::Client, TEXT_NO_SERVER);
     ERROR_LOG_FMT(NETPLAY, "[Matchmaking] Cannot resolve mm server {}", mm_host);
     return;
   }
@@ -831,7 +838,7 @@ void Matchmaking::StartMatchmaking()
                       mm_host, IpToString(addr.host), mm_port, m_host_port.load(),
                       m_client->totalSentPackets, m_client->totalReceivedPackets);
         m_state = State::ErrorEncountered;
-        SetError(ErrorSource::Client, "Failed to connect to mm server");
+        SetError(ErrorSource::Client, TEXT_NO_SERVER);
         return;
       }
       continue;
