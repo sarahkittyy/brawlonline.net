@@ -112,7 +112,7 @@ Three kinds of proof. A work package is done when all that apply are in the repo
    `deflate.rs` is a port of it. `TextDecoder("shift_jis")` and `encoding_rs` differ at lead byte
    0xF9. `serde_json` refuses `1e999`, a lone surrogate escape and nesting past 128 levels, which
    `JSON.parse` takes. After `commit.ps1`, a reformatted golden script can be left `MM`: `git add`
-   that path again. A large golden file may be committed gzipped (`<name>.json.gz`, read with
+   that path again. The hook also runs prettier on staged scripts, so the committed file can differ from the written one. A golden file made with `gzip -n -9` has the same bytes every run. The first golden test run after a build can take minutes (the script's compile); run again it takes seconds. A large golden file may be committed gzipped (`<name>.json.gz`, read with
    `flate2` as a dev-dependency). `src-tauri/.gitattributes` marks `*.gz`, `*.zip`, `*.sqlite` and `*.dat` as bytes; a fixture of bytes under another ending needs a line there, or git commits it with its CR LF pairs made LF while the working copy stays whole (check: `git cat-file blob HEAD:<path>` has the file's hash). The log sink is one per process: tests that read the log share a
    lock; `sqlite::capture_statements` is per thread. A script that loads `utils/ipc` sets
    `process.type = "browser"` first. Files made in the same millisecond have no order by file
@@ -326,9 +326,19 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   link target on Windows has no `\\?\` prefix in its raw data. `rebase_settings` still leaves a
   manual clip that is null or has no text path alone: `ppo-dolphin`'s `rebase_paths` is to call
   `try_rebase_settings` and treat its error as the original treats the throw.
-- `ppo-dolphin-mods`: `sd_hash` decodes DolphinTool's output per line (Node: per chunk);
+- `ppo-dolphin-mods` (its `PORT_NOTES.md`, "Deviations"): `sd_hash` and `sd_listing` decode
+  DolphinTool's output whole (Node: per chunk), and `sd_listing` logs an error as `Error: msg`;
   `save_import` skips a file that vanishes mid-check (the original fails) and names the asked
-  path in a folder creation error (Node: the first folder it could not make).
+  path in a folder creation error (Node: the first folder it could not make); `known_builds`
+  answers none for a name that is a key of `Object.prototype`; `codes` reads a lone surrogate as
+  U+FFFD; `one_card`'s TypeError text is ts-node's (the bundled build may word it otherwise);
+  `room_match` leaves the pick out of the choices by address, not by object.
+- `ppo-dolphin` part A (its `PORT_NOTES.md`, "Deviations"): the program name in a Windows
+  command line is always quoted (Node: when needed); the job object is assigned after the spawn
+  (libuv: before the process runs); a status file that is an array or has wrong types reads as
+  no status; logged errors have no stack; a Windows crash code above 2,147,483,647 reaches the
+  page negative until `ppo-dolphin-base`'s `exit_code` is wider than `i32`; `configureDolphin`'s
+  error listener logs where the original throws an uncaught exception in the main process.
 - The app: the first start does not move the old file:// localStorage (package 24); quit
   listeners are always waited for (Electron sometimes exits before "Worker pool terminated");
   while the sidecar runs, Rust-side log lines can land later among the modules' lines.
@@ -432,13 +442,13 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | ported (Windows) |
 | 13 | spectate | `spectate/` | `ppo-spectate` | ported (Windows) |
 | 14 | dolphin install | `dolphin/install/`, `brawlback/remote_zip.ts` | `ppo-dolphin-install` | ported (Windows; the development tool `pplus_builds_cli.ts` is not ported) |
-| 15 | dolphin mods: the files | `dolphin/mods/` except the manager | `ppo-dolphin-mods` | doing |
-| 15b | dolphin mods: the manager | `mods_manager.ts`, `setup.ts`, `ipc.ts` | `ppo-dolphin-mods` | todo (after 15) |
+| 15 | dolphin mods: the files | `dolphin/mods/` except the manager | `ppo-dolphin-mods` | ported (Windows) |
+| 15b | dolphin mods: the manager | `mods_manager.ts`, `setup.ts`, `ipc.ts` | `ppo-dolphin-mods` | doing |
 | 16 | games, Project Punch | `dolphin/games/`, `dolphin/project_punch/` | `ppo-dolphin-games`, `ppo-project-punch` | ported (Windows; progress states between a step's first and last, clock values and the FAT images' bytes are not compared: they differ between two runs of the original) |
 | 17 | emissary | `dolphin/emissary/` | `ppo-emissary` | ported (Windows; the probe, extract and engine child processes are tested with doubles only) |
 | 18 | brawlback | `dolphin/brawlback/` (without `remote_zip`) | `ppo-brawlback`, `ppo-brawlback-inflate64` | every file but the manager ported (protocol, decoders, controls, card, server API, WebSocket, sign-in, peer ping, install, match, the hand-over window's logic); the manager (`brawlback.ts`), its stand-in server, `setup.ts` + `ipc.ts`: doing |
-| 19 | dolphin core A | `instance.ts`; the manager's state, closing, paths, moving folders, bundled Dolphin, settings | `ppo-dolphin` | doing |
-| 19b | dolphin core B | the manager's launching (playback, render, netplay, Emissary, mods, Project Punch, plus-family), Project+ files, saves, releases, cards | `ppo-dolphin` | todo (after 19, 15) |
+| 19 | dolphin core A | `instance.ts`; the manager's state, closing, paths, moving folders, bundled Dolphin, settings | `ppo-dolphin` | ported (Windows; not proved by a golden run: three move refusals that need something else running, a replays move that fails half-way, `importConfig`, `installDolphin` with Project+ or a disc image, EmissaryRecomp's closing branches) |
+| 19b | dolphin core B | the manager's launching (playback, render, netplay, Emissary, mods, Project Punch, plus-family), Project+ files, saves, releases, cards | `ppo-dolphin` | doing |
 | 19c | dolphin core C | snapshot makers, the card migration, `setup.ts` + `ipc.ts`, the traits other crates wait for | `ppo-dolphin` | todo (after 19b) |
 | 20 | main services | ISO check, network diagnostics, logs archive, GPU events, hang watch, updater's rules, `main/setup.ts` | `ppo-main` | ported (Windows) |
 | 21 | life of the app | single instance, links (`takeBrawlLinks`), opened files, quitting, what `main.ts` starts | `app` | done (Windows; the table and what each crate registers at the switch-over are in `app/PORT_NOTES.md` section 7) |
