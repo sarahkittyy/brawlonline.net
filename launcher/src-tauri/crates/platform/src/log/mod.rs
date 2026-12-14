@@ -18,6 +18,7 @@ pub mod file;
 pub mod format;
 pub mod inspect;
 pub mod ipc;
+pub mod preload;
 pub mod renderer;
 pub mod time;
 
