@@ -204,7 +204,8 @@ fn golden_replay_format() {
 
     for case in golden["names"].as_array().unwrap() {
         let name = case["input"].as_str().unwrap();
-        diffs.check(&format!("isReplayFileName {name:?}"), &json!(is_replay_file_name(name)), &case["output"]);
+        // A name with a backslash: Windows' path.extname takes it as a separator, macOS' and Linux' do not.
+        diffs.check_unless_windows_answer(&format!("isReplayFileName {name:?}"), &json!(is_replay_file_name(name)), &case["output"], name.contains('\\'));
     }
     for case in golden["crc32"].as_array().unwrap() {
         let bytes = common::base64(case["input"].as_str().unwrap());

@@ -69,6 +69,7 @@ pub(crate) fn read_dir(folder: &str) -> Result<Vec<(String, Kind)>, NodeFsError>
         let entry = entry.map_err(|err| NodeFsError::from_io(&err, "scandir", folder))?;
         list.push((entry.file_name().to_string_lossy().into_owned(), kind_of(&entry)));
     }
+    ppo_common::node_fs::sort_as_readdir(&mut list, |e| &e.0);
     Ok(list)
 }
 

@@ -78,6 +78,7 @@ pub(crate) fn entries_of(folder: &str) -> Vec<(String, Kind)> {
         };
         entries.push((entry.file_name().to_string_lossy().into_owned(), kind_of(&entry)));
     }
+    ppo_common::node_fs::sort_as_readdir(&mut entries, |e| &e.0);
     entries
 }
 

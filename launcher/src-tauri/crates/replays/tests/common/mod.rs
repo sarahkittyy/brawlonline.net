@@ -158,6 +158,21 @@ impl Diffs {
         }
     }
 
+    /// As `check`, for a case whose expected answer may be Windows' (the golden files were made by
+    /// running the TypeScript on Windows): on macOS and Linux a difference in such a case is not a
+    /// failure, and the case is printed (UNIX_BUILD.md lists them).
+    #[allow(dead_code)]
+    pub fn check_unless_windows_answer(&mut self, case: &str, ours: &Value, theirs: &Value, windows_answer: bool) {
+        if cfg!(not(windows)) && windows_answer {
+            self.cases += 1;
+            if ppo_replays::js::ipc_stringify(ours) != ppo_replays::js::ipc_stringify(theirs) {
+                eprintln!("not compared on this system (Windows' answer): {case}");
+            }
+            return;
+        }
+        self.check(case, ours, theirs);
+    }
+
     pub fn finish(self, what: &str) {
         if !self.failed.is_empty() {
             let shown: Vec<&String> = self.failed.iter().take(12).collect();

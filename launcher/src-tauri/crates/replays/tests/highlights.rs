@@ -440,7 +440,10 @@ mod golden {
             // (The file's path, which is another at each run, is written as <path>.)
             let escaped = serde_json::to_string(&full).unwrap();
             let text = serde_json::to_string(&ours).unwrap().replace(&escaped[1..escaped.len() - 1], "<path>");
-            diffs.check(case["name"].as_str().unwrap(), &serde_json::from_str(&text).unwrap(), &case["output"]);
+            // A folder: Windows says its size is 0, so the original reads nothing of it and finds no
+            // replay; on macOS and Linux it has a size and the read fails (EISDIR).
+            let name = case["name"].as_str().unwrap();
+            diffs.check_unless_windows_answer(name, &serde_json::from_str(&text).unwrap(), &case["output"], name == "a folder");
         }
         diffs.finish("highlight files");
     }

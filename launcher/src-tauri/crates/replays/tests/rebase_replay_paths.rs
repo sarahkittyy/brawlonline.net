@@ -1,5 +1,7 @@
 //! launcher/src/replays/rebase_replay_paths.test.ts, and the golden file of the moves
 //! (tests/golden/rebase.golden.ts).
+// (The golden test is Windows' only: its helpers are unused elsewhere.)
+#![cfg_attr(not(windows), allow(dead_code, unused_imports))]
 
 mod common;
 
@@ -99,6 +101,9 @@ fn written(p: &str) -> String {
 /// The statements a move ran and the rows of both tables after it, as the TypeScript's were:
 /// `{failed, statements: [{sql, parameters}], files: [[folder, name]], cached: [path]}`, the rows
 /// in the tables' own order.
+// Windows' answer: every case's statements hold the length of a real path, and the golden file's root
+// is a drive ("D:"), where macOS' and Linux' is "" (UNIX_BUILD.md).
+#[cfg(windows)]
 #[test]
 fn golden_rebase() {
     let golden = common::golden("rebase");
