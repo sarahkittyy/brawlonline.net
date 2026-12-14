@@ -62,9 +62,9 @@ fn make_file(file: &Path, count: usize, user_version: i64) -> Vec<Statement> {
 fn sqlite_is_the_version_the_electron_launcher_has() {
     let golden = golden_json("schema.json");
     let db = open_connection(":memory:").unwrap();
-    assert_eq!(first_value(&db, "select sqlite_version()"), golden["sqliteVersion"]);
+    ppo_common::assert_json_eq!(first_value(&db, "select sqlite_version()"), golden["sqliteVersion"]);
     // What better-sqlite3 has on by its build: foreign keys (deleting a file deletes its game).
-    assert_eq!(first_value(&db, "PRAGMA foreign_keys"), json!(1));
+    ppo_common::assert_json_eq!(first_value(&db, "PRAGMA foreign_keys"), json!(1));
 }
 
 #[test]
@@ -95,19 +95,19 @@ fn each_migration_runs_the_statements_kysely_ran_and_leaves_the_same_file() {
                 assert!(is_iso_time(time.as_str().unwrap().as_bytes()), "{time}");
                 parameters.push(json!("<now>"));
             }
-            assert_eq!(json!(parameters), theirs["parameters"], "level {count}: {}", ours.sql);
+            ppo_common::assert_json_eq!(json!(parameters), theirs["parameters"], "level {count}: {}", ours.sql);
         }
 
         let db = open_connection(&file.to_string_lossy()).unwrap();
         assert_eq!(master(&db).to_string(), level["master"].to_string(), "level {count}");
         let rows = all_objects(&db, &Statement::raw("select name from kysely_migration")).unwrap();
-        assert_eq!(json!(rows.iter().map(|r| r["name"].clone()).collect::<Vec<_>>()), level["migrationRows"]);
-        assert_eq!(json!(all_objects(&db, &Statement::raw("select * from kysely_migration_lock")).unwrap()), level["lockRows"]);
-        assert_eq!(first_value(&db, "PRAGMA user_version"), level["userVersion"]);
-        assert_eq!(first_value(&db, "PRAGMA journal_mode"), level["journalMode"]);
-        assert_eq!(first_value(&db, "PRAGMA page_size"), level["pageSize"]);
+        ppo_common::assert_json_eq!(json!(rows.iter().map(|r| r["name"].clone()).collect::<Vec<_>>()), level["migrationRows"]);
+        ppo_common::assert_json_eq!(json!(all_objects(&db, &Statement::raw("select * from kysely_migration_lock")).unwrap()), level["lockRows"]);
+        ppo_common::assert_json_eq!(first_value(&db, "PRAGMA user_version"), level["userVersion"]);
+        ppo_common::assert_json_eq!(first_value(&db, "PRAGMA journal_mode"), level["journalMode"]);
+        ppo_common::assert_json_eq!(first_value(&db, "PRAGMA page_size"), level["pageSize"]);
         drop(db);
-        assert_eq!(json!(std::fs::metadata(&file).unwrap().len()), level["size"], "level {count}");
+        ppo_common::assert_json_eq!(json!(std::fs::metadata(&file).unwrap().len()), level["size"], "level {count}");
 
         // Byte for byte the file the TypeScript made, but for the times the migrations ran.
         let ours = without_times(std::fs::read(&file).unwrap());
@@ -197,7 +197,7 @@ fn create_database_does_and_logs_what_the_original_did() {
         let file = dir.join("replays.sqlite");
         prepare(name, &dir, &file);
         let before = if dir.exists() { json!(files(&dir)) } else { Value::Null };
-        assert_eq!(before, scenario["before"], "{name}: before");
+        ppo_common::assert_json_eq!(before, scenario["before"], "{name}: before");
 
         let captured = ppo_core::log::capture();
         let database = create_database_blocking(if name == "memory" { None } else { Some(&file) }, &migrations_folder);
@@ -211,20 +211,20 @@ fn create_database_does_and_logs_what_the_original_did() {
         }).collect();
         let expected_log: Vec<String> = scenario["log"].as_array().unwrap().iter().map(|l| expected_text(l.as_str().unwrap())).collect();
         assert_eq!(log, expected_log, "{name}: log");
-        assert_eq!(names(&dir), scenario["open"], "{name}: files while open");
+        ppo_common::assert_json_eq!(names(&dir), scenario["open"], "{name}: files while open");
 
         match (database, scenario.get("error")) {
             (Err(error), Some(expected)) => assert_eq!(error.to_string(), expected_text(expected.as_str().unwrap()), "{name}"),
             (Ok(database), None) => {
                 for (pragma, expected) in scenario["pragmas"].as_object().unwrap() {
                     let sql = format!("PRAGMA {pragma}");
-                    assert_eq!(through(&database, move |db| first_value(db, &sql)), *expected, "{name}: {pragma}");
+                    ppo_common::assert_json_eq!(through(&database, move |db| first_value(db, &sql)), *expected, "{name}: {pragma}");
                 }
                 let expected_master = if scenario["master"] == "latest" { &latest } else { &scenario["master"] };
                 assert_eq!(through(&database, master).to_string(), expected_master.to_string(), "{name}: schema");
                 let rows = through(&database, |db| all_objects(db, &Statement::raw("select name from kysely_migration")).unwrap());
-                assert_eq!(json!(rows.iter().map(|r| r["name"].clone()).collect::<Vec<_>>()), scenario["migrationRows"], "{name}");
-                assert_eq!(through(&database, |db| first_value(db, "select count(*) as n from file")), scenario["fileRows"], "{name}");
+                ppo_common::assert_json_eq!(json!(rows.iter().map(|r| r["name"].clone()).collect::<Vec<_>>()), scenario["migrationRows"], "{name}");
+                ppo_common::assert_json_eq!(through(&database, |db| first_value(db, "select count(*) as n from file")), scenario["fileRows"], "{name}");
                 database.destroy_blocking();
                 let closed: Vec<Value> = files(&dir)
                     .into_iter()
@@ -238,7 +238,7 @@ fn create_database_does_and_logs_what_the_original_did() {
                         }
                     })
                     .collect();
-                assert_eq!(json!(closed), scenario["closed"], "{name}: files when closed");
+                ppo_common::assert_json_eq!(json!(closed), scenario["closed"], "{name}: files when closed");
             }
             (ours, theirs) => panic!("{name}: {:?} but the original gave {theirs:?}", ours.map(|_| "a database")),
         }

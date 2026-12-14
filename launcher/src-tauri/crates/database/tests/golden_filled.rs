@@ -127,7 +127,7 @@ fn a_database_goes_between_the_two_launchers() {
     let types = database
         .call_blocking(|db| all_objects(db, &Statement::raw("select typeof(size_bytes) || ' ' || typeof(mtime_ms) as t from highlight_cache order by path")))
         .unwrap();
-    assert_eq!(json!(types), json!([{ "t": "integer real" }, { "t": "integer integer" }]));
+    ppo_common::assert_json_eq!(json!(types), json!([{ "t": "integer real" }, { "t": "integer integer" }]));
     database.destroy_blocking();
     assert_eq!(names(&theirs_dir), ["replays.sqlite"]);
 

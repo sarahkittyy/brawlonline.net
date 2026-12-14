@@ -125,7 +125,7 @@ fn check_search(db: &Connection, folder: Option<&str>, filters: &[ReplayFilter],
     let rows = answer.unwrap_or_else(|err| panic!("{what}: {err:?}"));
     same_statements(what, &statements, &[(entry["sql"].as_str().unwrap().to_string(), entry["parameters"].clone())]);
     let ids: Vec<i64> = rows.iter().map(|row| row._id).collect();
-    assert_eq!(json!(ids), entry["ids"], "{what}: {}", entry["sql"]);
+    ppo_common::assert_json_eq!(json!(ids), entry["ids"], "{what}: {}", entry["sql"]);
     if let Some(full) = entry.get("rowsFull") {
         assert_eq!(text(&json!(rows)), text(full), "{what}");
     }
@@ -182,7 +182,7 @@ pub fn check_filled(db: &Connection, golden: &Value) {
             .collect();
         let types = all_objects(db, &Statement::raw(format!("select {} as t from {table} order by _id", columns.join(" || ")))).unwrap();
         let types: Vec<Value> = types.into_iter().map(|row| row["t"].clone()).collect();
-        assert_eq!(Value::Array(types), golden["types"][table], "{table}: types");
+        ppo_common::assert_json_eq!(Value::Array(types), golden["types"][table], "{table}: types");
     }
 
     // The calls up to the ones that delete: the searches were made before those.
@@ -200,7 +200,7 @@ pub fn check_filled(db: &Connection, golden: &Value) {
         let what = format!("search {index} {} {}", entry["filters"], entry["options"]);
         check_search(db, folder.as_deref(), &filters, entry, &what);
         if let Some(count) = entry.get("count") {
-            assert_eq!(json!(GameRepository::count_games(db, folder.as_deref(), &filters).unwrap()), *count, "{what}: count");
+            ppo_common::assert_json_eq!(json!(GameRepository::count_games(db, folder.as_deref(), &filters).unwrap()), *count, "{what}: count");
             let order: OrderBy = parse(&entry["options"]["orderBy"]);
             let paths = GameRepository::get_all_file_paths(db, folder.as_deref(), &filters, order).unwrap();
             let ids: Vec<Value> = paths
@@ -209,7 +209,7 @@ pub fn check_filled(db: &Connection, golden: &Value) {
                     files.iter().find(|f| f["folder"] == path.folder.as_str() && f["name"] == path.name.as_str()).unwrap()["_id"].clone()
                 })
                 .collect();
-            assert_eq!(Value::Array(ids), entry["pathFileIds"], "{what}: paths");
+            ppo_common::assert_json_eq!(Value::Array(ids), entry["pathFileIds"], "{what}: paths");
         }
     }
 
@@ -227,6 +227,6 @@ pub fn check_filled(db: &Connection, golden: &Value) {
     }
     for table in ["file", "game", "player"] {
         let ids: Vec<Value> = dump(db, table).as_array().unwrap().iter().map(|row| row["_id"].clone()).collect();
-        assert_eq!(Value::Array(ids), golden["after"]["ids"][table], "{table} after the deletes");
+        ppo_common::assert_json_eq!(Value::Array(ids), golden["after"]["ids"][table], "{table} after the deletes");
     }
 }

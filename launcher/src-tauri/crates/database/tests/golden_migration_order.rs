@@ -98,7 +98,7 @@ fn the_errors_name_migrations_in_kyselys_order() {
                 }
             }
         }
-        assert_eq!(json!(steps), scenario["steps"], "{name}: the errors");
-        assert_eq!(answer, scenario["answer"], "{name}: the answer");
+        ppo_common::assert_json_eq!(json!(steps), scenario["steps"], "{name}: the errors");
+        ppo_common::assert_json_eq!(answer, scenario["answer"], "{name}: the answer");
     }
 }
