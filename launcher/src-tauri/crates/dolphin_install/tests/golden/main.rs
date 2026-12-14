@@ -9,8 +9,10 @@ mod zip;
 
 mod brawl_save;
 mod install_trees;
+mod paths;
 mod remote_zip;
 mod sd_cards;
+mod small_files;
 
 /// A golden file of this folder that is gzipped, parsed.
 pub fn golden_gz(name: &str) -> serde_json::Value {
@@ -75,6 +77,6 @@ pub fn whole_numbers(v: serde_json::Value) -> serde_json::Value {
     }
 }
 
-/// Held by the tests that fix the crate's clock (one clock for the process, and the tests of this
-/// binary run at once).
+/// Held by the tests that fix the crate's clock or capture the log (one of each for the process,
+/// and the tests of this binary run at once).
 pub static CLOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());

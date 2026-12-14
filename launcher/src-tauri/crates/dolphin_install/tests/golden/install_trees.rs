@@ -190,6 +190,7 @@ async fn move_step(c: &mut Ctx, name: &str, from: &str, to: &str, rename: Option
 #[cfg(windows)]
 #[tokio::test]
 async fn install_trees_match_the_typescript() {
+    let _globals = crate::CLOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut c = Ctx { root: TempDir::new("install-trees-"), steps: Vec::new() };
     let b = |c: &Ctx, name: &str| c.p(&format!("bundles/{name}"));
     let d = |c: &Ctx, name: &str| c.p(&format!("dest/{name}/netplay"));

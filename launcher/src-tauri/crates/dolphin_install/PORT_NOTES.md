@@ -19,11 +19,11 @@ One Rust module per TypeScript file, with the file's name. Kept current with eve
 
 | TypeScript | Rust | Tests ported / total | Golden cases |
 | --- | --- | --- | --- |
-| `paths.ts` | `src/paths.rs` | 11 / 11 | none yet |
+| `paths.ts` | `src/paths.rs` | 11 / 11 | `paths.json`: 1,344 contexts and 80 other inputs |
 | `disk_space.ts` | `src/disk_space.rs` | 7 / 7 (two of them are `common/disk_space.ts`'s) | none yet |
-| `download.ts` | `src/download.rs` | no test file | none yet |
-| `execute_command.ts` | `src/execute_command.rs` | no test file | none yet |
-| `fetch_latest_version.ts` | `src/fetch_latest_version.rs` | no test file | none |
+| `download.ts` | `src/download.rs` | no test file | `small_files.json`: 9 downloads |
+| `execute_command.ts` | `src/execute_command.rs` | no test file | `small_files.json`: 11 commands |
+| `fetch_latest_version.ts` | `src/fetch_latest_version.rs` | no test file | `small_files.json`: 6 calls |
 | `brawl_save.ts` | `src/brawl_save.rs` | 16 / 16 | `brawl_save.json`: 142 steps |
 | `pplus_builds.ts` (+ `pplus_build_fingerprints.json`, read from `src/`) | `src/pplus_builds.rs` | 13 / 13 (the 3 of `setAsideProjectPlusCard` are in `tests/ported/pplus_release.rs`, with the file the functions are in) | none yet |
 | `pplus_card_update.ts` (+ `pplus_card_updates.json`, read from `src/`) | `src/pplus_card_update.rs` | 6 / 6 | none yet |
@@ -86,11 +86,25 @@ empty then good; another banner size then no banner; a short autosv1; none) by 3
 given folder: every file left by SHA-256, answers and log lines. Then `lacksUnlocksOf` over 40
 saves, `isUsableBrawlSave` over 8 lists, `nandRootFor` over 30 inputs and `brawlSaveDir`.
 
+`paths.json` (from `tests/golden/paths.golden.ts`, on Windows): `defaultDolphinExecutable` (both
+launch types), `defaultUserTemplate` and `defaultPluginLocation` for 1,344 contexts (no platform,
+win32, darwin, linux; each variable unset, empty, blank, padded, non-ASCII, relative; development or
+not; four repository roots incl. UNC and forward slashes; three netplay folders; two resource
+folders), `launcherInstallFolder` for 48, `netplayFolder` for 16, the three folder functions for 7
+folders, the executable names per platform and `launchTypeFolder`.
+
+`small_files.json` (from `tests/golden/small_files.golden.ts`): `downloadLatestDolphin` against a
+raw server on 127.0.0.1 (whole with a length, chunked without one, an escaped name, 404, 500 with
+its own reason, cut short, empty, not a URL, nothing listening), each compared by its request line
+and headers, progress calls, log lines, error and the folder's files; `executeCommand` running Node
+(quoting of spaces, quotes, backslashes, an empty argument, non-ASCII, `%PATH%`, `&|`; stdout,
+stderr, both; exit codes with and without output; 70,000 two-byte characters in pieces; its own
+environment; a program not found, by name and by path); `fetchLatestVersion`'s answer and log line.
+
 ## What is left
 
-Golden files for the files that have none (`pplus_release`, `pplus_versions`,
-`paths`, `pplus_card_update`, `pplus_builds`, `download`, `execute_command`,
-`fetch_latest_version`); their ported tests pass. `pplus_builds_cli.ts` is not ported (see above).
+Golden files for `pplus_release`, `pplus_versions`, `pplus_card_update` and `pplus_builds`;
+their ported tests pass. `pplus_builds_cli.ts` is not ported (see above).
 
 ## How other crates use this
 
@@ -187,6 +201,11 @@ Golden files for the files that have none (`pplus_release`, `pplus_versions`,
 
 ## Needs from others
 
+- `ppo-common`, `node_fetch::NodeFetch`: Node's fetch sends `host` as the first header
+  (`host, connection, accept, accept-language, sec-fetch-mode, user-agent, accept-encoding`);
+  NodeFetch (reqwest) sends the same names and values with `accept-encoding` first and `host`
+  last. A server that logs the order could tell; `small_files.json` shows it (its test compares
+  the headers as sets until then).
 - `ppo-common`, `download::FetchResponse`: the address the answer came from (`response.url` in
   `openRemoteZip`: `const resolved = firstResponse.url || url`, "A release download redirects to a
   signed address: the next requests go straight there"). `fetch::NodeFetch` here is
