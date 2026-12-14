@@ -196,7 +196,8 @@ async fn endpoints() {
     );
     let settle = || tokio::time::sleep(std::time::Duration::from_millis(500));
     let mut steps = Vec::new();
-    let mut record = |name: String, answer: Value| {
+    let current_json = join(&[&dir, "netplay", "emissary-recomp", "current.json"]);
+    let mut record =|name: String, answer: Value| {
         let states: Vec<Value> = recorded.events.lock().unwrap().drain(..).filter(|(c, _)| c == "emissary_state").map(|(_, p)| p).collect();
         let lines: Vec<String> = log.take().iter().filter(|l| l.scope == "dolphin/emissary").map(|l| norm_text(&format!("{} ({}): {}", l.level.name(), l.scope, l.text))).collect();
         steps.push(json!({
@@ -206,6 +207,7 @@ async fn endpoints() {
             "lastState": states.last().map(&norm),
             "log": lines,
             "asked": std::mem::take(&mut *recorded.asked.lock().unwrap()),
+            "currentJson": std::fs::read_to_string(&current_json).ok().map(|t| time.replace_all(&t, "<time>").into_owned()),
         }));
     };
     settle().await;

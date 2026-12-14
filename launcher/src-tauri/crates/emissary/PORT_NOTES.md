@@ -23,12 +23,12 @@ module per TypeScript file, with the file's name. `api.ts` is the page's half an
 | `update_watch.ts` | `update_watch.rs` | 7 / 7 | - |
 | `launch.ts` | `launch.rs` (+ `fsx.rs`: junctions, unlink of a folder link, `mtimeMs`) | 9 / 9 of launch.test.ts, and 9 of emissary.test.ts that test it | - |
 | `emissary.ts` | `emissary.rs` (+ `fetch.rs`: its `Fetch`, Node's fetch, `localReleasesFetch`; `abort.rs`: AbortController) | 60 / 60 of emissary.test.ts' others (69 in all with launch.rs' 9) | pure.golden.ts: parseRelease (164 releases x 6 platforms), releaseFromManifest (22), parseManifest (13), compareTags (225 pairs), parseExtractProgress (14) |
-| `ipc.ts` + `setup.ts` | `ipc.rs` + `setup.rs` | no test file | endpoints.golden.ts: setup and 7 calls over the 4 channels (answers, state events, log, settings calls) |
+| `ipc.ts` + `setup.ts` | `ipc.rs` + `setup.rs` | no test file | endpoints.golden.ts: setup and 7 calls over the 4 channels (answers, state events, log, settings calls, current.json as written) |
 | (the errors thrown) | `error.rs` | - | - |
 
 ## Left
 
-A golden file of the records written (current.json, game.json); the ported tests check what is read back from them. The spawners (runProbe, runExtract, askEngine, tar) have no stand-in program test: the ported tests use doubles, the endpoints golden checks the spawn error of a missing DolphinTool.
+game.json and staged.json have no golden file (current.json's, written by the same code, is in endpoints.golden.ts). The spawners (runProbe, runExtract, askEngine, tar) have no stand-in program test: the ported tests use doubles, the endpoints golden checks the spawn error of a missing DolphinTool.
 
 ## How other crates use this
 

@@ -118,6 +118,7 @@ async function main() {
   setup({ dolphinManager, settingsManager, checkIso });
   const settle = () => new Promise((resolve) => setTimeout(resolve, 500));
   const steps: unknown[] = [];
+  const currentJson = path.join(dir, "netplay", "emissary-recomp", "current.json");
   const record = (name: string, answer: unknown) => {
     const states = events.splice(0, events.length).filter(([c]) => c === "emissary_state");
     steps.push({
@@ -127,6 +128,10 @@ async function main() {
       lastState: states.length ? norm(states[states.length - 1][1]) : null,
       log: takeLog().map(normText),
       asked: asked.splice(0, asked.length),
+      // The record written as it is on disk (its time as "<time>").
+      currentJson: fs.existsSync(currentJson)
+        ? fs.readFileSync(currentJson, "utf8").replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, "<time>")
+        : null,
     });
   };
   await settle();

@@ -16,7 +16,8 @@
    "asked": [
     "onSettingChange(isoPath)",
     "checkIso(<dir>\\brawl.iso)"
-   ]
+   ],
+   "currentJson": null
   },
   {
    "name": "emissary_getState {\"refresh\":false}",
@@ -44,7 +45,8 @@
    "log": [
     "warn (dolphin/emissary): EmissaryRecomp releases come from <dir>\\releases (PPO_EMISSARY_RELEASES)"
    ],
-   "asked": []
+   "asked": [],
+   "currentJson": null
   },
   {
    "name": "emissary_getState {\"refresh\":true}",
@@ -83,7 +85,8 @@
    "stateEvents": false,
    "lastState": null,
    "log": [],
-   "asked": []
+   "asked": [],
+   "currentJson": null
   },
   {
    "name": "emissary_install {}",
@@ -137,7 +140,8 @@
     "warn (dolphin/emissary): EmissaryRecomp v0.7.0 installed",
     "warn (dolphin/emissary): EmissaryRecomp: spawn <dir>\\DolphinTool.exe ENOENT"
    ],
-   "asked": []
+   "asked": [],
+   "currentJson": "{\n  \"v\": 1,\n  \"version\": \"v0.7.0\",\n  \"programBytes\": 77,\n  \"installedAt\": \"<time>\",\n  \"features\": {\n    \"readOnlyCard\": true,\n    \"core\": true,\n    \"playback\": true,\n    \"discImages\": false,\n    \"plusFamily\": false,\n    \"gameSwitch\": false,\n    \"snapshotMaker\": false,\n    \"saveContent\": false,\n    \"switchSnapshots\": false\n  },\n  \"program\": \"WiiCompiled.exe\",\n  \"manifest\": {\n    \"version\": \"v0.7.0\",\n    \"brawlOnline\": \"0.2.40\",\n    \"protocol\": 1\n  }\n}\n"
   },
   {
    "name": "emissary_getState {\"refresh\":false}",
@@ -183,7 +187,8 @@
    "stateEvents": false,
    "lastState": null,
    "log": [],
-   "asked": []
+   "asked": [],
+   "currentJson": "{\n  \"v\": 1,\n  \"version\": \"v0.7.0\",\n  \"programBytes\": 77,\n  \"installedAt\": \"<time>\",\n  \"features\": {\n    \"readOnlyCard\": true,\n    \"core\": true,\n    \"playback\": true,\n    \"discImages\": false,\n    \"plusFamily\": false,\n    \"gameSwitch\": false,\n    \"snapshotMaker\": false,\n    \"saveContent\": false,\n    \"switchSnapshots\": false\n  },\n  \"program\": \"WiiCompiled.exe\",\n  \"manifest\": {\n    \"version\": \"v0.7.0\",\n    \"brawlOnline\": \"0.2.40\",\n    \"protocol\": 1\n  }\n}\n"
   },
   {
    "name": "emissary_cancel {}",
@@ -193,7 +198,8 @@
    "stateEvents": false,
    "lastState": null,
    "log": [],
-   "asked": []
+   "asked": [],
+   "currentJson": "{\n  \"v\": 1,\n  \"version\": \"v0.7.0\",\n  \"programBytes\": 77,\n  \"installedAt\": \"<time>\",\n  \"features\": {\n    \"readOnlyCard\": true,\n    \"core\": true,\n    \"playback\": true,\n    \"discImages\": false,\n    \"plusFamily\": false,\n    \"gameSwitch\": false,\n    \"snapshotMaker\": false,\n    \"saveContent\": false,\n    \"switchSnapshots\": false\n  },\n  \"program\": \"WiiCompiled.exe\",\n  \"manifest\": {\n    \"version\": \"v0.7.0\",\n    \"brawlOnline\": \"0.2.40\",\n    \"protocol\": 1\n  }\n}\n"
   },
   {
    "name": "emissary_remove {}",
@@ -238,7 +244,8 @@
    ],
    "asked": [
     "updateSetting(playProjectPlusWith, \"dolphin\")"
-   ]
+   ],
+   "currentJson": null
   },
   {
    "name": "emissary_getState {}",
@@ -277,7 +284,8 @@
    "stateEvents": false,
    "lastState": null,
    "log": [],
-   "asked": []
+   "asked": [],
+   "currentJson": null
   }
  ]
 }
