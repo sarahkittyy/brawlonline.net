@@ -6545,6 +6545,217 @@
    ]
   },
   {
+   "name": "bad port 1",
+   "stack": "fetch",
+   "tls": false,
+   "calls": [
+    {
+     "path": "/x",
+     "at": 1
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "TypeError",
+      "message": "fetch failed",
+      "cause": {
+       "name": "Error",
+       "message": "bad port"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "bad port 25",
+   "stack": "fetch",
+   "tls": false,
+   "calls": [
+    {
+     "path": "/x",
+     "at": 25
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "TypeError",
+      "message": "fetch failed",
+      "cause": {
+       "name": "Error",
+       "message": "bad port"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "bad port 4190",
+   "stack": "fetch",
+   "tls": false,
+   "calls": [
+    {
+     "path": "/x",
+     "at": 4190
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "TypeError",
+      "message": "fetch failed",
+      "cause": {
+       "name": "Error",
+       "message": "bad port"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "bad port 6679",
+   "stack": "fetch",
+   "tls": false,
+   "calls": [
+    {
+     "path": "/x",
+     "at": 6679
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "TypeError",
+      "message": "fetch failed",
+      "cause": {
+       "name": "Error",
+       "message": "bad port"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "bad port 10080",
+   "stack": "fetch",
+   "tls": false,
+   "calls": [
+    {
+     "path": "/x",
+     "at": 10080
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "TypeError",
+      "message": "fetch failed",
+      "cause": {
+       "name": "Error",
+       "message": "bad port"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "bad port 26",
+   "stack": "fetch",
+   "tls": false,
+   "calls": [
+    {
+     "path": "/x",
+     "at": 26
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "TypeError",
+      "message": "fetch failed",
+      "cause": {
+       "name": "Error",
+       "message": "connect ECONNREFUSED 127.0.0.1:26",
+       "code": "ECONNREFUSED"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "bad port 6680",
+   "stack": "fetch",
+   "tls": false,
+   "calls": [
+    {
+     "path": "/x",
+     "at": 6680
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "TypeError",
+      "message": "fetch failed",
+      "cause": {
+       "name": "Error",
+       "message": "connect ECONNREFUSED 127.0.0.1:6680",
+       "code": "ECONNREFUSED"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "redirect to a bad port",
+   "stack": "fetch",
+   "tls": false,
+   "calls": [
+    {
+     "path": "/from"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: http://127.0.0.1:25/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nhost: 127.0.0.1:<p0>\r\nconnection: keep-alive\r\naccept: */*\r\naccept-language: *\r\nsec-fetch-mode: cors\r\nuser-agent: node\r\naccept-encoding: gzip, deflate\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "error": {
+      "name": "TypeError",
+      "message": "fetch failed",
+      "cause": {
+       "name": "Error",
+       "message": "bad port"
+      }
+     }
+    }
+   ]
+  },
+  {
    "name": "timeout before the answer",
    "stack": "fetch",
    "tls": false,

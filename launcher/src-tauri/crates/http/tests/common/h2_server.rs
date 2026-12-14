@@ -194,6 +194,8 @@ struct State {
     frames: Vec<Value>,
     alpn: Vec<Vec<String>>,
     conns: usize,
+    /// ClientHellos received: 0 when nothing reached the server (every frame comes after one).
+    seen: usize,
     tasks: Vec<JoinHandle<()>>,
 }
 
@@ -493,6 +495,7 @@ impl H2Server {
                     let task = tokio::spawn(async move {
                         let acceptor = tokio_rustls::LazyConfigAcceptor::new(rustls::server::Acceptor::default(), tcp);
                         let Ok(start) = acceptor.await else { return };
+                        state2.lock().unwrap().seen += 1;
                         let offered: Vec<String> = start.client_hello().alpn().map(|list| list.map(|p| String::from_utf8_lossy(p).into_owned()).collect()).unwrap_or_default();
                         let mut config = (*config).clone();
                         let picked = if offered.iter().any(|p| p == "h2") {
@@ -529,6 +532,12 @@ impl H2Server {
         state.frames.clear();
         state.alpn.clear();
         state.conns = 0;
+        state.seen = 0;
+    }
+
+    /// ClientHellos received since `start`.
+    pub fn seen(&self) -> usize {
+        self.state.lock().unwrap().seen
     }
 
     pub fn frames(&self) -> Vec<Value> {

@@ -2208,6 +2208,205 @@
    ]
   },
   {
+   "name": "fetch: restricted port 1",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/x",
+     "at": 1
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: restricted port 25",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/x",
+     "at": 25
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: restricted port 10080",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/x",
+     "at": 10080
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: restricted port 26",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/x",
+     "at": 26
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_CONNECTION_REFUSED"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: restricted port 4190",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/x",
+     "at": 4190
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_CONNECTION_REFUSED"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: restricted port 6679",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/x",
+     "at": 6679
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_CONNECTION_REFUSED"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: restricted port 0",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/x",
+     "at": 0
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_ADDRESS_INVALID"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: restricted port over https",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/x",
+     "at": 25,
+     "scheme": "https"
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: redirect to a restricted port",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/from"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: http://127.0.0.1:25/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     }
+    }
+   ]
+  },
+  {
    "name": "fetch: kept alive",
    "tls": false,
    "calls": [
@@ -4937,6 +5136,233 @@
       "message": "net::ERR_CONNECTION_REFUSED"
      },
      "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: restricted port 1",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/x",
+     "at": 1
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: restricted port 25",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/x",
+     "at": 25
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: restricted port 10080",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/x",
+     "at": 10080
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: restricted port 26",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/x",
+     "at": 26
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_CONNECTION_REFUSED"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: restricted port 4190",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/x",
+     "at": 4190
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_CONNECTION_REFUSED"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: restricted port 6679",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/x",
+     "at": 6679
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_CONNECTION_REFUSED"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: restricted port 0",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/x",
+     "at": 0
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_ADDRESS_INVALID"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: restricted port over https",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/x",
+     "at": 25,
+     "scheme": "https"
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: redirect to a restricted port",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/from"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: http://127.0.0.1:25/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     },
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:25/x",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "http://127.0.0.1:25/x"
+         ]
+        }
+       }
+      }
+     ]
     }
    ]
   },

@@ -89,6 +89,8 @@ struct State {
     recorded: Vec<(usize, usize, Vec<u8>)>,
     alpn: Vec<Option<Vec<String>>>,
     conns: usize,
+    /// Bytes read from the clients (a TLS ClientHello counts as one): 0 when nothing reached the server.
+    seen: usize,
     tasks: Vec<JoinHandle<()>>,
 }
 
@@ -138,6 +140,7 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(mut socket: S, conn: usize, po
             Ok(0) | Err(_) => return,
             Ok(n) => n,
         };
+        state.lock().unwrap().seen += n;
         buf.extend_from_slice(&piece[..n]);
         while let Some(end) = request_end(&buf) {
             let bytes: Vec<u8> = buf.drain(..end).collect();
@@ -243,6 +246,7 @@ impl RawServer {
                             Some(config) => {
                                 let acceptor = tokio_rustls::LazyConfigAcceptor::new(rustls::server::Acceptor::default(), tcp);
                                 let Ok(start) = acceptor.await else { return };
+                                state2.lock().unwrap().seen += 1;
                                 let offered: Option<Vec<String>> = start.client_hello().alpn().map(|list| list.map(|p| String::from_utf8_lossy(p).into_owned()).collect());
                                 let mut config = (*config).clone();
                                 if !alpn || !offered.as_ref().is_some_and(|o| o.iter().any(|p| p == "http/1.1")) {
@@ -274,6 +278,12 @@ impl RawServer {
         state.recorded.clear();
         state.alpn.clear();
         state.conns = 0;
+        state.seen = 0;
+    }
+
+    /// How many bytes reached the server since `start` (a TLS ClientHello counts as one).
+    pub fn seen(&self) -> usize {
+        self.state.lock().unwrap().seen
     }
 
     /// Each request: (connection, port index, bytes).
@@ -329,6 +339,94 @@ pub fn describe(err: &ppo_http::HttpError) -> Value {
         out.insert("cause".into(), describe(cause));
     }
     Value::Object(out)
+}
+
+/// The errors a connection to 127.0.0.1 gets on this PC when the system holds it up (PORTING.md): for
+/// stretches of seconds to minutes, every program's connections there time out or are reset (a Node
+/// process with its own listener, run beside these tests, failed to connect at the same times).
+const HELD_UP_CODES: &[&str] = &["ETIMEDOUT", "ECONNRESET", "UND_ERR_CONNECT_TIMEOUT"];
+const HELD_UP_NET: &[&str] = &["net::ERR_CONNECTION_TIMED_OUT", "net::ERR_TIMED_OUT", "net::ERR_CONNECTION_RESET", "net::ERR_CONNECTION_CLOSED"];
+
+/// Whether an error as `describe` writes it is, or is caused by, one of those.
+fn held_up_error(err: &Value) -> bool {
+    err["code"].as_str().is_some_and(|code| HELD_UP_CODES.contains(&code))
+        || err["message"].as_str().is_some_and(|message| HELD_UP_NET.contains(&message))
+        || (err.get("cause").is_some() && held_up_error(&err["cause"]))
+}
+
+/// Whether a case's run differs from its golden case only because its connections were held up: what reached
+/// the servers is nothing at all (`seen` is 0) or exactly the first part of what the golden case recorded
+/// (`record`, the requests or frames, a strict prefix of `want_record`: a later connection never got
+/// through), and every result that differs is such an error (or a call that never ended, `{"hung": true}`).
+/// Any other difference, or a record that differs in what did arrive, is a real one.
+pub fn held_up(seen: usize, record: &Value, want_record: &Value, got: &Value, want: &Value) -> bool {
+    let (Some(got), Some(want)) = (got.as_array(), want.as_array()) else {
+        return false;
+    };
+    let prefix = match (record.as_array(), want_record.as_array()) {
+        (Some(r), Some(w)) => r.len() < w.len() && w[..r.len()] == r[..],
+        _ => false,
+    };
+    let differs = |(g, w): (&Value, &Value)| g != w;
+    let explained = |(g, w): (&Value, &Value)| g == w || g["hung"] == true || g.get("error").is_some_and(held_up_error);
+    (seen == 0 || prefix) && got.len() == want.len() && got.iter().zip(want).any(differs) && got.iter().zip(want).all(explained)
+}
+
+/// The pauses before a held-up case is run again (the stretches seen lasted up to about four minutes).
+pub const RETRY_PAUSES: [Duration; 5] = [Duration::from_secs(5), Duration::from_secs(15), Duration::from_secs(30), Duration::from_secs(60), Duration::from_secs(120)];
+
+/// One run of a case: the bytes that reached its servers, its record (requests or frames) and results as
+/// the golden file has them, and its differences from the golden case.
+pub struct Attempt {
+    pub seen: usize,
+    pub record: Value,
+    pub results: Value,
+    pub failures: Vec<String>,
+}
+
+/// Waits (at most 5 s) until `count()` reaches `want`: what a client wrote last can reach the server a moment
+/// after the call ended on a loaded PC. A record that never gets there is compared as it is.
+pub async fn settle(want: usize, count: impl Fn() -> usize) {
+    let until = tokio::time::Instant::now() + Duration::from_secs(5);
+    while count() < want && tokio::time::Instant::now() < until {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+/// The cases that were run again, for the line each test prints.
+#[derive(Default)]
+pub struct Retried(Vec<String>);
+
+impl Retried {
+    /// Runs `attempt` until it has no differences, or its differences are not `held_up`, or the pauses are
+    /// used up; gives the last attempt's differences.
+    pub async fn run<F, Fut>(&mut self, name: &str, want_record: &Value, want_results: &Value, mut attempt: F) -> Vec<String>
+    where
+        F: FnMut() -> Fut,
+        Fut: std::future::Future<Output = Attempt>,
+    {
+        let mut tries = 0;
+        loop {
+            let Attempt { seen, record, results, failures } = attempt().await;
+            if failures.is_empty() || tries == RETRY_PAUSES.len() || !held_up(seen, &record, want_record, &results, want_results) {
+                if tries > 0 {
+                    self.0.push(format!("{name} ({tries} {})", if tries == 1 { "time" } else { "times" }));
+                }
+                return failures;
+            }
+            println!("{name}: its connections were held up before reaching the server; running it again in {:?}", RETRY_PAUSES[tries]);
+            tokio::time::sleep(RETRY_PAUSES[tries]).await;
+            tries += 1;
+        }
+    }
+
+    /// The line the test prints: how many cases were run again, and which.
+    pub fn report(&self, test: &str) -> String {
+        match self.0.len() {
+            0 => format!("{test}: no case was run again"),
+            n => format!("{test}: {n} {} run again because connections to 127.0.0.1 were held up: {}", if n == 1 { "case was" } else { "cases were" }, self.0.join(", ")),
+        }
+    }
 }
 
 /// `text` with each of the ports written as `<pN>`.

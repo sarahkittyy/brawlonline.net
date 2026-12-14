@@ -24,6 +24,9 @@ type Call = {
   method?: string;
   path: string;
   port?: number;
+  /** A port of its own (not one of the server's), and its scheme: the restricted ports. */
+  at?: number;
+  scheme?: "http" | "https";
   headers?: [string, string][];
   /** latin1 bytes; for `request` written with `write` then `end`. */
   body?: string;
@@ -214,6 +217,13 @@ for (const api of ["fetch", "request"] as const) {
     ],
   );
   add(`${api}: nothing listens`, [{ api, path: "/none", port: 2 }], []);
+  // Chromium's restricted ports: refused before connecting, also after a redirect, also over https (nothing
+  // listens at any of them; 26, 4190 and 6679 are allowed here, refused by the system); port 0 is no address.
+  for (const at of [1, 25, 10080, 26, 4190, 6679, 0]) {
+    add(`${api}: restricted port ${at}`, [{ api, path: "/x", at }], []);
+  }
+  add(`${api}: restricted port over https`, [{ api, path: "/x", at: 25, scheme: "https" }], []);
+  add(`${api}: redirect to a restricted port`, [{ api, path: "/from" }], one(redirect(302, "http://127.0.0.1:25/x")));
   add(
     `${api}: kept alive`,
     [
@@ -322,7 +332,10 @@ app.whenReady().then(() => {
     const results = [];
     for (const call of job.calls) {
       if (call.waitMs) await new Promise((resolve) => setTimeout(resolve, call.waitMs));
-      const url = (job.tls ? "https" : "http") + "://127.0.0.1:" + (job.port + (call.port || 0)) + call.path;
+      const url =
+        call.at === undefined
+          ? (job.tls ? "https" : "http") + "://127.0.0.1:" + (job.port + (call.port || 0)) + call.path
+          : (call.scheme || "http") + "://127.0.0.1:" + call.at + call.path;
       const run = call.api === "fetch" ? runFetch(call, url, session.defaultSession) : runRequest(call, url, updater);
       results.push(await Promise.race([run, new Promise((resolve) => setTimeout(() => resolve({ hung: true }), 15000))]));
     }

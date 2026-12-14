@@ -68,7 +68,9 @@ true, `type` becomes "cors" after another origin. `manual` hands the 3xx on with
 `unexpected redirect`. Answers: llhttp's refusals with its codes (`HPE_INVALID_CONSTANT`, ...), a 1xx is
 `bad response`, a status under 100 an AssertionError; `gzip`/`x-gzip`/`deflate` (zlib or raw)/`br`
 unpacked in reverse order, an unknown coding leaves the body as it came, a cut gzip ends without an error,
-a damaged one is `terminated` with zlib's text and `Z_DATA_ERROR`. A connection is kept 4 s (or the
+a damaged one is `terminated` with zlib's text and `Z_DATA_ERROR`. The Fetch standard's bad ports (undici's
+`badPorts`: 1, 7, 9, ..., 4190, ..., 6679, 6697, 10080; `undici::BAD_PORTS`) are refused before connecting,
+also as a redirect's target: `fetch failed`, cause `Error: bad port` ("bad port" cases). A connection is kept 4 s (or the
 server's `Keep-Alive: timeout` less 1 s) and is not free for a request made at once after the answer.
 ALPN over TLS: `http/1.1`.
 
@@ -79,7 +81,11 @@ methods other than GET, HEAD, DELETE, OPTIONS, TRACE, CONNECT. No ALPN. A 101 ha
 after the head on (`upgrade`); answers are not unpacked, redirects not followed. Errors: `socket hang up`
 (ECONNRESET), `Parse Error: <reason>` with llhttp's code, `connect ECONNREFUSED <ip>:<port>`.
 
-**Electron net** (`electron_net.json`, 91 cases): `Host`, `Connection: keep-alive`, `Content-Length` (a
+**Electron net** (`electron_net.json`, 109 cases): Chromium 132's restricted ports (the Fetch standard's list
+without 4190 and 6679, `electron_net::RESTRICTED_PORTS`) are `net::ERR_UNSAFE_PORT` before connecting, over
+http and https, for both APIs, and for a redirect's target (`net.request` emits the `redirect` event first);
+port 0 is `net::ERR_ADDRESS_INVALID` ("restricted port" cases; the check is before the connection, so the same
+for HTTP/2, which has no case of its own). `Host`, `Connection: keep-alive`, `Content-Length` (a
 body, or 0 for POST/PUT), the caller's headers (`net.fetch`: lower case, sorted, repeats joined;
 `net.request`: `setHeader` order, a name set again keeps its place with the new case and value),
 `Sec-Fetch-Site: none`, `Sec-Fetch-Mode: no-cors`, `Sec-Fetch-Dest: empty`, then unless set: the session's
@@ -168,10 +174,26 @@ with its default policy; `huffman.rs` is RFC 7541's code table (taken from the `
   ALPN offered, the HTTP/1.1 fallback requests byte for byte and every answer and error. The client's SETTINGS
   ACK is compared by count per connection, not by position. `PPO_HTTP_CASE=<part of a name>` runs only the
   matching cases (in the script and in the test).
-- `cargo test -p ppo-http`: 2 unit tests (errno names, an HPACK round trip), `golden_electron_net` (91 cases,
+- `cargo test -p ppo-http`: 2 unit tests (errno names, an HPACK round trip), `golden_electron_net` (109 cases,
   also comparing the ALPN offered: `h2, http/1.1`), `golden_electron_h2` (131 cases), `golden_node_stacks`
-  (158 cases): all pass. (`golden_node_stacks` failed once in four runs on 2026-12-14 with output that was
-  not kept; it passed the three others. Its keep-alive cases depend on timing: see "Keep-alive timing".)
+  (166 cases), `only_a_held_up_connection_is_run_again`.
+- **Connections this PC holds up.** For stretches of seconds to minutes, connections to 127.0.0.1 on this PC
+  time out (`connect ETIMEDOUT`, undici's 10 s `Connect Timeout Error`, `net::ERR_CONNECTION_TIMED_OUT`) or are
+  reset, for every program: a Node process with its own listener (`net.connect` every 250 ms), run beside the
+  tests on 2026-12-14, failed to connect (ETIMEDOUT after ~300 ms) at exactly the times the golden tests failed
+  (13:54-13:58, 14:57-14:58, 15:03-15:09, 15:14 UTC), and not otherwise. The stalls came with other agents' builds
+  and tests and with this package's own compile loops, but not every time; a pure CPU load did not bring them. Not
+  the stand-in server: its listener (a fresh one per case, tokio's backlog of 1024) is not involved in the
+  probe's failures, and the cases run one at a time. Node's own golden script, run three times under the same
+  compile load, matched its file each time (no stall happened during those runs, so it shows nothing either way).
+  So the three golden tests run a case again (after 5, 15, 30, 60, 120 s) only when its run differs from the
+  golden case in this way alone: what reached the servers is nothing, or exactly the first part of the golden
+  record (a later connection never got through), and every result that differs is such an error or a call that
+  never ended (`tests/common/mod.rs`, `held_up`; the rule's own test is `only_a_held_up_connection_is_run_again`).
+  Any other difference fails at once. Before collecting a case's record the tests wait (at most 5 s) for it to
+  reach the golden's length (a client's last frame, such as an h2 SETTINGS ACK, reached the server after the
+  300 ms pause under load, every other frame and answer equal). Each test prints how many cases were run again
+  (`-- --show-output`).
 
 Making the files again: `node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/node_stacks.golden.ts > src-tauri/crates/http/tests/golden/node_stacks.json`
 (about 2 minutes) and `node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/electron_net.golden.ts <empty scratch folder> > src-tauri/crates/http/tests/golden/electron_net.json`
@@ -286,8 +308,7 @@ half; nothing here touches the other crates.
 2. Switch the clients (list above), one crate at a time, each with its golden tests rerun.
 3. `ppo-main`'s update engine through `NetSession` (it keeps its own golden files; the header lines in its
    PORT_NOTES change from "Differences" to proved).
-4. Within this crate, if wanted: `golden_node_stacks`' one unexplained failure (run it in a loop with
-   `> file 2>&1` and read the differing case); HTTP/2 cases for a server's SETTINGS other than
+4. Within this crate, if wanted: HTTP/2 cases for a server's SETTINGS other than
    `MAX_CONCURRENT_STREAMS 100` (a smaller header table, a larger frame size, a stream limit of 1 with three
    requests at once) and for answers large enough to need this side's WINDOW_UPDATEs (over 3 MB), each a case
    in `electron_h2.golden.ts` and the same in `tests/common/h2_server.rs`.

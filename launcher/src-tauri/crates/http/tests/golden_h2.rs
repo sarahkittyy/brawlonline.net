@@ -157,6 +157,7 @@ async fn golden_electron_h2() {
     let updater_session = Arc::new(NetSession::new(user_agent, locale, Trust::System { extra: vec![cert.clone()] }));
     let only = std::env::var("PPO_HTTP_CASE").ok();
     let mut failures = Vec::new();
+    let mut retried = Retried::default();
     let mut ran = 0;
     for case in golden["cases"].as_array().unwrap() {
         let name = case["name"].as_str().unwrap();
@@ -164,112 +165,142 @@ async fn golden_electron_h2() {
             continue;
         }
         ran += 1;
-        let fill = |text: &str| text.replace("PORT0", &base.to_string()).replace("PORT1", &(base + 1).to_string()).replace("PORT2", &(base + 2).to_string());
-        let server_kind = case["server"].as_str().unwrap();
-        let (mut h2, mut h1) = (None, None);
-        if server_kind.starts_with("h2") {
-            let server = H2Server::listen(&[base, base + 1], cert.clone(), key.clone_key(), server_kind == "h2-only").await;
-            let answers: Vec<Value> = case["answers"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|a| {
-                    let mut a = a.clone();
-                    if let Some(headers) = a["headers"].as_array().cloned() {
-                        a["headers"] = json!(headers.iter().map(|p| json!([p[0], fill(p[1].as_str().unwrap())])).collect::<Vec<_>>());
-                    }
-                    a
-                })
-                .collect();
-            server.start(answers);
-            h2 = Some(server);
-        } else {
-            let server = RawServer::listen_alpn(&[base, base + 1], Some((cert.clone(), key.clone_key())), server_kind != "none").await;
-            server.start(case["answers"].as_array().unwrap().iter().map(Answer::from_json).collect());
-            h1 = Some(server);
-        }
-        let plain = match case["plain"].as_array() {
-            Some(answers) => {
-                let server = RawServer::listen(&[base + 2], None).await;
-                server.start(answers.iter().map(Answer::from_json).collect());
-                Some(server)
-            }
-            None => None,
-        };
-        let mut results = Vec::new();
-        // Calls in groups: a call and those after it marked `together`, started in one turn in order.
-        let mut groups: Vec<Vec<Value>> = Vec::new();
-        for call in case["calls"].as_array().unwrap() {
-            match groups.last_mut() {
-                Some(group) if call["together"] == true => group.push(call.clone()),
-                _ => groups.push(vec![call.clone()]),
-            }
-        }
-        for group in groups {
-            if let Some(ms) = group[0]["waitMs"].as_u64() {
-                tokio::time::sleep(Duration::from_millis(ms)).await;
-            }
-            let runs: Vec<Pin<Box<dyn Future<Output = Value> + Send>>> = group
-                .into_iter()
-                .map(|call| {
-                    let (api, session) = if call["api"] == "fetch" { (Api::Fetch, default_session.clone()) } else { (Api::Request, updater_session.clone()) };
-                    Box::pin(async move {
-                        match tokio::time::timeout(Duration::from_secs(15), run(session, api, call, base)).await {
-                            Ok(result) => result,
-                            Err(_) => json!({ "hung": true }),
-                        }
-                    }) as Pin<Box<dyn Future<Output = Value> + Send>>
-                })
-                .collect();
-            results.extend(join_in_order(runs).await);
-        }
-        tokio::time::sleep(Duration::from_millis(300)).await;
-        let mut got = serde_json::Map::new();
-        if let Some(server) = h2.take() {
-            got.insert("frames".into(), json!(server.frames()));
-            got.insert("alpn".into(), json!(server.alpn()));
-            server.close().await;
-        }
-        if let Some(server) = h1.take() {
-            let requests: Vec<Value> = server.recorded().iter().map(|(conn, port, bytes)| json!({ "conn": conn, "port": port, "bytes": latin1(bytes) })).collect();
-            got.insert("requests".into(), json!(requests));
-            got.insert("alpn".into(), json!(server.alpn()));
-            server.close().await;
-        }
-        if let Some(server) = plain {
-            let requests: Vec<Value> = server.recorded().iter().map(|(conn, port, bytes)| json!({ "conn": conn, "port": port, "bytes": latin1(bytes) })).collect();
-            got.insert("plainRequests".into(), json!(requests));
-            server.close().await;
-        }
-        got.insert("results".into(), json!(results));
-        let got: Value = serde_json::from_str(&masked(&Value::Object(got).to_string(), base)).unwrap();
-        let (mut got_frames, got_acks) = split_acks(&got["frames"]);
-        let (mut want_frames, want_acks) = split_acks(&case["frames"]);
+        // The frames a run's record is a first part of, for `held_up` (as compared below).
+        let mut want_record = split_acks(&case["frames"]).0;
         if !same_port {
-            for frame in got_frames.iter_mut().chain(want_frames.iter_mut()) {
+            for frame in want_record.iter_mut() {
                 if let Some(object) = frame.as_object_mut() {
                     object.remove("block");
                 }
             }
         }
-        if got_frames != want_frames {
-            let first = got_frames.iter().zip(&want_frames).position(|(g, w)| g != w).unwrap_or(got_frames.len().min(want_frames.len()));
-            failures.push(format!(
-                "{name}: frames ({} got, {} want), first difference at {first}\n  got  {}\n  want {}",
-                got_frames.len(),
-                want_frames.len(),
-                got_frames.get(first).map_or("-".into(), |f| f.to_string()),
-                want_frames.get(first).map_or("-".into(), |f| f.to_string())
-            ));
-        }
-        if got_acks != want_acks {
-            failures.push(format!("{name}: SETTINGS ACKs per connection: got {got_acks:?}, want {want_acks:?}"));
-        }
-        for key in ["requests", "plainRequests", "alpn", "results"] {
-            if got[key] != case[key] && !(got[key].is_null() && case[key].is_null()) {
-                failures.push(format!("{name}: {key}\n  got  {}\n  want {}", got[key], case[key]));
+        let want_record = json!(want_record);
+        let attempt = || async {
+            let mut seen = 0;
+            let mut failures = Vec::new();
+            let fill = |text: &str| text.replace("PORT0", &base.to_string()).replace("PORT1", &(base + 1).to_string()).replace("PORT2", &(base + 2).to_string());
+            let server_kind = case["server"].as_str().unwrap();
+            let (mut h2, mut h1) = (None, None);
+            if server_kind.starts_with("h2") {
+                let server = H2Server::listen(&[base, base + 1], cert.clone(), key.clone_key(), server_kind == "h2-only").await;
+                let answers: Vec<Value> = case["answers"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|a| {
+                        let mut a = a.clone();
+                        if let Some(headers) = a["headers"].as_array().cloned() {
+                            a["headers"] = json!(headers.iter().map(|p| json!([p[0], fill(p[1].as_str().unwrap())])).collect::<Vec<_>>());
+                        }
+                        a
+                    })
+                    .collect();
+                server.start(answers);
+                h2 = Some(server);
+            } else {
+                let server = RawServer::listen_alpn(&[base, base + 1], Some((cert.clone(), key.clone_key())), server_kind != "none").await;
+                server.start(case["answers"].as_array().unwrap().iter().map(Answer::from_json).collect());
+                h1 = Some(server);
             }
-        }
+            let plain = match case["plain"].as_array() {
+                Some(answers) => {
+                    let server = RawServer::listen(&[base + 2], None).await;
+                    server.start(answers.iter().map(Answer::from_json).collect());
+                    Some(server)
+                }
+                None => None,
+            };
+            let mut results = Vec::new();
+            // Calls in groups: a call and those after it marked `together`, started in one turn in order.
+            let mut groups: Vec<Vec<Value>> = Vec::new();
+            for call in case["calls"].as_array().unwrap() {
+                match groups.last_mut() {
+                    Some(group) if call["together"] == true => group.push(call.clone()),
+                    _ => groups.push(vec![call.clone()]),
+                }
+            }
+            for group in groups {
+                if let Some(ms) = group[0]["waitMs"].as_u64() {
+                    tokio::time::sleep(Duration::from_millis(ms)).await;
+                }
+                let runs: Vec<Pin<Box<dyn Future<Output = Value> + Send>>> = group
+                    .into_iter()
+                    .map(|call| {
+                        let (api, session) = if call["api"] == "fetch" { (Api::Fetch, default_session.clone()) } else { (Api::Request, updater_session.clone()) };
+                        Box::pin(async move {
+                            match tokio::time::timeout(Duration::from_secs(15), run(session, api, call, base)).await {
+                                Ok(result) => result,
+                                Err(_) => json!({ "hung": true }),
+                            }
+                        }) as Pin<Box<dyn Future<Output = Value> + Send>>
+                    })
+                    .collect();
+                results.extend(join_in_order(runs).await);
+            }
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            let want_count = |key: &str| case[key].as_array().map_or(0, Vec::len);
+            if let Some(server) = &h2 {
+                settle(want_count("frames"), || server.frames().len()).await;
+            }
+            if let Some(server) = &h1 {
+                settle(want_count("requests"), || server.recorded().len()).await;
+            }
+            if let Some(server) = &plain {
+                settle(want_count("plainRequests"), || server.recorded().len()).await;
+            }
+            let mut got = serde_json::Map::new();
+            if let Some(server) = h2.take() {
+                got.insert("frames".into(), json!(server.frames()));
+                got.insert("alpn".into(), json!(server.alpn()));
+                seen += server.seen();
+                server.close().await;
+            }
+            if let Some(server) = h1.take() {
+                let requests: Vec<Value> = server.recorded().iter().map(|(conn, port, bytes)| json!({ "conn": conn, "port": port, "bytes": latin1(bytes) })).collect();
+                got.insert("requests".into(), json!(requests));
+                got.insert("alpn".into(), json!(server.alpn()));
+                seen += server.seen();
+                server.close().await;
+            }
+            if let Some(server) = plain {
+                let requests: Vec<Value> = server.recorded().iter().map(|(conn, port, bytes)| json!({ "conn": conn, "port": port, "bytes": latin1(bytes) })).collect();
+                got.insert("plainRequests".into(), json!(requests));
+                seen += server.seen();
+                server.close().await;
+            }
+            got.insert("results".into(), json!(results));
+            let got: Value = serde_json::from_str(&masked(&Value::Object(got).to_string(), base)).unwrap();
+            let (mut got_frames, got_acks) = split_acks(&got["frames"]);
+            let (mut want_frames, want_acks) = split_acks(&case["frames"]);
+            if !same_port {
+                for frame in got_frames.iter_mut().chain(want_frames.iter_mut()) {
+                    if let Some(object) = frame.as_object_mut() {
+                        object.remove("block");
+                    }
+                }
+            }
+            if got_frames != want_frames {
+                let first = got_frames.iter().zip(&want_frames).position(|(g, w)| g != w).unwrap_or(got_frames.len().min(want_frames.len()));
+                failures.push(format!(
+                    "{name}: frames ({} got, {} want), first difference at {first}\n  got  {}\n  want {}",
+                    got_frames.len(),
+                    want_frames.len(),
+                    got_frames.get(first).map_or("-".into(), |f| f.to_string()),
+                    want_frames.get(first).map_or("-".into(), |f| f.to_string())
+                ));
+            }
+            if got_acks != want_acks {
+                failures.push(format!("{name}: SETTINGS ACKs per connection: got {got_acks:?}, want {want_acks:?}"));
+            }
+            for key in ["requests", "plainRequests", "alpn", "results"] {
+                if got[key] != case[key] && !(got[key].is_null() && case[key].is_null()) {
+                    failures.push(format!("{name}: {key}\n  got  {}\n  want {}", got[key], case[key]));
+                }
+            }
+            Attempt { seen, record: json!(got_frames), results: got["results"].clone(), failures }
+        };
+        failures.extend(retried.run(name, &want_record, &case["results"], attempt).await);
     }
-    assert!(failures.is_empty(), "{} differences in {ran} cases:\n{}", failures.len(), failures.join("\n"));
+    println!("{}", retried.report("golden_electron_h2"));
+    assert!(failures.is_empty(), "{} differences in {ran} cases ({}):\n{}", failures.len(), retried.report("golden_electron_h2"), failures.join("\n"));
 }

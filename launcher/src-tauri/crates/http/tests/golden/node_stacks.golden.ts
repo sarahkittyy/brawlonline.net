@@ -24,6 +24,8 @@ type FetchCall = {
   method?: string;
   path: string;
   port?: number;
+  /** A port of its own (not one of the server's): the bad ports. */
+  at?: number;
   headers?: [string, string][];
   headersAs?: "array" | "object" | "headers";
   body?: Body;
@@ -426,6 +428,13 @@ fetchCase(
 fetchCase("LF line ends", [{ path: "/bad" }], one("HTTP/1.1 200 OK\nContent-Length: 2\nConnection: close\n\nok"));
 fetchCase("nothing listens", [{ path: "/none", port: 2 }], []);
 
+// --- The Fetch standard's bad ports: refused before connecting, also after a redirect (nothing listens at
+// any of them; 26 and 6680 are allowed neighbours, refused by the system).
+for (const at of [1, 25, 4190, 6679, 10080, 26, 6680]) {
+  fetchCase(`bad port ${at}`, [{ path: "/x", at }], []);
+}
+fetchCase("redirect to a bad port", [{ path: "/from" }], one(redirect(302, "http://127.0.0.1:25/x")));
+
 // --- Abort and timeouts.
 fetchCase("timeout before the answer", [{ path: "/slow", timeoutMs: 400 }], [{ raw: "", then: "hang" }]);
 fetchCase("abort before the answer", [{ path: "/slow", abortMs: 400 }], [{ raw: "", then: "hang" }]);
@@ -611,8 +620,8 @@ httpCase(
 );
 
 let PORT = 0;
-const url = (call: { path: string; port?: number }, secure: boolean) =>
-  `${secure ? "https" : "http"}://127.0.0.1:${PORT + (call.port ?? 0)}${call.path}`;
+const url = (call: { path: string; port?: number; at?: number }, secure: boolean) =>
+  `${secure ? "https" : "http"}://127.0.0.1:${call.at ?? PORT + (call.port ?? 0)}${call.path}`;
 
 function headersOf(call: FetchCall): unknown {
   const pairs = call.headers ?? [];
