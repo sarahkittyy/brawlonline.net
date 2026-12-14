@@ -131,6 +131,13 @@ naming gigabytes), which depends on the machine.
   succeeding, and `findstr.exe` printing a 20 MiB disc's lines; the old code failed 6 of the 9. A program
   that fails printing nothing (where the error's own text is shown) is not among them: no program of
   Windows' was found that does so with these arguments; the text is Node's source's.
+  `default_exec` is now `ppo_common::node_exec::exec_file_blocking` (the execFile proved against Node there).
+  spawn.json (`tests/golden/spawn.golden.ts`, Windows): the original's `defaultExec` through `DiscIsoSource`
+  starting ppo-common's stand-in as DolphinTool (a disc path with a space, a file path with one, a
+  failure): command line, environment, working folder, start-up flags, inherited handles, console and job
+  as the program saw them, and what the source gave back. The port's own execFile before failed all 3:
+  it quoted the program's path (`"<dir>\tool\DolphinTool.exe" extract ...`), libuv leaves a path with no
+  space unquoted.
 - `extract_stage_icons_of(sd, write_file, list, dir)` is `extractStageIcons` with its two last
   arguments given (the other games' stage icons use them); `SdSource::open_at` and `from_fat_at`
   likewise.
@@ -201,10 +208,8 @@ Nothing of `src/brawl_assets`.
   original throw a `TypeError`; the port gives the same messages as the TypeScript run unbundled
   (`(manifest.missing ?? []).filter is not a function`, ...), which the bundled launcher words after its
   own variable names.
-- `default_exec` on Windows starts the program libuv found under the name libuv found it by (`pair.exe` for
-  `pair`); the program's own `argv[0]` is that full name where Node gives it the name as passed. Off
-  Windows the program is looked for by the system as Node's is, and the split between emitted and thrown
-  codes is Node's, but nothing of it has been compared there.
+- `default_exec` off Windows: the program is looked for by the system as Node's is, and the split between
+  emitted and thrown codes is Node's, but nothing of it has been compared there.
 - `default_exec`, more than 16 MiB of output: where a piece read from the program ends depends on the pipe
   in both; with only ASCII the cut is at 16 MiB exactly, with other characters it can land a few characters
   apart (Node counts the piece's UTF-8 bytes and cuts it in UTF-16 units, as this does). Which of the

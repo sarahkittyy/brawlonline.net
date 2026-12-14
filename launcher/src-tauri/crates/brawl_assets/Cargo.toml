@@ -23,3 +23,12 @@ indexmap = "2"
 # The filters of the developer tool (examples/cli.rs).
 regex = "1"
 sha2 = "0.11"
+
+# The stand-in program put where DolphinTool would be (tests/spawn.rs): ppo-common's node_probe, built
+# here so that this crate's tests have it. Never a real program.
+[[bin]]
+name = "ppo-brawl-assets-probe"
+path = "../common/node_probe/main.rs"
+test = false
+doctest = false
+bench = false
