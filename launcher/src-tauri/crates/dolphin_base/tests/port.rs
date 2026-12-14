@@ -62,3 +62,5 @@ mod node_spawn;
 mod io_errors;
 #[path = "port/save_errors.rs"]
 mod save_errors;
+#[path = "port/page_objects.rs"]
+mod page_objects;

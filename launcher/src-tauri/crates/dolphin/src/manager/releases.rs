@@ -348,7 +348,7 @@ impl DolphinManager {
         let skipped = paths.len() - group.len();
         let skipped_release = skipped_at.map(|at| releases[at].clone().unwrap_or_else(|| current.clone()));
         let playing = |release: Option<String>, play_anyway: bool| ReplayReleaseDecision {
-            result: ReplayPlayResult::Playing { release: release.clone(), skipped: JsNumber(skipped as f64), skipped_release: skipped_release.clone() },
+            result: ReplayPlayResult::Playing { release: release.clone(), skipped: JsNumber(skipped as f64), skipped_release: Some(skipped_release.clone()) },
             paths: group.clone(),
             release,
             play_anyway,

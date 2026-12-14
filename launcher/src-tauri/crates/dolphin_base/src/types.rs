@@ -625,8 +625,11 @@ pub enum ReplayPlayResult {
     Playing {
         release: Option<String>,
         skipped: JsNumber,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        skipped_release: Option<String>,
+        /// decideReplayRelease writes `{ status, release, skipped, skippedRelease }`, the key always
+        /// there: `Some(None)` is its `undefined` (nothing skipped). `None`: no key, as setup.ts's
+        /// `{ status: "playing", release: null, skipped: 0 }` for an update no Dolphin plays.
+        #[serde(default, skip_serializing_if = "Option::is_none", serialize_with = "release_or_undefined")]
+        skipped_release: Option<Option<String>>,
     },
     #[serde(rename = "needs-files", rename_all = "camelCase")]
     NeedsFiles { release: String, current: String, download_bytes: JsNumber },
@@ -642,6 +645,11 @@ pub enum ReplayPlayResult {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         game: Option<String>,
     },
+}
+
+/// [`ReplayPlayResult::Playing`]'s `skippedRelease` when the key is there: the release, or `undefined`.
+fn release_or_undefined<S: serde::Serializer>(value: &Option<Option<String>>, serializer: S) -> Result<S::Ok, S::Error> {
+    ppo_ipc::js::undefined_if_none(value.as_ref().unwrap_or(&None), serializer)
 }
 
 /// `auto`: on the replays' own release when it is ready; `current`: on the launcher's release anyway.
@@ -1091,8 +1099,9 @@ pub enum DolphinSetupPhase {
 pub struct DolphinDownloadProgress {
     pub current: JsNumber,
     pub total: JsNumber,
-    /// Absent from Slippi-style events (Slippi's Dolphin download).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// `undefined` in Slippi-style events (Slippi's Dolphin download): manager.ts `_onProgress`
+    /// writes `{ current, total, phase }`, so the key is always there.
+    #[serde(default, serialize_with = "ppo_ipc::js::undefined_if_none")]
     pub phase: Option<DolphinSetupPhase>,
 }
 
