@@ -10,11 +10,11 @@ use crate::common::{golden, TempDir};
 fn names_and_picks() {
     let g = golden("folders.json");
     for case in g["names"].as_array().unwrap() {
-        assert_eq!(json!(clean_folder_name(case["folder"].as_str().unwrap())), case["name"], "{case}");
+        ppo_common::assert_json_eq!(json!(clean_folder_name(case["folder"].as_str().unwrap())), case["name"], "{case}");
     }
     for case in g["picks"].as_array().unwrap() {
         let files: Vec<String> = case["files"].as_array().unwrap().iter().map(|f| f.as_str().unwrap().to_owned()).collect();
-        assert_eq!(json!(pick_launcher(&files)), case["launcher"], "{case}");
+        ppo_common::assert_json_eq!(json!(pick_launcher(&files)), case["launcher"], "{case}");
     }
 }
 
@@ -44,6 +44,6 @@ fn folders() {
             Err(e) => json!({ "error": e.message }),
         };
         let want = if case["error"].is_string() { json!({ "error": case["error"] }) } else { case["parts"].clone() };
-        assert_eq!(got, want, "{case}");
+        ppo_common::assert_json_eq!(got, want, "{case}");
     }
 }

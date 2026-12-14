@@ -43,7 +43,7 @@ fn build_hashes_and_code_keys() {
         let lists: Vec<(ModCodeKind, Vec<String>)> = case["lists"].as_array().unwrap().iter().map(code).collect();
         let refs: Vec<(ModCodeKind, &[String])> = lists.iter().map(|(k, l)| (*k, l.as_slice())).collect();
         let got = room_codes_from_lists(names.as_deref(), keys.as_deref(), &refs);
-        assert_eq!(serde_json::to_value(got).unwrap(), case["codes"], "{case}");
+        ppo_common::assert_json_eq!(serde_json::to_value(got).unwrap(), case["codes"], "{case}");
     }
     for case in g["sdHashProgress"].as_array().unwrap() {
         let got = parse_sd_hash_progress(case["line"].as_str().unwrap()).map(|p| json!({ "done": p.done, "total": p.total }));
@@ -105,9 +105,9 @@ fn wads() {
         assert_eq!((tmd, identity, error), (case["tmd"].clone(), case["identity"].clone(), case["error"].clone()), "{case}");
     }
     let mask = |s: String| s.replace(&dir.str(), "<root>");
-    assert_eq!(json!(mask(rt.block_on(wad_identity(&dir.join(&["missing.wad"]))).unwrap_err().message)), g["wadMissing"]);
+    ppo_common::assert_json_eq!(json!(mask(rt.block_on(wad_identity(&dir.join(&["missing.wad"]))).unwrap_err().message)), g["wadMissing"]);
     #[cfg(windows)]
-    assert_eq!(json!(mask(rt.block_on(wad_identity(&dir.str())).unwrap_err().message)), g["wadFolder"]);
+    ppo_common::assert_json_eq!(json!(mask(rt.block_on(wad_identity(&dir.str())).unwrap_err().message)), g["wadFolder"]);
     for case in g["tmdIdentity"].as_array().unwrap() {
         let n = case["length"].as_u64().unwrap() as usize;
         let mut t: Vec<u8> = (0..n).map(|i| ((i * 7 + 3) & 0xff) as u8).collect();
@@ -115,8 +115,8 @@ fn wads() {
             t[0x1de..0x1e0].copy_from_slice(&3u16.to_be_bytes());
         }
         match wad_identity_of_tmd(&t) {
-            Ok(i) => assert_eq!(json!(i), case["identity"]),
-            Err(e) => assert_eq!(json!(e.message), case["error"]),
+            Ok(i) => ppo_common::assert_json_eq!(json!(i), case["identity"]),
+            Err(e) => ppo_common::assert_json_eq!(json!(e.message), case["error"]),
         }
     }
     for case in g["isWadPath"].as_array().unwrap() {
@@ -147,7 +147,7 @@ fn hash_keys_and_parts() {
         let build = BuildPaths { disc_path: dir.join(&[case["disc"].as_str().unwrap()]), launcher_path: full(&case["launcher"]), sd_path: full(&case["sd"]) };
         let key = rt.block_on(build_hash_key(&build)).unwrap_or_else(|e| format!("error: {}", mask(e.message)));
         let sd_key = rt.block_on(sd_hash_key(build.sd_path.as_deref())).unwrap_or_else(|e| format!("error: {}", mask(e.message)));
-        assert_eq!((json!(key), json!(sd_key)), (case["key"].clone(), case["sdKey"].clone()), "{case}");
+        ppo_common::assert_json_eq!((json!(key), json!(sd_key)), (case["key"].clone(), case["sdKey"].clone()), "{case}");
     }
     let reports = g["reports"].clone();
     for case in g["computeBuildParts"].as_array().unwrap() {
@@ -176,7 +176,7 @@ fn hash_keys_and_parts() {
             Ok(parts) => serde_json::to_value(parts).unwrap(),
             Err(e) => json!({ "error": mask(e.message) }),
         };
-        assert_eq!(result, case["result"], "{case}");
+        ppo_common::assert_json_eq!(result, case["result"], "{case}");
         let seen: Vec<Value> = seen.lock().unwrap().clone();
         let want: Vec<(f64, f64)> = case["seen"].as_array().unwrap().iter().map(|r| (r[0].as_f64().unwrap(), r[1].as_f64().unwrap())).collect();
         let got: Vec<(f64, f64)> = seen.iter().map(|r| (r[0].as_f64().unwrap(), r[1].as_f64().unwrap())).collect();

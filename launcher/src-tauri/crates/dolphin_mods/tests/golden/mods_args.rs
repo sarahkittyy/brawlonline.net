@@ -53,6 +53,6 @@ fn command_lines() {
             Err(e) => json!({ "error": mask(&e.message) }),
         };
         let want = if case["error"].is_string() { json!({ "error": case["error"] }) } else { json!({ "args": case["args"] }) };
-        assert_eq!(got, want, "{case}");
+        ppo_common::assert_json_eq!(got, want, "{case}");
     }
 }

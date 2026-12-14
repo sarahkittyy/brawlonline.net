@@ -648,7 +648,7 @@ mod rehash_changed {
         assert_eq!(s(&build, "hash"), combine(BRAWL_NTSC_U_DISC, None, false));
         let mut keyed = build.clone();
         rekey(&mut keyed).await;
-        assert_eq!(build["hashKey"], keyed["hashKey"]);
+        ppo_common::assert_json_eq!(build["hashKey"], keyed["hashKey"]);
         assert_eq!(r.disc_calls.load(Ordering::SeqCst), 1);
     }
 
@@ -661,7 +661,7 @@ mod rehash_changed {
         first.mods.rehash_changed().await;
         assert_eq!(r.disc_calls.load(Ordering::SeqCst), 1);
         assert_eq!(first.settings_value()["modsHashVersion"], BUILD_HASH_VERSION);
-        assert_eq!(first.plain_builds()[1], gone);
+        ppo_common::assert_json_eq!(first.plain_builds()[1], gone);
 
         // The next start: P+'s disc changed since (it is hashed at its next Host or Join, not now).
         write(&s(&pplus, "discPath"), "changed");
@@ -679,7 +679,7 @@ mod rehash_changed {
         let m = r.manager(vec![current.clone()], Opts::default());
         m.mods.rehash_changed().await;
         assert_eq!(r.disc_calls.load(Ordering::SeqCst), 0);
-        assert_eq!(m.plain_builds(), vec![current]);
+        ppo_common::assert_json_eq!(m.plain_builds(), vec![current]);
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -734,8 +734,8 @@ mod brawl_mods_on_the_settings_disc {
         let files = m.mods.check_files("rex").await.unwrap();
         assert_eq!(files.missing, []);
         assert_eq!(s(&files.build, "discPath"), settings_disc);
-        assert_eq!(files.build["hash"], rex["hash"]);
-        assert_eq!(m.find(|b| b["id"] == "tvc").unwrap()["discPath"], other["discPath"]);
+        ppo_common::assert_json_eq!(files.build["hash"], rex["hash"]);
+        ppo_common::assert_json_eq!(m.find(|b| b["id"] == "tvc").unwrap()["discPath"], other["discPath"]);
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -746,7 +746,7 @@ mod brawl_mods_on_the_settings_disc {
         let mut rex = r.old_build("rex", json!({})).await;
         rex["parts"] = json!({ "disc": BRAWL_NTSC_U_DISC, "launcher": null, "sd": false, "sdCard": null });
         let m = r.manager(vec![], Opts { settings: Some(json!({ "modBuilds": [rex], "settings": { "isoPath": settings_disc } })), ..Opts::default() });
-        assert_eq!(m.mods.check_files("rex").await.unwrap().build["discPath"], rex["discPath"]);
+        ppo_common::assert_json_eq!(m.mods.check_files("rex").await.unwrap().build["discPath"], rex["discPath"]);
     }
 }
 
@@ -949,12 +949,12 @@ mod join_by_code {
         m.mods.set_room_game(&hash, Some("rex")).await.unwrap();
         let mut games = Map::new();
         games.insert(hash.clone(), json!("rex"));
-        assert_eq!(m.state()["roomGames"], Value::Object(games));
+        ppo_common::assert_json_eq!(m.state()["roomGames"], Value::Object(games));
         m.mods.join_by_code(by_code("BKSD")).await.unwrap();
         assert_eq!(calls.lock().unwrap().last().unwrap(), &join_opts("rex", "BKSD", "u"));
 
         m.mods.set_room_game(&hash, None).await.unwrap();
-        assert_eq!(m.state()["roomGames"], json!({}));
+        ppo_common::assert_json_eq!(m.state()["roomGames"], json!({}));
         assert!(m.mods.set_room_game(&hash, Some("gone")).await.is_err());
     }
 
@@ -968,12 +968,12 @@ mod join_by_code {
         let m = r.manager(vec![with_card, plain], Opts::default());
         let cards = |root: &str, ids: &[&str]| ModsRoomCardsOptions { uid: "u".into(), room_root: root.into(), build_ids: ids.iter().map(|s| (*s).to_owned()).collect() };
         // The room's card, and no card: nothing to download.
-        assert_eq!(
+        ppo_common::assert_json_eq!(
             Value::Object(m.mods.check_room_cards(cards("card", &["rex", "plain", "gone"])).await.unwrap()),
             json!({ "rex": { "kind": "same" }, "plain": { "kind": "same" } })
         );
         // Another card whose listing the server does not have: asked without a size.
-        assert_eq!(Value::Object(m.mods.check_room_cards(cards("other", &["rex"])).await.unwrap()), json!({ "rex": { "kind": "unknown" } }));
+        ppo_common::assert_json_eq!(Value::Object(m.mods.check_room_cards(cards("other", &["rex"])).await.unwrap()), json!({ "rex": { "kind": "unknown" } }));
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -1048,14 +1048,14 @@ mod brawl_onlines_own_project_plus {
         let mut other = r.old_build("nsmb", json!({ "gameId": "SMNE01" })).await;
         rekey(&mut other).await;
         let m = r.manager(vec![], with_iso(vec![other.clone()], Value::Null));
-        assert_eq!(m.refreshed().await, vec![other.clone()]);
+        ppo_common::assert_json_eq!(m.refreshed().await, vec![other.clone()]);
 
         let iso = install_pplus(&r);
-        assert_eq!(m.refreshed().await, vec![other.clone()]);
+        ppo_common::assert_json_eq!(m.refreshed().await, vec![other.clone()]);
         m.set_iso(json!(iso));
         let builds = m.refreshed().await;
         let (pplus, brawl) = (builds[0].clone(), builds[1].clone());
-        assert_eq!(builds[2..].to_vec(), vec![other.clone()]);
+        ppo_common::assert_json_eq!(builds[2..].to_vec(), vec![other.clone()]);
         assert_match(
             &pplus,
             json!({
@@ -1089,7 +1089,7 @@ mod brawl_onlines_own_project_plus {
 
         // Nothing changed: left as it is.
         r.read_calls.store(0, Ordering::SeqCst);
-        assert_eq!(m.refreshed().await, vec![pplus, brawl, other]);
+        ppo_common::assert_json_eq!(m.refreshed().await, vec![pplus, brawl, other]);
         assert_eq!(r.read_calls.load(Ordering::SeqCst), 0);
     }
 
@@ -1106,13 +1106,13 @@ mod brawl_onlines_own_project_plus {
         assert_match(&moved, json!({ "id": first["id"], "discPath": rev2, "builtIn": true }));
         assert_ne!(moved["hashKey"], first["hashKey"]);
         // The same disc's game data: the same hash, so the same save.
-        assert_eq!(moved["hash"], first["hash"]);
+        ppo_common::assert_json_eq!(moved["hash"], first["hash"]);
 
         m.set_iso(Value::Null);
-        assert_eq!(m.refreshed().await, Vec::<Value>::new());
+        ppo_common::assert_json_eq!(m.refreshed().await, Vec::<Value>::new());
         m.set_iso(json!(rev2));
         let back = m.refreshed().await[0].clone();
-        assert_eq!(back["hash"], first["hash"]);
+        ppo_common::assert_json_eq!(back["hash"], first["hash"]);
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -1211,7 +1211,7 @@ mod brawl_onlines_own_project_plus {
             .await
             .unwrap();
         let hashed = m.mods.hash_build(copy["id"].as_str().unwrap()).await.unwrap();
-        assert_eq!(hashed["hash"], pplus["hash"]);
+        ppo_common::assert_json_eq!(hashed["hash"], pplus["hash"]);
         assert_eq!(hashed["parts"]["sdCard"], "my music");
         let names: Vec<String> = m.plain_builds().iter().map(|b| s(b, "name")).collect();
         assert_eq!(names, ["Project+ v3.2.1", "Super Smash Bros. Brawl (USA)", "My P+"]);
@@ -1232,7 +1232,7 @@ mod brawl_onlines_own_project_plus {
         assert!(err.message.contains("Brawl (USA) is built into Brawl Online"), "{err}");
         let err = m.mods.update_build(&brawl, ModBuildPatch { name: Some("Mine".into()), ..ModBuildPatch::default() }).await.unwrap_err();
         assert!(err.message.contains("Brawl Online's own"), "{err}");
-        assert_eq!(m.plain_builds(), builds);
+        ppo_common::assert_json_eq!(m.plain_builds(), builds);
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -1334,7 +1334,7 @@ mod brawl_onlines_own_project_plus {
         let codes = room_codes(&arg);
         assert!(!codes.is_empty());
         let keys: Vec<String> = codes.iter().map(|c| code_key(c.kind, &c.lines)).collect();
-        assert_eq!(arg["codeKeys"], json!(keys));
+        ppo_common::assert_json_eq!(arg["codeKeys"], json!(keys));
         m.close_all().await;
     }
 
@@ -1564,7 +1564,7 @@ mod brawl_onlines_own_project_plus {
         // No Brawl disc: the catalog's games leave with the two built-in ones, and come back with it.
         m.set_iso(Value::Null);
         m.mods.refresh_built_in().await;
-        assert_eq!(m.plain_builds(), Vec::<Value>::new());
+        ppo_common::assert_json_eq!(m.plain_builds(), Vec::<Value>::new());
         m.set_iso(json!(iso));
         m.refreshed().await;
         assert_match(&catalog(&m, "rex"), json!({ "name": "REX 2" }));
@@ -1867,7 +1867,7 @@ mod room_codes {
         });
         let m = r.manager(vec![mario_party(&r, json!({})).await], Opts { code_database: Some(code_database), ..Opts::default() });
         let CodeListsAnswer { codes, lists } = m.mods.code_lists("mp6").await.unwrap();
-        assert_eq!(ppo_ipc::js::plain(codes), json!({ "on": [], "yours": [], "changed": false }));
+        ppo_common::assert_json_eq!(ppo_ipc::js::plain(codes), json!({ "on": [], "yours": [], "changed": false }));
         assert_eq!(lists.own.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["Mine"]);
         assert_eq!(lists.own_files, [node_path::join(&[&own(&r), "GameSettings", "GP6E01.ini"])]);
         // Dolphin's list for Mario Party 6 (dolphin_codes.json).
@@ -1928,10 +1928,10 @@ mod room_codes {
             .unwrap();
         let clean = json!({ "name": "Turn count 30", "kind": "gecko", "lines": ["0426B6A0 0000001E"] });
         let kept = ppo_ipc::js::plain(kept);
-        assert_eq!(kept, json!({ "yours": [clean], "on": [with(&clean, json!({ "source": "yours" }))], "changed": true }));
-        assert_eq!(m.plain_builds()[0]["codes"], kept);
+        ppo_common::assert_json_eq!(kept, json!({ "on": [with(&clean, json!({ "source": "yours" }))], "yours": [clean], "changed": true }));
+        ppo_common::assert_json_eq!(m.plain_builds()[0]["codes"], kept);
         m.mods.host(host_opts("mp6", None, None)).await.unwrap();
-        assert_eq!(m.launches()[0]["codes"], json!([clean]));
+        ppo_common::assert_json_eq!(m.launches()[0]["codes"], json!([clean]));
         let empty = || ModBuildCodes::default();
         assert!(m.mods.set_codes("mp6", empty()).await.unwrap_err().message.contains("Leave the room"));
         m.close_all().await;
@@ -2034,7 +2034,7 @@ mod plays_search_room {
         // Done: a slot the host opens again stays open.
         room_file(&r, "AAAA", &[1], &[4], "", "h");
         tokio::time::sleep(Duration::from_millis(1200)).await;
-        assert_eq!(request(&r), json!({}));
+        ppo_common::assert_json_eq!(request(&r), json!({}));
         m.close_all().await;
         assert_eq!(m.state()["search"], false);
     }

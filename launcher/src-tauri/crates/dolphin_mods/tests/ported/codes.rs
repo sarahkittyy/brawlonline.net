@@ -63,12 +63,12 @@ fn give_their_codes_as_dolphin_reads_them() {
         ]
         .join("\r\n"),
     );
-    // (toEqual: the keys' order aside.)
+    // (In codes.ts' order: name, kind, lines and enabled, then author and notes when there are.)
     let got: Vec<serde_json::Value> = ini.codes.iter().map(|c| serde_json::to_value(c).unwrap()).collect();
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         got,
         vec![
-            json!({ "name": "Netplay Safe Kill Music", "author": "Dan Salvato, Summate", "kind": "gecko", "lines": ["C21C28BC 00000002"], "notes": "First note\nSecond note", "enabled": false }),
+            json!({ "name": "Netplay Safe Kill Music", "kind": "gecko", "lines": ["C21C28BC 00000002"], "enabled": false, "author": "Dan Salvato, Summate", "notes": "First note\nSecond note" }),
             json!({ "name": "On Already", "kind": "gecko", "lines": ["04001234 00000001"], "enabled": true }),
             json!({ "name": "Has Options", "kind": "gecko", "lines": ["0412XXXX 00000001"], "enabled": false }),
             // An AR code's whole title is its name.
@@ -124,12 +124,12 @@ fn is_read_as_dolphins_download_codes_reads_it_each_versions_codes_saying_their_
     ]
     .join("\r\n");
     let got: Vec<serde_json::Value> = parse_database_codes(&text).iter().map(|c| serde_json::to_value(c).unwrap()).collect();
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         got,
         vec![
-            json!({ "name": "Target Test Never Ends", "author": "Link Master", "kind": "gecko", "lines": ["041C3374 38030000"], "notes": "Version 1.0" }),
-            json!({ "name": "Unrestricted Pause Camera", "author": "Link Master", "kind": "gecko", "lines": ["04450F94 42000000", "04450F98 42000000"], "notes": "Version 1.0\nCo-author: Jay007" }),
-            json!({ "name": "Target Test Never Ends", "author": "Link Master", "kind": "gecko", "lines": ["041C3CD8 38030000"], "notes": "Version 1.1" }),
+            json!({ "name": "Target Test Never Ends", "kind": "gecko", "lines": ["041C3374 38030000"], "author": "Link Master", "notes": "Version 1.0" }),
+            json!({ "name": "Unrestricted Pause Camera", "kind": "gecko", "lines": ["04450F94 42000000", "04450F98 42000000"], "author": "Link Master", "notes": "Version 1.0\nCo-author: Jay007" }),
+            json!({ "name": "Target Test Never Ends", "kind": "gecko", "lines": ["041C3CD8 38030000"], "author": "Link Master", "notes": "Version 1.1" }),
         ]
     );
 }
@@ -206,10 +206,10 @@ const MINE: &str = "[Gecko]\n+$Mine\n04000000 00000001";
 #[test]
 fn are_the_launchers_list_for_the_games_exact_id_each_on_by_default_or_not() {
     let got: Vec<serde_json::Value> = v1().iter().map(|c| serde_json::to_value(c).unwrap()).collect();
-    assert_eq!(
+    ppo_common::assert_json_eq!(
         got,
         vec![
-            json!({ "name": "All Characters", "author": "James", "kind": "gecko", "lines": ["043EBA84 FFFFFFFF"], "enabled": true }),
+            json!({ "name": "All Characters", "kind": "gecko", "lines": ["043EBA84 FFFFFFFF"], "enabled": true, "author": "James" }),
             json!({ "name": "Optional", "kind": "gecko", "lines": ["04000010 00000001"], "enabled": false }),
         ]
     );

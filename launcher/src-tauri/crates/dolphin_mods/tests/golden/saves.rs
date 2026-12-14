@@ -44,10 +44,10 @@ fn data_bins_names_and_titles() {
             }),
             Err(e) => err_obj(e.message),
         };
-        assert_eq!(result, case["result"], "{}", case["spec"]);
+        ppo_common::assert_json_eq!(result, case["result"], "{}", case["spec"]);
     }
     for (n, want) in [0usize, 100, 0xf0c0, 0xf0c0 + 0x7f].iter().zip(g["smallBins"].as_array().unwrap()) {
-        assert_eq!(json!(read_data_bin(&vec![3u8; *n]).unwrap_err().message), *want);
+        ppo_common::assert_json_eq!(json!(read_data_bin(&vec![3u8; *n]).unwrap_err().message), *want);
     }
     for case in g["escape"].as_array().unwrap() {
         assert_eq!(escape_nand_name(case["name"].as_str().unwrap()), case["escaped"].as_str().unwrap(), "{case}");
@@ -55,9 +55,9 @@ fn data_bins_names_and_titles() {
     for case in g["titles"].as_array().unwrap() {
         let t = case["titleId"].as_str().unwrap();
         let game = title_game_id(t).map(Value::from).unwrap_or_else(|e| err_obj(e.message));
-        assert_eq!(game, case["gameId"], "{case}");
+        ppo_common::assert_json_eq!(game, case["gameId"], "{case}");
         #[cfg(windows)]
-        assert_eq!(title_data_dir("S", t).map(Value::from).unwrap_or_else(|e| err_obj(e.message)), case["dataDir"], "{case}");
+        ppo_common::assert_json_eq!(title_data_dir("S", t).map(Value::from).unwrap_or_else(|e| err_obj(e.message)), case["dataDir"], "{case}");
     }
     for case in g["titleIdHex"].as_array().unwrap() {
         assert_eq!(title_id_hex(case["id"].as_f64().unwrap()).unwrap(), case["hex"].as_str().unwrap());
@@ -66,7 +66,7 @@ fn data_bins_names_and_titles() {
     {
         let dirs: Vec<String> =
             ["14E34197D0329E2E".to_owned() + &"0".repeat(48), "abc".into(), "".into(), "日本語のハッシュ値ですよ十六文字超".into()].iter().map(|h| save_store_dir("U", h)).collect();
-        assert_eq!(json!(dirs), g["storeDirs"]);
+        ppo_common::assert_json_eq!(json!(dirs), g["storeDirs"]);
     }
 }
 
@@ -86,7 +86,7 @@ fn finds_and_imports() {
             Ok(f) => json!(mask(&f)),
             Err(e) => err_obj(mask(&e.message)),
         };
-        assert_eq!(found, case["found"], "{case}");
+        ppo_common::assert_json_eq!(found, case["found"], "{case}");
     }
     let user = root.join(&["User"]);
     std::fs::create_dir_all(&user).unwrap();
@@ -133,10 +133,10 @@ fn finds_and_imports() {
             }
             Err(e) => err_obj(mask(&e.message)),
         };
-        assert_eq!(result, case["result"], "{n}");
+        ppo_common::assert_json_eq!(result, case["result"], "{n}");
         let mut tree = Vec::new();
         list_tree(std::path::Path::new(&user), "", &mut tree);
         tree.sort();
-        assert_eq!(json!(tree), case["tree"], "{n}");
+        ppo_common::assert_json_eq!(json!(tree), case["tree"], "{n}");
     }
 }

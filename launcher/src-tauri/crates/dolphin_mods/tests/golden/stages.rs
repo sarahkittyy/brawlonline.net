@@ -30,11 +30,11 @@ fn switch_files() {
     let g = golden("stages.json");
     for case in g["files"].as_array().unwrap() {
         let rss = hex(&case["rss"]);
-        assert_eq!(json!(switch_file_pages(&rss)), case["pages"], "{}", case["rss"]);
+        ppo_common::assert_json_eq!(json!(switch_file_pages(&rss)), case["pages"], "{}", case["rss"]);
         let without = without_stages(&rss, &ids(&case["hide"]));
-        assert_eq!(json!(without.map(|w| to_hex(&w))), case["without"], "{}", case["rss"]);
+        ppo_common::assert_json_eq!(json!(without.map(|w| to_hex(&w))), case["without"], "{}", case["rss"]);
         let random = random_switch(&rss, &pages(&case["switchPages"]), &ids(&case["stages"]));
-        assert_eq!(json!(random.map(|w| to_hex(&w))), case["random"], "{}", case["rss"]);
+        ppo_common::assert_json_eq!(json!(random.map(|w| to_hex(&w))), case["random"], "{}", case["rss"]);
     }
 }
 
@@ -63,9 +63,9 @@ fn cards() {
             let push = move |m: &str| l.lock().unwrap().push(m.to_owned());
             let fix = netplay_stage_switch_fix_sync(&image, folder, game, Some(&push));
             let files: Vec<Value> = fix.iter().map(|f| json!({ "sdPath": f.sd_path, "data": to_hex(&f.data) })).collect();
-            assert_eq!(json!(files), run["files"], "card {i} {folder} {game}");
+            ppo_common::assert_json_eq!(json!(files), run["files"], "card {i} {folder} {game}");
             let logs: Vec<String> = logs.lock().unwrap().iter().map(|m| mask(m)).collect();
-            assert_eq!(json!(logs), run["logs"], "card {i} {folder} {game}");
+            ppo_common::assert_json_eq!(json!(logs), run["logs"], "card {i} {folder} {game}");
         }
         std::fs::remove_file(&image).unwrap();
     }
@@ -79,7 +79,7 @@ fn cards() {
             let push = move |m: &str| l.lock().unwrap().push(m.to_owned());
             let fix = netplay_stage_switch_fix_sync(&image, "Mod", game, Some(&push));
             let logs: Vec<String> = logs.lock().unwrap().iter().map(|m| mask(m)).collect();
-            assert_eq!(&json!({ "image": mask(&image), "game": game, "files": fix.len(), "logs": logs }), errors.next().unwrap());
+            ppo_common::assert_json_eq!(&json!({ "image": mask(&image), "game": game, "files": fix.len(), "logs": logs }), errors.next().unwrap());
         }
     }
 }

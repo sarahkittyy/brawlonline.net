@@ -128,7 +128,7 @@ fn boots_the_disc_itself_without_an_sd_card_for_a_vanilla_build_and_joins_by_cod
     let json = format!(r#"{{"join":"KFQB","build":{{"hash":"{}","name":"Brawl"}},"controller":"wiimote"}}"#, f.hash);
     assert_eq!(args[args.len() - 4..], ["-e".to_owned(), f.disc.clone(), "--mods-room".into(), json]);
     let parsed: serde_json::Value = serde_json::from_str(args.last().unwrap()).unwrap();
-    assert_eq!(parsed, serde_json::json!({ "join": "KFQB", "build": { "hash": f.hash, "name": "Brawl" }, "controller": "wiimote" }));
+    ppo_common::assert_json_eq!(parsed, serde_json::json!({ "join": "KFQB", "build": { "hash": f.hash, "name": "Brawl" }, "controller": "wiimote" }));
 }
 
 #[test]

@@ -99,7 +99,7 @@ fn is_in_the_hash_only_when_there_are_some_so_other_builds_keep_theirs() {
     let with_codes = with_card_codes(&build(), Some(codes));
     assert_eq!(with_codes["parts"]["codes"], "/codes/rsbe01.gct|/gameconfig.txt");
     assert_ne!(with_codes["hash"], build()["hash"]);
-    assert_eq!(with_card_codes(&with_codes, None)["hash"], build()["hash"]);
+    ppo_common::assert_json_eq!(with_card_codes(&with_codes, None)["hash"], build()["hash"]);
     assert_eq!(combine_build_hash(&parts(None)), combine_build_hash(&parts(Some(None))));
 }
 
@@ -111,7 +111,7 @@ fn is_not_used_with_a_launcher_which_brings_its_own() {
     let mut launcher = build();
     launcher.insert("launcherPath".into(), "/rex.elf".into());
     launcher.insert("cardCodes".into(), serde_json::to_value(&codes).unwrap());
-    assert_eq!(with_card_codes(&launcher, Some(codes.clone()))["hash"], build()["hash"]);
+    ppo_common::assert_json_eq!(with_card_codes(&launcher, Some(codes.clone()))["hash"], build()["hash"]);
     assert_eq!(active_card_codes(None, Some("/sd.raw"), Some(&codes)), Some(&codes));
 }
 

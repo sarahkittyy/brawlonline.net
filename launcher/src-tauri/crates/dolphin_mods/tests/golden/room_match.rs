@@ -27,10 +27,10 @@ fn matches_and_labels() {
             "choices": m.choices.iter().map(|b| b.id.clone()).collect::<Vec<_>>(),
             "sure": m.sure,
         });
-        assert_eq!(got, case["match"], "{case}");
+        ppo_common::assert_json_eq!(got, case["match"], "{case}");
     }
     for case in g["labels"].as_array().unwrap() {
         let b: ModBuild = serde_json::from_value(case["build"].clone()).unwrap();
-        assert_eq!(json!(disc_label(&b)), case["label"], "{case}");
+        ppo_common::assert_json_eq!(json!(disc_label(&b)), case["label"], "{case}");
     }
 }

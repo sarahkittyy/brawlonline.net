@@ -105,17 +105,17 @@ fn saves_packed_unpacked_and_written() {
             Ok(None) => Value::Null,
             Err(e) => json!({ "error": message(&e) }),
         };
-        assert_eq!(result, case["result"], "{name}: {}", case["tree"]);
+        ppo_common::assert_json_eq!(result, case["result"], "{name}: {}", case["tree"]);
     }
     assert_eq!(pack_room_save_sync(&root.join(&["nothing"]), RoomSaveKind::Wii).unwrap(), None);
     assert!(g["missing"].is_null());
 
     for (case, p) in g["unpacks"].as_array().unwrap().iter().zip(&good) {
-        assert_eq!(json!(p.key), case["key"]);
-        assert_eq!(unpack_result(&p.pack, Some(&p.key)), case["result"]);
+        ppo_common::assert_json_eq!(json!(p.key), case["key"]);
+        ppo_common::assert_json_eq!(unpack_result(&p.pack, Some(&p.key)), case["result"]);
     }
     for case in g["damaged"].as_array().unwrap().iter().chain(g["headers"].as_array().unwrap()) {
-        assert_eq!(unpack_result(&hex(case["pack"].as_str().unwrap()), None), case["result"], "{case}");
+        ppo_common::assert_json_eq!(unpack_result(&hex(case["pack"].as_str().unwrap()), None), case["result"], "{case}");
     }
 
     let user = root.join(&["User"]);
@@ -130,15 +130,15 @@ fn saves_packed_unpacked_and_written() {
                 Ok(d) => json!(mask(&d)),
                 Err(e) => json!({ "error": message(&e) }),
             };
-            assert_eq!(result, case["result"]);
-            assert_eq!(json!(list_tree(&online)), case["tree"]);
+            ppo_common::assert_json_eq!(result, case["result"]);
+            ppo_common::assert_json_eq!(json!(list_tree(&online)), case["tree"]);
         }
     }
     clear_start_saves_sync(&user, Some(&root.join(&["User", "Online", "room-saves", &good[0].key[..16]])));
-    assert_eq!(json!(list_tree(&online)), g["afterClear"]);
+    ppo_common::assert_json_eq!(json!(list_tree(&online)), g["afterClear"]);
     clear_start_saves_sync(&user, None);
-    assert_eq!(json!(list_tree(&online)), g["afterClearAll"]);
-    assert_eq!(json!(message(&write_start_save_sync(&user, &good[0].pack, &"0".repeat(64), None).unwrap_err())), g["wrongKey"]);
+    ppo_common::assert_json_eq!(json!(list_tree(&online)), g["afterClearAll"]);
+    ppo_common::assert_json_eq!(json!(message(&write_start_save_sync(&user, &good[0].pack, &"0".repeat(64), None).unwrap_err())), g["wrongKey"]);
 }
 
 #[cfg(windows)]
@@ -160,10 +160,10 @@ fn collect_vff_titles_requests_and_statuses() {
     vffs.push(empty_collect_vff_sync(&vff_user, &x).unwrap());
     vffs.push(empty_collect_vff_sync(&vff_user, EMPTY_COLLECT_VFF_SHA256).unwrap());
     vffs.push(empty_collect_vff_sync(&vff_user, &sha256_hex(b"y")).unwrap());
-    assert_eq!(json!(vffs.iter().map(|v| v.as_deref().map(mask)).collect::<Vec<_>>()), g["vffs"]);
+    ppo_common::assert_json_eq!(json!(vffs.iter().map(|v| v.as_deref().map(mask)).collect::<Vec<_>>()), g["vffs"]);
 
     for case in g["brawlTitles"].as_array().unwrap() {
-        assert_eq!(json!(is_brawl_title(case[0].as_str())), case[1], "{case}");
+        ppo_common::assert_json_eq!(json!(is_brawl_title(case[0].as_str())), case[1], "{case}");
     }
 
     let online = root.join(&["Online"]);
@@ -174,9 +174,9 @@ fn collect_vff_titles_requests_and_statuses() {
         let text = std::fs::read_to_string(ppo_common::node_path::join(&[&online, MODS_REQUEST_FILE])).unwrap();
         let created: Value = serde_json::from_str(&text).unwrap();
         let masked = text.replacen(&id, "<id>", 1).replacen(created["createdAt"].as_str().unwrap(), "<createdAt>", 1);
-        assert_eq!(json!(masked), case["text"]);
+        ppo_common::assert_json_eq!(json!(masked), case["text"]);
         let files: Vec<String> = std::fs::read_dir(&online).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
-        assert_eq!(json!(files), case["files"]);
+        ppo_common::assert_json_eq!(json!(files), case["files"]);
     }
     let status_file = ppo_common::node_path::join(&[&online, MODS_STATUS_FILE]);
     for case in g["statuses"].as_array().unwrap() {
@@ -188,12 +188,12 @@ fn collect_vff_titles_requests_and_statuses() {
         assert_eq!(serde_json::to_string(&got).unwrap(), serde_json::to_string(&case["status"]).unwrap(), "{case}");
     }
     clear_mod_room_files_sync(&online);
-    assert_eq!(json!(std::fs::read_dir(&online).unwrap().count()), json!(g["cleared"].as_array().unwrap().len()));
+    ppo_common::assert_json_eq!(json!(std::fs::read_dir(&online).unwrap().count()), json!(g["cleared"].as_array().unwrap().len()));
     clear_mod_room_files_sync(&root.join(&["no-such"]));
 
     let tz: chrono_tz::Tz = "America/New_York".parse().unwrap();
     let now = g["freshNow"].as_f64().unwrap();
     for case in g["fresh"].as_array().unwrap() {
-        assert_eq!(json!(is_fresh_status(case["date"].as_str().unwrap(), now, &tz)), case["fresh"], "{case}");
+        ppo_common::assert_json_eq!(json!(is_fresh_status(case["date"].as_str().unwrap(), now, &tz)), case["fresh"], "{case}");
     }
 }

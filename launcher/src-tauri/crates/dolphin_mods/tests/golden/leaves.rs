@@ -14,7 +14,7 @@ fn leaves() -> Value {
 
 #[test]
 fn builds_are_the_tables() {
-    assert_eq!(serde_json::to_value(plus_family_builds()).unwrap(), leaves()["builds"]);
+    ppo_common::assert_json_eq!(serde_json::to_value(plus_family_builds()).unwrap(), leaves()["builds"]);
 }
 
 #[test]
@@ -29,22 +29,22 @@ fn game_keys() {
 fn names_folders_and_replays() {
     let g = leaves();
     for case in g["codeFolders"].as_array().unwrap() {
-        assert_eq!(json!(code_folders(case["folder"].as_str().unwrap())), case["folders"], "{case}");
+        ppo_common::assert_json_eq!(json!(code_folders(case["folder"].as_str().unwrap())), case["folders"], "{case}");
     }
     for case in g["plainBuildName"].as_array().unwrap() {
         assert_eq!(plain_build_name(case["name"].as_str().unwrap(), opt_str(&case["catalogId"])), case["plain"].as_str().unwrap(), "{case}");
     }
     for case in g["replays"].as_array().unwrap() {
         let build = opt_str(&case["gameBuild"]);
-        assert_eq!(json!(replay_mod_build(build).map(|b| b.id.clone())), case["modBuild"], "{case}");
-        assert_eq!(json!(replay_mod_name(build)), case["modName"], "{case}");
-        assert_eq!(serde_json::to_value(replay_plays_on(build, opt_str(&case["pplusRelease"]), "v3.2.1")).unwrap(), case["playsOn"], "{case}");
+        ppo_common::assert_json_eq!(json!(replay_mod_build(build).map(|b| b.id.clone())), case["modBuild"], "{case}");
+        ppo_common::assert_json_eq!(json!(replay_mod_name(build)), case["modName"], "{case}");
+        ppo_common::assert_json_eq!(serde_json::to_value(replay_plays_on(build, opt_str(&case["pplusRelease"]), "v3.2.1")).unwrap(), case["playsOn"], "{case}");
     }
     for case in g["releases"].as_array().unwrap() {
-        assert_eq!(json!(mod_id_from_release(opt_str(&case["release"]))), case["id"], "{case}");
+        ppo_common::assert_json_eq!(json!(mod_id_from_release(opt_str(&case["release"]))), case["id"], "{case}");
     }
     let keys: Vec<String> = ["cobalt-1.34", "", "日本"].iter().map(|id| mod_release_key(id)).collect();
-    assert_eq!(json!(keys), g["releaseKeys"]);
+    ppo_common::assert_json_eq!(json!(keys), g["releaseKeys"]);
     for case in g["paths"].as_array().unwrap() {
         let folder = case["folder"].as_str().unwrap();
         assert_eq!(plus_family_plugin_path(folder), case["plugin"].as_str().unwrap());
@@ -52,13 +52,13 @@ fn names_folders_and_replays() {
         assert_eq!(plus_family_sd_card_folder("C:\\n\\Netplay", folder), case["sd"].as_str().unwrap());
     }
     for case in g["ids"].as_array().unwrap() {
-        assert_eq!(json!(plus_family_build(case["id"].as_str().unwrap()).map(|b| b.id.clone())), case["build"]);
+        ppo_common::assert_json_eq!(json!(plus_family_build(case["id"].as_str().unwrap()).map(|b| b.id.clone())), case["build"]);
     }
     #[cfg(windows)]
     for case in g["gameSettings"].as_array().unwrap() {
         let build = plus_family_build(case["id"].as_str().unwrap()).unwrap().clone();
         let card = PlusFamilyCard { build, key: String::new(), boot_file: case["bootFile"].as_str().unwrap().to_owned() };
-        assert_eq!(serde_json::to_value(plus_family_game_settings(&card)).unwrap(), case["settings"], "{case}");
+        ppo_common::assert_json_eq!(serde_json::to_value(plus_family_game_settings(&card)).unwrap(), case["settings"], "{case}");
     }
 }
 
@@ -76,7 +76,7 @@ fn card_keys_and_identified_cards() {
     let card_path = |name: &str| dir.join(&[&format!("{name}.raw")]);
     for case in g["cardKeys"].as_array().unwrap() {
         let key = card_key_sync(&card_path(case["card"].as_str().unwrap()), case["folder"].as_str().unwrap(), &dir.join(&[case["boot"].as_str().unwrap()]));
-        assert_eq!(json!(key), case["key"], "{case}");
+        ppo_common::assert_json_eq!(json!(key), case["key"], "{case}");
     }
     let rt = rt();
     let rel = |p: &str| p.strip_prefix(&format!("{}{}", dir.str(), std::path::MAIN_SEPARATOR)).unwrap().to_owned();
@@ -89,7 +89,7 @@ fn card_keys_and_identified_cards() {
         let sd_path = if card == "boot-as-card" { dir.join(&["pplus.dol"]) } else { card_path(card) };
         let game = PlusFamilyGame { sd_path: Some(sd_path.clone()), launcher_path: opt_str(&case["launcher"]).map(|l| dir.join(&[l])) };
         let pplus_boot = dir.join(&[case["pplusBoot"].as_str().unwrap()]);
-        assert_eq!(found(rt.block_on(identify_plus_family_card(&game, &pplus_boot))), case["real"], "{case}");
+        ppo_common::assert_json_eq!(found(rt.block_on(identify_plus_family_card(&game, &pplus_boot))), case["real"], "{case}");
         let mut as_if = serde_json::Map::new();
         for (i, build) in plus_family_builds().iter().enumerate() {
             let boot_file = if build.own_launcher() { game.launcher_path.clone() } else { Some(pplus_boot.clone()) };
@@ -99,7 +99,7 @@ fn card_keys_and_identified_cards() {
             let c = rt.block_on(identify_plus_family_card_in(&builds, &game, &pplus_boot));
             as_if.insert(build.id.clone(), found(c));
         }
-        assert_eq!(Value::Object(as_if), case["asIf"], "{case}");
+        ppo_common::assert_json_eq!(Value::Object(as_if), case["asIf"], "{case}");
     }
     assert_eq!(rt.block_on(identify_plus_family_card(&PlusFamilyGame::default(), "x")), None);
 }
@@ -118,8 +118,8 @@ fn controllers() {
             std::fs::write(dir.path().join("Config").join(name), text.as_str().unwrap()).unwrap();
         }
         let controllers = rt.block_on(read_dolphin_controllers(&dir.str()));
-        assert_eq!(serde_json::to_value(&controllers).unwrap(), case["controllers"], "{case}");
-        assert_eq!(json!(default_controller_kind(&controllers)), case["kind"]);
+        ppo_common::assert_json_eq!(serde_json::to_value(&controllers).unwrap(), case["controllers"], "{case}");
+        ppo_common::assert_json_eq!(json!(default_controller_kind(&controllers)), case["kind"]);
     }
 }
 
@@ -137,11 +137,11 @@ fn online_release_and_types() {
     }
     let list = g["catalogGamesFirst"]["list"].as_array().unwrap().clone();
     let order: Vec<Value> = catalog_games_first(&list, |b| b["catalogId"].as_str()).iter().map(|b| b["id"].clone()).collect();
-    assert_eq!(Value::Array(order), g["catalogGamesFirst"]["order"]);
+    ppo_common::assert_json_eq!(Value::Array(order), g["catalogGamesFirst"]["order"]);
     for case in g["types"].as_array().unwrap() {
         let platform: Option<DiscPlatform> = serde_json::from_value(case["platform"].clone()).unwrap();
         let (game_id, title_id) = (opt_str(&case["gameId"]), opt_str(&case["titleId"]));
         assert_eq!(is_virtual_console(game_id, title_id), case["vc"].as_bool().unwrap(), "{case}");
-        assert_eq!(json!(default_controller(game_id, platform, title_id)), case["controller"], "{case}");
+        ppo_common::assert_json_eq!(json!(default_controller(game_id, platform, title_id)), case["controller"], "{case}");
     }
 }

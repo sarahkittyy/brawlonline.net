@@ -23,11 +23,11 @@ fn to_hex(b: &[u8]) -> String {
 fn files_read() {
     let g = golden("room_stages.json");
     for case in g["asls"].as_array().unwrap() {
-        assert_eq!(json!(asl_names(&hex(&case["file"]))), case["names"], "{}", case["file"]);
+        ppo_common::assert_json_eq!(json!(asl_names(&hex(&case["file"]))), case["names"], "{}", case["file"]);
     }
     for case in g["stexes"].as_array().unwrap() {
         let b = hex(&case["file"]);
-        assert_eq!(json!(stex_stage_file(&b)), case["stage"], "{}", case["file"]);
+        ppo_common::assert_json_eq!(json!(stex_stage_file(&b)), case["stage"], "{}", case["file"]);
         assert_eq!(serde_json::to_string(&stex_substages(&b)).unwrap(), serde_json::to_string(&case["substages"]).unwrap(), "{}", case["file"]);
     }
 }
@@ -61,8 +61,8 @@ fn cards(name: &str, fix: Fix, g: &Value, root: &TempDir) {
             let folder = r["folder"].as_str().unwrap();
             let (files, logs) = run(fix, &image, folder, &mask);
             let files: Vec<Value> = files.iter().map(|f| json!({ "sdPath": f.sd_path, "data": to_hex(&f.data) })).collect();
-            assert_eq!(json!(files), r["files"], "{name} {i} {folder}");
-            assert_eq!(json!(logs), r["logs"], "{name} {i} {folder}");
+            ppo_common::assert_json_eq!(json!(files), r["files"], "{name} {i} {folder}");
+            ppo_common::assert_json_eq!(json!(logs), r["logs"], "{name} {i} {folder}");
         }
         std::fs::remove_file(&image).unwrap();
     }
@@ -82,7 +82,7 @@ fn room_and_substage_fixes() {
     for image in [root.join(&["missing.raw"]), junk] {
         for (name, fix) in [("room", room_stage_fix_sync as Fix), ("substages", substage_fix_sync as Fix)] {
             let (files, logs) = run(fix, &image, "rex_", &mask);
-            assert_eq!(&json!({ "image": mask(&image), "name": name, "files": files.len(), "logs": logs }), errors.next().unwrap());
+            ppo_common::assert_json_eq!(&json!({ "image": mask(&image), "name": name, "files": files.len(), "logs": logs }), errors.next().unwrap());
         }
     }
 }

@@ -10,7 +10,7 @@ use crate::common::{golden, TempDir};
 fn texture_ids() {
     let g = golden("textures.json");
     for case in g["ids"].as_array().unwrap() {
-        assert_eq!(json!(texture_game_ids(case["game"].as_str().unwrap(), case["launcher"].as_str())), case["ids"], "{case}");
+        ppo_common::assert_json_eq!(json!(texture_game_ids(case["game"].as_str().unwrap(), case["launcher"].as_str())), case["ids"], "{case}");
     }
 }
 
@@ -31,12 +31,12 @@ fn switches_packs_and_load_folders() {
     for (i, case) in switches[..inis].iter().enumerate() {
         put(&format!("ini\\{i}\\Config\\GFX.ini"), case["ini"].as_str().unwrap().as_bytes());
         let user = join(&[&r, "ini", &i.to_string()]);
-        assert_eq!(json!(read_hires_textures_setting_sync(&user)), case["hires"], "{case}");
-        assert_eq!(json!(read_cache_hires_textures_setting_sync(&user)), case["cache"], "{case}");
+        ppo_common::assert_json_eq!(json!(read_hires_textures_setting_sync(&user)), case["hires"], "{case}");
+        ppo_common::assert_json_eq!(json!(read_cache_hires_textures_setting_sync(&user)), case["cache"], "{case}");
     }
     put("ini\\bad\\Config\\GFX.ini", &[0x5b, 0xff, 0x5d, 0x0a]);
-    assert_eq!(json!(read_hires_textures_setting_sync(&join(&[&r, "ini", "bad"]))), switches[inis]["hires"]);
-    assert_eq!(json!(read_hires_textures_setting_sync(&join(&[&r, "ini", "none"]))), switches[inis + 1]["hires"]);
+    ppo_common::assert_json_eq!(json!(read_hires_textures_setting_sync(&join(&[&r, "ini", "bad"]))), switches[inis]["hires"]);
+    ppo_common::assert_json_eq!(json!(read_hires_textures_setting_sync(&join(&[&r, "ini", "none"]))), switches[inis + 1]["hires"]);
 
     for f in g["packFiles"].as_array().unwrap() {
         put(f.as_str().unwrap(), b"x");
@@ -44,7 +44,7 @@ fn switches_packs_and_load_folders() {
     for case in g["packs"].as_array().unwrap() {
         let launcher = case["launcher"].as_str().map(|l| l.replace("<root>", &r));
         let has = has_texture_pack_sync(&join(&[&r, "p", case["dir"].as_str().unwrap()]), case["game"].as_str().unwrap(), launcher.as_deref());
-        assert_eq!(json!(has), case["has"], "{case}");
+        ppo_common::assert_json_eq!(json!(has), case["has"], "{case}");
     }
 
     let netplay = join(&[&r, "m", "Brawl Online", "Game Files", "User"]);
@@ -76,6 +76,6 @@ fn switches_packs_and_load_folders() {
         let un = |v: &Value| v.as_str().map(|p| p.replace("<root>", &r));
         let (l, s) = (un(&case["launcherPath"]), un(&case["sdPath"]));
         let found = find_mod_textures_sync(l.as_deref(), s.as_deref(), case["gameId"].as_str(), &netplay);
-        assert_eq!(json!(found.map(|f| json!({ "loadPath": mask(&f.load_path) }))), case["found"], "{case}");
+        ppo_common::assert_json_eq!(json!(found.map(|f| json!({ "loadPath": mask(&f.load_path) }))), case["found"], "{case}");
     }
 }

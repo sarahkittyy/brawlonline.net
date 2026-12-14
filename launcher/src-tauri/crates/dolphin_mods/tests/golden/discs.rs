@@ -59,7 +59,7 @@ fn headers() {
         if case["error"].is_string() {
             assert_eq!(error.as_deref(), case["error"].as_str(), "{case}");
         } else {
-            assert_eq!(info, case["info"], "{case}");
+            ppo_common::assert_json_eq!(info, case["info"], "{case}");
         }
     }
 }
@@ -68,7 +68,7 @@ fn headers() {
 fn brawl_ids() {
     let g = golden("discs.json");
     for case in g["brawl"].as_array().unwrap() {
-        assert_eq!(json!(is_brawl_game_id(opt_str(&case["id"]))), case["brawl"], "{case}");
+        ppo_common::assert_json_eq!(json!(is_brawl_game_id(opt_str(&case["id"]))), case["brawl"], "{case}");
     }
 }
 
@@ -82,9 +82,9 @@ fn reads_and_hashes() {
         if case["error"].is_string() {
             assert_eq!(error.as_deref(), case["error"].as_str(), "{case}");
         } else {
-            assert_eq!(info, case["info"], "{case}");
+            ppo_common::assert_json_eq!(info, case["info"], "{case}");
         }
-        assert_eq!(json!(*calls.lock().unwrap()), case["calls"], "{case}");
+        ppo_common::assert_json_eq!(json!(*calls.lock().unwrap()), case["calls"], "{case}");
     }
     for case in g["sha1s"].as_array().unwrap() {
         let out = case["out"].as_str().map(str::to_owned);
@@ -100,7 +100,7 @@ fn reads_and_hashes() {
             }
         }
         if out.is_some() {
-            assert_eq!(json!(*calls.lock().unwrap()), case["calls"], "{case}");
+            ppo_common::assert_json_eq!(json!(*calls.lock().unwrap()), case["calls"], "{case}");
         }
     }
 }
@@ -121,7 +121,7 @@ fn plain_images_and_identities() {
     std::fs::create_dir(join(&[&r, "folder.iso"])).unwrap();
     for case in g["plain"].as_array().unwrap() {
         match rt.block_on(is_plain_disc_image(&join(&[&r, case["name"].as_str().unwrap()]))) {
-            Ok(plain) => assert_eq!(json!(plain), case["plain"], "{case}"),
+            Ok(plain) => ppo_common::assert_json_eq!(json!(plain), case["plain"], "{case}"),
             Err(e) => {
                 assert_eq!(mask(&e.message), case["error"].as_str().unwrap(), "{case}");
                 assert_eq!(e.code, case["code"].as_str().unwrap(), "{case}");
@@ -135,10 +135,10 @@ fn plain_images_and_identities() {
         let progress: ByteProgress = Arc::new(move |d, t| s.lock().unwrap().push(json!([d, t])));
         let (exec, calls) = recording_exec(Some("0E95949AC585F357E79FCD34B20670B5DCA97AC2\n".into()));
         let hash = rt.block_on(disc_content_sha1_with_progress("tool", &join(&[&r, case["name"].as_str().unwrap()]), Some(progress), Some(exec))).unwrap();
-        assert_eq!(json!(hash), case["hash"], "{case}");
-        assert_eq!(js_numbers(json!(*seen.lock().unwrap())), case["seen"], "{case}");
+        ppo_common::assert_json_eq!(json!(hash), case["hash"], "{case}");
+        ppo_common::assert_json_eq!(js_numbers(json!(*seen.lock().unwrap())), case["seen"], "{case}");
         let verbs: Vec<Value> = calls.lock().unwrap().iter().map(|c| c[1].clone()).collect();
-        assert_eq!(json!(verbs), case["calls"], "{case}");
+        ppo_common::assert_json_eq!(json!(verbs), case["calls"], "{case}");
     }
 
     for case in g["identities"].as_array().unwrap() {
@@ -185,9 +185,9 @@ fn plain_images_and_identities() {
             }
         };
         match got {
-            Ok(id) => assert_eq!(json!(id), case["identity"], "{case}"),
+            Ok(id) => ppo_common::assert_json_eq!(json!(id), case["identity"], "{case}"),
             Err(e) => assert_eq!(mask(&e.message), case["error"].as_str().unwrap(), "{case}"),
         }
-        assert_eq!(json!(*calls.lock().unwrap()), case["calls"], "{case}");
+        ppo_common::assert_json_eq!(json!(*calls.lock().unwrap()), case["calls"], "{case}");
     }
 }

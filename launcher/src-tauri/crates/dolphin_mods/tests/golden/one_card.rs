@@ -100,7 +100,7 @@ fn card_copies() {
                 json!({ "gameDir": mask(&o.game_dir), "launcherPath": lp })
             })
             .collect();
-        assert_eq!(json!(adopted), result["adopted"], "scenario {i}");
+        ppo_common::assert_json_eq!(json!(adopted), result["adopted"], "scenario {i}");
         for own in &owns {
             match adopt_own_game_sync(own, &log) {
                 Ok(()) => steps.push(json!({ "adopt": mask(&own.game_dir), "ok": true })),
@@ -111,12 +111,12 @@ fn card_copies() {
             Ok(()) => steps.push(json!({ "release": true })),
             Err(e) => steps.push(json!({ "release": mask(&e.message) })),
         }
-        assert_eq!(json!(steps), result["steps"], "scenario {i}");
+        ppo_common::assert_json_eq!(json!(steps), result["steps"], "scenario {i}");
         let logs: Vec<String> = logs.lock().unwrap().iter().map(|m| mask(m)).collect();
-        assert_eq!(json!(logs), result["logs"], "scenario {i}");
+        ppo_common::assert_json_eq!(json!(logs), result["logs"], "scenario {i}");
         let mut tree = Vec::new();
         list_tree(&root, "", &mut tree, &mask);
-        assert_eq!(json!(tree), result["tree"], "scenario {i}");
+        ppo_common::assert_json_eq!(json!(tree), result["tree"], "scenario {i}");
     }
-    assert_eq!(json!(plan_card_copies_sync(&join(&[&base.str(), "none"]), &join(&[&base.str(), "none"])).unwrap().len()), json!(g["missing"].as_array().unwrap().len()));
+    ppo_common::assert_json_eq!(json!(plan_card_copies_sync(&join(&[&base.str(), "none"]), &join(&[&base.str(), "none"])).unwrap().len()), json!(g["missing"].as_array().unwrap().len()));
 }

@@ -28,7 +28,7 @@ fn answers_read() {
     let g = golden("sd_listing.json");
     for case in g["answers"].as_array().unwrap() {
         let out = parse_sd_compare(case["text"].as_str().unwrap());
-        assert_eq!(out.as_ref().map(wire).unwrap_or(Value::Null), case["out"], "{}", case["text"]);
+        ppo_common::assert_json_eq!(out.as_ref().map(wire).unwrap_or(Value::Null), case["out"], "{}", case["text"]);
     }
 }
 
@@ -66,9 +66,9 @@ fn the_question() {
             },
             Some(&log),
         ));
-        assert_eq!(wire(&result), case["result"], "{case}");
-        assert_eq!(json!(*calls.lock().unwrap()), case["calls"], "{case}");
-        assert_eq!(json!(*logs.lock().unwrap()), case["logs"], "{case}");
+        ppo_common::assert_json_eq!(wire(&result), case["result"], "{case}");
+        ppo_common::assert_json_eq!(json!(*calls.lock().unwrap()), case["calls"], "{case}");
+        ppo_common::assert_json_eq!(json!(*logs.lock().unwrap()), case["logs"], "{case}");
     }
 }
 
@@ -114,7 +114,7 @@ fn the_tool() {
             Ok(r) => json!({ "call": "read", "mode": mode, "root": r.root, "listing": mask(&r.listing.iter().map(|&b| b as char).collect::<String>(), &tmp) }),
             Err(e) => json!({ "call": "read", "mode": mode, "error": mask(&e.message, &tmp), "code": code_of(&e) }),
         };
-        assert_eq!(&got, tools.next().unwrap());
+        ppo_common::assert_json_eq!(&got, tools.next().unwrap());
     }
     for mode in ["answer", "many", "zero", "junk", "refuse"] {
         for listing in [vec![1u8, 2, 3], vec![0], vec![]] {
@@ -122,14 +122,14 @@ fn the_tool() {
                 Ok(r) => json!({ "call": "compare", "mode": mode, "listing": listing, "result": wire(&r) }),
                 Err(e) => json!({ "call": "compare", "mode": mode, "listing": listing, "error": mask(&e.message, &tmp) }),
             };
-            assert_eq!(&got, tools.next().unwrap());
+            ppo_common::assert_json_eq!(&got, tools.next().unwrap());
         }
     }
     let missing = ppo_common::node_path::join(&[&tmp, "no-such-tool", "DolphinTool.exe"]);
     let e = rt().block_on(read_sd_listing(&missing, "root", "u")).unwrap_err();
-    assert_eq!(&json!({ "call": "read", "mode": "missing", "error": mask(&e.message, &tmp), "code": code_of(&e) }), tools.next().unwrap());
+    ppo_common::assert_json_eq!(&json!({ "call": "read", "mode": "missing", "error": mask(&e.message, &tmp), "code": code_of(&e) }), tools.next().unwrap());
     let e = rt().block_on(compare_sd_listing(&missing, "answer", "u", &[1], &"a".repeat(64))).unwrap_err();
-    assert_eq!(&json!({ "call": "compare", "mode": "missing", "error": mask(&e.message, &tmp), "code": code_of(&e) }), tools.next().unwrap());
+    ppo_common::assert_json_eq!(&json!({ "call": "compare", "mode": "missing", "error": mask(&e.message, &tmp), "code": code_of(&e) }), tools.next().unwrap());
     std::env::remove_var("NODE_OPTIONS");
-    assert_eq!(json!(scratch() - before), g["scratchLeft"]);
+    ppo_common::assert_json_eq!(json!(scratch() - before), g["scratchLeft"]);
 }

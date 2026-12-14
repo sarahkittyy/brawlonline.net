@@ -34,10 +34,10 @@ fn menus_walked() {
     for case in g["menus"].as_array().unwrap() {
         let file = hex(&case["file"]);
         let e = code_menu_entries(&file);
-        assert_eq!(entries_json(&e), case["entries"], "{}", case["file"]);
+        ppo_common::assert_json_eq!(entries_json(&e), case["entries"], "{}", case["file"]);
         let (table, error) = table_json(addon_table(&file, &e));
-        assert_eq!(table.as_ref(), case.get("table"), "{}", case["file"]);
-        assert_eq!(error.as_ref(), case.get("error"), "{}", case["file"]);
+        ppo_common::assert_json_eq!(table.as_ref(), case.get("table"), "{}", case["file"]);
+        ppo_common::assert_json_eq!(error.as_ref(), case.get("error"), "{}", case["file"]);
     }
 }
 
@@ -49,10 +49,10 @@ fn line_maps_and_indexes() {
         let n = code_menu_entries(&hex(&case["dnet"]));
         let map = line_map(&d, &n);
         // (A Map of number keys: its insertion order is data.cmnu's walk order, which ascends.)
-        assert_eq!(json!(map.iter().map(|(a, b)| json!([a, b])).collect::<Vec<_>>()), case["map"]);
+        ppo_common::assert_json_eq!(json!(map.iter().map(|(a, b)| json!([a, b])).collect::<Vec<_>>()), case["map"]);
         for ix in case["indexes"].as_array().unwrap() {
             let out = remap_index(&hex(&ix["index"]), &d, &map);
-            assert_eq!(json!(out.map(|o| to_hex(&o))), ix["out"], "{ix}");
+            ppo_common::assert_json_eq!(json!(out.map(|o| to_hex(&o))), ix["out"], "{ix}");
         }
     }
 }
@@ -88,9 +88,9 @@ fn cards() {
             let push = move |m: &str| l.lock().unwrap().push(m.to_owned());
             let fix = netplay_menu_fix_sync(&image, folder, Some(&push));
             let files: Vec<Value> = fix.iter().map(|f| json!({ "sdPath": f.sd_path, "data": to_hex(&f.data) })).collect();
-            assert_eq!(json!(files), run["files"], "{folder}");
+            ppo_common::assert_json_eq!(json!(files), run["files"], "{folder}");
             let logs: Vec<String> = logs.lock().unwrap().iter().map(|m| mask(m)).collect();
-            assert_eq!(json!(logs), run["logs"], "{folder}");
+            ppo_common::assert_json_eq!(json!(logs), run["logs"], "{folder}");
         }
         std::fs::remove_file(&image).unwrap();
     }
@@ -104,7 +104,7 @@ fn cards() {
         let push = move |m: &str| l.lock().unwrap().push(m.to_owned());
         let fix = netplay_menu_fix_sync(image, "Cobalt", Some(&push));
         let logs: Vec<String> = logs.lock().unwrap().iter().map(|m| mask(m)).collect();
-        assert_eq!(json!({ "image": mask(image), "files": fix.len(), "logs": logs }), errors[2 * k]);
-        assert_eq!(json!({ "image": mask(image), "quiet": netplay_menu_fix_sync(image, "Cobalt", None).len() }), errors[2 * k + 1]);
+        ppo_common::assert_json_eq!(json!({ "image": mask(image), "files": fix.len(), "logs": logs }), errors[2 * k]);
+        ppo_common::assert_json_eq!(json!({ "image": mask(image), "quiet": netplay_menu_fix_sync(image, "Cobalt", None).len() }), errors[2 * k + 1]);
     }
 }

@@ -59,13 +59,13 @@ fn gci_files_and_cards() {
     let g = golden("gc_saves.json");
     for case in g["gcis"].as_array().unwrap() {
         let result = read_gci(&gci_of(&case["spec"])).map(|s| summary(&s)).unwrap_or_else(|e| err(e.message));
-        assert_eq!(result, case["result"], "{}", case["spec"]);
+        ppo_common::assert_json_eq!(result, case["result"], "{}", case["spec"]);
     }
     for case in g["cards"].as_array().unwrap() {
         let result = read_card_image(&card_of(&case["spec"])).map(|s| json!(s.iter().map(summary).collect::<Vec<_>>())).unwrap_or_else(|e| err(e.message));
-        assert_eq!(result, case["result"], "{}", case["spec"]);
+        ppo_common::assert_json_eq!(result, case["result"], "{}", case["spec"]);
     }
-    assert_eq!(json!(read_card_image(&vec![0u8; 2049 * GC_BLOCK_SIZE]).unwrap_err().message), g["bigCard"]);
+    ppo_common::assert_json_eq!(json!(read_card_image(&vec![0u8; 2049 * GC_BLOCK_SIZE]).unwrap_err().message), g["bigCard"]);
     for case in g["names"].as_array().unwrap() {
         assert_eq!(gci_file_name(case["maker"].as_str().unwrap(), case["game"].as_str().unwrap(), case["file"].as_str().unwrap()), case["name"].as_str().unwrap());
     }
@@ -89,7 +89,7 @@ fn saves_found_in_folders_and_imported() {
         let result = read_gc_saves_sync(&p, case["id"].as_str().unwrap())
             .map(|s| json!(s.iter().map(summary).collect::<Vec<_>>()))
             .unwrap_or_else(|e| err(mask(&e.message)));
-        assert_eq!(result, case["result"], "{case}");
+        ppo_common::assert_json_eq!(result, case["result"], "{case}");
     }
 
     let user = root.join(&["netplay"]);
@@ -115,8 +115,8 @@ fn saves_found_in_folders_and_imported() {
             }),
             Err(e) => err(mask(&e.message)),
         };
-        assert_eq!(result, case["result"], "{}", case["source"]);
-        assert_eq!(json!(list_tree(&user)), case["tree"], "{}", case["source"]);
+        ppo_common::assert_json_eq!(result, case["result"], "{}", case["source"]);
+        ppo_common::assert_json_eq!(json!(list_tree(&user)), case["tree"], "{}", case["source"]);
     }
 }
 
@@ -146,10 +146,10 @@ fn template_saves_cleared() {
         let again = clear_template_seeded_saves_sync(&u, &log).unwrap();
         let b = marker.as_bytes();
         let iso = b.len() == 25 && b[4] == b'-' && b[10] == b'T' && b[19] == b'.' && b[23] == b'Z' && b[24] == b'\n';
-        assert_eq!(json!(cleared), case["cleared"]);
-        assert_eq!(json!(again), case["again"]);
-        assert_eq!(json!(*logs.lock().unwrap()), case["logs"]);
-        assert_eq!(json!(tree), case["tree"]);
-        assert_eq!(json!(iso || marker == "x"), case["marker"]);
+        ppo_common::assert_json_eq!(json!(cleared), case["cleared"]);
+        ppo_common::assert_json_eq!(json!(again), case["again"]);
+        ppo_common::assert_json_eq!(json!(*logs.lock().unwrap()), case["logs"]);
+        ppo_common::assert_json_eq!(json!(tree), case["tree"]);
+        ppo_common::assert_json_eq!(json!(iso || marker == "x"), case["marker"]);
     }
 }

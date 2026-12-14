@@ -20,7 +20,7 @@ fn search_rooms_and_known_names() {
     for case in g["moves"].as_array().unwrap() {
         let list: Vec<SearchRoom> = case["list"].as_array().unwrap().iter().map(room).collect();
         let target = search_move_target(&room(&case["own"]), &list).map(|t| list.iter().position(|r| std::ptr::eq(r, t)).unwrap());
-        assert_eq!(json!(target), case["target"], "{case}");
+        ppo_common::assert_json_eq!(json!(target), case["target"], "{case}");
     }
     for case in g["exact"].as_array().unwrap() {
         let mut b = case["build"].clone();
@@ -38,12 +38,12 @@ fn search_rooms_and_known_names() {
         r["public"] = json!(false);
         r["build"] = json!({ "hash": "", "name": "" });
         let r: ModRoom = serde_json::from_value(r).unwrap();
-        assert_eq!(json!(search_room_slots_to_close(&r)), case["close"], "{case}");
+        ppo_common::assert_json_eq!(json!(search_room_slots_to_close(&r)), case["close"], "{case}");
     }
     for case in g["known"].as_array().unwrap() {
         let k = case["key"].as_str().unwrap();
-        assert_eq!(json!(known_disc_name(Some(k))), case["disc"], "{case}");
-        assert_eq!(json!(known_mod_name(Some(k))), case["mod"], "{case}");
+        ppo_common::assert_json_eq!(json!(known_disc_name(Some(k))), case["disc"], "{case}");
+        ppo_common::assert_json_eq!(json!(known_mod_name(Some(k))), case["mod"], "{case}");
     }
-    assert_eq!(json!([known_disc_name(None), known_mod_name(None)]), g["knownNull"]);
+    ppo_common::assert_json_eq!(json!([known_disc_name(None), known_mod_name(None)]), g["knownNull"]);
 }
