@@ -501,17 +501,18 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
   run in five).
 - The card migration: a file of a copy's manifest whose path or hash is not text fails the copy with
   "A file of the copy's manifest has no path or hash" (the original compares whatever is there).
-- The snapshot maker's NAND copy follows links (Node's `cp` copies a link as a link); a spawn failure's
-  message is built from the error's code as Node words it. (Its start is the original's since
-  part C: dolphin_base's `node_spawn` with the same options, the executable's folder as the working
-  folder, the environment plus BRAWL_ONLINE_SNAPSHOT_MAKER, every stdio ignored, `windowsHide`, then
-  below-normal priority.) Not made the same yet: Node 20's `cp` makes a new link at the copy
-  (`symlink(path.resolve(dirname(src), readlink(src)), dest)`; libuv takes a junction for a link
-  too), which on Windows needs the symbolic-link right (Developer Mode or an administrator) and
-  otherwise fails the copy with EPERM, so the maker of that build is not started; the port copies
-  what the link points to. An outsider sees it only with a link or junction inside the Wii folder:
-  there the original's Windows launcher without that right logs the copy's EPERM and makes no
-  snapshot, the port makes one. No test: making a link needs that right on the test machine.
+- The snapshot maker: a spawn failure's message is built from the error's code as Node words it.
+  (Its start is the original's since part C: dolphin_base's `node_spawn` with the same options, the
+  executable's folder as the working folder, the environment plus BRAWL_ONLINE_SNAPSHOT_MAKER,
+  every stdio ignored, `windowsHide`, then below-normal priority.) Its NAND copy (`nand_copy.rs`) is
+  Node 20's `cp` with the manager's filter: a link or junction is made again as a link to the
+  resolved target, read-only files and folders stay read-only (tests/golden/nand_copy.json, from
+  the launcher's Electron as Node, with links of each kind, a dangling one and a link to a big
+  file). Not proved: the copy without Windows' symbolic-link right, where Node's `symlink` fails
+  with EPERM and the maker is not started. The port asks CreateSymbolicLinkW as libuv does (with
+  the unprivileged flag, then without it) and gives the same error, but this machine has Developer
+  Mode on, so a link is always made here and the failure could not be run beside Node's. An
+  outsider sees it only on a Windows PC without that right and with a link inside its Wii folder.
 - for_others.rs: a mod build given as JSON (`ModsDolphin::launch_mods_dolphin`,
   `ModsDolphinSetup::launch_plus_family_dolphin`) that does not read as dolphin_mods' `ModBuild`
   fails with a TypeError "Not a mod build: ..." (the original reads its fields as they are), and

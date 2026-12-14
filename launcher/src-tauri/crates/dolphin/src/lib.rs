@@ -7,4 +7,5 @@ pub mod for_others;
 pub mod instance;
 pub mod ipc;
 pub mod manager;
+pub mod nand_copy;
 pub mod setup;

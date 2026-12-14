@@ -9,7 +9,7 @@ use crate::instance::{exit_code_and_signal, set_below_normal_priority, spawn_hid
 use ppo_dolphin_base::node_spawn::NodeChild;
 use futures::FutureExt;
 use ppo_common::js_value::JsValue;
-use ppo_common::node_error::{code_of, NodeError};
+use ppo_common::node_error::code_of;
 use ppo_common::node_path;
 use ppo_common::online_games::PPLUS_ONLINE_GAME;
 use ppo_dolphin_base::abort::{AbortController, AbortSignal};
@@ -61,36 +61,6 @@ async fn rename(from: &str, to: &str) -> ManagerResult<()> {
 async fn copy_settings(from_user: &str, to_user: &str) {
     for name in ["Dolphin.ini", "GFX.ini", "Logger.ini"] {
         let _ = tokio::fs::copy(node_path::join(&[from_user, "Config", name]), node_path::join(&[to_user, "Config", name])).await;
-    }
-}
-
-/// `fs.promises.cp(src, dest, { recursive: true, filter })` with the NAND's filter: folders, and files under 64 MB
-/// (by `statSync`, which follows links; a path that cannot be read is left out).
-async fn cp_small_files(src: &str, dest: &str) -> ManagerResult<()> {
-    fn keep(src: &std::path::Path) -> bool {
-        std::fs::metadata(src).is_ok_and(|m| m.is_dir() || m.len() < 64 * 1024 * 1024)
-    }
-    fn copy(src: &std::path::Path, dest: &std::path::Path) -> Result<(), NodeError> {
-        if !keep(src) {
-            return Ok(());
-        }
-        let meta = std::fs::metadata(src).map_err(|err| NodeError::from_io(&err, "stat", src))?;
-        if meta.is_dir() {
-            std::fs::create_dir_all(dest).map_err(|err| NodeError::from_io(&err, "mkdir", dest))?;
-            let mut entries: Vec<_> = std::fs::read_dir(src).map_err(|err| NodeError::from_io(&err, "opendir", src))?.filter_map(Result::ok).collect();
-            entries.sort_by_key(|e| e.file_name());
-            for entry in entries {
-                copy(&entry.path(), &dest.join(entry.file_name()))?;
-            }
-            Ok(())
-        } else {
-            std::fs::copy(src, dest).map(|_| ()).map_err(|err| NodeError::from_io_dest(&err, "copyfile", src, dest))
-        }
-    }
-    let (src, dest) = (std::path::PathBuf::from(src), std::path::PathBuf::from(dest));
-    match tokio::task::spawn_blocking(move || copy(&src, &dest)).await {
-        Ok(result) => result.map_err(InstallError::from),
-        Err(err) => Err(InstallError::new(err.to_string())),
     }
 }
 
@@ -438,7 +408,7 @@ impl DolphinManager {
             ppo_common::node_fs::cp_recursive(&settings, node_path::join(&[&user, "GameSettings"])).await.map_err(InstallError::from)?;
         }
         // The NAND without its big files (card images): the save and the system files Brawl reads.
-        cp_small_files(&nand, &node_path::join(&[&user, "Wii"])).await?;
+        crate::nand_copy::copy_nand(&nand, &node_path::join(&[&user, "Wii"])).await.map_err(InstallError::from)?;
         let mut args = build_netplay_dolphin_args(&NetplayArgsInput {
             user_args: vec!["-u".into(), user.clone()],
             sd_card_image: Some(target.card.clone()),
