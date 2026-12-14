@@ -15,8 +15,8 @@ tokio.workspace = true
 # Node's zlib is zlib: zlib-rs is its port to Rust and takes and refuses the same streams (a replay
 # is a file anyone can share; miniz_oxide is more lenient with damaged ones).
 flate2 = { version = "1", features = ["zlib-rs"] }
-# The same SQLite as ppo-database (replays.sqlite: rebase_replay_paths, the highlight cache).
-rusqlite = { version = "=0.36.0", features = ["bundled"] }
+# replays.sqlite: rebase_replay_paths, the highlight cache.
+ppo-database = { path = "../database" }
 # Local time as JavaScript's Date has it: the IANA rules of the system's zone (V8 reads ICU's).
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 chrono-tz = "0.10"

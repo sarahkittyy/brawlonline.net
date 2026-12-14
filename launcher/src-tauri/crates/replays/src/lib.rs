@@ -7,8 +7,8 @@
 
 pub mod extract_player_names;
 pub mod highlights;
-// pub mod own_replay_folder;
-// pub mod rebase_replay_paths;
+pub mod own_replay_folder;
+pub mod rebase_replay_paths;
 pub mod replay_format;
 pub mod stats;
 pub mod types;

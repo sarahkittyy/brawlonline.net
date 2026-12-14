@@ -22,6 +22,9 @@ Golden files: `node src-tauri/tools/golden/run.js src-tauri/crates/replays/tests
 | `highlights/analyze_replay.ts` | `src/highlights/analyze_replay.rs` | (the same 13) | (the same 210: 4 analyses each) and 11 files on disk (whole, in progress, no fighter memory, empty, missing, a folder) |
 | `highlights/match_frames.ts` | `src/highlights/match_frames.rs` | none exist | the 11 files on disk (results with and without their frames, of one frame, last before first) |
 | `stats/brawl_stats.ts` (with slippi-js's `generateOverallStats`, `overall.esm.js`) | `src/stats/brawl_stats.rs` | 14 / 14 (`tests/brawl_stats.rs`) | `stats.json`: 56 replays (44 seeded games with wavedashes, dash dances, rolls, named moves, specials by the stick, KOs, with and without the hit record and the L-cancel counters, of 1 to 4 fighters; teams; trades; a quiet game; one and two frames), the whole `StatsType` of each, and 6 files on disk through `read_stats` |
+| `own_replay_folder.ts` | `src/own_replay_folder.rs` | 4 / 4 (`tests/own_replay_folder.rs`) | `folders.json` `folders`: 15 folders (a replay in the folder, one and two levels down, names in other cases, a folder named as a replay, a file named Replays) with the replay folders listed 21 ways each. Windows' answers: the test runs on Windows only |
+| `rebase_replay_paths.ts` | `src/rebase_replay_paths.rs` | 1 / 1 (`tests/rebase_replay_paths.rs`) | `rebase.json`: 100 seeded databases (moves beside, into, above and onto the old folder, given with a separator or by a longer way; rows at, under and next to both, with names of characters outside the BMP), each with the statements run and their values, and both tables' rows afterwards |
+| `highlights/replay_marks.ts` | `src/highlights/replay_marks.rs` | 4 / 4 (`tests/replay_marks.rs`) | `folders.json` `marks`: 120 seeded sets (frames that are not a clip, the same clip several times, more than Dolphin takes, replays whose highlights can't be read), each through `replay_marks` twice and `request_marks` |
 
 Helpers that are JavaScript's or Node's own behaviour, private to this crate until `ppo-common` has
 them (each marked `TODO(port)`), checked by `tests/js.rs` against `js.json` (made by the launcher's
@@ -37,8 +40,8 @@ Electron as Node):
 
 ## Not ported yet (part 1)
 
-`highlights/replay_marks.ts`, `all_highlights.ts`, `manual_clips.ts`, `highlight_service.ts`,
-`highlights.worker(.interface).ts`, `own_replay_folder.ts`, `rebase_replay_paths.ts`.
+`highlights/all_highlights.ts`, `manual_clips.ts`, `highlight_service.ts`,
+`highlights.worker(.interface).ts`.
 
 ## Left for part 2
 
@@ -63,6 +66,11 @@ Electron as Node):
   with fighter memory and no pads in a game of over 64 seconds; its readers take what is past the
   end as 0, which is what is there here.
 - A float's NaN is one NaN (the TypeScript's typed arrays may keep which); nothing reads the bits.
+- `own_replay_folder` and `rebase_replay_paths_on` are not async either (`rebase_replay_paths`, on the
+  `Database` handle, is). `request_marks` takes the highlights as a function of an owned path.
+- A highlight's and a hotkey clip's frames are whole numbers (`i64`) in `ReplayHighlights`; a cached
+  result with another number there is not read (`from_stored` gives `None`). The launcher only
+  writes whole ones.
 - Node's error code for a rare Windows error (other than not found, access denied, a folder, in use)
   may differ; the message keeps Node's form.
 
@@ -76,6 +84,12 @@ Electron as Node):
   `stats/brawl_stats.rs`, with its `StatsType` shapes (`Stats`, `Conversion`, `Stock`, `ActionCounts`,
   `Overall`, `Ratio`); a field that is `undefined` there (`endFrame`, `endPercent`, `deathAnimation`,
   `ratio`) is written as the bridge's `undefined`.
+- `ppo-dolphin-base`: its `types::PlaybackMark` writes `startFrame, endFrame, position, path`;
+  `replay_marks.ts` builds a replay's marks as `path, startFrame, endFrame, position`, which is the
+  order in Dolphin's request file. `highlights/replay_marks.rs` has its own `PlaybackMark` in that
+  order (with `path` always there); the dolphin crate should write a replay's marks from it.
+- `dolphin/install/main_folder.ts`: `FolderMove` is defined in `rebase_replay_paths.rs` until the
+  dolphin crate has it.
 - `common/clip_hotkey.ts`: `DEFAULT_CLIP_BUTTONS` is copied in `highlights/lrz_clips.rs`.
 - `common/pplus_releases.ts`: a private copy of what `replay_format.ts` uses is in
   `replay_format.rs` (`pplus_releases`).
@@ -92,5 +106,10 @@ Electron as Node):
   conversion a share and a score of NaN; the list is then sorted with a comparison that answers NaN.
   The Rust sorts as V8 does (the golden games with such values match).
 
+- `rebase_replay_paths.ts`: a move into the folder itself (`/a` to `/a/b`) moves the rows of `/a`
+  twice: the row of the folder itself gets `/a/b`, which the next statement then finds inside `/a`
+  and makes `/a/b/b`. A move to a parent (`/a/b` to `/a`) first removes every row under `/a`, the
+  moved ones included. `moveMainFolder` does not ask for either. Ported as it is (both are in
+  `rebase.json`).
 - `replay_format.ts` reads `startTime` with `Date.parse`, which takes far more than ISO dates
   (`"12"`, `"Oct 12"`, `"2026 UTC+5"`): a damaged or hand-made file gets a date from them.
