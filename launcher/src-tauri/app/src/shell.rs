@@ -11,7 +11,7 @@ pub fn owns(channel: &str) -> bool {
 }
 
 /// The launcher's endpoints that act on the window (main/setup.ts, main/app_scheme.ts).
-const WINDOW_CHANNELS: &[&str] = &["takeLegacyLocalStorage"];
+const WINDOW_CHANNELS: &[&str] = &["takeLegacyLocalStorage", "showOpenDialog", "openInNewBrowserWindow", "onDragStart"];
 
 #[derive(Deserialize)]
 struct PathArg {
@@ -23,6 +23,12 @@ struct UrlArg {
     url: String,
 }
 
+/// utils/ipc.ts SuccessPayload.
+#[derive(serde::Serialize)]
+struct Success {
+    success: bool,
+}
+
 pub fn register(registry: &mut Registry) {
     // main/app_scheme.ts LegacyLocalStorage: the preload asks this once per start, at app://launcher/,
     // for the localStorage a launcher before app:// kept at file://. Nothing to hand over here: the
@@ -30,6 +36,39 @@ pub fn register(registry: &mut Registry) {
     // stores") is to be carried over through this same question.
     // TODO(port): the Electron profile's localStorage, at the first start of this launcher.
     registry.handle_sync("takeLegacyLocalStorage", || Ok(serde_json::Value::Null));
+
+    // main/setup.ts `ipc_showOpenDialog`: Electron's OpenDialogOptions in, `{ canceled, filePaths }` out.
+    registry.handle("showOpenDialog", |options: crate::dialog::OpenDialogOptions| async move {
+        Ok(crate::dialog::show_open_dialog(options).await)
+    });
+    // main/setup.ts `ipc_openInNewBrowserWindow`.
+    registry.handle("openInNewBrowserWindow", |arg: UrlArg| async move {
+        let Some((app, host)) = crate::window::app() else {
+            return Err(IpcError::new("Error: the launcher has not started"));
+        };
+        host.browser_windows.open(app, host, arg.url).await.map_err(IpcError::new)?;
+        Ok(Success { success: true })
+    });
+    // main/setup.ts `ipcMain.on("onDragStart", (event, files) => event.sender.startDrag({ files, icon }))`:
+    // the files leave the window as a drag of files, which another program takes as dropped files.
+    registry.on_send("onDragStart", |args| {
+        let files: Vec<String> = args.first().and_then(|list| serde_json::from_value(list.clone()).ok()).unwrap_or_default();
+        if let Some((app, _)) = crate::window::app() {
+            crate::file_drag::start(app, files);
+        }
+    });
+    // The bridge's own: Ctrl with the mouse wheel over the page (Electron's `zoom-changed`;
+    // launcher/src/tauri/bridge/zoom_wheel.ts). `true` is towards bigger.
+    registry.on_send("ppo:zoomWheel", |args| {
+        if let Some(zoom_in) = args.first().and_then(|v| v.as_bool()) {
+            if crate::window::control_is_held() {
+                crate::window::zoom_wheel(zoom_in);
+            }
+        }
+    });
+
+    // The bridge's own: a File on its way to the web view (dropped_files.rs). The call itself does nothing.
+    registry.on_send(crate::dropped_files::POSTED_CHANNEL, |_| {});
 
     registry.handle("ppo:fs.pathExists", |arg: PathArg| async move {
         Ok(tokio::fs::metadata(&arg.path).await.is_ok())

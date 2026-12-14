@@ -5,20 +5,33 @@
 
 use crate::host::{AppSettings, Host};
 use crate::protocols::{self, APP_HOST, APP_SCHEME, GAME_ASSET_SCHEME};
+use crate::interface_zoom::{interface_zoom_key, KeyInput};
 use anyhow::{anyhow, Context, Result};
-use std::sync::{mpsc, Arc};
-use tauri::{Manager, WebviewWindow};
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
+use tauri::{AppHandle, Manager, WebviewWindow};
 use webview2_com::Microsoft::Web::WebView2::Win32::*;
 use webview2_com::{
-    take_pwstr, CallDevToolsProtocolMethodCompletedHandler, ContainsFullScreenElementChangedEventHandler, CoreWebView2CustomSchemeRegistration,
-    CoreWebView2EnvironmentOptions, CreateCoreWebView2EnvironmentCompletedHandler, PermissionRequestedEventHandler,
-    WebResourceRequestedEventHandler, WindowCloseRequestedEventHandler,
+    take_pwstr, AcceleratorKeyPressedEventHandler, CallDevToolsProtocolMethodCompletedHandler, ContainsFullScreenElementChangedEventHandler,
+    ContextMenuRequestedEventHandler, CoreWebView2CustomSchemeRegistration, CoreWebView2EnvironmentOptions,
+    CreateCoreWebView2EnvironmentCompletedHandler, NavigationCompletedEventHandler, PermissionRequestedEventHandler,
+    WebMessageReceivedEventHandler, WebResourceRequestedEventHandler, WindowCloseRequestedEventHandler,
 };
 use windows::core::{Interface, BOOL, HSTRING, PCWSTR, PWSTR};
-use windows::Win32::Foundation::E_POINTER;
+use windows::Win32::Foundation::{E_POINTER, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Globalization::{GetUserDefaultUILanguage, LCIDToLocaleName, LOCALE_ALLOW_NEUTRAL_NAMES, MAX_LOCALE_NAME};
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
-use windows::Win32::UI::Shell::SHCreateMemStream;
+use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, SetFocus, ToUnicode, VK_CONTROL, VK_F1, VK_F24, VK_MENU, VK_SHIFT};
+use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SHCreateMemStream, SetWindowSubclass};
+use windows::Win32::UI::WindowsAndMessaging::{
+    DefWindowProcW, LoadImageW, PostMessageW, SendMessageW, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_LOADFROMFILE, SC_KEYMENU, SM_CXICON,
+    SM_CXSMICON, SM_CYICON, SM_CYSMICON, WM_APP, WM_EXITSIZEMOVE, WM_MOVING, WM_NCDESTROY, WM_SETFOCUS, WM_SETICON,
+    WM_SYSCOMMAND,
+};
 
 type EventRegistrationToken = i64;
 
@@ -27,7 +40,7 @@ const JS_CALL_STACKS_FEATURE: &str = "DocumentPolicyIncludeJSCallStacksInCrashRe
 
 /// The browser's command line. Giving any replaces wry's own, so those are kept: no "mini menu"
 /// over selected text, no PDF toolbar, no SmartScreen lookups of what the page loads.
-fn browser_arguments(host: &Host, settings: &AppSettings) -> String {
+fn browser_arguments(host: &Host, hardware_acceleration: bool, debugging_port: bool) -> String {
     let mut args = vec![
         "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection".to_string(),
         // Electron plays a page's sounds whether or not the player has clicked in it yet (the chat
@@ -35,13 +48,12 @@ fn browser_arguments(host: &Host, settings: &AppSettings) -> String {
         "--autoplay-policy=no-user-gesture-required".to_string(),
         format!("--enable-features={JS_CALL_STACKS_FEATURE}"),
     ];
-    if let Some(port) = host.env.remote_debugging_port {
+    if let Some(port) = host.env.remote_debugging_port.filter(|_| debugging_port) {
         args.push(format!("--remote-debugging-port={port}"));
     }
     // Settings > Advanced > Hardware Acceleration (main.ts `app.disableHardwareAcceleration()`).
-    if !settings.hardware_acceleration {
+    if !hardware_acceleration {
         args.push("--disable-gpu".to_string());
-        log::warn!("Hardware acceleration is off (Settings > Advanced)");
     }
     // Extra switches for a test run (text rendering comparisons: PORT_NOTES.md).
     if let Ok(extra) = std::env::var("PPO_WEBVIEW_ARGS") {
@@ -59,33 +71,66 @@ fn system_language() -> String {
     String::from_utf16_lossy(&name[..(len.max(1) - 1) as usize])
 }
 
-/// The WebView2 environment of the launcher's windows. Made here, not by wry, for the one thing
+/// Settings > Advanced > Hardware Acceleration, as it was when the launcher started.
+static HARDWARE_ACCELERATION: AtomicBool = AtomicBool::new(true);
+
+/// The WebView2 environment of the launcher's own window. Made here, not by wry, for the one thing
 /// wry's cannot do: app:// and game-asset:// registered as schemes of their own
 /// (main/app_scheme.ts APP_SCHEME_PRIVILEGES, game_assets/protocol.ts GAME_ASSET_SCHEME_PRIVILEGES),
 /// so the page's address, its storage's origin and the asset URLs it builds are Electron's.
 pub fn environment(host: &Host, settings: &AppSettings) -> Result<ICoreWebView2Environment> {
-    let data_directory = host.env.user_data_dir.join("webview");
+    HARDWARE_ACCELERATION.store(settings.hardware_acceleration, Ordering::SeqCst);
+    if !settings.hardware_acceleration {
+        log::warn!("Hardware acceleration is off (Settings > Advanced)");
+    }
+    let arguments = browser_arguments(host, settings.hardware_acceleration, true);
+    make_environment(&host.env.user_data_dir.join("webview"), arguments, true)
+}
+
+thread_local! {
+    /// The environments of the web pages' windows, by the site's name.
+    static EXTERNAL: RefCell<HashMap<String, ICoreWebView2Environment>> = RefCell::new(HashMap::new());
+}
+
+/// The environment of a window that shows a web page (browser_windows.rs): one per site, so that
+/// one site's cookies and storage are never another's or the launcher's (Electron:
+/// `partition: "temp:<hostname>"`). The windows are private ones, so nothing is kept in the folder.
+/// Neither app:// nor game-asset:// exists there.
+pub fn external_environment(host: &Host, hostname: &str) -> Result<ICoreWebView2Environment> {
+    if let Some(known) = EXTERNAL.with(|all| all.borrow().get(hostname).cloned()) {
+        return Ok(known);
+    }
+    let folder: String = hostname.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' }).collect();
+    let arguments = browser_arguments(host, HARDWARE_ACCELERATION.load(Ordering::SeqCst), false);
+    let environment = make_environment(&host.env.user_data_dir.join("webview-external").join(folder), arguments, false)?;
+    EXTERNAL.with(|all| all.borrow_mut().insert(hostname.to_string(), environment.clone()));
+    Ok(environment)
+}
+
+fn make_environment(data_directory: &std::path::Path, arguments: String, launcher_schemes: bool) -> Result<ICoreWebView2Environment> {
     let options = CoreWebView2EnvironmentOptions::default();
     let (tx, rx) = mpsc::channel();
     unsafe {
         // The first window is not made yet, so nothing has set this thread up for COM (wry does the same).
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        options.set_additional_browser_arguments(browser_arguments(host, settings));
+        options.set_additional_browser_arguments(arguments);
         options.set_language(system_language());
-        let page_origin = format!("{APP_SCHEME}://{APP_HOST}");
-        let schemes = [APP_SCHEME, GAME_ASSET_SCHEME]
-            .into_iter()
-            .map(|name| {
-                let scheme = CoreWebView2CustomSchemeRegistration::new(name.to_string());
-                // `standard: true, secure: true`: a host and a path, and a secure context.
-                scheme.set_has_authority_component(true);
-                scheme.set_treat_as_secure(true);
-                // Only the launcher's own page asks for these (`supportFetchAPI`, `corsEnabled`).
-                scheme.set_allowed_origins(vec![page_origin.clone()]);
-                Some(ICoreWebView2CustomSchemeRegistration::from(scheme))
-            })
-            .collect();
-        options.set_scheme_registrations(schemes);
+        if launcher_schemes {
+            let page_origin = format!("{APP_SCHEME}://{APP_HOST}");
+            let schemes = [APP_SCHEME, GAME_ASSET_SCHEME]
+                .into_iter()
+                .map(|name| {
+                    let scheme = CoreWebView2CustomSchemeRegistration::new(name.to_string());
+                    // `standard: true, secure: true`: a host and a path, and a secure context.
+                    scheme.set_has_authority_component(true);
+                    scheme.set_treat_as_secure(true);
+                    // Only the launcher's own page asks for these (`supportFetchAPI`, `corsEnabled`).
+                    scheme.set_allowed_origins(vec![page_origin.clone()]);
+                    Some(ICoreWebView2CustomSchemeRegistration::from(scheme))
+                })
+                .collect();
+            options.set_scheme_registrations(schemes);
+        }
         CreateCoreWebView2EnvironmentWithOptions(
             PCWSTR::null(),
             &HSTRING::from(data_directory.as_os_str()),
@@ -103,43 +148,440 @@ pub fn environment(host: &Host, settings: &AppSettings) -> Result<ICoreWebView2E
         .context("the WebView2 environment")
 }
 
-/// Sets the window's web view up and loads the page. The window was built at about:blank: what is
-/// set here holds from the page's first request on.
+/// Which of the launcher's windows a web view is in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    /// The launcher's own page.
+    Page,
+    /// A web page in a window of its own (browser_windows.rs).
+    External,
+}
+
+/// How the load of a web page's window ended, for the one waiting for it.
+pub type Loaded = Arc<Mutex<Option<tokio::sync::oneshot::Sender<Result<(), String>>>>>;
+
+/// Sets the main window's web view up and loads the page. The window was built at about:blank:
+/// what is set here holds from the page's first request on.
 pub fn attach(window: &WebviewWindow, host: Arc<Host>, page: String) -> Result<()> {
+    attach_as(Kind::Page, window, host, page, None)
+}
+
+/// The same for a window that shows a web page. `loaded` hears how its load ended; the window is
+/// shown when it ended well (Electron: `ready-to-show`).
+pub fn attach_external(window: &WebviewWindow, host: Arc<Host>, url: String, loaded: Loaded) -> Result<()> {
+    attach_as(Kind::External, window, host, url, Some(loaded))
+}
+
+fn attach_as(kind: Kind, window: &WebviewWindow, host: Arc<Host>, page: String, loaded: Option<Loaded>) -> Result<()> {
     let for_events = window.clone();
+    let hwnd = window.hwnd().context("the window")?.0 as isize;
     window
         .with_webview(move |webview| {
             let result = (|| -> Result<()> {
                 let controller = webview.controller();
                 let core = unsafe { controller.CoreWebView2()? };
                 let environment = webview.environment();
+                let hwnd = HWND(hwnd as *mut std::ffi::c_void);
                 unsafe {
-                    apply_settings(&core, &host)?;
-                    serve_schemes(&core, &environment, host.clone())?;
+                    apply_settings(&core, &host, kind)?;
                     allow_permissions(&core)?;
                     name_as_electron(&core, &host, &for_events)?;
-                    follow_page_requests(&core, &for_events)?;
+                    match kind {
+                        Kind::Page => {
+                            serve_schemes(&core, &environment, host.clone())?;
+                            follow_page_requests(&core, &for_events)?;
+                            tell_dropped_files(&core, host.clone())?;
+                            if host.env.development {
+                                development_menu(&core)?;
+                            }
+                        }
+                        Kind::External => {
+                            if let Some(loaded) = loaded {
+                                tell_load(&core, &for_events, loaded)?;
+                            }
+                        }
+                    }
+                    let chrome = Chrome::attach(kind, hwnd, &for_events, &host, &controller)?;
+                    follow_keys(&controller, chrome)?;
+                    set_icon(hwnd, &host);
                     core.Navigate(&HSTRING::from(page.as_str()))?;
                 }
                 Ok(())
             })();
             if let Err(err) = result {
                 log::error!("The web view could not be set up: {err:#}");
-                eprintln!("The web view could not be set up: {err:#}");
             }
         })
         .context("the web view")
 }
 
+/// The window's own icon (util.ts `getWindowIcon`: assets/icon.ico, whose title bar and taskbar
+/// sizes are the ball alone). Left as the program's where the assets are not next to the build.
+// TODO(port): from ppo-platform (`getAssetPath`: the packaged launcher's resources folder).
+unsafe fn set_icon(hwnd: HWND, host: &Host) {
+    let file = host.env.launcher_dir.join("assets").join("icon.ico");
+    if !file.is_file() {
+        return;
+    }
+    let dpi = GetDpiForWindow(hwnd);
+    for (which, width, height) in [(ICON_SMALL, SM_CXSMICON, SM_CYSMICON), (ICON_BIG, SM_CXICON, SM_CYICON)] {
+        let (width, height) = (GetSystemMetricsForDpi(width, dpi), GetSystemMetricsForDpi(height, dpi));
+        if let Ok(icon) = LoadImageW(None, &HSTRING::from(file.as_os_str()), IMAGE_ICON, width, height, LR_LOADFROMFILE) {
+            SendMessageW(hwnd, WM_SETICON, Some(WPARAM(which as usize)), Some(LPARAM(icon.0 as isize)));
+        }
+    }
+}
+
+/// Whether Ctrl is down now.
+pub fn control_is_held() -> bool {
+    unsafe { GetKeyState(i32::from(VK_CONTROL.0)) < 0 }
+}
+
+/// Runs `work` on the window's thread after what is running now has returned: a web view's event
+/// must not close or resize the window it is being told about.
+fn later(app: &AppHandle, work: impl FnOnce() + Send + 'static) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let _ = app.run_on_main_thread(work);
+    });
+}
+
+/// What the window itself does with the keyboard and its frame, where Electron's did it and
+/// Tauri's does not: the menu bar that Alt shows (`autoHideMenuBar`), the menu's accelerators and
+/// the zoom keys while the page has the keyboard, the end of a move of the window.
+struct Chrome {
+    kind: Kind,
+    hwnd: HWND,
+    window: WebviewWindow,
+    host: Arc<Host>,
+    controller: ICoreWebView2Controller,
+    /// Alt went down and nothing else has happened since (Electron's `menu_bar_alt_pressed_`).
+    alt_alone: Cell<bool>,
+    /// The menu bar is showing, opened from the keyboard, until its menu closes.
+    menu_bar_shown: Cell<bool>,
+    /// The request to Windows to give the menu bar the keyboard that is this window's own.
+    own_menu_key: Cell<bool>,
+    /// The window is being moved by its title bar.
+    moving: Cell<bool>,
+}
+
+/// Posted to the window when its menu has closed.
+const MENU_CLOSED: u32 = WM_APP + 0x0b10;
+/// Posted to the window to open its menu bar from the keyboard (`lparam`: a menu's letter, or 0).
+const OPEN_MENU_BAR: u32 = WM_APP + 0x0b11;
+const CHROME_SUBCLASS: usize = 0x0b10;
+
+impl Chrome {
+    unsafe fn attach(kind: Kind, hwnd: HWND, window: &WebviewWindow, host: &Arc<Host>, controller: &ICoreWebView2Controller) -> Result<Rc<Chrome>> {
+        let chrome = Rc::new(Chrome {
+            kind,
+            hwnd,
+            window: window.clone(),
+            host: host.clone(),
+            controller: controller.clone(),
+            alt_alone: Cell::new(false),
+            menu_bar_shown: Cell::new(false),
+            own_menu_key: Cell::new(false),
+            moving: Cell::new(false),
+        });
+        // The window keeps one reference, given back when it is destroyed (`chrome_proc`).
+        let kept = Rc::into_raw(chrome.clone());
+        if !SetWindowSubclass(hwnd, Some(chrome_proc), CHROME_SUBCLASS, kept as usize).as_bool() {
+            drop(Rc::from_raw(kept));
+            return Err(anyhow!("the window's messages could not be followed"));
+        }
+        Ok(chrome)
+    }
+
+    /// The letters that open one of this window's menus with Alt (the `&` of its label).
+    fn mnemonics(&self) -> &'static [char] {
+        match self.kind {
+            Kind::Page => &crate::menu::MNEMONICS,
+            Kind::External => &[],
+        }
+    }
+
+    /// Shows the hidden menu bar and gives it the keyboard, as Alt does in a window with a menu:
+    /// alone, the bar with its first menu marked; with a menu's letter, that menu open. The bar
+    /// hides again when the menu closes (a choice made, Escape, Alt, a click elsewhere).
+    /// (Once the key that asked for it has gone on to the page, which saw it under Electron too.)
+    unsafe fn open_menu_bar(&self, letter: Option<char>) {
+        let key = letter.map(|letter| letter.to_ascii_lowercase() as isize).unwrap_or(0);
+        let _ = PostMessageW(Some(self.hwnd), OPEN_MENU_BAR, WPARAM(0), LPARAM(key));
+    }
+
+    unsafe fn menu_bar_asked(&self, key: LPARAM) {
+        if !self.menu_bar_shown.replace(true) {
+            let _ = self.window.show_menu();
+        }
+        // The keyboard is the web view's, in another process: the menu needs it in this window.
+        let _ = SetFocus(Some(self.hwnd));
+        // Returns when the menu has closed (or at once, when Windows does not open it: the window
+        // is no longer the one in front).
+        self.own_menu_key.set(true);
+        SendMessageW(self.hwnd, WM_SYSCOMMAND, Some(WPARAM(SC_KEYMENU as usize)), Some(key));
+        self.own_menu_key.set(false);
+        // After the menu's choice, which is on its way to the window as a message of its own.
+        let _ = PostMessageW(Some(self.hwnd), MENU_CLOSED, WPARAM(0), LPARAM(0));
+    }
+
+    unsafe fn menu_closed(&self) {
+        if self.menu_bar_shown.replace(false) {
+            let _ = self.window.hide_menu();
+            let _ = self.controller.MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+        }
+    }
+
+    /// A key pressed or let go while the page has the keyboard. Returns whether the page is not to
+    /// see it.
+    unsafe fn key(&self, key: u32, down: bool, status: &COREWEBVIEW2_PHYSICAL_KEY_STATUS) -> bool {
+        let held = |key: u16| GetKeyState(i32::from(key)) < 0;
+        let (control, alt, shift) = (held(VK_CONTROL.0), held(VK_MENU.0), held(VK_SHIFT.0));
+        // Electron's root_view.cc `HandleKeyEvent`: Alt pressed and let go with nothing between
+        // shows the menu bar. (AltGr is Ctrl with the right Alt: not that.)
+        if key == u32::from(VK_MENU.0) {
+            if down {
+                self.alt_alone.set(!(control && status.IsExtendedKey.as_bool()));
+            } else if self.alt_alone.replace(false) {
+                self.open_menu_bar(None);
+            }
+            return false;
+        }
+        self.alt_alone.set(false);
+        if !down {
+            return false;
+        }
+        let letter = char::from_u32(key).filter(|c| c.is_ascii_uppercase());
+        // Alt with a menu's letter opens that menu.
+        if let Some(letter) = letter.filter(|letter| alt && !control && !shift && self.mnemonics().contains(letter)) {
+            self.open_menu_bar(Some(letter));
+            return false;
+        }
+        if self.kind != Kind::Page {
+            return false;
+        }
+        // interface_zoom.ts `before-input-event`: Ctrl with + = - _ or 0 changes the Interface Size,
+        // and the page never sees the key.
+        let input = KeyInput { key_down: true, key: typed(key, status.ScanCode, shift), control, meta: false, alt, shift };
+        if let Some(zoom) = interface_zoom_key(&input, false) {
+            crate::window::zoom_key(zoom);
+            return true;
+        }
+        // The menu's accelerators (menu.ts). The page sees the key too, as it did.
+        let name = match letter {
+            Some(letter) => Some(letter.to_string()),
+            None if (u32::from(VK_F1.0)..=u32::from(VK_F24.0)).contains(&key) => Some(format!("F{}", key - u32::from(VK_F1.0) + 1)),
+            None => None,
+        };
+        if let Some(action) = name.and_then(|name| crate::menu::accelerator(self.host.env.development, &name, control, alt, shift)) {
+            let (app, host) = (self.window.app_handle().clone(), self.host.clone());
+            let on_main = app.clone();
+            later(&app, move || crate::menu::run(&on_main, &host, action));
+        }
+        false
+    }
+}
+
+/// What a key types with Shift held or not, and no other modifier: `KeyboardEvent.key` for the keys
+/// that type something ("=", "+", "0"). "" for the others.
+unsafe fn typed(key: u32, scan_code: u32, shift: bool) -> String {
+    let mut keyboard = [0u8; 256];
+    if shift {
+        keyboard[usize::from(VK_SHIFT.0)] = 0x80;
+    }
+    let mut text = [0u16; 8];
+    // 4: the keyboard's own state (a dead key waiting) is left as it is.
+    let length = ToUnicode(key, scan_code, Some(&keyboard), &mut text, 4);
+    if length > 0 {
+        String::from_utf16_lossy(&text[..length as usize])
+    } else {
+        String::new()
+    }
+}
+
+unsafe extern "system" fn chrome_proc(hwnd: HWND, message: u32, wparam: WPARAM, lparam: LPARAM, _id: usize, data: usize) -> LRESULT {
+    let chrome = &*(data as *const Chrome);
+    match message {
+        // wry hands the keyboard back to the web view whenever the window gets it: not while the
+        // menu bar has it.
+        WM_SETFOCUS if chrome.menu_bar_shown.get() => return DefWindowProcW(hwnd, message, wparam, lparam),
+        // The web view passes Alt (and F10) on as the system's request to give the menu bar the
+        // keyboard, and waits for the answer: with the bar hidden there is nothing to give, and
+        // with it shown the web view would wait for as long as the menu is open, the page's calls
+        // with it. Alt is followed here instead (`Chrome::key`), and that request is this
+        // window's own. (Alt with Space, the window's own menu, goes on as it is.)
+        WM_SYSCOMMAND if (wparam.0 & 0xfff0) == SC_KEYMENU as usize => {
+            if !chrome.own_menu_key.replace(false) && lparam.0 == 0 {
+                return LRESULT(0);
+            }
+        }
+        MENU_CLOSED => {
+            chrome.menu_closed();
+            return LRESULT(0);
+        }
+        OPEN_MENU_BAR => {
+            chrome.menu_bar_asked(lparam);
+            return LRESULT(0);
+        }
+        WM_MOVING => chrome.moving.set(true),
+        // interface_zoom.ts `moved`: the window may be on another screen now, which may not fit its size.
+        WM_EXITSIZEMOVE => {
+            if chrome.moving.replace(false) && chrome.kind == Kind::Page {
+                later(chrome.window.app_handle(), crate::window::apply_zoom);
+            }
+        }
+        WM_NCDESTROY => {
+            let _ = RemoveWindowSubclass(hwnd, Some(chrome_proc), CHROME_SUBCLASS);
+            let result = DefSubclassProc(hwnd, message, wparam, lparam);
+            drop(Rc::from_raw(data as *const Chrome));
+            return result;
+        }
+        _ => {}
+    }
+    DefSubclassProc(hwnd, message, wparam, lparam)
+}
+
+/// The keys the web view does not treat as text come here first (`Chrome::key`).
+unsafe fn follow_keys(controller: &ICoreWebView2Controller, chrome: Rc<Chrome>) -> Result<()> {
+    let mut token = EventRegistrationToken::default();
+    controller.add_AcceleratorKeyPressed(
+        &AcceleratorKeyPressedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut kind = COREWEBVIEW2_KEY_EVENT_KIND::default();
+            args.KeyEventKind(&mut kind)?;
+            let mut key = 0u32;
+            args.VirtualKey(&mut key)?;
+            let mut status = COREWEBVIEW2_PHYSICAL_KEY_STATUS::default();
+            args.PhysicalKeyStatus(&mut status)?;
+            let down = kind == COREWEBVIEW2_KEY_EVENT_KIND_KEY_DOWN || kind == COREWEBVIEW2_KEY_EVENT_KIND_SYSTEM_KEY_DOWN;
+            if chrome.key(key, down, &status) {
+                args.SetHandled(true)?;
+            }
+            Ok(())
+        })),
+        &mut token,
+    )?;
+    Ok(())
+}
+
+/// menu.ts `setupDevelopmentEnvironment`: in development a right click offers to inspect what is
+/// under the pointer, and nothing else. (The item is the web view's own, so it reads "Inspect",
+/// not "Inspect element".)
+unsafe fn development_menu(core: &ICoreWebView2) -> Result<()> {
+    let Ok(core) = core.cast::<ICoreWebView2_11>() else { return Ok(()) };
+    let mut token = EventRegistrationToken::default();
+    core.add_ContextMenuRequested(
+        &ContextMenuRequestedEventHandler::create(Box::new(|_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let items = args.MenuItems()?;
+            let mut count = 0u32;
+            items.Count(&mut count)?;
+            for index in (0..count).rev() {
+                let mut name = PWSTR::null();
+                items.GetValueAtIndex(index)?.Name(&mut name)?;
+                if take_pwstr(name) != "inspectElement" {
+                    items.RemoveValueAtIndex(index)?;
+                }
+            }
+            Ok(())
+        })),
+        &mut token,
+    )?;
+    Ok(())
+}
+
+/// The paths of files dropped on the page (dropped_files.rs): the bridge posts each File to the web
+/// view with an id, and the web view, which knows where a File came from, gives its path.
+///
+/// The post is one of Tauri's own calls sent the way Tauri sends them when it cannot use its
+/// scheme (`ipc_send` on the channel below, as a text): the handler wry has on these messages comes
+/// before this one, and fails anything that is not such a call, which would end the message there.
+unsafe fn tell_dropped_files(core: &ICoreWebView2, host: Arc<Host>) -> Result<()> {
+    let mut token = EventRegistrationToken::default();
+    let page = crate::window::app_scheme_url("");
+    core.add_WebMessageReceived(
+        &WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            let mut source = PWSTR::null();
+            args.Source(&mut source)?;
+            if !take_pwstr(source).starts_with(&page) {
+                return Ok(());
+            }
+            let mut message = PWSTR::null();
+            if args.TryGetWebMessageAsString(&mut message).is_err() {
+                return Ok(());
+            }
+            let message: serde_json::Value = serde_json::from_str(&take_pwstr(message)).unwrap_or_default();
+            let payload = &message["payload"];
+            if payload["channel"] != crate::dropped_files::POSTED_CHANNEL {
+                return Ok(());
+            }
+            let Some(id) = payload["args"][0].as_str() else { return Ok(()) };
+            let path = (|| -> windows::core::Result<String> {
+                let objects = args.cast::<ICoreWebView2WebMessageReceivedEventArgs2>()?.AdditionalObjects()?;
+                let mut count = 0u32;
+                objects.Count(&mut count)?;
+                if count == 0 {
+                    return Ok(String::new());
+                }
+                let mut path = PWSTR::null();
+                objects.GetValueAtIndex(0)?.cast::<ICoreWebView2File>()?.Path(&mut path)?;
+                Ok(take_pwstr(path))
+            })();
+            if let Err(err) = &path {
+                log::warn!("The web view did not give a dropped file's path: {err}");
+            }
+            host.dropped_files.put(id.to_string(), path.unwrap_or_default());
+            Ok(())
+        })),
+        &mut token,
+    )?;
+    Ok(())
+}
+
+/// A web page's window: shown when its page has loaded, and the one that opened it told how the
+/// load ended (browser_window_manager.ts `await win.loadURL(url)`).
+unsafe fn tell_load(core: &ICoreWebView2, window: &WebviewWindow, loaded: Loaded) -> Result<()> {
+    let mut token = EventRegistrationToken::default();
+    let window = window.clone();
+    core.add_NavigationCompleted(
+        &NavigationCompletedEventHandler::create(Box::new(move |core, args| {
+            let (Some(core), Some(args)) = (core, args) else { return Ok(()) };
+            let mut source = PWSTR::null();
+            core.Source(&mut source)?;
+            let source = take_pwstr(source);
+            // The empty page the window was built with.
+            if source == "about:blank" {
+                return Ok(());
+            }
+            let Some(loaded) = loaded.lock().unwrap().take() else { return Ok(()) };
+            let mut success = BOOL::default();
+            args.IsSuccess(&mut success)?;
+            if success.as_bool() {
+                let _ = window.show();
+                let _ = loaded.send(Ok(()));
+            } else {
+                let mut status = COREWEBVIEW2_WEB_ERROR_STATUS::default();
+                args.WebErrorStatus(&mut status)?;
+                let _ = loaded.send(Err(format!("Error: ERR_FAILED (-2) loading '{source}' (web error {})", status.0)));
+            }
+            Ok(())
+        })),
+        &mut token,
+    )?;
+    Ok(())
+}
+
 /// The browser features Electron's window does not have, off.
-unsafe fn apply_settings(core: &ICoreWebView2, host: &Host) -> Result<()> {
+unsafe fn apply_settings(core: &ICoreWebView2, host: &Host, kind: Kind) -> Result<()> {
     let settings = core.Settings()?;
+    let development = host.env.development && kind == Kind::Page;
     // No menu on a right click: Electron shows none unless the app builds one, and the launcher
     // builds one in development only ("Inspect element", menu.ts): see `development_menu`.
-    settings.SetAreDefaultContextMenusEnabled(host.env.development)?;
+    settings.SetAreDefaultContextMenusEnabled(development)?;
     // Developer tools exist in development only (electron-debug's F12 and Ctrl+Shift+I, the View
     // menu's item). The debugging port of a test run does not need them.
-    settings.SetAreDevToolsEnabled(host.env.development)?;
+    settings.SetAreDevToolsEnabled(development)?;
     // No link address shown at the window's edge when a link is pointed at.
     settings.SetIsStatusBarEnabled(false)?;
     // Ctrl+wheel and Ctrl+plus/minus/0 change the Interface Size setting (interface_zoom.rs), not

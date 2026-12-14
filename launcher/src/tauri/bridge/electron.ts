@@ -3,7 +3,7 @@
  * the modules' api.ts) is built for the Tauri launcher's page. The preload's code is unchanged; what
  * it asks of Electron is answered here.
  */
-import { hostCall, invoke, off, on, send, sendSync } from "./host";
+import { hostCall, invoke, off, on, send, sendSync, sendWithObjects } from "./host";
 
 type Listener = (event: unknown, ...args: unknown[]) => void;
 
@@ -46,20 +46,38 @@ export const shell = {
   },
 };
 
-/** The disk paths of files dropped on the window, which the Rust side tells the page (drop.ts). */
+/** The disk paths already asked for. */
 const filePaths = new WeakMap<File, string>();
-
-export function rememberFilePath(file: File, path: string): void {
-  filePaths.set(file, path);
-}
+let filesAsked = 0;
 
 export const webUtils = {
-  /** "" for a File that is not one from the disk, as in Electron. */
+  /** "" for a File that is not one from the disk, as in Electron. The page waits for the answer, as it did. */
   getPathForFile: (file: File): string => {
-    if (!(file instanceof File)) {
+    // (Electron takes any Blob here, and has no path for one that is not a File.)
+    if (!(file instanceof Blob)) {
       throw new Error("getPathForFile expected to receive a File object but one was not provided");
     }
-    return filePaths.get(file) ?? "";
+    if (!(file instanceof File)) {
+      return "";
+    }
+    const known = filePaths.get(file);
+    if (known !== undefined) {
+      return known;
+    }
+    // The page cannot read where a File came from; the web view can. The File goes to the Rust
+    // side under an id (src-tauri/app/src/dropped_files.rs), which is then asked what path came
+    // with it. Windows only so far.
+    let path = "";
+    const id = `${Date.now()}-${++filesAsked}`;
+    try {
+      if (sendWithObjects("ppo:filePathPosted", [id], [file])) {
+        path = sendSync("ppo:filePath", [id]) as string;
+      }
+    } catch (err) {
+      console.error(err);
+    }
+    filePaths.set(file, path);
+    return path;
   },
 };
 

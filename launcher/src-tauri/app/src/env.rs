@@ -31,7 +31,8 @@ pub struct AppEnv {
     pub asset_cache_root: PathBuf,
     /// `--remote-debugging-port` for the page (PPO_REMOTE_DEBUGGING_PORT), for end-to-end tests.
     pub remote_debugging_port: Option<u16>,
-    /// main.ts `isDevelopment`: NODE_ENV=development or DEBUG_PROD=true. Developer tools, the
+    /// main.ts `isDevelopment`: NODE_ENV=development or DEBUG_PROD=true (see `read` for when they
+    /// are read). Developer tools, the
     /// "Inspect element" menu, Reload in the View menu, no minimum window size.
     pub development: bool,
     /// START_MINIMIZED (any value): the window starts minimized instead of shown.
@@ -85,6 +86,22 @@ impl AppEnv {
             "rust" => Backend::Rust,
             _ => Backend::Mixed,
         };
+        // The Electron launcher's build writes NODE_ENV, DEBUG_PROD and START_MINIMIZED into its
+        // code as they are when it is built (.erb/configs/webpack.config.main.prod.ts
+        // EnvironmentPlugin): an installed launcher does not read them from the player's
+        // environment, and its release build has none of them set. So here: a packaged build has
+        // what it was built with, a run from the checkout reads them as `npm start` does.
+        let packaged = false;
+        let setting = |at_run: &str, at_build: Option<&'static str>| {
+            if packaged {
+                at_build.map(str::to_string)
+            } else {
+                std::env::var(at_run).ok()
+            }
+        };
+        let development = setting("NODE_ENV", option_env!("NODE_ENV")).as_deref() == Some("development")
+            || setting("DEBUG_PROD", option_env!("DEBUG_PROD")).as_deref() == Some("true");
+        let start_minimized = setting("START_MINIMIZED", option_env!("START_MINIMIZED")).is_some_and(|v| !v.is_empty());
         Self {
             backend,
             renderer_dir: dist.join("renderer"),
@@ -95,10 +112,9 @@ impl AppEnv {
             user_data_dir,
             asset_cache_root,
             remote_debugging_port: std::env::var("PPO_REMOTE_DEBUGGING_PORT").ok().and_then(|v| v.parse().ok()),
-            development: std::env::var("NODE_ENV").as_deref() == Ok("development")
-                || std::env::var("DEBUG_PROD").as_deref() == Ok("true"),
-            start_minimized: std::env::var_os("START_MINIMIZED").is_some_and(|v| !v.is_empty()),
-            packaged: false,
+            development,
+            start_minimized,
+            packaged,
         }
     }
 

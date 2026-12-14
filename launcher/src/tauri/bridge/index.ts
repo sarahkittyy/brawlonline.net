@@ -8,6 +8,7 @@
  * "electron", "electron-log", "fs-extra" and "path" at the stand-ins in this folder.
  */
 import { contextBridge, ipcRenderer } from "./electron";
+import { watchZoomWheel } from "./zoom_wheel";
 
 // Node's `process`, where the shared code reads it: utils/ipc.ts picks the page's half of each
 // endpoint by process.type, electron-log's preload asks process.contextIsolated.
@@ -54,6 +55,8 @@ contextBridge.exposeInMainWorld("__electronLog", electronLog);
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 require("../../main/preload");
+
+watchZoomWheel();
 
 // The page had no `process` under Electron (context isolation): none is left behind.
 if (!hadProcess) {

@@ -6,7 +6,38 @@ import { decode, encode } from "../codec";
 
 type TauriInternals = {
   invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown>;
+  transformCallback: (callback: (answer: unknown) => void, once: boolean) => number;
+  unregisterCallback: (id: number) => void;
 };
+
+/**
+ * `send(channel, [arg])` with `objects` (Files) alongside, which only the web view's own line can
+ * carry: the Tauri call that `send` makes, written out as Tauri itself posts a call on that line.
+ * Windows (WebView2); false where there is no such line.
+ */
+export function sendWithObjects(channel: string, args: unknown[], objects: unknown[]): boolean {
+  type WebViewLine = { postMessageWithAdditionalObjects?: (message: unknown, objects: unknown[]) => void };
+  const line = (window as unknown as { chrome?: { webview?: WebViewLine } }).chrome?.webview;
+  if (!line?.postMessageWithAdditionalObjects) {
+    return false;
+  }
+  const internals = tauri();
+  let other = 0;
+  const callback = internals.transformCallback(() => internals.unregisterCallback(other), true);
+  const error = internals.transformCallback(() => internals.unregisterCallback(callback), true);
+  other = error;
+  line.postMessageWithAdditionalObjects(
+    JSON.stringify({
+      cmd: "ipc_send",
+      callback,
+      error,
+      payload: { channel, args: args.map(encode) },
+      __TAURI_INVOKE_KEY__: start.invokeKey,
+    }),
+    objects,
+  );
+  return true;
+}
 
 /** What the Rust side put in the page before any script (src-tauri/app/src/window.rs). */
 export type BridgeStart = {
@@ -18,6 +49,8 @@ export type BridgeStart = {
   driveCwds: Record<string, string>;
   /** Where an `ipcRenderer.sendSync` asks: a URL the page fetches synchronously. */
   syncUrl: string;
+  /** What Tauri wants with each call: for the one call written out by hand (electron.ts `getPathForFile`). */
+  invokeKey: string;
 };
 
 const globals = window as unknown as {

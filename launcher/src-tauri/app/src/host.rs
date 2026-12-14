@@ -12,6 +12,10 @@ pub struct Host {
     registry: Registry,
     sidecar: OnceLock<Arc<Sidecar>>,
     app: OnceLock<AppHandle>,
+    /// The web pages open in windows of their own (browser_windows.rs).
+    pub browser_windows: crate::browser_windows::BrowserWindows,
+    /// Where on the disk the files dropped on the page are (dropped_files.rs).
+    pub dropped_files: crate::dropped_files::DroppedFiles,
 }
 
 /// The settings the window itself needs (settings/types.ts AppSettings `settings`), as the settings
@@ -49,7 +53,14 @@ fn is_bridge_channel(channel: &str) -> bool {
 
 impl Host {
     pub fn new(env: AppEnv, registry: Registry) -> Self {
-        Self { env, registry, sidecar: OnceLock::new(), app: OnceLock::new() }
+        Self {
+            env,
+            registry,
+            sidecar: OnceLock::new(),
+            app: OnceLock::new(),
+            browser_windows: Default::default(),
+            dropped_files: Default::default(),
+        }
     }
 
     /// Once the app exists: starts the old main process (unless `PPO_BACKEND=rust`).
@@ -76,6 +87,7 @@ impl Host {
     /// An event for the page (a renderer endpoint's `trigger`): every window of the launcher's gets it.
     pub fn deliver(&self, channel: &str, args: &[Value]) {
         let Some(app) = self.app.get() else { return };
+        crate::window::on_page_event(channel, args);
         let script = format!(
             "window.__PPO_IPC__&&window.__PPO_IPC__.deliver({},{})",
             Value::String(channel.to_string()),
@@ -108,7 +120,8 @@ impl Host {
     }
 
     pub fn send(&self, channel: &str, args: Vec<Value>) {
-        if self.registry.has_send(channel) && (self.env.backend != Backend::Node || crate::shell::owns(channel)) {
+        let mine = is_bridge_channel(channel) || self.env.backend != Backend::Node || crate::shell::owns(channel);
+        if self.registry.has_send(channel) && mine {
             self.registry.send(channel, args);
         } else if let Some(sidecar) = self.sidecar.get() {
             sidecar.send(channel, args);
@@ -142,12 +155,47 @@ impl Host {
         }
     }
 
-    pub fn app(&self) -> Option<&AppHandle> {
-        self.app.get()
+    /// A call to the old main process that is not one of the launcher's endpoints: work of main.ts
+    /// that a menu item or a window event starts and that still lives there
+    /// (launcher/src/tauri/sidecar/main.ts, the "sidecar:" handlers).
+    // TODO(port): each of these becomes a call into the module's crate.
+    pub async fn sidecar_call(&self, name: &str, payload: Value) -> Result<Value, String> {
+        match self.sidecar.get() {
+            Some(sidecar) => sidecar.invoke(name, payload).await,
+            None => Err(format!("Error: {name} needs the launcher's main process")),
+        }
+    }
+
+    /// main.ts `playReplayAndShowStats`: plays a replay file (File > Open; later a file opened with
+    /// the launcher from the system) and has the page show its stats.
+    // TODO(port): the playing is the dolphin and replays modules' (the "sidecar:openReplayFile" handler).
+    pub async fn open_replay_file(&self, file: &str) {
+        let playing = match self.sidecar_call("sidecar:openReplayFile", json!({ "filePath": file })).await {
+            Ok(answer) => answer["playing"].as_bool().unwrap_or(false),
+            Err(err) => {
+                log::error!("{err}");
+                return;
+            }
+        };
+        // Show the stats page
+        if let Err(err) = crate::menu::wait_for_main_window().await {
+            log::error!("{err}");
+            return;
+        }
+        let Some(app) = self.app.get() else { return };
+        if crate::window::main_window(app).is_some() {
+            // `play`: it was not played here (its release's files or its mod are missing): the page plays it, asking first.
+            let payload = if playing { json!({ "filePath": file }) } else { json!({ "filePath": file, "play": true }) };
+            self.deliver("replays_showStatsPage", &[payload]);
+        }
     }
 
     /// `ipcRenderer.sendSync`: the page waits for this.
     pub async fn send_sync(&self, channel: &str, args: Vec<Value>) -> Result<Value, String> {
+        // The bridge's own question, which takes an argument and waits (dropped_files.rs).
+        if channel == crate::dropped_files::CHANNEL {
+            return Ok(json!(self.dropped_files.path_for(&args).await));
+        }
         let native = match self.env.backend {
             Backend::Rust => true,
             Backend::Mixed => self.registry.has_sync(channel),

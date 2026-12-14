@@ -20,6 +20,8 @@ import { mkdirSync } from "node:fs";
 import net from "node:net";
 import path from "path";
 
+import type * as DolphinTypes from "@dolphin/types";
+
 import type * as ChangelogVersion from "../../main/changelog_version";
 import type * as Flags from "../../main/flags/flags";
 import type * as InstallModules from "../../main/install_modules";
@@ -121,8 +123,59 @@ const { noteLaunchVersion } = require("../../main/changelog_version") as typeof 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { installModules } = require("../../main/install_modules") as typeof InstallModules;
 
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { DolphinLaunchType } = require("@dolphin/types") as typeof DolphinTypes;
+
 const flags = getConfigFlags();
-const { settingsManager } = installModules(flags);
+const { settingsManager, dolphinManager } = installModules(flags);
+
+// ---- what main.ts itself does for the window, asked for by the Tauri side (src-tauri/app/src/host.rs
+// `sidecar_call`). Not endpoints of the launcher's: the page cannot name them through its API. ----
+
+// main.ts `playReplayAndShowStats`, up to "Show the stats page" (which the Tauri side does: it has the
+// window). File > Open.
+invokeHandlers.set("sidecar:openReplayFile", async (_event, payload) => {
+  const { filePath, startFrame } = payload as { filePath: string; startFrame?: number };
+  // Ensure playback dolphin is actually installed
+  await dolphinManager.installDolphin(DolphinLaunchType.PLAYBACK);
+
+  // On the Project+ release or the mod it was recorded on, as the Replays tab plays it. When that
+  // release's files or the mod are not here, the renderer plays it as the tab does, asking first.
+  const d = await dolphinManager.decideReplayRelease([filePath], "auto");
+  const playing = d.result.status === "playing";
+  if (playing) {
+    await dolphinManager.launchPlaybackDolphin(
+      "playback",
+      {
+        mode: "normal",
+        replay: filePath,
+        startFrame,
+        playAnyway: d.playAnyway || undefined,
+      },
+      { pplusRelease: d.release },
+    );
+  }
+  return { playing };
+});
+
+// main.ts `before-quit` and `will-quit`: in the Launch Project+ mode the game's Dolphin closes with
+// the launcher, and a save of the settings still on its way is waited for (not for long: a disk that
+// does not answer must not keep the launcher open).
+const SETTINGS_SAVE_WAIT_MS = 5000;
+invokeHandlers.set("sidecar:beforeQuit", async () => {
+  if (dolphinManager.isNetplayRunning()) {
+    await dolphinManager
+      .closeNetplayForQuit()
+      .catch((err) => log.error("Could not close the netplay Dolphin on quit:", err));
+  }
+  if (settingsManager.isSaving()) {
+    await Promise.race([
+      settingsManager.whenSaved(),
+      new Promise((resolve) => setTimeout(resolve, SETTINGS_SAVE_WAIT_MS)),
+    ]);
+  }
+  return null;
+});
 
 if (!settingsManager.get().settings.hardwareAcceleration) {
   app.disableHardwareAcceleration();
