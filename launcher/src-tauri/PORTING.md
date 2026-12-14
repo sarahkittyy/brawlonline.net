@@ -127,6 +127,19 @@ Three kinds of proof. A work package is done when all that apply are in the repo
    exits with code 0 and an empty file. Write U+2028 and U+FEFF in a script as `\u` escapes. A script that measures time (pings, timers) gives counts that differ by one or two between runs on Windows (the 15.6 ms timer tick): compare those with a tolerance. Source files in this checkout have CRLF line ends (`core.autocrlf`), so a scripted replace of text with a line break in it finds nothing.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
    are compared byte for byte, or field by field where bytes hold a time.
 
+   **Numbers in text.** JavaScript writes a whole number as `1`; serde_json writes an `f64` 1 as
+   `1.0` (a server that reads an integer refuses it), -0 as `-0.0` and 0.000005 as `5e-6`; Rust's
+   `{}` writes 1e21 in full, 1e-7 as `0.0000001`, an infinity as `inf` and some halfway doubles
+   with another last digit, and `{:?}` writes `1.0`. A number that reaches a file, a request body or
+   URL, a log line or a child's command line is written with `ppo_common::js_number` (`JsNumber`,
+   `#[serde(with = "ppo_common::js_number")]`), with `js_json::stringify_value` /
+   `stringify_value_pretty` when it is in a `serde_json::Value`, or with `js::number_to_string` in
+   text; and a number JavaScript keeps with a fraction (a time in ms, a ratio) is not held in an
+   integer. A golden test of such output compares the numbers' text: the text itself, or the parsed
+   value with `==` (serde_json keeps `1` and `1.0` apart; never compare numbers by `as_f64()`)
+   together with `js_json::is_stringify_text(text, indent)`, which a text that JSON.stringify would
+   not have written fails. Answers and events to the page are free of this: the bridge parses them.
+
 3. **Parity probes** for endpoints, once the module is switched: `tools/parity/probes/<module>.js`
    calls the endpoints through `window.electron` in both running launchers and `parity.mjs probe`
    compares the answers, key order included. `parity.mjs shot` compares screenshots of a page.
