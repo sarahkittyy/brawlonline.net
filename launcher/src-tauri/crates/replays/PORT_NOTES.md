@@ -161,13 +161,18 @@ Part 2 (the list):
   text where a list is expected) is refused by the registry with its own message; the original's
   handlers failed later with a TypeError.
 - The database's own log lines at start are those of `ppo-database`'s `create_database`.
+- `Replays::database` and `Replays::provider`, `setup_with_pool`, `managed_replay_indexing_pool_for` and
+  `DatabaseReplayProvider::with_options` are for the tests (a pool for a given number of cores, a
+  time zone, the statements run, the database closed so its folder can be removed); the launcher
+  needs none of them.
 
 ## Needs from others
 
 - `ppo-common`: JavaScript's `Date.parse`, local dates and `toISOString` (`js_date.rs`); Node's `path`
-  (`node_path.rs`); `JSON.parse` to a value that keeps key order and numbers as doubles, number text,
-  `Math.round`, `Math.hypot`, V8's sort (`js.rs`); Node's fs errors (`node_fs.rs`); `inflateSync`
-  (`zlib.rs`). All are here privately with `TODO(port)`.
+  (`node_path.rs`: join, normalize, extname, basename, dirname); `JSON.parse` to a value that keeps
+  key order and numbers as doubles, number text, `Math.hypot`, V8's sort, `parseInt(text, 10)`
+  (`js.rs`); Node's fs errors (`node_fs.rs`); `inflateSync` (`zlib.rs`). All are here privately with
+  `TODO(port)`.
 - slippi-js: `generateOverallStats` and `Timers.PUNISH_RESET_FRAMES` are ported in
   `stats/brawl_stats.rs`, with its `StatsType` shapes (`Stats`, `Conversion`, `Stock`, `ActionCounts`,
   `Overall`, `Ratio`); a field that is `undefined` there (`endFrame`, `endPercent`, `deathAnimation`,
