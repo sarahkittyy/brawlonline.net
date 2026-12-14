@@ -523,6 +523,17 @@ pub fn stringify_value_pretty(value: &serde_json::Value, indent: usize) -> Strin
     stringify_pretty(&from_plain(value), indent).unwrap_or_default()
 }
 
+/// Whether `text` is what `JSON.stringify(value, null, indent)` (`indent` 0: no indent) writes of
+/// the value it reads as: for tests of files and request bodies whose golden holds the parsed value.
+/// Comparing parsed values loses a number's text (`5e-6` and `0.000005` read as the same double);
+/// a text that passes this and reads as the golden's value is the original's text.
+pub fn is_stringify_text(text: &str, indent: usize) -> bool {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
+        return false;
+    };
+    text == if indent == 0 { stringify_value(&value) } else { stringify_value_pretty(&value, indent) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -556,6 +567,10 @@ mod tests {
         object.set("n", JsValue::Array(vec![JsValue::Undefined, JsValue::Number(f64::NAN)]));
         assert_eq!(stringify(&JsValue::Object(object)).as_deref(), Some("{\"n\":[null,null]}"));
         assert_eq!(stringify(&JsValue::Undefined), None);
+        assert!(is_stringify_text(&stringify_value(&value), 0) && is_stringify_text(&stringify_value_pretty(&value, 2), 2));
+        assert!(!is_stringify_text(&serde_json::to_string(&value).unwrap(), 0));
+        assert!(!is_stringify_text(r#"{"a":5e-6}"#, 0) && is_stringify_text(r#"{"a":0.000005}"#, 0));
+        assert!(!is_stringify_text(r#"{"a":1}"#, 2) && !is_stringify_text("{", 0));
     }
 
     /// js_json.json.gz (tests/golden/js_json.golden.ts): texts through `JSON.parse`, each with what it
