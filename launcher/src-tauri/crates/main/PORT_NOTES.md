@@ -339,14 +339,22 @@ it for the Electron launcher; a Tauri build must make the same):
   (`_installUpdate` has settled before the race starts).
 - `checkValidIso` with a path that is no text answers "UNVALIDATED" (the original would hand it
   to the check).
-- The update engine's requests go through reqwest (hyper) over HTTP/1.1, not Chromium: the same
-  headers with the same values, but hyper writes them in lower case and its own order; reqwest
-  adds `accept: */*` to the feed's request too (it adds it to any request without one, and has
-  no way to leave it out); `Accept-Encoding` is `gzip, deflate, br` (no zstd: not in the offline
-  crate index); no HTTP/2 or HTTP/3 upgrade as Chromium may do over TLS, no system proxy
-  discovery (reqwest reads the proxy variables only), and Chromium's error names
-  (`net::ERR_...`) are mapped from reqwest's errors for the common cases only (refused, reset,
-  timed out, name not resolved, certificate).
+- The update engine's requests go through ppo-http's Electron `net` (`NetSession`, one for the
+  session "electron-updater", `net.request` with electron-updater's `setHeader` order; the feed's
+  redirects followed by it, the download's handed back as the `redirect` event and asked again by
+  hand), so they leave as Chromium writes them: `tests/update_engine_live.rs` compares every
+  request of `update_engine_live.json` (heads Electron 34 sent to the script's raw server) line
+  by line, names in their case and order, and they are the same. On reqwest that test failed:
+  every name was lower-case and in hyper's order (`connection`, the given headers, ...,
+  `host` last), the feed's request had an extra `accept: */*` (reqwest's), and `Accept-Encoding`
+  lacked zstd; a restricted port was tried where Chromium answers `net::ERR_UNSAFE_PORT` (now
+  refused before connecting, ppo-http's `RESTRICTED_PORTS`; no golden case of the engine has
+  one). Chromium's error names (`net::ERR_...`) are ppo-http's. What ppo-http's net does not do
+  as Chromium is in its PORT_NOTES ("Deviations"): no system proxy discovery (the old client read
+  the proxy variables; this one uses none), no HTTP cache (the requests say `no-cache` anyway),
+  cookies in memory (`net.request` sends and keeps none here), the TLS ClientHello.
+  `closeAllConnections` starts a new session (the origins that asked for HTTP/1.1 are forgotten
+  with it).
 - A cancelled download stops at once and its temporary file is deleted at once (Electron's is
   delete pending until its stream closes; seen as EPERM on stat). Not removed: when Chromium closes
   that file is not known. In the golden's one cancel (a server that stalls after two pieces), the

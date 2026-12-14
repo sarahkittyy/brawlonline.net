@@ -8,7 +8,9 @@
 use super::rules::{create_http_error, safe_stringify_json, CodedError, DownloadProgress, ProgressCallbackTransform};
 use super::js_value::{JsObject, JsValue};
 use base64_engine::encode as base64;
-use futures::StreamExt;
+use ppo_http::electron_net::{Api, NetCall, NetResponse, NetSession};
+use ppo_http::undici::Redirect;
+use ppo_http::{HttpError, Trust};
 use sha2::{Digest, Sha256, Sha512};
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -89,61 +91,24 @@ pub struct DownloadOptions {
 
 pub struct HttpExecutor {
     accept_language: String,
-    clients: Mutex<(reqwest::Client, reqwest::Client)>,
+    /// The session "electron-updater" (`session.fromPartition`): its connections.
+    session: Mutex<Arc<NetSession>>,
 }
 
-fn build_clients() -> (reqwest::Client, reqwest::Client) {
-    let make = |policy: reqwest::redirect::Policy| reqwest::Client::builder().redirect(policy).referer(false).build().unwrap_or_default();
-    // Chromium follows at most 20 redirects.
-    (make(reqwest::redirect::Policy::limited(20)), make(reqwest::redirect::Policy::none()))
+fn new_session(accept_language: &str) -> Arc<NetSession> {
+    // The session's own User-Agent (Electron's default) never goes out: electron-updater sets its own.
+    Arc::new(NetSession::new("", accept_language, Trust::System { extra: Vec::new() }))
 }
 
-/// The text of a Chromium network error for what reqwest reports (Electron's `net` rejects with
-/// `new Error("net::ERR_...")`, which has no `code`).
-pub fn net_error(e: &reqwest::Error) -> CodedError {
-    let name = if e.is_redirect() {
-        "ERR_TOO_MANY_REDIRECTS"
-    } else {
-        let mut found = None;
-        let mut source: Option<&(dyn std::error::Error + 'static)> = Some(e);
-        let mut text = String::new();
-        while let Some(s) = source {
-            text.push_str(&s.to_string().to_lowercase());
-            text.push(' ');
-            if let Some(io) = s.downcast_ref::<std::io::Error>() {
-                found = match io.kind() {
-                    std::io::ErrorKind::ConnectionRefused => Some("ERR_CONNECTION_REFUSED"),
-                    std::io::ErrorKind::ConnectionReset => Some("ERR_CONNECTION_RESET"),
-                    std::io::ErrorKind::ConnectionAborted => Some("ERR_CONNECTION_ABORTED"),
-                    std::io::ErrorKind::TimedOut => Some("ERR_CONNECTION_TIMED_OUT"),
-                    std::io::ErrorKind::NetworkUnreachable => Some("ERR_INTERNET_DISCONNECTED"),
-                    std::io::ErrorKind::HostUnreachable => Some("ERR_ADDRESS_UNREACHABLE"),
-                    std::io::ErrorKind::UnexpectedEof => Some("ERR_CONNECTION_CLOSED"),
-                    _ => None,
-                }
-                .or(found);
-            }
-            source = s.source();
-        }
-        found.unwrap_or_else(|| {
-            if text.contains("dns error") || text.contains("failed to lookup") {
-                "ERR_NAME_NOT_RESOLVED"
-            } else if text.contains("certificate") || text.contains("invalidcertificate") {
-                "ERR_CERT_AUTHORITY_INVALID"
-            } else if text.contains("tls") || text.contains("handshake") {
-                "ERR_SSL_PROTOCOL_ERROR"
-            } else if text.contains("incomplete") || text.contains("end of file before message length") {
-                "ERR_CONTENT_LENGTH_MISMATCH"
-            } else if text.contains("connection closed before message completed") {
-                "ERR_EMPTY_RESPONSE"
-            } else if text.contains("invalid") && text.contains("http") {
-                "ERR_INVALID_HTTP_RESPONSE"
-            } else {
-                "ERR_FAILED"
-            }
-        })
-    };
-    CodedError::plain(format!("net::{name}"))
+/// What Electron's `net` rejects with (`new Error("net::ERR_...")`, which has no `code`).
+fn net_error(e: HttpError) -> CodedError {
+    CodedError::plain(e.message)
+}
+
+/// What a request gave: the answer, or (redirect manual) the `redirect` event's URL.
+enum Got {
+    Response(NetResponse),
+    Redirect(String),
 }
 
 /// Node's `URL.hostname` (an IPv6 address in brackets).
@@ -162,24 +127,15 @@ fn options_url(url: &Url, with_port: bool) -> String {
     format!("{}//{}{}{}", url.scheme().to_string() + ":", hostname(url), port, path)
 }
 
-/// The response's reason phrase as the server wrote it (Electron's `statusMessage`).
-fn status_message(response: &reqwest::Response) -> String {
-    response
-        .extensions()
-        .get::<hyper::ext::ReasonPhrase>()
-        .map(|r| String::from_utf8_lossy(r.as_bytes()).into_owned())
-        .unwrap_or_else(|| response.status().canonical_reason().unwrap_or("").to_string())
-}
-
-/// `response.headers` as Electron's `IncomingMessage` gives them: lower-case names in order,
+/// `response.headers` as Electron's `IncomingMessage` gives them: lower-case names in order of name,
 /// `set-cookie` as a list, other repeated headers joined.
-fn response_headers(response: &reqwest::Response) -> JsValue {
-    let mut names: Vec<String> = response.headers().keys().map(|k| k.as_str().to_string()).collect();
+fn response_headers(response: &NetResponse) -> JsValue {
+    let mut names: Vec<String> = response.raw_headers.iter().map(|(k, _)| k.to_ascii_lowercase()).collect();
     names.sort();
     names.dedup();
     let mut o = JsObject::default();
     for name in names {
-        let values: Vec<String> = response.headers().get_all(&name).iter().map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned()).collect();
+        let values: Vec<String> = response.raw_headers.iter().filter(|(k, _)| k.eq_ignore_ascii_case(&name)).map(|(_, v)| v.clone()).collect();
         let value = if name == "set-cookie" {
             JsValue::Array(values.into_iter().map(JsValue::String).collect())
         } else {
@@ -190,25 +146,27 @@ fn response_headers(response: &reqwest::Response) -> JsValue {
     JsValue::Object(o)
 }
 
-fn header(response: &reqwest::Response, name: &str) -> Option<String> {
-    response.headers().get_all(name).iter().last().map(|v| String::from_utf8_lossy(v.as_bytes()).into_owned())
+fn header(response: &NetResponse, name: &str) -> Option<String> {
+    response.raw_headers.iter().filter(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.clone()).last()
 }
 
 impl HttpExecutor {
     /// `accept_language`: Chromium's Accept-Language (the app's locale; "en-US" here).
     pub fn new(accept_language: &str) -> Self {
-        Self { accept_language: accept_language.to_string(), clients: Mutex::new(build_clients()) }
+        Self { accept_language: accept_language.to_string(), session: Mutex::new(new_session(accept_language)) }
     }
 
     /// `session.closeAllConnections()`: the next request opens new connections.
     pub fn close_all_connections(&self) {
-        *self.clients.lock().unwrap() = build_clients();
+        *self.session.lock().unwrap() = new_session(&self.accept_language);
     }
 
-    /// The headers as they go out: `configureRequestOptions`' after the given ones, then Chromium's.
+    /// The headers electron-updater sets on the request (`setHeader`, in this order): the given ones, then
+    /// `configureRequestOptions`' `User-Agent` (unless given) and `Cache-Control`. Chromium adds `Host`,
+    /// `Connection`, the `Sec-Fetch-*` lines, `Accept-Encoding` and `Accept-Language` around them
+    /// (ppo_http::electron_net).
     pub fn request_headers(&self, given: &[(String, String)]) -> Vec<(String, String)> {
-        let mut headers = vec![("Connection".to_string(), "keep-alive".to_string())];
-        headers.extend(given.iter().cloned());
+        let mut headers: Vec<(String, String)> = given.to_vec();
         if !given.iter().any(|(k, _)| k == "User-Agent") {
             headers.push(("User-Agent".into(), "electron-builder".into()));
         }
@@ -216,29 +174,26 @@ impl HttpExecutor {
             Some(entry) => entry.1 = "no-cache".into(),
             None => headers.push(("Cache-Control".into(), "no-cache".into())),
         }
-        headers.push(("Sec-Fetch-Site".into(), "none".into()));
-        headers.push(("Sec-Fetch-Mode".into(), "no-cors".into()));
-        headers.push(("Sec-Fetch-Dest".into(), "empty".into()));
-        // Chromium offers zstd too; it is not offered here (no zstd decoder in the build: PORT_NOTES.md).
-        headers.push(("Accept-Encoding".into(), "gzip, deflate, br".into()));
-        headers.push(("Accept-Language".into(), self.accept_language.clone()));
         headers
     }
 
-    async fn get(&self, follow: bool, url: &Url, headers: &[(String, String)]) -> Result<reqwest::Response, CodedError> {
-        let client = {
-            let clients = self.clients.lock().unwrap();
-            if follow {
-                clients.0.clone()
-            } else {
-                clients.1.clone()
-            }
+    /// `net.request` in the session: redirects followed by Chromium (`follow`), or the first one handed
+    /// back as the `redirect` event's URL (electron-updater's download aborts there and asks again).
+    async fn get(&self, follow: bool, url: &Url, headers: &[(String, String)]) -> Result<Got, CodedError> {
+        let session = self.session.lock().unwrap().clone();
+        let call = NetCall {
+            headers: self.request_headers(headers),
+            redirect: if follow { Redirect::Follow } else { Redirect::Manual },
+            ..NetCall::default()
         };
-        let mut request = client.get(url.as_str());
-        for (k, v) in self.request_headers(headers) {
-            request = request.header(k, v);
+        let mut redirects = Vec::new();
+        match session.call(Api::Request, url.as_str(), call, &mut redirects).await.map_err(net_error)? {
+            Some(response) => Ok(Got::Response(response)),
+            None => match redirects.pop() {
+                Some(event) => Ok(Got::Redirect(event.redirect_url)),
+                None => Err(CodedError::plain("net::ERR_FAILED")),
+            },
         }
-        request.send().await.map_err(|e| net_error(&e))
     }
 
     /// `HttpExecutor.request(options)` (`doApiRequest`): the body's text, or None when empty.
@@ -246,14 +201,16 @@ impl HttpExecutor {
         let work = async {
             let mut url = url.clone();
             loop {
-                let response = self.get(true, &url, headers).await?;
-                let status = response.status().as_u16();
+                let Got::Response(mut response) = self.get(true, &url, headers).await? else {
+                    return Err(CodedError::plain("net::ERR_FAILED"));
+                };
+                let status = response.status;
                 if status == 404 {
                     let description = format!(
                         "method: GET url: {}\n\nPlease double check that your authentication token is correct. Due to security reasons, actual status maybe not reported, but 404.\n",
                         options_url(&url, true)
                     );
-                    return Err(create_http_error(status, &status_message(&response), &response_headers(&response), Some(&JsValue::String(description))));
+                    return Err(create_http_error(status, &response.status_text, &response_headers(&response), Some(&JsValue::String(description))));
                 }
                 if status == 204 {
                     return Ok(None);
@@ -264,10 +221,10 @@ impl HttpExecutor {
                         continue;
                     }
                 }
-                let message = status_message(&response);
+                let message = response.status_text.clone();
                 let headers_value = response_headers(&response);
                 let content_type = header(&response, "content-type");
-                let bytes = response.bytes().await.map_err(|e| net_error(&e))?;
+                let bytes = response.bytes().await.map_err(net_error)?;
                 let data = String::from_utf8_lossy(&bytes).into_owned();
                 if status >= 400 {
                     let is_json = content_type.is_some_and(|c| c.contains("json"));
@@ -309,21 +266,21 @@ impl HttpExecutor {
     async fn do_download(&self, url: &Url, destination: &str, options: &DownloadOptions) -> Result<(), CodedError> {
         let mut url = url.clone();
         loop {
-            let response = self.get(false, &url, &options.headers).await?;
-            let status = response.status().as_u16();
             // Electron's "redirect" event (redirect: "manual"): a new request each time. The count
             // electron-updater keeps never grows, so there is no limit.
-            if response.status().is_redirection() {
-                if let Some(location) = header(&response, "location") {
-                    url = url.join(&location).map_err(|_| CodedError::type_error("Invalid URL"))?;
+            let response = match self.get(false, &url, &options.headers).await? {
+                Got::Response(response) => response,
+                Got::Redirect(next) => {
+                    url = Url::parse(&next).map_err(|_| CodedError::type_error("Invalid URL"))?;
                     continue;
                 }
-            }
+            };
+            let status = response.status;
             if status >= 400 {
                 return Err(CodedError::plain(format!(
                     "Cannot download \"{}\", status {status}: {}",
                     options_url(&url, false),
-                    status_message(&response)
+                    response.status_text
                 )));
             }
             if let Some(location) = header(&response, "location") {
@@ -336,7 +293,7 @@ impl HttpExecutor {
     }
 
     /// `configurePipes`: progress, digest and file.
-    async fn pipe(&self, response: reqwest::Response, destination: &str, options: &DownloadOptions) -> Result<(), CodedError> {
+    async fn pipe(&self, mut response: NetResponse, destination: &str, options: &DownloadOptions) -> Result<(), CodedError> {
         if let (Some(header_sha2), JsValue::String(sha2)) = (header(&response, "X-Checksum-Sha2"), &options.sha2) {
             if &header_sha2 != sha2 {
                 return Err(CodedError::plain(format!("checksum mismatch: expected {sha2} but got {header_sha2} (X-Checksum-Sha2 header)")));
@@ -363,9 +320,7 @@ impl HttpExecutor {
             None
         };
         let mut file = std::fs::File::create(destination).map_err(|e| CodedError::from(ppo_common::node_error::NodeError::from_io(&e, "open", destination)))?;
-        let mut stream = response.bytes_stream();
-        while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(|e| net_error(&e))?;
+        while let Some(chunk) = response.chunk().await.map_err(net_error)? {
             if options.token.is_cancelled() {
                 return Err(cancellation_error());
             }

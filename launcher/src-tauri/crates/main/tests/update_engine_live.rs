@@ -4,9 +4,9 @@
 //! same events, write the same log lines, leave the same files in its cache folder (update-info.json
 //! byte for byte) and start the installer (examples/installer_stand_in.rs, never a real one) as
 //! Electron did. What cannot be the same is listed in PORT_NOTES.md ("Deviations") and handled
-//! below where it is compared: the order and case of the request headers (hyper's HTTP/1.1 against
-//! Chromium's), Accept-Encoding without zstd, the number of throttled progress events, stack frames
-//! and the temporary file a cancelled download leaves.
+//! below where it is compared: the number of throttled progress events, stack frames and the
+//! temporary file a cancelled download leaves. The requests are compared as they arrived, line by
+//! line (names in their case and order).
 // (Windows' only: on macOS and Linux nothing here runs.)
 #![cfg_attr(not(windows), allow(dead_code, unused_imports))]
 
@@ -516,27 +516,10 @@ fn norm(v: &Value, n: &Norm) -> Value {
     }
 }
 
-/// A request's line and its headers, names in lower case and sorted (hyper writes them in lower
-/// case and its own order), Accept-Encoding without zstd (no zstd in reqwest here) and with
-/// `accept: */*` (reqwest adds it to a request without one: the feed's).
+/// A request's head as it arrived: its line and its header lines, names in their case and in their
+/// order, values as sent.
 fn request_shape(head: &str) -> Value {
-    let mut lines = head.split("\r\n");
-    let first = lines.next().unwrap().to_string();
-    let mut headers: Vec<(String, String)> = lines
-        .filter(|l| !l.is_empty())
-        .map(|l| {
-            let (k, v) = l.split_once(':').unwrap();
-            let k = k.trim().to_ascii_lowercase();
-            let v = v.trim().to_string();
-            let v = if k == "accept-encoding" { v.replace(", zstd", "") } else { v };
-            (k, v)
-        })
-        .collect();
-    if !headers.iter().any(|(k, _)| k == "accept") {
-        headers.push(("accept".into(), "*/*".into()));
-    }
-    headers.sort();
-    json!([first, headers])
+    json!(head.split("\r\n").filter(|l| !l.is_empty()).collect::<Vec<_>>())
 }
 
 fn list_files(root: &str) -> Value {
