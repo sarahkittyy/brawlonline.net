@@ -90,13 +90,10 @@ impl PunchHandle {
 }
 
 /// The payload as the handler's code had it: a structured clone of what the page sent, any value.
-/// The bridge sends `undefined` and `null` alike as null (ppo_ipc's `plain`), so a null payload
-/// reads as undefined, which is what the page sends when it sends nothing.
+/// The handlers are registered with `handle_wire`: the payload is the bridge's value, where no
+/// payload (undefined) and null are two things, as in Electron.
 fn payload_of(payload: &Value) -> JsValue {
-    match payload {
-        Value::Null => JsValue::Undefined,
-        other => JsValue::from_wire(other),
-    }
+    JsValue::from_wire(payload)
 }
 
 fn type_error(message: &str) -> IpcError {
@@ -152,7 +149,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: PunchSetup) -> Punch
     let handle = PunchHandle(Arc::new(HandleInner { setup: deps, events, store: Mutex::new(None) }));
 
     let h = handle.clone();
-    registry.handle(PROJECT_PUNCH_GET_STATE, move |raw: Value| {
+    registry.handle_wire(PROJECT_PUNCH_GET_STATE, move |raw: Value| {
         let h = h.clone();
         async move {
             let payload = payload_of(&raw);
@@ -163,7 +160,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: PunchSetup) -> Punch
     });
 
     let h = handle.clone();
-    registry.handle(PROJECT_PUNCH_INSTALL, move |raw: Value| {
+    registry.handle_wire(PROJECT_PUNCH_INSTALL, move |raw: Value| {
         let h = h.clone();
         async move {
             let answer = match h.project_punch().install().await {
@@ -175,7 +172,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: PunchSetup) -> Punch
     });
 
     let h = handle.clone();
-    registry.handle(PROJECT_PUNCH_CANCEL, move |raw: Value| {
+    registry.handle_wire(PROJECT_PUNCH_CANCEL, move |raw: Value| {
         let h = h.clone();
         async move {
             h.project_punch().cancel();
@@ -184,7 +181,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: PunchSetup) -> Punch
     });
 
     let h = handle.clone();
-    registry.handle(PROJECT_PUNCH_REMOVE, move |raw: Value| {
+    registry.handle_wire(PROJECT_PUNCH_REMOVE, move |raw: Value| {
         let h = h.clone();
         async move {
             let pp = h.project_punch();
@@ -196,7 +193,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: PunchSetup) -> Punch
     });
 
     let h = handle.clone();
-    registry.handle(PROJECT_PUNCH_PLAY, move |raw: Value| {
+    registry.handle_wire(PROJECT_PUNCH_PLAY, move |raw: Value| {
         let h = h.clone();
         async move {
             let pp = h.project_punch();

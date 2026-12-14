@@ -68,6 +68,7 @@ comes from below, with `String(err)`. `api.ts` is the page's half: not ported.
 - The endpoints take any payload, as setup.ts's handlers did: getState destructures `refresh`
   (no payload is V8's TypeError, a primitive's is undefined) and takes its truthiness; after a
   handler answered, a BigInt anywhere in the payload rejects with utils/ipc.ts's "Do not know how
-  to serialize a BigInt", once what the handler did is done. A null payload arrives as no payload
-  (ppo_ipc's plain value has no undefined), so getState given null rejects with the text of
-  undefined ("of 'undefined' as it is undefined.") where the original names 'object null'.
+  to serialize a BigInt", once what the handler did is done. The handlers are registered with
+  `Registry::handle_wire`, so a null payload is null, not undefined: getState given null rejects
+  with the original's "of 'object null' as it is null." (tests/golden_payload.rs compares the
+  five null steps with the original's own; before, step 1 differed).
