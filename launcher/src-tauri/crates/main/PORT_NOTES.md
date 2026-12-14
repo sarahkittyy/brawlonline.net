@@ -19,14 +19,15 @@ the app's life) and what `ppo-platform` has. Work in progress: see "What is left
 | `main/drawing_info.ts` | `drawing_info.rs` | 3 / 3 (in the file) | `watchers.json`: 96 GPU feature statuses (Chromium's names, every printable ASCII character as a name in `localeCompare`'s order, 60 sets of made names, values that are no text); 60 sessions (variables and switches set, empty, absent); 80 screen lists (the window's own first, in the list or not, rates rounded or absent) |
 | `main/hang_watch.ts` | `hang_watch.rs` | 5 / 5 (`tests/watchers.rs`) | `watchers.json`: 40 runs of 3 to 11 events on one window (frozen, answering, process ended, the window's state, the clock, stacks that come at once, late, never, empty, rejected or with no call to ask; 110 lines); 40 child processes ended; 30 main-loop watches of 8 turns each (162 lines) |
 | `main/update_signature.ts` (with builder-util-runtime's `parseDn`) | `update_signature.rs` (`node_exec.rs` for `execFile` with `shell: true`) | 7 / 7 (`tests/update_signature.rs`) | `update_signature.json`: 322 distinguished names through `parseDn` (as UTF-16 units); 141 checks with given PowerShell answers (our signature by CN and by DN, other signers and statuses, another path and the same path spelled otherwise, answers that are no object or no JSON with `JSON.parse`'s message, a failed check with PowerShell working and not, how long it took, quotes in the path): the verdict or the error's message, both commands with their time limits, and the log lines. A command run through the shell beside the launcher's Node (4 commands: output, error message) |
+| `main/app_updater.ts` | `app_updater.rs` | 24 / 24 (`tests/app_updater.rs`; electron-updater is a stand-in whose checks the tests answer, as in the original, and the clock is tokio's, stopped) | no golden file yet: the log lines of a failed, a stalled and a crawling download and what the constructor sets the engine up with are asserted in the tests |
 | `stun` 2.1.0 (package) | `net/stun.rs` | - | `network.json`: the binding request's bytes; 328 messages through `decode` and `getXorAddress` (175 the package rejects): IPv4 and IPv6 addresses, other attributes, wrong lengths, cut short, single bytes replaced |
 | `@xmcl/nat-api` 0.4.3 (package) | `net/nat_api.rs`, `net/xml.rs`, `net/http1.rs` | - | `network.json`, with the package's sockets replaced and a router on 127.0.0.1: the search datagram and where it goes; 82 routers (answers to the search, descriptions, SOAP answers) with the outcome (found, the package's error text, or never answered) and the bytes of the GET and POST requests; the NAT-PMP request, its socket's options and port, and 98 answers to it |
 | `network-default-gateway` 2.0.2 (package) | `net/default_gateway.rs` | - | `network.json`: 97 runs of the package's Windows, Linux and macOS classes with given program outputs: every program it starts with its arguments and input, and the gateway or that it failed |
 
 ## What is left
 
-The updater (`app_updater`, with electron-updater's check, download and install), and `setup`
-with the endpoints.
+electron-updater itself (the `UpdateEngine` of `app_updater.rs`: the feed's check, the download
+and the install), and `setup` with the endpoints.
 
 ## Needs from others
 

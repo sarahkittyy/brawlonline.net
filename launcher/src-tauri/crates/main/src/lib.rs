@@ -11,6 +11,7 @@ pub mod node_stat;
 
 pub mod net;
 
+pub mod app_updater;
 pub mod check_iso;
 pub mod drawing_info;
 pub mod gpu_driver_events;
