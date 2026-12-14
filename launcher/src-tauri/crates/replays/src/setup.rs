@@ -111,6 +111,8 @@ impl Replays {
     pub async fn quit(&self) {
         LOG.info("App quitting, terminating worker pool...");
         self.worker_pool_manager.terminate().await;
+        // The highlights worker's own quit listener (register_worker), registered after setup's.
+        self.highlight_service.quit().await;
     }
 
     /// The module's highlight service (the one the endpoints answer from).

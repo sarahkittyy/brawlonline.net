@@ -133,7 +133,14 @@ async fn golden_service() {
             }
             other => panic!("step {other}"),
         };
-        let log: Vec<String> = captured.take().iter().map(|line| log_line(&format!("{} ({}): {}", line.level.name(), line.scope, line.text))).collect();
+        // (The script's worker cannot start and its lines are left out; the worker's own lines are
+        // tests/highlights_worker.rs'.)
+        let log: Vec<String> = captured
+            .take()
+            .iter()
+            .map(|line| log_line(&format!("{} ({}): {}", line.level.name(), line.scope, line.text)))
+            .filter(|line| !(line.starts_with("debug (): ") && line.contains("[highlights]")))
+            .collect();
         let ours = serde_json::to_string(&json!({ "output": output, "log": log })).unwrap().replace(escaped_dir, "<dir>");
         let theirs_log: Vec<String> = step["log"].as_array().unwrap().iter().map(|line| log_line(line.as_str().unwrap())).collect();
         let theirs = json!({ "output": step["output"], "log": theirs_log });

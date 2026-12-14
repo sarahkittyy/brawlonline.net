@@ -268,8 +268,14 @@ async fn the_endpoints_answer_as_the_typescripts_do() {
         };
         sent.extend(recorded.take());
         let events: Vec<Value> = sent.into_iter().map(|(channel, payload)| json!([channel, payload])).collect();
-        let log: Vec<String> =
-            captured.take().iter().map(|line| log_line(&format!("{} ({}): {}", line.level.name(), line.scope, line.text))).collect();
+        // (The golden script's highlights worker cannot start and its lines are left out; the
+        // worker's own lines are tests/highlights_worker.rs'.)
+        let log: Vec<String> = captured
+            .take()
+            .iter()
+            .map(|line| log_line(&format!("{} ({}): {}", line.level.name(), line.scope, line.text)))
+            .filter(|line| !(line.starts_with("debug (): ") && line.contains("[highlights]")))
+            .collect();
         let theirs_log: Vec<String> = step["log"].as_array().unwrap().iter().map(|line| common::as_in_the_launcher(log_line(line.as_str().unwrap()))).collect();
 
         let mut case = step.as_object().unwrap().clone();

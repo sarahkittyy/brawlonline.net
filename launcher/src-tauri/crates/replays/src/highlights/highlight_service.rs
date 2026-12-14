@@ -18,7 +18,7 @@ use serde_json::Value;
 
 use super::analyze_replay::{has_forms, AnalyzeOptions, ClipPlayers};
 use super::detect_highlights::DETECTOR_VERSION;
-use super::highlights_worker::{analyze_replay_off_thread, calculate_stats, WorkerError};
+use super::highlights_worker::{analyze_replay_in, calculate_stats_in, create_highlights_worker, HighlightsWorker, WorkerError};
 use super::types::ReplayHighlights;
 use ppo_common::node_error::NodeError as NodeFsError;
 use ppo_common::node_fs::time_ms;
@@ -38,6 +38,9 @@ fn same_as_current(version: i64, result: &ReplayHighlights) -> bool {
 /// Whose L+R+Z presses make clips: only the recording player's (this machine's), so an opponent
 /// can't put clips in someone else's replays.
 pub const CLIP_PLAYERS: ClipPlayers = ClipPlayers::Local;
+
+/// The worker goes after this long without a request.
+pub const WORKER_IDLE_MS: u64 = 2 * 60_000;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct HighlightSettings {
@@ -121,6 +124,15 @@ struct Inner {
     in_flight: Mutex<HashMap<String, Loading>>,
     /// Replays' start times (ms), by path, size and modification time: which clip hotkey was theirs.
     start_times: Mutex<HashMap<String, Option<f64>>>,
+    /// `this.worker`: `None` when there is none; `Some(None)` when it could not start (the work is
+    /// then done without it until the idle timer clears this).
+    worker: Mutex<Option<Option<Arc<HighlightsWorker>>>>,
+    /// `this.idleTimer`.
+    idle_timer: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    /// `WORKER_IDLE_MS`; `None` (the tests): the timer is not set, `end_idle_worker` does its work.
+    worker_idle: Option<std::time::Duration>,
+    /// For the tests: the worker cannot start, with this message.
+    worker_start_error: Mutex<Option<String>>,
 }
 
 /// Clones are the same service.
@@ -228,6 +240,16 @@ fn stored_result(text: &str, detector_version: i64) -> Stored {
 
 impl HighlightService {
     pub fn new(db: DatabasePromise, settings: impl Fn() -> HighlightSettings + Send + Sync + 'static) -> Self {
+        Self::with_worker_idle(db, settings, Some(std::time::Duration::from_millis(WORKER_IDLE_MS)))
+    }
+
+    /// For the tests: the worker's idle time (`None`: no timer; `end_idle_worker` is it).
+    #[doc(hidden)]
+    pub fn with_worker_idle(
+        db: DatabasePromise,
+        settings: impl Fn() -> HighlightSettings + Send + Sync + 'static,
+        worker_idle: Option<std::time::Duration>,
+    ) -> Self {
         HighlightService {
             inner: Arc::new(Inner {
                 db,
@@ -235,7 +257,71 @@ impl HighlightService {
                 queue: tokio::sync::Mutex::new(()),
                 in_flight: Mutex::new(HashMap::new()),
                 start_times: Mutex::new(HashMap::new()),
+                worker: Mutex::new(None),
+                idle_timer: Mutex::new(None),
+                worker_idle,
+                worker_start_error: Mutex::new(None),
             }),
+        }
+    }
+
+    /// For the tests: the next worker cannot start (`Some(message)`), or can again (`None`).
+    #[doc(hidden)]
+    pub fn fail_worker_start(&self, message: Option<&str>) {
+        *self.inner.worker_start_error.lock().unwrap() = message.map(String::from);
+    }
+
+    /// `getWorker()`: the idle timer is cleared, and the worker made if there is none.
+    fn get_worker(&self) -> Option<Arc<HighlightsWorker>> {
+        if let Some(timer) = self.inner.idle_timer.lock().unwrap().take() {
+            timer.abort();
+        }
+        let mut worker = self.inner.worker.lock().unwrap();
+        if worker.is_none() {
+            let fail = self.inner.worker_start_error.lock().unwrap().clone();
+            *worker = Some(match create_highlights_worker(fail.as_deref()) {
+                Ok(made) => Some(Arc::new(made)),
+                Err(err) => {
+                    LOG.error(format!("highlights worker: {err}; finding them on the main thread"));
+                    None
+                }
+            });
+        }
+        worker.clone().flatten()
+    }
+
+    /// `armIdle()`: after each call, the worker goes when no other call comes within the idle time.
+    fn arm_idle(&self) {
+        let mut timer = self.inner.idle_timer.lock().unwrap();
+        if let Some(timer) = timer.take() {
+            timer.abort();
+        }
+        let Some(idle) = self.inner.worker_idle else {
+            return;
+        };
+        let service = self.clone();
+        *timer = Some(tokio::spawn(async move {
+            tokio::time::sleep(idle).await;
+            // (Fired: no longer the timer to clear.)
+            drop(service.inner.idle_timer.lock().unwrap().take());
+            service.end_idle_worker().await;
+        }));
+    }
+
+    /// What the idle timer does when it fires: the worker is forgotten and ended.
+    #[doc(hidden)]
+    pub async fn end_idle_worker(&self) {
+        let worker = self.inner.worker.lock().unwrap().take();
+        if let Some(Some(worker)) = worker {
+            worker.terminate().await;
+        }
+    }
+
+    /// register_worker's `app.on("quit", terminateWorker)`: the worker, if there is one, ends.
+    pub async fn quit(&self) {
+        let worker = self.inner.worker.lock().unwrap().clone().flatten();
+        if let Some(worker) = worker {
+            worker.terminate().await;
         }
     }
 
@@ -430,25 +516,35 @@ impl HighlightService {
     /// A replay's stats for its stats page (stats/brawl_stats.rs), in turn with the highlights.
     /// Not cached: a long game takes a fifth of a second.
     pub async fn get_stats(&self, full_path: &str) -> Result<Stats, HighlightsError> {
-        let _turn = self.inner.queue.lock().await;
+        let turn = self.inner.queue.lock().await;
+        let worker = self.get_worker();
         let t0 = std::time::Instant::now();
-        let stats = calculate_stats(full_path.to_string()).await.map_err(HighlightsError::Worker)?;
-        LOG.info(format!("stats in {} ms: {full_path}", t0.elapsed().as_millis()));
-        Ok(stats)
+        let stats = calculate_stats_in(worker.as_deref(), full_path.to_string()).await;
+        if stats.is_ok() {
+            LOG.info(format!("stats in {} ms: {full_path}", t0.elapsed().as_millis()));
+        }
+        drop(turn);
+        self.arm_idle();
+        stats.map_err(HighlightsError::Worker)
     }
 
     /// One replay at a time.
     async fn analyze(&self, full_path: &str, options: AnalyzeOptions) -> Result<ReplayHighlights, WorkerError> {
-        let _turn = self.inner.queue.lock().await;
+        let turn = self.inner.queue.lock().await;
+        let worker = self.get_worker();
         let t0 = std::time::Instant::now();
-        let result = analyze_replay_off_thread(full_path.to_string(), options).await?;
-        LOG.info(format!(
-            "{} highlights, {} clips in {} ms: {full_path}",
-            result.highlights.len(),
-            result.clips.len(),
-            t0.elapsed().as_millis()
-        ));
-        Ok(result)
+        let result = analyze_replay_in(worker.as_deref(), full_path.to_string(), options).await;
+        if let Ok(result) = &result {
+            LOG.info(format!(
+                "{} highlights, {} clips in {} ms: {full_path}",
+                result.highlights.len(),
+                result.clips.len(),
+                t0.elapsed().as_millis()
+            ));
+        }
+        drop(turn);
+        self.arm_idle();
+        result
     }
 }
 
