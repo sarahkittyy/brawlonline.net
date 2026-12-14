@@ -598,9 +598,15 @@ mod tests {
         let keys: Vec<&String> = value["settings"].as_object().unwrap().keys().collect();
         assert_eq!(keys, SETTINGS_KEYS.iter().collect::<Vec<_>>());
         assert_eq!(value.as_object().unwrap().keys().collect::<Vec<_>>(), ["accounts", "settings"]);
-        // The defaults read back as themselves, field by field and as a whole.
-        assert_eq!(AppSettings::read(&value, &defaults()), defaults());
-        assert_eq!(serde_json::from_value::<AppSettings>(value).unwrap(), defaults());
+        // The defaults read back as themselves, field by field and as a whole. (Also as JSON, key
+        // order included: AppSettings' == compares its JSON fields as serde_json's == does, objects
+        // as maps.)
+        let read = AppSettings::read(&value, &defaults());
+        assert_eq!(read, defaults());
+        ppo_common::assert_json_eq!(serde_json::to_value(&read).unwrap(), value);
+        let parsed = serde_json::from_value::<AppSettings>(value.clone()).unwrap();
+        assert_eq!(parsed, defaults());
+        ppo_common::assert_json_eq!(serde_json::to_value(&parsed).unwrap(), value);
     }
 
     #[test]

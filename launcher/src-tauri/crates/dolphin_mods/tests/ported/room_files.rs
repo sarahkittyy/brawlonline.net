@@ -44,7 +44,8 @@ async fn reads_dolphins_status_and_nothing_for_a_missing_broken_or_other_version
         "updatedAt": now,
     });
     std::fs::write(dir.join(&[MODS_STATUS_FILE]), status.to_string()).unwrap();
-    assert_eq!(read_mod_room_status(&dir.str()).await, Some(JsValue::from_wire(&status)));
+    // (in its order: JsValue's own == takes an object as a map)
+    ppo_common::assert_json_eq!(read_mod_room_status(&dir.str()).await, Some(JsValue::from_wire(&status)));
 }
 
 #[test]

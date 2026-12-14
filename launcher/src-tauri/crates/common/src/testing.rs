@@ -89,6 +89,31 @@ impl CarriesJson for serde_json::Map<String, Value> {
     }
 }
 
+/// A JavaScript value in the bridge's form (`JsValue::to_wire`: `undefined`, a Date and NaN as
+/// their tags), so that its objects are compared in their order: `JsValue == JsValue` compares an
+/// object's properties as a map, as serde_json's `==` does.
+impl CarriesJson for crate::js_value::JsValue {
+    fn compared(&self) -> Value {
+        self.to_wire()
+    }
+}
+
+impl CarriesJson for crate::js_value::JsObject {
+    fn compared(&self) -> Value {
+        crate::js_value::JsValue::Object(self.clone()).to_wire()
+    }
+}
+
+/// `json_difference` for JavaScript values (`JsValue::to_wire`'s form, key order included).
+pub fn js_value_difference(got: &crate::js_value::JsValue, want: &crate::js_value::JsValue) -> Option<String> {
+    json_difference(&got.to_wire(), &want.to_wire())
+}
+
+/// Whether `got` is `want` with every object's properties in the same order.
+pub fn same_js_value(got: &crate::js_value::JsValue, want: &crate::js_value::JsValue) -> bool {
+    js_value_difference(got, want).is_none()
+}
+
 impl<T: CarriesJson + ?Sized> CarriesJson for &T {
     fn compared(&self) -> Value {
         (**self).compared()
@@ -207,6 +232,28 @@ mod tests {
         assert!(std::panic::catch_unwind(|| crate::assert_json_eq!(json!({ "b": [true], "a": 1 }), case["out"])).is_err());
         assert!(std::panic::catch_unwind(|| crate::assert_json_eq!(Some(json!(null)), None::<Value>)).is_err());
         assert!(std::panic::catch_unwind(|| crate::assert_json_eq!(vec![json!(1)], vec![json!(1.0)], "{}", 1)).is_err());
+    }
+
+    /// `JsValue`'s own `==` takes an object's properties as a map (IndexMap's `==`); these see the order.
+    #[test]
+    fn js_values_are_compared_in_order() {
+        use crate::js_value::JsValue;
+        let a = JsValue::from_wire(&json!({ "a": 1, "b": { "c": [true], "d": null } }));
+        let b = JsValue::from_wire(&json!({ "a": 1, "b": { "d": null, "c": [true] } }));
+        assert!(a == b);
+        assert!(!same_js_value(&a, &b));
+        assert_eq!(js_value_difference(&a, &b).unwrap(), "$.b: keys in another order: got [\"c\", \"d\"], want [\"d\", \"c\"]");
+        assert!(same_js_value(&a, &a.clone()));
+        crate::assert_json_eq!(a, a.clone());
+        crate::assert_json_eq!(Some(&a), Some(a.clone()));
+        assert!(std::panic::catch_unwind(|| crate::assert_json_eq!(a, b)).is_err());
+        let JsValue::Object(object) = &a else { unreachable!() };
+        crate::assert_json_eq!(object, object.clone());
+        // undefined, NaN and a Date stay apart from null and from each other.
+        assert!(!same_js_value(&JsValue::Undefined, &JsValue::Null));
+        assert!(!same_js_value(&JsValue::Number(f64::NAN), &JsValue::Null));
+        assert!(!same_js_value(&JsValue::Date(0.0), &JsValue::Number(0.0)));
+        assert!(same_js_value(&JsValue::Number(f64::NAN), &JsValue::Number(f64::NAN)));
     }
 
     #[test]
