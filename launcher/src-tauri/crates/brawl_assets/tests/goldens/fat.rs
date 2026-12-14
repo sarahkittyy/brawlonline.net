@@ -406,7 +406,20 @@ fn fat_images_are_built_read_and_written_as_the_original_does() {
                 let got = common::canon(&got)
                     .replace(&serde_json::to_string(&tmp_text).unwrap().trim_matches('"').to_string(), "<tmp>")
                     .replace("<tmp>/", "<tmp>\\\\");
-                let want = common::canon(out);
+                let mut want = common::canon(out);
+                let mut got = got;
+                if cfg!(not(windows)) && name == "folder" {
+                    // Windows' answer: libuv on Windows opens a folder for writing and fails at the read;
+                    // on macOS and Linux the open fails (EISDIR, "open '<path>'"). Not compared there
+                    // (UNIX_BUILD.md).
+                    let drop_writable = |text: &str| {
+                        let mut v: Value = serde_json::from_str(text).unwrap();
+                        v.as_object_mut().unwrap().remove("writable");
+                        common::canon(&v)
+                    };
+                    eprintln!("not compared on this system (Windows' answer): writable of a folder");
+                    (got, want) = (drop_writable(&got), drop_writable(&want));
+                }
                 (got != want).then(|| format!("gave {got}, the original gave {want}"))
             }
             other => Some(format!("a case of no known kind: {other}")),

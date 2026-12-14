@@ -629,9 +629,18 @@ fn the_look_is_extracted_as_the_original_extracts_it() {
                 made = true;
             }
             if case["fn"] == "source" {
-                source(&sources, case)
+                // The case rules of the file system: a name asked in capitals ("MENU2/A.PAC") is the
+                // file on Windows and macOS, and no file on Linux (UNIX_BUILD.md).
+                let other_case = case["in"].to_string().contains("MENU2/A.PAC");
+                source(&sources, case).filter(|_| {
+                    let windows = cfg!(target_os = "linux") && other_case;
+                    if windows {
+                        eprintln!("not compared on this system (Windows' answer): source {}", case["in"][1]);
+                    }
+                    !windows
+                })
             } else {
-                iso(&sources, case)
+                iso(&sources, case).filter(|_| !crate::common::windows_answer(case, &case["out"]))
             }
         }
         other => Some(format!("a case of no known kind: {other}")),
