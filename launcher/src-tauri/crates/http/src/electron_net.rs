@@ -201,7 +201,7 @@ fn h2_fetch_headers(head: &Head) -> Vec<(String, String)> {
 fn send_error(err: SendError) -> HttpError {
     match err {
         SendError::Connect(ConnectError::NotFound) => net_error("ERR_NAME_NOT_RESOLVED"),
-        SendError::Connect(ConnectError::Timeout) => net_error("ERR_CONNECTION_TIMED_OUT"),
+        SendError::Connect(ConnectError::Timeout { .. }) => net_error("ERR_CONNECTION_TIMED_OUT"),
         SendError::Connect(ConnectError::Connect(_, err)) => match err.kind() {
             std::io::ErrorKind::ConnectionRefused => net_error("ERR_CONNECTION_REFUSED"),
             std::io::ErrorKind::TimedOut => net_error("ERR_CONNECTION_TIMED_OUT"),
@@ -328,7 +328,7 @@ impl NetSession {
     /// A session with the user agent and `Accept-Language` Chromium would send for it.
     pub fn new(user_agent: &str, accept_language: &str, trust: Trust) -> Self {
         NetSession {
-            dialer: Dialer { pool: Arc::new(Pool::default()), tls: tls_config(&trust, &[b"h2", b"http/1.1"]), connect_timeout: Duration::from_secs(240) },
+            dialer: Dialer { pool: Arc::new(Pool::default()), tls: tls_config(&trust, &[b"h2", b"http/1.1"]), connect_timeout: Duration::from_secs(240), tls_in_connect_timeout: false },
             user_agent: user_agent.to_owned(),
             accept_language: accept_language.to_owned(),
             cookies: Mutex::default(),
@@ -482,7 +482,7 @@ impl NetSession {
         }
         let old = self.http11.lock().unwrap().contains(&key);
         let tls = if old { &self.tls_http11 } else { &self.dialer.tls };
-        let stream = connect(&origin.host, origin.port, Some(tls), self.dialer.connect_timeout).await.map_err(SendError::Connect)?;
+        let stream = connect(&origin.host, origin.port, Some(tls), self.dialer.connect_timeout, false).await.map_err(SendError::Connect)?;
         let picked_h2 = matches!(&stream, Stream::Tls(tls) if tls.get_ref().1.alpn_protocol() == Some(b"h2"));
         if picked_h2 {
             let conn = h2::Connection::start(stream);

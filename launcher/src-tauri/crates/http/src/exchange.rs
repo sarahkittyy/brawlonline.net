@@ -51,6 +51,8 @@ pub struct Dialer {
     pub pool: Arc<Pool>,
     pub tls: Arc<ClientConfig>,
     pub connect_timeout: Duration,
+    /// Whether `connect_timeout` also covers the TLS handshake (undici's does).
+    pub tls_in_connect_timeout: bool,
 }
 
 /// Sends `head` (and the body) and reads the answer's head. `reuse`: whether an idle connection may carry it.
@@ -60,7 +62,7 @@ pub async fn send(dialer: &Dialer, origin: &Origin, head: &[u8], body: &Wire, re
         Some(conn) => conn,
         None => {
             let tls = origin.secure.then_some(&dialer.tls);
-            Reader::new(connect(&origin.host, origin.port, tls, dialer.connect_timeout).await.map_err(SendError::Connect)?)
+            Reader::new(connect(&origin.host, origin.port, tls, dialer.connect_timeout, dialer.tls_in_connect_timeout).await.map_err(SendError::Connect)?)
         }
     };
     send_on(conn, head, body).await

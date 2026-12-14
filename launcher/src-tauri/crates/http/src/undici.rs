@@ -295,7 +295,10 @@ fn send_error(err: SendError, origin: &Origin) -> HttpError {
         SendError::Connect(ConnectError::NotFound) => {
             HttpError::error(format!("getaddrinfo ENOTFOUND {}", origin.host)).with_code("ENOTFOUND")
         }
-        SendError::Connect(ConnectError::Timeout) => HttpError::new("ConnectTimeoutError", "Connect Timeout Error").with_code("UND_ERR_CONNECT_TIMEOUT"),
+        SendError::Connect(ConnectError::Timeout { attempted }) => {
+            let ms = CONNECT_TIMEOUT.as_millis();
+            HttpError::new("ConnectTimeoutError", format!("Connect Timeout Error ({attempted}, timeout: {ms}ms)")).with_code("UND_ERR_CONNECT_TIMEOUT")
+        }
         SendError::Connect(ConnectError::Connect(address, err)) => {
             let code = crate::errno::code_of(&err);
             HttpError::error(format!("connect {code} {}:{}", address.ip(), address.port())).with_code(code)
@@ -434,6 +437,7 @@ impl Fetch {
                 pool: Arc::new(Pool::with_settle(Duration::from_millis(2))),
                 tls: tls_config(&trust, &[b"http/1.1"]),
                 connect_timeout: CONNECT_TIMEOUT,
+                tls_in_connect_timeout: true,
             },
         }
     }

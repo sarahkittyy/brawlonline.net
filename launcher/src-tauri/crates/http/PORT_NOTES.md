@@ -72,7 +72,12 @@ a damaged one is `terminated` with zlib's text and `Z_DATA_ERROR`. The Fetch sta
 `badPorts`: 1, 7, 9, ..., 4190, ..., 6679, 6697, 10080; `undici::BAD_PORTS`) are refused before connecting,
 also as a redirect's target: `fetch failed`, cause `Error: bad port` ("bad port" cases). A connection is kept 4 s (or the
 server's `Keep-Alive: timeout` less 1 s) and is not free for a request made at once after the answer.
-ALPN over TLS: `http/1.1`.
+ALPN over TLS: `http/1.1`. The 10 s connect timeout covers the TCP connection and the TLS handshake (undici
+clears it at `secureConnect`): `fetch failed`, cause `ConnectTimeoutError: Connect Timeout Error (attempted
+address: <host>:<port>, timeout: 10000ms)`, `UND_ERR_CONNECT_TIMEOUT` (`stalls.json`; a name with more than
+one address says `attempted addresses: <ip>:<port>, ...` in Node, see Deviations). A caller's
+`AbortSignal.timeout` that ends first gives its `TimeoutError` (code 23), before the answer or while the
+body comes.
 
 **Node http/https** (`node_stacks.json`, 15 cases): the caller's headers in order and case (an array is a
 line per value), `Host` (port only when not the scheme's) unless given, `Connection: close` (no agent) or
@@ -174,9 +179,25 @@ with its default policy; `huffman.rs` is RFC 7541's code table (taken from the `
   ALPN offered, the HTTP/1.1 fallback requests byte for byte and every answer and error. The client's SETTINGS
   ACK is compared by count per connection, not by position. `PPO_HTTP_CASE=<part of a name>` runs only the
   matching cases (in the script and in the test).
+- `tests/golden/stalls.golden.ts` (Node, as node_stacks): fetch with the games catalog's init
+  (`AbortSignal.timeout`, `cache: "no-store"`) against a server on 127.0.0.1:20410 that accepts and never
+  writes (over https: the handshake never ends; over http: no answer) and one on 20411 that writes the head
+  and half the body, with timeouts of 5 s and 15 s (shorter and longer than undici's 10 s connect timeout):
+  the error's name, message, code and cause, and the seconds, rounded. Node: TimeoutError at 5 s in the three
+  5 s cases; at 15 s, the handshake case is `fetch failed` with the ConnectTimeoutError above at 10 s, the
+  other two TimeoutError at 15 s (the half body's from reading the body). `tests/golden_stalls.rs` gives the
+  same. Before this, the port's connect timeout ended at the TCP connection, so a handshake that never ended
+  gave the caller's TimeoutError at 15 s where Node gives `fetch failed` at 10 s (the games catalog's log
+  line), and the cause's text had no address and timeout.
 - `cargo test -p ppo-http`: 2 unit tests (errno names, an HPACK round trip), `golden_electron_net` (109 cases,
   also comparing the ALPN offered: `h2, http/1.1`), `golden_electron_h2` (131 cases), `golden_node_stacks`
-  (166 cases), `only_a_held_up_connection_is_run_again`.
+  (166 cases), `only_a_held_up_connection_is_run_again`, `golden_stalls` (6 cases, about 55 s).
+- **Five runs of each golden test while other builds ran** (2026-12-14, under six rustc compile loops of this
+  package and other agents' cargo processes; the probe below recorded stalls during it): `golden_node_stacks`
+  5/5 passed, no case run again; `golden_electron_net` 5/5 passed, runs again: 2 (one case twice), 1, 1, 0, 1 (each a
+  held-up connection: "fetch: nothing listens", "request: br", "request: redirect to a restricted port",
+  "fetch: deflate (raw)"); `golden_electron_h2` 5/5 passed, none run again. Before the rule below, the same
+  load failed h2 4 runs of 5 and electron 1 of 5.
 - **Connections this PC holds up.** For stretches of seconds to minutes, connections to 127.0.0.1 on this PC
   time out (`connect ETIMEDOUT`, undici's 10 s `Connect Timeout Error`, `net::ERR_CONNECTION_TIMED_OUT`) or are
   reset, for every program: a Node process with its own listener (`net.connect` every 250 ms), run beside the
@@ -193,19 +214,38 @@ with its default policy; `huffman.rs` is RFC 7541's code table (taken from the `
   Any other difference fails at once. Before collecting a case's record the tests wait (at most 5 s) for it to
   reach the golden's length (a client's last frame, such as an h2 SETTINGS ACK, reached the server after the
   300 ms pause under load, every other frame and answer equal). Each test prints how many cases were run again
-  (`-- --show-output`).
+  (`-- --show-output`). `golden_stalls` runs a case again (after 5, 15, 30, 60 s) only when it got `fetch
+  failed` with ETIMEDOUT or ECONNRESET within 2 s; Node's script got exactly that in 3 of its 5 runs on
+  2026-12-14 (`connect ETIMEDOUT` in under a second, on both of its ports), and those files were not kept.
+  The kept file is the one the first and fifth runs gave alike.
 
 Making the files again: `node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/node_stacks.golden.ts > src-tauri/crates/http/tests/golden/node_stacks.json`
 (about 2 minutes) and `node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/electron_net.golden.ts <empty scratch folder> > src-tauri/crates/http/tests/golden/electron_net.json`
 (about 3 minutes), and `node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/electron_h2.golden.ts <empty scratch folder> > src-tauri/crates/http/tests/golden/electron_h2.json`
-(about 4 minutes), from `launcher/`. Never run a golden script and `cargo test -p ppo-http` at once: they
+(about 4 minutes), and `node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/stalls.golden.ts > src-tauri/crates/http/tests/golden/stalls.json`
+(about 1 minute), from `launcher/`. Never run a golden script and `cargo test -p ppo-http` at once: they
 listen on the same ports.
 
 ## How each existing client switches
 
 ppo-http depends on no crate of the port (its socket errno names are `errno.rs`, the socket subset of
-`ppo_common::node_error::code_of`), so `ppo-common` can depend on it. The switch is package 27's second
-half; nothing here touches the other crates.
+`ppo_common::node_error::code_of`), so `ppo-common` can depend on it.
+
+Switched (package 27, 2026-12-14), each with its tests run:
+
+| Crate | Commit | Through | Goldens that now compare the request exactly |
+|---|---|---|---|
+| ppo-common | 5c74cb47e, aaf0afcfb | `node_fetch::NodeFetch` over `undici::Fetch` (one global `Fetch`); `request(url, RequestInit)` adds redirect manual/error, `url`, `redirected`; `From<HttpError> for JsError` | `node_fetch.json` (each request's raw head) |
+| ppo-emissary | bf679fe8d | `NodeFetch::request` (the HEAD with `Redirect::Manual`); reqwest gone | none record request heads (its fetch is stubbed) |
+| ppo-dolphin-games | 5c883047c | catalog: `NoStoreFetch` (`Cache::NoStore`); packs: ppo-dolphin-install's `NodeFetch` | `games.json.gz` (the caller's headers in name case and order) |
+| ppo-project-punch | eb731a201 (notes) | already ppo-common's `NodeFetch` (`Transport`) | none record request heads |
+| ppo-brawlback | 227e7d781 | `server_api` and `NodePageFetch` (`Redirect::Manual`) through `NodeFetch::request`; `auth.rs` warm-up through `NodeHttp` (`Agent::None`, timeout) | none recorded heads loosely |
+| ppo-dolphin-mods | (no change) | its code database already goes through `NodeFetch` | - |
+| ppo-dolphin-install | 02ab7c337 | `fetch::NodeFetch` is `NodeFetch::get_with` (the answer's `url` handed on); progress carries `totalBytes` | `small_files.json` (each request's lines), `pplus_release.json.gz` (as recorded), `pplus_versions.json` (as recorded, the list only put in order) |
+
+Not switched (other packages' crates; the lines below are each one's next step): ppo-accounts, ppo-social,
+ppo-spectate, ppo-main's update engine, `search_game_art` in ppo-dolphin, and ppo-brawlback's `ws_client.rs`.
+ppo-game-assets' `net_fetch.rs` and ppo-database make no network requests (file:// and none).
 
 - `ppo-common`: add `ppo-http = { path = "../http" }` and `impl From<ppo_http::HttpError> for
   fetch_error::JsError` (class TypeError when `name == "TypeError"`, else Error; text `code` and `cause`
@@ -275,7 +315,14 @@ half; nothing here touches the other crates.
   are rustls' (Node: OpenSSL's text and code; Chromium: `net::ERR_CERT_...`, mapped to
   `ERR_CERT_AUTHORITY_INVALID` for every TLS failure).
 - **TCP.** One address of a name is tried (Node 20's happy eyeballs tries IPv4 and IPv6 in turn with
-  250 ms between them; Chromium races them); socket options and window sizes are tokio's.
+  250 ms between them; Chromium races them); socket options and window sizes are tokio's. So for a name with
+  several addresses undici's connect timeout text lists only the first (`attempted addresses: <ip>:<port>,`;
+  Node lists each it tried, checked with `net.connect` and a lookup giving two addresses; a name with one
+  address gives `attempted address: <name>:<port>` in both).
+- **undici's `headersTimeout` and `bodyTimeout`** (300 s each: `UND_ERR_HEADERS_TIMEOUT`, `UND_ERR_BODY_TIMEOUT`)
+  are not ported: a server that answers nothing for 5 minutes, with no caller's signal, is waited on for ever
+  here. Every launcher call that can meet a stalled server has its own signal or stall timer under 5 minutes,
+  except downloads without a signal (`utils/download.ts`'s callers that give none).
 - **Keep-alive timing.** undici makes a connection free again a tick after the answer; here 2 ms after
   (`Pool::settle`), which gives the golden file's connections; a request made between the two could take
   another connection than in Node. Node http's socket `timeout` is an idle timeout; here it covers the
@@ -287,10 +334,9 @@ half; nothing here touches the other crates.
   one was not captured; zstd answers are unpacked at their end, not piece by piece.
 - **Errors not compared with the original:** a name that does not resolve (Node's `getaddrinfo ENOTFOUND
   <host>`, Chromium's `net::ERR_NAME_NOT_RESOLVED`, are written, not run: any name that does not resolve
-  locally makes the resolver ask the network's DNS server, which a golden run may not contact); undici's
-  connect timeout text (undici 6.21 may add the address and timeout to `Connect Timeout Error`; a connection
-  that times out needs an address that does not answer, and nothing on 127.0.0.1 does that: a closed port is
-  refused at once); `read ECONNRESET` in the middle of a body. (brotli's error is now proved:
+  locally makes the resolver ask the network's DNS server, which a golden run may not contact); `read
+  ECONNRESET` in the middle of a body. (undici's connect timeout text is now proved, over a TLS handshake
+  that never ends: `stalls.json`.) (brotli's error is now proved:
   `Decompression failed` with `ERR_PADDING_2`, `ERR_CL_SPACE`, ...: `node_stacks.json`, "damaged br", "br
   with a damaged middle"; a cut brotli stream ends without an error, "br cut short".)
 
@@ -301,17 +347,46 @@ half; nothing here touches the other crates.
   earlier run where it never finished was not seen again.)
 - Answers with `Transfer-Encoding` and `Content-Length` together, obsolete line folding, a gzip of several
   members: llhttp's lenient flags were not explored.
+- A server that never accepts the TCP connection (SYNs dropped). On Windows a listener on 127.0.0.1 whose
+  backlog is full refuses at once (checked: a Python listener with `listen(0)` and 400 pending connects; Node's
+  fetch got `connect ECONNREFUSED` in under a second), loopback traffic passes the Windows firewall, and an
+  address that drops SYNs would be off this PC. undici's connect timeout is the same timer for TCP and TLS
+  (one `setupConnectTimeout` cleared at `connect` or `secureConnect`), so the TLS case stands for it, and the
+  port uses one deadline for both; the TCP-only path was not run against Node.
+- The stalls through Node's http/https (`NodeHttp`) and Electron's net: not run (no launcher call of them meets
+  a stalled server with a timer of its own besides `auth.rs`'s warm-up and `ws_client`'s socket timeout).
 
 ## What is left (with the next step)
 
 1. (done) HTTP/2 for `electron_net`: above, proved by `electron_h2.json`.
-2. Switch the clients (list above), one crate at a time, each with its golden tests rerun.
+2. Switch the remaining clients, one crate at a time, each with its golden tests rerun:
+   - ppo-accounts: `fetch.rs` and `client.rs` still use reqwest; next: `fetch()` becomes
+     `ppo_common::node_fetch::NodeFetch.request(url, RequestInit { method, headers: HeadersInit::List, body,
+     signal: Some(Signal::timeout(ms)), .. })`, its redirect loop and `JsThrown` go (errors are `JsError` from
+     `HttpError`), and reqwest leaves its Cargo.toml.
+   - ppo-social (`social_client.rs`, `setup.rs`) and ppo-spectate (`spectate_client.rs`, `spectator_chat.rs`,
+     `setup.rs`): reqwest/hyper; next: `NodeFetch::request` with the TypeScript's header object order,
+     `Signal::timeout(10_000)` or an `AbortController` for the idle timers, event streams read with the
+     response body's `chunk()`.
+   - ppo-main `update_engine/http.rs`: reqwest; next: one `NetSession` for the `electron-updater` partition,
+     `call(Api::Request, ..)` with electron-updater's `setHeader` order (feed `Redirect::Follow`, download
+     `Redirect::Manual`).
+   - ppo-dolphin `search_game_art` (host trait `SearchGameArtHost` in ppo-dolphin-base): the host's fetch
+     becomes `NetSession::call(Api::Fetch, url, NetCall { signal: Some(Signal::timeout(8000)), .. })`.
+   - ppo-brawlback `ws_client.rs`: writes its handshake itself; next: `NodeHttp::request` with the four
+     upgrade headers, `Agent::Global`, `timeout: Some(15 s)`, taking the stream from `Outcome::Upgrade`.
+   - ppo-brawlback `install::PageFetch`: kept because `ppo_dolphin_install::fetch::Request` has no redirect
+     mode; next: add `redirect: Redirect` to that `Request` (default Follow) and let `latest_release` use the
+     one `Fetch`.
 3. `ppo-main`'s update engine through `NetSession` (it keeps its own golden files; the header lines in its
    PORT_NOTES change from "Differences" to proved).
 4. Within this crate, if wanted: HTTP/2 cases for a server's SETTINGS other than
    `MAX_CONCURRENT_STREAMS 100` (a smaller header table, a larger frame size, a stream limit of 1 with three
    requests at once) and for answers large enough to need this side's WINDOW_UPDATEs (over 3 MB), each a case
-   in `electron_h2.golden.ts` and the same in `tests/common/h2_server.rs`.
+   in `electron_h2.golden.ts` and the same in `tests/common/h2_server.rs`. Also an h2 case for a restricted
+   port (the check is before the connection, so it is the HTTP/1.1 one's).
+5. undici's `headersTimeout`/`bodyTimeout` (300 s) in `undici::Fetch` (Deviations), with a golden case that
+   waits them out (over 5 minutes per case).
 
 ## Needs from others
 

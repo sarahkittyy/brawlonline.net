@@ -110,12 +110,16 @@ pub enum ConnectError {
     NotFound,
     /// The TCP connection failed: the address tried and the error.
     Connect(std::net::SocketAddr, io::Error),
-    Timeout,
+    /// The time was up. `attempted` names what was tried as undici's ConnectTimeoutError does: "attempted address:
+    /// <host>:<port>" for an address or a name with one address (the name as written), "attempted addresses:
+    /// <ip>:<port>" for a name with more (Node's socket lists each it tried; only the first is tried here).
+    Timeout { attempted: String },
     Tls(io::Error),
 }
 
-/// A TCP connection (and TLS over it when `tls` is given) to `host`:`port`.
-pub async fn connect(host: &str, port: u16, tls: Option<&Arc<ClientConfig>>, timeout: Duration) -> Result<Stream, ConnectError> {
+/// A TCP connection (and TLS over it when `tls` is given) to `host`:`port`. `timeout` is on the TCP connection,
+/// and also on the TLS handshake when `tls_in_timeout` (undici's connect timeout ends at `secureConnect`).
+pub async fn connect(host: &str, port: u16, tls: Option<&Arc<ClientConfig>>, timeout: Duration, tls_in_timeout: bool) -> Result<Stream, ConnectError> {
     let bare = host.trim_start_matches('[').trim_end_matches(']');
     let addresses: Vec<std::net::SocketAddr> = match tokio::net::lookup_host((bare, port)).await {
         Ok(found) => found.collect(),
@@ -126,8 +130,15 @@ pub async fn connect(host: &str, port: u16, tls: Option<&Arc<ClientConfig>>, tim
     let Some(address) = addresses.first().copied() else {
         return Err(ConnectError::NotFound);
     };
-    let tcp = match tokio::time::timeout(timeout, TcpStream::connect(address)).await {
-        Err(_) => return Err(ConnectError::Timeout),
+    let literal = bare.parse::<std::net::IpAddr>().is_ok();
+    let attempted = if literal || addresses.len() == 1 {
+        format!("attempted address: {host}:{port}")
+    } else {
+        format!("attempted addresses: {}:{}", address.ip(), address.port())
+    };
+    let deadline = tokio::time::Instant::now() + timeout;
+    let tcp = match tokio::time::timeout_at(deadline, TcpStream::connect(address)).await {
+        Err(_) => return Err(ConnectError::Timeout { attempted }),
         Ok(Err(err)) => return Err(ConnectError::Connect(address, err)),
         Ok(Ok(tcp)) => tcp,
     };
@@ -137,7 +148,16 @@ pub async fn connect(host: &str, port: u16, tls: Option<&Arc<ClientConfig>>, tim
     };
     let name = ServerName::try_from(bare.to_owned()).map_err(|err| ConnectError::Tls(io::Error::new(io::ErrorKind::InvalidInput, err)))?;
     let connector = tokio_rustls::TlsConnector::from(config.clone());
-    match connector.connect(name, tcp).await {
+    let handshake = connector.connect(name, tcp);
+    let shaken = if tls_in_timeout {
+        match tokio::time::timeout_at(deadline, handshake).await {
+            Err(_) => return Err(ConnectError::Timeout { attempted }),
+            Ok(shaken) => shaken,
+        }
+    } else {
+        handshake.await
+    };
+    match shaken {
         Ok(stream) => Ok(Stream::Tls(Box::new(stream))),
         Err(err) => Err(ConnectError::Tls(err)),
     }

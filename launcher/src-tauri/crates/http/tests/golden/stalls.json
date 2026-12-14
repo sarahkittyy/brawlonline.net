@@ -1,0 +1,95 @@
+{
+ "node": "20.19.1",
+ "cases": [
+  {
+   "name": "https, the handshake never answered, 5 s",
+   "scheme": "https",
+   "port": 0,
+   "timeoutMs": 5000,
+   "result": {
+    "error": {
+     "name": "TimeoutError",
+     "message": "The operation was aborted due to timeout",
+     "code": 23
+    },
+    "seconds": 5
+   }
+  },
+  {
+   "name": "http, accepted and never answered, 5 s",
+   "scheme": "http",
+   "port": 0,
+   "timeoutMs": 5000,
+   "result": {
+    "error": {
+     "name": "TimeoutError",
+     "message": "The operation was aborted due to timeout",
+     "code": 23
+    },
+    "seconds": 5
+   }
+  },
+  {
+   "name": "http, the head and then nothing, 5 s",
+   "scheme": "http",
+   "port": 1,
+   "timeoutMs": 5000,
+   "result": {
+    "status": 200,
+    "bodyError": {
+     "name": "TimeoutError",
+     "message": "The operation was aborted due to timeout",
+     "code": 23
+    },
+    "seconds": 5
+   }
+  },
+  {
+   "name": "https, the handshake never answered, 15 s",
+   "scheme": "https",
+   "port": 0,
+   "timeoutMs": 15000,
+   "result": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "ConnectTimeoutError",
+      "message": "Connect Timeout Error (attempted address: 127.0.0.1:<p0>, timeout: 10000ms)",
+      "code": "UND_ERR_CONNECT_TIMEOUT"
+     }
+    },
+    "seconds": 10
+   }
+  },
+  {
+   "name": "http, accepted and never answered, 15 s",
+   "scheme": "http",
+   "port": 0,
+   "timeoutMs": 15000,
+   "result": {
+    "error": {
+     "name": "TimeoutError",
+     "message": "The operation was aborted due to timeout",
+     "code": 23
+    },
+    "seconds": 15
+   }
+  },
+  {
+   "name": "http, the head and then nothing, 15 s",
+   "scheme": "http",
+   "port": 1,
+   "timeoutMs": 15000,
+   "result": {
+    "status": 200,
+    "bodyError": {
+     "name": "TimeoutError",
+     "message": "The operation was aborted due to timeout",
+     "code": 23
+    },
+    "seconds": 15
+   }
+  }
+ ]
+}
