@@ -42,6 +42,9 @@ pub struct Options {
     pub timeout: Option<Duration>,
     /// `request.end(body)`.
     pub body: Option<Vec<u8>>,
+    /// The caller is done at the `response` event (it calls `response.resume()` and destroys the request, as
+    /// ws_client.ts does for an answer that is no upgrade): the answer is handed on at its head, with no body.
+    pub head_only: bool,
 }
 
 /// What the request gave.
@@ -147,6 +150,15 @@ impl NodeHttp {
         if head.status == 101 {
             let rest = std::mem::take(&mut conn.buf);
             return Ok(Outcome::Upgrade { status: 101, status_message: latin1(&head.reason), raw_headers, head: rest, stream: conn.stream });
+        }
+        if options.head_only {
+            return Ok(Outcome::Response {
+                status: head.status,
+                status_message: latin1(&head.reason),
+                http_version: format!("{}.{}", head.major, head.minor),
+                raw_headers,
+                body: Vec::new(),
+            });
         }
         let method = options.method.clone().unwrap_or_else(|| "GET".to_owned());
         let framing = Reader::<Stream>::framing(&head, &method).map_err(|e| error_of(SendError::Read(e), &origin))?;

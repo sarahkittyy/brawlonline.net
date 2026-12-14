@@ -378,6 +378,7 @@ async fn try_once(port: u16) -> bool {
         agent: Agent::None,
         timeout: Some(Duration::from_millis(WARM_UP_TRY_MS)),
         body: None,
+        head_only: false,
     };
     matches!(http.request(&options).await, Ok(Outcome::Response { .. }))
 }

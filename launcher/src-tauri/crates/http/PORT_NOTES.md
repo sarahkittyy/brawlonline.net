@@ -239,14 +239,14 @@ Switched (package 27, 2026-12-14), each with its tests run:
 | ppo-emissary | bf679fe8d | `NodeFetch::request` (the HEAD with `Redirect::Manual`); reqwest gone | none record request heads (its fetch is stubbed) |
 | ppo-dolphin-games | 5c883047c | catalog: `NoStoreFetch` (`Cache::NoStore`); packs: ppo-dolphin-install's `NodeFetch` | `games.json.gz` (the caller's headers in name case and order) |
 | ppo-project-punch | eb731a201 (notes) | already ppo-common's `NodeFetch` (`Transport`) | none record request heads |
-| ppo-brawlback | 227e7d781 | `server_api` and `NodePageFetch` (`Redirect::Manual`) through `NodeFetch::request`; `auth.rs` warm-up through `NodeHttp` (`Agent::None`, timeout) | none recorded heads loosely |
+| ppo-brawlback | 227e7d781, (this change) | `server_api` and `NodePageFetch` (`Redirect::Manual`) through `NodeFetch::request`; `auth.rs` warm-up through `NodeHttp` (`Agent::None`, timeout); `ws_client.rs`'s handshake through `NodeHttp` (`Agent::Global`, 15 s, `head_only`, the stream from `Outcome::Upgrade`) | `wire.json`'s handshake head (byte for byte, as before: the hand-written one was the same) |
 | ppo-dolphin-mods | (no change) | its code database already goes through `NodeFetch` | - |
 | ppo-dolphin-install | 02ab7c337 | `fetch::NodeFetch` is `NodeFetch::get_with` (the answer's `url` handed on); progress carries `totalBytes` | `small_files.json` (each request's lines), `pplus_release.json.gz` (as recorded), `pplus_versions.json` (as recorded, the list only put in order) |
 | ppo-social | 48dd70ca6 | `undici::Fetch` (`node_fetch::global()`, or the deps' own): `request` with `Signal::timeout(10_000)`, the stream with an `AbortController` and the idle timer; the tests reach their pipe through `Fetch::with_socket_path` | `wire.json` (26 requests, each line in order and case; it failed on reqwest's lower-cased, reordered names) |
-| ppo-main (update engine) | (this change) | `electron_net::NetSession` for the session "electron-updater", `Api::Request` with electron-updater's `setHeader` order; the feed `Redirect::Follow`, the download `Redirect::Manual` (the event's URL asked again by hand); `closeAllConnections` is a new session; reqwest and hyper gone | `update_engine_live.json` (heads real Electron sent; now compared line by line: it failed on reqwest's case, order, extra `accept` and missing zstd) |
+| ppo-main (update engine) | 79ca1d302 | `electron_net::NetSession` for the session "electron-updater", `Api::Request` with electron-updater's `setHeader` order; the feed `Redirect::Follow`, the download `Redirect::Manual` (the event's URL asked again by hand); `closeAllConnections` is a new session; reqwest and hyper gone | `update_engine_live.json` (heads real Electron sent; now compared line by line: it failed on reqwest's case, order, extra `accept` and missing zstd) |
 
 Not switched (other packages' crates; the lines below are each one's next step): ppo-accounts,
-ppo-spectate, `search_game_art` in ppo-dolphin, and ppo-brawlback's `ws_client.rs`.
+ppo-spectate, `search_game_art` in ppo-dolphin, and ppo-brawlback's `PageFetch`.
 ppo-game-assets' `net_fetch.rs` and ppo-database make no network requests (file:// and none).
 
 - `ppo-common`: add `ppo-http = { path = "../http" }` and `impl From<ppo_http::HttpError> for
@@ -281,6 +281,10 @@ ppo-game-assets' `net_fetch.rs` and ppo-database make no network requests (file:
   its extra `accept`, the lower case and order, and the missing zstd.
 - `search_game_art` (in `ppo-dolphin`, not ported yet): `NetSession` for the default session,
   `call(Api::Fetch, url, NetCall { signal: Some(Signal::timeout(8000)), .. })`.
+
+**`head_only`** (`node_http::Options`): the answer is handed on at its head, with no body read, for a caller
+that is done at the `response` event (ws_client.ts's `response.resume()` and destroy for an answer that is no
+upgrade).
 
 **A local socket** (`undici::Fetch::with_socket_path`, undici's `Agent({ connect: { socketPath } })`): every plain
 connection goes to a named pipe (Windows) or Unix socket instead of the URL's host and port, with the same request
@@ -378,8 +382,6 @@ times on this PC); no launcher call uses it.
      response body's `chunk()`.
    - ppo-dolphin `search_game_art` (host trait `SearchGameArtHost` in ppo-dolphin-base): the host's fetch
      becomes `NetSession::call(Api::Fetch, url, NetCall { signal: Some(Signal::timeout(8000)), .. })`.
-   - ppo-brawlback `ws_client.rs`: writes its handshake itself; next: `NodeHttp::request` with the four
-     upgrade headers, `Agent::Global`, `timeout: Some(15 s)`, taking the stream from `Outcome::Upgrade`.
    - ppo-brawlback `install::PageFetch`: kept because `ppo_dolphin_install::fetch::Request` has no redirect
      mode; next: add `redirect: Redirect` to that `Request` (default Follow) and let `latest_release` use the
      one `Fetch`.

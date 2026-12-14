@@ -1,13 +1,14 @@
 //! ws_client.ts: a small WebSocket client (RFC 6455) for Brawlback's server: text messages both
-//! ways, pings answered, nothing else. The handshake is the request Node's `http.request` writes
-//! with the original's headers; wss:// is TLS with the system's certificates (Node has its own
-//! list: see PORT_NOTES.md).
+//! ways, pings answered, nothing else. The handshake goes through ppo-http's Node `http.request` /
+//! `https.request` (the request as Node writes it, Node's TLS roots, its error texts) and takes the
+//! connection from the `upgrade` outcome.
 
 use base64::Engine;
 use sha1::{Digest, Sha1};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use ppo_http::node_http::{Agent, NodeHttp, Options, Outcome};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::mpsc;
 
 const GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
@@ -176,38 +177,10 @@ impl WsConnection {
     }
 }
 
-trait Stream: AsyncRead + AsyncWrite + Send + Unpin {}
-impl<T: AsyncRead + AsyncWrite + Send + Unpin> Stream for T {}
-
-async fn connect(secure: bool, host: &str, port: u16) -> Result<Box<dyn Stream>, String> {
-    let tcp = tokio::net::TcpStream::connect((host.trim_start_matches('[').trim_end_matches(']'), port)).await.map_err(|err| connect_error(&err, host, port))?;
-    let _ = tcp.set_nodelay(true);
-    if !secure {
-        return Ok(Box::new(tcp));
-    }
-    // Node checks a server's certificate against its own bundled roots (Mozilla's list), not the
-    // system's: webpki-roots is the same list.
-    use tokio_rustls::rustls;
-    let mut roots = rustls::RootCertStore::empty();
-    roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    let config = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
-        .with_safe_default_protocol_versions()
-        .map_err(|err| err.to_string())?
-        .with_root_certificates(roots)
-        .with_no_client_auth();
-    let name = tokio_rustls::rustls::pki_types::ServerName::try_from(host.trim_start_matches('[').trim_end_matches(']').to_owned()).map_err(|err| err.to_string())?;
-    let tls = tokio_rustls::TlsConnector::from(Arc::new(config)).connect(name, tcp).await.map_err(|err| err.to_string())?;
-    Ok(Box::new(tls))
-}
-
-/// Node's error text of a connection that failed (`connect ECONNREFUSED 127.0.0.1:1`).
-fn connect_error(err: &std::io::Error, host: &str, port: u16) -> String {
-    let code = ppo_common::node_error::code_of(err);
-    if code.is_empty() || code == "UNKNOWN" {
-        err.to_string()
-    } else {
-        format!("connect {code} {host}:{port}")
-    }
+/// Node's `http`/`https` (ppo-http's, Node's bundled roots, the global agent): the process's one.
+fn node_http() -> &'static NodeHttp {
+    static HTTP: std::sync::OnceLock<NodeHttp> = std::sync::OnceLock::new();
+    HTTP.get_or_init(|| NodeHttp::new(ppo_http::Trust::default()))
 }
 
 /// Node's text of a socket's error after it opened (`read ECONNRESET`).
@@ -217,31 +190,6 @@ fn read_error(err: &std::io::Error) -> String {
         err.to_string()
     } else {
         format!("read {code}")
-    }
-}
-
-/// Reads the answer's head: its status, its headers (names in lower case) and the bytes behind it.
-async fn read_head(stream: &mut Box<dyn Stream>) -> Result<(u16, Vec<(String, String)>, Vec<u8>), String> {
-    let mut buffer = Vec::new();
-    let mut piece = [0u8; 4096];
-    loop {
-        if let Some(end) = buffer.windows(4).position(|w| w == b"\r\n\r\n") {
-            let head = String::from_utf8_lossy(&buffer[..end]).into_owned();
-            let rest = buffer[end + 4..].to_vec();
-            let mut lines = head.split("\r\n");
-            let status_line = lines.next().unwrap_or("");
-            let status = status_line.split(' ').nth(1).and_then(|s| s.parse().ok()).ok_or("Parse Error: Invalid response status")?;
-            let headers = lines
-                .filter_map(|line| line.split_once(':'))
-                .map(|(name, value)| (name.trim().to_ascii_lowercase(), value.trim().to_owned()))
-                .collect();
-            return Ok((status, headers, rest));
-        }
-        let n = stream.read(&mut piece).await.map_err(|err| err.to_string())?;
-        if n == 0 {
-            return Err("socket hang up".into());
-        }
-        buffer.extend_from_slice(&piece[..n]);
     }
 }
 
@@ -257,35 +205,39 @@ pub async fn open_web_socket(url: &str, handlers: WsHandlers, timeout_ms: Option
     let mut raw_key = [0u8; 16];
     getrandom::fill(&mut raw_key).expect("random bytes");
     let key = base64::engine::general_purpose::STANDARD.encode(raw_key);
-    let host = target.host_str().unwrap_or("").to_owned();
-    let default_port = if secure { 443 } else { 80 };
-    let port = target.port().unwrap_or(default_port);
-    let path = match target.query() {
-        Some(query) => format!("{}?{query}", target.path()),
-        None => target.path().to_owned(),
+    // `(secure ? https : http).request({ host: target.hostname, port: target.port || (secure ? 443 : 80),
+    // path, headers, timeout })`: Node's http writes the request (the four headers in this order, then `Host`),
+    // the global agent's connection; `timeout` is the socket's idle time while connecting and waiting.
+    let options = Options {
+        secure,
+        host: target.host_str().unwrap_or("").to_owned(),
+        port: Some(target.port().unwrap_or(if secure { 443 } else { 80 })),
+        method: None,
+        path: match target.query() {
+            Some(query) => format!("{}?{query}", target.path()),
+            None => target.path().to_owned(),
+        },
+        headers: vec![
+            ("Connection".into(), vec!["Upgrade".into()]),
+            ("Upgrade".into(), vec!["websocket".into()]),
+            ("Sec-WebSocket-Key".into(), vec![key.clone()]),
+            ("Sec-WebSocket-Version".into(), vec!["13".into()]),
+        ],
+        agent: Agent::Global,
+        timeout: Some(std::time::Duration::from_millis(timeout_ms.unwrap_or(15_000))),
+        body: None,
+        // An answer that is no upgrade fails at its head (`response.resume()`, then the request destroyed).
+        head_only: true,
     };
-    let host_header = if port == default_port { host.clone() } else { format!("{host}:{port}") };
-    let request = format!(
-        "GET {path} HTTP/1.1\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\nHost: {host_header}\r\n\r\n"
-    );
-    // `timeout`: the socket's idle time while connecting and waiting for the answer.
-    let timeout = std::time::Duration::from_millis(timeout_ms.unwrap_or(15_000));
-    let handshake = async {
-        let mut stream = connect(secure, &host, port).await?;
-        stream.write_all(request.as_bytes()).await.map_err(|err| err.to_string())?;
-        let (status, headers, rest) = read_head(&mut stream).await?;
-        Ok::<_, String>((stream, status, headers, rest))
+    let (stream, raw_headers, head) = match node_http().request(&options).await.map_err(|err| err.message)? {
+        Outcome::Timeout => return Err("Connecting timed out".into()),
+        Outcome::Response { status, .. } => return Err(format!("The server answered HTTP {status} instead of opening the connection")),
+        Outcome::Upgrade { raw_headers, head, stream, .. } => (stream, raw_headers, head),
     };
-    let (stream, status, headers, head) = match tokio::time::timeout(timeout, handshake).await {
-        Err(_) => return Err("Connecting timed out".into()),
-        Ok(answer) => answer?,
-    };
-    if status != 101 {
-        return Err(format!("The server answered HTTP {status} instead of opening the connection"));
-    }
     let accept = base64::engine::general_purpose::STANDARD.encode(Sha1::digest(format!("{key}{GUID}").as_bytes()));
-    let given = headers.iter().find(|(name, _)| name == "sec-websocket-accept").map(|(_, value)| value.as_str());
-    if given != Some(accept.as_str()) {
+    // `response.headers["sec-websocket-accept"]`: repeats joined with ", ".
+    let given: Vec<&str> = raw_headers.iter().filter(|(name, _)| name.eq_ignore_ascii_case("sec-websocket-accept")).map(|(_, value)| value.as_str()).collect();
+    if given.is_empty() || given.join(", ") != accept {
         return Err("The server's WebSocket handshake is not valid".into());
     }
     let (out, mut outgoing) = mpsc::unbounded_channel();

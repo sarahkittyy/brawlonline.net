@@ -114,6 +114,7 @@ async fn run_http(http: &NodeHttp, call: &Value, base: u16) -> Value {
         agent: if call["agent"] == "none" { Agent::None } else { Agent::Global },
         timeout: call["timeout"].as_u64().map(Duration::from_millis),
         body: call["body"].as_str().map(from_latin1),
+        head_only: false,
     };
     let flat = |headers: &[(String, String)]| headers.iter().flat_map(|(n, v)| [n.clone(), v.clone()]).collect::<Vec<_>>();
     match http.request(&options).await {

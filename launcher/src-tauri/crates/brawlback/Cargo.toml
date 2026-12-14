@@ -29,13 +29,10 @@ ppo-settings = { path = "../settings" }
 # accounts/session_store: the signed-in account, kept as the accounts module keeps its sessions (setup.rs).
 ppo-accounts = { path = "../accounts" }
 url = "2"
-# ws_client.rs: the key, the handshake, wss://.
+# ws_client.rs: the key and the handshake's check (the request and wss:// are ppo-http's Node http).
 getrandom = "0.3"
 sha1 = "0.11"
 base64 = "0.22"
-tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
-# Node' bundled root certificates are Mozilla's list.
-webpki-roots = "1"
 sha2 = "0.11"
 md-5 = "0.11"
 hex = "0.4"
