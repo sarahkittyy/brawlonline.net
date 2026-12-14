@@ -199,7 +199,7 @@ async fn the_endpoints_answer_as_the_typescripts_do() {
     replays.provider().await.unwrap();
     // (The first line is setup's; the database's own lines follow, which the script's stand-in for it has not.)
     let setup_log = captured.take();
-    assert_eq!(json!([format!("{} ({}): {}", setup_log[0].level.name(), setup_log[0].scope, setup_log[0].text)]), file["setupLog"]);
+    ppo_common::assert_json_eq!(json!([format!("{} ({}): {}", setup_log[0].level.name(), setup_log[0].scope, setup_log[0].text)]), file["setupLog"]);
 
     let mut diffs = Diffs::default();
     let mut last = Value::Null;
@@ -304,7 +304,7 @@ async fn the_database_is_in_the_user_data_folder_or_in_memory_when_it_cannot_be(
     wired.replays.provider().await.unwrap();
     assert!(std::fs::metadata(folder.real("userData/replays.sqlite")).is_ok());
     let answer = wired.registry.invoke("searchGames", json!({ "folderPath": folder.real("replays") })).unwrap().await.unwrap();
-    assert_eq!(answer["totalCount"], json!(0));
+    ppo_common::assert_json_eq!(answer["totalCount"], json!(0));
     wired.replays.quit().await;
     // (Closed, which the launcher never does: Windows keeps the folder of an open file.)
     wired.replays.database().await.unwrap().destroy().await;
@@ -314,7 +314,7 @@ async fn the_database_is_in_the_user_data_folder_or_in_memory_when_it_cannot_be(
     let wired = wire(&folder, folder.real("not-a-folder"), false);
     wired.replays.provider().await.unwrap();
     let answer = wired.registry.invoke("replayVersionCounts", json!({})).unwrap().await.unwrap();
-    assert_eq!(answer, json!([]));
+    ppo_common::assert_json_eq!(answer, json!([]));
     wired.replays.quit().await;
     wired.replays.database().await.unwrap().destroy().await;
     drop(wired);

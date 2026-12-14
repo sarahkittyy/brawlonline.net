@@ -113,7 +113,7 @@ fn a_games_start_time_is_inferred_as_the_typescript_infers_it() {
 #[test]
 fn a_row_is_the_pages_file_result_as_the_typescript_maps_it() {
     let file = golden("list_units");
-    assert_eq!(file["mapper"]["sep"], json!("\\"));
+    ppo_common::assert_json_eq!(file["mapper"]["sep"], json!("\\"));
     let cwd = std::env::current_dir().unwrap().to_string_lossy().into_owned();
     let mut diffs = Diffs::default();
     for (i, case) in file["mapper"]["cases"].as_array().unwrap().iter().enumerate() {

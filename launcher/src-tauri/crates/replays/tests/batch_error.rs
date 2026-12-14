@@ -46,7 +46,7 @@ async fn a_batchs_refused_files_are_logged_as_the_launcher_logged_them() {
         .filter(|line| !has_a_duration(line))
         .collect();
     let listed: Vec<Value> = result.files.iter().map(|file| Value::String(file.file_name.clone())).collect();
-    assert_eq!(Value::Array(listed), golden["listed"]);
-    assert_eq!(Value::Array(log.into_iter().map(Value::String).collect()), golden["log"]);
+    ppo_common::assert_json_eq!(Value::Array(listed), golden["listed"]);
+    ppo_common::assert_json_eq!(Value::Array(log.into_iter().map(Value::String).collect()), golden["log"]);
     db.destroy().await;
 }

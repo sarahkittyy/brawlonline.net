@@ -213,7 +213,7 @@ mod manual_clips_cases {
         assert_eq!(stored[0].spectated, Some(true));
         assert_eq!(stored[0].recorder_port, None);
         let value = serde_json::to_value(&stored[0]).unwrap();
-        assert_eq!(value["recorderPort"], Value::Null);
+        ppo_common::assert_json_eq!(value["recorderPort"], Value::Null);
         assert_eq!(value.as_object().unwrap().keys().skip(10).collect::<Vec<_>>(), ["spectated", "source"]);
 
         // The game ended: the next clip of it finds the copy whole.

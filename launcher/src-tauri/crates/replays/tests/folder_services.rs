@@ -45,7 +45,7 @@ fn names_are_in_the_order_of_locale_compare_in_the_launchers_languages() {
 #[test]
 fn the_scans_and_the_tree_are_the_typescripts_on_the_same_folders() {
     let file = golden("folder_services");
-    assert_eq!(file["sep"], json!("\\"));
+    ppo_common::assert_json_eq!(file["sep"], json!("\\"));
     let default_locale = file["defaultLocale"].as_str().unwrap().to_string();
     let dir = TempDir::new("replays-folders-");
     let real = |rel: &str| -> String {
