@@ -297,7 +297,7 @@ impl DolphinManager {
     /// `mod:<id>` when a configured Brawl Mods card matches the recorded mod, a Project+ release
     /// string for older P+ releases, or `unplayable_mod` when the replay is from a mod
     /// whose card isn't configured on this PC (`unplayable_game`: a listed mod's id).
-    async fn resolve_replay_target(&self, p: &str, current: &str, mod_cache: &mut HashMap<String, bool>) -> ReplayTarget {
+    async fn resolve_replay_target(&self, p: &str, current: &str, mod_cache: &std::sync::Mutex<HashMap<String, bool>>) -> ReplayTarget {
         let file = p.to_owned();
         let header = tokio::task::spawn_blocking(move || ppo_replays::replay_format::read_replay_header(&file).ok()).await.ok().flatten();
         let Some(header) = header else {
@@ -309,11 +309,13 @@ impl DolphinManager {
         }
         let build = replay_mod_build(header.meta.game_build.as_deref());
         if let Some(build) = build {
-            let has_card = match mod_cache.get(&build.id) {
-                Some(has) => *has,
+            // (Looked up, then set after the wait: replays resolved at the same time each miss it.)
+            let cached = mod_cache.lock().unwrap().get(&build.id).copied();
+            let has_card = match cached {
+                Some(has) => has,
                 None => {
                     let has = self.find_plus_family_card(&build.id).await.is_some();
-                    mod_cache.insert(build.id.clone(), has);
+                    mod_cache.lock().unwrap().insert(build.id.clone(), has);
                     has
                 }
             };
@@ -324,13 +326,11 @@ impl DolphinManager {
         ReplayTarget { release: play.release.clone(), unplayable_mod: play.release, unplayable_game: build.map(|b| b.id.clone()) }
     }
 
+    /// `Promise.all(paths.map((p) => this._resolveReplayTarget(p, current, modCache)))`: all at once,
+    /// one cache shared.
     async fn resolve_replay_targets(&self, paths: &[String], current: &str) -> Vec<ReplayTarget> {
-        let mut mod_cache = HashMap::new();
-        let mut targets = Vec::new();
-        for p in paths {
-            targets.push(self.resolve_replay_target(p, current, &mut mod_cache).await);
-        }
-        targets
+        let mod_cache = std::sync::Mutex::new(HashMap::new());
+        futures::future::join_all(paths.iter().map(|p| self.resolve_replay_target(p, current, &mod_cache))).await
     }
 
     /// Which Project+ release or supported mod replays play on (docs/design/pplus-versions.md,

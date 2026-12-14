@@ -438,6 +438,7 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
   Rust test gives the store a fetch that answers as offline.
 - `decideReplayRelease`/`decideRenderReleases` resolve the replays with `Promise.all` and one
   shared `modCache`: two replays of the same mod both miss the cache and look for its card twice.
+  Ported as it is.
 
 ## Deviations
 
@@ -455,8 +456,11 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
   order (`map_set` keeps a key's place, as `Map.set` does).
 - `moveGameFiles`/`moveMainFolder` clear `movingGameFiles` also when the caller drops the future
   (a JavaScript promise cannot be dropped).
-- `_resolveReplayTarget` runs for one replay after another (the original runs them at once): the
-  answers are the same, and a mod's card is looked for once (see "Looks wrong").
+- (`_resolveReplayTarget` runs for all the replays at once since 12-14, `join_all` with one shared
+  cache looked up before and set after the card search, as the original's `Promise.all`: nothing is
+  logged on the way, and the files read are now the original's, two replays of one mod reading its
+  card twice (see "Looks wrong"). No golden counts those reads: the manager golden's replays have
+  no header.)
 - `launchPlaybackDolphin` takes the request as a JSON map (its keys keep their order). The
   `commandId` it adds to a request without one is set in the manager's copy, where the original
   writes it into the caller's object: not a difference anyone can tell, since no caller reads its
@@ -466,8 +470,15 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
   `addReplayMarks` reads the copy that has the id, as the original reads the object it changed).
   A `commandId` that is not text (playHighlights takes any value) is replaced by a random id where
   the original keeps a truthy one, and the stars hook skips it (the page sends text).
-- `find_mod_textures` and `find_playback_textures` answer None for any failure, so the original's
-  warnings for a failed look ("Could not look for the mod folder's HD textures: ...") never appear.
+- `find_mod_textures` and `find_playback_textures` answer None where the original's lookups give
+  null, and have no error: the original's warnings for a failed look ("Could not look for the mod
+  folder's HD textures: ...", "... custom textures: ...") are not ported. Not a difference for a
+  build the port takes: every file call in mod_textures.ts and playback_textures.ts is caught
+  (`stat`, `readdir`, `readFile(GFX.ini)` answer null, [] or ""), and `readdir`'s entries for a link
+  or junction are not folders, so the search never loops. What can throw there is a TypeError of
+  a build whose `gameId`, `launcherPath` or `sdPath` is not text (`gameId.slice is not a function`,
+  `path.basename`'s ERR_INVALID_ARG_TYPE), which the port refuses before as "Not a mod build" (see
+  for_others.rs below).
 - Without `DolphinHost::search_game_art_host`, a search game's picture is not kept (no warning).
 - The play-anyway question's listener holds a weak reference to its playback instance (the
   original's closure keeps it alive).
