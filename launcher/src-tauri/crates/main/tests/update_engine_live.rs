@@ -307,6 +307,8 @@ struct Record {
     logs: Mutex<Vec<(String, String)>>,
     events: Mutex<Vec<Value>>,
     quit_steps: Mutex<Vec<String>>,
+    /// How many log lines and events there were when "before-quit-for-update" came.
+    at_quit: Mutex<Option<(usize, usize)>>,
     notifications: Mutex<Vec<(String, String)>>,
     opened: Mutex<Vec<String>>,
     marks: Mutex<u32>,
@@ -331,6 +333,7 @@ fn logger(rec: &Arc<Record>) -> UpdaterLog {
 struct App(Arc<Record>);
 impl EngineApp for App {
     fn before_quit_for_update(&self) {
+        *self.0.at_quit.lock().unwrap() = Some((self.0.logs.lock().unwrap().len(), self.0.events.lock().unwrap().len()));
         self.0.quit_steps.lock().unwrap().push("before-quit-for-update".into());
     }
     fn quit(&self) {
@@ -848,6 +851,15 @@ async fn an_install(scratch: &str, run_name: &str, differ: &mut Vec<String>) {
             .collect()
     };
     check_eq(differ, &what("started"), &json!(mine_started), &json!(golden_started));
+
+    // An installer that does not start: its lines and "error" event come before the quit steps, as in
+    // Electron (tests/golden/install_order.probe.js: the spawn's error is in the next tick, the quit
+    // in a setImmediate after it; 3 runs of 3 for each case).
+    if run_name == "elevate" || run_name == "enoent" {
+        let at_quit = *rec.at_quit.lock().unwrap();
+        let all = (rec.logs.lock().unwrap().len(), rec.events.lock().unwrap().len());
+        check_eq(differ, &what("log lines and events before the quit"), &json!(at_quit), &json!(Some(all)));
+    }
 
     // The install's log and events.
     let logs = norm(&logs_json(&rec), &mine_norm);
