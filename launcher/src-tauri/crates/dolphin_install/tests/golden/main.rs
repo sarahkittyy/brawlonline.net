@@ -10,6 +10,7 @@ mod zip;
 mod brawl_save;
 mod install_trees;
 mod paths;
+mod pplus_cards;
 mod remote_zip;
 mod sd_cards;
 mod small_files;

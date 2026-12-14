@@ -25,8 +25,8 @@ One Rust module per TypeScript file, with the file's name. Kept current with eve
 | `execute_command.ts` | `src/execute_command.rs` | no test file | `small_files.json`: 11 commands |
 | `fetch_latest_version.ts` | `src/fetch_latest_version.rs` | no test file | `small_files.json`: 6 calls |
 | `brawl_save.ts` | `src/brawl_save.rs` | 16 / 16 | `brawl_save.json`: 142 steps |
-| `pplus_builds.ts` (+ `pplus_build_fingerprints.json`, read from `src/`) | `src/pplus_builds.rs` | 13 / 13 (the 3 of `setAsideProjectPlusCard` are in `tests/ported/pplus_release.rs`, with the file the functions are in) | none yet |
-| `pplus_card_update.ts` (+ `pplus_card_updates.json`, read from `src/`) | `src/pplus_card_update.rs` | 6 / 6 | none yet |
+| `pplus_builds.ts` (+ `pplus_build_fingerprints.json`, read from `src/`) | `src/pplus_builds.rs` | 13 / 13 (the 3 of `setAsideProjectPlusCard` are in `tests/ported/pplus_release.rs`, with the file the functions are in) | `pplus_cards.json`: 45 steps |
+| `pplus_card_update.ts` (+ `pplus_card_updates.json`, read from `src/`) | `src/pplus_card_update.rs` | 6 / 6 | `pplus_cards.json`: 20 steps |
 | `sd_card.ts` | `src/sd_card.rs` | 26 / 26 | `sd_cards.json`: 75 steps |
 | `sd_card_in_place.ts` | `src/sd_card_in_place.rs` | 9 / 9 | `sd_cards.json`: 28 steps |
 | `brawlback/remote_zip.ts` | `src/remote_zip.rs` | 7 / 7 | `remote_zip.json.gz`: 26 steps (see below) |
@@ -101,10 +101,18 @@ and headers, progress calls, log lines, error and the folder's files; `executeCo
 stderr, both; exit codes with and without output; 70,000 two-byte characters in pieces; its own
 environment; a program not found, by name and by path); `fetchLatestVersion`'s answer and log line.
 
+`pplus_cards.json` (from `tests/golden/pplus_cards.golden.ts`, the clock fixed): a made-up card
+update (the probe, four files written, one in a new folder with a non-ASCII name, two removed, one
+of them never there) run on a card on the old release (with beforeWrite's calls), on the new one,
+on neither, unreadable, missing, with beforeWrite failing, a wrong or a missing source file, no or
+an unreadable source card and a nearly full card; `cardRelease` on six cards and `cardUpdateTo`.
+Then `otherProjectPlusBuild` for 10 cards by 3 releases against made-up fingerprints and against
+the real ones, `PPLUS_BUILDS`, `readInfoVersion` over 9 texts and `compareVersions` over 196 pairs.
+Compared: answers, errors, log lines, progress calls, the cards left by SHA-256.
+
 ## What is left
 
-Golden files for `pplus_release`, `pplus_versions`, `pplus_card_update` and `pplus_builds`;
-their ported tests pass. `pplus_builds_cli.ts` is not ported (see above).
+Golden files for `pplus_release` and `pplus_versions`; their ported tests pass. `pplus_builds_cli.ts` is not ported (see above).
 
 ## How other crates use this
 
