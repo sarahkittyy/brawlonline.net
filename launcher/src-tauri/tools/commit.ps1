@@ -10,11 +10,15 @@ param(
   [Parameter(Mandatory = $true)][string]$MessageFile,
   [Parameter(Mandatory = $true, ValueFromRemainingArguments = $true)][string[]]$Paths
 )
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 $root = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
 $message = (Resolve-Path $MessageFile).Path
 $node = Split-Path (Get-Command node).Source
+# Git's own launcher folder (Git\cmd). Started from Git Bash, "git" is Git\ucrt64\bin\git.exe, and
+# under that one the hook's shell cannot run npx: the hook is then skipped without failing the commit.
 $git = Split-Path (Get-Command git).Source
+$cmdGit = Join-Path (Split-Path (Split-Path $git)) "cmd"
+if (Test-Path (Join-Path $cmdGit "git.exe")) { $git = $cmdGit }
 $env:PATH = @(
   (Join-Path $root "launcher\node_modules\.bin"),
   $node,
@@ -31,5 +35,11 @@ for ($try = 0; $try -lt 30 -and (Test-Path (Join-Path (git rev-parse --git-dir) 
 }
 git add -- @Paths
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-git commit -F $message -- @Paths
-exit $LASTEXITCODE
+$output = git commit -F $message -- @Paths 2>&1 | Out-String
+$code = $LASTEXITCODE
+Write-Output $output
+if ($output -match "Can't find Husky") {
+  Write-Output "THE PRE-COMMIT HOOK DID NOT RUN (see above). The commit was made without it: say so in your report."
+  exit 3
+}
+exit $code
