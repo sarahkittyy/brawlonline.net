@@ -1,0 +1,452 @@
+{
+ "runs": [
+  {
+   "name": "unpackArchive, a .tar.gz",
+   "config": [
+    [
+     "stderr",
+     "tar: oops"
+    ],
+    [
+     "exit",
+     "1"
+    ]
+   ],
+   "result": {
+    "error": "tar could not unpack Emissary: tar: oops"
+   },
+   "seen": {
+    "cmdline": "<dir>\\sysroot\\System32\\tar.exe -xzf \"<dir>\\the release.tar.gz\" -C \"<dir>\\out dir\"",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 0,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "askEngine",
+   "config": [
+    [
+     "stdout",
+     "engine_usa.dll\\r\\n"
+    ]
+   ],
+   "result": {
+    "ok": "engine_usa.dll"
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\Emissary Recomp\\WiiCompiled.exe\" --engine",
+    "cwd": "<dir>\\Emissary Recomp",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 0,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      65,
+      9,
+      65
+     ]
+    },
+    "handles": [
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 2,
+      "name": null
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "runProbe",
+   "config": [
+    [
+     "stdout",
+     "hello\\ndisc-probe: ok rvz\\r\\n"
+    ],
+    [
+     "exit",
+     "0"
+    ]
+   ],
+   "result": {
+    "ok": {
+     "code": 0,
+     "line": "disc-probe: ok rvz"
+    }
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\Emissary Recomp\\WiiCompiled.exe\" --probe-disc \"<dir>\\the disc.rvz\"",
+    "cwd": "<dir>\\Emissary Recomp",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 0,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      65,
+      9,
+      65
+     ]
+    },
+    "handles": [
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 2,
+      "name": null
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "runExtract",
+   "config": [
+    [
+     "stderr",
+     "Extracting: x | 50%\\r\\nExtracting: y | 100%\\r\\n"
+    ],
+    [
+     "stdout",
+     "some output"
+    ]
+   ],
+   "result": {
+    "ok": [
+     50,
+     100
+    ]
+   },
+   "seen": {
+    "cmdline": "<dir>\\tool\\DolphinTool.exe extract -i \"<dir>\\the disc.iso\" -o \"<dir>\\out dir\" -g",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 0,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "closeEmissary, taskkill",
+   "config": [],
+   "result": {
+    "ok": true
+   },
+   "seen": {
+    "cmdline": "taskkill /PID 4242",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 0,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  }
+ ]
+}

@@ -43,3 +43,12 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage
 [target.'cfg(unix)'.dependencies]
 # process.kill(pid, "SIGTERM").
 libc = "0.2"
+
+# The stand-in program put where tar, the game, DolphinTool and taskkill would be (tests/spawn.rs):
+# ppo-common's node_probe, built here so that this crate's tests have it. Never a real program.
+[[bin]]
+name = "ppo-emissary-probe"
+path = "../common/node_probe/main.rs"
+test = false
+doctest = false
+bench = false

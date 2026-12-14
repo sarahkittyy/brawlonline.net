@@ -126,15 +126,11 @@ pub struct CloseOptions {
 pub struct CloseError(pub String);
 
 /// Windows: `taskkill /PID <pid>` without /F (WM_CLOSE), its window hidden; resolves however it ends.
-async fn taskkill(pid: u32) {
-    let mut command = tokio::process::Command::new("taskkill");
-    command.args(["/PID", &pid.to_string()]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
-    #[cfg(windows)]
-    {
-        // windowsHide: CREATE_NO_WINDOW.
-        command.creation_flags(0x0800_0000);
-    }
-    let _ = command.output().await;
+/// `execFile("taskkill", ["/PID", String(pid)], { windowsHide: true }, () => resolve())`, started as
+/// Node starts it (node_exec: the name looked for as libuv looks, in the working folder and PATH).
+pub async fn taskkill(pid: u32) {
+    let options = ppo_common::node_exec::ExecFileOptions { windows_hide: true, ..Default::default() };
+    let _ = ppo_common::node_exec::exec_file_node("taskkill", &["/PID".to_owned(), pid.to_string()], &options).await;
 }
 
 /// Off Windows: `process.kill(pid, "SIGTERM")`, which SDL turns into the same quit event.

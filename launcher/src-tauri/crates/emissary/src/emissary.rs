@@ -36,6 +36,7 @@ use ppo_common::fetch_error::{fetch_retrying, NO_ANSWER_RETRY_MS};
 use ppo_common::js;
 use ppo_common::move_tree::{move_tree, MoveTreeOptions};
 use ppo_common::node_path::{self, basename, dirname, join};
+use ppo_common::node_spawn::{self, NodeChild, NodeChildOutput, NodeSpawnOptions, NodeStdio};
 use ppo_common::remove_tree::{remove_tree, remove_tree_with, RemoveTreeOptions};
 use regex::Regex;
 use serde_json::{Map, Value};
@@ -2382,16 +2383,19 @@ pub fn system_tar() -> String {
     }
 }
 
-/// A child process started as Node's `spawn` with `windowsHide`.
-fn command(program: &str, args: &[&str]) -> tokio::process::Command {
-    let mut c = tokio::process::Command::new(program);
-    c.args(args);
-    #[cfg(windows)]
-    {
-        c.creation_flags(0x0800_0000);
+/// `spawn(program, args, { windowsHide: true, cwd, stdio })`, as Node starts it (node_spawn).
+fn spawn_hidden(program: &str, args: &[&str], cwd: Option<String>, stdio: [NodeStdio; 3]) -> std::io::Result<NodeChild> {
+    let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    node_spawn::spawn(program, &args, &NodeSpawnOptions { cwd, stdio, windows_hide: true, ..Default::default() })
+}
+
+/// A pipe read to its end and thrown away (`stream.resume()`).
+async fn drain(pipe: Option<NodeChildOutput>) {
+    use tokio::io::AsyncReadExt;
+    if let Some(mut pipe) = pipe {
+        let mut buffer = [0u8; 4096];
+        while matches!(pipe.read(&mut buffer).await, Ok(n) if n > 0) {}
     }
-    c.kill_on_drop(true);
-    c
 }
 
 /// Node's `spawn` error text: `spawn <file> <code>`.
@@ -2408,12 +2412,15 @@ pub async fn unpack_archive(archive: String, dir: String, signal: AbortSignal) -
     if re(&ZIP, r"(?i)\.zip$").is_match(&archive) {
         return tokio::task::spawn_blocking(move || extract_zip(&archive, &dir)).await.expect("the unpack's thread");
     }
-    let mut child = command(&system_tar(), &["-xzf", &archive, "-C", &dir])
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
-        .map_err(|e| spawn_error(&system_tar(), &e))?;
+    run_tar(&system_tar(), &archive, &dir, signal).await
+}
+
+/// `spawn(tar, ["-xzf", archive, "-C", dir], { windowsHide: true, signal })` and its answer.
+pub async fn run_tar(tar: &str, archive: &str, dir: &str, signal: AbortSignal) -> EmissaryResult<()> {
+    let mut child = spawn_hidden(tar, &["-xzf", archive, "-C", dir], None, [NodeStdio::Pipe; 3]).map_err(|e| spawn_error(tar, &e))?;
+    let killer = child.killer();
+    // (Its stdout is a pipe nobody reads, as Node's; Node drains it once the program has exited.)
+    let _stdout = child.stdout.take();
     let mut stderr = child.stderr.take().expect("stderr");
     let read = async {
         use tokio::io::AsyncReadExt;
@@ -2425,6 +2432,8 @@ pub async fn unpack_archive(archive: String, dir: String, signal: AbortSignal) -
     let (status, text) = tokio::select! {
         done = waited => done,
         _ = signal.wait() => {
+            // spawn's signal: the program is ended, and the AbortError rejects.
+            killer.kill();
             return Err(EmissaryError::plain("The operation was aborted"));
         }
     };
@@ -2491,13 +2500,9 @@ fn default_unpack() -> UnpackFn {
 /// (missing_engine): an older one would start the game.
 pub async fn ask_engine(exe: String) -> Option<String> {
     use tokio::io::AsyncReadExt;
-    let mut child = command(&exe, &[ENGINE_QUERY])
-        .current_dir(dirname(&exe))
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .ok()?;
+    // spawn(exe, [ENGINE_QUERY], { cwd, windowsHide, timeout, stdio: ["ignore", "pipe", "ignore"] })
+    let mut child = spawn_hidden(&exe, &[ENGINE_QUERY], Some(dirname(&exe)), [NodeStdio::Ignore, NodeStdio::Pipe, NodeStdio::Ignore]).ok()?;
+    let killer = child.killer();
     let mut stdout = child.stdout.take()?;
     let run = async {
         let mut out = Vec::new();
@@ -2508,15 +2513,19 @@ pub async fn ask_engine(exe: String) -> Option<String> {
                 Ok(n) => {
                     out.extend_from_slice(&buffer[..n]);
                     if String::from_utf8_lossy(&out).encode_utf16().count() > 256 {
-                        let _ = child.start_kill();
+                        killer.kill();
                     }
                 }
             }
         }
-        let status = child.wait().await.ok();
-        (status.and_then(|s| s.code()), String::from_utf8_lossy(&out).into_owned())
+        let exit = child.wait_exit().await.ok();
+        (exit.and_then(|e| e.code), String::from_utf8_lossy(&out).into_owned())
     };
-    let (code, out) = tokio::time::timeout(std::time::Duration::from_millis(ENGINE_QUERY_TIMEOUT_MS), run).await.ok()?;
+    let Ok((code, out)) = tokio::time::timeout(std::time::Duration::from_millis(ENGINE_QUERY_TIMEOUT_MS), run).await else {
+        // spawn's timeout: the program is ended (and closes without a code).
+        killer.kill();
+        return None;
+    };
     let name = js::trim(&out);
     static NAME: OnceLock<Regex> = OnceLock::new();
     (code == Some(0) && re(&NAME, r"(?i)^engine_[a-z]+(_v2)?\.dll$").is_match(name)).then(|| name.to_owned())
@@ -2532,16 +2541,12 @@ pub async fn run_probe(program: String, image: String, signal: Option<AbortSigna
     if signal.as_ref().is_some_and(AbortSignal::aborted) {
         return Probed { code: None, line: "The operation was aborted".into() };
     }
-    let mut child = match command(&program, &["--probe-disc", &image])
-        .current_dir(dirname(&program))
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-    {
+    // spawn(program, ["--probe-disc", image], { cwd, windowsHide, signal, timeout, stdio: ["ignore", "pipe", "ignore"] })
+    let mut child = match spawn_hidden(&program, &["--probe-disc", &image], Some(dirname(&program)), [NodeStdio::Ignore, NodeStdio::Pipe, NodeStdio::Ignore]) {
         Ok(c) => c,
         Err(e) => return Probed { code: None, line: spawn_error(&program, &e).message().to_owned() },
     };
+    let killer = child.killer();
     let mut stdout = child.stdout.take().expect("stdout");
     let run = async {
         let mut out = String::new();
@@ -2562,11 +2567,11 @@ pub async fn run_probe(program: String, image: String, signal: Option<AbortSigna
                 },
                 _ = &mut deadline, if !killed => {
                     killed = true;
-                    let _ = child.start_kill();
+                    killer.kill();
                 }
             }
         }
-        let code = child.wait().await.ok().and_then(|s| s.code()).filter(|_| !killed);
+        let code = child.wait_exit().await.ok().and_then(|e| e.code).map(|c| c as i32);
         (code, out)
     };
     let stopped = async {
@@ -2580,7 +2585,11 @@ pub async fn run_probe(program: String, image: String, signal: Option<AbortSigna
             code,
             line: out.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).find(|l| l.starts_with("disc-probe:")).map(|l| js::trim(l).to_owned()).unwrap_or_default(),
         },
-        _ = stopped => Probed { code: None, line: "The operation was aborted".into() },
+        _ = stopped => {
+            // spawn's signal: the program is ended, and the AbortError's message is the line.
+            killer.kill();
+            Probed { code: None, line: "The operation was aborted".into() }
+        }
     }
 }
 
@@ -2594,14 +2603,13 @@ pub async fn run_extract(tool: String, iso: String, out: String, on_percent: Arc
     if signal.aborted() {
         return Err(EmissaryError::cancelled());
     }
-    let mut child = command(&tool, &["extract", "-i", &iso, "-o", &out, "-g"])
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
-        .map_err(|e| spawn_error(&tool, &e))?;
+    // spawn(tool, [...], { windowsHide: true, signal }): every handle a pipe; stdout read and thrown away.
+    let mut child = spawn_hidden(&tool, &["extract", "-i", &iso, "-o", &out, "-g"], None, [NodeStdio::Pipe; 3]).map_err(|e| spawn_error(&tool, &e))?;
+    let killer = child.killer();
+    let stdout = child.stdout.take();
     let mut stderr = child.stderr.take().expect("stderr");
     let run = async {
+        let drained = tokio::spawn(drain(stdout));
         let mut pending = String::new();
         let mut last_error = String::new();
         let mut buffer = [0u8; 4096];
@@ -2622,11 +2630,16 @@ pub async fn run_extract(tool: String, iso: String, out: String, on_percent: Arc
                 }
             }
         }
-        (child.wait().await.ok().and_then(|s| s.code()), last_error)
+        let _ = drained.await;
+        (child.wait_exit().await.ok().and_then(|e| e.code), last_error)
     };
     let (code, last_error) = tokio::select! {
         done = run => done,
-        _ = signal.wait() => return Err(EmissaryError::cancelled()),
+        _ = signal.wait() => {
+            // spawn's signal: the program is ended.
+            killer.kill();
+            return Err(EmissaryError::cancelled());
+        }
     };
     if signal.aborted() {
         return Err(EmissaryError::cancelled());

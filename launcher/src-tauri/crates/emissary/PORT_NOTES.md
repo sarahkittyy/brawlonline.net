@@ -28,7 +28,20 @@ module per TypeScript file, with the file's name. `api.ts` is the page's half an
 
 ## Left
 
-game.json and staged.json have no golden file (current.json's, written by the same code, is in endpoints.golden.ts). The spawners (runProbe, runExtract, askEngine, tar) have no stand-in program test: the ported tests use doubles, the endpoints golden checks the spawn error of a missing DolphinTool.
+game.json and staged.json have no golden file (current.json's, written by the same code, is in endpoints.golden.ts).
+
+## Programs started
+
+tar (`unpack_archive` / `run_tar`), the game's engine question (`ask_engine`) and disc probe (`run_probe`),
+DolphinTool's extract (`run_extract`) and `close.rs`' taskkill start as the original's `spawn` / `execFile` do, through
+`ppo_common::node_spawn` and `node_exec` (libuv's command line, Node's environment without the Windows-hidden `=`
+names, the handles each `stdio` gives, `windowsHide`, the cwd, the program ended on abort or time-out).
+spawn.json (`tests/golden/spawn.golden.ts`, Windows) runs the original's five calls with ppo-common's stand-in in each
+program's place (tar under a made-up SystemRoot, taskkill first in PATH) and records what it saw and what the call
+answered; `tests/spawn.rs` compares the port's. With tokio's Command before, all five differed: tar and DolphinTool got
+their path quoted on the command line, the engine question and the probe got the two hidden variables, DolphinTool's
+output was NUL where Node gives a pipe it reads, and taskkill was looked for by Rust's search (System32 before PATH),
+so the real one ran in place of the one PATH names (in the test against PID 4242, which did not exist).
 
 ## How other crates use this
 
