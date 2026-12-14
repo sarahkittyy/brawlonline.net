@@ -16,7 +16,7 @@ depends on `ppo-dolphin-install`, so it cannot live in this crate without a cycl
 3. `protocol` (pure: messages, hashes, ticket, game configs) - done
 4. `sdl_mapping`, `controls` (file text; `mods/controllers` from `ppo-dolphin-mods`) - done
 5. `pplus_card_blocks`, `card_build` (the card from the player's own and fetched blocks) - done
-6. `types`, `server_api`, `ws_client`, `auth` (the wire; golden against stand-in servers)
+6. `server_api`, `ws_client` - done; `auth` (the sign-in listener) - left
 7. `peer_ping` (UDP), `match` (the child process, its files)
 8. `install` (the emulator's tree, its release zip through `ppo-dolphin-install::remote_zip`)
 9. `brawlback` (the manager), `transition_window` (logic + a trait the app implements)
@@ -36,14 +36,18 @@ depends on `ppo-dolphin-install`, so it cannot live in this crate without a cycl
 | `controls.ts` | `src/controls.rs` | 12 / 12 (+ 2 of `transition_page.test.ts` and 1 ini section case) | `controls.json.gz`: 4 saves x 10 tag names, 20 layouts, 180 User folders (5 Dolphin.ini x 3 GCPadNew.ini x 3 WiimoteNew.ini x 4 pick sets) x 4 runs: `carryOverControls`' answer and the files it leaves, `padNeedsOurGameToLetGo`, `controllerIsHeldByOurGame`, `ourPad`; `ourTag` over 11 last-tag.json files |
 | `card_build.ts` | `src/card_build.rs` (fetch is `ppo_dolphin_install::fetch::Fetch`, the signal its `AbortSignal`) | 7 / 9 (the 2 cases of install.ts' `ensureCard` come with install) | `card_build.json`: `blockRuns` over 11 index lists and block sizes; `buildCardFromLocal` over 22 cards (changed in 0 to more than half the blocks, odd and whole block sizes, runs longer than a request, the release replaced, cut short, cut before the block, missing, no or a short local card, hash lists too long/short, 4- and 32-byte hashes, cancelled): the answer or error text, the requests, the copy progress, the download progress' first/last/count, the log, the card written |
 | `pplus_card_blocks.ts` | `src/pplus_card_blocks.rs` + `src/pplus_card_blocks.bin` (the base64 decoded: 64,000 bytes, SHA-256 896da4ad...) | 1 / 1 (in card_build) | - |
+| `server_api.ts` | `src/server_api.rs` (the injected `fetch` is the trait `HttpFetch`; `NodeHttp` is Node's, through `ppo_accounts::fetch`) | 2 / 2 (auth.test.ts' "server address and accounts") | `wire.json`: `httpBase`/`isLocalServer` over 23 addresses (ports, IPv6, IDN, user info, bad ones with "Invalid URL"), `accountFrom` over 15 values; every call of `BrawlbackServerApi` (7) over 17 answers (statuses, bodies that are not JSON or not objects, a BOM, 204, thrown fetches, a body that fails) on 3 servers: the requests (URL, method, headers in order, body, whether a timeout is set) and the answer or the error's class, text and `why` |
+| `ws_client.ts` | `src/ws_client.rs` | 2 / 2 (auth.test.ts' "WebSocket frames") | `wire.json`: frame heads of 8 lengths, `decodeFrames` over 15 inputs x 3 limits; `openWebSocket` against a stand-in server in 14 scenarios (messages in pieces with ping, binary, invalid UTF-8, close frames, the server dropping, a frame too long, an unknown opcode, path and query, a bad accept, 404, silence with the timeout, a socket closed at once, not ws:, nothing listening): the handshake request byte for byte, the frames the client sent, the messages and close reasons, or the error text |
 | `testing.ts` | `src/testing.rs` | - | `saveWithTags` only so far (`makeZip`, the stand-in server and `until` come with install/brawlback) |
 | `types.ts` | `src/types.rs` | - | - (the state's struct comes with the manager's port: `installed` and `match` are spread copies of the manager's own objects) |
 
 ## What is left
 
-Everything from step 6 on (see the order above). Tests not yet ported: all of `*.test.ts` except
-`inflate64`, `qt_geometry`, `protocol`, `sdl_mapping`, `controls`, `transition_page`, `card_build`
-(7 of its 9: the two `ensureCard` cases wait for install). `brawlback.e2e.test.ts` is not part of the normal test run (it needs
+`auth` and everything from step 7 on (see the order above): `auth.ts`, `peer_ping.ts`, `match.ts`,
+`install.ts`, `brawlback.ts` (the manager), `transition_window.ts`, `ipc.ts`, `setup.ts`, the rest of
+`testing.ts`, and the state struct of `types.ts`. Tests not yet ported: `auth.test.ts`' sign-in
+describe (6) and its peer_ping case (1), `match.test.ts`, `brawlback.test.ts`, `updates.test.ts`,
+`card_build.test.ts`' two `ensureCard` cases, and the controls cases of `brawlback.test.ts` if any. `brawlback.e2e.test.ts` is not part of the normal test run (it needs
 `BRAWLBACK_E2E=1`, Brawlback's real release, a card and a disc, and starts two real Dolphins): it is
 not to be ported as a test that runs; `updates.test.ts` runs in the normal run (install.ts'
 `releaseSettings`, `latestRelease`, `platformPackage`, `isReleaseAsset`, `checkedSettings`).
@@ -93,6 +97,16 @@ not to be ported as a test that runs; `updates.test.ts` runs in the normal run (
   (`try_join_all`). Nothing the caller sees differs: the answer, the error and the deleted `out` are
   the same. The local card and `out` are read and written with tokio's file (the original's
   `FileHandle` reads/writes at offsets).
+
+- `server_api.rs`: `fetch` is called with the body read whole (`HttpResponse::body`); the original
+  reads it with `response.json()` (a failure is `{}`, as here) and `deleteSession` cancels it
+  unread, which throws only when the body had failed already. `NodeHttp` reads the body of a
+  DELETE too, so a connection that breaks while that body comes in fails `deleteSession` where
+  Node's cancel would not; the callers ignore its failure.
+- `ws_client.rs`: wss:// checks the server's certificate with the system's store
+  (rustls-platform-verifier); Node checks it against its own bundled list. A connection error after
+  the handshake is reported as `read <CODE>` (Node's text of a socket error); TLS errors have
+  rustls' texts. `onMessage` panicking is caught as the original catches a handler's throw.
 
 (`toLowerCase` is Rust's `to_lowercase`: both full Unicode lower-casing with the final
 sigma rule; their Unicode versions may differ for letters added lately.)
