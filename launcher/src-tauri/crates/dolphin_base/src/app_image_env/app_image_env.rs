@@ -56,9 +56,22 @@ fn filter_path_var(val: &str, app_dir: &str) -> Option<String> {
 /// A process's environment as Node has it (`process.env`): the variables in their order.
 pub type Env = Vec<(String, String)>;
 
-/// This process's environment (`process.env`).
+/// This process's environment (`process.env`): on Windows without the hidden names (`=C:` and the
+/// like) that the system's block holds and Node's `process.env` leaves out (ppo-common's).
 pub fn process_env() -> Env {
-    std::env::vars_os().map(|(key, value)| (key.to_string_lossy().into_owned(), value.to_string_lossy().into_owned())).collect()
+    ppo_common::node_spawn::process_env()
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    #[test]
+    fn process_env_leaves_out_the_hidden_names() {
+        // The block of a process started from a console has `=C:`-like names; std's list gives them.
+        let hidden = std::env::vars_os().filter(|(k, _)| k.to_string_lossy().starts_with('=')).count();
+        let env = super::process_env();
+        assert!(env.iter().all(|(k, _)| !k.starts_with('=')));
+        assert_eq!(env.len() + hidden, std::env::vars_os().count());
+    }
 }
 
 /// The environment to start Dolphin with: this process's, without what the launcher's AppImage put in it.
