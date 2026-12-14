@@ -163,13 +163,13 @@ async fn every_channel_answers_as_setup_ts_does() {
     assert_eq!(state["catalog"], "ready");
     assert_eq!(state["coversUrl"], "https://store.test/downloads/games/covers/");
     assert_eq!(state["games"][0]["status"], "notInstalled");
-    assert_eq!(state["job"], Value::Null);
+    ppo_common::assert_json_eq!(state["job"], Value::Null);
     assert_eq!(asked_urls.all()[0], "https://store.test/downloads/games/catalog.json");
 
     // Installing while a room plays it is refused, as a failed install.
     *dolphin.running.lock().unwrap() = Some("rex".into());
     let refused = call(&registry, GAMES_INSTALL, json!({ "id": "rex" })).await.unwrap();
-    assert_eq!(refused, json!({ "ok": false, "cancelled": false, "message": "Close the game first." }));
+    ppo_common::assert_json_eq!(refused, json!({ "ok": false, "cancelled": false, "message": "Close the game first." }));
     assert_eq!(call(&registry, GAMES_REMOVE, json!({ "id": "rex" })).await.unwrap_err(), "Error: Close the game first.");
     *dolphin.running.lock().unwrap() = None;
 
@@ -185,21 +185,21 @@ async fn every_channel_answers_as_setup_ts_does() {
     assert!(events.iter().any(|(_, s)| s["games"][0]["status"] == "installed"));
 
     let unknown = call(&registry, GAMES_INSTALL, json!({ "id": "nope" })).await.unwrap();
-    assert_eq!(unknown, json!({ "ok": false, "cancelled": false, "message": "This game is not in the list of games any more." }));
+    ppo_common::assert_json_eq!(unknown, json!({ "ok": false, "cancelled": false, "message": "This game is not in the list of games any more." }));
     let release = call(&registry, GAMES_INSTALL_RELEASE, json!({ "id": "rex", "release": "0.9" })).await.unwrap();
-    assert_eq!(release, json!({ "ok": false, "cancelled": false, "message": "REX 0.9 is not in the list of games." }));
+    ppo_common::assert_json_eq!(release, json!({ "ok": false, "cancelled": false, "message": "REX 0.9 is not in the list of games." }));
 
     let disk = call(&registry, GAMES_ON_DISK, json!({})).await.unwrap();
     assert_eq!(disk[0]["id"], "rex");
-    assert_eq!(disk[0]["releases"], json!([]));
-    assert_eq!(call(&registry, GAMES_CANCEL, json!({})).await.unwrap(), json!({ "success": true }));
-    assert_eq!(call(&registry, GAMES_REMOVE_RELEASE, json!({ "id": "rex", "release": "0" })).await.unwrap(), json!({ "success": true }));
+    ppo_common::assert_json_eq!(disk[0]["releases"], json!([]));
+    ppo_common::assert_json_eq!(call(&registry, GAMES_CANCEL, json!({})).await.unwrap(), json!({ "success": true }));
+    ppo_common::assert_json_eq!(call(&registry, GAMES_REMOVE_RELEASE, json!({ "id": "rex", "release": "0" })).await.unwrap(), json!({ "success": true }));
     assert_eq!(call(&registry, GAMES_REMOVE_RELEASE, json!({ "id": "../rex", "release": "0" })).await.unwrap_err(), "Error: Not a game.");
 
     assert_eq!(call(&registry, GAMES_OPEN_FOLDER, json!({ "id": "../x" })).await.unwrap_err(), "Error: Not a game.");
-    assert_eq!(call(&registry, GAMES_OPEN_FOLDER, json!({ "id": "rex" })).await.unwrap(), json!({ "success": true }));
+    ppo_common::assert_json_eq!(call(&registry, GAMES_OPEN_FOLDER, json!({ "id": "rex" })).await.unwrap(), json!({ "success": true }));
     assert_eq!(opened.all(), [format!("{}{S}games{S}rex", dir.path("netplay"), S = std::path::MAIN_SEPARATOR)]);
 
-    assert_eq!(call(&registry, GAMES_REMOVE, json!({ "id": "rex" })).await.unwrap(), json!({ "success": true }));
+    ppo_common::assert_json_eq!(call(&registry, GAMES_REMOVE, json!({ "id": "rex" })).await.unwrap(), json!({ "success": true }));
     assert!(calls.all().iter().any(|c| c == "setCatalogGames [] Some(\"rex\")"));
 }

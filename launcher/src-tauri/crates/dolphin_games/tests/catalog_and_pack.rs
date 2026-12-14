@@ -186,7 +186,7 @@ mod the_catalog {
         let rex = &read(vec![game()])[0];
         assert_eq!(rex.launcher.as_ref().unwrap().url.as_deref(), Some("https://host/games/rex/1/launcher.bin"));
         assert_eq!(rex.card.parts[0].url, "https://host/games/rex/1/card.pack.000");
-        assert_eq!(v(&rex.art), json!({ "url": "https://host/games/art/rex.png", "cover": false }));
+        ppo_common::assert_json_eq!(v(&rex.art), json!({ "url": "https://host/games/art/rex.png", "cover": false }));
     }
 
     #[test]
@@ -218,10 +218,10 @@ mod the_catalog {
         let official = json!([{ "kind": "zip", "url": "https://x/a.zip", "bytes": 9, "launcher": "a.elf", "card": "sd.raw", "downloadBytes": 9 }]);
         let universe = &read(vec![with(&card_only, json!({ "cardCodes": codes, "sources": official }))])[0];
         assert!(universe.launcher.is_none());
-        assert_eq!(v(&universe.card_codes), codes);
+        ppo_common::assert_json_eq!(v(&universe.card_codes), codes);
         assert!(universe.sources.is_none());
         assert_eq!(universe.card.parts[0].url, "https://host/games/rex/1/card.pack.000");
-        assert_eq!(
+        ppo_common::assert_json_eq!(
             v(&read(vec![with(&card_only, json!({ "cardCodes": { "gct": "/codes/RSBE01.gct", "config": null } }))])[0].card_codes),
             json!({ "gct": "/codes/RSBE01.gct", "config": null })
         );
@@ -267,7 +267,7 @@ mod the_catalog {
         });
         // Our store as the backup.
         let backed = &read(vec![with(&g, json!({ "sources": [source] }))])[0];
-        assert_eq!(v(&backed.sources), json!([parsed]));
+        ppo_common::assert_json_eq!(v(&backed.sources), json!([parsed]));
         assert_eq!(backed.launcher.as_ref().unwrap().url.as_deref(), Some("https://host/games/rex/1/launcher.bin"));
         assert_eq!(game_download_bytes(backed), 900);
         // Not on our store at all: no launcher file, no pack.
@@ -276,7 +276,7 @@ mod the_catalog {
         let official = &read(vec![with(&g, json!({ "launcher": launcher, "card": card, "sources": [source] }))])[0];
         assert!(official.launcher.as_ref().unwrap().url.is_none());
         assert!(official.card.parts.is_empty());
-        assert_eq!(v(&official.sources), json!([parsed]));
+        ppo_common::assert_json_eq!(v(&official.sources), json!([parsed]));
         // Our store only, as before.
         let ours = &read(vec![g.clone()])[0];
         assert!(ours.sources.is_none());
@@ -287,7 +287,7 @@ mod the_catalog {
         assert!(read(vec![with(&g, json!({ "launcher": launcher, "card": card, "sources": [with(&source, json!({ "kind": "rar" }))] }))]).is_empty());
         assert!(read(vec![with(&g, json!({ "launcher": launcher, "card": card, "sources": [with(&source, json!({ "url": "file:///c:/x.zip" }))] }))]).is_empty());
         // A kind it does not read beside one it does: the other stays.
-        assert_eq!(v(&read(vec![with(&g, json!({ "sources": [with(&source, json!({ "kind": "rar" })), source] }))])[0].sources), json!([parsed]));
+        ppo_common::assert_json_eq!(v(&read(vec![with(&g, json!({ "sources": [with(&source, json!({ "kind": "rar" })), source] }))])[0].sources), json!([parsed]));
     }
 
     #[test]
@@ -297,13 +297,13 @@ mod the_catalog {
         let source = json!({ "kind": "card", "url": url, "bytes": 65536 });
         let parsed = json!({ "kind": "card", "url": url, "bytes": 65536, "downloadBytes": 65536 });
         let backed = &read(vec![with(&g, json!({ "sources": [source] }))])[0];
-        assert_eq!(v(&backed.sources), json!([parsed]));
+        ppo_common::assert_json_eq!(v(&backed.sources), json!([parsed]));
         assert_eq!(game_download_bytes(backed), 65536);
         let card = without(&g["card"], &["parts", "packedBytes"]);
         let official = &read(vec![with(&g, json!({ "card": card, "sources": [source] }))])[0];
         assert_eq!(official.launcher.as_ref().unwrap().url.as_deref(), Some("https://host/games/rex/1/launcher.bin"));
         assert!(official.card.parts.is_empty());
-        assert_eq!(v(&official.sources), json!([parsed]));
+        ppo_common::assert_json_eq!(v(&official.sources), json!([parsed]));
         assert!(read(vec![with(&g, json!({ "card": card, "sources": [with(&source, json!({ "bytes": 65535 }))] }))]).is_empty());
         assert!(read(vec![with(&g, json!({ "sources": [with(&source, json!({ "bytes": 65535 }))] }))])[0].sources.is_none());
         let launcher = without(&g["launcher"], &["file"]);
@@ -321,7 +321,7 @@ mod the_catalog {
             "sha256": "d".repeat(64),
             "files": [{ "name": "autosv0.bin", "bytes": 4 }, { "name": "banner.bin", "bytes": 6 }],
         });
-        assert_eq!(
+        ppo_common::assert_json_eq!(
             v(&read(vec![with(&g, json!({ "save": save }))])[0].save),
             json!({ "url": "https://host/games/rex/save-1.bin", "bytes": 10, "sha256": "d".repeat(64), "files": save["files"] })
         );
@@ -362,11 +362,11 @@ mod the_catalog {
     fn reads_pictures_for_mods_by_their_launcher_file_and_none_from_a_catalog_without_them() {
         let icons = |list: Value| v(&parse_catalog_icons(&json!({ "format": 1, "games": [], "icons": list }).to_string(), "https://host/games/catalog.json"));
         let sha = "d".repeat(64);
-        assert_eq!(
+        ppo_common::assert_json_eq!(
             icons(json!([{ "launcher": sha, "file": "art/rex-1a2b3c4d.png", "name": "REX" }])),
             json!([{ "launcher": sha, "art": { "url": "https://host/games/art/rex-1a2b3c4d.png", "cover": false } }])
         );
-        assert_eq!(
+        ppo_common::assert_json_eq!(
             icons(json!([
                 { "launcher": "rex", "file": "art/a.png" },
                 { "launcher": sha, "file": "file:///c:/x.png" },
@@ -376,7 +376,7 @@ mod the_catalog {
             json!([{ "launcher": sha, "art": { "url": "https://host/games/art/a.png", "cover": true } }])
         );
         let card = "e".repeat(64);
-        assert_eq!(
+        ppo_common::assert_json_eq!(
             icons(json!([
                 { "card": card, "launcher": sha, "file": "art/vs.png" },
                 { "launcher": sha, "file": "art/rex.png" },
@@ -388,8 +388,8 @@ mod the_catalog {
             ])
         );
         // (`icons: undefined` is left out of JSON.stringify)
-        assert_eq!(v(&parse_catalog_icons(&json!({ "format": 1, "games": [] }).to_string(), "https://host/games/catalog.json")), json!([]));
-        assert_eq!(v(&parse_catalog_icons("<html>", "https://host/")), json!([]));
+        ppo_common::assert_json_eq!(v(&parse_catalog_icons(&json!({ "format": 1, "games": [] }).to_string(), "https://host/games/catalog.json")), json!([]));
+        ppo_common::assert_json_eq!(v(&parse_catalog_icons("<html>", "https://host/")), json!([]));
     }
 
     #[test]
@@ -401,14 +401,14 @@ mod the_catalog {
             }
             v(&parse_catalog_home(&c.to_string()))
         };
-        assert_eq!(
+        ppo_common::assert_json_eq!(
             home(Some(json!({ "featured": ["pplus", "vbrawl", "combo-mode"], "more": ["rex-raturdays-te"] }))),
             json!({ "featured": ["pplus", "vbrawl", "combo-mode"], "more": ["rex-raturdays-te"] })
         );
-        assert_eq!(home(Some(json!({ "featured": ["rex", "REX", "../x", 3, "rex"], "more": ["rex", "cobalt-x"] }))), json!({ "featured": ["rex"], "more": ["cobalt-x"] }));
-        assert_eq!(home(Some(json!({ "featured": ["rex"] }))), json!({ "featured": ["rex"], "more": [] }));
-        assert_eq!(home(None), Value::Null);
-        assert_eq!(home(Some(json!({ "more": ["rex"] }))), Value::Null);
-        assert_eq!(v(&parse_catalog_home("<html>")), Value::Null);
+        ppo_common::assert_json_eq!(home(Some(json!({ "featured": ["rex", "REX", "../x", 3, "rex"], "more": ["rex", "cobalt-x"] }))), json!({ "featured": ["rex"], "more": ["cobalt-x"] }));
+        ppo_common::assert_json_eq!(home(Some(json!({ "featured": ["rex"] }))), json!({ "featured": ["rex"], "more": [] }));
+        ppo_common::assert_json_eq!(home(None), Value::Null);
+        ppo_common::assert_json_eq!(home(Some(json!({ "more": ["rex"] }))), Value::Null);
+        ppo_common::assert_json_eq!(v(&parse_catalog_home("<html>")), Value::Null);
     }
 }

@@ -316,12 +316,12 @@ async fn games_scenarios_as_games_ts() {
                     .map(|e| {
                         let mut e = e.clone();
                         for key in ["job", "queued", "error"] {
-                            e.as_object_mut().unwrap().remove(key);
+                            e.as_object_mut().unwrap().shift_remove(key);
                         }
                         for entry in e["games"].as_array_mut().unwrap() {
                             if entry["game"]["id"].as_str().is_some_and(|id| moving.contains(&id)) {
                                 for key in ["status", "installedRelease", "missing"] {
-                                    entry.as_object_mut().unwrap().remove(key);
+                                    entry.as_object_mut().unwrap().shift_remove(key);
                                 }
                             }
                         }

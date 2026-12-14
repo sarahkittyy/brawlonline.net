@@ -246,12 +246,12 @@ fn settled(events: &Value, moving: Option<&str>) -> Value {
                 let mut e = e.clone();
                 let state = &mut e[1];
                 for key in ["job", "queued", "error"] {
-                    state.as_object_mut().unwrap().remove(key);
+                    state.as_object_mut().unwrap().shift_remove(key);
                 }
                 for entry in state["games"].as_array_mut().unwrap() {
                     if moving.is_some_and(|id| entry["game"]["id"] == id) {
                         for key in ["status", "installedRelease", "missing"] {
-                            entry.as_object_mut().unwrap().remove(key);
+                            entry.as_object_mut().unwrap().shift_remove(key);
                         }
                     }
                 }

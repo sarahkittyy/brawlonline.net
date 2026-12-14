@@ -483,13 +483,13 @@ mod a_game_listed_by_its_files_card_files {
         s.games.install("rex").await.unwrap();
         s.games.install_release("rex", "1", Some(serde_json::json!("download"))).await.unwrap();
         let kept = s.games.releases(Some("rex")).await.unwrap().remove(0);
-        assert_eq!((kept.release.as_str(), kept.reason.clone()), ("1", Some(serde_json::json!("download"))));
+        ppo_common::assert_json_eq!((kept.release.as_str(), kept.reason.clone()), ("1", Some(serde_json::json!("download"))));
         let at = kept.at.unwrap(); let at = at.as_str().unwrap();
         let b = at.as_bytes();
         assert!(b.len() > 11 && b[..4].iter().all(u8::is_ascii_digit) && b[4] == b'-' && b[7] == b'-' && b[10] == b'T', "{at}");
         let disk = s.games.on_disk().await.unwrap().remove(0);
         assert_eq!((disk.id.as_str(), disk.release.as_str()), ("rex", "2"));
-        assert_eq!(disk.releases.iter().map(|r| (r.release.clone(), r.reason.clone())).collect::<Vec<_>>(), [("1".to_owned(), Some(serde_json::json!("download")))]);
+        ppo_common::assert_json_eq!(disk.releases.iter().map(|r| (r.release.clone(), r.reason.clone())).collect::<Vec<_>>(), [("1".to_owned(), Some(serde_json::json!("download")))]);
         // The game's bytes leave its older release out; each release's are its own folder's.
         assert!(disk.bytes as usize >= s.card2.len());
         assert!((disk.bytes as usize) < s.card2.len() + s.card1.len());

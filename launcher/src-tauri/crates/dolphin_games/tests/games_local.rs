@@ -231,7 +231,7 @@ async fn gets_the_games_save_with_it_and_a_save_the_catalog_gained_after_the_gam
     std::fs::remove_dir_all(ctx.dir.path("games/rex/save")).unwrap();
     let record_path = ctx.dir.path("games/rex/installed.json");
     let mut record: serde_json::Map<String, Value> = serde_json::from_slice(&read(&record_path)).unwrap();
-    record.remove("save");
+    record.shift_remove("save");
     std::fs::write(&record_path, serde_json::to_string(&record).unwrap()).unwrap();
     assert_eq!(one.games.installed().await[0].save_dir, None);
     let newer: Vec<(&str, Vec<u8>)> = vec![("autosv0.bin", b"rules: stock".to_vec()), ("banner.bin", vec![7u8; 0x72a0])];

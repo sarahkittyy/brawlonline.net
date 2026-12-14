@@ -21,7 +21,7 @@ fn catalog_answers_as_catalog_ts() {
 
 fn run() {
     let g = golden("catalog.json.gz");
-    assert_eq!(g["CATALOG_FORMAT"], serde_json::json!(CATALOG_FORMAT));
+    ppo_common::assert_json_eq!(g["CATALOG_FORMAT"], serde_json::json!(CATALOG_FORMAT));
     assert_eq!(g["CATALOG_AHEAD_LEVEL"].as_f64(), Some(CATALOG_AHEAD_LEVEL));
     let mut diffs = Diffs::default();
     for n in g["names"].as_array().unwrap() {
