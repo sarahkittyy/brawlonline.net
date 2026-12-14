@@ -4,3 +4,4 @@
 //! design (state, locks, interleaving) and what is left.
 
 pub mod instance;
+pub mod manager;

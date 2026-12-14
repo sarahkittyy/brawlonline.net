@@ -1,0 +1,737 @@
+//! manager.ts: `DolphinManager`, in control of every Dolphin the launcher opens for actual use:
+//! playing netplay, viewing replays and configuring Dolphin.
+//!
+//! Differences from Slippi: one Dolphin build (ours) serves both netplay and playback; it ships
+//! inside the launcher package and is installed into userData/netplay from there (so it updates
+//! with the launcher) instead of being downloaded; P+'s own files (SD card, launcher DOLs, Brawl
+//! save template) are downloaded from P+'s official release at setup, with Slippi's Dolphin
+//! download progress; and Play boots P+'s netplay launcher DOL with the Brawl disc as Dolphin's
+//! default ISO, the way P+ does.
+//!
+//! The class is one struct here ([`DolphinManager`], a handle: clones are the same manager) whose
+//! methods live in files by area: `closing.rs` (closing for quit, a switch, Brawlback, another
+//! game, an update), `to_game.rs` (settings sent to a running game), `paths.rs` (folders,
+//! installations, the set-up, the version checks), `bundled.rs` (the bundled Dolphin's install and
+//! repair), `configure.rs` (Configure, reset, import, Dolphin.ini both ways), `moving.rs` (the game
+//! files and the Brawl Online folder), `pplus_files.rs` (the share of Project+'s files the set-up
+//! gets), `progress.rs` (the Play button's events) and `stubs.rs` (what parts B and C port).
+//!
+//! How the original's single thread is kept (PORT_NOTES.md, "Design"): all of the class's fields
+//! are in [`State`] behind one `std::sync::Mutex`, taken for a run of synchronous code between two
+//! waits of the original and never held across an `await`, a listener, a callback or a call into
+//! another module. Promises the original keeps in fields (`bundledInstall`, `projectPlusInstall`,
+//! ...) are [`Promise`]s: tasks that run by themselves, as a promise does, shared by every caller.
+
+// Fields and helpers parts B and C use (launching, cards, snapshot makers) are here already.
+#![allow(dead_code)]
+
+mod bundled;
+mod closing;
+mod configure;
+mod moving;
+mod paths;
+mod pplus_files;
+mod progress;
+mod stubs;
+mod to_game;
+
+pub use moving::{GameFilesMoveAction, GameFilesMoveResult, MainFolderGameFiles, MainFolderMoveResult, MainFolderReplays};
+
+use crate::instance::{start_now, DolphinInstance, PlaybackDolphinInstance};
+use futures::future::{BoxFuture, Shared};
+use futures::FutureExt;
+use ppo_common::clip_resolution::{clip_resolution, ClipResolution};
+use ppo_common::online_games::{online_game, PPLUS_ONLINE_GAME};
+use ppo_core::{AppInfo, Scope};
+use ppo_dolphin_base::error::DolphinError;
+use ppo_dolphin_base::render_queue::{RenderQueue, RenderQueueDeps};
+use ppo_dolphin_base::repeat_play::{NetplayStart, SharedStart};
+use ppo_dolphin_base::room_watch_files::{RoomWatchFiles, RoomWatchFilesDeps};
+use ppo_dolphin_base::setup_progress::{create_progress_throttle, ProgressThrottle};
+use ppo_dolphin_base::snapshot_makers::SnapshotMakers;
+use ppo_dolphin_base::types::{
+    DolphinEvent, DolphinLaunchType, DolphinPlaybackStatusEvent, DolphinRenderProgressEvent, NetplayLaunchResult, PlaybackMark, PlaybackOverlayFile,
+    PlusFamilyLaunchResult, RenderJobState, ROOM_WATCH_INSTANCE_ID,
+};
+use ppo_dolphin_install::main_folder::FolderMove;
+use ppo_dolphin_install::pplus_versions::PPlusVersions;
+use ppo_dolphin_install::InstallError;
+use ppo_emissary::emissary::EmissaryRecomp;
+use ppo_settings::SettingsManager;
+use std::collections::{HashMap, HashSet};
+use std::future::Future;
+use std::sync::{Arc, Mutex, Weak};
+use std::time::Duration;
+
+pub(crate) const LOG: Scope = Scope::new("dolphin/manager");
+
+/// Progress events are sent at most this often per launch type (a 2 GB step has thousands of chunks).
+pub const PROGRESS_INTERVAL_MS: f64 = 100.0;
+/// How often the open netplay game's room watch clips file is looked at (room_watch_files.ts).
+pub const ROOM_WATCH_POLL_MS: u64 = 1000;
+
+/// What the manager's methods throw: the original's `Error` and its classes (`GameFilesMoveError`,
+/// `DiskSpaceError`, ...), with Node's `code` and `path` where a file call threw.
+pub type ManagerResult<T> = Result<T, InstallError>;
+
+/// A promise the original keeps in a field: a task that runs by itself (started at once, as an
+/// async function is), whose value every caller that awaits it gets.
+pub type Promise<T> = Shared<BoxFuture<'static, T>>;
+
+/// Starts `task` as a promise: it runs here up to its first wait, the rest by itself.
+pub(crate) fn promise<T: Clone + Send + Sync + 'static>(task: impl Future<Output = T> + Send + 'static) -> Promise<T> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    start_now(async move {
+        let _ = tx.send(task.await);
+    });
+    rx.map(|value| value.expect("a promise's task ends with its value")).boxed().shared()
+}
+
+/// A promise that has not started yet ([`DeferredPromise::start`] starts it): kept in a field first,
+/// started after the state's lock is let go.
+pub(crate) struct DeferredPromise<T> {
+    pub promise: Promise<T>,
+    task: BoxFuture<'static, ()>,
+}
+
+impl<T> DeferredPromise<T> {
+    pub fn start(self) {
+        start_now(self.task);
+    }
+}
+
+pub(crate) fn deferred<T: Clone + Send + Sync + 'static>(task: impl Future<Output = T> + Send + 'static) -> DeferredPromise<T> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    DeferredPromise {
+        promise: rx.map(|value| value.expect("a promise's task ends with its value")).boxed().shared(),
+        task: async move {
+            let _ = tx.send(task.await);
+        }
+        .boxed(),
+    }
+}
+
+/// `String(err)` of a thrown error: `<name>: <message>` (electron-log writes an Error so too, with
+/// its stack, which the port has not: see PORT_NOTES.md).
+pub(crate) fn error_text(err: &InstallError) -> String {
+    format!("{}: {}", err.name(), err.message)
+}
+
+/// `err instanceof Error ? err.message : String(err)`.
+pub(crate) fn error_message(err: &InstallError) -> String {
+    err.message.clone()
+}
+
+/// A failed save of the Settings file, as the error it rejects with.
+pub(crate) fn settings_error(err: ppo_settings::SettingsError) -> InstallError {
+    let out = InstallError::new(err.message);
+    if err.code.is_empty() {
+        out
+    } else {
+        out.with_code(err.code)
+    }
+}
+
+/// `dialog.showMessageBox`'s options, as `confirmAdoptGameFiles` gives them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MessageBoxOptions {
+    /// "question".
+    pub kind: String,
+    pub buttons: Vec<String>,
+    pub default_id: u32,
+    pub cancel_id: u32,
+    pub message: String,
+    pub detail: String,
+}
+
+/// What the manager took from Electron and Node besides `app`'s values ([`AppInfo`]): the app
+/// implements it (see PORT_NOTES.md, "Needs from others").
+pub trait DolphinHost: Send + Sync {
+    /// `process.env[name]`.
+    fn env(&self, name: &str) -> Option<String> {
+        ppo_dolphin_install::paths::process_env(name)
+    }
+
+    /// `dialog.showMessageBox(window, options)` on the launcher's window (the focused one, else the
+    /// first; free-floating when there is none, never over a game): the button pressed.
+    fn show_message_box(&self, options: MessageBoxOptions) -> BoxFuture<'static, u32>;
+}
+
+/// The playback instance's engine: EmissaryRecomp when Play plays with it, else the playback Dolphin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlaybackEngine {
+    Dolphin,
+    Emissary,
+}
+
+/// `replayMarks`: a replay's stars on the seek bar (replays/replay_marks.ts).
+pub type ReplayMarksFn = Arc<dyn Fn(Vec<String>) -> BoxFuture<'static, ManagerResult<Vec<PlaybackMark>>> + Send + Sync>;
+/// `modBuilds`: the configured Brawl Mods builds (mods/setup.ts).
+pub type ModBuildsFn = Arc<dyn Fn() -> Vec<ppo_dolphin_mods::types::ModBuild> + Send + Sync>;
+/// `gameReleases`: older releases of catalog games kept for replays (games/setup.ts).
+pub type GameReleasesFn =
+    Arc<dyn Fn() -> BoxFuture<'static, ManagerResult<Vec<ppo_dolphin_games::types::KeptRelease>>> + Send + Sync>;
+/// `launchGate`: runs before a new Dolphin starts and throws to stop it.
+pub type LaunchGateFn = Arc<dyn Fn() -> BoxFuture<'static, ManagerResult<()>> + Send + Sync>;
+/// `replayPathRebaser`: points the replay database's rows at a moved folder.
+pub type ReplayPathRebaserFn = Arc<dyn Fn(FolderMove) -> BoxFuture<'static, ManagerResult<()>> + Send + Sync>;
+/// `emissary`: EmissaryRecomp (emissary/setup.ts).
+pub type EmissaryFn = Arc<dyn Fn() -> EmissaryRecomp + Send + Sync>;
+/// A listener of the manager's events (`events.subscribe`).
+pub type EventListener = Arc<dyn Fn(&DolphinEvent) + Send + Sync>;
+
+/// `projectPlusLook`: the launcher's look (game_assets/setup.ts).
+#[derive(Clone)]
+pub struct ProjectPlusLook {
+    /// Copies what of the look comes from Project+'s card before the card is removed.
+    pub keep: Arc<dyn Fn(String) -> BoxFuture<'static, ManagerResult<()>> + Send + Sync>,
+    /// Extracts it again after.
+    pub refresh: Arc<dyn Fn() -> BoxFuture<'static, ManagerResult<()>> + Send + Sync>,
+}
+
+/// One entry of `plusFamilySdCardJobs` (part B's `_cardJob`).
+#[derive(Clone)]
+pub struct CardJob {
+    pub done: Promise<Result<(), InstallError>>,
+    pub watchers: Arc<Mutex<Vec<(u64, Arc<dyn Fn(f64, f64) + Send + Sync>)>>>,
+}
+
+/// Stand-ins for methods the original's tests replace with `vi.spyOn(manager, ...)`: every caller,
+/// the manager's own included, gets the stand-in.
+#[derive(Clone, Default)]
+pub struct TestHooks {
+    pub bundled_dolphin_ready: Option<Arc<dyn Fn() -> BoxFuture<'static, ()> + Send + Sync>>,
+    pub install_dolphin: Option<Arc<dyn Fn(DolphinLaunchType) -> BoxFuture<'static, ManagerResult<()>> + Send + Sync>>,
+}
+
+/// Every field of the original class (in its order), behind the manager's one lock.
+pub(crate) struct State {
+    pub playback_dolphin_instances: Vec<(String, PlaybackDolphinInstance)>,
+    /// The Project+ release each playback Dolphin's card is on (`None`: the launcher's own).
+    pub playback_releases: Vec<(String, Option<String>)>,
+    /// What each playback instance was started to play with: EmissaryRecomp when Play plays with it
+    /// (replays, highlights, spectating; never a render or Configure), else the playback Dolphin. An
+    /// instance that fell back to Dolphin still says EmissaryRecomp, so it isn't started again for each request.
+    pub playback_engines: Vec<(String, PlaybackEngine)>,
+    /// A render Dolphin's music and video height (set on its command line).
+    pub render_settings: Vec<(String, String)>,
+    /// The seek bar's launcher side (`<comm>.overlay.json`): the renderer's (use_playback_overlay.ts), for every playback Dolphin.
+    pub playback_overlay: Option<PlaybackOverlayFile>,
+    /// A replay's stars on the seek bar (its highlights, hotkey clips and manual clips: replays/replay_marks.ts), given
+    /// to every replay played (`normal` / `queue`) once they are known; none without it.
+    pub replay_marks: Option<ReplayMarksFn>,
+    /// Configured Brawl Mods builds (mods/setup.ts), for finding a mod's card when playing its replays.
+    pub mod_builds: Option<ModBuildsFn>,
+    /// Older releases of catalog games kept for replays (games/setup.ts): a replay of one plays on it.
+    pub game_releases: Option<GameReleasesFn>,
+    /// The launcher's look (game_assets/setup.ts): `keep` copies what of it comes from Project+'s card before the card is
+    /// removed (removeProjectPlus), `refresh` extracts it again after.
+    pub project_plus_look: Option<ProjectPlusLook>,
+    pub pplus_version_store: Option<PPlusVersions>,
+    /// Cards put aside whose files were already taken for their release this run (pplusVersionStates).
+    pub aside_cards_read: HashSet<String>,
+    pub netplay_dolphin_instance: Option<DolphinInstance>,
+    pub emissary: Option<EmissaryFn>,
+    /// A Brawlback match is on, in Brawlback's own Dolphin (brawlback/setup.ts).
+    pub brawlback_match: Arc<dyn Fn() -> bool + Send + Sync>,
+    /// The netplay game the launcher is closing for a Brawlback match: however it exits, it did not crash.
+    pub netplay_closed_on_purpose: Option<DolphinInstance>,
+    /// The open netplay instance is EmissaryRecomp (not Dolphin): it is always in its game.
+    pub netplay_is_emissary: bool,
+    /// When Play started the open netplay Dolphin, and whether it boots P+ (`None`: Configure's, or none).
+    pub netplay_start: Option<NetplayStart>,
+    /// The game the open netplay Dolphin plays when it is not Project+: a Brawl Mods build's name, or
+    /// "Project Punch". `None` for Play's P+, Configure's, or none. That game has no P+ online plugin,
+    /// so a room click is not handed to it (bug report #281).
+    pub netplay_other_game: Option<String>,
+    /// The mod of Project+ the netplay instance plays in P+'s online flow (launchPlusFamilyDolphin, in Dolphin
+    /// or EmissaryRecomp): mm's id; `None` for P+ itself or another game. It takes P+'s hand-offs.
+    pub netplay_plus_family: Option<String>,
+    /// The catalog game id (`ModBuild.catalogId`) the open netplay instance plays online, if any.
+    pub netplay_catalog_id: Option<String>,
+    pub version_cache: HashMap<String, String>,
+    /// The `--version` runs the set-up started, per executable, while they run (versionCache after).
+    pub version_probes: HashMap<String, Promise<Option<String>>>,
+    pub bundled_install: Option<Promise<Result<(), InstallError>>>,
+    /// Whether bundledInstall finished: one that did is redone when the executable has gone since.
+    pub bundled_install_done: bool,
+    /// Whether the bundled Dolphin of another release (_otherReleaseBundledDolphin) was logged.
+    pub other_release_logged: bool,
+    pub project_plus_install: Option<Promise<Result<(), InstallError>>>,
+    /// Switched to a mod: the share of P+'s files a mod needs, while it comes down (_ensureModBootFiles).
+    pub mod_boot_install: Option<Promise<Result<(), InstallError>>>,
+    /// True while Settings moves the game files (moveGameFiles): nothing may start Dolphin.
+    pub moving_game_files: bool,
+    /// Points the replay database's rows at moved folders (setReplayPathRebaser).
+    pub replay_path_rebaser: Option<ReplayPathRebaserFn>,
+    /// Start-up's move of game files out of the launcher's install folder, while it runs.
+    pub install_folder_rescue: Option<Promise<bool>>,
+    /// Runs before a new Dolphin starts and throws to stop it (the launcher's update check). `None`: only
+    /// the default's snapshot makers' stop (any launch stops a snapshot maker first, snapshot_makers.ts).
+    pub launch_gate: Option<LaunchGateFn>,
+    /// Room watch's clips in the open netplay game (followRoomWatchClips).
+    pub room_watch_files: Option<Arc<RoomWatchFiles>>,
+    pub render_queue: Option<RenderQueue>,
+    pub snapshot_makers: Option<Arc<SnapshotMakers>>,
+    /// The start's move to one card per game (`startCardMigration`): a game's card waits for it.
+    pub card_migration: Option<Promise<()>>,
+    pub snapshot_request_at: Option<String>,
+    pub snapshot_request_running: bool,
+    /// Each downloaded game's card being made ready or checked now (by its path), and who shows its progress: one at a
+    /// time per card.
+    pub plus_family_sd_card_jobs: HashMap<String, CardJob>,
+}
+
+impl State {
+    fn new() -> Self {
+        State {
+            playback_dolphin_instances: Vec::new(),
+            playback_releases: Vec::new(),
+            playback_engines: Vec::new(),
+            render_settings: Vec::new(),
+            playback_overlay: None,
+            replay_marks: None,
+            mod_builds: None,
+            game_releases: None,
+            project_plus_look: None,
+            pplus_version_store: None,
+            aside_cards_read: HashSet::new(),
+            netplay_dolphin_instance: None,
+            emissary: None,
+            brawlback_match: Arc::new(|| false),
+            netplay_closed_on_purpose: None,
+            netplay_is_emissary: false,
+            netplay_start: None,
+            netplay_other_game: None,
+            netplay_plus_family: None,
+            netplay_catalog_id: None,
+            version_cache: HashMap::new(),
+            version_probes: HashMap::new(),
+            bundled_install: None,
+            bundled_install_done: false,
+            other_release_logged: false,
+            project_plus_install: None,
+            mod_boot_install: None,
+            moving_game_files: false,
+            replay_path_rebaser: None,
+            install_folder_rescue: None,
+            launch_gate: None,
+            room_watch_files: None,
+            render_queue: None,
+            snapshot_makers: None,
+            card_migration: None,
+            snapshot_request_at: None,
+            snapshot_request_running: false,
+            plus_family_sd_card_jobs: HashMap::new(),
+        }
+    }
+
+    /// A rendering job is not over (`!["done", "error", "cancelled"].includes(job.state)`).
+    pub fn rendering(&self) -> bool {
+        self.render_queue.as_ref().is_some_and(|queue| {
+            queue.jobs().iter().any(|job| !matches!(job.state, RenderJobState::Done | RenderJobState::Error | RenderJobState::Cancelled))
+        })
+    }
+
+    pub fn playback_count(&self) -> usize {
+        self.playback_dolphin_instances.len()
+    }
+}
+
+/// `Map.set`: a key set again keeps its place.
+pub(crate) fn map_set<V>(map: &mut Vec<(String, V)>, key: &str, value: V) {
+    match map.iter_mut().find(|(k, _)| k == key) {
+        Some(entry) => entry.1 = value,
+        None => map.push((key.to_owned(), value)),
+    }
+}
+
+/// `Map.get`.
+pub(crate) fn map_get<'a, V>(map: &'a [(String, V)], key: &str) -> Option<&'a V> {
+    map.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+}
+
+/// `Map.delete`.
+pub(crate) fn map_delete<V>(map: &mut Vec<(String, V)>, key: &str) -> bool {
+    let before = map.len();
+    map.retain(|(k, _)| k != key);
+    map.len() != before
+}
+
+pub(crate) struct Inner {
+    pub settings: SettingsManager,
+    pub app: AppInfo,
+    pub host: Arc<dyn DolphinHost>,
+    pub state: Mutex<State>,
+    listeners: Mutex<(u64, Vec<(u64, EventListener)>)>,
+    pub progress: Mutex<ProgressThrottle>,
+    /// Play and the playback Dolphin start one at a time: both may write the plugin into P+'s card
+    /// (install/sd_card_in_place.ts). Bug report #19 (2026-10-15): Spectate clicked again during the
+    /// first start's 2 GB copy (before one card per game) started a second copy, which deleted the first
+    /// one's `.partial`; both failed, every time.
+    pub sd_card_starts: tokio::sync::Mutex<()>,
+    /// The Play start that is running, per boot choice: Play pressed again waits for it (repeat_play.ts).
+    pub netplay_starts: SharedStart<bool, Result<NetplayLaunchResult, InstallError>>,
+    /// A mod of Project+ started for online play (launchPlusFamilyDolphin), by the game's id.
+    pub plus_family_starts: SharedStart<String, Result<PlusFamilyLaunchResult, InstallError>>,
+    pub test_hooks: Mutex<TestHooks>,
+}
+
+/// manager.ts `DolphinManager`. Cheap to clone: every clone is the same manager.
+#[derive(Clone)]
+pub struct DolphinManager(pub(crate) Arc<Inner>);
+
+/// `events.subscribe(listener)`'s subscription.
+pub struct EventSubscription {
+    manager: Weak<Inner>,
+    id: u64,
+}
+
+impl EventSubscription {
+    pub fn unsubscribe(self) {
+        if let Some(inner) = self.manager.upgrade() {
+            inner.listeners.lock().unwrap().1.retain(|(id, _)| *id != self.id);
+        }
+    }
+}
+
+impl DolphinManager {
+    /// `new DolphinManager(settingsManager)`; `app` is Electron's `app` as far as it was read, `host`
+    /// the rest of Electron and Node (dialogs, `process.env`).
+    pub fn new(settings: SettingsManager, app: AppInfo, host: Arc<dyn DolphinHost>) -> Self {
+        DolphinManager(Arc::new(Inner {
+            settings,
+            app,
+            host,
+            state: Mutex::new(State::new()),
+            listeners: Mutex::new((0, Vec::new())),
+            progress: Mutex::new(create_progress_throttle(PROGRESS_INTERVAL_MS, None)),
+            sd_card_starts: tokio::sync::Mutex::new(()),
+            netplay_starts: SharedStart::new(),
+            plus_family_starts: SharedStart::new(),
+            test_hooks: Mutex::new(TestHooks::default()),
+        }))
+    }
+
+    pub(crate) fn weak(&self) -> Weak<Inner> {
+        Arc::downgrade(&self.0)
+    }
+
+    pub(crate) fn from_weak(weak: &Weak<Inner>) -> Option<DolphinManager> {
+        weak.upgrade().map(DolphinManager)
+    }
+
+    pub(crate) fn state(&self) -> std::sync::MutexGuard<'_, State> {
+        self.0.state.lock().unwrap()
+    }
+
+    pub fn settings(&self) -> &SettingsManager {
+        &self.0.settings
+    }
+
+    pub fn app(&self) -> &AppInfo {
+        &self.0.app
+    }
+
+    /// `app.getPath("userData")`.
+    pub(crate) fn user_data(&self) -> String {
+        self.0.app.paths.user_data.to_string_lossy().into_owned()
+    }
+
+    /// `process.env[name]`.
+    pub(crate) fn env(&self, name: &str) -> Option<String> {
+        self.0.host.env(name)
+    }
+
+    /// See [`TestHooks`].
+    #[doc(hidden)]
+    pub fn set_test_hooks(&self, hooks: TestHooks) {
+        *self.0.test_hooks.lock().unwrap() = hooks;
+    }
+
+    pub(crate) fn hooks(&self) -> TestHooks {
+        self.0.test_hooks.lock().unwrap().clone()
+    }
+
+    /// `events.subscribe(listener)`: every event from now on, called with no lock of the manager held.
+    pub fn subscribe(&self, listener: impl Fn(&DolphinEvent) + Send + Sync + 'static) -> EventSubscription {
+        let mut listeners = self.0.listeners.lock().unwrap();
+        listeners.0 += 1;
+        let id = listeners.0;
+        listeners.1.push((id, Arc::new(listener)));
+        EventSubscription { manager: self.weak(), id }
+    }
+
+    /// `eventSubject.next(event)`: the subscribers there are now, in order.
+    pub(crate) fn emit(&self, event: DolphinEvent) {
+        let listeners: Vec<EventListener> = self.0.listeners.lock().unwrap().1.iter().map(|(_, l)| l.clone()).collect();
+        for listener in listeners {
+            listener(&event);
+        }
+    }
+
+    /// `replayMarks = hook`.
+    pub fn set_replay_marks(&self, hook: Option<ReplayMarksFn>) {
+        self.state().replay_marks = hook;
+    }
+
+    /// `modBuilds = hook`.
+    pub fn set_mod_builds(&self, hook: Option<ModBuildsFn>) {
+        self.state().mod_builds = hook;
+    }
+
+    /// `gameReleases = hook`.
+    pub fn set_game_releases(&self, hook: Option<GameReleasesFn>) {
+        self.state().game_releases = hook;
+    }
+
+    /// `projectPlusLook = look`.
+    pub fn set_project_plus_look(&self, look: Option<ProjectPlusLook>) {
+        self.state().project_plus_look = look;
+    }
+
+    /// Room watch's clips in the open netplay game (room_watch_files.ts): its clips file as playback statuses of
+    /// ROOM_WATCH_INSTANCE_ID (manual_clips.ts, use_playback_overlay.ts), and the seek bar's launcher side
+    /// (setPlaybackOverlay's) written for it. Once, at the start.
+    pub fn follow_room_watch_clips(&self) {
+        let mut state = self.state();
+        if state.room_watch_files.is_some() {
+            return;
+        }
+        let (dir_of, overlay_of, status_of) = (self.weak(), self.weak(), self.weak());
+        let files = Arc::new(RoomWatchFiles::new(RoomWatchFilesDeps {
+            online_dir: Box::new(move || {
+                let manager = DolphinManager::from_weak(&dir_of)?;
+                if manager.state().netplay_dolphin_instance.is_none() {
+                    return None;
+                }
+                Some(manager.netplay_online_dir())
+            }),
+            overlay: Box::new(move || DolphinManager::from_weak(&overlay_of)?.state().playback_overlay.clone()),
+            on_status: Box::new(move |status| {
+                if let Some(manager) = DolphinManager::from_weak(&status_of) {
+                    manager.emit(DolphinEvent::PlaybackStatus(DolphinPlaybackStatusEvent {
+                        instance_id: ROOM_WATCH_INSTANCE_ID.to_owned(),
+                        status,
+                    }));
+                }
+            }),
+        }));
+        state.room_watch_files = Some(files.clone());
+        drop(state);
+        // (`timer.unref()`: it holds nothing open; it ends with the runtime.)
+        tokio::spawn(async move {
+            let period = Duration::from_millis(ROOM_WATCH_POLL_MS);
+            let mut timer = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
+            loop {
+                timer.tick().await;
+                let files = files.clone();
+                tokio::spawn(async move { files.tick().await });
+            }
+        });
+    }
+
+    /// The rendered videos' height (Settings > Clips).
+    pub fn clip_resolution(&self) -> ClipResolution {
+        let value = self.0.settings.get_value();
+        clip_resolution(value.get("settings").and_then(|s| s.get("clipResolution")).unwrap_or(&serde_json::Value::Null))
+    }
+
+    /// Highlights rendered to video (render_queue.ts), into the Clips folder (Settings > Clips).
+    pub fn renders(&self) -> RenderQueue {
+        let mut state = self.state();
+        if let Some(queue) = &state.render_queue {
+            return queue.clone();
+        }
+        let (launch_of, emit_of) = (self.weak(), self.weak());
+        let settings = self.0.settings.clone();
+        let queue = RenderQueue::new(RenderQueueDeps {
+            launch: Box::new(move |key| {
+                let manager = DolphinManager::from_weak(&launch_of);
+                async move {
+                    let manager = manager.ok_or_else(|| DolphinError::new("The Dolphin manager is gone"))?;
+                    manager.launch_render_dolphin(key).map_err(|err| DolphinError::new(err.message))
+                }
+                .boxed()
+            }),
+            folder: Box::new(move || settings.get_clips_folder()),
+            emit: Box::new(move |job| {
+                if let Some(manager) = DolphinManager::from_weak(&emit_of) {
+                    manager.emit(DolphinEvent::RenderProgress(DolphinRenderProgressEvent { job }));
+                }
+            }),
+            now: None,
+            sleep: None,
+            concat: None,
+        });
+        state.render_queue = Some(queue.clone());
+        queue
+    }
+
+    /// No new Dolphin (Play, replays, Configure) starts while `gate` throws. A running one is left alone.
+    pub fn set_launch_gate(&self, gate: LaunchGateFn) {
+        self.state().launch_gate = Some(gate);
+    }
+
+    /// `this.launchGate()`: a running snapshot maker stops first, then the gate set (if any).
+    pub(crate) async fn launch_gate(&self) -> ManagerResult<()> {
+        let (makers, gate) = {
+            let state = self.state();
+            (state.snapshot_makers.clone(), state.launch_gate.clone())
+        };
+        if let Some(makers) = makers {
+            makers.stop().await;
+        }
+        if let Some(gate) = gate {
+            gate().await?;
+        }
+        Ok(())
+    }
+
+    /// Brawlback crossplay (brawlback/setup.ts): while `in_match`, Brawlback's own Dolphin plays a
+    /// match. It has the controller adapter, so no game of ours starts beside it, and the launcher
+    /// counts as busy.
+    pub fn set_brawlback_match(&self, in_match: Arc<dyn Fn() -> bool + Send + Sync>) {
+        self.state().brawlback_match = in_match;
+    }
+
+    pub(crate) fn brawlback_match(&self) -> bool {
+        let in_match = self.state().brawlback_match.clone();
+        in_match()
+    }
+
+    /// Play, a room, Other Games or Project Punch while a Brawlback match is on: its Dolphin is the open game.
+    pub(crate) fn assert_no_brawlback_match(&self) -> ManagerResult<()> {
+        if self.brawlback_match() {
+            return Err(InstallError::new("Dolphin is already open with a game. Close it first."));
+        }
+        Ok(())
+    }
+
+    /// EmissaryRecomp (emissary/setup.ts): Play starts it instead of Dolphin when Settings > Game says so.
+    pub fn set_emissary(&self, emissary: EmissaryFn) {
+        self.state().emissary = Some(emissary);
+    }
+
+    /// `this.emissary?.()`.
+    pub(crate) fn emissary(&self) -> Option<EmissaryRecomp> {
+        let emissary = self.state().emissary.clone();
+        emissary.map(|make| make())
+    }
+
+    /// True while the netplay Dolphin the launcher started (Play, or Configure) is running.
+    pub fn is_netplay_running(&self) -> bool {
+        self.state().netplay_dolphin_instance.is_some()
+    }
+
+    /// What the open netplay Dolphin plays instead of Project+ (a Brawl Mods build's name, or
+    /// "Project Punch"), or `None` (P+, Configure's, or none open). P+'s rooms, Direct and queues can't
+    /// be handed to that game: it has no P+ online plugin, so it would hold the request without ever
+    /// going there (bug report #281).
+    pub fn running_other_game(&self) -> Option<String> {
+        let state = self.state();
+        state.netplay_dolphin_instance.as_ref().and(state.netplay_other_game.clone())
+    }
+
+    /// The mod of Project+ the open netplay instance plays in P+'s online flow (mm's id), or `None` (Project+, none).
+    pub fn running_plus_family(&self) -> Option<String> {
+        let state = self.state();
+        state.netplay_dolphin_instance.as_ref().and(state.netplay_plus_family.clone())
+    }
+
+    /// The game that keeps a room, Direct or queue from being handed to the open netplay instance, by its name, or
+    /// `None`: a game without P+'s online plugin (runningOtherGame), or a game of P+'s online flow other than the one
+    /// the client is switched to (Settings `onlineGame`, the logo's menu: a Cobalt game would search Cobalt's
+    /// queue for a click made in Project+'s client).
+    pub fn hand_off_refused_by(&self) -> Option<String> {
+        let (running, plus_family, other_game) = {
+            let state = self.state();
+            (state.netplay_dolphin_instance.is_some(), state.netplay_plus_family.clone(), state.netplay_other_game.clone())
+        };
+        if !running {
+            return None;
+        }
+        let want = online_game(Some(&self.0.settings.get().settings.online_game));
+        if let Some(plus_family) = plus_family {
+            return if plus_family == want.id { None } else { Some(online_game(Some(&plus_family)).name.to_owned()) };
+        }
+        if let Some(other_game) = other_game {
+            return Some(other_game);
+        }
+        if want.id == PPLUS_ONLINE_GAME {
+            None
+        } else {
+            Some(online_game(Some(PPLUS_ONLINE_GAME)).name.to_owned())
+        }
+    }
+
+    /// The catalog game id the open netplay instance plays in P+'s online flow, or `None`.
+    pub fn running_catalog_id(&self) -> Option<String> {
+        let state = self.state();
+        state.netplay_dolphin_instance.as_ref().and(state.netplay_catalog_id.clone())
+    }
+
+    /// True while quitting the launcher would cut something off: a Dolphin it started is open (a game,
+    /// a replay, Configure, a render), a render waits for its turn, or Dolphin, Project+ or the game
+    /// files are being installed or moved. A downloaded launcher update waits for this to clear before
+    /// it installs itself (AppUpdater.installWhenIdle).
+    pub fn is_busy(&self) -> bool {
+        let (netplay, brawlback_match) = {
+            let state = self.state();
+            (state.netplay_dolphin_instance.is_some(), state.brawlback_match.clone())
+        };
+        // (The Brawlback check is Brawlback's callback: called with no lock held.)
+        if netplay || brawlback_match() {
+            return true;
+        }
+        let state = self.state();
+        state.playback_count() > 0
+            || (state.bundled_install.is_some() && !state.bundled_install_done)
+            || state.project_plus_install.is_some()
+            || state.mod_boot_install.is_some()
+            || state.moving_game_files
+            || state.install_folder_rescue.is_some()
+            || state.rendering()
+    }
+
+    /// True while EmissaryRecomp is the open netplay game.
+    pub fn is_emissary_running(&self) -> bool {
+        let state = self.state();
+        state.netplay_dolphin_instance.is_some() && state.netplay_is_emissary
+    }
+
+    /// Why another game can't start while the netplay game stays open: it names EmissaryRecomp when
+    /// that is what is open (Sarah's board: Play pressed with the recomp open said "Dolphin is already
+    /// open"). The recomp has no window without its game, so it is just "open".
+    pub fn netplay_open_message(&self) -> String {
+        if self.is_emissary_running() {
+            "Emissary is already open. Close it first.".to_owned()
+        } else {
+            "Dolphin is already open with a game. Close it first.".to_owned()
+        }
+    }
+
+    /// The input delay and offline frames as a game takes them (`interpolates`: EmissaryRecomp interpolating).
+    pub(crate) fn input_delay_for_game(&self, interpolates: bool) -> ppo_settings::InputDelayForGame {
+        ppo_settings::InputDelayForGame {
+            input_delay: self.0.settings.get_game_input_delay(interpolates),
+            offline_input_delay: self.0.settings.get_offline_delay_frames(interpolates),
+        }
+    }
+
+    /// The input delay and offline frames for the netplay game open now, or the next Dolphin when none is
+    /// (common/input_delay.ts `inputDelayForGame`: Match Offline plays a frame less in an EmissaryRecomp that
+    /// interpolates).
+    pub async fn input_delay_for_running_game(&self) -> ppo_settings::InputDelayForGame {
+        let emissary_open = {
+            let state = self.state();
+            state.netplay_dolphin_instance.is_some() && state.netplay_is_emissary
+        };
+        let emissary = if emissary_open { self.emissary() } else { None };
+        let interpolates = match emissary {
+            Some(emissary) => emissary.interpolates().await,
+            None => false,
+        };
+        self.input_delay_for_game(interpolates)
+    }
+}
