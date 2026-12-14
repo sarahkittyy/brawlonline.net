@@ -3,7 +3,7 @@
 use crate::support::{assert_json, golden, TempDir};
 use futures::future::BoxFuture;
 use ppo_dolphin_base::node_path;
-use ppo_dolphin_base::search_game_art::{keep_search_game_art, ArtImage, ArtResponse, SearchGameArtHost, SEARCH_GAME_ART_FOLDER};
+use ppo_dolphin_base::search_game_art::{file_url_to_path, keep_search_game_art, ArtImage, ArtResponse, SearchGameArtHost, SEARCH_GAME_ART_FOLDER};
 use ppo_dolphin_base::{DolphinError, DolphinResult};
 use serde_json::{json, Value};
 
@@ -123,4 +123,26 @@ async fn golden_kept_pictures() {
         }
     }
     assert!(kept > 60, "{kept}");
+}
+
+/// tests/golden/file_url.json: Node's fileURLToPath (the launcher's Electron, Windows' rules) of the file URLs a
+/// search game's picture can have, the path or the error as `${err}` prints it.
+#[cfg(windows)]
+#[test]
+fn golden_file_urls() {
+    let g = golden("file_url");
+    let cases = g["cases"].as_array().unwrap();
+    assert!(cases.len() > 80);
+    let mut wrong = Vec::new();
+    for case in cases {
+        let url = case["url"].as_str().unwrap();
+        let got = match file_url_to_path(url) {
+            Ok(path) => json!({ "url": url, "path": path }),
+            Err(err) => json!({ "url": url, "error": err.js_string() }),
+        };
+        if got != *case {
+            wrong.push(format!("{url:?}: got {got}, want {case}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }

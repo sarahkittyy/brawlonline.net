@@ -51,14 +51,158 @@ pub trait SearchGameArtHost: Send + Sync {
     fn create_image(&self, bytes: &[u8]) -> Box<dyn ArtImage>;
 }
 
+/// `decodeURIComponent(text)`: every `%XX` escape decoded as UTF-8, or JavaScript's URIError.
+fn decode_uri_component(text: &str) -> DolphinResult<String> {
+    let malformed = || DolphinError::named("URIError", "URI malformed");
+    let bytes = text.as_bytes();
+    let hex = |at: usize| -> DolphinResult<u8> {
+        if bytes.get(at) != Some(&b'%') {
+            return Err(malformed());
+        }
+        match bytes.get(at + 1..at + 3) {
+            Some(d) if d.iter().all(u8::is_ascii_hexdigit) => {
+                Ok(u8::from_str_radix(std::str::from_utf8(d).expect("hex digits"), 16).expect("hex digits"))
+            }
+            _ => Err(malformed()),
+        }
+    };
+    let mut out = String::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] != b'%' {
+            let c = text[i..].chars().next().expect("a character");
+            out.push(c);
+            i += c.len_utf8();
+            continue;
+        }
+        let lead = hex(i)?;
+        i += 3;
+        if lead < 0x80 {
+            out.push(lead as char);
+            continue;
+        }
+        // (The ECMAScript Decode steps: the count of leading ones, 2 to 4, then that many bytes
+        // 10xxxxxx; overlong forms, surrogates and code points past U+10FFFF are malformed.)
+        let n = lead.leading_ones() as usize;
+        if !(2..=4).contains(&n) {
+            return Err(malformed());
+        }
+        let mut octets = vec![lead];
+        for _ in 1..n {
+            let b = hex(i)?;
+            if b & 0xC0 != 0x80 {
+                return Err(malformed());
+            }
+            octets.push(b);
+            i += 3;
+        }
+        let c = std::str::from_utf8(&octets).map_err(|_| malformed())?.chars().next().ok_or_else(malformed)?;
+        out.push(c);
+    }
+    Ok(out)
+}
+
+fn invalid_file_url_path(what: &str) -> DolphinError {
+    // (Node's errors print as `TypeError [CODE]: message`.)
+    DolphinError {
+        message: format!("File URL path {what}"),
+        code: Some("ERR_INVALID_FILE_URL_PATH"),
+        name: Some("TypeError [ERR_INVALID_FILE_URL_PATH]"),
+    }
+}
+
+/// A file URL's `pathname` as the WHATWG URL Standard (Node's Ada) has it, where the url crate
+/// reads it otherwise: a first segment `C|` is the drive `C:`, and a path after four or more
+/// slashes keeps its empty segments before a drive letter (`file:////C:/x` is `//C:/x`; the url
+/// crate drops them).
+fn whatwg_file_pathname(input: &str, path: &str) -> String {
+    let b = path.as_bytes();
+    let drive_first = b.len() >= 3 && b[0] == b'/' && b[1].is_ascii_alphabetic() && (b.len() == 3 || b[3] == b'/');
+    let mut path = path.to_owned();
+    if drive_first && b[2] == b'|' {
+        path.replace_range(2..3, ":");
+    }
+    if drive_first {
+        // (The URL parser first drops ASCII tabs and newlines, and C0 controls and spaces at both ends.)
+        let cleaned: String = input.trim_matches(|c: char| c <= ' ').chars().filter(|c| !matches!(c, '\t' | '\n' | '\r')).collect();
+        let rest = cleaned.get(5..).unwrap_or("");
+        let slashes = rest.chars().take_while(|c| matches!(c, '/' | '\\')).count();
+        if slashes >= 4 {
+            path.insert_str(0, &"/".repeat(slashes - 3));
+        }
+    }
+    path
+}
+
+/// Node's `fileURLToPath(url)` (url.js, Node 20 as in the launcher's Electron): the WHATWG reading of
+/// the URL (`new URL`), then Windows' `getPathFromURLWin32` or POSIX's `getPathFromURLPosix`.
+pub fn file_url_to_path(url: &str) -> DolphinResult<String> {
+    let parsed = url::Url::parse(url).map_err(|_| DolphinError { message: "Invalid URL".into(), code: Some("ERR_INVALID_URL"), name: Some("TypeError") })?;
+    if parsed.scheme() != "file" {
+        return Err(DolphinError {
+            message: "The URL must be of scheme file".into(),
+            code: Some("ERR_INVALID_URL_SCHEME"),
+            name: Some("TypeError [ERR_INVALID_URL_SCHEME]"),
+        });
+    }
+    let hostname = match parsed.host() {
+        // (domainToUnicode: an IDN's `xn--` labels decoded; addresses as they are.)
+        Some(url::Host::Domain(domain)) => url::quirks::domain_to_unicode(domain),
+        Some(host) => host.to_string(),
+        None => String::new(),
+    };
+    let pathname = whatwg_file_pathname(url, parsed.path());
+    let pathname = pathname.as_str();
+    if cfg!(windows) {
+        let b = pathname.as_bytes();
+        for n in 0..b.len() {
+            if b[n] == b'%' {
+                let third = b.get(n + 2).map_or(0, |c| c | 0x20);
+                let second = b.get(n + 1).copied();
+                if (second == Some(b'2') && third == b'f') || (second == Some(b'5') && third == b'c') {
+                    return Err(invalid_file_url_path("must not include encoded \\ or / characters"));
+                }
+            }
+        }
+        let pathname = decode_uri_component(&pathname.replace('/', "\\"))?;
+        if !hostname.is_empty() {
+            // A UNC path.
+            return Ok(format!("\\\\{hostname}{pathname}"));
+        }
+        let mut units = pathname.encode_utf16();
+        let _slash = units.next();
+        let letter = units.next().map_or(0, |u| u | 0x20);
+        let sep = units.next();
+        if !(u16::from(b'a')..=u16::from(b'z')).contains(&letter) || sep != Some(u16::from(b':')) {
+            return Err(invalid_file_url_path("must be absolute"));
+        }
+        Ok(pathname[1..].to_owned())
+    } else {
+        if !hostname.is_empty() {
+            return Err(DolphinError {
+                message: format!("File URL host must be \"localhost\" or empty on {}", std::env::consts::OS),
+                code: Some("ERR_INVALID_FILE_URL_HOST"),
+                name: Some("TypeError [ERR_INVALID_FILE_URL_HOST]"),
+            });
+        }
+        let b = pathname.as_bytes();
+        for n in 0..b.len() {
+            if b[n] == b'%' && b.get(n + 1) == Some(&b'2') && b.get(n + 2).map(|c| c | 0x20) == Some(b'f') {
+                return Err(invalid_file_url_path("must not include encoded / characters"));
+            }
+        }
+        decode_uri_component(pathname)
+    }
+}
+
 async fn art_bytes(host: &dyn SearchGameArtHost, url: &str) -> DolphinResult<Vec<u8>> {
     if url.starts_with("file:") {
-        // (`fileURLToPath`: the url crate's reading of a file URL. See PORT_NOTES.md.)
-        let parsed = url::Url::parse(url).map_err(|_| DolphinError { message: "Invalid URL".into(), code: Some("ERR_INVALID_URL"), name: Some("TypeError") })?;
-        let file = parsed
-            .to_file_path()
-            .map_err(|()| DolphinError { message: "File URL path must be absolute".into(), code: Some("ERR_INVALID_FILE_URL_PATH"), name: Some("TypeError") })?;
-        return Ok(tokio::fs::read(file).await?);
+        let file = file_url_to_path(url)?;
+        // (`readFile`: Node's error text.)
+        return tokio::fs::read(&file).await.map_err(|err| {
+            let node = ppo_common::node_error::NodeError::from_io_read_file(&err, &file);
+            DolphinError { message: node.message, code: Some(crate::node_errors::node_error_code(&err)), name: None }
+        });
     }
     let response = host.fetch(url, ART_TIMEOUT_MS).await?;
     if !response.ok {
