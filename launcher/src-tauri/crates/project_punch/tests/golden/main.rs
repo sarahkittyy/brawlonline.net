@@ -309,7 +309,7 @@ fn kinds(dir: &str, events: &Value) -> Value {
         .iter()
         .map(|e| {
             let mut e = e.clone();
-            e[1].as_object_mut().unwrap().remove("job");
+            e[1].as_object_mut().unwrap().shift_remove("job");
             norm(e).to_string()
         })
         .collect();

@@ -315,7 +315,7 @@ mod project_punch {
         let installed = s.installed.clone().unwrap();
         assert_eq!(installed.version, "v1.3.0");
         assert!(s.up_to_date);
-        assert_eq!(installed.boots_to_training, json!(true));
+        ppo_common::assert_json_eq!(installed.boots_to_training, json!(true));
         assert_eq!(sha256(&std::fs::read(&c.source).unwrap()), before);
         let card = pp.card_image();
         assert_eq!(read_on_card(&card, "/Project+/pf/plugins/ProjectPunch.rel"), Some(pattern(5000, 11)));
@@ -352,7 +352,7 @@ mod project_punch {
         let s2 = pp.install().await.unwrap();
         let installed = s2.installed.unwrap();
         assert_eq!(installed.version, "v1.3.1");
-        assert_eq!(installed.boots_to_training, json!(true));
+        ppo_common::assert_json_eq!(installed.boots_to_training, json!(true));
         assert!(c.states().iter().any(|x| x.job.as_ref().is_some_and(|j| j.kind == JobKind::Update)));
         let card = pp.card_image();
         assert_eq!(read_on_card(&card, "/Project+/pf/plugins/ProjectPunch.rel"), Some(pattern(5200, 21)));
@@ -402,7 +402,7 @@ mod project_punch {
         assert_eq!(s.download_bytes, c.release.lock().unwrap().zip.len() as f64);
         pp.install().await.unwrap();
         assert_eq!(read_on_card(&pp.card_image(), "/marker.bin"), None);
-        assert_eq!(pp.state(false).await.installed.unwrap().pplus_release, json!("v3.2.2"));
+        ppo_common::assert_json_eq!(pp.state(false).await.installed.unwrap().pplus_release, json!("v3.2.2"));
     }
 
     #[tokio::test]
