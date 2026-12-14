@@ -287,6 +287,31 @@ fn build(dir: &Scratch, files: &Value, dirs: &Value) {
 }
 
 /// The golden script's `shown`.
+/// The listed files ordered by name, for systems whose listing order the golden file does not hold.
+#[cfg_attr(windows, allow(dead_code))]
+fn by_name(mut files: Value) -> Value {
+    files.as_array_mut().unwrap().sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+    files
+}
+
+/// A folder's files are listed in the order the launcher's Node lists them (`fs.readdir`): on macOS
+/// and Linux sorted by the names' bytes (libuv's scandir), on Windows as the system gives them.
+/// Skipped where the launcher's Electron is not installed.
+#[test]
+fn a_folders_files_come_in_nodes_readdir_order() {
+    let dir = Scratch::new("logs-archive-order-");
+    let names = ["recomp-7.dmp", "Recomp-9.dmp", "a b.txt", "Zed.log", "\u{e9}t\u{e9}.log", "_x.log", "10.log", "9.log", "dolphin.prev.log"];
+    for name in names {
+        dir.write(&format!("Logs/{name}"), b"x");
+    }
+    let script = "process.stdout.write(JSON.stringify(require('fs').readdirSync(process.argv[1])))";
+    let Some(output) = common::node_eval(script, &[&dir.path("Logs")]) else { return };
+    let node: Vec<String> = serde_json::from_str(&output).unwrap();
+    let ours: Vec<String> = folder_files(&dir.path("Logs"), "logs").into_iter().map(|f| f.name["logs/".len()..].to_string()).collect();
+    assert_eq!(ours, node);
+    assert_eq!(ours.len(), names.len());
+}
+
 fn shown(dir: &Scratch, files: &[ArchiveFile]) -> Value {
     let root = dir.0.to_string_lossy().into_owned();
     files
@@ -332,7 +357,14 @@ fn golden_files_of_seeded_folders() {
                 _ => mac_crash_reports(&dir.path(arg(0)), arg(1), call["args"][2].as_f64().unwrap()),
             };
             listed += files.len();
-            assert_eq!(shown(&dir, &files), call["result"], "{call}");
+            if cfg!(windows) {
+                assert_eq!(shown(&dir, &files), call["result"], "{call}");
+            } else {
+                // Windows' answer in the order: the golden file lists a folder as Windows does, where
+                // Node on macOS and Linux sorts the names by their bytes (proved against Node by
+                // a_folders_files_come_in_nodes_readdir_order). The files themselves are compared.
+                assert_eq!(by_name(shown(&dir, &files)), by_name(call["result"].clone()), "{call}");
+            }
         }
     }
     assert!(listed > 500);

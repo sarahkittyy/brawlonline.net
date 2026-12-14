@@ -43,7 +43,7 @@ enum Kind {
 }
 
 /// A folder's entries as `readdir(folder, { withFileTypes: true })` has them (a missing folder: none),
-/// in the system's order.
+/// in its order (`ppo_common::node_fs::sort_as_readdir`).
 fn dirents(folder: &str) -> Vec<(String, Kind)> {
     let Ok(entries) = std::fs::read_dir(folder) else { return Vec::new() };
     let mut out = Vec::new();
@@ -53,6 +53,7 @@ fn dirents(folder: &str) -> Vec<(String, Kind)> {
         let name = entry.file_name().to_string_lossy().into_owned();
         out.push((name, dirent_kind(&entry)));
     }
+    ppo_common::node_fs::sort_as_readdir(&mut out, |e| &e.0);
     out
 }
 

@@ -7,6 +7,8 @@
 //! below where it is compared: the order and case of the request headers (hyper's HTTP/1.1 against
 //! Chromium's), Accept-Encoding without zstd, the number of throttled progress events, stack frames
 //! and the temporary file a cancelled download leaves.
+// (Windows' only: on macOS and Linux nothing here runs.)
+#![cfg_attr(not(windows), allow(dead_code, unused_imports))]
 
 use futures::FutureExt;
 use ppo_main::app_updater::{EngineConfig, UpdateEngine, UpdaterLog};
@@ -864,6 +866,10 @@ async fn an_install(scratch: &str, run_name: &str, differ: &mut Vec<String>) {
     let _ = updater.close_connections().await;
 }
 
+// Windows' answer: the golden file is what electron-updater's Windows updater (NsisUpdater, latest.yml,
+// the Setup .exe) did in the launcher's Electron on Windows. macOS and Linux run other updater
+// classes, and nothing recorded them (UNIX_BUILD.md).
+#[cfg(windows)]
 #[test]
 fn the_engine_does_what_electron_updater_did_in_electron() {
     let scratch = std::env::temp_dir().join(format!("ppo-update-live-{}", std::process::id()));
