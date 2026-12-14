@@ -12,7 +12,8 @@
 //! the rest follows by itself, and a failure is an unhandled rejection in the log. [`Tasks::start`]
 //! is that here.
 
-use crate::ipc::{UpdateSettings, GET_APP_SETTINGS_SYNC, UPDATE_SETTINGS};
+use crate::ipc::{GET_APP_SETTINGS_SYNC, UPDATE_SETTINGS};
+use crate::types::SettingUpdate;
 use crate::js_value::JsValue;
 use crate::settings_manager::SettingsManager;
 use crate::SettingsError;
@@ -28,7 +29,7 @@ use ppo_dolphin_base::last_online_delay::{watch_last_online_delay, LastOnlineDel
 use ppo_dolphin_base::node_path;
 use ppo_dolphin_base::types::{DolphinClosedEvent, DolphinEvent, DolphinLaunchType};
 use ppo_dolphin_base::{DolphinError, DolphinResult};
-use ppo_ipc::{Registry, Success};
+use ppo_ipc::{IpcError, Registry, Success};
 use serde_json::Value;
 use std::future::Future;
 use std::pin::Pin;
@@ -285,14 +286,91 @@ pub fn setup(registry: &mut Registry, deps: SettingsSetup) {
     registry.handle_sync(GET_APP_SETTINGS_SYNC, move || Ok(settings.get_value()));
 
     // Generic batch update
-    let settings = settings_manager;
-    registry.handle(UPDATE_SETTINGS, move |UpdateSettings { updates }| {
-        let saved = settings.update_settings(updates);
+    handle_update_settings(registry, settings_manager);
+}
+
+/// `ipc_updateSettings.main!.handle(async ({ updates }) => { await settingsManager.updateSettings(updates); ... })`
+/// with the payload taken as the original takes it (tests/update_payload_golden.rs):
+///
+/// - no payload: the destructuring's TypeError;
+/// - `updates` that is not iterable (missing, null, a number, an object, a Date): `for (const update of updates)`'s
+///   TypeError, before anything changes. Its text names the variable as the launcher's build has it: esbuild's
+///   minifier renamed `change`'s parameter to `e` ("e is not iterable"; run from the source it is "updates is not
+///   iterable");
+/// - a list with `null` or `undefined` in it: the updates before it are made in the launcher's copy only (no save, no
+///   message, no event), then "Cannot read properties of null (reading 'key')";
+/// - after the handler, utils/ipc.ts writes the payload as JSON for its hash: a BigInt in it rejects then, the change
+///   made and saved.
+///
+/// What the port does not take as the original does (a text, a Map, a Set or bytes as the list, an update that is no
+/// object or whose key is no text) is refused as before: PORT_NOTES.md, "Differences".
+pub fn handle_update_settings(registry: &mut Registry, settings: SettingsManager) {
+    registry.handle(UPDATE_SETTINGS, move |payload: Value| {
+        let settings = settings.clone();
         async move {
-            saved.await?;
+            let (updates, sent) = updates_of(&payload, &settings)?;
+            settings.update_settings_as_sent(updates, sent).await?;
+            if has_bigint(&payload) {
+                return Err(IpcError::named("TypeError", "Do not know how to serialize a BigInt"));
+            }
             Ok(Success::OK)
         }
     });
+}
+
+fn tag(value: &Value) -> Option<&str> {
+    value.as_object()?.get("$ppo")?.as_str()
+}
+
+/// The updates of `{ updates }`, or the TypeError reading them throws.
+fn updates_of(payload: &Value, settings: &SettingsManager) -> Result<(Vec<SettingUpdate>, Vec<Value>), IpcError> {
+    let type_error = |message: &str| IpcError::named("TypeError", message);
+    if payload.is_null() {
+        return Err(type_error("Cannot destructure property 'updates' of 'undefined' as it is undefined."));
+    }
+    let not_taken = |what: &str| IpcError::new(format!("{UPDATE_SETTINGS}: the payload is not what the endpoint takes: {what}"));
+    let items = match payload.get("updates") {
+        Some(Value::Array(items)) => items,
+        Some(Value::String(_)) => return Err(not_taken("a text for the list")),
+        Some(value) if matches!(tag(value), Some("map" | "set" | "bytes")) => return Err(not_taken("a Map, a Set or bytes for the list")),
+        _ => return Err(type_error("e is not iterable")),
+    };
+    let mut updates = Vec::with_capacity(items.len());
+    for item in items {
+        let nothing = if item.is_null() {
+            Some("null")
+        } else if tag(item) == Some("undefined") {
+            Some("undefined")
+        } else {
+            None
+        };
+        if let Some(nothing) = nothing {
+            settings.set_unsaved(&updates);
+            return Err(type_error(&format!("Cannot read properties of {nothing} (reading 'key')")));
+        }
+        let (Some(Value::String(key)), None) = (item.get("key"), tag(item)) else {
+            return Err(not_taken("an update that is no object with a text for its key"));
+        };
+        updates.push(SettingUpdate { key: key.clone(), value: item.get("value").cloned().unwrap_or_else(ppo_ipc::js::undefined) });
+    }
+    Ok((updates, items.clone()))
+}
+
+/// A BigInt anywhere in the payload (JSON.stringify throws for one), as the bridge tags it.
+fn has_bigint(value: &Value) -> bool {
+    match value {
+        Value::Array(items) => items.iter().any(has_bigint),
+        Value::Object(map) => match tag(value) {
+            Some("bigint") => true,
+            Some("bytes") => {
+                matches!(value.get("t").and_then(Value::as_str), Some("BigInt64Array" | "BigUint64Array"))
+                    && value.get("v").and_then(Value::as_str).is_some_and(|v| !v.is_empty())
+            }
+            Some(_) => false,
+            None => map.values().any(has_bigint),
+        },
+        _ => false,
+    }
 }
 
 /// `watchLastOnlineDelay(dolphinManager, settingsManager)`'s two arguments.
@@ -1172,7 +1250,8 @@ mod tests {
             vec![json!([
                 { "key": "potatoMode", "value": true },
                 { "key": "theme", "value": "dark" },
-                { "key": "clipsFolder", "value": { "$ppo": "undefined" } }
+                // (The page's update as it sent it: no `value`.)
+                { "key": "clipsFolder" }
             ])]
         );
         let all = launcher.registry.invoke_sync(GET_APP_SETTINGS_SYNC).unwrap().unwrap();

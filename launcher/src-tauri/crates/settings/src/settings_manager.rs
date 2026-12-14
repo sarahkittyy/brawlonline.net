@@ -397,12 +397,29 @@ impl SettingsManager {
             // No change, so do nothing
             return Saved::ready(Ok(()));
         }
-        self.change(vec![update])
+        self.change(vec![update], None)
     }
 
     /// Updates several settings at once: one message to the windows for all of them.
     pub fn update_settings(&self, updates: Vec<SettingUpdate>) -> Saved {
-        self.change(updates)
+        self.change(updates, None)
+    }
+
+    /// `update_settings` with the updates as the page sent them (`sent`, one per update): the
+    /// windows are told those objects as they are (their keys in their order, a missing `value`
+    /// missing), as the original passes the page's list on.
+    pub fn update_settings_as_sent(&self, updates: Vec<SettingUpdate>, sent: Vec<Value>) -> Saved {
+        self.change(updates, Some(sent))
+    }
+
+    /// `set(this.appSettings, this.objectPath(update.key), update.value)` for each, and nothing
+    /// else: `change`'s first loop where a later update of the page's list throws before the save,
+    /// the message and the events.
+    pub fn set_unsaved(&self, updates: &[SettingUpdate]) {
+        let mut state = self.0.state.lock().unwrap();
+        for update in updates {
+            lodash::set(&mut state.app_settings, &object_path(&update.key), JsValue::from_wire(&update.value));
+        }
     }
 
     /// A change counts at once: the launcher's own copy has it, the windows are told and the subscribers run (their
@@ -413,7 +430,7 @@ impl SettingsManager {
     /// busy one (5 to 9 s measured on a hard disk the launcher itself was installing games to), and a window's control
     /// shows the value the launcher tells it: a clicked switch stayed where it was until the disk answered, and each
     /// further click waited for the ones before it.
-    fn change(&self, updates: Vec<SettingUpdate>) -> Saved {
+    fn change(&self, updates: Vec<SettingUpdate>, sent: Option<Vec<Value>>) -> Saved {
         let values: Vec<(String, JsValue)> = updates.iter().map(|update| (update.key.clone(), JsValue::from_wire(&update.value))).collect();
         let (before, saved) = {
             let mut state = self.0.state.lock().unwrap();
@@ -441,7 +458,10 @@ impl SettingsManager {
 
         // Single incremental broadcast for all changes
         let told: Vec<SettingUpdate> = values.iter().map(|(key, value)| SettingUpdate { key: key.clone(), value: value.to_wire() }).collect();
-        self.0.events.emit(SETTING_CHANGED_EVENT, SettingChanged { updates: told.clone() });
+        match sent {
+            Some(sent) => self.0.events.emit(SETTING_CHANGED_EVENT, serde_json::json!({ "updates": sent })),
+            None => self.0.events.emit(SETTING_CHANGED_EVENT, SettingChanged { updates: told.clone() }),
+        }
 
         // Emit change events for all updates (side effects handled by subscribers)
         for update in told {
