@@ -39,20 +39,18 @@ fn text_of(file: &Option<Value>) -> String {
     file.as_ref().map(json_stringify).unwrap_or_else(|| "null".into())
 }
 
-/// A request's header lines, their names in lower case and in order of name (the HTTP library
-/// writes them in lower case and in an order of its own).
+/// A request's header lines as they came (names in their case, in their order), the port masked.
 fn headers(lines: impl Iterator<Item = String>, port: Option<u16>) -> Vec<String> {
-    let mut headers: Vec<String> = lines
+    let headers: Vec<String> = lines
         .map(|h| {
             let (name, value) = h.split_once(": ").unwrap_or_else(|| panic!("a header: {h}"));
             let value = match port {
                 Some(port) => value.replace(&format!("127.0.0.1:{port}"), "127.0.0.1:<port>"),
                 None => value.to_owned(),
             };
-            format!("{}: {value}", name.to_ascii_lowercase())
+            format!("{name}: {value}")
         })
         .collect();
-    headers.sort();
     headers
 }
 

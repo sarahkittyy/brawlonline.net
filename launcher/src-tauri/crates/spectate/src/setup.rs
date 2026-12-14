@@ -116,13 +116,13 @@ pub fn setup(registry: &mut Registry, events: Events, deps: SpectateSetup) -> Ip
     setup_with_http(registry, events, deps, None)
 }
 
-/// `setup` with the client the requests are made with (none: `fetch_client()`), as
+/// `setup` with the client the requests are made with (none: `ppo_common::node_fetch::global()`), as
 /// `SpectateClientDeps::http`: the tests' stand-in server is not reached as a real one is.
 pub fn setup_with_http(
     registry: &mut Registry,
     events: Events,
     deps: SpectateSetup,
-    http: Option<reqwest::Client>,
+    http: Option<Arc<ppo_http::undici::Fetch>>,
 ) -> IpcResult<SpectateClient> {
     let SpectateSetup { accounts_api, session_token, dolphin, settings } = deps;
     // Spectated games are a cache, not replays: cleared at every start (docs/design/spectating.md §6.1).

@@ -37,6 +37,17 @@ The golden scripts talk to their server over a named pipe (`fetchOver`), and so 
 connections to 127.0.0.1 on this computer fail at times while other work fills it. The scripts that ask a server
 count their requests and end with an error when one did not arrive.
 
+The requests (the list, the watch stream, the chat's) go through `ppo-http`'s undici (`ppo_common::node_fetch::global()`,
+or the `Fetch` given to `setup_with_http` and the deps; the tests' reaches its pipe through `Fetch::with_socket_path`):
+the head is Node's fetch's, names in the TypeScript's case and the object's order; what fetch throws and a body cut
+short (`terminated`) are its messages; the stream's `AbortController` is aborted by a stop, the idle timer and the
+end. `client.json` and `chat.json` compare every request's head lines as they came, in order and case (only the port
+masked). On the former reqwest client (ppo-social's `fetch_client()`) both failed: names lower-cased and in hyper's
+order (`authorization, user-agent, accept-encoding, accept, connection, accept-language, sec-fetch-mode, host` where
+Node sends `host, connection, Authorization, User-Agent, accept, accept-language, sec-fetch-mode, accept-encoding`).
+`endpoints.json` keeps only Authorization, User-Agent, Accept and Content-Type, lower-cased and sorted (its script
+records them so).
+
 `endpoints.rs` compares the stand-ins' calls of each step in two ways: each chain's calls in their order (the chat
 file's, and the rest), and every call that changes something (a playback request, a file written, Dolphin closed, a
 listener added) in one order. Where two chains' pure reads (settings, folder names, the session token) fall between

@@ -93,9 +93,8 @@ let client: SocialClient = ppo_social::setup(&mut registry, events, SocialSetup 
 It registers the 21 endpoints of `ipc.ts` and sends `social_stateChanged` `{ state }` and `social_event` `{ event }`.
 The client it returns is what `setupBrawlbackIpc` takes (`get_state()`, `on_state(...)`). Listeners are called with no
 lock held, one at a time, in the order things happened: a listener may call the client.
-(`setup_with_http(registry, events, deps, Some(client))` is `setup` with the HTTP client given, and
-`social_client::fetch_client_builder()` is `fetch_client()` before it is built: both are for tests, whose server is
-behind a pipe on Windows.)
+(`setup_with_http(registry, events, deps, Some(fetch))` is `setup` with the `ppo_http::undici::Fetch` given: for
+tests, whose server is behind a pipe on Windows.)
 
 `get_state()` gives an `Arc<SocialState>`; it serializes as the page got it: the ten keys of `emptyState()` in its
 order, then `message`, `you`, `globalChat`, `feeds` in the order they were first written, each staying once written
@@ -143,8 +142,8 @@ It registers `discord_setActivity` and `discord_gameState`.
   it cut a character in half, `Number.isInteger` / `isSafeInteger` of a JSON value, `Math.random`. `Number(string)`,
   `Date.parse` (now V8's whole parser, where the copy read ISO dates only) and `Date.now` are ppo-common's since work
   package 25, and `path.posix.join` (discord_rpc.rs) is `ppo_common::node_path`'s.
-- `ppo-http`: the client's requests (Node's fetch). `reqwest` is left only for `fetch_client()`, which ppo-spectate
-  still uses; it goes when ppo-spectate's requests go through ppo-http.
+- `ppo-http`: the client's requests (Node's fetch). `reqwest` and `fetch_client()` are gone (ppo-spectate, their last
+  user, goes through ppo-http too).
 
 ## Looks wrong in the original
 

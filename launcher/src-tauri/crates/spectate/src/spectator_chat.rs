@@ -18,7 +18,9 @@ use crate::chain::{detach, remember_runtime, Chain, Gate, Hold};
 use crate::js::{encode_uri_component, number_value, optional_member, to_number, truthy, JsError};
 use crate::uid::Uid;
 use futures::future::BoxFuture;
+use ppo_common::node_fetch::{HeadersInit, RequestBody, RequestInit};
 use ppo_core::Scope;
+use ppo_http::undici::Fetch;
 use ppo_ipc::IpcResult;
 use ppo_social::js::{integer, json_stringify};
 use serde_json::{json, Map, Value};
@@ -77,9 +79,9 @@ pub struct SpectatorChatDeps {
     pub set_hidden: Arc<dyn Fn(String, bool) -> BoxFuture<'static, IpcResult<()>> + Send + Sync>,
     /// The launcher's Disable Chat.
     pub disabled: Arc<dyn Fn() -> bool + Send + Sync>,
-    /// The TypeScript's `fetch`: the client the requests are made with (none: Node's fetch, as
-    /// `ppo_social::social_client::fetch_client` asks).
-    pub http: Option<reqwest::Client>,
+    /// The TypeScript's `fetch`: the client the requests are made with (none: Node's fetch,
+    /// `ppo_common::node_fetch::global()`, whose connection pool every module's requests share).
+    pub http: Option<Arc<Fetch>>,
 }
 
 struct Inner {
@@ -106,7 +108,7 @@ struct Inner {
 
 struct Shared {
     deps: SpectatorChatDeps,
-    http: reqwest::Client,
+    http: Option<Arc<Fetch>>,
     inner: Mutex<Inner>,
     writing: Chain,
     /// The ignore list read from disk is not taken while this is held (see `hold_disk`).
@@ -150,15 +152,6 @@ fn names(list: Option<&Value>) -> Option<Vec<Name>> {
 fn at_least(count: &Value, length: usize) -> Value {
     let count = to_number(Some(count));
     number_value(if count.is_nan() { f64::NAN } else { count.max(length as f64) })
-}
-
-/// Node's `fetch` asks for `br, gzip, deflate` over https and `gzip, deflate` over http.
-pub(crate) fn accept_encoding(base_url: &str) -> &'static str {
-    if base_url.starts_with("https:") {
-        "br, gzip, deflate"
-    } else {
-        "gzip, deflate"
-    }
 }
 
 /// `await resp.json().catch(() => null)`: the body as JSON, or null.
@@ -221,7 +214,7 @@ impl Inner {
 impl SpectatorChat {
     pub fn new(mut deps: SpectatorChatDeps) -> Self {
         remember_runtime();
-        let http = deps.http.take().unwrap_or_else(ppo_social::social_client::fetch_client);
+        let http = deps.http.take();
         let inner = Inner {
             account: None,
             stream: None,
@@ -603,23 +596,25 @@ impl SpectatorChat {
             return Answer::Refused("Log in to watch live games.".into());
         };
         let base = &self.deps().base_url;
-        let method = reqwest::Method::from_bytes(method.as_bytes()).expect("an HTTP method");
-        let mut request = self
-            .shared
-            .http
-            .request(method, format!("{base}{p}"))
-            .header("Authorization", format!("Bearer {token}"))
-            .header("User-Agent", &self.deps().user_agent);
-        if let Some(body) = &body {
-            request = request.header("Content-Type", "application/json").body(json_stringify(body));
+        // `{ Authorization, "User-Agent" }`, then `headers["Content-Type"]` with a body.
+        let mut headers = vec![("Authorization".to_owned(), format!("Bearer {token}")), ("User-Agent".to_owned(), self.deps().user_agent.clone())];
+        if body.is_some() {
+            headers.push(("Content-Type".to_owned(), "application/json".to_owned()));
         }
-        request = request.header("Accept-Encoding", accept_encoding(base));
-        let resp = match request.send().await {
-            Ok(resp) => resp,
-            // `TypeError: fetch failed`
-            Err(_) => return Answer::Refused("fetch failed".into()),
+        let init = RequestInit {
+            method: Some(method.to_owned()),
+            headers: HeadersInit::List(headers),
+            body: body.as_ref().map(|body| RequestBody::Text(json_stringify(body))),
+            ..RequestInit::default()
         };
-        let status = resp.status().as_u16();
+        let fetch = self.shared.http.as_deref().unwrap_or_else(|| ppo_common::node_fetch::global());
+        let mut resp = match Box::pin(fetch.fetch(&format!("{base}{p}"), init)).await {
+            Ok(resp) => resp,
+            // What fetch threw (`TypeError: fetch failed`), its message.
+            Err(err) => return Answer::Refused(err.message.into()),
+        };
+        let status = resp.status;
+        // `resp.json().catch(() => null)`
         let json = resp.bytes().await.ok().map(|b| json_of(&b)).unwrap_or(Value::Null);
         if !(200..300).contains(&status) {
             return Answer::Refused(error_message(&json, status));

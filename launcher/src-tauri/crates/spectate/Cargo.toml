@@ -11,7 +11,7 @@ ppo-core.workspace = true
 ppo-ipc.workspace = true
 ppo-common = { path = "../common" }
 # social/shared_files (the ignore list the spectator chat shares with the game), and the helpers the
-# social client already has for JavaScript's values and Node's fetch.
+# social client already has for JavaScript's values.
 ppo-social = { path = "../social" }
 futures.workspace = true
 serde.workspace = true
@@ -21,8 +21,8 @@ indexmap = "2"
 # zlib's inflate (an FRMS chunk's first bytes) and the trailer's CRC-32 (replay_format.ts crc32).
 flate2 = "1"
 crc32fast = "1"
-# HTTP/1.1 only, as Node's fetch; the same choice as ppo-social, whose client this one uses.
-reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "gzip", "brotli", "deflate"] }
+# Node's fetch (undici), byte for byte: the list, the watch stream and the chat's requests.
+ppo-http = { path = "../http" }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }

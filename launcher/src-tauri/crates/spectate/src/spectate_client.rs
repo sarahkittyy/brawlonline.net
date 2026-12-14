@@ -29,12 +29,14 @@ use crate::js::{
     to_number, to_string_36, truthy, JsError,
 };
 use crate::live_game_file::LiveGameFile;
-use crate::spectator_chat::{accept_encoding, error_message, json_of, SpectatorChat};
+use crate::spectator_chat::{error_message, json_of, SpectatorChat};
 use crate::types::{live_game_of, Message, SpectateState, SpectateStatus, WatchResult};
 use crate::uid::Uid;
 use futures::future::BoxFuture;
 use indexmap::IndexMap;
+use ppo_common::node_fetch::{AbortController, HeadersInit, RequestInit};
 use ppo_core::Scope;
+use ppo_http::undici::Fetch;
 use ppo_ipc::{IpcError, IpcResult};
 use ppo_social::js::{date_now, date_parse, integer, string_of};
 pub use ppo_social::social_client::{AbortSignal, Sleep};
@@ -84,9 +86,9 @@ pub struct SpectateClientDeps {
     pub close_on_end: Arc<dyn Fn() -> bool + Send + Sync>,
     /// Spectator chat in the playback Dolphin's window.
     pub chat: Option<SpectatorChat>,
-    /// The TypeScript's `fetch`: the client the requests are made with (none: Node's fetch, as
-    /// `ppo_social::social_client::fetch_client` asks).
-    pub http: Option<reqwest::Client>,
+    /// The TypeScript's `fetch`: the client the requests are made with (none: Node's fetch,
+    /// `ppo_common::node_fetch::global()`, whose connection pool every module's requests share).
+    pub http: Option<Arc<Fetch>>,
     pub sleep: Option<Sleep>,
     /// `Date.now()` (none: the clock).
     pub now: Option<Arc<dyn Fn() -> f64 + Send + Sync>>,
@@ -295,7 +297,7 @@ struct Inner {
 
 struct Shared {
     deps: SpectateClientDeps,
-    http: reqwest::Client,
+    http: Option<Arc<Fetch>>,
     inner: Mutex<Inner>,
     listeners: Mutex<Listeners>,
     outbox: Mutex<Outbox>,
@@ -786,7 +788,7 @@ pub struct SpectateClient {
 impl SpectateClient {
     pub fn new(mut deps: SpectateClientDeps) -> Self {
         remember_runtime();
-        let http = deps.http.take().unwrap_or_else(ppo_social::social_client::fetch_client);
+        let http = deps.http.take();
         let inner = Inner {
             state: Arc::new(SpectateState::idle()),
             current: None,
@@ -805,6 +807,11 @@ impl SpectateClient {
 
     fn deps(&self) -> &SpectateClientDeps {
         &self.shared.deps
+    }
+
+    /// The TypeScript's `this.fetch`: the deps' one, or Node's.
+    fn fetch(&self) -> &Fetch {
+        self.shared.http.as_deref().unwrap_or_else(|| ppo_common::node_fetch::global())
     }
 
     fn timer(&self, kind: Timer, ms: f64) -> BoxFuture<'static, ()> {
@@ -872,16 +879,11 @@ impl SpectateClient {
             return Err(IpcError::new("Log in to see live games."));
         };
         let base = &self.deps().base_url;
-        let request = self
-            .shared
-            .http
-            .get(format!("{base}{p}"))
-            .header("Authorization", format!("Bearer {token}"))
-            .header("User-Agent", &self.deps().user_agent)
-            .header("Accept-Encoding", accept_encoding(base));
-        // `TypeError: fetch failed`
-        let resp = request.send().await.map_err(|_| IpcError::named("TypeError", "fetch failed"))?;
-        let status = resp.status().as_u16();
+        let headers = vec![("Authorization".to_owned(), format!("Bearer {token}")), ("User-Agent".to_owned(), self.deps().user_agent.clone())];
+        let init = RequestInit { headers: HeadersInit::List(headers), ..RequestInit::default() };
+        // What fetch throws (`TypeError: fetch failed`).
+        let mut resp = Box::pin(self.fetch().fetch(&format!("{base}{p}"), init)).await.map_err(|err| IpcError::named(err.name, err.message))?;
+        let status = resp.status;
         let body = resp.bytes().await.ok().map(|b| json_of(&b)).unwrap_or(Value::Null);
         if !(200..300).contains(&status) {
             return Err(IpcError::new(string_of(&error_message(&body, status))));
@@ -1127,22 +1129,28 @@ impl SpectateClient {
         };
         let base = &self.deps().base_url;
         let mut idle = self.timer(Timer::Idle, IDLE_TIMEOUT_MS);
-        let request = self
-            .shared
-            .http
-            .get(format!("{base}/v1/live/{}/watch{query}", w.stream))
-            .header("Authorization", format!("Bearer {token}"))
-            .header("Accept", "text/event-stream")
-            .header("User-Agent", &self.deps().user_agent)
-            .header("Accept-Encoding", accept_encoding(base));
+        // `ctl`: aborted by the watch's stop, the idle timer, and in `finally` (dropping the answer
+        // closes its connection as the abort does).
+        let ctl = AbortController::new();
+        let aborted = |ctl: &AbortController| {
+            ctl.abort();
+            StreamEnd::aborted()
+        };
+        let headers = vec![
+            ("Authorization".to_owned(), format!("Bearer {token}")),
+            ("Accept".to_owned(), "text/event-stream".to_owned()),
+            ("User-Agent".to_owned(), self.deps().user_agent.clone()),
+        ];
+        let init = RequestInit { headers: HeadersInit::List(headers), signal: Some(ctl.signal()), ..RequestInit::default() };
+        let url = format!("{base}/v1/live/{}/watch{query}", w.stream);
         let mut resp = tokio::select! {
             biased;
-            _ = stopped() => return Err(StreamEnd::aborted()),
-            _ = &mut idle => return Err(StreamEnd::aborted()),
-            resp = request.send() => resp.map_err(|_| StreamEnd::new(false, "fetch failed"))?,
+            _ = stopped() => return Err(aborted(&ctl)),
+            _ = &mut idle => return Err(aborted(&ctl)),
+            resp = Box::pin(self.fetch().fetch(&url, init)) => resp.map_err(|err| StreamEnd::new(false, err.message))?,
         };
-        let status = resp.status().as_u16();
-        if !(200..300).contains(&status) {
+        let status = resp.status;
+        if !resp.ok() {
             let body = tokio::select! {
                 biased;
                 _ = stopped() => Value::Null,
@@ -1151,8 +1159,8 @@ impl SpectateClient {
             };
             return Err(StreamEnd::new(matches!(status, 401 | 403 | 404), string_of(&error_message(&body, status))));
         }
-        // A status that has no body.
-        if status == 204 || status == 205 {
+        // `!resp.body`: a status that has no body (204, 205).
+        if !resp.has_body() {
             return Err(StreamEnd::new(false, "No stream"));
         }
         let mut decoder = Utf8Stream::default();
@@ -1160,9 +1168,9 @@ impl SpectateClient {
         loop {
             let chunk = tokio::select! {
                 biased;
-                _ = stopped() => return Err(StreamEnd::aborted()),
-                _ = &mut idle => return Err(StreamEnd::aborted()),
-                chunk = resp.chunk() => chunk.map_err(|_| StreamEnd::new(false, "terminated"))?,
+                _ = stopped() => return Err(aborted(&ctl)),
+                _ = &mut idle => return Err(aborted(&ctl)),
+                chunk = resp.chunk() => chunk.map_err(|err| StreamEnd::new(false, err.message))?,
             };
             let Some(chunk) = chunk else {
                 return Ok(());

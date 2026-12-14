@@ -245,10 +245,11 @@ Switched (package 27, 2026-12-14), each with its tests run:
 | ppo-dolphin-install | 02ab7c337 | `fetch::NodeFetch` is `NodeFetch::get_with` (the answer's `url` handed on); progress carries `totalBytes` | `small_files.json` (each request's lines), `pplus_release.json.gz` (as recorded), `pplus_versions.json` (as recorded, the list only put in order) |
 | ppo-social | 48dd70ca6 | `undici::Fetch` (`node_fetch::global()`, or the deps' own): `request` with `Signal::timeout(10_000)`, the stream with an `AbortController` and the idle timer; the tests reach their pipe through `Fetch::with_socket_path` | `wire.json` (26 requests, each line in order and case; it failed on reqwest's lower-cased, reordered names) |
 | ppo-main (update engine) | 79ca1d302 | `electron_net::NetSession` for the session "electron-updater", `Api::Request` with electron-updater's `setHeader` order; the feed `Redirect::Follow`, the download `Redirect::Manual` (the event's URL asked again by hand); `closeAllConnections` is a new session; reqwest and hyper gone | `update_engine_live.json` (heads real Electron sent; now compared line by line: it failed on reqwest's case, order, extra `accept` and missing zstd) |
-| ppo-accounts | (this change) | `undici::Fetch` (`node_fetch::global()`, or `Client::with_http`'s): `Signal::timeout` for the 15 s and 5 min limits; its own redirect loop, header checks and reqwest gone | `wire.json` (each request's lines; the reqwest client already matched them; the move found the empty-PUT 308 case below) |
+| ppo-accounts | ee3604fb7 | `undici::Fetch` (`node_fetch::global()`, or `Client::with_http`'s): `Signal::timeout` for the 15 s and 5 min limits; its own redirect loop, header checks and reqwest gone | `wire.json` (each request's lines; the reqwest client already matched them; the move found the empty-PUT 308 case below) |
+| ppo-spectate | (this change) | `undici::Fetch` (`node_fetch::global()`, or the deps' own): the list's GET, the watch stream with an `AbortController` (stop, idle timer, end), the chat's GET/POST; ppo-social's `fetch_client()` and reqwest gone from both crates | `client.json`, `chat.json` (each request's lines in order and case; both failed on reqwest's lower-cased, reordered names) |
 
 Not switched (other packages' crates; the lines below are each one's next step):
-ppo-spectate, `search_game_art` in ppo-dolphin, and ppo-brawlback's `PageFetch`.
+`search_game_art` in ppo-dolphin, and ppo-brawlback's `PageFetch`.
 ppo-game-assets' `net_fetch.rs` and ppo-database make no network requests (file:// and none).
 
 - `ppo-common`: add `ppo-http = { path = "../http" }` and `impl From<ppo_http::HttpError> for
@@ -374,10 +375,6 @@ times on this PC); no launcher call uses it.
 
 1. (done) HTTP/2 for `electron_net`: above, proved by `electron_h2.json`.
 2. Switch the remaining clients, one crate at a time, each with its golden tests rerun:
-   - ppo-spectate (`spectate_client.rs`, `spectator_chat.rs`, `setup.rs`): reqwest/hyper (through ppo-social's
-     `fetch_client()`, the last use of reqwest there); next: `NodeFetch::request` with the TypeScript's header object order,
-     `Signal::timeout(10_000)` or an `AbortController` for the idle timers, event streams read with the
-     response body's `chunk()`.
    - ppo-dolphin `search_game_art` (host trait `SearchGameArtHost` in ppo-dolphin-base): the host's fetch
      becomes `NetSession::call(Api::Fetch, url, NetCall { signal: Some(Signal::timeout(8000)), .. })`.
    - ppo-brawlback `install::PageFetch`: kept because `ppo_dolphin_install::fetch::Request` has no redirect
