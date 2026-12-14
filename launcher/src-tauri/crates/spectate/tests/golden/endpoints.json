@@ -218,9 +218,14 @@
     {
      "line": "GET /v1/live?builds=1 HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     }
@@ -469,9 +474,14 @@
     {
      "line": "GET /v1/live?builds=1 HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     }
@@ -502,9 +512,14 @@
     {
      "line": "GET /v1/live?builds=1 HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     }
@@ -549,9 +564,14 @@
     {
      "line": "GET /v1/live?builds=1 HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     }
@@ -599,9 +619,14 @@
     {
      "line": "GET /v1/live?builds=1 HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     }
@@ -737,18 +762,28 @@
     {
      "line": "GET /v1/live?builds=1 HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     },
     {
      "line": "GET /v1/live/3fa9c0d1e2b4/watch?game=1&chunk=0&builds=1 HTTP/1.1",
      "headers": [
-      "accept: text/event-stream",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "Accept: text/event-stream",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     }
@@ -1191,19 +1226,30 @@
     {
      "line": "POST /v1/live/3fa9c0d1e2b4/chat HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "Content-Type: application/json",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "content-type: application/json",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate",
+      "content-length: 15"
      ],
      "body": "{\"text\":\"nice\"}"
     },
     {
      "line": "GET /v1/live/3fa9c0d1e2b4/spectators?limit=200 HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     }
@@ -1538,27 +1584,6 @@
      "netplayOnlineDir"
     ],
     [
-     "getCloseDolphinAfterSpectating"
-    ],
-    [
-     "launchPlaybackDolphin",
-     "playback",
-     {
-      "mode": "mirror",
-      "commandId": "spectate-3fa9c0d1e2b4-<t>",
-      "queue": [
-       {
-        "path": "<dir>\\Playback\\Spectate\\3fa9c0d1e2b4\\1.brep"
-       }
-      ],
-      "streamOver": true,
-      "closeOnEnd": false
-     },
-     {
-      "pplusRelease": "mod:mymod"
-     }
-    ],
-    [
      "writePlaybackChat",
      "playback",
      {
@@ -1610,6 +1635,27 @@
        "run": "run-1",
        "seq": 4
       }
+     }
+    ],
+    [
+     "getCloseDolphinAfterSpectating"
+    ],
+    [
+     "launchPlaybackDolphin",
+     "playback",
+     {
+      "mode": "mirror",
+      "commandId": "spectate-3fa9c0d1e2b4-<t>",
+      "queue": [
+       {
+        "path": "<dir>\\Playback\\Spectate\\3fa9c0d1e2b4\\1.brep"
+       }
+      ],
+      "streamOver": true,
+      "closeOnEnd": false
+     },
+     {
+      "pplusRelease": "mod:mymod"
      }
     ]
    ],
@@ -1824,18 +1870,28 @@
     {
      "line": "GET /v1/live?builds=1 HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     },
     {
      "line": "GET /v1/live/bbbbbbbbbbbb/watch?game=1&chunk=0&builds=1 HTTP/1.1",
      "headers": [
-      "accept: text/event-stream",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "Accept: text/event-stream",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     }
@@ -2196,9 +2252,14 @@
     {
      "line": "GET /v1/live?builds=1 HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     }
@@ -2325,9 +2386,14 @@
     {
      "line": "GET /v1/live?builds=1 HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     }
@@ -2452,9 +2518,14 @@
     {
      "line": "GET /v1/live?builds=1 HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     }
@@ -2583,9 +2654,14 @@
     {
      "line": "GET /v1/live?builds=1 HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     }
@@ -2716,9 +2792,14 @@
     {
      "line": "GET /v1/live?builds=1 HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     }
@@ -2845,9 +2926,14 @@
     {
      "line": "GET /v1/live?builds=1 HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     }
@@ -2977,9 +3063,14 @@
     {
      "line": "GET /v1/live?builds=1 HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     }
@@ -3009,9 +3100,14 @@
     {
      "line": "GET /v1/live?builds=1 HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     }
@@ -3144,18 +3240,28 @@
     {
      "line": "GET /v1/live?builds=1 HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     },
     {
      "line": "GET /v1/live/cccccccccccc/watch?game=1&chunk=0&builds=1 HTTP/1.1",
      "headers": [
-      "accept: text/event-stream",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "Accept: text/event-stream",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     }
@@ -3301,18 +3407,28 @@
     {
      "line": "GET /v1/live?builds=1 HTTP/1.1",
      "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
       "accept: */*",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     },
     {
      "line": "GET /v1/live/cccccccccccc/watch?game=1&chunk=0&builds=1 HTTP/1.1",
      "headers": [
-      "accept: text/event-stream",
-      "authorization: Bearer token-of-the-session",
-      "user-agent: brawl-online-launcher/0.1.0"
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "Accept: text/event-stream",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
      ],
      "body": ""
     }

@@ -272,21 +272,8 @@ impl T {
         self.seen.calls += calls.len();
         let requests: Vec<Value> = self.server.requests()[self.seen.requests..]
             .iter()
-            .map(|r| {
-                let mut headers: Vec<String> = r
-                    .headers
-                    .iter()
-                    .filter_map(|h| {
-                        let at = h.find(':')?;
-                        let name = h[..at].to_ascii_lowercase();
-                        ["authorization", "user-agent", "accept", "content-type"]
-                            .contains(&name.as_str())
-                            .then(|| format!("{name}: {}", h[at + 1..].trim()))
-                    })
-                    .collect();
-                headers.sort();
-                json!({ "line": r.line, "headers": headers, "body": r.body })
-            })
+            // The head's lines as they arrived: every header's name, case, value and place.
+            .map(|r| json!({ "line": r.line, "headers": r.headers, "body": r.body }))
             .collect();
         self.seen.requests += requests.len();
         let log = self.seen.logs[self.seen.logs_seen..].to_vec();

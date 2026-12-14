@@ -502,11 +502,8 @@ async function main() {
       calls: calls.slice(seen.calls),
       requests: requests.slice(seen.requests).map((r) => ({
         line: r.line,
-        headers: r.headers
-          .map((h) => [h.slice(0, h.indexOf(":")).toLowerCase(), h.slice(h.indexOf(":") + 1).trim()])
-          .filter(([name]) => ["authorization", "user-agent", "accept", "content-type"].includes(name))
-          .map(([name, value]) => `${name}: ${value}`)
-          .sort(),
+        // The head's lines as they arrived: every header's name, case, value and place.
+        headers: r.headers,
         body: r.body,
       })),
       log: logs.slice(seen.logs),
