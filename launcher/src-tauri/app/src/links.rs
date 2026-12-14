@@ -123,10 +123,12 @@ pub fn handle_open_file(app: &AppHandle, host: &Arc<Host>, url: &str) {
     if !is_file_argument(url) {
         return;
     }
+    // `handleOpenFileAsync`'s two lines come before its first `await`: logged by the caller (in a
+    // second start, before the hand-over returns and the later start logs anything of its own).
+    LOG.info("Handling file...");
+    LOG.info(url.to_string());
     let (app, host, url) = (app.clone(), host.clone(), url.to_string());
     tauri::async_runtime::spawn(async move {
-        LOG.info("Handling file...");
-        LOG.info(url.clone());
         if !ppo_common::file_exists::file_exists(&url).await {
             return;
         }

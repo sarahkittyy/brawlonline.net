@@ -239,7 +239,12 @@ When the sidecar is gone, `true`.
   in a second start: "Game asset cache" on stdout, not in main.log). electron-log wrote each line to
   both before the next line of JavaScript, so a line is in both or neither; `flush` waits for the
   lines being written, `end` also keeps any later line from being begun. The app calls `end` before
-  a second start exits.
+  a second start exits. And `log::preload::write(userData)` at `ready`, in every start, before the
+  modules' `whenReady` waits go on: electron-log's `initialize()` writes `electron-log-preload.js`
+  into the profile then (the launcher's build bundles electron-log, so the file beside its source
+  is not there). Its function text is the minified one of the Electron launcher's build: a test
+  checks it against `release/app/dist/main` when that is there; a new build of the Electron
+  launcher can change it.
 - **macOS bundle**: the Info.plist must declare the `brawlonline` scheme (`CFBundleURLTypes`), as
   electron-builder.json's `protocols` did; Launch Services only accepts a handler that declares it.
 - **Workspace `serde_json`**: it is built without the `float_roundtrip` feature, so reading a

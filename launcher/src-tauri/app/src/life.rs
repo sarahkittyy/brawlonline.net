@@ -141,6 +141,51 @@ pub fn quit_with_the_main_process(app: &AppHandle, host: &Arc<Host>, for_update:
     quit(app, host, QuitInfo { exit_code: 0, for_update });
 }
 
+/// electron-log's `log.initialize()` at `ready`, before main.ts's own listeners: its preload file
+/// written into the profile, in every start (ppo_platform::log::preload). A failure is logged as
+/// electron-log's `logger.warn(err)` does.
+pub fn write_log_preload(user_data: &std::path::Path) {
+    if let Err(err) = ppo_platform::log::preload::write(user_data) {
+        let path = user_data.join(ppo_platform::log::preload::FILE_NAME);
+        LOG.warn(format!("Error: {}", ppo_platform::node_error::message(&err, "open", &path, None)));
+    }
+}
+
+/// How often [`end_when_idle`] looks at the runtime's workers, and how many looks in a row must
+/// find them all waiting with nothing done between.
+const IDLE_LOOK: Duration = Duration::from_millis(5);
+const IDLE_LOOKS: u32 = 4;
+/// A runtime that never rests (a module that polls in a loop) does not keep a second start alive.
+const IDLE_AT_MOST: Duration = Duration::from_secs(10);
+
+/// The end of a second start, after `ready`: Electron's quit asked before the app was ready posts
+/// the run loop's QuitWhenIdleClosure once it is ready, so the process ends at the first moment its
+/// loop has nothing to run. What the modules do here runs on the async runtime: this ends the
+/// process once every worker of `runtime` has been waiting for work (`worker_park_unpark_count` odd)
+/// with nothing run between, for [`IDLE_LOOKS`] looks [`IDLE_LOOK`] apart; work handed to a blocking
+/// thread wakes a worker when it is done, so a file call under way that ends within that time is
+/// waited for, as the original's thread pool's answers were. `log` is ended first (whole lines
+/// only: ppo-platform `Log::end`). The looks are made from a thread of their own, so they wake no
+/// worker.
+pub fn end_when_idle(runtime: tokio::runtime::Handle, log: Arc<ppo_platform::log::Log>) {
+    std::thread::spawn(move || {
+        let metrics = runtime.metrics();
+        let look = || (0..metrics.num_workers()).map(|worker| metrics.worker_park_unpark_count(worker)).collect::<Vec<_>>();
+        let began = std::time::Instant::now();
+        let mut last = look();
+        let mut quiet = 0;
+        while quiet < IDLE_LOOKS && began.elapsed() < IDLE_AT_MOST {
+            std::thread::sleep(IDLE_LOOK);
+            let now = look();
+            let resting = now.iter().all(|count| count % 2 == 1);
+            quiet = if resting && now == last { quiet + 1 } else { 0 };
+            last = now;
+        }
+        log.end();
+        std::process::exit(0);
+    });
+}
+
 /// main.ts `main()`, from `app.whenReady()` on. `argv`: this start's command line. `second`: the
 /// command lines of later starts (single_instance.rs), each with what to tell once it is handled.
 pub fn after_ready(app: AppHandle, host: Arc<Host>, argv: Vec<String>, mut second: tokio::sync::mpsc::UnboundedReceiver<(SecondInstance, std::sync::mpsc::Sender<()>)>) {

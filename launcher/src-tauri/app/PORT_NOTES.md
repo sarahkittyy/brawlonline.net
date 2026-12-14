@@ -1524,21 +1524,77 @@ command line (`single_instance.rs` `serve` answers after `on_second_instance`, `
 first launcher's lines come first every time. The rest still varies as above (13 to 21 lines,
 lifetime 145 ms to 2.1 s).
 
-Not matched, and why: the other differences are in crates this package may not change. What each
-needs (for the coordinator):
-- `ppo-database` (`create_database`/setup): in a second start, log "Using database at", the user
-  version and "Applying SQLite PRAGMA settings..." on the calling thread, and do nothing further
-  (no PRAGMA statements, no migrations), as the original's worker never answers before the end; the
-  app would pass whether this is a second start.
-- `ppo-emissary` (`setup::setup`): log "EmissaryRecomp releases come from ..." when set up (as
-  `setupEmissaryIpc` does, after the setup's first await), not when the store is first used.
-- `ppo-platform` (`log`): a way to wait until the file transport has written what it was given
-  (`Log::flush`), which the app would call before `std::process::exit` so that a line already on
-  stdout (Game asset cache) is also in main.log.
-With those, the app's second start would live until `ready` plus the game asset cache's and the
-EmissaryRecomp line (both after `ready` and one turn of the runtime), and its lines would be the
-original's. A player sees none of it (no window either way); it shows in main.log, and in the second
-process's lifetime to a program that watches it.
+What the original's second start waits for, found with a probe (an app folder whose `main` hooks
+`worker_threads.Worker`, the file calls of `fs/promises`, and `app`'s events, then loads the
+launcher's `main.js`; three second starts): after `ready`, Electron's run loop is given its
+QuitWhenIdleClosure (the quit was asked before ready), so the process ends at the first moment the
+loop has nothing to run. By then the modules' `whenReady` waits have gone on: the game asset cache's
+line, and the games' card migration (`lstat` of the games folder, `readdir` of the netplay folder,
+then `this.emissary?.()`, whose first call makes the EmissaryRecomp store and logs where its releases
+come from: that line is logged at the store's first use, in setup.ts's `emissary()`, not at setup).
+Not the database: `createDatabase`'s first statement waits for kysely-generic-sqlite's driver, which
+starts with `import('kysely')` (kysely's ES module build, 211 files read through the loop) and only
+then makes kysely-sqlite-worker's thread. In each probed second start the 211 reads had begun and one
+had answered when the process ended; no worker was ever made. So "Applying SQLite PRAGMA settings"
+is the last database line, and the database file is not opened by a worker.
+
+Changed (2026-12-14):
+- `ppo-database` (`start.rs`): `create_database` lets a caller that asked (`expect_create`) go on
+  once it has done what the original did before its first `await` (Using database at, the version,
+  Applying..., or Backing up...); after that the backup's file calls wait at `MAIN_LOOP` and the
+  driver's start (the connection, every statement) at `DRIVER`. The app holds both from its start
+  (main.rs, before the modules), waits for the database's first steps around `setupReplaysIpc`
+  (install_modules.rs: its lines now come before "Other Games", where they were in the Rust
+  second start's runs only by chance), and releases both at `ready` in a first start (so there too
+  the PRAGMA and migration lines come after `ready`, as in Electron's first start). A second start
+  releases `MAIN_LOOP` at `ready` and never `DRIVER`.
+- The second start's end (`life::end_when_idle`): no longer `ready` plus one yield, but the first
+  moment the async runtime has nothing to run: every worker waiting (`worker_park_unpark_count`
+  odd) with nothing run between four looks 5 ms apart (10 s at most); then `Log::end` (ppo-platform:
+  every line begun is written to the console and the file, none begun after) and exit 0. So the
+  game asset cache's line reaches main.log, and the card migration reaches the EmissaryRecomp store.
+  `ppo-emissary` needed no change: it already logs the line at the store's first use, as setup.ts.
+- electron-log's preload file: Electron writes `<userData>/electron-log-preload.js` at `ready` in
+  every start (log.initialize()); the Tauri launcher never did. ppo-platform `log::preload` has its
+  959 bytes; `life::write_log_preload` writes it at `ready` (first start with the Rust backend,
+  and the second start).
+- `links.rs`: a file from a second start logs "Handling file..." and its path before the hand-over
+  returns (they come before `handleOpenFileAsync`'s first `await`); they came after the later
+  start's first line before.
+
+Checked (debug build, `PPO_PRETEND_PACKAGED=1`; the Electron reference packaged-like as above;
+scratch profiles under `E:\brawl-online-testing\tauri-launcher\second`, replay folder in the
+scratch, every server at port 39, `PPO_EMISSARY_RELEASES` a missing folder): ten second starts with
+`brawlonline://watch?stream=0123456789ab` in each launcher. Electron: the same 17 text lines
+(13 log entries; the command line is 5 lines) in all ten: Second instance detected..., the command
+line, Link:, Accounts API, Replay indexing pool manager created, Using database at, Current database
+user version is 2, Applying SQLite PRAGMA settings, Other Games: 0 game(s), Brawlback's server
+(warn), Test mode, Game asset cache, EmissaryRecomp releases come from (warn); in one run the first
+launcher's own EmissaryRecomp auto-update line (60 s after its start) fell among them. Tauri after
+the change: the same lines in the same order in all ten (one run with the same auto-update line of
+its first launcher); before it, 14 to 23 lines in five different orders. Exit code 0 in all. Lifetime
+Electron 2.6 to 4.7 s, Tauri 0.26 to 2.0 s (no delay was added: open question). Three second starts
+with a replay path (an existing `.brep` that is no replay; no Dolphin in the profile): the same lines
+as sets in both (the first launcher's "Handling file...", the path, the bundled Dolphin's error,
+"Handling file encountered error" among the later start's lines, in an order that depends on the
+two processes' timing in both; the Rust error lines without the JavaScript stack).
+
+Files a second start leaves in the profile (trees listed before the ten second starts and after):
+- both: main.log appended; the `logs` folder's time;
+- both now: `electron-log-preload.js` written again (same bytes: MD5 fbae3c73...);
+- Electron only: Chromium's `Preferences` (57 bytes, the same size) written again by the second
+  process's Chromium, which shares the profile folder as its `sessionData`. The Tauri second start
+  makes no web view, and the Tauri launcher's own web view profile is `webview/`: not matched;
+- neither: the database files (no connection opens them), the netplay folder, Settings.
+What the first launcher does with it: the same lines (above); a link is queued for the page
+(`takeBrawlLinks`, compared in 22c, not again here).
+
+Still different: the lifetime; Chromium's `Preferences`; the order of the first launcher's lines
+against the later start's when both log at once (timing in both); and, on the first start (seen
+here, not changed): the migrations folder's name in "Running migrations in" for a build that only
+pretends to be packaged (`resources\app.asar\dist\migrations`, Electron's copy here
+`resources\app\dist\migrations`), and after the first launcher's close two WebView2 processes
+of the Tauri launcher were still there 3 s later in two of five runs (stopped by their PIDs).
 
 ### 5. The final comparison, default backend (2026-12-14)
 
@@ -1574,7 +1630,7 @@ again at DOMContentLoaded and load (four starts checked: `chrome` has `webview` 
 
 ### Next step
 
-The owner decides on the differences left ("Differences that remain") and on the second start's
-crate changes (section 4 above: `ppo-database`, `ppo-emissary`, `ppo-platform`); after that, delete
+The owner decides on the differences left ("Differences that remain") and on the second
+start's lifetime and Chromium's `Preferences` (section 4 above); after that, delete
 `sidecar.rs`, `src/tauri/sidecar` and the `node`/`mixed` backends, and run the packaged build's
 checks of "Packaging (23)" on a second machine.

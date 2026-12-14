@@ -29,6 +29,8 @@ ppo-brawlback = { path = "../crates/brawlback" }
 ppo-dolphin = { path = "../crates/dolphin" }
 ppo-dolphin-base = { path = "../crates/dolphin_base" }
 ppo-replays = { path = "../crates/replays" }
+# When the replay database's opening goes on (its `start` gates): main.rs, install_modules.rs.
+ppo-database = { path = "../crates/database" }
 # Every module of the old main process, called from install_modules.rs (main/install_modules.ts).
 ppo-settings = { path = "../crates/settings" }
 ppo-social = { path = "../crates/social" }

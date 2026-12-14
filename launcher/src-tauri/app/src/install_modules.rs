@@ -243,7 +243,14 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
         LOG.error(format!("Uncaught Exception: {}", err.js_string()));
     }
     // setupReplaysIpc({ settingsManager, dolphinManager });
+    // Its `createDatabase(...)` took its first steps before it returned (the database's lines, up
+    // to its first `await`, on the main thread): ppo-database opens on a thread of its own, so the
+    // start waits for those steps here, before the next module's lines (ppo_database::start).
+    let database_started = ppo_database::start::expect_create();
     let replays = install_replays(registry, &events, s, &settings, &dolphin);
+    if !database_started.wait(Duration::from_secs(60)) {
+        log::warn!("The replay database's first steps did not come in 60 s");
+    }
     // setupSettingsIpc({ settingsManager, dolphinManager });
     {
         let engine = engine.clone();

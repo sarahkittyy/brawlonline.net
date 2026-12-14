@@ -138,6 +138,11 @@ fn main() {
     life::register(&mut registry, pending_links.clone(), writes_log_file.then(|| platform_log.clone()));
     let services = Arc::new(host::services::HostServices::new(env.app_info.clone(), argv.clone(), env.test_mode, env.launcher_dir.clone(), env.node_env_production));
     let app_events = Arc::new(install_modules::AppEvents::default());
+    // What the original's replay database did on Node's event loop waits for the app to be ready,
+    // as Electron turns the loop only then: the backup's file calls and the driver's start
+    // (ppo_database::start; released in `setup` below).
+    ppo_database::start::MAIN_LOOP.hold();
+    ppo_database::start::DRIVER.hold();
     let modules = if env.backend == env::Backend::Rust {
         let _runtime = tauri::async_runtime::handle().inner().enter();
         match install_modules::install(&mut registry, ppo_ipc::Events::new(app_events.clone()), &services, prepared.flags) {
@@ -177,25 +182,28 @@ fn main() {
     // mode, or (`PPO_BACKEND=rust`) above, and then this process lives as Electron's does: the
     // `app.quit()` made before the app was ready has no message loop to end, so Electron runs on
     // until it is ready, emits `ready` (`whenReady` resolves: the modules' own waits for it go on),
-    // and only then posts the loop's end as a task (Browser::Shutdown / RunQuitClosure). What the
-    // modules started meanwhile (the replay database's migrations, the game asset cache, the URL
-    // scheme, the EmissaryRecomp source, the Dolphin template) logs its lines into main.log, as in
-    // Electron.
+    // and only then posts the loop's end (Browser::Shutdown / RunQuitClosure, the run loop's
+    // QuitWhenIdleClosure): the loop ends at its first moment with nothing to do. What the modules
+    // reach before it logs its lines into main.log, as in Electron: the game asset cache's line
+    // (right after `ready`), the games' card migration up to its first use of the EmissaryRecomp
+    // store (two file calls after `ready`), which logs where its releases come from. Not the replay
+    // database's statements: in the original the driver's start (kysely's ES module build read
+    // through the loop, then the worker) was still under way when the loop ended, every time; so its
+    // driver never starts here (ppo_database::start::DRIVER stays held).
     if !lock_obtained {
         if env.backend != env::Backend::Rust {
             sidecar::run_second_instance(&env, &start_lines);
             std::process::exit(0);
         }
-        let services = services.clone();
+        let (services, platform_log, user_data) = (services.clone(), platform_log.clone(), env.user_data_dir.clone());
         let app = tauri::Builder::default()
             .setup(move |_| {
-                // `ready`: every `whenReady` waiter goes on before the quit's task runs.
+                // `ready`: electron-log's listener first, then every `whenReady` waiter goes on, and
+                // the loop turns.
+                life::write_log_preload(&user_data);
                 services.ready.set();
-                tauri::async_runtime::spawn(async {
-                    // The task posted after `ready`: what was already waiting runs first.
-                    tokio::task::yield_now().await;
-                    std::process::exit(0);
-                });
+                ppo_database::start::MAIN_LOOP.release();
+                life::end_when_idle(tauri::async_runtime::handle().inner().clone(), platform_log);
                 Ok(())
             })
             .build(context)
@@ -240,15 +248,22 @@ fn main() {
         .invoke_handler(tauri::generate_handler![host::ipc_invoke, host::ipc_send])
         .on_menu_event(|app, event| menu::on_menu_event(app, event.id().as_ref()))
         .setup(move |app| {
-            // `await app.whenReady()`.
+            // `await app.whenReady()`. electron-log's `ready` listener came before main.ts's (the old
+            // main process's own electron-log does it while it runs).
+            if writes_log_file {
+                life::write_log_preload(&for_setup.env.user_data_dir);
+            }
             host::hand_over::note_main_thread();
             window::set_app(app.handle(), &for_setup);
             for_setup.start(app.handle().clone(), &app_log);
             // menu.ts: macOS has one menu, the app's; Windows and Linux have the window's (window.rs).
             #[cfg(target_os = "macos")]
             app.set_menu(menu::build(app.handle(), &for_setup)?)?;
-            // `app.whenReady()` resolves for every module that waits on it (host/ready.rs).
+            // `app.whenReady()` resolves for every module that waits on it (host/ready.rs), and
+            // what the replay database did on the event loop goes on (ppo_database::start).
             for_setup.services.ready.set();
+            ppo_database::start::MAIN_LOOP.release();
+            ppo_database::start::DRIVER.release();
             if let Some(second_rx) = second_rx.take() {
                 life::after_ready(app.handle().clone(), for_setup.clone(), argv.clone(), second_rx);
             }
