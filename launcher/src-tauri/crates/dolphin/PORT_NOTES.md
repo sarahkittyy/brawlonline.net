@@ -459,11 +459,14 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
   against Node's own spawns in dolphin_base's `spawn.json`; `launch.json` keeps each start's raw
   command line). libuv 1.46 assigns the job after CreateProcessW too (it does not create the process
   suspended).
-- Log lines of errors have no stack (electron-log writes the stack of an `Error`).
+  The child's output is not used either way, so nothing outside shows it.
+- Log lines of errors have no stack (electron-log writes the stack of an `Error`). Seen in the log
+  file: the line is there, the stack lines under it are not.
 - `Map`s of the class (playback instances, releases, engines, render settings) are `Vec`s in insertion
-  order (`map_set` keeps a key's place, as `Map.set` does).
+  order (`map_set` keeps a key's place, as `Map.set` does). Nothing outside shows it.
 - `moveGameFiles`/`moveMainFolder` clear `movingGameFiles` also when the caller drops the future
-  (a JavaScript promise cannot be dropped).
+  (a JavaScript promise cannot be dropped). The launcher's callers wait for the move, so nothing
+  outside shows it.
 - (`_resolveReplayTarget` runs for all the replays at once since 12-14, `join_all` with one shared
   cache looked up before and set after the card search, as the original's `Promise.all`: nothing is
   logged on the way, and the files read are now the original's, two replays of one mod reading its
@@ -488,12 +491,16 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
   `path.basename`'s ERR_INVALID_ARG_TYPE), which the port refuses before as "Not a mod build" (see
   for_others.rs below).
 - Without `DolphinHost::search_game_art_host`, a search game's picture is not kept (no warning).
+  Seen only in an app that does not give that host: search games have no picture.
 - The play-anyway question's listener holds a weak reference to its playback instance (the
-  original's closure keeps it alive).
-- `pplus_versions()` takes `TestHooks.pplus_versions_fetch` as the store's fetch when set (tests only).
+  original's closure keeps it alive). It differs only when the instance is gone before the player
+  answers, and then only in whether the answer still reaches it.
+- `pplus_versions()` takes `TestHooks.pplus_versions_fetch` as the store's fetch when set (tests only;
+  nothing outside shows it).
 - setup.rs: a payload that is not what ipc.ts types is refused by the registry with its own text
   ("<channel>: the payload is not what the endpoint takes: ..."), where setup.ts goes on with it. A
-  `reason` of preparePPlusRelease other than "replay"/"download" is none. (A `dolphinType` of any
+  `reason` of preparePPlusRelease other than "replay"/"download" is none. Seen only by a page that
+  sends such a payload (the launcher's page does not): another error text, or none. (A `dolphinType` of any
   value is passed on by every channel since 12-14: downloadDolphin, softResetDolphin and
   hardResetDolphin give it to `install_dolphin_of` / `reinstall_dolphin_of`, which set up the
   playback folder with the default executable as `getInstallation`'s other branch does, and the
@@ -506,10 +513,12 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
 - `_cardJob`: a waiter whose job ended yields until the job's own task has taken its entry out of
   the map (in the original the job's `finally` runs a tick before any waiter goes on; without the
   yield a waiter could read the finished entry again and again on its thread, and a test hung one
-  run in five).
+  run in five). Timing only: nothing outside shows it.
 - The card migration: a file of a copy's manifest whose path or hash is not text fails the copy with
   "A file of the copy's manifest has no path or hash" (the original compares whatever is there).
-- The snapshot maker: a spawn failure's message is built from the error's code as Node words it.
+  Seen only with a hand-edited manifest, in the migration's log line.
+- The snapshot maker: a spawn failure's message is built from the error's code as Node words it
+  (seen only when the maker's program cannot start, in that log line).
   (Its start is the original's since part C: dolphin_base's `node_spawn` with the same options, the
   executable's folder as the working folder, the environment plus BRAWL_ONLINE_SNAPSHOT_MAKER,
   every stdio ignored, `windowsHide`, then below-normal priority.) Its NAND copy (`nand_copy.rs`) is
@@ -525,7 +534,8 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
   `ModsDolphinSetup::launch_plus_family_dolphin`) that does not read as dolphin_mods' `ModBuild`
   fails with a TypeError "Not a mod build: ..." (the original reads its fields as they are), and
   `set_mod_builds` leaves such builds out. Spectate's `comm` that is not an object is an empty
-  request. (A manager error reaches settings and game_assets with its name since a993bafa5, and
+  request. Seen only with a mod catalog entry or a spectate request of the wrong shape, which the
+  launcher's own crates do not make: another error text, or the entry left out. (A manager error reaches settings and game_assets with its name since a993bafa5, and
   since 12-14 a dolphin_base error keeps its class's name through `closing::from_dolphin` and
   setup.rs's `dolphin_error`, as the original rethrows the same object; dolphin_base's file
   errors are Node's text, its PORT_NOTES.)

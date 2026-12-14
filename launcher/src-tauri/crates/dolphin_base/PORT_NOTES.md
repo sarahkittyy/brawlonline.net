@@ -134,12 +134,19 @@ replay folder for `get_online_settings`.
   another program has a file of that tree open at that moment.
 - `serde_json` refuses what `JSON.parse` takes in three cases: an escape of
   half a surrogate pair, a number past a double's range (`1e999`), more than
-  128 levels of nesting.
+  128 levels of nesting. Seen only in a file the crate reads (a status, a record, a hand-off
+  file) that holds such JSON, which neither the launcher nor Dolphin writes: the port reads it
+  as a file that does not parse, the original reads it.
 - `JsNumber` writes a few doubles (`0.000005`, `1e21`) through `serde_json`'s
   raw values, which only `serde_json`'s own serializers understand; the crate
-  turns on its `raw_value` feature.
-- A rename over an open file may succeed on Windows where Node's fails.
-- `missing_dlls`: `read_pe` returns the error the original throws.
+  turns on its `raw_value` feature. The text written is JavaScript's; a caller that
+  serializes a `JsNumber` with another serializer gets an error. Nothing outside shows it.
+- input_delay_handoff, quit_if_idle, room_handoff, room_watch_files, search_game_art and
+  snapshot_makers write a temporary file and put it in place with Rust's rename, which replaces a
+  target another program holds open (shared for delete), where libuv's MoveFileExW fails with
+  EPERM. Seen only when another program has that file open at that moment: the original's write
+  fails (its error or log line), the port's goes through. (`IniFile::save` and the trees use
+  ppo-common's libuv-style rename since 12-14.)
 - `game_data`, `dolphin_tool`: the child's output is decoded whole (the
   original decodes each chunk: a character split between two chunks is
   U+FFFD characters there, itself here). Not made the same: a chunk is what
@@ -151,13 +158,16 @@ replay folder for `get_online_settings`.
   read happens to cut, and then only in that run's text. They are started with `node_spawn` (as Node's
   `spawn`/`execFile` with `windowsHide`), and a timeout ends the child as
   `child.kill()` does (Windows: `TerminateProcess` with 1; elsewhere SIGTERM).
-- `playkey`: `write_play_key_file` takes the page's JSON as it was sent.
 - `app_image_env`: the environment is a list of pairs of text (a variable
-  that is not Unicode is read with replacement characters).
+  that is not Unicode is read with replacement characters). Seen only with such a variable in
+  the launcher's environment, in what the child Dolphin gets.
 - `snapshot_makers`: a pass is a tokio task (the original runs `targets()`
-  inside `kick`, before it returns); dropping the makers stops the timer.
+  inside `kick`, before it returns); dropping the makers stops the timer. What a pass reads,
+  writes and logs is the same; only whether `kick` has read the targets when it returns differs,
+  which no caller looks at.
 - `repeat_play`, `room_handoff`: a shared start only goes on while one of its
-  callers waits for it.
+  callers waits for it (a dropped future stops it; a JavaScript promise runs on). The launcher's
+  callers always wait, so nothing outside shows it.
 - `mp4_concat`:
   - the pieces are read one after another (the original reads them at once:
     of two bad pieces it reports the one that failed first, here the first).
@@ -193,7 +203,7 @@ replay folder for `get_online_settings`.
     list) fails as `safeFileName(undefined)` throws: a TypeError "Cannot read properties of
     undefined (reading 'replace')", the job's id used up, the jobs before it kept unannounced;
   - `cancel` is not `async`; `add` must be called in a tokio runtime (the
-    rendering is a task of it);
+    rendering is a task of it); the calls' shape only, nothing outside shows it;
   - a status the playback Dolphin wrote is compared and logged as the file's
     object (`ReplayPlaybackStatus::from_raw` keeps it in `raw`, which its
     `Serialize` writes, as the PLAYBACK_STATUS event does); only a status made
@@ -209,10 +219,12 @@ replay folder for `get_online_settings`.
     runs, a Dolphin whose statuses have such fields.)
   - a name cut at 150 UTF-16 units inside a pair has U+FFFD where the
     original's string has half the pair (the file's name is the same: Node
-    writes U+FFFD too).
+    writes U+FFFD too). Seen only in the job's name sent to the page, for a name of more than
+    150 units with an emoji or other pair at the cut.
 - `node_spawn` on macOS and Linux is tokio's `Command` (only Windows' spawn is
   libuv's own: there a SIGTERM is sent by `kill`, and `detached` is a new
-  process group).
+  process group). Not compared with Node there: on macOS and Linux a child's file descriptors
+  and process group may differ from what libuv gives it; on Windows nothing of it shows.
 
 ## Looks wrong in the original
 
