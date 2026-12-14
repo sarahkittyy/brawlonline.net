@@ -421,8 +421,30 @@ pub fn time_ms(time: std::time::SystemTime) -> f64 {
     seconds * 1e3 + nanos / 1e6
 }
 
+
+/// `stats.mtimeMs` (main's `node_stat::mtime_ms`).
+pub fn mtime_ms(metadata: &std::fs::Metadata) -> f64 {
+    metadata.modified().map(time_ms).unwrap_or(0.0)
+}
+
+/// `stats.mtime.getTime()`: `new Date(mtimeMs + 0.5)`, whose time value is cut to whole milliseconds
+/// (Node's `dateFromMs`).
+pub fn mtime_date_ms(metadata: &std::fs::Metadata) -> f64 {
+    (mtime_ms(metadata) + 0.5).trunc()
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_time_is_nodes_double() {
+        use std::time::{Duration, UNIX_EPOCH};
+        // 2026-12-13T10:00:00.1234567Z as a Windows file time has it.
+        let time = UNIX_EPOCH + Duration::new(1_797_156_000, 123_456_700);
+        assert_eq!(time_ms(time), 1_797_156_000.0 * 1000.0 + 123_456_700.0 / 1e6);
+        assert_eq!(time_ms(UNIX_EPOCH), 0.0);
+        assert_eq!(time_ms(UNIX_EPOCH - Duration::new(1, 250_000_000)), -2.0 * 1000.0 + 750.0);
+    }
+
     use super::*;
     use crate::test_support::temp_dir;
 

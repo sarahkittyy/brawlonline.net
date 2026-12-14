@@ -19,6 +19,8 @@ hyper = { version = "1", features = ["client", "http1"] }
 md-5 = "0.11"
 # Node's fetch for utils/download.ts (node_fetch.rs).
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "gzip", "brotli", "deflate"] }
+# net.isIP (node_net.rs).
+regex = "1"
 sha1 = "0.11"
 sha2 = "0.11"
 unicode-normalization = "0.1"
@@ -28,6 +30,10 @@ url = "2"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 chrono-tz = "0.10"
 iana-time-zone = "0.1"
+
+[target.'cfg(windows)'.dependencies]
+# os.networkInterfaces() (node_os.rs): GetAdaptersAddresses.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

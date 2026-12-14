@@ -4,6 +4,7 @@
 // JavaScript's own behaviour (V8's) the ports stand on.
 pub mod js;
 pub mod js_date;
+pub mod js_regex;
 
 // src/common
 pub mod badges;
@@ -47,8 +48,11 @@ mod games_catalog;
 
 // Node's own behaviour the ports above stand on.
 pub mod node_error;
+pub mod node_exec;
 pub mod node_fetch;
 pub mod node_fs;
+pub mod node_net;
+pub mod node_os;
 pub mod node_path;
 pub mod node_zlib;
 
