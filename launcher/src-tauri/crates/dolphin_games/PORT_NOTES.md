@@ -85,11 +85,16 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
   An outsider can tell only from a catalog that publishes a game with the id `constructor`.
 
 - One download at a time: the original chains each install on a promise; here a fair tokio mutex
-  is taken in the order asked (same order, same queue shown).
-- The log line of a save that cannot be inflated past its size says "unexpected end of file"
-  where Node's text is its own (log only).
+  is taken in the order asked. An outsider cannot tell: the same order and queue are shown (the
+  games golden's two installs at once).
+- The log line of a save whose deflated bytes are damaged says "unexpected end of file" for every
+  damage, where Node names the damage ("invalid block type", ...). Only main.log can tell.
 - `rm(path, { force: true })` of a folder (an old launcher file that is a folder) answers a
-  SystemError named error with Node's EISDIR text.
+  SystemError with Node's EISDIR text; Node's error also carries `code`/`errno`/`syscall`, which
+  nothing here reads. An outsider cannot tell.
+- `readTestMode` throws on a malformed test switch (`PPO_HARNESS_PORT=x` with test mode on), which
+  makes the original's `setupGamesIpc` throw; the port takes test mode as off. Only a developer's
+  environment can tell.
 
 - `card_files_testing` deflates with flate2, so its lists and packs are not Node's bytes (test
   helper only; what they hold is the same).
