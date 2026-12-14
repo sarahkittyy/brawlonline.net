@@ -79,3 +79,58 @@ pub fn names(dir: &str) -> Vec<String> {
     names.sort_by(|a, b| ppo_common::js::compare(a, b));
     names
 }
+
+/// `sha256(await fs.promises.readFile(file))`.
+pub fn file_hash(file: &str) -> String {
+    ppo_dolphin_install::sd_card::sha256(&read(file))
+}
+
+/// `stat.mtimeMs` as the tests compare it: the modification time.
+pub fn mtime(file: &str) -> std::time::SystemTime {
+    std::fs::metadata(file).unwrap().modified().unwrap()
+}
+
+pub fn size(file: &str) -> u64 {
+    std::fs::metadata(file).unwrap().len()
+}
+
+/// The tests' `writeOnCard`.
+pub fn write_on_card(image: &str, sd_path: &str, data: &[u8]) {
+    let mut vol = ppo_brawl_assets::fat32_writer::Fat32Volume::open_with(image, true).unwrap();
+    vol.write_file(sd_path, data).unwrap();
+    vol.close().unwrap();
+}
+
+/// The tests' `readOnCard`.
+pub fn read_on_card(image: &str, sd_path: &str) -> Option<Vec<u8>> {
+    let mut fat = ppo_brawl_assets::fat32::FatImage::open(image).unwrap();
+    let data = if fat.exists(sd_path).unwrap() { Some(fat.read_file(sd_path).unwrap()) } else { None };
+    fat.close().unwrap();
+    data
+}
+
+/// Deletes a file on a card with the writer.
+pub fn delete_on_card(image: &str, sd_path: &str) {
+    let mut vol = ppo_brawl_assets::fat32_writer::Fat32Volume::open_with(image, true).unwrap();
+    vol.delete(sd_path).unwrap();
+    vol.close().unwrap();
+}
+
+/// A log callback that keeps its lines.
+#[derive(Clone, Default)]
+pub struct Logs(pub std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+
+impl Logs {
+    pub fn sink(&self) -> impl Fn(String) + Send + Sync + 'static {
+        let lines = self.0.clone();
+        move |line| lines.lock().unwrap().push(line)
+    }
+
+    pub fn lines(&self) -> Vec<String> {
+        self.0.lock().unwrap().clone()
+    }
+
+    pub fn clear(&self) {
+        self.0.lock().unwrap().clear();
+    }
+}

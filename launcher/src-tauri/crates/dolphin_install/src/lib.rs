@@ -11,8 +11,16 @@ pub mod execute_command;
 pub mod fetch_latest_version;
 mod fsx;
 pub mod paths;
+pub mod pplus_builds;
+pub mod pplus_card_update;
+pub mod sd_card;
+pub mod sd_card_in_place;
 
 pub use error::{ErrorKind, InstallError, InstallResult};
 
 /// A future in a box, as the traits and callbacks of this crate return them.
 pub type BoxFuture<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send + 'a>>;
+
+/// `ByteProgress` of utils/copy_file.ts: `(done, total)`. An `Err` is the TypeScript callback
+/// throwing: it stops the work and is what the call returns.
+pub type ByteProgress<'a> = dyn FnMut(u64, u64) -> InstallResult<()> + Send + 'a;

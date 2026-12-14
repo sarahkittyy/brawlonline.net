@@ -24,6 +24,8 @@ chrono = { version = "0.4", default-features = false, features = ["std", "clock"
 # zlib.createInflateRaw / inflate: zip entries and the hosted Project+ blobs.
 flate2 = "1"
 regex = "1"
+# fs.stat's ino and dev compared (sd_card sameFile).
+same-file = "1"
 # new URL(text): a download's file name, a file URL.
 url = "2"
 sha2 = "0.11"

@@ -147,3 +147,45 @@ pub(crate) async fn read_json(file: &str) -> Option<serde_json::Value> {
 pub(crate) fn json_pretty(value: &serde_json::Value) -> String {
     serde_json::to_string_pretty(value).expect("a JSON value")
 }
+
+/// Runs file work that blocks (the FAT reader and writer are synchronous) off the async threads.
+pub(crate) async fn blocking<T: Send + 'static>(work: impl FnOnce() -> InstallResult<T> + Send + 'static) -> InstallResult<T> {
+    match tokio::task::spawn_blocking(work).await {
+        Ok(result) => result,
+        Err(err) => Err(InstallError::new(err.to_string())),
+    }
+}
+
+/// `createHash("sha256").update(data).digest("hex")`.
+pub(crate) fn sha256_hex(data: &[u8]) -> String {
+    use sha2::Digest;
+    let digest = sha2::Sha256::digest(data);
+    let mut out = String::with_capacity(64);
+    for byte in digest {
+        out.push_str(&format!("{byte:02x}"));
+    }
+    out
+}
+
+/// A JavaScript number as JSON.stringify writes it: a whole number without ".0".
+pub(crate) fn js_number(n: f64) -> serde_json::Value {
+    if n.is_finite() && n.fract() == 0.0 && n.abs() < 9.007_199_254_740_992e15 {
+        serde_json::Value::from(n as i64)
+    } else {
+        serde_json::Number::from_f64(n).map_or(serde_json::Value::Null, serde_json::Value::Number)
+    }
+}
+
+/// `stats.mtimeMs`: Node's `sec * 1e3 + nsec / 1e6` of the modification time.
+pub(crate) fn mtime_ms(meta: &Metadata) -> f64 {
+    match meta.modified() {
+        Ok(time) => match time.duration_since(std::time::UNIX_EPOCH) {
+            Ok(since) => since.as_secs() as f64 * 1e3 + f64::from(since.subsec_nanos()) / 1e6,
+            Err(before) => {
+                let before = before.duration();
+                -(before.as_secs() as f64 * 1e3 + f64::from(before.subsec_nanos()) / 1e6)
+            }
+        },
+        Err(_) => 0.0,
+    }
+}
