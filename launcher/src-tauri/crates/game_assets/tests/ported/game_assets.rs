@@ -101,7 +101,7 @@ async fn keeps_the_fallback_look_until_a_disc_is_set_then_extracts_once_and_reus
     *disc.lock().unwrap() = Some(disc_folder.clone());
     let ready = manager.refresh(false).await.unwrap();
     assert_eq!(ready.status, GameAssetsStatus::Ready);
-    assert_eq!(ready.manifest["sources"]["disc"], json!(disc_folder));
+    ppo_common::assert_json_eq!(ready.manifest["sources"]["disc"], json!(disc_folder));
     assert_eq!(extractions.load(Ordering::SeqCst), 1);
 
     // A new process with the same sources loads the cached manifest.
@@ -110,7 +110,7 @@ async fn keeps_the_fallback_look_until_a_disc_is_set_then_extracts_once_and_reus
     assert_eq!(extractions.load(Ordering::SeqCst), 1);
     let sources: Value =
         serde_json::from_str(&std::fs::read_to_string(join(&[&cache_dir, "sources.json"])).unwrap()).unwrap();
-    assert_eq!(sources["disc"]["path"], json!(disc_folder));
+    ppo_common::assert_json_eq!(sources["disc"]["path"], json!(disc_folder));
 
     manager.refresh(true).await.unwrap();
     assert_eq!(extractions.load(Ordering::SeqCst), 2);
@@ -187,9 +187,9 @@ async fn adds_the_sounds_item_and_stage_icons_to_a_cache_from_before_they_existe
         .await
         .unwrap();
     assert_eq!(state.status, GameAssetsStatus::Ready);
-    assert_eq!(state.manifest["sounds"]["invite"]["file"], json!("sounds/invite.wav"));
-    assert_eq!(state.manifest["items"]["0"]["file"], json!("items/0.png"));
-    assert_eq!(state.manifest["stages"]["1"]["file"], json!("stages/1.png"));
+    ppo_common::assert_json_eq!(state.manifest["sounds"]["invite"]["file"], json!("sounds/invite.wav"));
+    ppo_common::assert_json_eq!(state.manifest["items"]["0"]["file"], json!("items/0.png"));
+    ppo_common::assert_json_eq!(state.manifest["stages"]["1"]["file"], json!("stages/1.png"));
     assert_eq!(extractions.load(Ordering::SeqCst), 1);
     assert_eq!(*fills.lock().unwrap(), vec![cache_dir.clone()]);
 
@@ -198,7 +198,7 @@ async fn adds_the_sounds_item_and_stage_icons_to_a_cache_from_before_they_existe
         .refresh(false)
         .await
         .unwrap();
-    assert_eq!(next.manifest["sounds"]["invite"]["durationMs"], json!(1081));
+    ppo_common::assert_json_eq!(next.manifest["sounds"]["invite"]["durationMs"], json!(1081));
     assert_eq!(fills.lock().unwrap().len(), 1);
 
     // Sounds the catalog has changed since (needsFill): filled again, still without a full extraction.
@@ -225,5 +225,5 @@ async fn adds_the_sounds_item_and_stage_icons_to_a_cache_from_before_they_existe
     .await
     .unwrap();
     assert_eq!(failing.status, GameAssetsStatus::Ready);
-    assert_eq!(failing.manifest["sources"]["disc"], json!(root));
+    ppo_common::assert_json_eq!(failing.manifest["sources"]["disc"], json!(root));
 }
