@@ -62,6 +62,9 @@ pub fn quit(app: &AppHandle, host: &Arc<host::Host>) {
 pub use life::quit_with_the_main_process;
 
 fn main() {
+    // Electron's main process sets ORIGINAL_XDG_CURRENT_DESKTOP in its own environment as it starts,
+    // so every program the launcher starts has it: first of all, before any thread exists.
+    ppo_common::node_spawn::init_electron_env();
     let context = tauri::generate_context!();
     let _ = log::set_logger(&StderrLog);
     log::set_max_level(if std::env::var_os("PPO_LOG_DEBUG").is_some() { log::LevelFilter::Debug } else { log::LevelFilter::Info });

@@ -411,6 +411,15 @@ is given in Tauri's setup, `whenReady` is set just before `life::after_ready`). 
 a crate's `setup` yet (work package 22b, plan at the end of this section); the sidecar still
 answers every module and `PPO_BACKEND=mixed` is unchanged.
 
+Programs the crates start go through `ppo_common::node_spawn` / `node_exec` (as Node's
+child_process starts them; crates/common/PORT_NOTES.md, "Starting programs"). `main.rs` calls
+`ppo_common::node_spawn::init_electron_env()` first thing: Electron's main process sets
+`ORIGINAL_XDG_CURRENT_DESKTOP` (`String(process.env.XDG_CURRENT_DESKTOP)`, "undefined" on
+Windows) in its own environment, so every program it starts has it. Electron's own launches
+(`shell.openPath`, `openExternal`, `showItemInFolder`: `host/shell_ops.rs`, ShellExecute and
+SHOpenFolderAndSelectItems on Windows, xdg-open / xdg-email on Linux, NSWorkspace on macOS) are
+Chromium's, not Node's, and are not started through node_spawn.
+
 Measured against Electron 34.5.8 on this PC (Windows 11 22631, four screens, one of them at
 150 %) with `app/tests/golden/host_services.probe.js` (`answers`, `message-box`, `hand-over`) and
 `app/tests/fixtures/native_image/native_image.probe.js`, both run as
