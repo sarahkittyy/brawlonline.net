@@ -195,10 +195,10 @@ It registers `discord_setActivity` and `discord_gameState`.
 - JavaScript ran a method up to its first `await` when it was called; a Rust future does that at its first poll. The
   endpoints poll at once. (`tests/social_client.rs` polls `send_global` once by hand where the TypeScript's test
   looked at the state between the call and its answer.)
-- Payloads, two cases that the bridge's form loses before a handler sees the payload (ppo_ipc's `plain`, another
-  crate's; the page sends neither): a payload that is `null` is taken as `undefined`, so the destructuring error reads
-  `of 'undefined' as it is undefined.` where the original's reads `of 'object null' as it is null.`; and an object of
-  the page's own that has a `$ppo` key reads as the value that key names (`{ $ppo: "number", v: "NaN" }` as NaN).
+- Payloads, one case that the bridge's form loses before a handler sees the payload (the page sends it never): an
+  object of the page's own that has a `$ppo` key reads as the value that key names (`{ $ppo: "number", v: "NaN" }`
+  as NaN). (A payload of `null` is no longer taken as `undefined`: the handlers are registered with
+  `Registry::handle_wire`, and tests/payload.rs compares the null steps with the original's own; 16 differed.)
   Every other payload in `payload.json` gets the original's answer, rejection and file.
 - Discord's pipe on Windows when every instance of it is taken (`ERROR_PIPE_BUSY`): Node waited for one inside
   libuv (30 s at a time); here the open is tried again every 50 ms for 30 s, then given up until the next retry.

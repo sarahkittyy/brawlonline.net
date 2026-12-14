@@ -35,12 +35,19 @@ fn text<'a>(payload: &'a Value, key: &str) -> &'a str {
     payload.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
-/// `async ({ first, ... }) => ...`: destructuring a payload that is not there throws. (The bridge
-/// sends `undefined` and `null` alike as `null` here: ppo_ipc's `plain`. Both read as
-/// `undefined`, which is what a page that calls `trigger()` without a payload sends.)
+/// What a handler is given for a payload of `null` (the handlers take the plain value, where no
+/// payload is `null`): a tagged value no bridge sends, which only [`destructure`] reads.
+fn null_payload() -> Value {
+    json!({ "$ppo": "null" })
+}
+
+/// `async ({ first, ... }) => ...`: destructuring a payload that is not there, or `null`, throws.
 fn destructure<'a>(payload: &'a Value, first: &str) -> IpcResult<&'a Value> {
     if payload.is_null() {
         return Err(IpcError::named("TypeError", format!("Cannot destructure property '{first}' of 'undefined' as it is undefined.")));
+    }
+    if *payload == null_payload() {
+        return Err(IpcError::named("TypeError", format!("Cannot destructure property '{first}' of 'object null' as it is null.")));
     }
     Ok(payload)
 }
@@ -52,7 +59,9 @@ where
     F: Fn(Value) -> Fut + Send + Sync + 'static,
     Fut: std::future::Future<Output = IpcResult<Value>> + Send + 'static,
 {
-    registry.handle(channel, move |payload: Value| {
+    // (The bridge's value: `null` and no payload are two things there.)
+    registry.handle_wire(channel, move |wire: Value| {
+        let payload = if wire.is_null() { null_payload() } else { ppo_ipc::js::plain(wire) };
         let answer = handler(payload.clone());
         async move {
             let answer = answer.await?;

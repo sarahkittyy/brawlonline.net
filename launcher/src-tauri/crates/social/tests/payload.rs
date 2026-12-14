@@ -128,13 +128,6 @@ async fn the_endpoints_take_any_payload_as_the_original_did() {
                 expected[key] = v.clone();
             }
         }
-        // The bridge sends `undefined` and `null` alike as null (ppo_ipc's `plain`): a destructured
-        // null payload reads as undefined (PORT_NOTES.md, "Deviations").
-        if step["payload"].is_null() {
-            if let Some(text) = expected["rejected"].as_str() {
-                expected["rejected"] = json!(text.replace("of 'object null' as it is null.", "of 'undefined' as it is undefined."));
-            }
-        }
         // (Key order included at every depth: the page sees it.)
         if let Some(difference) = ppo_common::testing::json_difference(&got, &expected) {
             wrong.push(format!("{i} {channel} {}: {difference}: {got} != {expected}", step["payload"]));
