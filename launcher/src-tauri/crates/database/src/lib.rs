@@ -14,6 +14,7 @@
 //!
 //! See PORT_NOTES.md for what was proved and how.
 
+pub mod collation;
 pub mod create_database;
 pub mod database;
 pub mod error;

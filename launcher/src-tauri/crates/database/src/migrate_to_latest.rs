@@ -5,8 +5,10 @@
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use ppo_common::js::sort_by_number;
 use rusqlite::Connection;
 
+use crate::collation::locale_compare;
 use crate::error::DatabaseError;
 use crate::migrations::{self, Migration};
 use crate::sqlite::{all, run, Param, Statement};
@@ -210,29 +212,30 @@ impl Migrator<'_> {
     /// by name where two ran in the same millisecond.
     fn get_executed_migrations(&self) -> Result<Vec<String>, DatabaseError> {
         let statement = Statement::raw(r#"select "name", "timestamp" from "kysely_migration""#);
-        let mut executed: Vec<(String, String)> =
-            all(self.db, &statement, |_, row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?;
-        // kysely's comparator: names where the times are the same text, else the difference of
-        // the times (not a number when one is not a date, which a sort takes as "the same").
-        // An insertion sort: stable, and it takes a comparator that is not a total order.
-        let before = |a: &(String, String), b: &(String, String)| -> bool {
+        // better-sqlite3 reads text through V8, which makes a sequence that is not UTF-8 U+FFFD.
+        let text = |row: &rusqlite::Row<'_>, index: usize| -> rusqlite::Result<String> {
+            Ok(match row.get_ref(index)? {
+                rusqlite::types::ValueRef::Text(bytes) => String::from_utf8_lossy(bytes).into_owned(),
+                _ => row.get::<_, String>(index)?,
+            })
+        };
+        let mut executed: Vec<(String, String)> = all(self.db, &statement, |_, row| Ok((text(row, 0)?, text(row, 1)?)))?;
+        // kysely's comparator: `a.localeCompare(b)` of the names where the times are the same
+        // text, else the difference of the times (NaN when one is not a date, which V8's sort
+        // takes as "the same", so the order left then is the one V8's sort leaves).
+        sort_by_number(&mut executed, |a, b| {
             if a.1 == b.1 {
-                // TODO(port): `a.localeCompare(b)` (ICU's collation). The same as by bytes for
-                // names of digits, "T", "_" and lower-case letters that differ in their digits.
-                return a.0 < b.0;
+                return match locale_compare(&a.0, &b.0) {
+                    std::cmp::Ordering::Less => -1.0,
+                    std::cmp::Ordering::Equal => 0.0,
+                    std::cmp::Ordering::Greater => 1.0,
+                };
             }
             match (parse_iso(&a.1), parse_iso(&b.1)) {
-                (Some(a), Some(b)) => a < b,
-                _ => false,
+                (Some(a), Some(b)) => (a - b) as f64,
+                _ => f64::NAN,
             }
-        };
-        for index in 1..executed.len() {
-            let mut at = index;
-            while at > 0 && before(&executed[at], &executed[at - 1]) {
-                executed.swap(at, at - 1);
-                at -= 1;
-            }
-        }
+        });
         Ok(executed.into_iter().map(|(name, _)| name).collect())
     }
 

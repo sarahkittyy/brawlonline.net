@@ -29,9 +29,9 @@ migrations are compiled in, `migrations::all()`).
 
 ## Tests
 
-`cargo test -p ppo-database`: 93 tests. 79 are the cases of the TypeScript's six test files (the
-table at the end), 7 are unit tests of the pieces that stand in for kysely and better-sqlite3, and
-7 hold the crate to the golden files:
+`cargo test -p ppo-database`: 96 tests. 79 are the cases of the TypeScript's six test files (the
+table at the end), 8 are unit tests of the pieces that stand in for kysely and better-sqlite3, and
+9 hold the crate to the golden files:
 
 - `tests/golden_schema.rs` (4): the SQLite version; each schema level's statements, `sqlite_master`,
   kysely rows, pragmas and file bytes; the 13 `createDatabase` scenarios; the `Database` handle from
@@ -39,6 +39,8 @@ table at the end), 7 are unit tests of the pieces that stand in for kysely and b
 - `tests/golden_queries.rs`, `tests/golden_queries_other_sep.rs` (1 each): every call, search and
   walk of `queries.<system>.json.gz`, for this system's folder separator and for the other's.
 - `tests/golden_filled.rs` (1): a filled database both ways (below).
+- `tests/golden_migration_order.rs` (2): `localeCompare` of 34,761 pairs of names, and the order
+  kysely's Migrator gave the migrations a database had (below).
 
 Golden files, all made by the TypeScript (`tests/golden/*.golden.ts`, see "Golden files" below):
 
@@ -61,6 +63,33 @@ Golden files, all made by the TypeScript (`tests/golden/*.golden.ts`, see "Golde
   two `highlight_cache` rows.
 - `game_filter.json` (`game_filter.golden.ts`): the builds and the 10 filters of `gameFilterOf`
   that `filters/game_filter.test.ts` takes from the catalogue.
+- `migration_order.json` (`migration_order.golden.ts`): `a.localeCompare(b)` of names (the
+  migrations' own, near misses of them, single letters, and random ones from a seed of ASCII,
+  Latin, Greek, Cyrillic, Hebrew, Arabic, Thai, Hangul, kana, Han, marks, ignorables, symbols,
+  unassigned and private-use code points, letters added in Unicode 16, astral characters), and 13
+  scenarios: rows put into `kysely_migration` (same times, mixed times, times that are not dates,
+  text that is not UTF-8, random names), then `migrateToLatest` again and again, each time without
+  the row its "previously executed migration ... is missing" named: the errors in turn and the
+  last answer.
+
+## The order of the migrations a database had
+
+kysely sorts the rows of `kysely_migration` by their times, and two of the same time text by
+`a.localeCompare(b)`; the "corrupted migrations" errors name the first unknown or misplaced one in
+that order (a database of a newer launcher, or a hand-edited one). `collation.rs` is
+`localeCompare`: ICU's collation for V8's default locale. Electron 34 has ICU 74.2 (CLDR 44.1,
+Unicode 15.1); the crate uses ICU4X 1.4, which is made from the same data. ICU4X 2.4 (the
+workspace's other copy, CLDR 48) orders 835 of the golden file's 34,761 pairs otherwise (the
+letters Unicode 16 added, and some CLDR changes such as U+019B). The sort is V8's
+(`ppo_common::js::sort_by_number`), so rows whose times are not dates (the comparator answers NaN)
+are left as V8 leaves them. Names are read as V8 reads text from SQLite: a sequence that is not
+UTF-8 is U+FFFD (so no name can have a lone surrogate, which ICU 74 and ICU4X weigh differently).
+
+V8's default locale in Electron's main process is ICU's default, from the system: `--lang=da`
+leaves `Intl.Collator().resolvedOptions().locale` at the system's "en-US". `collation.rs` reads it
+as ICU does (Windows: `GetUserDefaultLocaleName`; elsewhere `LC_ALL`, `LC_MESSAGES`, `LANG`;
+"en-US" for none or POSIX). Only an en-US system was tried; a system locale with its own
+collation (Danish "aa", Lithuanian "y") is taken from ICU4X's data for that locale.
 
 ## A database both ways between the launchers
 
@@ -151,6 +180,7 @@ From `launcher/`:
 node src-tauri/tools/golden/run.js src-tauri/crates/database/tests/golden/schema.golden.ts
 node src-tauri/tools/golden/run.js src-tauri/crates/database/tests/golden/queries.golden.ts
 node src-tauri/tools/golden/run.js src-tauri/crates/database/tests/golden/game_filter.golden.ts
+node src-tauri/tools/golden/run.js src-tauri/crates/database/tests/golden/migration_order.golden.ts
 ```
 
 (`filled.sqlite.gz` is written by `queries.golden.ts`, on Windows.)
@@ -161,8 +191,6 @@ go to `E:\brawl-online-testing\tauri-launcher\database` (or `PPO_DATABASE_SCRATC
 
 ## Known differences
 
-- kysely sorts migrations by `localeCompare`; here by bytes. The same for the four names there
-  are and for any name of the `<date>T<time>_<word>` form.
 - `Date.parse` of a migration's time: only the form `toISOString` writes is read.
 - With `DEBUG_REPLAY_DATABASE=1` the original prints `Params:` with `console.debug`'s formatting
   of an array; here it is JSON.
@@ -234,5 +262,6 @@ Nothing of `src/database` is left to port. Not checked:
   checked there by setting the separator; the three scenarios that end differently where an open
   file can be renamed (not_a_database, future_migration, migrations_out_of_order) are skipped off
   Windows and have no golden answers from such a system.
-- The `down` of the migrations and the two "Known differences" about migration names and times.
+- The `down` of the migrations and the "Known difference" about migration times.
+- The order of migration names on a system whose locale is not en-US.
 - `check_rust_db.ts` is run by hand, not by `cargo test`.
