@@ -32,11 +32,14 @@ struct Success {
 
 pub fn register(registry: &mut Registry) {
     // main/app_scheme.ts LegacyLocalStorage: the preload asks this once per start, at app://launcher/,
-    // for the localStorage a launcher before app:// kept at file://. Nothing to hand over here: the
-    // web view's profile is new. What an Electron profile kept (PORT_NOTES.md "What the page
-    // stores") is to be carried over through this same question.
-    // TODO(port): the Electron profile's localStorage, at the first start of this launcher.
-    registry.handle_sync("takeLegacyLocalStorage", || Ok(serde_json::Value::Null));
+    // for the localStorage to write into its empty storage: the Electron profile's at this web view
+    // profile's first start, and a launcher before app://'s file:// one (legacy_storage.rs).
+    registry.handle_sync("takeLegacyLocalStorage", || {
+        Ok(match crate::window::app() {
+            Some((_, host)) => crate::legacy_storage::take(&host.env.user_data_dir),
+            None => serde_json::Value::Null,
+        })
+    });
 
     // main/setup.ts `ipc_showOpenDialog`: Electron's OpenDialogOptions in, `{ canceled, filePaths }` out.
     registry.handle("showOpenDialog", |options: crate::dialog::OpenDialogOptions| async move {

@@ -145,6 +145,8 @@ async fn clear_temp_folder_at_start(host: &Host) {
 pub async fn create_window(app: &AppHandle, host: &Arc<Host>) {
     OPENING.store(true, Ordering::SeqCst);
     let settings = host.app_settings().await;
+    // main.ts `legacyLocalStorage.start()` before the page loads (this launcher always serves app://).
+    crate::legacy_storage::start(&host.env.user_data_dir, settings.renderer_storage_moved).await;
     // clear temp files safely before the app has fully started and replays are being loaded for playback
     clear_temp_folder_at_start(host).await;
     let (made_tx, made_rx) = tokio::sync::oneshot::channel();

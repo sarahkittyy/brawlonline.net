@@ -33,6 +33,10 @@ http = "1"
 interprocess = { version = "2", features = ["tokio"] }
 open = "5"
 percent-encoding = "2"
+# The Electron profile's localStorage, a LevelDB read as files (src/leveldb.rs): its checksums
+# (CRC-32C) and its snappy-compressed table blocks.
+crc = "3"
+snap = "1"
 
 # The web view's own settings and events, which Tauri does not pass on (src/webview_windows.rs).
 # The versions are the ones tauri's own web view layer (wry) uses.

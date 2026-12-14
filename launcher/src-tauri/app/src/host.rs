@@ -62,11 +62,13 @@ pub struct AppSettings {
     pub interface_zoom: Value,
     /// `hardwareAcceleration` (Settings > Advanced).
     pub hardware_acceleration: bool,
+    /// The root `rendererStorageMoved` (main/app_scheme.ts), as JavaScript tests it (truthy).
+    pub renderer_storage_moved: bool,
 }
 
 impl Default for AppSettings {
     fn default() -> Self {
-        Self { interface_zoom: Value::Null, hardware_acceleration: true }
+        Self { interface_zoom: Value::Null, hardware_acceleration: true, renderer_storage_moved: false }
     }
 }
 
@@ -76,7 +78,19 @@ impl AppSettings {
         Self {
             interface_zoom: settings["interfaceZoom"].clone(),
             hardware_acceleration: settings["hardwareAcceleration"].as_bool().unwrap_or(true),
+            renderer_storage_moved: truthy(&stored["rendererStorageMoved"]),
         }
+    }
+}
+
+/// JavaScript's truthiness of a stored value.
+fn truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64().is_some_and(|f| f != 0.0 && !f.is_nan()),
+        Value::String(s) => !s.is_empty(),
+        Value::Array(_) | Value::Object(_) => true,
     }
 }
 

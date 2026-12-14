@@ -29,6 +29,7 @@ Windows, `code` when it rests on reading the code and documentation only. macOS 
 | `src/dropped_files.rs` | `window.electron.utils.getFilePath(file)` |
 | `src/browser_windows.rs` | `browser_window_manager.ts` |
 | `src/shell.rs` | the channels the shell answers itself (`shell::owns`) |
+| `src/legacy_storage.rs`, `src/leveldb.rs` | `takeLegacyLocalStorage`: the Electron profile's localStorage carried over, and app_scheme.ts's file:// move (section 8) |
 | `src/host.rs` | routing; `sidecar_call`, `open_replay_file`, `app_settings` |
 | `src/env.rs` | development, START_MINIMIZED, the folders |
 | `src/life.rs`, `src/links.rs`, `src/single_instance.rs`, `src/shutdown.rs`, `src/applog.rs` | the life of the app (section 7) |
@@ -201,7 +202,7 @@ use, the lists were the same.
 - The origin is the same in both launchers, so the values can be copied as they are. The hook is
   there: `preload.ts` (which the bridge runs unchanged) asks `takeLegacyLocalStorage` before the
   page starts and writes what it gets into an empty `localStorage`, as it did for the move from
-  `file://`; `shell.rs` answers it, with nothing for now.
+  `file://`; `shell.rs` answers it with what `legacy_storage.rs` read (section 8).
 - On disk: Electron keeps it in `<userData>/Local Storage/leveldb`; WebView2 in
   `<userData>/webview/EBWebView/Default/Local Storage/leveldb`. The windows of
   `openInNewBrowserWindow` keep nothing between runs in Electron; here each site has a folder
@@ -235,7 +236,7 @@ macOS and Linux parts are `cfg`'d and never built (see "Not verified").
 | 10 | `registerPrivilegedSchemes`, `handleAppScheme` | app (section 6) | run |
 | 11 | `getConfigFlags()` | `startup` (`prepared.flags`); the sidecar has its own copy for its modules | code |
 | 12 | `installModules(flags)` (and its two `whenReady` timers: accounts `prefetchAtStart`, Dolphin snapshot makers after 60 s) | sidecar, until each module's crate is switched | run (same module lines) |
-| 13 | `LegacyLocalStorage` (reads file:// localStorage, logs "Moving N localStorage entries", sets `rendererStorageMoved`) | app answers `takeLegacyLocalStorage` with nothing: **not done**, belongs to work package 24 (see "Differences that remain" 14) | run (the line is missing in Tauri's main.log) |
+| 13 | `LegacyLocalStorage` (reads file:// localStorage, logs "Moving N localStorage entries", sets `rendererStorageMoved`) | app `legacy_storage.rs` (work package 24, section 8): the file:// entries from the Electron profile's LevelDB, the same line and setting; and once per web view profile the Electron profile's app://launcher entries | run (section 8); unit |
 | 14 | Hardware Acceleration off: `disableHardwareAcceleration()` and its warning | web view `--disable-gpu` (app, from the setting); the warning by the sidecar at main.ts's place | run (setting off in both: same line, same place; `--disable-gpu` on msedgewebview2) |
 | 15 | `enable-features=DocumentPolicyIncludeJSCallStacksInCrashReports` | web view browser argument (app) | run (on the web view's command line) |
 | 16 | `watchChildProcesses` (`child-process-gone`) | app: WebView2 `ProcessFailed` → `ppo_main::hang_watch` | run (GPU process killed: same line in both) |
@@ -264,8 +265,7 @@ macOS and Linux parts are `cfg`'d and never built (see "Not verified").
 | 39 | `render-process-gone`, `unresponsive`/`responsive` (`watchWindow`) | app: `ProcessFailed` (WebView2 has no "responsive" event: a script's answer stands for it; no JS stack) | run (page process killed: same line) |
 | 40 | `main().catch(log.error)` | each Rust step logs its own failure | code |
 
-Nothing is left as "nobody" except what has no counterpart (rows 17, 19, 21); row 13 belongs to
-work package 24. The sidecar does rows 12, 14 (warning), 24 to 26, 28 (playing), 34 and 36, each
+Nothing is left as "nobody" except what has no counterpart (rows 17, 19, 21). The sidecar does rows 12, 14 (warning), 24 to 26, 28 (playing), 34 and 36, each
 because its module still lives there.
 
 ### Quitting, per path (Windows)
@@ -309,9 +309,92 @@ to the file alone; main.ts's start lines go at main.ts's place. Compared with th
 launcher for the same short sessions (start and close; with each argument above; second start;
 Hardware Acceleration off): the same lines apart from times, the debugging port, the order of
 lines from work that runs at the same time in both, stack frames' file names, and the localStorage
-line of row 13. A line this process logs is written when the old main process's event loop is free,
+line of row 13 (missing then; written since work package 24, section 8). A line this process logs is written when the old main process's event loop is free,
 so it can come after module lines it preceded in Electron (the "Link:" line after the database's
 migrations, still before the page's first line).
+
+## 8. Carrying a profile over (work package 24)
+
+A player who started the Electron launcher on a profile folder and then starts this one on it sees
+what they saw: the page's localStorage is carried over at this launcher's first start. Code:
+`legacy_storage.rs` (the decision, the hand-over, Chromium's key layout) and `leveldb.rs` (the
+files); the original is `main/app_scheme.ts` `LegacyLocalStorage` and `main/preload.ts`.
+
+**How.** `window::create_window` calls `legacy_storage::start` before the window is made (main.ts
+calls `legacyLocalStorage.start()` before `loadURL`); the preload, run unchanged by the bridge, asks
+`takeLegacyLocalStorage` once at app://launcher and writes the pairs it gets into its localStorage
+if that is empty. The answer is the original's shape: `null`, or an array of `[key, value]` text
+pairs. It is given once per run: a reload, or another window, gets `null`.
+
+**What is handed over, and when.** Two markers, each for one move:
+
+| Move | Marker | Entries | Log line (scope `app_scheme`, info) |
+|---|---|---|---|
+| Electron profile's `app://launcher` to this web view | the file `<userData>/webview/electron-local-storage-moved` (empty), written when the answer is given | the Electron profile's app://launcher entries | `Moving N localStorage entries from the Electron launcher's profile` (this launcher's own; no original) |
+| a launcher before app://'s `file://` storage (app_scheme.ts) | the Settings' root `rendererStorageMoved`, set to `true` after the answer through `updateSettings`, as `handOver` does | the file:// entries, when no app://launcher entries are handed over (the Electron launcher's preload writes them only into an empty app:// storage, so where Electron's app:// had entries, those are what it showed) | `Moving N localStorage entries from file:// to app://launcher/` (the original's, N = the file:// entries read) |
+
+Both markers set: nothing is read. A read that fails (or takes more than 5 s, the original's
+`LEGACY_STORAGE_TIMEOUT_MS`) hands over `null`, logs a warning (the original's
+`Could not read the file:// page's localStorage: Error: ...` when the file:// move was due, else
+`Could not read the Electron launcher's localStorage: Error: ...`) and still counts as done, as
+`handOver` sets the setting after a `null`. The marker of the web view's move lives in the web
+view's folder: a player who deletes `webview/` gets the Electron profile's entries again.
+
+**The format read** (`leveldb.rs`). The Electron profile's `<userData>/Local Storage/leveldb`
+(userData is also Electron's sessionData, main.ts), as files, never opened as a database: no lock
+taken, nothing written; the Electron launcher may be running and hold `LOCK`. `CURRENT` names the
+manifest; its version edits give the live tables and the oldest log to replay; tables (`.ldb`,
+`.sst`) are read with their checksums, blocks raw or snappy (`snap`); the logs at or after the
+manifest's log number are replayed in order (Chromium reuses its log across runs, so the newest
+values are often only there), records over 32 KiB blocks put back together, a damaged or torn
+record skipped as leveldb's recovery skips it; the highest sequence number wins per key and a
+deletion removes it. The comparator (`leveldb.BytewiseComparator`, read in the fixtures'
+manifests) does not matter: nothing is looked up by order. Chromium's layout: `VERSION`,
+`META:<origin>`, `METAACCESS:<origin>` hold no entries; `_<origin>\0<key>` holds a value; key and
+value each start with a byte giving their encoding, 0 = UTF-16LE, 1 = Latin-1. Origins:
+`app://launcher` and `file://`. Leveldb's own reader was not used: it opens a database for
+writing (lock, log turned into a table, new manifest), which would change the Electron profile.
+
+**Proof.**
+
+- Fixtures made by the launcher's Electron 34 itself (`tests/fixtures/electron_local_storage/`,
+  `make_fixtures.js`, the app scheme registered as app_scheme.ts does): `clean` (a first run
+  writes 18 app://launcher and 3 file:// keys and quits; a second overwrites, removes, re-adds and
+  adds, and quits: a table and a log), `crashed` (the same, the second run ended without a quit
+  after Chromium committed: the changes only in the log), `crashed_first` (one run ended without
+  a quit: only a log, no table). Values: ASCII, Latin-1, CJK, emoji, empty value, empty key, a
+  NUL inside, Cyrillic key, JSON, 70,001 Latin-1 characters and 34,000 UTF-16 units (both over
+  64 KiB). `expected.json` is what the Electron page read back before the ending and again in a
+  further run after it (the script fails if the two differ). The Rust read gives exactly those
+  maps for both origins in all three (17 app://launcher + 2 file:// keys in `clean` and
+  `crashed`, 18 + 3 in `crashed_first`).
+- Unit tests besides: a log cut at every 997th byte reads and never gives a value that is neither
+  the old nor the new one; a damaged log record is skipped; a missing or damaged table is an
+  error; a leftover older log is not read; both encodings and a lone surrogate; the decision
+  table above; the answer given once and the marker written.
+- End to end (Windows 11, WebView2 158, servers pointed at a closed local port, scratch profiles):
+  the real Electron launcher on an empty profile, its page given 15 keys of those kinds (one
+  removed, one overwritten), closed by its PID; this launcher on that profile: its page's
+  localStorage, read through `parity.mjs eval`, is the same JSON as the Electron page's, byte
+  for byte; main.log has the line; the key `ascii` removed in the page, the launcher closed by
+  its PID (its 11 processes all ended), started again: the same map without `ascii`, no line, no
+  read. The Electron profile's LevelDB files kept their sizes and times. A profile of a launcher
+  before app:// (file:// keys only, no Settings) with an Electron holding its LevelDB open
+  (`LOCK` held): the page got the 3 file:// entries, main.log has both lines, Settings has
+  `rendererStorageMoved: true`. The window opened at 640, 325, 1280 x 750 on the primary screen.
+
+**Stored sessions** (Electron's `safeStorage`) are `ppo-accounts`' (its `PORT_NOTES.md`): on
+Windows it reads the key Electron keeps in `Local State` (DPAPI) and the "v10" values of
+`sessions.json` and `brawlback-session.json`, proved against Electron 34 both ways, so a player
+stays logged in. Not carried over: on Linux with KWallet (KDE) the "v11" tokens (not ported: those
+players log in once more); macOS Keychain and Linux Secret Service code is written but never
+compiled or run. Today the sidecar (Electron) still holds the sessions, so nothing changes until
+the accounts crate is switched; at the switch-over `ppo_accounts::setup` must run before the
+sidecar's Electron starts on the profile (its notes).
+
+**Not carried, and why.** Nothing else of the page is stored (section 6): no cookies, IndexedDB,
+sessionStorage, caches. Chromium's code cache, GPU cache and `Preferences` of the Electron profile
+are the engine's, not the player's.
 
 ## Differences that remain
 
@@ -350,14 +433,14 @@ Each of these is also under "Open decisions" where a choice is needed.
 12. **Drag out of the page and the path of a dropped file are Windows only.** On macOS and Linux
     `onDragStart` logs that it is not built and `getFilePath` gives `""`.
 13. **Pixels**: see section 2.
-14. **The file:// localStorage move** (section 7 row 13): Electron's first start served from app://
-    logs "Moving N localStorage entries from file:// to app://launcher/" and sets
-    `rendererStorageMoved` in Settings; this launcher does neither. Work package 24's.
-15. **Quit's own listeners are waited for**: the Electron launcher does not wait for its `quit`
+14. **Quit's own listeners are waited for**: the Electron launcher does not wait for its `quit`
     listeners and sometimes ends before "Worker pool terminated" is logged; this launcher always
     logs it. (The Rust quit steps will wait too.)
-16. **Lines from this process while the sidecar runs** can come later among the module lines than
+15. **Lines from this process while the sidecar runs** can come later among the module lines than
     in Electron (section 7, "main.log while the sidecar runs"). Gone at the switch-over.
+16. **The page's storage, carried over** (section 8): its own log line at the first start, a
+    lone surrogate in a stored key or value arrives as U+FFFD, and storage the Electron launcher
+    writes after this launcher's first start on the profile is not carried again.
 
 ## Not verified
 
@@ -398,7 +481,11 @@ Each of these is also under "Open decisions" where a choice is needed.
   when the build is packaged, so the build has to set them as webpack's EnvironmentPlugin does.
   The WebView2 runtime has to be on the PC (Windows 11 has it; Windows 10 needs the bootstrapper).
 - **`Cargo.lock`** is changed by this package's dependencies (`windows-core`, `rfd`, the windows
-  crate's features) and was left uncommitted, as the contract says.
+  crate's features; work package 24: `crc`, `snap`) and was left uncommitted, as the contract says.
+- **The coordinator (`PORTING.md`)**: work package 24 closes "The app: the first start does not move
+  the old file:// localStorage" under "Deviations to remove" and the open question "The profile's
+  web storage"; the new open decisions are 14 and 15 above. `PORTING.md` was not edited by the
+  package.
 
 ### What `transition_window.ts` needs from the shell
 
@@ -449,6 +536,9 @@ frame and no drag region cannot be moved by the player anyway), and the screen n
   it is stopped from the Task Manager. Ported as it is.
 - `waitForMainWindow` waits up to 20 s but fails after 10 s or more even when the page did load
   (`retryIdx >= 100`). Ported as it is.
+- `LegacyLocalStorage` sets `rendererStorageMoved` even when the file:// page could not be read
+  (`handOver` runs after a `null`): one failed or slow (over 5 s) first start loses the old
+  storage for good. Ported as it is, and the web view's own move does the same.
 - `second-instance`'s `argv.length === 1` is never true in Electron (it adds
   `--allow-file-access-from-files`); the switch, as last item, is then dropped by `handleOpenFile`.
   Same here.
@@ -493,3 +583,16 @@ frame and no drag region cannot be moved by the player anyway), and the screen n
     over and end at once (quicker; main.log loses those lines, the Hardware Acceleration warning
     among them).
 13. **A bad test switch keeps a windowless process** (ported as is): keep, or end after the box.
+14. **Going back to the Electron launcher after the storage move** (section 8). The Electron
+    profile's LevelDB is never written, so the Electron launcher still shows its own storage as it
+    was. Two consequences: (a) for a profile of a launcher before app://, this launcher sets
+    `rendererStorageMoved` as the Electron launcher would; an Electron launcher started on it
+    afterwards no longer moves its file:// entries and shows an empty app:// storage (the
+    entries are now only in this launcher's web view); (b) what the Electron launcher stores after
+    this launcher's first start is not carried over again (the web view's marker). Leave; or leave
+    the setting to the Electron launcher and keep a marker of this launcher's own for the file://
+    move too (Settings would then differ from what the Electron launcher writes at that start); or
+    carry again when the Electron profile's storage is newer than the marker.
+15. **This launcher's own log line** at the first start ("Moving N localStorage entries from the
+    Electron launcher's profile", info level, so in main.log only in test mode and development):
+    keep, or drop to keep main.log line for line the Electron launcher's.

@@ -4,3 +4,9 @@
 *.zip binary
 *.sqlite binary
 *.dat binary
+# LevelDB files of the Electron profile fixtures (app/tests/fixtures/electron_local_storage).
+app/tests/fixtures/electron_local_storage/**/*.ldb binary
+app/tests/fixtures/electron_local_storage/**/*.log binary
+MANIFEST-* binary
+CURRENT binary
+LOCK binary

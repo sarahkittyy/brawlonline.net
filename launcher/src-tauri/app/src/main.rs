@@ -13,6 +13,8 @@ mod env;
 mod file_drag;
 mod host;
 mod interface_zoom;
+mod legacy_storage;
+mod leveldb;
 mod life;
 mod links;
 mod menu;
