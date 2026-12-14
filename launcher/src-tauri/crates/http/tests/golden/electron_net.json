@@ -3583,6 +3583,156 @@
    ]
   },
   {
+   "name": "request: 308 after GET",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/from",
+     "headers": [
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 308 Moved\r\nLocation: /to?x=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /to?x=1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "7",
+      "Connection",
+      "close"
+     ],
+     "body": "arrived",
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 308,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/to?x=1",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/to?x=1"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "request: 308 after POST",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "method": "POST",
+     "path": "/from",
+     "body": "{}",
+     "headers": [
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 308 Moved\r\nLocation: /to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\nContent-Type: application/json\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{}"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "POST /to HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\nContent-Type: application/json\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{}"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "7",
+      "Connection",
+      "close"
+     ],
+     "body": "arrived",
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 308,
+        "method": "POST",
+        "redirectUrl": "http://127.0.0.1:<p0>/to",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/to"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
    "name": "request: 302 manual",
    "tls": false,
    "calls": [

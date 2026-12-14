@@ -241,14 +241,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -317,6 +309,14 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f870493615bccab0b4a8811ff9da056f32add73e3cc01408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     }
    ],
    "alpn": [
@@ -1184,14 +1184,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -1270,6 +1262,14 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f87048762535055cbe4bf53032a2f2a5886a8eb10649cbf7a8c2d05226c3d4b4769a890b67f408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d750929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     }
    ],
    "alpn": [
@@ -1373,14 +1373,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 36,
      "stream": 1,
@@ -1468,6 +1460,14 @@
      "stream": 1,
      "length": 7,
      "data": "{\"a\":1}"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     }
    ],
    "alpn": [
@@ -1566,6 +1566,14 @@
     {
      "conn": 0,
      "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 0,
+     "port": 0,
      "type": "HEADERS",
      "flags": 36,
      "stream": 1,
@@ -1648,14 +1656,6 @@
      "stream": 1,
      "length": 2,
      "data": "\u0000ÿ"
-    },
-    {
-     "conn": 0,
-     "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
     }
    ],
    "alpn": [
@@ -1752,6 +1752,14 @@
     {
      "conn": 0,
      "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 0,
+     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -1825,14 +1833,6 @@
       "literal-indexed"
      ],
      "block": "83418b089d5c0b8170dc0bed001f8704022f705c0130408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
-    },
-    {
-     "conn": 0,
-     "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
     }
    ],
    "alpn": [
@@ -1929,6 +1929,14 @@
     {
      "conn": 0,
      "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 0,
+     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -2002,14 +2010,6 @@
       "literal-indexed"
      ],
      "block": "0203505554418b089d5c0b8170dc0bed001f8704022f705c0130408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
-    },
-    {
-     "conn": 0,
-     "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
     }
    ],
    "alpn": [
@@ -2312,14 +2312,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 36,
      "stream": 1,
@@ -2438,6 +2430,14 @@
      "stream": 1,
      "length": 35,
      "data": "ghijklmnopqrstuvwxyzabcdefghijklmno"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     },
     {
      "conn": 0,
@@ -2724,14 +2724,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -2800,6 +2792,14 @@
       "literal-indexed"
      ],
      "block": "020644454c455445418b089d5c0b8170dc0bed001f8704022f70408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     }
    ],
    "alpn": [
@@ -3675,14 +3675,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -3756,6 +3748,14 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f870484625b0f4f4085f2b75296bf0131408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     },
     {
      "conn": 0,
@@ -4522,14 +4522,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 36,
      "stream": 1,
@@ -4622,6 +4614,14 @@
      "stream": 1,
      "length": 2,
      "data": "{}"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     },
     {
      "conn": 0,
@@ -5679,14 +5679,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 36,
      "stream": 1,
@@ -5779,6 +5771,14 @@
      "stream": 1,
      "length": 2,
      "data": "{}"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     },
     {
      "conn": 0,
@@ -5971,6 +5971,14 @@
     {
      "conn": 0,
      "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 0,
+     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -6039,14 +6047,6 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f870484625b0f4f408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
-    },
-    {
-     "conn": 0,
-     "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
     }
    ],
    "alpn": [
@@ -6131,6 +6131,14 @@
     {
      "conn": 0,
      "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 0,
+     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -6199,14 +6207,6 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f870484625b0f4f408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
-    },
-    {
-     "conn": 0,
-     "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
     }
    ],
    "alpn": [
@@ -6313,14 +6313,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -6399,6 +6391,14 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f870484625b0f4f5786ba51d85b144f4085f2b1d3396c0179408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     },
     {
      "conn": 1,
@@ -7073,6 +7073,14 @@
     {
      "conn": 0,
      "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 0,
+     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -7141,14 +7149,6 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f8704022f30408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
-    },
-    {
-     "conn": 0,
-     "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
     },
     {
      "conn": 0,
@@ -9017,6 +9017,14 @@
     {
      "conn": 0,
      "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 0,
+     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -9090,14 +9098,6 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f8704022f7a408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd608224014086aec31ec327d785b606be9437"
-    },
-    {
-     "conn": 0,
-     "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
     }
    ],
    "alpn": [
@@ -9545,14 +9545,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -9626,6 +9618,14 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f8704022f7a408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd608224014086aec31ec327d785b606be9437"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     }
    ],
    "alpn": [
@@ -10415,6 +10415,14 @@
     {
      "conn": 0,
      "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 0,
+     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -10488,14 +10496,6 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f8704022f73408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd608224014086aec31ec327d785b606be9437"
-    },
-    {
-     "conn": 0,
-     "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
     }
    ],
    "alpn": [
@@ -10597,6 +10597,14 @@
     {
      "conn": 0,
      "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 0,
+     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -10670,14 +10678,6 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f8704022f73408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd608224014086aec31ec327d785b606be9437"
-    },
-    {
-     "conn": 0,
-     "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
     }
    ],
    "alpn": [
@@ -11429,6 +11429,14 @@
     {
      "conn": 0,
      "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 0,
+     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -11502,14 +11510,6 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f8704836231c9408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd608224014086aec31ec327d785b606be9437"
-    },
-    {
-     "conn": 0,
-     "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
     },
     {
      "conn": 0,
@@ -11991,6 +11991,14 @@
     {
      "conn": 1,
      "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 1,
+     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -12064,14 +12072,6 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f8704022f67408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd608224014086aec31ec327d785b606be9437"
-    },
-    {
-     "conn": 1,
-     "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
     }
    ],
    "alpn": [
@@ -12190,6 +12190,14 @@
     {
      "conn": 0,
      "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 0,
+     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -12265,14 +12273,6 @@
      "block": "82418b089d5c0b8170dc0bed001f8704022f31408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd608224014086aec31ec327d785b606be9437"
     },
     {
-     "conn": 0,
-     "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
      "conn": 1,
      "port": 0,
      "preface": "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
@@ -12309,6 +12309,14 @@
      "flags": 0,
      "stream": 0,
      "increment": 15663105
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     },
     {
      "conn": 1,
@@ -12386,14 +12394,6 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f8704022f32408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd608224014086aec31ec327d785b606be9437"
-    },
-    {
-     "conn": 1,
-     "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
     }
    ],
    "alpn": [
@@ -12658,14 +12658,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -12739,6 +12731,14 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f8704836231c9408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd608224014086aec31ec327d785b606be9437"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     },
     {
      "conn": 0,
@@ -13857,6 +13857,14 @@
     {
      "conn": 0,
      "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 0,
+     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -13940,14 +13948,6 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f87048461141fc7408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd6082240160849c43803f60849c51c02f4086aec31ec327d785b606be9437"
-    },
-    {
-     "conn": 0,
-     "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
     },
     {
      "conn": 0,
@@ -15415,14 +15415,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -15496,6 +15488,14 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f8704022f7272868fd24a881b5b408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50863485a9264faf51842d4b70dd4086aec31ec327d785b606be9437"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     }
    ],
    "alpn": [
@@ -15600,14 +15600,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -15686,6 +15678,14 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f8704926281a4a84afea9a3fca8f78649cb0047193f408cf2b5a82d8b212398d54cb1a4837250937a8c2d05226c3d4b4769a890b67f5886a8eb10649cbf408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d750929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     }
    ],
    "alpn": [
@@ -17660,14 +17660,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -17741,6 +17733,14 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f870484625b0f4f4085f2b75296bf0131408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     },
     {
      "conn": 0,
@@ -19131,14 +19131,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 36,
      "stream": 1,
@@ -19231,6 +19223,14 @@
      "stream": 1,
      "length": 2,
      "data": "{}"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     },
     {
      "conn": 0,
@@ -19722,6 +19722,616 @@
     {
      "conn": 0,
      "port": 0,
+     "type": "HEADERS",
+     "flags": 36,
+     "stream": 1,
+     "priority": {
+      "exclusive": true,
+      "dependency": 0,
+      "weight": 110
+     },
+     "headers": [
+      [
+       ":method",
+       "POST"
+      ],
+      [
+       ":authority",
+       "127.0.0.1:<p0>"
+      ],
+      [
+       ":scheme",
+       "https"
+      ],
+      [
+       ":path",
+       "/from"
+      ],
+      [
+       "content-length",
+       "2"
+      ],
+      [
+       "content-type",
+       "application/json"
+      ],
+      [
+       "x-keep",
+       "1"
+      ],
+      [
+       "sec-fetch-site",
+       "none"
+      ],
+      [
+       "sec-fetch-mode",
+       "no-cors"
+      ],
+      [
+       "sec-fetch-dest",
+       "empty"
+      ],
+      [
+       "user-agent",
+       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36"
+      ],
+      [
+       "accept-encoding",
+       "gzip, deflate, br, zstd"
+      ],
+      [
+       "accept-language",
+       "en-US"
+      ],
+      [
+       "priority",
+       "u=4, i"
+      ]
+     ],
+     "kinds": [
+      "indexed",
+      "literal-indexed",
+      "indexed",
+      "literal",
+      "literal-indexed",
+      "literal-indexed",
+      "literal-indexed",
+      "literal-indexed",
+      "literal-indexed",
+      "literal-indexed",
+      "literal-indexed",
+      "literal-indexed",
+      "literal-indexed",
+      "literal-indexed"
+     ],
+     "block": "83418b089d5c0b8170dc0bed001f870484625b0f4f5c01325f8b1d75d0620d263d4c7441ea4085f2b75296bf0131408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "DATA",
+     "flags": 1,
+     "stream": 1,
+     "length": 2,
+     "data": "{}"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "HEADERS",
+     "flags": 36,
+     "stream": 3,
+     "priority": {
+      "exclusive": true,
+      "dependency": 0,
+      "weight": 110
+     },
+     "headers": [
+      [
+       ":method",
+       "POST"
+      ],
+      [
+       ":authority",
+       "127.0.0.1:<p0>"
+      ],
+      [
+       ":scheme",
+       "https"
+      ],
+      [
+       ":path",
+       "/to"
+      ],
+      [
+       "content-length",
+       "2"
+      ],
+      [
+       "content-type",
+       "application/json"
+      ],
+      [
+       "x-keep",
+       "1"
+      ],
+      [
+       "sec-fetch-site",
+       "none"
+      ],
+      [
+       "sec-fetch-mode",
+       "no-cors"
+      ],
+      [
+       "sec-fetch-dest",
+       "empty"
+      ],
+      [
+       "user-agent",
+       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36"
+      ],
+      [
+       "accept-encoding",
+       "gzip, deflate, br, zstd"
+      ],
+      [
+       "accept-language",
+       "en-US"
+      ],
+      [
+       "priority",
+       "u=4, i"
+      ]
+     ],
+     "kinds": [
+      "indexed",
+      "indexed",
+      "indexed",
+      "literal",
+      "indexed",
+      "indexed",
+      "indexed",
+      "indexed",
+      "indexed",
+      "indexed",
+      "indexed",
+      "indexed",
+      "indexed",
+      "indexed"
+     ],
+     "block": "83c88704826127c7c6c5c4c3c2c1c0bfbe"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "DATA",
+     "flags": 1,
+     "stream": 3,
+     "length": 2,
+     "data": "{}"
+    }
+   ],
+   "alpn": [
+    [
+     "h2",
+     "http/1.1"
+    ]
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "content-type",
+      "text/plain",
+      "content-length",
+      "7"
+     ],
+     "body": "arrived",
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 307,
+        "method": "POST",
+        "redirectUrl": "https://127.0.0.1:<p0>/to",
+        "responseHeaders": {
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/to"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "request: 308 after GET",
+   "server": "h2",
+   "calls": [
+    {
+     "api": "request",
+     "path": "/from",
+     "headers": [
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "status": 308,
+     "headers": [
+      [
+       "location",
+       "/to?x=1"
+      ],
+      [
+       "content-length",
+       "0"
+      ]
+     ]
+    },
+    {
+     "headers": [
+      [
+       "content-type",
+       "text/plain"
+      ],
+      [
+       "content-length",
+       "7"
+      ]
+     ],
+     "body": "arrived"
+    }
+   ],
+   "frames": [
+    {
+     "conn": 0,
+     "port": 0,
+     "preface": "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 0,
+     "stream": 0,
+     "settings": [
+      [
+       1,
+       65536
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       4,
+       6291456
+      ],
+      [
+       6,
+       262144
+      ]
+     ]
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "WINDOW_UPDATE",
+     "flags": 0,
+     "stream": 0,
+     "increment": 15663105
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "HEADERS",
+     "flags": 37,
+     "stream": 1,
+     "priority": {
+      "exclusive": true,
+      "dependency": 0,
+      "weight": 110
+     },
+     "headers": [
+      [
+       ":method",
+       "GET"
+      ],
+      [
+       ":authority",
+       "127.0.0.1:<p0>"
+      ],
+      [
+       ":scheme",
+       "https"
+      ],
+      [
+       ":path",
+       "/from"
+      ],
+      [
+       "x-keep",
+       "1"
+      ],
+      [
+       "sec-fetch-site",
+       "none"
+      ],
+      [
+       "sec-fetch-mode",
+       "no-cors"
+      ],
+      [
+       "sec-fetch-dest",
+       "empty"
+      ],
+      [
+       "user-agent",
+       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36"
+      ],
+      [
+       "accept-encoding",
+       "gzip, deflate, br, zstd"
+      ],
+      [
+       "accept-language",
+       "en-US"
+      ],
+      [
+       "priority",
+       "u=4, i"
+      ]
+     ],
+     "kinds": [
+      "indexed",
+      "literal-indexed",
+      "indexed",
+      "literal",
+      "literal-indexed",
+      "literal-indexed",
+      "literal-indexed",
+      "literal-indexed",
+      "literal-indexed",
+      "literal-indexed",
+      "literal-indexed",
+      "literal-indexed"
+     ],
+     "block": "82418b089d5c0b8170dc0bed001f870484625b0f4f4085f2b75296bf0131408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "HEADERS",
+     "flags": 37,
+     "stream": 3,
+     "priority": {
+      "exclusive": true,
+      "dependency": 0,
+      "weight": 110
+     },
+     "headers": [
+      [
+       ":method",
+       "GET"
+      ],
+      [
+       ":authority",
+       "127.0.0.1:<p0>"
+      ],
+      [
+       ":scheme",
+       "https"
+      ],
+      [
+       ":path",
+       "/to?x=1"
+      ],
+      [
+       "x-keep",
+       "1"
+      ],
+      [
+       "sec-fetch-site",
+       "none"
+      ],
+      [
+       "sec-fetch-mode",
+       "no-cors"
+      ],
+      [
+       "sec-fetch-dest",
+       "empty"
+      ],
+      [
+       "user-agent",
+       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36"
+      ],
+      [
+       "accept-encoding",
+       "gzip, deflate, br, zstd"
+      ],
+      [
+       "accept-language",
+       "en-US"
+      ],
+      [
+       "priority",
+       "u=4, i"
+      ]
+     ],
+     "kinds": [
+      "indexed",
+      "indexed",
+      "indexed",
+      "literal",
+      "indexed",
+      "indexed",
+      "indexed",
+      "indexed",
+      "indexed",
+      "indexed",
+      "indexed",
+      "indexed"
+     ],
+     "block": "82c68704866127ff3cc01fc5c4c3c2c1c0bfbe"
+    }
+   ],
+   "alpn": [
+    [
+     "h2",
+     "http/1.1"
+    ]
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "content-type",
+      "text/plain",
+      "content-length",
+      "7"
+     ],
+     "body": "arrived",
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 308,
+        "method": "GET",
+        "redirectUrl": "https://127.0.0.1:<p0>/to?x=1",
+        "responseHeaders": {
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/to?x=1"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "request: 308 after POST",
+   "server": "h2",
+   "calls": [
+    {
+     "api": "request",
+     "method": "POST",
+     "path": "/from",
+     "body": "{}",
+     "headers": [
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "status": 308,
+     "headers": [
+      [
+       "location",
+       "/to"
+      ],
+      [
+       "content-length",
+       "0"
+      ]
+     ]
+    },
+    {
+     "headers": [
+      [
+       "content-type",
+       "text/plain"
+      ],
+      [
+       "content-length",
+       "7"
+      ]
+     ],
+     "body": "arrived"
+    }
+   ],
+   "frames": [
+    {
+     "conn": 0,
+     "port": 0,
+     "preface": "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 0,
+     "stream": 0,
+     "settings": [
+      [
+       1,
+       65536
+      ],
+      [
+       2,
+       0
+      ],
+      [
+       4,
+       6291456
+      ],
+      [
+       6,
+       262144
+      ]
+     ]
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "WINDOW_UPDATE",
+     "flags": 0,
+     "stream": 0,
+     "increment": 15663105
+    },
+    {
+     "conn": 0,
+     "port": 0,
      "type": "SETTINGS",
      "flags": 1,
      "stream": 0,
@@ -19941,7 +20551,7 @@
      "events": [
       {
        "redirect": {
-        "statusCode": 307,
+        "statusCode": 308,
         "method": "POST",
         "redirectUrl": "https://127.0.0.1:<p0>/to",
         "responseHeaders": {
@@ -20025,6 +20635,14 @@
     {
      "conn": 0,
      "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 0,
+     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -20093,14 +20711,6 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f870484625b0f4f408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
-    },
-    {
-     "conn": 0,
-     "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
     }
    ],
    "alpn": [
@@ -20199,14 +20809,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -20275,6 +20877,14 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f870484625b0f4f408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     }
    ],
    "alpn": [
@@ -21162,6 +21772,14 @@
     {
      "conn": 0,
      "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 0,
+     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -21230,14 +21848,6 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f8704022f30408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
-    },
-    {
-     "conn": 0,
-     "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
     },
     {
      "conn": 0,
@@ -24064,14 +24674,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -24140,6 +24742,14 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f8704022f7a408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     }
    ],
    "alpn": [
@@ -24390,14 +25000,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -24466,6 +25068,14 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f8704022f7a408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     }
    ],
    "alpn": [
@@ -25214,6 +25824,14 @@
     {
      "conn": 0,
      "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 0,
+     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -25282,14 +25900,6 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f8704836231c9408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
-    },
-    {
-     "conn": 0,
-     "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
     }
    ],
    "alpn": [
@@ -25920,14 +26530,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -25996,6 +26598,14 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f8704836231c9408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     }
    ],
    "alpn": [
@@ -27952,14 +28562,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -28028,6 +28630,14 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f87048461141fc7408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     },
     {
      "conn": 0,
@@ -28450,14 +29060,6 @@
     {
      "conn": 0,
      "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
-    },
-    {
-     "conn": 0,
-     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -28526,6 +29128,14 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f8704022f61408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd4086aec31ec327d785b606be9437"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
     }
    ],
    "alpn": [
@@ -28632,6 +29242,162 @@
      ],
      "body": "ok",
      "events": []
+    }
+   ]
+  },
+  {
+   "name": "fetch: 308 over HTTP/1.1",
+   "server": "h1",
+   "calls": [
+    {
+     "api": "fetch",
+     "method": "POST",
+     "path": "/from",
+     "body": "{}",
+     "headers": [
+      [
+       "Content-Type",
+       "application/json"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 308 Moved\r\nLocation: /to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\ncontent-type: application/json\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: c=1; h2a=1; h2b=2\r\n\r\n{}"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "POST /to HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\ncontent-type: application/json\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: c=1; h2a=1; h2b=2\r\n\r\n{}"
+    }
+   ],
+   "alpn": [
+    [
+     "h2",
+     "http/1.1"
+    ],
+    [
+     "h2",
+     "http/1.1"
+    ]
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "7"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "arrived"
+    }
+   ]
+  },
+  {
+   "name": "request: 308 over HTTP/1.1",
+   "server": "h1",
+   "calls": [
+    {
+     "api": "request",
+     "method": "POST",
+     "path": "/from",
+     "body": "{}",
+     "headers": [
+      [
+       "Content-Type",
+       "application/json"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 308 Moved\r\nLocation: /to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\nContent-Type: application/json\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{}"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "POST /to HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\nContent-Type: application/json\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{}"
+    }
+   ],
+   "alpn": [
+    [
+     "h2",
+     "http/1.1"
+    ],
+    [
+     "h2",
+     "http/1.1"
+    ]
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "7",
+      "Connection",
+      "close"
+     ],
+     "body": "arrived",
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 308,
+        "method": "POST",
+        "redirectUrl": "https://127.0.0.1:<p0>/to",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/to"
+         ]
+        }
+       }
+      }
+     ]
     }
    ]
   },
@@ -28868,6 +29634,14 @@
     {
      "conn": 0,
      "port": 0,
+     "type": "SETTINGS",
+     "flags": 1,
+     "stream": 0,
+     "settings": []
+    },
+    {
+     "conn": 0,
+     "port": 0,
      "type": "HEADERS",
      "flags": 37,
      "stream": 1,
@@ -28951,14 +29725,6 @@
       "literal-indexed"
      ],
      "block": "82418b089d5c0b8170dc0bed001f87048360f449408a4148b4a549275906497f83a8f517408a4148b4a549275a93c85f85a8eb10f623408a4148b4a549275a42a13f842d35a7d77af2d07f66a281b0dae053fae46aa43f8429a77a8102e0fb5391aa71afb53cb8d7f6a435d74179163cc64b0db2eaecb8a7f59b1efd19fe94a0dd4aa62293a9ffb52ed83f146aaa83545600b8570297a7b0f49580b225c0bb8f32d2e20814c141489b0f530cb4bb6bbca6e1ca3b0cc36cbabb2e7f50929bd9abfa5242cb40d25fa523b3e94f684c9f51842d4b70dd6082240160849c43803f60849c51c02f4086aec31ec327d785b606be9437"
-    },
-    {
-     "conn": 0,
-     "port": 0,
-     "type": "SETTINGS",
-     "flags": 1,
-     "stream": 0,
-     "settings": []
     },
     {
      "conn": 1,

@@ -48,7 +48,7 @@ server, not a client (ppo-brawlback's own).
 
 ## What each stack writes (all from the golden runs)
 
-**undici fetch** (`node_stacks.json`, 140 fetch cases): request line; `host` (the URL's: a caller's
+**undici fetch** (`node_stacks.json`, 143 fetch cases): request line; `host` (the URL's: a caller's
 `Host` is dropped); `connection: keep-alive` (`close` for HEAD or a caller's `Connection: close`); the
 caller's headers in insertion order, the case of the first of each name, repeats joined with ", " (a
 `Headers` object is taken as its list: the same); `content-type: text/plain;charset=UTF-8` for a text body
@@ -95,7 +95,7 @@ lower-case name). `net.fetch`'s answer has `url` "" and `redirected` false. Erro
 `net.fetch` types a text body without a `Content-Type` as `text/plain;charset=UTF-8` (a sorted caller header);
 `net.request` does not.
 
-**Electron net over HTTP/2** (`electron_h2.json`, 127 cases; `h2.rs`, `hpack.rs`): when the server picks h2,
+**Electron net over HTTP/2** (`electron_h2.json`, 131 cases; `h2.rs`, `hpack.rs`): when the server picks h2,
 the connection starts with the preface, SETTINGS `HEADER_TABLE_SIZE 65536, ENABLE_PUSH 0, INITIAL_WINDOW_SIZE
 6291456, MAX_HEADER_LIST_SIZE 262144` in that order, and WINDOW_UPDATE 15663105 on stream 0; the SETTINGS ACK
 goes when the server's SETTINGS are read (before or after the first HEADERS: both happen). A request is one
@@ -169,8 +169,9 @@ with its default policy; `huffman.rs` is RFC 7541's code table (taken from the `
   ACK is compared by count per connection, not by position. `PPO_HTTP_CASE=<part of a name>` runs only the
   matching cases (in the script and in the test).
 - `cargo test -p ppo-http`: 2 unit tests (errno names, an HPACK round trip), `golden_electron_net` (91 cases,
-  now also comparing the ALPN offered: `h2, http/1.1`), `golden_electron_h2` (127 cases), `golden_node_stacks`
-  (155 cases): all pass.
+  also comparing the ALPN offered: `h2, http/1.1`), `golden_electron_h2` (131 cases), `golden_node_stacks`
+  (158 cases): all pass. (`golden_node_stacks` failed once in four runs on 2026-12-14 with output that was
+  not kept; it passed the three others. Its keep-alive cases depend on timing: see "Keep-alive timing".)
 
 Making the files again: `node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/node_stacks.golden.ts > src-tauri/crates/http/tests/golden/node_stacks.json`
 (about 2 minutes) and `node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/electron_net.golden.ts <empty scratch folder> > src-tauri/crates/http/tests/golden/electron_net.json`
@@ -262,16 +263,20 @@ half; nothing here touches the other crates.
   database: the art host's cookies are sent after a restart there, not here), cookie attributes other than
   `Path`, `Domain` and `Max-Age=0` ignored; a body's `Content-Type` when `net.fetch` is given text without
   one was not captured; zstd answers are unpacked at their end, not piece by piece.
-- **Errors not compared with the original:** brotli's error text and code (Node: `Decompression failed`
-  with a `ERR__ERROR_FORMAT_*` code, here a placeholder); a name that does not resolve (Node's
-  `getaddrinfo ENOTFOUND <host>` is written, not run); undici's connect timeout text (undici 6.21 may add
-  the address and timeout to `Connect Timeout Error`); `read ECONNRESET` in the middle of a body.
+- **Errors not compared with the original:** a name that does not resolve (Node's `getaddrinfo ENOTFOUND
+  <host>`, Chromium's `net::ERR_NAME_NOT_RESOLVED`, are written, not run: any name that does not resolve
+  locally makes the resolver ask the network's DNS server, which a golden run may not contact); undici's
+  connect timeout text (undici 6.21 may add the address and timeout to `Connect Timeout Error`; a connection
+  that times out needs an address that does not answer, and nothing on 127.0.0.1 does that: a closed port is
+  refused at once); `read ECONNRESET` in the middle of a body. (brotli's error is now proved:
+  `Decompression failed` with `ERR_PADDING_2`, `ERR_CL_SPACE`, ...: `node_stacks.json`, "damaged br", "br
+  with a damaged middle"; a cut brotli stream ends without an error, "br cut short".)
 
 ## Not covered by the golden runs
 
-- `net.request` after a 308: in the Electron run the request never finished (15 s) and the following
-  cases received its leftover request, so 308 is left out for `net.request` (in `net.fetch` it is in).
-  The port follows a 308 like a 307.
+- (Proved now: `net.request` after a 308, over plain HTTP/1.1 in `electron_net.json`, over TLS HTTP/1.1 and
+  HTTP/2 in `electron_h2.json`; the request is sent again with its method and body, as after a 307. The
+  earlier run where it never finished was not seen again.)
 - Answers with `Transfer-Encoding` and `Content-Length` together, obsolete line folding, a gzip of several
   members: llhttp's lenient flags were not explored.
 
@@ -281,6 +286,11 @@ half; nothing here touches the other crates.
 2. Switch the clients (list above), one crate at a time, each with its golden tests rerun.
 3. `ppo-main`'s update engine through `NetSession` (it keeps its own golden files; the header lines in its
    PORT_NOTES change from "Differences" to proved).
+4. Within this crate, if wanted: `golden_node_stacks`' one unexplained failure (run it in a loop with
+   `> file 2>&1` and read the differing case); HTTP/2 cases for a server's SETTINGS other than
+   `MAX_CONCURRENT_STREAMS 100` (a smaller header table, a larger frame size, a stream limit of 1 with three
+   requests at once) and for answers large enough to need this side's WINDOW_UPDATEs (over 3 MB), each a case
+   in `electron_h2.golden.ts` and the same in `tests/common/h2_server.rs`.
 
 ## Needs from others
 

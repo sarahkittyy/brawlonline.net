@@ -5747,6 +5747,163 @@
    ]
   },
   {
+   "name": "damaged br",
+   "stack": "fetch",
+   "tls": false,
+   "calls": [
+    {
+     "path": "/z"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Encoding: br\r\nContent-Length: 36\r\nConnection: close\r\n\r\nnot brotli at all, not brotli at all"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /z HTTP/1.1\r\nhost: 127.0.0.1:<p0>\r\nconnection: keep-alive\r\naccept: */*\r\naccept-language: *\r\nsec-fetch-mode: cors\r\nuser-agent: node\r\naccept-encoding: gzip, deflate\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "http://127.0.0.1:<p0>/z",
+     "redirected": false,
+     "type": "basic",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-encoding",
+       "br"
+      ],
+      [
+       "content-length",
+       "36"
+      ]
+     ],
+     "getSetCookie": [],
+     "bodyError": {
+      "name": "TypeError",
+      "message": "terminated",
+      "cause": {
+       "name": "Error",
+       "message": "Decompression failed",
+       "code": "ERR_PADDING_2"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "br with a damaged middle",
+   "stack": "fetch",
+   "tls": false,
+   "calls": [
+    {
+     "path": "/z"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Encoding: br\r\nContent-Length: 34\r\nConnection: close\r\n\r\n\u001bÓ\u0003ø\u001d©S»q\rÂ2F§ÚðUì-;©§°\u0004\u0001xÔh\u0017w\r"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /z HTTP/1.1\r\nhost: 127.0.0.1:<p0>\r\nconnection: keep-alive\r\naccept: */*\r\naccept-language: *\r\nsec-fetch-mode: cors\r\nuser-agent: node\r\naccept-encoding: gzip, deflate\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "http://127.0.0.1:<p0>/z",
+     "redirected": false,
+     "type": "basic",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-encoding",
+       "br"
+      ],
+      [
+       "content-length",
+       "34"
+      ]
+     ],
+     "getSetCookie": [],
+     "bodyError": {
+      "name": "TypeError",
+      "message": "terminated",
+      "cause": {
+       "name": "Error",
+       "message": "Decompression failed",
+       "code": "ERR_CL_SPACE"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "br cut short",
+   "stack": "fetch",
+   "tls": false,
+   "calls": [
+    {
+     "path": "/z"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Encoding: br\r\nContent-Length: 10\r\nConnection: close\r\n\r\n\u001b0\u0000ø\u001d©S»q"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /z HTTP/1.1\r\nhost: 127.0.0.1:<p0>\r\nconnection: keep-alive\r\naccept: */*\r\naccept-language: *\r\nsec-fetch-mode: cors\r\nuser-agent: node\r\naccept-encoding: gzip, deflate\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "http://127.0.0.1:<p0>/z",
+     "redirected": false,
+     "type": "basic",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-encoding",
+       "br"
+      ],
+      [
+       "content-length",
+       "10"
+      ]
+     ],
+     "getSetCookie": [],
+     "body": ""
+    }
+   ]
+  },
+  {
    "name": "gzip of a 204",
    "stack": "fetch",
    "tls": false,

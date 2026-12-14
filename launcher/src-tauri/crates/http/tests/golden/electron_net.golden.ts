@@ -129,8 +129,7 @@ for (const api of ["fetch", "request"] as const) {
     one("HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n"),
   );
   add(`${api}: DELETE`, [{ api, method: "DELETE", path: "/p" }], one(ok()));
-  // (net.request never finished after a 308 in this session: left out, see PORT_NOTES.md)
-  for (const status of api === "fetch" ? [301, 302, 303, 307, 308] : [301, 302, 303, 307]) {
+  for (const status of [301, 302, 303, 307, 308]) {
     add(
       `${api}: ${status} after GET`,
       [{ api, path: "/from", headers: [["X-Keep", "1"]] }],

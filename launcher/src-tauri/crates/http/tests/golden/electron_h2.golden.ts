@@ -156,8 +156,7 @@ for (const api of ["fetch", "request"] as const) {
   add(`${api}: HEAD`, [{ api, method: "HEAD", path: "/p" }], [{ headers: [["content-length", "10"]] }]);
   add(`${api}: DELETE`, [{ api, method: "DELETE", path: "/p" }], [ok()]);
   add(`${api}: PATCH with a body`, [{ api, method: "PATCH", path: "/p", body: "x=1" }], [ok()]);
-  // (net.request never finished after a 308 over HTTP/1.1: left out here too, see PORT_NOTES.md)
-  for (const status of api === "fetch" ? [301, 302, 303, 307, 308] : [301, 302, 303, 307]) {
+  for (const status of [301, 302, 303, 307, 308]) {
     add(
       `${api}: ${status} after GET`,
       [{ api, path: "/from", headers: [["X-Keep", "1"]] }],
@@ -309,6 +308,17 @@ for (const api of ["fetch", "request"] as const) {
   add(`${api}: server with h2 only`, [{ api, path: "/a" }], [ok()], "h2-only");
   add(`${api}: server with http/1.1 only`, [{ api, path: "/a" }], [{ raw: h1ok() }], "h1");
   add(`${api}: server without ALPN`, [{ api, path: "/a" }], [{ raw: h1ok() }], "none");
+}
+for (const api of ["fetch", "request"] as const) {
+  add(
+    `${api}: 308 over HTTP/1.1`,
+    [{ api, method: "POST", path: "/from", body: "{}", headers: [["Content-Type", "application/json"]] }],
+    [
+      { raw: "HTTP/1.1 308 Moved\r\nLocation: /to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" },
+      { raw: h1ok("arrived") },
+    ],
+    "h1",
+  );
 }
 add("fetch: timeout before the answer", [{ api: "fetch", path: "/slow", timeoutMs: 400 }], [{ hang: true }]);
 // Last: Chromium remembers a server that asked for HTTP/1.1 and offers it http/1.1 only from then on.

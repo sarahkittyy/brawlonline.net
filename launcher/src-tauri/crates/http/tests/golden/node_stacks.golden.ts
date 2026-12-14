@@ -346,6 +346,22 @@ fetchCase("identity", [{ path: "/z" }], one(encoded("identity", text)));
 fetchCase("an encoding fetch does not know", [{ path: "/z" }], one(encoded("zstd", text)));
 fetchCase("damaged gzip", [{ path: "/z" }], one(encoded("gzip", Buffer.from("not gzip at all"))));
 fetchCase("gzip cut short", [{ path: "/z" }], one(encoded("gzip", zlib.gzipSync(text).subarray(0, 20))));
+fetchCase("damaged br", [{ path: "/z" }], one(encoded("br", Buffer.from("not brotli at all, not brotli at all"))));
+fetchCase(
+  "br with a damaged middle",
+  [{ path: "/z" }],
+  one(
+    encoded(
+      "br",
+      (() => {
+        const packed = zlib.brotliCompressSync(Buffer.from(text.toString().repeat(20)));
+        packed[Math.floor(packed.length / 2)] ^= 0xff;
+        return packed;
+      })(),
+    ),
+  ),
+);
+fetchCase("br cut short", [{ path: "/z" }], one(encoded("br", zlib.brotliCompressSync(text).subarray(0, 10))));
 fetchCase(
   "gzip of a 204",
   [{ path: "/z" }],
