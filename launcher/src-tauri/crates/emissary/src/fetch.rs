@@ -220,6 +220,7 @@ async fn release_of(dir: &str, tag: &str) -> serde_json::Value {
             names.push(e.file_name().to_string_lossy().into_owned());
         }
     }
+    ppo_common::node_fs::sort_as_readdir(&mut names, |n| n);
     let mut assets = Vec::new();
     for name in names {
         if let Ok(stat) = tokio::fs::metadata(join(&[dir, tag, &name])).await {
@@ -259,6 +260,7 @@ impl Fetch for LocalReleases {
                             }
                         }
                     }
+                    ppo_common::node_fs::sort_as_readdir(&mut dirs, |n| n);
                     ppo_common::js::sort_by_number(&mut dirs, |a, b| compare_tags(a, b));
                     tag = dirs.pop();
                 }

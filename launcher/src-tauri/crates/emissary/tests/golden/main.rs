@@ -1,5 +1,7 @@
 //! The golden files (`<name>.json`, made by `<name>.golden.ts` from the TypeScript): the Rust gives
 //! the same. One test per file; this binary is its own, as the log is captured for the process.
+// (The endpoints test is Windows' only: its helpers are unused elsewhere.)
+#![cfg_attr(not(windows), allow(dead_code, unused_imports))]
 
 use std::sync::{Arc, Mutex};
 
@@ -151,6 +153,10 @@ fn pure() {
 }
 
 /// The add-on's endpoints through setup.rs, as endpoints.golden.ts runs setup.ts.
+// Windows' answer: the stand-in releases of the golden run hold Windows downloads only, so on macOS
+// and Linux the install finds no download for this computer and every later step differs; the
+// paths in the answers have Windows' separator too (UNIX_BUILD.md).
+#[cfg(windows)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn endpoints() {
     let expected = golden("endpoints.json");

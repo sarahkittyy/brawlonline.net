@@ -417,6 +417,7 @@ pub async fn seed_playback_user_data(play_user_data: &str, user_data: &str) -> E
             names.push(e.file_name().to_string_lossy().into_owned());
         }
     }
+    ppo_common::node_fs::sort_as_readdir(&mut names, |n| n);
     for name in names {
         let from = node_path::join(&[&cache, &name]);
         let to = node_path::join(&[user_data, "Cache", &name]);

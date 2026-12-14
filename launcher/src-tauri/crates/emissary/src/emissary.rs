@@ -427,6 +427,7 @@ async fn read_dir_names(dir: &str) -> std::io::Result<Vec<String>> {
     while let Some(e) = entries.next_entry().await? {
         out.push(e.file_name().to_string_lossy().into_owned());
     }
+    ppo_common::node_fs::sort_as_readdir(&mut out, |n| n);
     Ok(out)
 }
 
@@ -438,6 +439,7 @@ async fn read_dir_types(dir: &str) -> Result<Vec<(String, bool, bool)>, Emissary
         let t = e.file_type().await.map_err(|err| EmissaryError::io(&err, "scandir", dir))?;
         out.push((e.file_name().to_string_lossy().into_owned(), t.is_dir(), t.is_symlink()));
     }
+    ppo_common::node_fs::sort_as_readdir(&mut out, |e| &e.0);
     Ok(out)
 }
 
