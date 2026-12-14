@@ -368,7 +368,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 10 | accounts | `accounts/` | `ppo-accounts` | ported (Windows; macOS/Linux keyring code never built) |
 | 11 | game_assets | `game_assets/` | `ppo-game-assets` | ported (Windows) |
 | 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | ported (Windows) |
-| 13 | spectate | `spectate/` | `ppo-spectate` | ported (Windows) |
+| 13 | spectate | `spectate/` | `ppo-spectate` | ported (Windows); its endpoints test fails on some runs, cause being found |
 | 14 | dolphin install | `dolphin/install/`, `brawlback/remote_zip.ts` | `ppo-dolphin-install` | doing |
 | 15 | dolphin mods: the files | `dolphin/mods/` except the manager | `ppo-dolphin-mods` | doing |
 | 15b | dolphin mods: the manager | `mods_manager.ts`, `setup.ts`, `ipc.ts` | `ppo-dolphin-mods` | todo (after 15) |
