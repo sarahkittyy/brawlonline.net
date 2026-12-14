@@ -1,0 +1,483 @@
+//! project_punch.test.ts: "helpers" and "ProjectPunch".
+
+use ppo_brawl_assets::fat32::FatImage;
+use ppo_brawl_assets::fat32_writer::Fat32Volume;
+use ppo_brawl_assets::testing::fat_image::{make_empty_fat32_image, pattern, EmptyFat32};
+use ppo_common::download::{Body, FetchResponse, Transport};
+use ppo_common::fetch_error::JsError;
+use ppo_dolphin_install::paths::PLUGIN_SD_PATH;
+use ppo_project_punch::project_punch::*;
+use ppo_project_punch::types::{JobKind, JobPhase, ProjectPunchState};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::io::Write;
+use std::sync::{Arc, Mutex};
+
+fn sha256(b: &[u8]) -> String {
+    Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect()
+}
+
+// A codeset with BootToCSS v5.4's default case somewhere in it, ending as a codeset does.
+const BOOT: [u32; 6] = [0x41a0ff84, 0x38951b54, 0x38a00000, 0x48000038, 0x38951c94, 0x38a00014];
+const GCT_END: [u8; 8] = [0xf0, 0, 0, 0, 0, 0, 0, 0];
+
+fn codeset(seed: u32) -> Vec<u8> {
+    let mut b = pattern(4096, seed);
+    for (i, w) in BOOT.iter().enumerate() {
+        b[0x400 + i * 4..0x404 + i * 4].copy_from_slice(&w.to_be_bytes());
+    }
+    let n = b.len();
+    b[n - 8..].copy_from_slice(&GCT_END);
+    b
+}
+
+fn word(b: &[u8], at: usize) -> u32 {
+    u32::from_be_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]])
+}
+
+fn includes(hay: &[u8], needle: &[u8]) -> bool {
+    hay.windows(needle.len()).any(|w| w == needle)
+}
+
+fn has_menu_pad_codes(b: Option<&[u8]>) -> bool {
+    b.is_some_and(|b| includes(b, menu_pad_codes_bytes()) && b[b.len() - 8..] == GCT_END)
+}
+
+/// yazl's ZipFile with `addBuffer` of each file (deflated), as a plain zip.
+fn zip_of(files: &[(&str, Vec<u8>)]) -> Vec<u8> {
+    let mut parts: Vec<u8> = Vec::new();
+    let mut central: Vec<u8> = Vec::new();
+    for (name, data) in files {
+        let offset = parts.len() as u32;
+        let mut e = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
+        e.write_all(data).unwrap();
+        let packed = e.finish().unwrap();
+        let crc = ppo_dolphin_install::remote_zip::crc32(data, 0);
+        let name = name.as_bytes();
+        let mut local = vec![0u8; 30];
+        local[0..4].copy_from_slice(&0x0403_4b50u32.to_le_bytes());
+        local[4..6].copy_from_slice(&20u16.to_le_bytes());
+        local[8..10].copy_from_slice(&8u16.to_le_bytes());
+        local[14..18].copy_from_slice(&crc.to_le_bytes());
+        local[18..22].copy_from_slice(&(packed.len() as u32).to_le_bytes());
+        local[22..26].copy_from_slice(&(data.len() as u32).to_le_bytes());
+        local[26..28].copy_from_slice(&(name.len() as u16).to_le_bytes());
+        let mut header = vec![0u8; 46];
+        header[0..4].copy_from_slice(&0x0201_4b50u32.to_le_bytes());
+        header[4..6].copy_from_slice(&20u16.to_le_bytes());
+        header[6..8].copy_from_slice(&20u16.to_le_bytes());
+        header[10..12].copy_from_slice(&8u16.to_le_bytes());
+        header[16..20].copy_from_slice(&crc.to_le_bytes());
+        header[20..24].copy_from_slice(&(packed.len() as u32).to_le_bytes());
+        header[24..28].copy_from_slice(&(data.len() as u32).to_le_bytes());
+        header[28..30].copy_from_slice(&(name.len() as u16).to_le_bytes());
+        header[42..46].copy_from_slice(&offset.to_le_bytes());
+        central.extend_from_slice(&header);
+        central.extend_from_slice(name);
+        parts.extend_from_slice(&local);
+        parts.extend_from_slice(name);
+        parts.extend_from_slice(&packed);
+    }
+    let offset = parts.len() as u32;
+    let mut end = vec![0u8; 22];
+    end[0..4].copy_from_slice(&0x0605_4b50u32.to_le_bytes());
+    end[8..10].copy_from_slice(&(files.len() as u16).to_le_bytes());
+    end[10..12].copy_from_slice(&(files.len() as u16).to_le_bytes());
+    end[12..16].copy_from_slice(&(central.len() as u32).to_le_bytes());
+    end[16..20].copy_from_slice(&offset.to_le_bytes());
+    parts.extend_from_slice(&central);
+    parts.extend_from_slice(&end);
+    parts
+}
+
+fn read_on_card(image: &str, p: &str) -> Option<Vec<u8>> {
+    let mut fat = FatImage::open(image).unwrap();
+    let out = if fat.exists(p).unwrap() { Some(fat.read_file(p).unwrap()) } else { None };
+    fat.close().unwrap();
+    out
+}
+
+fn write_on_card(image: &str, files: &[(&str, Vec<u8>)]) {
+    let mut vol = Fat32Volume::open_with(image, true).unwrap();
+    for (p, d) in files {
+        vol.write_file(p, d).unwrap();
+    }
+    vol.close().unwrap();
+}
+
+#[derive(Clone)]
+struct FakeRelease {
+    tag: String,
+    zip: Vec<u8>,
+    digest: Option<String>,
+}
+
+struct VecBody(Option<Vec<u8>>);
+
+impl Body for VecBody {
+    fn chunk(&mut self) -> futures::future::BoxFuture<'_, Result<Option<Vec<u8>>, JsError>> {
+        let p = self.0.take();
+        Box::pin(async move {
+            // A piece at a time, so a Cancel finds the download under way.
+            tokio::task::yield_now().await;
+            Ok(p)
+        })
+    }
+}
+
+fn answer(status: u16, body: Vec<u8>) -> FetchResponse {
+    FetchResponse { status, status_text: String::new(), headers: vec![], body: Some(Box::new(VecBody(Some(body)))) }
+}
+
+struct FakeGitHub {
+    release: Arc<Mutex<FakeRelease>>,
+    calls: Mutex<Vec<String>>,
+}
+
+impl Transport for FakeGitHub {
+    fn fetch<'a>(&'a self, url: &'a str, _headers: &'a [(&'static str, String)]) -> ppo_common::download::BoxFuture<'a, Result<FetchResponse, JsError>> {
+        self.calls.lock().unwrap().push(url.to_owned());
+        let r = self.release.lock().unwrap().clone();
+        let name = format!("ProjectPunch-{}.zip", &r.tag[1..]);
+        let res = if url.starts_with(PROJECT_PUNCH_API) {
+            let body = json!({
+                "tag_name": r.tag,
+                "assets": [{
+                    "name": name,
+                    "size": r.zip.len(),
+                    "digest": r.digest.clone().unwrap_or_else(|| format!("sha256:{}", sha256(&r.zip))),
+                    "browser_download_url": format!("https://github.com/WispSSBM/ProjectPunch/releases/download/{}/{name}", r.tag),
+                }],
+            });
+            answer(200, body.to_string().into_bytes())
+        } else if url.ends_with(&name) {
+            answer(200, r.zip.clone())
+        } else {
+            answer(404, Vec::new())
+        };
+        Box::pin(async move { Ok(res) })
+    }
+}
+
+mod helpers {
+    use super::*;
+
+    #[test]
+    fn points_boot_to_css_s_default_case_at_training() {
+        let data = codeset(1);
+        let out = patch_boot_to_training(&data).unwrap();
+        assert_eq!(word(&out, 0x404), 0x38951870);
+        assert_eq!(out[..0x404], data[..0x404]);
+        assert_eq!(out[0x408..], data[0x408..]);
+        assert_eq!(word(&data, 0x404), 0x38951b54);
+        assert_eq!(patch_boot_to_training(&pattern(4096, 2)), None);
+        // Patched already (an update of the kept card): found, unchanged.
+        assert_eq!(patch_boot_to_training(&out), Some(out.clone()));
+    }
+
+    #[test]
+    fn adds_the_training_controller_codes_before_the_codeset_s_end_once() {
+        let codes = menu_pad_codes_bytes();
+        let data = codeset(1);
+        let out = add_menu_pad_codes(&data).unwrap();
+        assert_eq!(out.len(), data.len() + codes.len());
+        assert_eq!(out[..data.len() - 8], data[..data.len() - 8]);
+        assert!(has_menu_pad_codes(Some(&out)));
+        assert_eq!(add_menu_pad_codes(&out), Some(out.clone()));
+        // Not a codeset's end: left alone.
+        assert_eq!(add_menu_pad_codes(&pattern(4096, 2)), None);
+        // Port 1's block (decision pad 0, its pad error at 0x805BAD38): port 2 is the last written.
+        let words: Vec<u32> = (0..codes.len() / 4).map(|i| word(codes, i * 4)).collect();
+        assert_eq!(words[..12], [0x48000000, 0x805a00e0, 0xde000000, 0x80009400, 0x58010000, 0x1c, 0xde000000, 0x80009400, 0x30000024, 0, 0x285bad38, 0x00ffff00]);
+        assert_eq!(words[24..30], [0x2a5bad78, 0x00ffff00, 0x14000024, 1, 0xe2000001, 0]);
+        assert_eq!(words.iter().filter(|w| **w == 0xe0000000).count(), 4);
+        assert_eq!(words[words.len() - 2..], [0xe0000000, 0x80008000]);
+    }
+
+    #[test]
+    fn maps_zip_entries_under_project_plus_to_the_card() {
+        assert_eq!(card_path_of("Project+/pf/plugins/ProjectPunch.rel").as_deref(), Some("/Project+/pf/plugins/ProjectPunch.rel"));
+        assert_eq!(card_path_of("ProjectPunch-1.3.1/Project+/ppunch/actions.bin").as_deref(), Some("/Project+/ppunch/actions.bin"));
+        assert_eq!(card_path_of("README.md"), None);
+        assert_eq!(card_path_of("Project+/../evil.rel"), None);
+        assert_eq!(card_path_of("Project+/"), None);
+    }
+
+    #[test]
+    fn takes_only_a_zip_from_the_repo_s_own_release_downloads() {
+        let asset = json!({
+            "name": "ProjectPunch-1.3.1.zip",
+            "size": 37697,
+            "digest": format!("sha256:{}", "a".repeat(64)),
+            "browser_download_url": "https://github.com/WispSSBM/ProjectPunch/releases/download/v1.3.1/ProjectPunch-1.3.1.zip",
+        });
+        let r = parse_release(&json!({ "tag_name": "v1.3.1", "assets": [asset.clone()] })).unwrap();
+        assert_eq!((r.version.as_str(), r.size, r.sha256.as_deref()), ("v1.3.1", 37697.0, Some("a".repeat(64).as_str())));
+        let mut evil = asset.clone();
+        evil["browser_download_url"] = json!("https://evil.example/x.zip");
+        assert!(parse_release(&json!({ "tag_name": "v1.3.1", "assets": [evil] })).is_err());
+        assert!(parse_release(&json!({ "message": "Not Found" })).is_err());
+    }
+}
+
+mod project_punch {
+    use super::*;
+
+    struct Ctx {
+        _dir: TempDir,
+        dir: String,
+        source: String,
+        release: Arc<Mutex<FakeRelease>>,
+        pplus_release: Arc<Mutex<String>>,
+        states: Arc<Mutex<Vec<ProjectPunchState>>>,
+    }
+
+    struct TempDir(std::path::PathBuf);
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn v1() -> Vec<u8> {
+        zip_of(&[
+            ("Project+/pf/plugins/ProjectPunch.rel", pattern(5000, 11)),
+            ("Project+/ppunch/actions.bin", pattern(300, 12)),
+            ("ProjectPunch.map", pattern(100, 13)),
+            ("README.md", b"readme".to_vec()),
+        ])
+    }
+
+    fn ctx() -> Ctx {
+        static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let path = std::env::temp_dir().join(format!("project-punch-{}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        std::fs::create_dir_all(&path).unwrap();
+        let dir = path.to_string_lossy().into_owned();
+        let source = format!("{dir}\\sd.raw");
+        make_empty_fat32_image(&source, EmptyFat32 { clusters: 70000, ..EmptyFat32::default() }).unwrap();
+        write_on_card(
+            &source,
+            &[
+                ("/Project+/BOOST.GCT", codeset(3)),
+                ("/Project+/NETBOOST.GCT", codeset(4)),
+                ("/Project+/pf/plugins/AsyncRSP.rel", pattern(700, 5)),
+                // Should never be there, and never reach Project Punch's card if it is.
+                (PLUGIN_SD_PATH, pattern(900, 6)),
+            ],
+        );
+        Ctx {
+            _dir: TempDir(path),
+            dir,
+            source,
+            release: Arc::new(Mutex::new(FakeRelease { tag: "v1.3.0".into(), zip: v1(), digest: None })),
+            pplus_release: Arc::new(Mutex::new("v3.2.1".into())),
+            states: Arc::default(),
+        }
+    }
+
+    impl Ctx {
+        fn options(&self, fetch: Arc<dyn Transport + Send + Sync>) -> ProjectPunchOptions {
+            let (s, p, st) = (self.source.clone(), self.pplus_release.clone(), self.states.clone());
+            ProjectPunchOptions {
+                root: format!("{}\\project-punch", self.dir),
+                source_card: Arc::new(move || s.clone()),
+                pplus_release: Arc::new(move || p.lock().unwrap().clone()),
+                other_pplus_build: Arc::new(|_, _| Box::pin(async { None })),
+                tag: None,
+                fetch: Some(fetch),
+                log: None,
+                on_change: Some(Arc::new(move |s| st.lock().unwrap().push(s))),
+                clone: Some(Arc::new(|_, _| Box::pin(async { Err(ppo_common::node_error::NodeError::from_io_call(&std::io::Error::other("no clone"), "copyfile")) }))),
+            }
+        }
+        fn make(&self) -> ProjectPunch {
+            ProjectPunch::new(self.options(Arc::new(FakeGitHub { release: self.release.clone(), calls: Mutex::default() })))
+        }
+        fn set_release(&self, tag: &str, zip: Vec<u8>, digest: Option<String>) {
+            *self.release.lock().unwrap() = FakeRelease { tag: tag.into(), zip, digest };
+        }
+        fn states(&self) -> Vec<ProjectPunchState> {
+            self.states.lock().unwrap().clone()
+        }
+    }
+
+    async fn settle() {
+        tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+    }
+
+    #[tokio::test]
+    async fn makes_its_own_card_from_p_plus_s_the_release_s_files_training_boot_no_online_plugin() {
+        let c = ctx();
+        let before = sha256(&std::fs::read(&c.source).unwrap());
+        let pp = c.make();
+        assert!(pp.state(true).await.installed.is_none());
+        let s = pp.install().await.unwrap();
+        let installed = s.installed.clone().unwrap();
+        assert_eq!(installed.version, "v1.3.0");
+        assert!(s.up_to_date);
+        assert_eq!(installed.boots_to_training, json!(true));
+        assert_eq!(sha256(&std::fs::read(&c.source).unwrap()), before);
+        let card = pp.card_image();
+        assert_eq!(read_on_card(&card, "/Project+/pf/plugins/ProjectPunch.rel"), Some(pattern(5000, 11)));
+        assert_eq!(read_on_card(&card, "/Project+/ppunch/actions.bin"), Some(pattern(300, 12)));
+        assert_eq!(read_on_card(&card, "/Project+/pf/plugins/AsyncRSP.rel"), Some(pattern(700, 5)));
+        assert_eq!(read_on_card(&card, PLUGIN_SD_PATH), None);
+        assert_eq!(read_on_card(&card, "/README.md"), None);
+        assert_eq!(word(&read_on_card(&card, "/Project+/BOOST.GCT").unwrap(), 0x404), 0x38951870);
+        assert_eq!(word(&read_on_card(&card, "/Project+/NETBOOST.GCT").unwrap(), 0x404), 0x38951870);
+        assert!(has_menu_pad_codes(read_on_card(&card, "/Project+/BOOST.GCT").as_deref()));
+        assert!(has_menu_pad_codes(read_on_card(&card, "/Project+/NETBOOST.GCT").as_deref()));
+        settle().await;
+        let states = c.states();
+        assert!(states.iter().any(|x| x.job.as_ref().is_some_and(|j| j.phase == JobPhase::Card)));
+        assert!(states.last().unwrap().job.is_none());
+        assert_eq!(pp.card_for_play().await.unwrap(), card);
+    }
+
+    #[tokio::test]
+    async fn updates_in_place_new_files_written_files_the_release_dropped_deleted_the_card_kept() {
+        let c = ctx();
+        let pp = c.make();
+        pp.install().await.unwrap();
+        // Something the game wrote on the card (Project Punch's settings) survives an update.
+        write_on_card(&pp.card_image(), &[("/Project+/ppunch/settings.bin", pattern(64, 20))]);
+        let zip = zip_of(&[("Project+/pf/plugins/ProjectPunch.rel", pattern(5200, 21))]);
+        c.set_release("v1.3.1", zip.clone(), None);
+        let s1 = pp.state(true).await;
+        assert!(!s1.up_to_date);
+        assert!(!s1.needs_card);
+        assert_eq!(s1.download_bytes, zip.len() as f64);
+        settle().await;
+        c.states.lock().unwrap().clear();
+        let s2 = pp.install().await.unwrap();
+        let installed = s2.installed.unwrap();
+        assert_eq!(installed.version, "v1.3.1");
+        assert_eq!(installed.boots_to_training, json!(true));
+        assert!(c.states().iter().any(|x| x.job.as_ref().is_some_and(|j| j.kind == JobKind::Update)));
+        let card = pp.card_image();
+        assert_eq!(read_on_card(&card, "/Project+/pf/plugins/ProjectPunch.rel"), Some(pattern(5200, 21)));
+        assert_eq!(read_on_card(&card, "/Project+/ppunch/actions.bin"), None);
+        assert_eq!(read_on_card(&card, "/Project+/ppunch/settings.bin"), Some(pattern(64, 20)));
+        let boost = read_on_card(&card, "/Project+/BOOST.GCT").unwrap();
+        assert_eq!(word(&boost, 0x404), 0x38951870);
+        // Added once, not again by the update.
+        assert_eq!(boost.len(), codeset(3).len() + menu_pad_codes_bytes().len());
+    }
+
+    #[tokio::test]
+    async fn gives_a_card_from_an_older_launcher_the_training_controller_codes_at_play_bug_report_613() {
+        let c = ctx();
+        let pp = c.make();
+        pp.install().await.unwrap();
+        let card = pp.card_image();
+        // The card as launchers before these codes made it: Training boot only.
+        write_on_card(
+            &card,
+            &[("/Project+/BOOST.GCT", patch_boot_to_training(&codeset(3)).unwrap()), ("/Project+/NETBOOST.GCT", patch_boot_to_training(&codeset(4)).unwrap())],
+        );
+        assert!(!has_menu_pad_codes(read_on_card(&card, "/Project+/BOOST.GCT").as_deref()));
+        assert_eq!(pp.card_for_play().await.unwrap(), card);
+        let boost = read_on_card(&card, "/Project+/BOOST.GCT").unwrap();
+        assert!(has_menu_pad_codes(Some(&boost)));
+        assert_eq!(word(&boost, 0x404), 0x38951870);
+        assert!(has_menu_pad_codes(read_on_card(&card, "/Project+/NETBOOST.GCT").as_deref()));
+        assert_eq!(read_on_card(&card, "/Project+/pf/plugins/ProjectPunch.rel"), Some(pattern(5000, 11)));
+        // Up to date: the next Play leaves it as it is.
+        pp.card_for_play().await.unwrap();
+        assert_eq!(read_on_card(&card, "/Project+/BOOST.GCT"), Some(boost));
+    }
+
+    #[tokio::test]
+    async fn makes_the_card_again_for_a_new_project_plus_release() {
+        let c = ctx();
+        let pp = c.make();
+        pp.install().await.unwrap();
+        write_on_card(&pp.card_image(), &[("/marker.bin", pattern(10, 30))]);
+        *c.pplus_release.lock().unwrap() = "v3.2.2".into();
+        let s = pp.state(false).await;
+        assert!(s.needs_card);
+        assert!(!s.up_to_date);
+        let err = pp.card_for_play().await.unwrap_err();
+        assert!(err.message.contains("another Project+ version"), "{err}");
+        assert_eq!(s.download_bytes, c.release.lock().unwrap().zip.len() as f64);
+        pp.install().await.unwrap();
+        assert_eq!(read_on_card(&pp.card_image(), "/marker.bin"), None);
+        assert_eq!(pp.state(false).await.installed.unwrap().pplus_release, json!("v3.2.2"));
+    }
+
+    #[tokio::test]
+    async fn refuses_a_download_whose_sha256_is_not_github_s() {
+        let c = ctx();
+        c.set_release("v1.3.0", v1(), Some(format!("sha256:{}", "0".repeat(64))));
+        let pp = c.make();
+        let err = pp.install().await.unwrap_err();
+        assert!(err.message.contains("damaged"), "{err}");
+        let s = pp.state(false).await;
+        assert!(s.installed.is_none());
+        assert!(s.error.unwrap().contains("damaged"));
+        assert!(!std::path::Path::new(&pp.card_image()).exists());
+    }
+
+    #[tokio::test]
+    async fn stops_on_cancel_while_the_card_is_copied_leaving_nothing_behind() {
+        let c = ctx();
+        let pp = c.make();
+        let p2 = pp.clone();
+        let done = tokio::spawn(async move { p2.install().await });
+        // Cancel once the copy is under way.
+        for _ in 0..5000 {
+            if c.states().iter().any(|s| s.job.as_ref().is_some_and(|j| j.phase == JobPhase::Card)) {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+        }
+        pp.cancel();
+        let err = done.await.unwrap().unwrap_err();
+        assert!(err.is_cancelled(), "{err}");
+        let s = pp.state(false).await;
+        assert!(s.installed.is_none());
+        assert!(s.error.is_none());
+        assert!(s.job.is_none());
+        assert!(!std::path::Path::new(&pp.card_image()).exists());
+        assert!(!std::path::Path::new(&format!("{}.partial", pp.card_image())).exists());
+        assert!(!std::path::Path::new(&format!("{}\\project-punch\\download", c.dir)).exists());
+    }
+
+    struct Offline;
+    impl Transport for Offline {
+        fn fetch<'a>(&'a self, _url: &'a str, _h: &'a [(&'static str, String)]) -> ppo_common::download::BoxFuture<'a, Result<FetchResponse, JsError>> {
+            Box::pin(async { Err(JsError::error("getaddrinfo ENOTFOUND api.github.com")) })
+        }
+    }
+
+    #[tokio::test]
+    async fn says_when_github_can_t_be_reached_and_plays_what_it_has() {
+        let c = ctx();
+        let pp = c.make();
+        pp.install().await.unwrap();
+        let mut opts = c.options(Arc::new(Offline));
+        opts.on_change = None;
+        opts.clone = None;
+        let offline = ProjectPunch::new(opts);
+        let s = offline.state(true).await;
+        assert!(s.latest.is_none());
+        assert!(s.latest_error.unwrap().contains("ENOTFOUND"));
+        assert!(s.up_to_date);
+        assert_eq!(offline.card_for_play().await.unwrap(), pp.card_image());
+    }
+
+    #[tokio::test]
+    async fn refuses_to_update_or_remove_while_its_game_runs_then_removes_everything() {
+        let c = ctx();
+        let pp = c.make();
+        pp.install().await.unwrap();
+        pp.set_running(true);
+        assert!(pp.remove().await.unwrap_err().message.contains("Close"));
+        assert!(pp.install().await.unwrap_err().message.contains("Close"));
+        pp.set_running(false);
+        pp.remove().await.unwrap();
+        assert!(!std::path::Path::new(&format!("{}\\project-punch", c.dir)).exists());
+        assert!(pp.state(false).await.installed.is_none());
+        let _: Value = json!(null);
+    }
+}
