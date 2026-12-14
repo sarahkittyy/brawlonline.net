@@ -6,4 +6,5 @@ mod common;
 
 mod hashes;
 mod leaves;
+mod rooms;
 mod saves;

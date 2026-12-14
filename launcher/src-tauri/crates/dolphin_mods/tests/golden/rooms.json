@@ -1,0 +1,12605 @@
+{
+ "moves": [
+  {
+   "own": {
+    "code": "BBBB",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "aaaa",
+    "build": {
+     "hash": "h2",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "AAAB",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 0,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "Ａ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 0,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "ÿ",
+    "build": {
+     "hash": "h1",
+     "disc": "",
+     "sd": "card"
+    },
+    "players": 2,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "",
+    "build": {
+     "hash": "h1",
+     "disc": "d"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "ÿ",
+    "build": {
+     "hash": "h1",
+     "disc": "",
+     "sd": "card"
+    },
+    "players": 2,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "AAAB",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    }
+   ],
+   "target": 0
+  },
+  {
+   "own": {
+    "code": "Ａ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 0,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "",
+    "build": {
+     "hash": "h2",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 2,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 2,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "",
+    "build": {
+     "hash": "h1",
+     "disc": "d"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "",
+    "build": {
+     "hash": "h1",
+     "disc": "d"
+    },
+    "players": 0,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "AAAA",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 0,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "Ä",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": 6
+  },
+  {
+   "own": {
+    "code": "ZZZZ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "Ä",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    }
+   ],
+   "target": 0
+  },
+  {
+   "own": {
+    "code": "",
+    "build": {
+     "hash": "h1",
+     "disc": "d"
+    },
+    "players": 0,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "ÿ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    }
+   ],
+   "target": 0
+  },
+  {
+   "own": {
+    "code": "AAAB",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "ÿ",
+    "build": {
+     "hash": "h1",
+     "disc": "",
+     "sd": "card"
+    },
+    "players": 2,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "AAAA",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "BBBB",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 2,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 2,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "ÿ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 2,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "AAAA",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "AAAB",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 0,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "AAAB",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    }
+   ],
+   "target": 0
+  },
+  {
+   "own": {
+    "code": "AAAA",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 0,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "CCCC",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    }
+   ],
+   "target": 0
+  },
+  {
+   "own": {
+    "code": "ZZZZ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "",
+    "build": {
+     "hash": "h1",
+     "disc": "d"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "AAAA",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 0,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "",
+    "build": {
+     "hash": "h1",
+     "disc": "d"
+    },
+    "players": 0,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "ÿ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": 0
+  },
+  {
+   "own": {
+    "code": "aaaa",
+    "build": {
+     "hash": "h2",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "AAAA",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "AAAB",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 2,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 2,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "CCCC",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "ZZZZ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 0,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "AAAA",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "CCCC",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    }
+   ],
+   "target": 0
+  },
+  {
+   "own": {
+    "code": "aaaa",
+    "build": {
+     "hash": "h2",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "Ä",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": 0
+  },
+  {
+   "own": {
+    "code": "Ａ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 0,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "Ä",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "Ａ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": 0
+  },
+  {
+   "own": {
+    "code": "Ä",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    }
+   ],
+   "target": 7
+  },
+  {
+   "own": {
+    "code": "",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "ZZZZ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "ÿ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": 8
+  },
+  {
+   "own": {
+    "code": "ÿ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "ZZZZ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "Ä",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "BBBB",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 2,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "AAAA",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "AAAB",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": 0
+  },
+  {
+   "own": {
+    "code": "Ä",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": 10
+  },
+  {
+   "own": {
+    "code": "AAAA",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 0,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "Ä",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": 0
+  },
+  {
+   "own": {
+    "code": "😀",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 0,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "ZZZZ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "BBBB",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "ÿ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "Ä",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": 9
+  },
+  {
+   "own": {
+    "code": "😀",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 0,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "AAAB",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    }
+   ],
+   "target": 0
+  },
+  {
+   "own": {
+    "code": "Ａ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    }
+   ],
+   "target": 0
+  },
+  {
+   "own": {
+    "code": "Ä",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": 0
+  },
+  {
+   "own": {
+    "code": "aaaa",
+    "build": {
+     "hash": "h1",
+     "disc": "",
+     "sd": "card"
+    },
+    "players": 2,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 2,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "Ä",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 2
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": 0
+  },
+  {
+   "own": {
+    "code": "ÿ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 3
+   },
+   "list": [
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "BBBB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "ÿ",
+    "build": {
+     "hash": "h1",
+     "disc": "",
+     "sd": "card"
+    },
+    "players": 2,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "other"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "aaaa",
+    "build": {
+     "hash": "h2",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "aaaa",
+     "build": {
+      "hash": "h2",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "AAAA",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "Ａ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 3
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "😀",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 2
+    }
+   ],
+   "target": null
+  },
+  {
+   "own": {
+    "code": "ZZZZ",
+    "build": {
+     "hash": "h1",
+     "disc": "d",
+     "sd": "card"
+    },
+    "players": 1,
+    "open": 4
+   },
+   "list": [
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "CCCC",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 3
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "",
+     "build": {
+      "hash": "h1",
+      "disc": "d"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 2
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "",
+      "sd": "card"
+     },
+     "players": 2,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    },
+    {
+     "code": "AAAB",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 0,
+     "open": 4
+    },
+    {
+     "code": "ZZZZ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 4
+    },
+    {
+     "code": "ÿ",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 3
+    },
+    {
+     "code": "Ä",
+     "build": {
+      "hash": "h1",
+      "disc": "d",
+      "sd": "card"
+     },
+     "players": 1,
+     "open": 2
+    }
+   ],
+   "target": null
+  }
+ ],
+ "exact": [
+  {
+   "build": {
+    "hash": "h1",
+    "disc": "d",
+    "sd": "card"
+   },
+   "id": {
+    "hash": "h1",
+    "sd": "card"
+   },
+   "exact": true
+  },
+  {
+   "build": {
+    "hash": "h1",
+    "disc": "d",
+    "sd": "card"
+   },
+   "id": {
+    "hash": "h1",
+    "sd": ""
+   },
+   "exact": false
+  },
+  {
+   "build": {
+    "hash": "h1",
+    "disc": "d",
+    "sd": ""
+   },
+   "id": {
+    "hash": "h1",
+    "sd": "card"
+   },
+   "exact": false
+  },
+  {
+   "build": {
+    "hash": "h1",
+    "disc": "d",
+    "sd": ""
+   },
+   "id": {
+    "hash": "h1",
+    "sd": ""
+   },
+   "exact": true
+  },
+  {
+   "build": {
+    "hash": "h1",
+    "disc": "",
+    "sd": "card"
+   },
+   "id": {
+    "hash": "h1",
+    "sd": "card"
+   },
+   "exact": false
+  },
+  {
+   "build": {
+    "hash": "h1",
+    "disc": "",
+    "sd": "card"
+   },
+   "id": {
+    "hash": "h1",
+    "sd": ""
+   },
+   "exact": false
+  },
+  {
+   "build": {
+    "hash": "h1",
+    "sd": "card"
+   },
+   "id": {
+    "hash": "h1",
+    "sd": "card"
+   },
+   "exact": false
+  },
+  {
+   "build": {
+    "hash": "h1",
+    "sd": "card"
+   },
+   "id": {
+    "hash": "h1",
+    "sd": ""
+   },
+   "exact": false
+  },
+  {
+   "build": {
+    "hash": "h1",
+    "disc": "d"
+   },
+   "id": {
+    "hash": "h1",
+    "sd": "card"
+   },
+   "exact": false
+  },
+  {
+   "build": {
+    "hash": "h1",
+    "disc": "d"
+   },
+   "id": {
+    "hash": "h1",
+    "sd": ""
+   },
+   "exact": false
+  },
+  {
+   "build": {
+    "hash": "h2",
+    "disc": "d",
+    "sd": "card"
+   },
+   "id": {
+    "hash": "h1",
+    "sd": "card"
+   },
+   "exact": false
+  },
+  {
+   "build": {
+    "hash": "h2",
+    "disc": "d",
+    "sd": "card"
+   },
+   "id": {
+    "hash": "h1",
+    "sd": ""
+   },
+   "exact": false
+  },
+  {
+   "build": {
+    "hash": "h1",
+    "disc": "d",
+    "sd": "other"
+   },
+   "id": {
+    "hash": "h1",
+    "sd": "card"
+   },
+   "exact": false
+  },
+  {
+   "build": {
+    "hash": "h1",
+    "disc": "d",
+    "sd": "other"
+   },
+   "id": {
+    "hash": "h1",
+    "sd": ""
+   },
+   "exact": false
+  }
+ ],
+ "lone": [
+  {
+   "players": 0,
+   "open": 1,
+   "lone": false
+  },
+  {
+   "players": 0,
+   "open": 2,
+   "lone": false
+  },
+  {
+   "players": 0,
+   "open": 4,
+   "lone": false
+  },
+  {
+   "players": 1,
+   "open": 1,
+   "lone": false
+  },
+  {
+   "players": 1,
+   "open": 2,
+   "lone": true
+  },
+  {
+   "players": 1,
+   "open": 4,
+   "lone": false
+  },
+  {
+   "players": 2,
+   "open": 1,
+   "lone": false
+  },
+  {
+   "players": 2,
+   "open": 2,
+   "lone": false
+  },
+  {
+   "players": 2,
+   "open": 4,
+   "lone": false
+  },
+  {
+   "players": 3,
+   "open": 1,
+   "lone": false
+  },
+  {
+   "players": 3,
+   "open": 2,
+   "lone": false
+  },
+  {
+   "players": 3,
+   "open": 4,
+   "lone": false
+  }
+ ],
+ "slots": [
+  {
+   "room": {
+    "host": 3,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 1,
+      "open": false
+     },
+     {
+      "slot": 2,
+      "open": true
+     },
+     {
+      "slot": 3,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 4,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 4,
+      "open": true
+     },
+     {
+      "slot": 2,
+      "open": true
+     },
+     {
+      "slot": 1,
+      "open": true
+     }
+    ]
+   },
+   "close": [
+    4
+   ]
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 1,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 3,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 2,
+      "open": true
+     },
+     {
+      "slot": 3,
+      "open": true
+     },
+     {
+      "slot": 1,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 4,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 3,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 2,
+      "open": true
+     },
+     {
+      "slot": 3,
+      "open": false
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 4,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 3,
+      "open": false
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 4,
+      "open": true
+     },
+     {
+      "slot": 3,
+      "open": false
+     },
+     {
+      "slot": 2,
+      "open": true
+     },
+     {
+      "slot": 1,
+      "open": false,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": [
+    4
+   ]
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 4,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 3,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 3,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 1,
+      "open": false,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 2,
+      "open": false
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 3,
+      "open": false
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 1,
+      "open": false
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 2,
+      "open": false,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 1,
+      "open": true
+     },
+     {
+      "slot": 3,
+      "open": true
+     }
+    ]
+   },
+   "close": [
+    3
+   ]
+  },
+  {
+   "room": {
+    "host": 3,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 1,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 4,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 1,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 3,
+      "open": false
+     },
+     {
+      "slot": 2,
+      "open": false,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 3,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 4,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 3,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 2,
+      "open": true
+     },
+     {
+      "slot": 1,
+      "open": false
+     },
+     {
+      "slot": 3,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 3,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 4,
+      "open": false
+     },
+     {
+      "slot": 1,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 4,
+      "open": true
+     },
+     {
+      "slot": 1,
+      "open": true
+     },
+     {
+      "slot": 2,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 3,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 3,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 2,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 1,
+      "open": false
+     },
+     {
+      "slot": 4,
+      "open": false
+     },
+     {
+      "slot": 3,
+      "open": false
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 3,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 3,
+      "open": true
+     },
+     {
+      "slot": 2,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 3,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 1,
+      "open": true
+     },
+     {
+      "slot": 2,
+      "open": true
+     },
+     {
+      "slot": 3,
+      "open": false,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 3,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 3,
+      "open": true
+     },
+     {
+      "slot": 1,
+      "open": true
+     },
+     {
+      "slot": 4,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 4,
+      "open": false,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 3,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 4,
+      "open": true
+     },
+     {
+      "slot": 3,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 1,
+      "open": true
+     },
+     {
+      "slot": 2,
+      "open": false
+     }
+    ]
+   },
+   "close": [
+    4
+   ]
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 1,
+      "open": true
+     },
+     {
+      "slot": 2,
+      "open": true
+     },
+     {
+      "slot": 3,
+      "open": true
+     },
+     {
+      "slot": 4,
+      "open": true
+     }
+    ]
+   },
+   "close": [
+    3,
+    4
+   ]
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 1,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 1,
+      "open": true
+     },
+     {
+      "slot": 2,
+      "open": true
+     },
+     {
+      "slot": 3,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 4,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 3,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 4,
+      "open": false
+     },
+     {
+      "slot": 3,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 2,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 2,
+      "open": false
+     },
+     {
+      "slot": 4,
+      "open": true
+     },
+     {
+      "slot": 3,
+      "open": false,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": [
+    4
+   ]
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 3,
+      "open": false
+     },
+     {
+      "slot": 1,
+      "open": false,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 1,
+      "open": false,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 4,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 1,
+      "open": false
+     },
+     {
+      "slot": 2,
+      "open": true
+     },
+     {
+      "slot": 4,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 3,
+      "open": false,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 2,
+      "open": false,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 4,
+      "open": true
+     },
+     {
+      "slot": 3,
+      "open": true
+     },
+     {
+      "slot": 1,
+      "open": true
+     }
+    ]
+   },
+   "close": [
+    3,
+    4
+   ]
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 1,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 2,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 4,
+      "open": false
+     },
+     {
+      "slot": 3,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 2,
+      "open": false,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 1,
+      "open": false,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 3,
+      "open": true
+     },
+     {
+      "slot": 4,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 1,
+      "open": false
+     },
+     {
+      "slot": 4,
+      "open": false
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 4,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 3,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 2,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 1,
+      "open": true
+     },
+     {
+      "slot": 2,
+      "open": true
+     },
+     {
+      "slot": 3,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": [
+    2
+   ]
+  },
+  {
+   "room": {
+    "host": 3,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 1,
+      "open": true
+     },
+     {
+      "slot": 4,
+      "open": true
+     },
+     {
+      "slot": 3,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 1,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 1,
+      "open": false,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 3,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 3,
+      "open": false
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 1,
+      "open": true
+     },
+     {
+      "slot": 2,
+      "open": true
+     },
+     {
+      "slot": 3,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 4,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": [
+    2
+   ]
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 4,
+      "open": true
+     },
+     {
+      "slot": 3,
+      "open": true
+     },
+     {
+      "slot": 2,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": [
+    4
+   ]
+  },
+  {
+   "room": {
+    "host": 3,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 4,
+      "open": false,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 3,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 1,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 3,
+      "open": true
+     },
+     {
+      "slot": 1,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 4,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 3,
+      "open": false
+     },
+     {
+      "slot": 4,
+      "open": true
+     },
+     {
+      "slot": 2,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 1,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": [
+    4
+   ]
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 4,
+      "open": false
+     },
+     {
+      "slot": 1,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 1,
+      "open": false
+     },
+     {
+      "slot": 2,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 3,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 2,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 2,
+      "open": false
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 1,
+    "you": 2,
+    "slots": [
+     {
+      "slot": 2,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 3,
+      "open": true
+     },
+     {
+      "slot": 1,
+      "open": false
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 2,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 2,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 3,
+      "open": true
+     },
+     {
+      "slot": 1,
+      "open": true,
+      "player": {
+       "displayName": "p",
+       "connectCode": "X#1",
+       "controller": "gc",
+       "connected": true
+      }
+     },
+     {
+      "slot": 4,
+      "open": false
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 3,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 4,
+      "open": true
+     },
+     {
+      "slot": 1,
+      "open": true
+     },
+     {
+      "slot": 2,
+      "open": true
+     }
+    ]
+   },
+   "close": []
+  },
+  {
+   "room": {
+    "host": 3,
+    "you": 1,
+    "slots": [
+     {
+      "slot": 3,
+      "open": true
+     },
+     {
+      "slot": 2,
+      "open": false
+     }
+    ]
+   },
+   "close": []
+  }
+ ],
+ "known": [
+  {
+   "key": "a56ffa9437ddf80f4e4fa9c9bfddc7094d216483",
+   "disc": "Super Smash Bros. Brawl (USA)",
+   "mod": null
+  },
+  {
+   "key": "8703334493028a1dbd8a72ce59914b2eed8d2ddd",
+   "disc": "New Super Mario Bros. Wii (USA, Rev 2)",
+   "mod": null
+  },
+  {
+   "key": "479693e6d3100011f5941e40afaa6143e8750c1a",
+   "disc": "Mario Kart Wii (USA)",
+   "mod": null
+  },
+  {
+   "key": "aa96c0e3d5589fb09663231a41e6368bc8fd1bab6a7bcdfd44f05e7c0ecc0793",
+   "disc": null,
+   "mod": "Brawl Minus 5.1.0"
+  },
+  {
+   "key": "405d964ad21fdd3b7eaadc3043baae763e64a0ff1fe785155162943a3600df38",
+   "disc": null,
+   "mod": "REX 0½ Hotfix 1"
+  },
+  {
+   "key": "5a8a5364e60aca38f06846bf1ba38dd68a8b3a54f1a4dd0005a2e62a8bcb9048",
+   "disc": null,
+   "mod": "REX 0½ Hotfix 1 (offline launcher)"
+  },
+  {
+   "key": "",
+   "disc": null,
+   "mod": null
+  },
+  {
+   "key": "x",
+   "disc": null,
+   "mod": null
+  },
+  {
+   "key": "0000000000000000000000000000000000000000",
+   "disc": null,
+   "mod": null
+  }
+ ],
+ "knownNull": [
+  null,
+  null
+ ]
+}

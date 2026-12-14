@@ -10,4 +10,5 @@ mod controllers;
 mod online_release;
 mod plus_family;
 mod save_import;
+mod search_room;
 mod wad;

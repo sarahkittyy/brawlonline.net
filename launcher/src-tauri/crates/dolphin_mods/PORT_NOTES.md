@@ -14,7 +14,7 @@ per TypeScript file, with its name. Kept current with every commit.
    `src/` with `include_str!`), `card_codes`.
 5. Cards: `netplay_menu`, `netplay_stages`, `room_stage`, `stage_substages`, `sd_listing`,
    `one_card`, `mod_textures`.
-6. The rest: `disc_info`, `folder_import`, `known_builds`, `room_match`, `search_room`, `mods_args`.
+6. The rest: `disc_info`, `folder_import`, `room_match`, `mods_args` (`known_builds`, `search_room` done).
 
 `dolphin_codes_cli.ts` is a development tool (it makes `dolphin_codes.json`); the launcher never
 runs it. Not to be ported.
@@ -33,6 +33,8 @@ runs it. Not to be ported.
 | `sd_hash.ts` | `src/sd_hash.rs` | none in the original | `hashes.json`: 17 progress lines. `sdCardRoot` itself (it runs DolphinTool) has no golden case |
 | `wad.ts` | `src/wad.rs` | 4 / 5 (the fifth calls `disc_info`: with its port) | `hashes.json`: 182 WADs (7 kinds, cut short, header and TMD bytes patched): the TMD's SHA-256, the identity or the error; a missing file and a folder (Node's texts); 8 TMDs of any length to `wadIdentityOfTmd` (Node's buffer range errors); 12 `isWadPath` |
 | `save_import.ts` | `src/save_import.rs` | 14 / 14 | `saves.json`: 90 data.bins (banner sizes, names that leave the save, cut short, patched; title and each entry's SHA-256, or the error), 4 too short; 25 NAND names escaped; 12 title IDs (game ID, data folder, errors); 6 `titleIdHex`; 4 store folders; 56 `findNandSave` over 8 folder layouts; 14 imports in a row into one store (data.bins, NAND folders, another game's, empty, missing), each with its result and the whole store's tree with SHA-256s |
+| `search_room.ts` | `src/search_room.rs` | 4 / 4 | `rooms.json`: 80 `searchMoveTarget` (non-ASCII codes: UTF-16 order), 14 `roomIsExact`, 12 `isLoneSearchRoom`, 60 `searchRoomSlotsToClose` |
+| `known_builds.ts` | `src/known_builds.rs` | none in the original | `rooms.json`: 9 names |
 
 Helpers: `src/hash.rs` (hex digests), `src/node_rename.rs` (`fs.rename` as libuv does it on Windows: `MoveFileExW`; belongs in `ppo-common`, whose `move_tree::rename` uses Rust's rename and so says ENOTEMPTY where Node says EPERM for a folder renamed onto one with files), `src/serde_js.rs` (`x?: T | null` as `Option<Option<T>>`).
 
@@ -42,9 +44,9 @@ Golden files are made from `launcher/` with
 
 ## What is left
 
-Steps 3 to 6 above: `card_codes`, `code_rules`, `codes`, `disc_info`, `folder_import`, `gc_save`, `known_builds`, `mod_textures`, `mods_args`,
+Steps 3 to 6 above: `card_codes`, `code_rules`, `codes`, `disc_info`, `folder_import`, `gc_save`, `mod_textures`, `mods_args`,
 `netplay_menu`, `netplay_stages`, `one_card`, `room_files`, `room_match`, `room_save`,
-`room_stage`, `sd_listing`, `search_room`, `stage_substages`,
+`room_stage`, `sd_listing`, `stage_substages`,
 `template_saves`, and wad.test.ts' fifth case, with their tests and golden files.
 
 ## Needs from others
@@ -99,6 +101,10 @@ Steps 3 to 6 above: `card_codes`, `code_rules`, `codes`, `disc_info`, `folder_im
   first one's backup, after the new save was staged (the golden file has such cases).
 
 ## Deviations
+
+- `known_builds`: `knownDiscName` / `knownModName` look a key up as an object property, so
+  "constructor", "toString", "__proto__" and the other names of `Object.prototype` answer a
+  function or an object there; here `None` (the callers only get hashes).
 
 - `sd_hash`: DolphinTool's output is decoded line by line (stderr) and whole (stdout); Node
   decodes each chunk, so a multi-byte character split between two chunks would read as U+FFFD
