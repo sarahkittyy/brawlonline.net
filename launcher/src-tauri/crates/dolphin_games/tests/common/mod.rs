@@ -149,6 +149,41 @@ impl FakeStore {
     }
 }
 
+/// A body that is these bytes, in one piece.
+pub struct VecBody(pub Option<Vec<u8>>);
+
+impl ppo_common::download::Body for VecBody {
+    fn chunk(&mut self) -> futures::future::BoxFuture<'_, Result<Option<Vec<u8>>, ppo_common::fetch_error::JsError>> {
+        let piece = self.0.take();
+        Box::pin(async move { Ok(piece) })
+    }
+}
+
+/// `new Response(body, { status, headers })`.
+pub fn response(status: u16, headers: Vec<(&str, String)>, body: Vec<u8>) -> ppo_dolphin_install::fetch::Response {
+    ppo_dolphin_install::fetch::Response {
+        status,
+        status_text: String::new(),
+        url: String::new(),
+        headers: headers.into_iter().map(|(n, v)| (n.to_owned(), v)).collect(),
+        body: Some(Box::new(VecBody(Some(body)))),
+    }
+}
+
+/// A `fetch` given as a closure of the address and the request's `Range` header.
+pub struct FnFetch<F>(pub F);
+
+impl<F> ppo_dolphin_install::fetch::Fetch for FnFetch<F>
+where
+    F: Fn(&str, Option<String>) -> Result<ppo_dolphin_install::fetch::Response, ppo_dolphin_install::InstallError> + Send + Sync,
+{
+    fn fetch<'a>(&'a self, request: ppo_dolphin_install::fetch::Request<'a>) -> ppo_dolphin_install::BoxFuture<'a, ppo_dolphin_install::InstallResult<ppo_dolphin_install::fetch::Response>> {
+        let range = request.headers.iter().find(|(n, _)| n.eq_ignore_ascii_case("range")).map(|(_, v)| v.clone());
+        let answer = (self.0)(request.url, range);
+        Box::pin(async move { answer })
+    }
+}
+
 /// A scratch folder of its own (`mkdtemp`), deleted when dropped.
 pub struct TempDir(pub PathBuf);
 

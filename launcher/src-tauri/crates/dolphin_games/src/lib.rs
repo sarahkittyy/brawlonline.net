@@ -10,6 +10,7 @@ pub mod card_files;
 pub mod card_files_testing;
 pub mod catalog;
 pub mod error;
+pub mod games;
 mod file;
 pub mod pack;
 pub mod types;
