@@ -13,6 +13,7 @@ mod disc_info;
 mod folder_import;
 mod gc_save;
 mod mod_textures;
+mod mods_args;
 mod netplay_menu;
 mod netplay_stages;
 mod online_release;

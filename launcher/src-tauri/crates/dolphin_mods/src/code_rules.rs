@@ -156,13 +156,8 @@ pub fn fits_room<C: CodeParts>(codes: &[C]) -> bool {
         && length(&codes_json(codes.iter().map(|c| (c.name(), c.kind(), c.lines())))) <= MAX_ROOM_CODES_JSON
 }
 
-/// A code a room's Dolphin runs (`{ name, kind, lines }`).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct RoomCode {
-    pub name: String,
-    pub kind: ModCodeKind,
-    pub lines: Vec<String>,
-}
+/// A code a room's Dolphin runs (`{ name, kind, lines }`): code_keys.ts' `RoomCode`.
+pub use crate::code_keys::RoomCode;
 
 /// What a room's Dolphin runs (`--mods-room`'s "codes", MachineSession.cpp ParseCodes).
 pub fn room_codes(codes: Option<&ModBuildCodes>) -> Vec<RoomCode> {

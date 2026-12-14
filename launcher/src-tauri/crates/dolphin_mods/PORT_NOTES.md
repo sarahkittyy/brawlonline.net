@@ -13,8 +13,8 @@ per TypeScript file, with its name. Kept current with every commit.
 4. Codes: `code_rules`, `codes` (+ `dolphin_codes.json`, `recommended_codes.json`, read from
    `src/` with `include_str!`), `card_codes`. (done)
 5. Cards: `netplay_menu`, `netplay_stages`, `room_stage`, `stage_substages`, `sd_listing`,
-   `one_card`, `mod_textures`.
-6. The rest: `mods_args` (`known_builds`, `search_room`, `disc_info`, `folder_import`, `room_match` done).
+   `one_card`, `mod_textures`. (done)
+6. The rest: `known_builds`, `search_room`, `disc_info`, `folder_import`, `room_match`, `mods_args`. (done)
 
 `dolphin_codes_cli.ts` is a development tool (it makes `dolphin_codes.json`); the launcher never
 runs it. Not to be ported.
@@ -52,6 +52,7 @@ runs it. Not to be ported.
 | `disc_info.ts` | `src/disc_info.rs` | 6 / 6 | `discs.json`: 99 `DolphinTool header -j` texts to `parseHeaderJson` (damaged JSON, every field's wrong types, title IDs past 2^53, negatives, duplicate keys, a BOM); 18 files to `isPlainDiscImage` (each magic, short, split parts, a folder and a missing file with Node's texts); 10 `verify -a sha1` outputs and a failed spawn with the call DolphinTool gets; 6 header reads; 4 hashes with progress; 13 `discIdentity` cases (Brawl Rev 1/Rev 2 game data, other, null, empty, read failing, WADs); 9 `isBrawlGameId` |
 | `folder_import.ts` | `src/folder_import.rs` | 5 / 5 | `folders.json`: 111 folder names to `cleanFolderName` (dashes, `(Dolphin)`, any case, every JS white space, slashes, 64 UTF-16 units cutting a pair); 51 file lists to `pickLauncher`; 17 folder trees (nested archives, two folders, lower-case and upper-case folders as NTFS has them, cards as folders, a missing folder), each from its folder, its `User` and a missing one, to `findModParts` |
 | `room_match.ts` | `src/room_match.rs` | 16 / 16 | `room_match.json.gz`: 1500 rooms (no disc, an empty disc, each disc with or without a card, labels of every shape) against 0 to 5 builds (cards, empty and null SD paths, parts null or absent or without a card, built-in or not, game IDs, revisions), with or without a disc-alone table and a chosen ID (absent, empty, gone, each build): the build, every field and the choices; 400 `discLabel` |
+| `mods_args.ts` | `src/mods_args.rs` | 10 / 10 | `mods_args.json.gz`: 600 command lines: discs, launchers and SD cards (absolute, relative, UNC, `..`, non-ASCII, empty, with `=`), textures, card codes and their config (null, empty, with `=`), host and join rooms with every optional key (names with quotes, control characters, U+2028, codes), offline NAND or GameCube card, test mode on or off with and without a harness port (0 too); the arguments or the error (265 refusals); each room's JSON checked to be the original's text |
 
 Helpers: `src/hash.rs` (hex digests), `src/node_rename.rs` (`fs.rename` as libuv does it on Windows: `MoveFileExW`; belongs in `ppo-common`, whose `move_tree::rename` uses Rust's rename and so says ENOTEMPTY where Node says EPERM for a folder renamed onto one with files), `src/serde_js.rs` (`x?: T | null` as `Option<Option<T>>`).
 
@@ -61,7 +62,8 @@ Golden files are made from `launcher/` with
 
 ## What is left
 
-Step 6 above: `mods_args`, with its tests and golden file.
+Nothing of these files. Two cases of card_codes.test.ts call `mods_manager.ts`' `withCardCodes` and come with the
+manager (the next package).
 
 ## Needs from others
 
@@ -153,6 +155,10 @@ Step 6 above: `mods_args`, with its tests and golden file.
 - `folder_import`: `find_mod_parts(folder)` (`_sync` on the caller's thread); its error is a `NodeError` with the original's text.
 - `room_match`: `match_room(room, &builds, disc_alone, chosen_id)` gives a `RoomMatch<'_>` whose `build` and `choices`
   borrow from `builds`; it serializes as the original's object (`discOnly` absent unless true).
+- `mods_args`: `build_mods_dolphin_args(&ModsArgsInput { .. })` returns `Result` (the `=` refusal); `ModsRoomArg` is
+  `Host` / `Join`, each struct's fields in the order `ModsManager` builds the object (a host's `lobby` before `codes`),
+  so `--mods-room` is the original's text when the manager fills the same fields. `code_rules::RoomCode` is now
+  `code_keys::RoomCode` (one type).
 - `online_release`: `catalog_games_first(builds, |b| catalog_id)` for any item type,
   `catalog_builds_first(&[ModBuild])`; `on_newest_release(&build, catalog_id, Option<&CatalogNewest>)`.
 
