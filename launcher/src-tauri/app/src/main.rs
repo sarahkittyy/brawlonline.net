@@ -39,8 +39,11 @@ impl log::Log for StderrLog {
     }
 
     fn log(&self, record: &log::Record) {
+        // Not `eprintln!`, which panics when stderr has closed (the terminal that started the
+        // launcher was closed: main.ts's comment on EPIPE). The note is then lost, as it should be.
         if self.enabled(record.metadata()) {
-            eprintln!("[{}] {}", record.level().as_str().to_lowercase(), record.args());
+            use std::io::Write;
+            let _ = writeln!(std::io::stderr(), "[{}] {}", record.level().as_str().to_lowercase(), record.args());
         }
     }
 
@@ -78,7 +81,7 @@ fn main() {
         Err(err) => {
             // A test switch with a bad value: `readTestMode` threw at the top of main.ts, which
             // Electron shows in this box. (Electron then stayed, with nothing running; this ends.)
-            eprintln!("{err}");
+            log::error!("{err}");
             applog::error_box("A JavaScript error occurred in the main process", &format!("Uncaught Exception:\nError: {err}"));
             std::process::exit(1);
         }
@@ -88,6 +91,7 @@ fn main() {
 
     // Only allow a single app instance in production
     let (second_tx, second_rx) = tokio::sync::mpsc::unbounded_channel();
+    let mut lock_obtained = true;
     let _lock = if packaged {
         let this_start = single_instance::SecondInstance {
             argv: links::chromium_argv(&argv, cfg!(windows)),
@@ -97,8 +101,13 @@ fn main() {
             let _ = second_tx.send(second);
         }) {
             Ok(single_instance::Outcome::Obtained(lock)) => Some(lock),
-            // `if (!lockObtained) { app.quit(); }`: the launcher that runs has this start's command line.
-            Ok(single_instance::Outcome::HandedOver) => std::process::exit(0),
+            // `if (!lockObtained) { app.quit(); }`: the launcher that runs has this start's command
+            // line. main.ts still installs the modules and logs its start lines before the quit
+            // ends it (below).
+            Ok(single_instance::Outcome::HandedOver) => {
+                lock_obtained = false;
+                None
+            }
             Err(err) => {
                 log::warn!("The single instance lock could not be taken: {err}");
                 None
@@ -125,6 +134,17 @@ fn main() {
     } else {
         app_log.collect(|| prepared.log_start_lines()).into_iter().map(|line| sidecar::StartLine { level: line.level.name(), text: line.text }).collect()
     };
+
+    // A second start: main.ts `main()` returns at `if (!lockObtained)` once the app is ready, and
+    // the `app.quit()` of above ends the process with code 0, no window made, no event of the quit's
+    // run. The modules it installed meanwhile: in the old main process while it is there.
+    // TODO(port): at the switch-over, the crates' `setup` calls above run here too, then the exit.
+    if !lock_obtained {
+        if env.backend != env::Backend::Rust {
+            sidecar::run_second_instance(&env, &start_lines);
+        }
+        std::process::exit(0);
+    }
 
     let host = Arc::new(host::Host::new(env, registry, pending_links, start_lines));
     life::add_main_process_quit_steps(&host);

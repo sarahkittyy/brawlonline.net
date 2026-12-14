@@ -61,6 +61,54 @@ fn socket_path() -> String {
     }
 }
 
+/// The old main process's command line, environment and folder.
+fn command(env: &AppEnv, start_lines: &[StartLine]) -> std::process::Command {
+    let mut command = std::process::Command::new(&env.electron);
+    command
+        .arg(&env.sidecar_dir)
+        .current_dir(&env.launcher_dir)
+        .env("PPO_SIDECAR_USER_DATA", &env.user_data_dir)
+        .env("PPO_ASSET_CACHE", &env.asset_cache_root)
+        // main.ts: `log.transports.file.level`, and the lines it logs about its first steps.
+        .env("PPO_SIDECAR_LOG_LEVEL", env.file_log_level)
+        .env("PPO_SIDECAR_START_LINES", serde_json::to_string(start_lines).unwrap_or_default())
+        .env("NODE_ENV", "production")
+        .env_remove("ELECTRON_RUN_AS_NODE");
+    command
+}
+
+/// How long a second start waits for its old main process to install the modules and end.
+const SECOND_INSTANCE_WAIT: Duration = Duration::from_secs(60);
+
+/// A second start of the launcher, which has handed its command line to the first: main.ts goes on
+/// after its `app.quit()` and installs the modules before the quit ends the process (they log their
+/// first lines to main.log, the Hardware Acceleration warning among them). The old main process does
+/// that here, in its "second instance" mode, and is waited for.
+pub fn run_second_instance(env: &AppEnv, start_lines: &[StartLine]) {
+    let mut command = command(env, start_lines);
+    command.env("PPO_SIDECAR_SECOND_INSTANCE", "1");
+    let mut child = match command.spawn() {
+        Ok(child) => child,
+        Err(err) => {
+            log::error!("The launcher's main process did not start: {err}");
+            return;
+        }
+    };
+    let started = std::time::Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) | Err(_) => return,
+            Ok(None) if started.elapsed() > SECOND_INSTANCE_WAIT => {
+                log::error!("The launcher's main process did not end: stopping it");
+                let _ = child.kill();
+                let _ = child.wait();
+                return;
+            }
+            Ok(None) => std::thread::sleep(Duration::from_millis(20)),
+        }
+    }
+}
+
 impl Sidecar {
     /// Starts the process. `on_told` gets each event it sends to the page's windows, and the news
     /// that it quits. `start_lines`: the lines main.ts logs once its modules are installed, which
@@ -81,19 +129,8 @@ impl Sidecar {
                 let _ = std::fs::remove_file(&path);
                 let name = path.as_str().to_fs_name::<GenericFilePath>()?;
                 let listener = ListenerOptions::new().name(name).create_tokio().context("the sidecar's socket")?;
-                let mut command = tokio::process::Command::new(&env.electron);
-                command
-                    .arg(&env.sidecar_dir)
-                    .current_dir(&env.launcher_dir)
-                    .env("PPO_SIDECAR_PIPE", &path)
-                    .env("PPO_SIDECAR_USER_DATA", &env.user_data_dir)
-                    .env("PPO_ASSET_CACHE", &env.asset_cache_root)
-                    // main.ts: `log.transports.file.level`, and the lines it logs about its first steps.
-                    .env("PPO_SIDECAR_LOG_LEVEL", env.file_log_level)
-                    .env("PPO_SIDECAR_START_LINES", serde_json::to_string(&start_lines).unwrap_or_default())
-                    .env("NODE_ENV", "production")
-                    .env_remove("ELECTRON_RUN_AS_NODE")
-                    .kill_on_drop(true);
+                let mut command = tokio::process::Command::from(command(&env, &start_lines));
+                command.env("PPO_SIDECAR_PIPE", &path).kill_on_drop(true);
                 let child = command.spawn().with_context(|| format!("starting {}", env.electron.display()))?;
                 Ok((listener, child))
             })();
@@ -101,7 +138,6 @@ impl Sidecar {
                 Ok(started) => started,
                 Err(err) => {
                     log::error!("The launcher's main process did not start: {err:#}");
-                    eprintln!("The launcher's main process did not start: {err:#}");
                     let _ = gone_tx.send(true);
                     return;
                 }

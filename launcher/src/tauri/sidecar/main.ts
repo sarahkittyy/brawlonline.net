@@ -13,7 +13,7 @@
  */
 // First: see capture.ts.
 // eslint-disable-next-line simple-import-sort/imports
-import { invokeHandlers, pageContents, post, sendListeners, setLine } from "./capture";
+import { invokeHandlers, pageContents, post, runQuitListeners, sendListeners, setLine } from "./capture";
 
 import { PRODUCT_NAME } from "@common/product";
 import { app, autoUpdater } from "electron";
@@ -38,7 +38,10 @@ type Request =
 
 const pipePath = process.env.PPO_SIDECAR_PIPE;
 const userDataDir = process.env.PPO_SIDECAR_USER_DATA;
-if (!pipePath || !userDataDir) {
+// A second start of the launcher, which has handed its command line to the first (src-tauri/app/src/sidecar.rs
+// `run_second_instance`): main.ts went on after its `app.quit()` to install the modules, then ended.
+const secondInstance = process.env.PPO_SIDECAR_SECOND_INSTANCE === "1";
+if ((!pipePath && !secondInstance) || !userDataDir) {
   // eslint-disable-next-line no-console
   console.error("The sidecar is started by the Tauri launcher (PPO_SIDECAR_PIPE, PPO_SIDECAR_USER_DATA)");
   app.exit(2);
@@ -57,6 +60,14 @@ app.setPath("sessionData", path.join(userDataDir!, "sidecar-session"));
 const logsDir = path.join(userDataDir!, "logs");
 app.setAppLogsPath(logsDir);
 log.transports.file.resolvePathFn = (vars) => path.join(logsDir, vars.fileName ?? "main.log");
+
+// main.ts: stdout and stderr can close while the launcher runs (the terminal that started it is
+// closed); each console write would then be an uncaught error. The console transport stops instead.
+for (const stream of [process.stdout, process.stderr]) {
+  stream?.on("error", () => {
+    log.transports.console.level = false;
+  });
+}
 
 async function onRequest(request: Request) {
   if (request.type === "log") {
@@ -157,6 +168,11 @@ log.initialize();
 log.errorHandler.startCatching();
 // main.ts: "info" in development and test mode, else "warn". The Tauri side knows which.
 log.transports.file.level = process.env.PPO_SIDECAR_LOG_LEVEL === "warn" ? "warn" : "info";
+
+// main.ts `if (!lockObtained) { app.quit(); }`, at the same place.
+if (secondInstance) {
+  app.quit();
+}
 
 // After the patches above: the modules take ipcMain's handle() as they load.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -268,8 +284,16 @@ app.on("before-quit", (event) => {
 // answer must not keep the launcher open.)
 const SETTINGS_SAVE_WAIT_MS = 5000;
 let settingsSavedForQuit = false;
+let endingAfterQuitListeners = false;
 app.on("will-quit", (event) => {
   if (settingsSavedForQuit || !settingsManager.isSaving()) {
+    // The quit goes on: Electron's `quit` event, whose listeners this process runs and waits for
+    // before it ends (capture.ts).
+    event.preventDefault();
+    if (!endingAfterQuitListeners) {
+      endingAfterQuitListeners = true;
+      void runQuitListeners(0).finally(() => app.exit(0));
+    }
     return;
   }
   event.preventDefault();
@@ -302,6 +326,10 @@ app.dock?.hide();
 app.on("window-all-closed", () => undefined);
 
 void app.whenReady().then(async () => {
+  // main.ts `main()`: `if (!lockObtained) return;`
+  if (secondInstance) {
+    return;
+  }
   // As main.ts does before the window opens.
   await appUpdater.verifyPendingUpdate();
   await noteLaunchVersion(settingsManager, app.getVersion());

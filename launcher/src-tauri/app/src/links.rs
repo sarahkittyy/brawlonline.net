@@ -54,7 +54,9 @@ pub fn is_file_argument(arg: &str) -> bool {
 /// arguments as Chromium's command line class lists them: the program, then every switch, then
 /// every other argument (each trimmed), whatever their order was. A switch starts with `--` or `-`
 /// (on Windows also `/`); after a lone `--` nothing is a switch. A switch with an empty value
-/// (`--a=`) loses its `=`.
+/// (`--a=`) loses its `=`. Electron's own process has one switch more, which it added to its
+/// command line as it started, after the others: `--allow-file-access-from-files` (seen in the
+/// `second-instance` of the Electron launcher on Windows).
 pub fn chromium_argv(args: &[String], windows: bool) -> Vec<String> {
     let Some(program) = args.first() else { return Vec::new() };
     let mut switches = Vec::new();
@@ -72,9 +74,13 @@ pub fn chromium_argv(args: &[String], windows: bool) -> Vec<String> {
     }
     let mut argv = vec![program.clone()];
     argv.extend(switches);
+    argv.push(ELECTRONS_OWN_SWITCH.to_string());
     argv.extend(others);
     argv
 }
+
+/// The switch Electron adds to its own command line (see [`chromium_argv`]).
+const ELECTRONS_OWN_SWITCH: &str = "--allow-file-access-from-files";
 
 /// main.ts `pendingBrawlLinks`: the links that arrived, until the page takes them.
 #[derive(Default)]
@@ -220,18 +226,24 @@ mod tests {
     #[test]
     fn a_second_starts_command_line_is_listed_as_chromium_lists_it() {
         let exe = r"C:\l\Brawl Online.exe";
-        assert_eq!(chromium_argv(&argv(&[exe]), true), argv(&[exe]));
-        // Switches first, then the rest, each in its own order.
+        let own = ELECTRONS_OWN_SWITCH;
+        assert_eq!(chromium_argv(&argv(&[exe]), true), argv(&[exe, own]));
+        // Switches first, then Electron's own, then the rest, each in its own order.
         assert_eq!(
             chromium_argv(&argv(&[exe, "file one.brep", "--b=2", "second", "-a", "/c"]), true),
-            argv(&[exe, "--b=2", "-a", "/c", "file one.brep", "second"])
+            argv(&[exe, "--b=2", "-a", "/c", own, "file one.brep", "second"])
         );
         // "/c" is a switch on Windows only.
-        assert_eq!(chromium_argv(&argv(&[exe, "/c", "--b"]), false), argv(&[exe, "--b", "/c"]));
+        assert_eq!(chromium_argv(&argv(&[exe, "/c", "--b"]), false), argv(&[exe, "--b", own, "/c"]));
         // After "--" nothing is a switch; the "--" stays, among the arguments.
-        assert_eq!(chromium_argv(&argv(&[exe, "--a", "--", "--b", "x"]), true), argv(&[exe, "--a", "--", "--b", "x"]));
+        assert_eq!(chromium_argv(&argv(&[exe, "--a", "--", "--b", "x"]), true), argv(&[exe, "--a", own, "--", "--b", "x"]));
         // Trimmed; a lone prefix is an argument; an empty value loses its "=".
-        assert_eq!(chromium_argv(&argv(&[exe, "  x  ", "-", "--k=", "--k=v="]), true), argv(&[exe, "--k", "--k=v=", "x", "-"]));
+        assert_eq!(chromium_argv(&argv(&[exe, "  x  ", "-", "--k=", "--k=v="]), true), argv(&[exe, "--k", "--k=v=", own, "x", "-"]));
+        // What the Electron launcher logged for a second start with these arguments.
+        assert_eq!(
+            chromium_argv(&argv(&[exe, "file one.brep", "--zz=1", "C:/", "-a", "--k=", "--", "--b"]), true),
+            argv(&[exe, "--zz=1", "-a", "--k", own, "file one.brep", "C:/", "--", "--b"])
+        );
         assert_eq!(chromium_argv(&[], true), Vec::<String>::new());
     }
 
