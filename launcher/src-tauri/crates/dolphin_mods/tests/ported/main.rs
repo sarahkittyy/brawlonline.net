@@ -10,6 +10,7 @@ mod code_keys;
 mod codes;
 mod controllers;
 mod gc_save;
+mod mod_textures;
 mod netplay_menu;
 mod netplay_stages;
 mod online_release;

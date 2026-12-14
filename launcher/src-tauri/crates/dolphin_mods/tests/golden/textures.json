@@ -1,0 +1,1418 @@
+{
+ "ids": [
+  {
+   "game": "RSBE01",
+   "launcher": null,
+   "ids": [
+    "RSBE01"
+   ]
+  },
+  {
+   "game": "RSBE01",
+   "launcher": "",
+   "ids": [
+    "RSBE01"
+   ]
+  },
+  {
+   "game": "RSBE01",
+   "launcher": "C:\\a\\b.elf",
+   "ids": [
+    "ID-b-RSBE01",
+    "RSBE01"
+   ]
+  },
+  {
+   "game": "RSBE01",
+   "launcher": "C:\\a\\b",
+   "ids": [
+    "ID-b-RSBE01",
+    "RSBE01"
+   ]
+  },
+  {
+   "game": "RSBE01",
+   "launcher": "C:\\a\\.elf",
+   "ids": [
+    "ID--RSBE01",
+    "RSBE01"
+   ]
+  },
+  {
+   "game": "RSBE01",
+   "launcher": "C:\\a\\b.c.d",
+   "ids": [
+    "ID-b.c-RSBE01",
+    "RSBE01"
+   ]
+  },
+  {
+   "game": "RSBE01",
+   "launcher": "rel/x.dol",
+   "ids": [
+    "ID-x-RSBE01",
+    "RSBE01"
+   ]
+  },
+  {
+   "game": "RSBE01",
+   "launcher": "C:\\a.b\\c",
+   "ids": [
+    "ID-c-RSBE01",
+    "RSBE01"
+   ]
+  },
+  {
+   "game": "RSBE01",
+   "launcher": "C:\\a\\b.",
+   "ids": [
+    "ID-b-RSBE01",
+    "RSBE01"
+   ]
+  },
+  {
+   "game": "RSBE01",
+   "launcher": "\\\\server\\share\\l.elf",
+   "ids": [
+    "ID-l-RSBE01",
+    "RSBE01"
+   ]
+  },
+  {
+   "game": "RSBE01",
+   "launcher": "C:\\",
+   "ids": [
+    "ID--RSBE01",
+    "RSBE01"
+   ]
+  },
+  {
+   "game": "",
+   "launcher": null,
+   "ids": [
+    ""
+   ]
+  },
+  {
+   "game": "",
+   "launcher": "",
+   "ids": [
+    ""
+   ]
+  },
+  {
+   "game": "",
+   "launcher": "C:\\a\\b.elf",
+   "ids": [
+    "ID-b-",
+    ""
+   ]
+  },
+  {
+   "game": "",
+   "launcher": "C:\\a\\b",
+   "ids": [
+    "ID-b-",
+    ""
+   ]
+  },
+  {
+   "game": "",
+   "launcher": "C:\\a\\.elf",
+   "ids": [
+    "ID--",
+    ""
+   ]
+  },
+  {
+   "game": "",
+   "launcher": "C:\\a\\b.c.d",
+   "ids": [
+    "ID-b.c-",
+    ""
+   ]
+  },
+  {
+   "game": "",
+   "launcher": "rel/x.dol",
+   "ids": [
+    "ID-x-",
+    ""
+   ]
+  },
+  {
+   "game": "",
+   "launcher": "C:\\a.b\\c",
+   "ids": [
+    "ID-c-",
+    ""
+   ]
+  },
+  {
+   "game": "",
+   "launcher": "C:\\a\\b.",
+   "ids": [
+    "ID-b-",
+    ""
+   ]
+  },
+  {
+   "game": "",
+   "launcher": "\\\\server\\share\\l.elf",
+   "ids": [
+    "ID-l-",
+    ""
+   ]
+  },
+  {
+   "game": "",
+   "launcher": "C:\\",
+   "ids": [
+    "ID--",
+    ""
+   ]
+  },
+  {
+   "game": "R",
+   "launcher": null,
+   "ids": [
+    "R"
+   ]
+  },
+  {
+   "game": "R",
+   "launcher": "",
+   "ids": [
+    "R"
+   ]
+  },
+  {
+   "game": "R",
+   "launcher": "C:\\a\\b.elf",
+   "ids": [
+    "ID-b-R",
+    "R"
+   ]
+  },
+  {
+   "game": "R",
+   "launcher": "C:\\a\\b",
+   "ids": [
+    "ID-b-R",
+    "R"
+   ]
+  },
+  {
+   "game": "R",
+   "launcher": "C:\\a\\.elf",
+   "ids": [
+    "ID--R",
+    "R"
+   ]
+  },
+  {
+   "game": "R",
+   "launcher": "C:\\a\\b.c.d",
+   "ids": [
+    "ID-b.c-R",
+    "R"
+   ]
+  },
+  {
+   "game": "R",
+   "launcher": "rel/x.dol",
+   "ids": [
+    "ID-x-R",
+    "R"
+   ]
+  },
+  {
+   "game": "R",
+   "launcher": "C:\\a.b\\c",
+   "ids": [
+    "ID-c-R",
+    "R"
+   ]
+  },
+  {
+   "game": "R",
+   "launcher": "C:\\a\\b.",
+   "ids": [
+    "ID-b-R",
+    "R"
+   ]
+  },
+  {
+   "game": "R",
+   "launcher": "\\\\server\\share\\l.elf",
+   "ids": [
+    "ID-l-R",
+    "R"
+   ]
+  },
+  {
+   "game": "R",
+   "launcher": "C:\\",
+   "ids": [
+    "ID--R",
+    "R"
+   ]
+  },
+  {
+   "game": "é😀X",
+   "launcher": null,
+   "ids": [
+    "é😀X"
+   ]
+  },
+  {
+   "game": "é😀X",
+   "launcher": "",
+   "ids": [
+    "é😀X"
+   ]
+  },
+  {
+   "game": "é😀X",
+   "launcher": "C:\\a\\b.elf",
+   "ids": [
+    "ID-b-é😀X",
+    "é😀X"
+   ]
+  },
+  {
+   "game": "é😀X",
+   "launcher": "C:\\a\\b",
+   "ids": [
+    "ID-b-é😀X",
+    "é😀X"
+   ]
+  },
+  {
+   "game": "é😀X",
+   "launcher": "C:\\a\\.elf",
+   "ids": [
+    "ID--é😀X",
+    "é😀X"
+   ]
+  },
+  {
+   "game": "é😀X",
+   "launcher": "C:\\a\\b.c.d",
+   "ids": [
+    "ID-b.c-é😀X",
+    "é😀X"
+   ]
+  },
+  {
+   "game": "é😀X",
+   "launcher": "rel/x.dol",
+   "ids": [
+    "ID-x-é😀X",
+    "é😀X"
+   ]
+  },
+  {
+   "game": "é😀X",
+   "launcher": "C:\\a.b\\c",
+   "ids": [
+    "ID-c-é😀X",
+    "é😀X"
+   ]
+  },
+  {
+   "game": "é😀X",
+   "launcher": "C:\\a\\b.",
+   "ids": [
+    "ID-b-é😀X",
+    "é😀X"
+   ]
+  },
+  {
+   "game": "é😀X",
+   "launcher": "\\\\server\\share\\l.elf",
+   "ids": [
+    "ID-l-é😀X",
+    "é😀X"
+   ]
+  },
+  {
+   "game": "é😀X",
+   "launcher": "C:\\",
+   "ids": [
+    "ID--é😀X",
+    "é😀X"
+   ]
+  }
+ ],
+ "switches": [
+  {
+   "ini": "[Settings]\nHiresTextures = False\n",
+   "hires": false,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\r\nHiresTextures = True\r\n",
+   "hires": true,
+   "cache": null
+  },
+  {
+   "ini": "[Hardware]\r\nVSync = False\r\n[Settings]\r\nHiresTextures = False\r\n",
+   "hires": false,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\nhirestextures=0\n",
+   "hires": false,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\nHIRESTEXTURES = FALSE\n",
+   "hires": false,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\nHiresTextures = 0x0\n",
+   "hires": true,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\nHiresTextures =\n",
+   "hires": null,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\nHiresTextures = \n",
+   "hires": null,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\nHiresTextures = False True\n",
+   "hires": false,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\nHiresTextures\t=\tfalse;comment\n",
+   "hires": true,
+   "cache": null
+  },
+  {
+   "ini": "[settings]\nHiresTextures = False\n",
+   "hires": null,
+   "cache": null
+  },
+  {
+   "ini": "[ Settings ]\nHiresTextures = False\n",
+   "hires": null,
+   "cache": null
+  },
+  {
+   "ini": "  [Settings]  \n   HiresTextures = False   \n",
+   "hires": false,
+   "cache": null
+  },
+  {
+   "ini": "﻿[Settings]\nHiresTextures = False\n",
+   "hires": false,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\n﻿HiresTextures = False\n",
+   "hires": false,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\nHiresTextures =  False\n",
+   "hires": false,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\nHires Textures = False\nHiresTextures = 1\n",
+   "hires": true,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\nHiresTextures = False\nHiresTextures = True\n",
+   "hires": false,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\nCacheHiresTextures = False\n",
+   "hires": null,
+   "cache": false
+  },
+  {
+   "ini": "[Settings]\nCacheHiresTextures = True\nHiresTextures = 0\n",
+   "hires": false,
+   "cache": true
+  },
+  {
+   "ini": "[Settings]\r\rHiresTextures = False\n",
+   "hires": null,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\rHiresTextures = False\n",
+   "hires": null,
+   "cache": null
+  },
+  {
+   "ini": "[Set]tings]\nHiresTextures = False\n",
+   "hires": null,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]x\nHiresTextures = False\n",
+   "hires": null,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\n[Other]\nHiresTextures = False\n",
+   "hires": null,
+   "cache": null
+  },
+  {
+   "ini": "[Settings ]\nHiresTextures = False\n",
+   "hires": null,
+   "cache": null
+  },
+  {
+   "ini": "HiresTextures = False\n",
+   "hires": null,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\n=False\nHiresTextures=False\n",
+   "hires": false,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\nHiresTextures==False\n",
+   "hires": true,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\nHiresTextures = \"False\"\n",
+   "hires": true,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\nHiresTextures = fALSE\n",
+   "hires": false,
+   "cache": null
+  },
+  {
+   "ini": "[Settings]\nHiresTextures = 00\n",
+   "hires": true,
+   "cache": null
+  },
+  {
+   "ini": "",
+   "hires": null,
+   "cache": null
+  },
+  {
+   "ini": null,
+   "hires": null,
+   "cache": null
+  },
+  {
+   "ini": null,
+   "hires": null,
+   "cache": null
+  }
+ ],
+ "packFiles": [
+  "p/a/RSBE01/t.png",
+  "p/b/RSB/t.png",
+  "p/c/x/y/z/RSBE01.txt",
+  "p/d/all.txt",
+  "p/e/RSB.txt",
+  "p/f/RMCE01/t.png",
+  "p/g/ALL.txt",
+  "p/h/rsbe01/t.png",
+  "p/i/x/RSBE01.TXT",
+  "p/j/ID-My Launcher-RSBE01/t.png",
+  "p/k/RSBE01.txt/inner",
+  "p/l/RSBE01",
+  "p/m/deep/a/b/c/d/e/f/all.txt",
+  "p/n/RS/t.png"
+ ],
+ "packs": [
+  {
+   "dir": "a",
+   "game": "RSBE01",
+   "launcher": null,
+   "has": true
+  },
+  {
+   "dir": "a",
+   "game": "RSBE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": true
+  },
+  {
+   "dir": "a",
+   "game": "RSBP01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "a",
+   "game": "RSBP01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "a",
+   "game": "RMCE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "a",
+   "game": "RMCE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "a",
+   "game": "RS",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "a",
+   "game": "RS",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "b",
+   "game": "RSBE01",
+   "launcher": null,
+   "has": true
+  },
+  {
+   "dir": "b",
+   "game": "RSBE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": true
+  },
+  {
+   "dir": "b",
+   "game": "RSBP01",
+   "launcher": null,
+   "has": true
+  },
+  {
+   "dir": "b",
+   "game": "RSBP01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": true
+  },
+  {
+   "dir": "b",
+   "game": "RMCE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "b",
+   "game": "RMCE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "b",
+   "game": "RS",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "b",
+   "game": "RS",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "c",
+   "game": "RSBE01",
+   "launcher": null,
+   "has": true
+  },
+  {
+   "dir": "c",
+   "game": "RSBE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": true
+  },
+  {
+   "dir": "c",
+   "game": "RSBP01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "c",
+   "game": "RSBP01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "c",
+   "game": "RMCE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "c",
+   "game": "RMCE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "c",
+   "game": "RS",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "c",
+   "game": "RS",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "d",
+   "game": "RSBE01",
+   "launcher": null,
+   "has": true
+  },
+  {
+   "dir": "d",
+   "game": "RSBE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": true
+  },
+  {
+   "dir": "d",
+   "game": "RSBP01",
+   "launcher": null,
+   "has": true
+  },
+  {
+   "dir": "d",
+   "game": "RSBP01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": true
+  },
+  {
+   "dir": "d",
+   "game": "RMCE01",
+   "launcher": null,
+   "has": true
+  },
+  {
+   "dir": "d",
+   "game": "RMCE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": true
+  },
+  {
+   "dir": "d",
+   "game": "RS",
+   "launcher": null,
+   "has": true
+  },
+  {
+   "dir": "d",
+   "game": "RS",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": true
+  },
+  {
+   "dir": "e",
+   "game": "RSBE01",
+   "launcher": null,
+   "has": true
+  },
+  {
+   "dir": "e",
+   "game": "RSBE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": true
+  },
+  {
+   "dir": "e",
+   "game": "RSBP01",
+   "launcher": null,
+   "has": true
+  },
+  {
+   "dir": "e",
+   "game": "RSBP01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": true
+  },
+  {
+   "dir": "e",
+   "game": "RMCE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "e",
+   "game": "RMCE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "e",
+   "game": "RS",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "e",
+   "game": "RS",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "f",
+   "game": "RSBE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "f",
+   "game": "RSBE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "f",
+   "game": "RSBP01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "f",
+   "game": "RSBP01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "f",
+   "game": "RMCE01",
+   "launcher": null,
+   "has": true
+  },
+  {
+   "dir": "f",
+   "game": "RMCE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": true
+  },
+  {
+   "dir": "f",
+   "game": "RS",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "f",
+   "game": "RS",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "g",
+   "game": "RSBE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "g",
+   "game": "RSBE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "g",
+   "game": "RSBP01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "g",
+   "game": "RSBP01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "g",
+   "game": "RMCE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "g",
+   "game": "RMCE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "g",
+   "game": "RS",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "g",
+   "game": "RS",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "h",
+   "game": "RSBE01",
+   "launcher": null,
+   "has": true
+  },
+  {
+   "dir": "h",
+   "game": "RSBE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": true
+  },
+  {
+   "dir": "h",
+   "game": "RSBP01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "h",
+   "game": "RSBP01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "h",
+   "game": "RMCE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "h",
+   "game": "RMCE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "h",
+   "game": "RS",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "h",
+   "game": "RS",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "i",
+   "game": "RSBE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "i",
+   "game": "RSBE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "i",
+   "game": "RSBP01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "i",
+   "game": "RSBP01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "i",
+   "game": "RMCE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "i",
+   "game": "RMCE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "i",
+   "game": "RS",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "i",
+   "game": "RS",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "j",
+   "game": "RSBE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "j",
+   "game": "RSBE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": true
+  },
+  {
+   "dir": "j",
+   "game": "RSBP01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "j",
+   "game": "RSBP01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "j",
+   "game": "RMCE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "j",
+   "game": "RMCE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "j",
+   "game": "RS",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "j",
+   "game": "RS",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "k",
+   "game": "RSBE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "k",
+   "game": "RSBE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "k",
+   "game": "RSBP01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "k",
+   "game": "RSBP01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "k",
+   "game": "RMCE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "k",
+   "game": "RMCE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "k",
+   "game": "RS",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "k",
+   "game": "RS",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "l",
+   "game": "RSBE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "l",
+   "game": "RSBE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "l",
+   "game": "RSBP01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "l",
+   "game": "RSBP01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "l",
+   "game": "RMCE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "l",
+   "game": "RMCE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "l",
+   "game": "RS",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "l",
+   "game": "RS",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "m",
+   "game": "RSBE01",
+   "launcher": null,
+   "has": true
+  },
+  {
+   "dir": "m",
+   "game": "RSBE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": true
+  },
+  {
+   "dir": "m",
+   "game": "RSBP01",
+   "launcher": null,
+   "has": true
+  },
+  {
+   "dir": "m",
+   "game": "RSBP01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": true
+  },
+  {
+   "dir": "m",
+   "game": "RMCE01",
+   "launcher": null,
+   "has": true
+  },
+  {
+   "dir": "m",
+   "game": "RMCE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": true
+  },
+  {
+   "dir": "m",
+   "game": "RS",
+   "launcher": null,
+   "has": true
+  },
+  {
+   "dir": "m",
+   "game": "RS",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": true
+  },
+  {
+   "dir": "n",
+   "game": "RSBE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "n",
+   "game": "RSBE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "n",
+   "game": "RSBP01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "n",
+   "game": "RSBP01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "n",
+   "game": "RMCE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "n",
+   "game": "RMCE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "n",
+   "game": "RS",
+   "launcher": null,
+   "has": true
+  },
+  {
+   "dir": "n",
+   "game": "RS",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": true
+  },
+  {
+   "dir": "missing",
+   "game": "RSBE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "missing",
+   "game": "RSBE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "missing",
+   "game": "RSBP01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "missing",
+   "game": "RSBP01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "missing",
+   "game": "RMCE01",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "missing",
+   "game": "RMCE01",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  },
+  {
+   "dir": "missing",
+   "game": "RS",
+   "launcher": null,
+   "has": false
+  },
+  {
+   "dir": "missing",
+   "game": "RS",
+   "launcher": "<root>\\My Launcher.elf",
+   "has": false
+  }
+ ],
+ "modFiles": true,
+ "found": [
+  {
+   "launcherPath": "<root>\\m\\REX\\User\\Launcher\\rex.elf",
+   "sdPath": null,
+   "gameId": "RSBE01",
+   "found": {
+    "loadPath": "<root>\\m\\REX\\User\\Load"
+   }
+  },
+  {
+   "launcherPath": null,
+   "sdPath": "<root>\\m\\REX\\User\\Wii\\sd.raw",
+   "gameId": "RSBE01",
+   "found": {
+    "loadPath": "<root>\\m\\REX\\User\\Load"
+   }
+  },
+  {
+   "launcherPath": "<root>\\m\\REX\\User\\Launcher\\rex.elf",
+   "sdPath": "<root>\\m\\Cobalt\\User\\Launcher\\cobalt.dol",
+   "gameId": "RSBE01",
+   "found": {
+    "loadPath": "<root>\\m\\REX\\User\\Load"
+   }
+  },
+  {
+   "launcherPath": "<root>\\m\\Cobalt\\User\\Launcher\\cobalt.dol",
+   "sdPath": "<root>\\m\\REX\\User\\Wii\\sd.raw",
+   "gameId": "RSBE01",
+   "found": {
+    "loadPath": "<root>\\m\\REX\\User\\Load"
+   }
+  },
+  {
+   "launcherPath": "<root>\\m\\Minus\\Launcher\\minus.dol",
+   "sdPath": null,
+   "gameId": "RSBE01",
+   "found": {
+    "loadPath": "<root>\\m\\Minus\\User\\Load"
+   }
+  },
+  {
+   "launcherPath": "<root>\\m\\Cobalt\\User\\Launcher\\cobalt.dol",
+   "sdPath": null,
+   "gameId": "RSBE01",
+   "found": null
+  },
+  {
+   "launcherPath": "<root>\\m\\Cobalt\\User\\Launcher\\cobalt.dol",
+   "sdPath": null,
+   "gameId": "RMCE01",
+   "found": {
+    "loadPath": "<root>\\m\\Cobalt\\User\\Load"
+   }
+  },
+  {
+   "launcherPath": "<root>\\m\\Cobalt\\User\\Launcher\\cobalt.dol",
+   "sdPath": null,
+   "gameId": null,
+   "found": null
+  },
+  {
+   "launcherPath": "<root>\\m\\Cobalt\\User\\Launcher\\cobalt.dol",
+   "sdPath": null,
+   "gameId": "",
+   "found": null
+  },
+  {
+   "launcherPath": null,
+   "sdPath": null,
+   "gameId": "RSBE01",
+   "found": null
+  },
+  {
+   "launcherPath": "",
+   "sdPath": "",
+   "gameId": "RSBE01",
+   "found": null
+  },
+  {
+   "launcherPath": "<root>\\m\\Off\\User\\Launcher\\a\\b\\off.elf",
+   "sdPath": null,
+   "gameId": "RSBE01",
+   "found": null
+  },
+  {
+   "launcherPath": "<root>\\m\\Off\\User\\Launcher\\off.elf",
+   "sdPath": null,
+   "gameId": "RSBE01",
+   "found": null
+  },
+  {
+   "launcherPath": "<root>\\m\\Deep\\a\\b\\c\\d.elf",
+   "sdPath": null,
+   "gameId": "RSBE01",
+   "found": null
+  },
+  {
+   "launcherPath": "<root>\\m\\Deep\\a\\b\\e.elf",
+   "sdPath": null,
+   "gameId": "RSBE01",
+   "found": {
+    "loadPath": "<root>\\m\\Deep\\Load"
+   }
+  },
+  {
+   "launcherPath": null,
+   "sdPath": "<root>\\m\\Brawl Online\\Game Files\\User\\Wii\\sd.raw",
+   "gameId": "RSBE01",
+   "found": null
+  },
+  {
+   "launcherPath": null,
+   "sdPath": "<root>\\m\\brawl online\\game files\\user\\wii\\sd.raw",
+   "gameId": "RSBE01",
+   "found": null
+  },
+  {
+   "launcherPath": "<root>\\m\\Two\\two.elf",
+   "sdPath": null,
+   "gameId": "RSBE01",
+   "found": {
+    "loadPath": "<root>\\m\\Two\\User\\Load"
+   }
+  },
+  {
+   "launcherPath": null,
+   "sdPath": "<root>\\m\\Two\\sd\\sd.raw",
+   "gameId": "RMCE01",
+   "found": {
+    "loadPath": "<root>\\m\\Two\\Load"
+   }
+  },
+  {
+   "launcherPath": "<root>\\m\\Two\\two.elf",
+   "sdPath": "<root>\\m\\Two\\sd\\sd.raw",
+   "gameId": "RMCE01",
+   "found": {
+    "loadPath": "<root>\\m\\Two\\Load"
+   }
+  },
+  {
+   "launcherPath": "rex.elf",
+   "sdPath": null,
+   "gameId": "RSBE01",
+   "found": null
+  },
+  {
+   "launcherPath": "C:\\",
+   "sdPath": null,
+   "gameId": "RSBE01",
+   "found": null
+  }
+ ]
+}

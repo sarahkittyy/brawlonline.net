@@ -48,6 +48,7 @@ runs it. Not to be ported.
 | `stage_substages.ts` | `src/stage_substages.rs` | 4 / 4 | `room_stages.json`: the 253 STEX params (`stexSubstages`); 34 FAT32 cards over 3 folders (`substageFix`: Shadow Moses with each variant missing, mixed case names, ranges, flags and types, params sorted, two params sharing files, disc stems, names in both cases on one card, empty and non-ASCII suffixes, 15 random stages) with the file bytes and log lines; a missing card and one that is not FAT |
 | `sd_listing.ts` | `src/sd_listing.rs` | 6 / 6 | `sd_listing.json`: 108 sdcompare answers (`parseSdCompare`: wrong types, non-strings among the names, more than 50, repeated keys, BOM and other white space, trailing text); 144 `checkRoomCard` cases (roots, the listing missing, fetched or failing, the compare differing, empty or failing: the answer, the calls and the log lines); `readSdListing` 7 ways and `compareSdListing` 15 ways against a stand-in DolphinTool (`fake_dolphin_tool.js`, run as `node` with NODE_OPTIONS: the arguments, the listing file written and read, the root, errors from stderr, stdout or the exit code, cut at 200 characters, unreadable answers), a tool that is not there, and no scratch file left |
 | `one_card.ts` | `src/one_card.rs` | none in the original | `one_card.json`: 7 scenarios on disk: 25 netplay folders of card copies (finished or not, manifests of other versions, types, BOM, `0`, `[1]`, `null`, a card gone, changed in size, time or variant, a copy not whole, a game's card, the player's own card with and without its launcher, one the player added, paths with `..`, files and folders that are no copies), the TypeErrors and ERR_INVALID_ARG_TYPE a damaged manifest or installed.json throws, `releaseOwnGames` over 16 installed.json files (key order, index keys, `__proto__`, numbers, own values of every type in the log) and `adoptOwnGame` 13 ways (records that are strings with non-BMP characters, arrays, numbers, `false`; launcher names and paths of the wrong type or missing); the plan, steps, log lines and every file left |
+| `mod_textures.ts` | `src/mod_textures.rs` | 6 / 6 | `textures.json`: 44 `textureGameIds` (launchers without, with several or a leading dot, UNC, roots); 35 GFX.ini texts (`readHiresTexturesSetting`, `readCacheHiresTexturesSetting`: case, spacing, BOM, no-break spaces, repeated keys, sections that almost match, lone CR, U+2028, quotes, invalid UTF-8, no file); 120 `hasTexturePack` over 15 folders (ID folders, short IDs, marker files deep down or in other case, a marker that is a folder, launcher IDs); 22 `findModTextures` over mods' Dolphin folders (launcher and SD card, up to three folders up, `user` in lower case, custom textures off, the netplay User folder's own in either case, relative and root paths) |
 
 Helpers: `src/hash.rs` (hex digests), `src/node_rename.rs` (`fs.rename` as libuv does it on Windows: `MoveFileExW`; belongs in `ppo-common`, whose `move_tree::rename` uses Rust's rename and so says ENOTEMPTY where Node says EPERM for a folder renamed onto one with files), `src/serde_js.rs` (`x?: T | null` as `Option<Option<T>>`).
 
@@ -57,7 +58,7 @@ Golden files are made from `launcher/` with
 
 ## What is left
 
-Steps 5 and 6 above: `disc_info`, `folder_import`, `mod_textures`, `mods_args`,
+Steps 5 and 6 above: `disc_info`, `folder_import`, `mods_args`,
 `room_match`,
 and wad.test.ts' fifth case, with their tests and golden files.
 
@@ -143,6 +144,8 @@ and wad.test.ts' fifth case, with their tests and golden files.
 - `one_card`: `plan_card_copies` returns `Result` (what the original throws on a damaged file);
   `CardCopy::to_json()` is the original's object; the manifest's written files and the own game's launcher path are
   `JsValue`s as the files have them; `release_own_games` / `adopt_own_game` take the log closure.
+- `mod_textures`: `find_mod_textures(launcher_path, sd_path, game_id, netplay_user_folder)` takes the build's three
+  fields; the settings readers give `Option<bool>`.
 - `online_release`: `catalog_games_first(builds, |b| catalog_id)` for any item type,
   `catalog_builds_first(&[ModBuild])`; `on_newest_release(&build, catalog_id, Option<&CatalogNewest>)`.
 

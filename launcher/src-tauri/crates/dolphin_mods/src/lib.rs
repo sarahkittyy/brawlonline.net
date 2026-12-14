@@ -18,6 +18,7 @@ pub mod codes;
 pub mod controllers;
 pub mod gc_save;
 pub mod known_builds;
+pub mod mod_textures;
 pub mod netplay_menu;
 pub mod netplay_stages;
 pub mod one_card;
