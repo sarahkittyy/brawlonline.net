@@ -1,6 +1,10 @@
 //! Node's file errors, as the launcher's logs and answers word them (`String(err)`, `err.message`):
 //! "ENOENT: no such file or directory, open 'C:\\x.brep'". Not a file of the TypeScript.
 //!
+//! Not ppo-common's `node_error`: its code for Windows' error 267 (a file listed as a folder) is
+//! ENOENT, where libuv's and this table's is ENOTDIR ("ENOTDIR: not a directory, scandir '...'":
+//! provider.json has the line).
+//!
 //! TODO(port): this belongs in ppo-common (Node's fs errors) for the other crates.
 
 use std::fmt;

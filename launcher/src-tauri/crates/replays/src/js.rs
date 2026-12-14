@@ -2,8 +2,13 @@
 //! of a stranger's bytes, `JSON.stringify`'s numbers, `Math.round`, `Math.hypot`, `Array.prototype.sort`
 //! with a function that answers NaN. Not a file of the TypeScript: what its ports here share.
 //!
-//! TODO(port): use ppo_common::js for what it has (number_to_string) once ppo-common is committed;
-//! the rest (the JSON reader and writer, the sort) could move there for the other crates.
+//! `Math.round` is ppo-common's (`ppo_common::js`), given on from here. Its `number_to_string` is
+//! not used: it writes another last digit than JavaScript where two shortest texts are as near
+//! (188.787384033203125 is "188.78738403320312" in JavaScript and here, "188.78738403320313"
+//! there; 28 of js.json's 533 numbers).
+//!
+//! TODO(port): the rest (the JSON reader and writer, numbers as text, `Math.hypot`, the sort,
+//! `parseInt`, the order of an object's keys) could move to ppo-common for the other crates.
 
 use serde::ser::SerializeMap;
 use serde::Serializer;
@@ -494,19 +499,8 @@ pub fn own_keys_in_order(keys: &[String]) -> Vec<String> {
     indexes.iter().map(u32::to_string).chain(names.into_iter().cloned()).collect()
 }
 
-/// `Math.round(x)`: to the nearest integer, a half towards +Infinity (-2.5 is -2).
-pub fn math_round(x: f64) -> f64 {
-    if !x.is_finite() {
-        return x;
-    }
-    let floor = x.floor();
-    let rounded = if x - floor >= 0.5 { floor + 1.0 } else { floor };
-    if rounded == 0.0 && x.is_sign_negative() {
-        -0.0
-    } else {
-        rounded
-    }
-}
+/// `Math.round(x)`: ppo-common's.
+pub use ppo_common::js::math_round;
 
 /// `Math.hypot(x, y)` as V8 computes it (scaled by the larger, Kahan-summed): not always the same
 /// last digit as `sqrt(x*x + y*y)`.

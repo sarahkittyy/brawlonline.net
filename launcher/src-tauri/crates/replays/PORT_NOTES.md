@@ -43,9 +43,20 @@ Golden files: `node src-tauri/tools/golden/run.js src-tauri/crates/replays/tests
 | `ipc.ts` | `src/ipc.rs` | none exist | the 12 channels' names and every answer's shape through `endpoints.json` |
 | `setup.ts` | `src/setup.rs` | none exist (1 Rust test added: the database in the user data folder, and in memory where that cannot be opened) | `endpoints.json` (`tests/endpoints.rs`): setup.ts itself with Electron, the settings and the Dolphin manager stood in for, 48 steps: 43 calls of the 12 channels (the defaults of a search, limits that are no limit, the player search's limit kept between 1 and 20 and left out, a replay's stats and highlights, a file that is no replay, one that is another game's, one that is missing, the Highlights tab's fill with its events), and what setup gives the Dolphin manager and the app (a replay's marks, a moved replay folder, the quit); for each the answer as the bridge sends it or the rejection's text, the events and the log's lines |
 
-Helpers that are JavaScript's or Node's own behaviour, private to this crate until `ppo-common` has
-them (each marked `TODO(port)`), checked by `tests/js.rs` against `js.json` (made by the launcher's
-Electron as Node):
+Helpers that are JavaScript's or Node's own behaviour, private to this crate where `ppo-common` has
+not got them (each marked `TODO(port)`), checked by `tests/js.rs` against `js.json` (made by the
+launcher's Electron as Node). What `ppo-common` has is used from it: `Math.round`
+(`ppo_common::js::math_round`), `path.resolve`, `path.relative` and `path.isAbsolute`
+(`ppo_common::node_path`, called through this crate's `Flavor` and `Cwd`), `replayPplusRelease`
+(`ppo_common::pplus_releases`), `chunk`, `is_subdirectory`, `trim`; the private copies of those are
+gone and every golden test passes with them. Two of its functions are not used because the golden
+files fail with them (see "Needs from others").
+
+What `ppo-common` lacks and is here: `js_date.rs` (all of it); `node_path.rs` `join`, `normalize`,
+`extname`, `basename`, `dirname`; `js.rs` `JSON.parse` and `JSON.stringify`, numbers as text,
+`Math.hypot`, V8's sort, `parseInt(text, 10)`, the order of an object's keys; `node_fs.rs` (Node's
+error for a failed file call); `zlib.rs`; and in `database_replay_provider/continuation.rs` base64
+as Node's `Buffer.from(text, "base64")` reads it.
 
 | Helper | What | Golden cases |
 | --- | --- | --- |
@@ -113,6 +124,44 @@ interfaces have no trait: `DatabaseReplayProvider` and `FolderTreeService` are t
 - Node's error code for a rare Windows error (other than not found, access denied, a folder, in use)
   may differ; the message keeps Node's form.
 
+Part 2 (the list):
+
+- The indexing workers are threads of this process (`replay-indexing-N`), not threads.js workers:
+  the same number for a number of cores, started at the first batch and ended after five idle
+  minutes or at the quit, a batch shared out the same way, the same log lines in the same order.
+  A worker cannot fail to start, so "Failed to create worker N", "Worker pool creation failed" and
+  setup's "Failed to create replay indexing pool manager" are never logged; a worker that panics
+  fails its batch with the panic's text.
+- A file the pool did not parse is parsed again inside the batch's transaction, on the database's
+  thread (the original awaited the pool there, on the main thread).
+- The log line of a batch's failed files ("Failed to add N replay(s):  ...") has SQLite's own text
+  ("SqliteError: near ...") as the golden file has it. In the Electron launcher the database is
+  behind kysely's worker and the text there is "[object Object]". A rejection that reaches the page
+  is "[object Object]" here too, as `ppo-database`'s `Database` gives it.
+- `DatabaseReplayProvider::search_replays` takes the limit and the order (the defaults, 20 and
+  newest first, are the endpoint's, as they were); `find_replays_for_matches` answers a list of
+  pairs in the order of the original object's keys. `calculate_game_stats` is always its error.
+- The provider's `ReplayProvider` and the service's `ReplayService` interfaces of `types.ts` have no
+  trait: there is one of each.
+- Folder names are ordered by ICU4X's collation (CLDR 49) where V8 asks ICU (74.2, CLDR 44.1): the same
+  order for the 140 names in 30 languages of `folder_services.json`; a character added to Unicode
+  since, or a language's changed rule, can differ. The language is `ReplaysSetup::locale`
+  (`app.getLocale()`), where the original had V8's default locale.
+- A folder or file name with half a surrogate pair has U+FFFD in its place (a Rust string cannot
+  hold it): such a folder is listed but cannot be opened by the name the page was given.
+- `stream_sub_folders_chunked` and `stream_slp_files` are iterators that read the folder as they are
+  advanced, not async; their chunk size is a whole number (0: no progress yields, as the original's
+  `n % 0`). `FolderTreeService::select` runs on a blocking thread and holds the tree while it reads;
+  two selects at once come one after the other (the original's could interleave).
+- `console.warn` and `console.log` of the folder services are written to the standard error and
+  output of the process.
+- `setup` takes the indexing pool, the settings and the Dolphin manager's functions in
+  `ReplaysSetup`, and gives what the original handed the Dolphin manager and Electron's `app` as
+  methods of `Replays` (see "Needs from others"). A payload that is not what a channel takes (a
+  text where a list is expected) is refused by the registry with its own message; the original's
+  handlers failed later with a TypeError.
+- The database's own log lines at start are those of `ppo-database`'s `create_database`.
+
 ## Needs from others
 
 - `ppo-common`: JavaScript's `Date.parse`, local dates and `toISOString` (`js_date.rs`); Node's `path`
@@ -133,13 +182,54 @@ interfaces have no trait: `DatabaseReplayProvider` and `FolderTreeService` are t
   is given in the original; `manual_clips.rs` has its own `SavedClip` (path and two numbers), as that
   crate holds copies of this crate's types (`from_others.rs`) and is the one to depend on the other.
 - `dolphin/render_queue.ts`: `safeFileName` is ported privately in `manual_clips.rs` (`TODO(port)`).
-- Part 2 (`setup.ts`) wires these: `HighlightService::new(db, settings)`, `AllHighlights::new(service,
-  folders, emit)`, `ManualClips::new(deps)` with `on_status` from the playback status events,
-  `request_marks(paths, |p| service.get_highlights(&p), &manual_clips)` for `dolphinManager.replayMarks`,
-  `rebase_replay_paths(&db, &move)` for the path rebaser; the settings module calls
-  `with_own_replay_folder`.
-- `common/pplus_releases.ts`: a private copy of what `replay_format.ts` uses is in
-  `replay_format.rs` (`pplus_releases`).
+- The settings module calls `with_own_replay_folder`.
+- The app calls `ppo_replays::setup(&mut registry, events, ReplaysSetup { .. })` on the async
+  runtime. Each field stands for a call of setup.ts:
+  - `user_data`: `app.getPath("userData")`; `locale`: `app.getLocale()`; `is_development`:
+    `process.env.NODE_ENV === "development"`; `migrations_folder`: what `createDatabase` logs;
+  - `trash_item`: `shell.trashItem(path)` (`Err` is the rejection's text);
+  - `highlight_settings`: `settingsManager.get().settings` as `{ detectHighlights:
+    !disableHighlightDetection, clipOnLrz, clipHotkeys: clipHotkeys ?? [] }`;
+  - `replay_folders`: `[rootSlpPath, ...extraSlpPaths]` of `settingsManager.get().settings`;
+  - `manual_clips`: `settingsManager.get().settings.manualClips` (each entry read as a `ManualClip`);
+  - `save_manual_clips`: `settingsManager.updateSetting("manualClips", clips)`;
+  - `root_slp_path`: `settingsManager.getRootSlpPath()`;
+  - `spectate_dir`: `dolphinManager.spectateDir()`;
+  - `room_watch_dir`: `path.join(dolphinManager.netplayOnlineDir(), ROOM_WATCH_FOLDER)`.
+- The app does with the `Replays` handle what setup.ts did itself:
+  - `dolphinManager.setReplayPathRebaser(async (move) => ...)`: `replays.rebase_replay_paths(&move)`;
+  - `dolphinManager.events.subscribe(...)` for `DolphinEventType.PLAYBACK_STATUS`:
+    `replays.on_playback_status(&status.saved_clips)`;
+  - `dolphinManager.followRoomWatchClips()`: the app calls it after `setup`;
+  - `dolphinManager.replayMarks = (paths) => ...`: `replays.replay_marks(&paths)`;
+  - `app.on("quit", ...)`: `replays.quit()`.
+- `ipc_statsPageRequestedEvent` (`replays_showStatsPage`) is sent by the launcher's file opening
+  (main.ts), not by this module: `ipc::STATS_PAGE_REQUESTED_EVENT` and `ipc::StatsPageRequested`
+  are its name and payload.
+- `ppo-social` (the Discord activity's `read_replay_header`): the function is
+  `ppo_replays::replay_format::read_replay_header(full_path: &str) -> Result<ReplayHeaderInfo,
+  ReplayReadError>`. It is public and reads the file on the calling thread (`spawn_blocking`). A
+  `DiscordReplay` is `meta.stage_id`, `meta.game_build` and each of `meta.players`'
+  `display_name`, `character_id`, `team_id`; the error's message is `ReplayReadError::message()`.
+- `ppo-common` `js::number_to_string` writes another last digit than JavaScript where two shortest
+  texts are as near to the number: 188.787384033203125 is "188.78738403320312" in JavaScript and
+  "188.78738403320313" there (28 of `js.json`'s 533 numbers differ). This crate keeps its own
+  (`js::number_to_string`).
+- `ppo-common` `node_error::code_of` gives ENOENT for Windows' error 267 (ERROR_DIRECTORY: a file
+  listed as a folder), where libuv gives ENOTDIR ("ENOTDIR: not a directory, scandir '...'", in
+  `provider.json`'s log). This crate keeps its own table (`node_fs.rs`).
+- `ppo-database`:
+  - `FileRepository::insert_file`, `GameRepository::insert_game` and `PlayerRepository::insert_player`
+    write a fixed list of columns. kysely compiles an insert from the object it is given (a key
+    left out or `undefined` is no column, a row lacking a column another row has gets a literal
+    `null`, no rows is a statement SQLite refuses), and the provider's objects give other
+    statements than those functions write. `database_replay_provider/insert.rs` compiles them as
+    kysely does; it could be the database crate's.
+  - `FileRepository::delete_file_by_id` takes whole numbers; the provider's `deleteReplays` passes
+    `parseInt` of the page's texts, which can be NaN (bound as NULL). The provider writes that
+    statement and its `select` itself.
+  - `schema::FileRecord::read` and its like are private and `rusqlite::Row` is not given on, so a
+    row of a statement written here is read column by column with `sqlite::Columns`.
 
 ## Looks wrong in the original
 
@@ -167,3 +257,40 @@ interfaces have no trait: `DatabaseReplayProvider` and `FolderTreeService` are t
   `new Date(year, ...)` reads such a year. Ported as it is.
 - `replay_format.ts` reads `startTime` with `Date.parse`, which takes far more than ISO dates
   (`"12"`, `"Oct 12"`, `"2026 UTC+5"`): a damaged or hand-made file gets a date from them.
+
+Part 2 (the list):
+
+- `database_replay_provider.ts`: a batch inserts a replay's players even when it has none (a file
+  that is no replay, a replay without players), which is a statement SQLite refuses. The file and
+  its game are kept (the error is caught per file) but the file counts as failed: "Added 5/9
+  replays" and "Failed to add 4 replay(s):  SqliteError: near ")": syntax error" for a folder with
+  four such files, which are then listed all the same. `loadFile` has the check. Ported as it is.
+- A file named with a time that does not exist (`Game_20261301T000000.brep`) and no start time
+  inside throws "RangeError: Invalid time value" after its file row was inserted. In a batch the
+  row stays without a game, so the file is never listed and never tried again; `loadFile` of it
+  then fails with SQLite's UNIQUE error, since the file row is there and the game is not.
+- `Continuation.truncate` with a limit of -1 and no rows reads a field of `undefined`: a search
+  with `limit: -1` rejects with "TypeError: Cannot read properties of undefined (reading
+  'start_time')". A limit that is no whole number (2.5) rejects with SQLite's "datatype mismatch".
+- `deleteReplays` reads the ids with `parseInt`, so " 7junk" deletes file 7, and the log's
+  "deleted N records" counts the ids given, not the rows deleted.
+- The player search's limit left out is NaN after `Math.min(Math.max(limit, 1), 20)`, which
+  SQLite refuses ("datatype mismatch"); so is a limit that is no whole number.
+- `calculateGameStats` and `calculateStadiumStats` load the file with `Promise.all` beside the
+  stats: a file whose stats are refused is still indexed (another game's `x.slp`, `notes.txt`),
+  and is in the list from then on, with the folder's name as its only data.
+- `loadFile` of a folder indexes the folder as a file; of a file that does not exist it adds a row
+  with size 0 and no times.
+- `findReplaysForMatches`: the answer's keys are an object's, so a match id that is a whole number
+  comes before the others whatever the order asked, and "__proto__" is never a key.
+- `replay_indexing_pool_manager.ts`: two first batches at once can each make a pool (the second
+  replaces the first, whose workers are never ended).
+- `folder_tree_service.ts`: a folder given in another spelling than the tree's (another case, `/`
+  for `\`, a separator at the end) is not found ("Could not find folder ..."), although
+  `isSubdirectory` takes it as inside the root. `init` writes `collapsed: false` on the roots,
+  which `FolderResult` does not have and nothing reads.
+- `streaming_folder_service.ts` warns with `console.warn`, not the log, so a replay folder that
+  cannot be read leaves no line in the launcher's log file.
+- kysely prints "orderBy(array) is deprecated, use multiple orderBy calls instead." on the console
+  at every search.
+

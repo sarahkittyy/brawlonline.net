@@ -24,7 +24,7 @@ chrono = { version = "0.4", default-features = false, features = ["std", "clock"
 chrono-tz = "0.10"
 iana-time-zone = "0.1"
 # `localeCompare(..., { numeric: true, sensitivity: "base" })`: the order of the folder tree's names
-# (V8 asks ICU; this is ICU4X with its own copy of the same CLDR tables).
+# (V8 asks ICU 74.2, CLDR 44.1; this is ICU4X with its own CLDR tables, 49 in 2.4: PORT_NOTES.md).
 icu_collator = "2"
 icu_locale_core = "2"
 

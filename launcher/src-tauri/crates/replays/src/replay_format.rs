@@ -299,70 +299,6 @@ fn is_js_white_space(c: char) -> bool {
     )
 }
 
-// TODO(port): use ppo_common::pplus_releases::replay_pplus_release once it is ported
-// (common/pplus_releases.ts).
-mod pplus_releases {
-    /// The last launcher build (CI run) that played Project+ v3.2.0.
-    const LAST_V3_2_0_BUILD: u32 = 89;
-
-    fn digits(s: &[u8], max: usize) -> usize {
-        s.iter().take(max).take_while(|b| b.is_ascii_digit()).count()
-    }
-
-    /// `/^v\d{1,3}\.\d{1,3}(\.\d{1,3})?([a-z][0-9a-z]{0,8})?$/`
-    pub fn is_pplus_release(s: &str) -> bool {
-        let b = s.as_bytes();
-        if b.first() != Some(&b'v') {
-            return false;
-        }
-        let mut i = 1;
-        let n = digits(&b[i..], 3);
-        if n == 0 {
-            return false;
-        }
-        i += n;
-        if b.get(i) != Some(&b'.') {
-            return false;
-        }
-        i += 1;
-        let n = digits(&b[i..], 3);
-        if n == 0 {
-            return false;
-        }
-        i += n;
-        if b.get(i) == Some(&b'.') {
-            let n = digits(&b[i + 1..], 3);
-            if n == 0 {
-                return false;
-            }
-            i += 1 + n;
-        }
-        if let Some(c) = b.get(i) {
-            if !c.is_ascii_lowercase() {
-                return false;
-            }
-            i += 1;
-            let more = b[i..].iter().take(8).take_while(|c| c.is_ascii_digit() || c.is_ascii_lowercase()).count();
-            i += more;
-        }
-        i == b.len()
-    }
-
-    /// A replay's P+ release from its INFO `build`, or `None` when it is unknown (a development build).
-    pub fn replay_pplus_release(pplus: &str, dolphin: &str) -> Option<String> {
-        if is_pplus_release(pplus) {
-            return Some(pplus.to_string());
-        }
-        // /^v0\.1\.(\d{1,6})$/
-        let run = dolphin.strip_prefix("v0.1.")?;
-        if run.is_empty() || run.len() > 6 || !run.bytes().all(|b| b.is_ascii_digit()) {
-            return None;
-        }
-        // (Builds from 90 on write build.pplus once they have it; until then they played v3.2.1.)
-        Some(if run.parse::<u32>().ok()? <= LAST_V3_2_0_BUILD { "v3.2.0" } else { "v3.2.1" }.to_string())
-    }
-}
-
 fn parse_meta(info: &Json) -> ReplayMeta {
     let mut players: Vec<ReplayPlayer> = Vec::new();
     let list = info.get("players").as_array().map(|l| &l[..l.len().min(4)]).unwrap_or(&[]);
@@ -411,9 +347,10 @@ fn parse_meta(info: &Json) -> ReplayMeta {
         sim: num(build.get("sim"), 0.0, 4_294_967_295.0),
         game: text_max(build.get("game"), 8),
         dolphin: text_max(build.get("dolphin"), 64),
-        pplus_release: pplus_releases::replay_pplus_release(
-            &text_max(build.get("pplus"), 16),
-            &text_max(build.get("dolphin"), 64),
+        // (common/pplus_releases.ts: ppo-common's.)
+        pplus_release: ppo_common::pplus_releases::replay_pplus_release(
+            Some(&text_max(build.get("pplus"), 16)),
+            Some(&text_max(build.get("dolphin"), 64)),
         ),
         game_build: if is_game_build(&game_build) { Some(game_build) } else { None },
     }

@@ -7,7 +7,10 @@
 //! Strings are worked on as UTF-16 units, as Node does (`relative` lowercases and then cuts the
 //! original at the lowercased string's indices).
 //!
-//! TODO(port): this belongs in ppo-common (Node's path) for the other crates.
+//! `resolve`, `relative` and `isAbsolute` are ppo-common's (`ppo_common::node_path`), called from
+//! here with this module's `Flavor` and `Cwd`.
+//!
+//! TODO(port): `join`, `normalize`, `extname`, `basename` and `dirname` belong in ppo-common too.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Flavor {
@@ -84,6 +87,11 @@ impl Cwd {
     pub fn fixed(cwd: &str) -> Self {
         Cwd { cwd: cwd.to_string(), of_drive: Box::new(|_| None) }
     }
+
+    /// The working folder of a drive by its variable's name ("=C:"), as ppo-common's `resolve` asks.
+    fn drive(&self, name: &str) -> Option<String> {
+        (self.of_drive)(name.strip_prefix('=').unwrap_or(name))
+    }
 }
 
 type W = Vec<u16>;
@@ -115,11 +123,6 @@ fn is_windows_device_root(code: u16) -> bool {
 
 fn last_index_of(units: &[u16], unit: u16) -> Option<usize> {
     units.iter().rposition(|&u| u == unit)
-}
-
-/// `s.toLowerCase()`.
-fn to_lower(units: &[u16]) -> W {
-    w(&s(units).to_lowercase())
 }
 
 /// Resolves . and .. elements in a path with directory names.
@@ -327,281 +330,6 @@ fn posix_normalize(path: &[u16]) -> W {
     out
 }
 
-fn win32_resolve(parts: &[W], cwd: &Cwd) -> W {
-    let mut resolved_device: W = Vec::new();
-    let mut resolved_tail: W = Vec::new();
-    let mut resolved_absolute = false;
-
-    let mut i = parts.len() as isize - 1;
-    while i >= -1 {
-        let path: W;
-        if i >= 0 {
-            path = parts[i as usize].clone();
-            if path.is_empty() {
-                i -= 1;
-                continue;
-            }
-        } else if resolved_device.is_empty() {
-            path = w(&cwd.cwd);
-        } else {
-            // A drive has its own working folder; the process's, or the drive's root, without one.
-            let mut candidate = (cwd.of_drive)(&s(&resolved_device)).map(|p| w(&p)).unwrap_or_else(|| w(&cwd.cwd));
-            let other_drive = to_lower(&candidate[..candidate.len().min(2)]) != to_lower(&resolved_device)
-                && candidate.get(2) == Some(&BACKSLASH);
-            if other_drive {
-                candidate = resolved_device.clone();
-                candidate.push(BACKSLASH);
-            }
-            path = candidate;
-        }
-        i -= 1;
-        if path.is_empty() {
-            continue;
-        }
-
-        let (device, root_end, is_absolute, _) = win32_root(&path);
-        if !device.is_empty() {
-            if !resolved_device.is_empty() {
-                if to_lower(&device) != to_lower(&resolved_device) {
-                    // Another device: not applicable.
-                    continue;
-                }
-            } else {
-                resolved_device = device;
-            }
-        }
-
-        if resolved_absolute {
-            if !resolved_device.is_empty() {
-                break;
-            }
-        } else {
-            let mut tail = path[root_end..].to_vec();
-            tail.push(BACKSLASH);
-            tail.extend_from_slice(&resolved_tail);
-            resolved_tail = tail;
-            resolved_absolute = is_absolute;
-            if is_absolute && !resolved_device.is_empty() {
-                break;
-            }
-        }
-    }
-
-    let tail = normalize_string(&resolved_tail, !resolved_absolute, BACKSLASH, is_path_separator);
-    let mut out = resolved_device;
-    if resolved_absolute {
-        out.push(BACKSLASH);
-        out.extend_from_slice(&tail);
-        out
-    } else {
-        out.extend_from_slice(&tail);
-        if out.is_empty() {
-            vec![DOT]
-        } else {
-            out
-        }
-    }
-}
-
-fn posix_resolve(parts: &[W], cwd: &Cwd) -> W {
-    let mut resolved: W = Vec::new();
-    let mut resolved_absolute = false;
-    let mut i = parts.len() as isize - 1;
-    while i >= -1 && !resolved_absolute {
-        let path = if i >= 0 { parts[i as usize].clone() } else { w(&cwd.cwd) };
-        i -= 1;
-        if path.is_empty() {
-            continue;
-        }
-        let mut next = path.clone();
-        next.push(SLASH);
-        next.extend_from_slice(&resolved);
-        resolved = next;
-        resolved_absolute = path[0] == SLASH;
-    }
-    let mut out = normalize_string(&resolved, !resolved_absolute, SLASH, is_posix_path_separator);
-    if resolved_absolute {
-        out.insert(0, SLASH);
-        return out;
-    }
-    if out.is_empty() {
-        vec![DOT]
-    } else {
-        out
-    }
-}
-
-fn win32_relative(from: &[u16], to: &[u16], cwd: &Cwd) -> W {
-    if from == to {
-        return Vec::new();
-    }
-    let from_orig = win32_resolve(&[from.to_vec()], cwd);
-    let to_orig = win32_resolve(&[to.to_vec()], cwd);
-    if from_orig == to_orig {
-        return Vec::new();
-    }
-    let from = to_lower(&from_orig);
-    let to = to_lower(&to_orig);
-    if from == to {
-        return Vec::new();
-    }
-
-    // Trim any leading backslashes, and trailing ones (UNC paths only).
-    let mut from_start = 0;
-    while from_start < from.len() && from[from_start] == BACKSLASH {
-        from_start += 1;
-    }
-    let mut from_end = from.len();
-    while from_end > from_start + 1 && from[from_end - 1] == BACKSLASH {
-        from_end -= 1;
-    }
-    let from_len = from_end - from_start;
-
-    let mut to_start = 0;
-    while to_start < to.len() && to[to_start] == BACKSLASH {
-        to_start += 1;
-    }
-    let mut to_end = to.len();
-    while to_end > to_start + 1 && to[to_end - 1] == BACKSLASH {
-        to_end -= 1;
-    }
-    let to_len = to_end - to_start;
-
-    // The longest common path from the root.
-    let length = from_len.min(to_len);
-    let mut last_common_sep: isize = -1;
-    let mut i = 0;
-    while i < length {
-        let from_code = from[from_start + i];
-        if from_code != to[to_start + i] {
-            break;
-        } else if from_code == BACKSLASH {
-            last_common_sep = i as isize;
-        }
-        i += 1;
-    }
-
-    let slice = |units: &[u16], start: usize, end: usize| -> W {
-        let end = end.min(units.len());
-        if start >= end {
-            Vec::new()
-        } else {
-            units[start..end].to_vec()
-        }
-    };
-
-    if i != length {
-        // A mismatch before the first common separator: the original `to`.
-        if last_common_sep == -1 {
-            return to_orig;
-        }
-    } else {
-        if to_len > length {
-            if to.get(to_start + i) == Some(&BACKSLASH) {
-                // `from` is the exact base path of `to`.
-                return slice(&to_orig, to_start + i + 1, usize::MAX);
-            }
-            if i == 2 {
-                // `from` is the device root.
-                return slice(&to_orig, to_start + i, usize::MAX);
-            }
-        }
-        if from_len > length {
-            if from.get(from_start + i) == Some(&BACKSLASH) {
-                // `to` is the exact base path of `from`.
-                last_common_sep = i as isize;
-            } else if i == 2 {
-                // `to` is the device root.
-                last_common_sep = 3;
-            }
-        }
-        if last_common_sep == -1 {
-            last_common_sep = 0;
-        }
-    }
-
-    let mut out: W = Vec::new();
-    let mut k = (from_start as isize + last_common_sep + 1) as usize;
-    while k <= from_end {
-        if k == from_end || from[k] == BACKSLASH {
-            if !out.is_empty() {
-                out.push(BACKSLASH);
-            }
-            out.extend_from_slice(&[DOT, DOT]);
-        }
-        k += 1;
-    }
-
-    let mut to_start = (to_start as isize + last_common_sep) as usize;
-    if !out.is_empty() {
-        out.extend_from_slice(&slice(&to_orig, to_start, to_end));
-        return out;
-    }
-    if to_orig.get(to_start) == Some(&BACKSLASH) {
-        to_start += 1;
-    }
-    slice(&to_orig, to_start, to_end)
-}
-
-fn posix_relative(from: &[u16], to: &[u16], cwd: &Cwd) -> W {
-    if from == to {
-        return Vec::new();
-    }
-    let from = posix_resolve(&[from.to_vec()], cwd);
-    let to = posix_resolve(&[to.to_vec()], cwd);
-    if from == to {
-        return Vec::new();
-    }
-    let from_start = 1usize;
-    let from_end = from.len();
-    let from_len = from_end.saturating_sub(from_start);
-    let to_start = 1usize;
-    let to_len = to.len().saturating_sub(to_start);
-
-    let length = from_len.min(to_len);
-    let mut last_common_sep: isize = -1;
-    let mut i = 0;
-    while i < length {
-        let from_code = from[from_start + i];
-        if from_code != to[to_start + i] {
-            break;
-        } else if from_code == SLASH {
-            last_common_sep = i as isize;
-        }
-        i += 1;
-    }
-    let tail = |start: usize| -> W { to.get(start..).map(|t| t.to_vec()).unwrap_or_default() };
-    if i == length {
-        if to_len > length {
-            if to.get(to_start + i) == Some(&SLASH) {
-                return tail(to_start + i + 1);
-            }
-            if i == 0 {
-                return tail(to_start + i);
-            }
-        } else if from_len > length {
-            if from.get(from_start + i) == Some(&SLASH) {
-                last_common_sep = i as isize;
-            } else if i == 0 {
-                last_common_sep = 0;
-            }
-        }
-    }
-    let mut out: W = Vec::new();
-    let mut k = (from_start as isize + last_common_sep + 1) as usize;
-    while k <= from_end {
-        if k == from_end || from[k] == SLASH {
-            if !out.is_empty() {
-                out.push(SLASH);
-            }
-            out.extend_from_slice(&[DOT, DOT]);
-        }
-        k += 1;
-    }
-    out.extend_from_slice(&tail((to_start as isize + last_common_sep) as usize));
-    out
-}
-
 impl Flavor {
     fn is_sep(self) -> fn(u16) -> bool {
         match self {
@@ -677,35 +405,27 @@ impl Flavor {
         }
     }
 
-    /// `path.resolve(...parts)`.
+    /// `path.resolve(...parts)` (ppo-common's).
     pub fn resolve(self, parts: &[&str], cwd: &Cwd) -> String {
-        let parts: Vec<W> = parts.iter().map(|p| w(p)).collect();
         match self {
-            Flavor::Win32 => s(&win32_resolve(&parts, cwd)),
-            Flavor::Posix => s(&posix_resolve(&parts, cwd)),
+            Flavor::Win32 => ppo_common::node_path::win32::resolve(parts, &cwd.cwd, &|name| cwd.drive(name)),
+            Flavor::Posix => ppo_common::node_path::posix::resolve(parts, &cwd.cwd),
         }
     }
 
-    /// `path.relative(from, to)`.
+    /// `path.relative(from, to)` (ppo-common's).
     pub fn relative(self, from: &str, to: &str, cwd: &Cwd) -> String {
         match self {
-            Flavor::Win32 => s(&win32_relative(&w(from), &w(to), cwd)),
-            Flavor::Posix => s(&posix_relative(&w(from), &w(to), cwd)),
+            Flavor::Win32 => ppo_common::node_path::win32::relative(from, to, &cwd.cwd, &|name| cwd.drive(name)),
+            Flavor::Posix => ppo_common::node_path::posix::relative(from, to, &cwd.cwd),
         }
     }
 
-    /// `path.isAbsolute(path)`.
+    /// `path.isAbsolute(path)` (ppo-common's).
     pub fn is_absolute(self, path: &str) -> bool {
-        let units = w(path);
         match self {
-            Flavor::Posix => units.first() == Some(&SLASH),
-            Flavor::Win32 => match units.first() {
-                None => false,
-                Some(&code) => {
-                    is_path_separator(code)
-                        || (units.len() > 2 && is_windows_device_root(code) && units[1] == COLON && is_path_separator(units[2]))
-                }
-            },
+            Flavor::Win32 => ppo_common::node_path::win32::is_absolute(path),
+            Flavor::Posix => ppo_common::node_path::posix::is_absolute(path),
         }
     }
 
