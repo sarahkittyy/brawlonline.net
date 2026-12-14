@@ -39,6 +39,8 @@ pub struct Host {
     start_lines: std::sync::Mutex<Vec<StartLine>>,
     /// What the crates' setups ask of the app (host/services.rs).
     pub services: Arc<services::HostServices>,
+    /// The modules, when this process set them up (`PPO_BACKEND=rust`: install_modules.rs).
+    modules: OnceLock<Arc<crate::install_modules::Modules>>,
 }
 
 /// Why main.ts `playReplayAndShowStats` failed, as its caller logs it.
@@ -130,7 +132,18 @@ impl Host {
             shutdown: crate::shutdown::Shutdown::new(),
             start_lines: std::sync::Mutex::new(start_lines),
             services,
+            modules: OnceLock::new(),
         }
+    }
+
+    /// The modules this process set up (install_modules.rs).
+    pub fn set_modules(&self, modules: Arc<crate::install_modules::Modules>) {
+        let _ = self.modules.set(modules);
+    }
+
+    /// The modules, when this process answers the page itself (`PPO_BACKEND=rust`).
+    pub fn modules(&self) -> Option<&Arc<crate::install_modules::Modules>> {
+        self.modules.get()
     }
 
     /// Once the app exists: starts the old main process (unless `PPO_BACKEND=rust`), which from
@@ -258,17 +271,25 @@ impl Host {
 
     /// main.ts `playReplayAndShowStats`: plays a replay file (File > Open; a file opened with the
     /// launcher from the system) and has the page show its stats.
-    // TODO(port): the playing is the dolphin and replays modules' (the "sidecar:openReplayFile" handler).
+    /// The playing is the Dolphin manager's (install_modules.rs `play_replay`), or the old main
+    /// process's while it runs (the "sidecar:openReplayFile" handler).
     pub async fn open_replay_file(&self, file: &str) -> Result<(), ReplayOpenError> {
-        let answer = self.sidecar_call("sidecar:openReplayFile", json!({ "filePath": file })).await.map_err(ReplayOpenError::Error)?;
-        // What it threw, sent back whole: an Error's stack, else the thrown value's text.
-        if let Some(stack) = answer["errorStack"].as_str() {
-            return Err(ReplayOpenError::Error(stack.to_string()));
-        }
-        if let Some(text) = answer["thrown"].as_str() {
-            return Err(ReplayOpenError::Thrown(text.to_string()));
-        }
-        let playing = answer["playing"].as_bool().unwrap_or(false);
+        let playing = match self.modules() {
+            Some(modules) => crate::install_modules::play_replay(modules, file)
+                .await
+                .map_err(|err| ReplayOpenError::Error(format!("{}: {}", err.name(), err.message)))?,
+            None => {
+                let answer = self.sidecar_call("sidecar:openReplayFile", json!({ "filePath": file })).await.map_err(ReplayOpenError::Error)?;
+                // What it threw, sent back whole: an Error's stack, else the thrown value's text.
+                if let Some(stack) = answer["errorStack"].as_str() {
+                    return Err(ReplayOpenError::Error(stack.to_string()));
+                }
+                if let Some(text) = answer["thrown"].as_str() {
+                    return Err(ReplayOpenError::Thrown(text.to_string()));
+                }
+                answer["playing"].as_bool().unwrap_or(false)
+            }
+        };
         // Show the stats page
         crate::menu::wait_for_main_window().await.map_err(|text| ReplayOpenError::Thrown(text.to_string()))?;
         let Some(app) = self.app.get() else { return Ok(()) };

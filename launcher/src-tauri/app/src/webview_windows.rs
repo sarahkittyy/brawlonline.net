@@ -735,7 +735,7 @@ unsafe fn serve_schemes(core: &ICoreWebView2, environment: &ICoreWebView2Environ
             let uri = take_pwstr(uri);
             // Not one of the two schemes (Tauri's own http://<name>.localhost/ ones): wry answers.
             let Ok(url) = tauri::Url::parse(&uri) else { return Ok(()) };
-            let Some(served) = protocols::serve(&host, url.scheme(), url.host_str(), url.path()) else { return Ok(()) };
+            let Some(served) = protocols::serve(&host, &uri, url.scheme(), url.host_str(), url.path()) else { return Ok(()) };
             let headers: String = served.headers.iter().map(|(name, value)| format!("{name}: {value}\r\n")).collect();
             let body = SHCreateMemStream(Some(&served.body));
             let response = environment.CreateWebResourceResponse(

@@ -5,6 +5,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod adapters;
 mod applog;
 mod browser_windows;
 mod dialog;
@@ -12,6 +13,7 @@ mod dropped_files;
 mod env;
 mod file_drag;
 mod host;
+mod install_modules;
 mod interface_zoom;
 mod legacy_storage;
 mod leveldb;
@@ -123,17 +125,40 @@ fn main() {
         None
     };
 
-    // main.ts `installModules(flags)`: the modules that are in Rust. (The others are installed by
-    // the old main process as it starts.)
+    // main.ts `installModules(flags)`. With `PPO_BACKEND=rust` every module is set up here
+    // (install_modules.rs); otherwise the old main process installs them as it starts.
     let pending_links = Arc::new(links::PendingLinks::default());
     let mut registry = ppo_ipc::Registry::new();
     shell::register(&mut registry);
     life::register(&mut registry, pending_links.clone(), writes_log_file.then(|| platform_log.clone()));
+    let services = Arc::new(host::services::HostServices::new(env.app_info.clone(), argv.clone(), env.test_mode, env.launcher_dir.clone(), env.node_env_production));
+    let app_events = Arc::new(install_modules::AppEvents::default());
+    let modules = if env.backend == env::Backend::Rust {
+        let _runtime = tauri::async_runtime::handle().inner().enter();
+        match install_modules::install(&mut registry, ppo_ipc::Events::new(app_events.clone()), &services) {
+            Ok(modules) => Some(Arc::new(modules)),
+            Err(err) => {
+                // `new SettingsManager()` threw at the top of main.ts: Electron's box, and the
+                // process stays with no window (as for a bad test switch above).
+                log::error!("{err}");
+                applog::error_box("A JavaScript error occurred in the main process", &format!("Uncaught Exception:\n{}: {}", err.name, err.message));
+                loop {
+                    std::thread::park();
+                }
+            }
+        }
+    } else {
+        None
+    };
+
+    // Settings > Advanced > Hardware Acceleration, before the app is ready (Electron's rule). The
+    // web view's own switch is set by webview_windows.rs; while the old main process runs, it logs this.
+    if let Some(modules) = &modules {
+        services.log_hardware_acceleration(modules.settings.get().settings.hardware_acceleration);
+    }
 
     // The lines main.ts logs here about its first steps. While the old main process runs it writes
     // them, at this same place of its own start.
-    // TODO(port): at the switch-over, the Hardware Acceleration warning goes before them (main.ts:
-    // `log.warn("Hardware acceleration is off (Settings > Advanced)")`, from the settings manager).
     let start_lines = if writes_log_file {
         prepared.log_start_lines();
         Vec::new()
@@ -143,8 +168,8 @@ fn main() {
 
     // A second start: main.ts `main()` returns at `if (!lockObtained)` once the app is ready, and
     // the `app.quit()` of above ends the process with code 0, no window made, no event of the quit's
-    // run. The modules it installed meanwhile: in the old main process while it is there.
-    // TODO(port): at the switch-over, the crates' `setup` calls above run here too, then the exit.
+    // run. The modules it installed meanwhile: above (`PPO_BACKEND=rust`), or in the old main
+    // process in its "second instance" mode.
     if !lock_obtained {
         if env.backend != env::Backend::Rust {
             sidecar::run_second_instance(&env, &start_lines);
@@ -152,9 +177,13 @@ fn main() {
         std::process::exit(0);
     }
 
-    let services = Arc::new(host::services::HostServices::new(env.app_info.clone(), argv.clone(), env.test_mode, env.launcher_dir.clone(), env.node_env_production));
     let host = Arc::new(host::Host::new(env, registry, pending_links, start_lines, services));
+    app_events.set_host(&host);
     life::add_main_process_quit_steps(&host);
+    if let Some(modules) = modules {
+        install_modules::add_quit_steps(&host, &modules);
+        host.set_modules(modules);
+    }
 
     let (for_app, for_assets, for_sync, for_setup, for_run) = (host.clone(), host.clone(), host.clone(), host.clone(), host.clone());
     let mut second_rx = Some(second_rx);

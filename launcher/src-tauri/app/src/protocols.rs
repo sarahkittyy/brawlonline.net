@@ -161,9 +161,24 @@ fn serve_file(file: Option<PathBuf>, document: bool) -> Served {
     Served { status: 200, reason: "OK", headers, body }
 }
 
-/// The answer to a request for `scheme://host/path`, for the two schemes the page loads files
-/// from; None for any other scheme. (Blocking: a local file read.)
-pub fn serve(host: &Host, scheme: &str, request_host: Option<&str>, request_path: &str) -> Option<Served> {
+/// The answer to a request for `scheme://host/path` (`url`: the whole address as the web view
+/// gives it), for the two schemes the page loads files from; None for any other scheme, and for a
+/// request that fails as a network error. (Blocking: a local file read.)
+pub fn serve(host: &Host, url: &str, scheme: &str, request_host: Option<&str>, request_path: &str) -> Option<Served> {
+    // game-asset:// once the game assets module is this process's: its own handler
+    // (game_assets/setup.ts `handleGameAssetProtocol(() => cacheDir)`), with its cache folder.
+    if let (GAME_ASSET_SCHEME, Some(modules)) = (scheme, host.modules()) {
+        return match modules.game_assets.handle_game_asset_protocol(url) {
+            ppo_game_assets::protocol::Answer::Response(r) => {
+                let mut headers = r.headers;
+                // Electron's `corsEnabled` privilege, which a web view does not have (below).
+                headers.push(("access-control-allow-origin", "*".to_string()));
+                Some(Served { status: r.status, reason: r.status_text, headers, body: r.body })
+            }
+            // The handler threw: no answer, so that the request fails.
+            ppo_game_assets::protocol::Answer::Failed(_) => None,
+        };
+    }
     match scheme {
         // app://launcher/<file>: dist/renderer (main/app_scheme.ts handleAppScheme).
         APP_SCHEME => Some(serve_file(
@@ -190,7 +205,7 @@ fn respond_served(scheme: &'static str, host: &Arc<Host>, request: Request<Vec<u
     let host = host.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let uri = request.uri();
-        let served = serve(&host, scheme, uri.host(), uri.path()).unwrap_or_else(not_found);
+        let served = serve(&host, &uri.to_string(), scheme, uri.host(), uri.path()).unwrap_or_else(not_found);
         let mut response = Response::builder().status(served.status);
         for (name, value) in &served.headers {
             response = response.header(*name, value);

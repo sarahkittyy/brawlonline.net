@@ -9,8 +9,7 @@ use ppo_dolphin::manager::{DolphinHost, MessageBoxOptions};
 use ppo_dolphin::setup::DolphinIpcHost;
 use std::sync::Arc;
 
-/// Given to `DolphinManager::new` and `ppo_dolphin::setup::setup` in 22b.
-#[allow(dead_code)]
+/// Given to `DolphinManager::new` and `ppo_dolphin::setup::setup` (install_modules.rs).
 pub struct AppDolphinHost(pub Arc<HostServices>);
 
 impl DolphinHost for AppDolphinHost {
@@ -19,11 +18,10 @@ impl DolphinHost for AppDolphinHost {
         (self.0.env())(name)
     }
 
-    /// `dialog.showMessageBox`. The original shows `confirmAdoptGameFiles`' box on the launcher's
-    /// window and the replay's play-anyway question with no window; `MessageBoxOptions` does not
-    /// say which (PORT_NOTES.md, "Needs from others"): the replay question is the one with a title.
+    /// `dialog.showMessageBox`: `confirmAdoptGameFiles`' box on the launcher's window, the replay's
+    /// play-anyway question with no window, as the manager's `on_window` says.
     fn show_message_box(&self, options: MessageBoxOptions) -> BoxFuture<'static, u32> {
-        let on_window = options.title.is_none();
+        let on_window = options.on_window;
         let options = MessageBox {
             kind: options.kind,
             buttons: options.buttons,

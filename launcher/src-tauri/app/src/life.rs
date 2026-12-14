@@ -151,12 +151,21 @@ pub fn after_ready(app: AppHandle, host: Arc<Host>, argv: Vec<String>, mut secon
     }
     tauri::async_runtime::spawn(async move {
         // `await appUpdater.verifyPendingUpdate(); await noteLaunchVersion(settingsManager, app.getVersion());`
-        // The updater and the settings live in the old main process, which does both before it
-        // says it is ready (src/tauri/sidecar/main.ts).
-        // TODO(port): at the switch-over, the updater's `verify_pending_update` (ppo-main), then
-        // `ppo_platform::changelog_version::note_launch_version` with the settings manager.
+        // While the old main process runs, it does both before it says it is ready
+        // (src/tauri/sidecar/main.ts).
         if let Some(sidecar) = host.sidecar() {
             let _ = sidecar.ready().await;
+        }
+        if let Some(modules) = host.modules() {
+            // `main().catch(log.error)`: a failure ends main() here, before the window.
+            if let Err(err) = modules.updater.verify_pending_update().await {
+                LOG.error(ppo_platform::log::format_text(&[ppo_platform::log::Arg::Error(format!("Error: {}", err.message))]));
+                return;
+            }
+            if let Err(err) = ppo_platform::changelog_version::note_launch_version(&modules.settings, &host.services.app_info.version).await {
+                LOG.error(ppo_platform::log::format_text(&[ppo_platform::log::Arg::Error(format!("{}: {}", err.name, err.message))]));
+                return;
+            }
         }
         // `void registerUrlScheme(...)`: not waited for.
         let options = ppo_platform::url_scheme::RegisterOptions { packaged: host.env.packaged, test_mode: host.env.test_mode, exe: host.env.exe.clone() };
@@ -165,8 +174,9 @@ pub fn after_ready(app: AppHandle, host: Arc<Host>, argv: Vec<String>, mut secon
         // A run from the checkout may show the window-level host services alone (host/try_services.rs).
         crate::host::try_services::run(&host);
         // The renderer checks once as it starts (initialize_app); a launcher left open keeps checking.
-        // TODO(port): at the switch-over, the updater's `start_periodic_checks` (ppo-main).
-        if host.sidecar().is_some() {
+        if let Some(modules) = host.modules() {
+            modules.updater.start_periodic_checks();
+        } else if host.sidecar().is_some() {
             if let Err(err) = host.sidecar_call("sidecar:windowCreated", json!({})).await {
                 log::warn!("{err}");
             }

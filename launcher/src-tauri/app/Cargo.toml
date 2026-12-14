@@ -29,6 +29,18 @@ ppo-brawlback = { path = "../crates/brawlback" }
 ppo-dolphin = { path = "../crates/dolphin" }
 ppo-dolphin-base = { path = "../crates/dolphin_base" }
 ppo-replays = { path = "../crates/replays" }
+# Every module of the old main process, called from install_modules.rs (main/install_modules.ts).
+ppo-settings = { path = "../crates/settings" }
+ppo-social = { path = "../crates/social" }
+ppo-spectate = { path = "../crates/spectate" }
+ppo-dolphin-install = { path = "../crates/dolphin_install" }
+ppo-dolphin-mods = { path = "../crates/dolphin_mods" }
+ppo-dolphin-games = { path = "../crates/dolphin_games" }
+ppo-project-punch = { path = "../crates/project_punch" }
+ppo-emissary = { path = "../crates/emissary" }
+ppo-game-assets = { path = "../crates/game_assets" }
+# `crypto.randomBytes` for the update engine (the version ppo-main uses).
+getrandom = "0.3"
 # Electron's `net` (the search game pictures' download, src/host/art.rs).
 ppo-http = { path = "../crates/http" }
 # `nativeImage`: PNG and JPEG read, scaled and written (src/host/art.rs).
