@@ -367,7 +367,9 @@ writing (lock, log turned into a table, new manifest), which would change the El
   64 KiB). `expected.json` is what the Electron page read back before the ending and again in a
   further run after it (the script fails if the two differ). The Rust read gives exactly those
   maps for both origins in all three (17 app://launcher + 2 file:// keys in `clean` and
-  `crashed`, 18 + 3 in `crashed_first`).
+  `crashed`, 18 + 3 in `crashed_first`). Made again, the fixtures need `git add -f` for their
+  `.log` files (`launcher/.gitignore` has `*.log`); `src-tauri/.gitattributes` marks the LevelDB
+  files as bytes.
 - Unit tests besides: a log cut at every 997th byte reads and never gives a value that is neither
   the old nor the new one; a damaged log record is skipped; a missing or damaged table is an
   error; a leftover older log is not read; both encodings and a lone surrogate; the decision
