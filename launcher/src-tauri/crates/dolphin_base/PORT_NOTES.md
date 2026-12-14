@@ -35,6 +35,7 @@ This file is kept current with every commit of the crate.
 | `dolphin/room_watch_files.ts` | `src/room_watch_files.rs` | 4 / 4 | `misc.json`: 73 clips files, 6 overlay files byte for byte |
 | `dolphin/app_image_env/app_image_env.ts` | `src/app_image_env/app_image_env.rs` | 12 / 12 | `misc.json`: 200 environments (Linux, macOS, Windows) |
 | `dolphin/rosetta/install_rosetta.ts` | `src/rosetta/install_rosetta.rs` | none in the original | none (it runs macOS's osascript) |
+| `dolphin/snapshot_makers.ts` | `src/snapshot_makers.rs` | 19 / 19 (and one of the record file's text) | `snapshot.json`: 54 settings files (the held settings, their stamp, or the TypeError), 6 save folders with file times (file, folder, save and target stamps), 8 file names, 40 orders |
 
 Helpers the port stands on, written here until `ppo-common` has them:
 
@@ -46,8 +47,7 @@ Helpers the port stands on, written here until `ppo-common` has them:
 
 ## Not ported yet
 
-`mp4_concat.ts`,
-`render_queue.ts`, `snapshot_makers.ts`, `search_game_art.ts`.
+`mp4_concat.ts`, `render_queue.ts`, `search_game_art.ts`.
 
 ## Needs from others
 

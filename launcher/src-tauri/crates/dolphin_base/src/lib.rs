@@ -5,6 +5,7 @@
 //!
 //! One module per TypeScript file, with its name; see PORT_NOTES.md for what is here and what is not.
 
+pub mod abort;
 pub mod error;
 pub mod from_others;
 pub mod js;
@@ -32,6 +33,7 @@ pub mod room_handoff;
 pub mod room_watch_files;
 pub mod rosetta;
 pub mod setup_progress;
+pub mod snapshot_makers;
 pub mod spawn_refused;
 pub mod types;
 

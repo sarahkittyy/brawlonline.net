@@ -48,3 +48,5 @@ mod playkey;
 mod app_image_env;
 #[path = "port/room_watch_files.rs"]
 mod room_watch_files;
+#[path = "port/snapshot_makers.rs"]
+mod snapshot_makers;
