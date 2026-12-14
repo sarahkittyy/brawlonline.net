@@ -113,7 +113,7 @@ Three kinds of proof. A work package is done when all that apply are in the repo
    0xF9. `serde_json` refuses `1e999`, a lone surrogate escape and nesting past 128 levels, which
    `JSON.parse` takes. After `commit.ps1`, a reformatted golden script can be left `MM`: `git add`
    that path again. A large golden file may be committed gzipped (`<name>.json.gz`, read with
-   `flate2` as a dev-dependency). The log sink is one per process: tests that read the log share a
+   `flate2` as a dev-dependency). `src-tauri/.gitattributes` marks `*.gz`, `*.zip`, `*.sqlite` and `*.dat` as bytes; a fixture of bytes under another ending needs a line there, or git commits it with its CR LF pairs made LF while the working copy stays whole (check: `git cat-file blob HEAD:<path>` has the file's hash). The log sink is one per process: tests that read the log share a
    lock; `sqlite::capture_statements` is per thread. A script that loads `utils/ipc` sets
    `process.type = "browser"` first. Files made in the same millisecond have no order by file
    time on Windows: wait between them and mask the times. libuv says a folder's size is 0 on

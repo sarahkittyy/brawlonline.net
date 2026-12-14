@@ -1,0 +1,6 @@
+# Golden files and fixtures that are bytes. launcher/.gitattributes makes every file text with LF
+# line ends, which turns the CR LF pairs inside these into LF when they are committed.
+*.gz binary
+*.zip binary
+*.sqlite binary
+*.dat binary
