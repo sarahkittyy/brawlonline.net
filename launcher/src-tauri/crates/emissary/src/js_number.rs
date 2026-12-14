@@ -29,7 +29,7 @@ mod tests {
         assert_eq!(value(3.0).to_string(), "3");
         assert_eq!(value(-0.0).to_string(), "0");
         assert_eq!(value(1734151234567.25).to_string(), "1734151234567.25");
-        assert_eq!(value(f64::NAN), serde_json::Value::Null);
+        ppo_common::assert_json_eq!(value(f64::NAN), serde_json::Value::Null);
     }
 
     /// Node's JSON.stringify of each number; this crate's own copy wrote 9007199254740994.0 and 5e-6.

@@ -1200,7 +1200,7 @@ mod emissary_recomp {
         em.install().await.unwrap();
         let file = join(&[em.root(), "current.json"]);
         let mut record: Value = serde_json::from_str(&read(&file)).unwrap();
-        record["features"].as_object_mut().unwrap().remove("playback");
+        record["features"].as_object_mut().unwrap().shift_remove("playback");
         std::fs::write(&file, record.to_string()).unwrap();
         assert_eq!(prepared_version(&em.prepare_for_playback(false).await.unwrap()), "v0.7.0");
     }
@@ -1421,7 +1421,7 @@ mod release_manifest_and_features {
             parse_manifest(&json!({ "version": "v0.7.0", "brawlOnline": "0.2.6", "protocol": 1 })),
             Some(EmissaryManifest { version: "v0.7.0".into(), brawl_online: "0.2.6".into(), protocol: 1.0 })
         );
-        assert_eq!(serde_json::to_value(parse_manifest(&json!({ "version": "v0.7.0", "brawlOnline": "0.2.6", "protocol": 1 }))).unwrap(), json!({ "version": "v0.7.0", "brawlOnline": "0.2.6", "protocol": 1 }));
+        ppo_common::assert_json_eq!(serde_json::to_value(parse_manifest(&json!({ "version": "v0.7.0", "brawlOnline": "0.2.6", "protocol": 1 }))).unwrap(), json!({ "version": "v0.7.0", "brawlOnline": "0.2.6", "protocol": 1 }));
         assert_eq!(parse_manifest(&json!({ "version": "v0.7.0", "protocol": 1 })), None);
         assert_eq!(parse_manifest(&json!({ "version": "v0.7.0", "brawlOnline": "x", "protocol": "1" })), None);
         assert_eq!(parse_manifest(&Value::Null), None);
@@ -1450,7 +1450,7 @@ mod release_manifest_and_features {
             save_content: v["saveContent"] == true,
             switch_snapshots: v["switchSnapshots"] == true,
         };
-        assert_eq!(f.to_value(), v);
+        ppo_common::assert_json_eq!(f.to_value(), v);
         f
     }
 
@@ -1586,7 +1586,7 @@ mod a_linux_release {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            assert_eq!(std::fs::metadata(&exe).unwrap().permissions().mode() & 0o111, 0o111);
+            ppo_common::assert_json_eq!(std::fs::metadata(&exe).unwrap().permissions().mode() & 0o111, 0o111);
         }
         // The program's portable root (portable.txt up to 4 folders above it) is ours.
         assert!(exists(&join(&[em.root(), "portable.txt"])));

@@ -227,7 +227,7 @@ mod tests {
             EmissaryFallback::NoMods,
             EmissaryFallback::UpdateFailed { message: "HTTP 503".into() },
         ];
-        assert_eq!(
+        ppo_common::assert_json_eq!(
             serde_json::to_value(all).unwrap(),
             json!([
                 { "reason": "status", "status": "needsNewerCpu" },

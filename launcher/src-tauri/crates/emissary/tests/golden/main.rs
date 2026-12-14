@@ -119,16 +119,16 @@ fn pure() {
     let mut count = 0;
     for case in expected["parsed"].as_array().unwrap() {
         for (i, (p, a)) in platforms.iter().enumerate() {
-            assert_eq!(out(parse_release(&case["release"], p, a)), case["out"][i], "{} on {p} {a}", case["release"]);
+            ppo_common::assert_json_eq!(out(parse_release(&case["release"], p, a)), case["out"][i], "{} on {p} {a}", case["release"]);
             count += 1;
         }
     }
     for case in expected["fromManifest"].as_array().unwrap() {
-        assert_eq!(out(release_from_manifest(case["tag"].as_str().unwrap(), &case["manifest"])), case["out"], "{}", case["manifest"]);
+        ppo_common::assert_json_eq!(out(release_from_manifest(case["tag"].as_str().unwrap(), &case["manifest"])), case["out"], "{}", case["manifest"]);
         count += 1;
     }
     for case in expected["manifestsParsed"].as_array().unwrap() {
-        assert_eq!(json!({ "ok": parse_manifest(&case["value"]) }), case["out"], "{}", case["value"]);
+        ppo_common::assert_json_eq!(json!({ "ok": parse_manifest(&case["value"]) }), case["out"], "{}", case["value"]);
         count += 1;
     }
     for case in expected["compared"].as_array().unwrap() {
@@ -137,16 +137,16 @@ fn pure() {
         let capitals = |t: &str| t.bytes().any(|c| c.is_ascii_uppercase());
         if (capitals(a) || capitals(b)) && ppo_emissary::js_number::value(got) != case["out"] {
             // PORT_NOTES.md, Deviations: localeCompare orders letters case-insensitively first, UTF-16 puts capitals first.
-            assert_eq!(ppo_emissary::js_number::value(-got), case["out"], "{a} {b}");
+            ppo_common::assert_json_eq!(ppo_emissary::js_number::value(-got), case["out"], "{a} {b}");
             count += 1;
             continue;
         }
-        assert_eq!(ppo_emissary::js_number::value(got), case["out"], "{} {}", case["a"], case["b"]);
+        ppo_common::assert_json_eq!(ppo_emissary::js_number::value(got), case["out"], "{} {}", case["a"], case["b"]);
         count += 1;
     }
     for case in expected["progress"].as_array().unwrap() {
         let got = parse_extract_progress(case["line"].as_str().unwrap()).map(ppo_emissary::js_number::value);
-        assert_eq!(json!({ "ok": got }), case["out"], "{}", case["line"]);
+        ppo_common::assert_json_eq!(json!({ "ok": got }), case["out"], "{}", case["line"]);
         count += 1;
     }
     assert_eq!(count, 164 * 6 + 22 + 13 + 225 + 14);
@@ -231,10 +231,10 @@ async fn endpoints() {
         settle().await;
         record(format!("{channel} {payload}"), answer);
     }
-    assert_eq!(json!(registry.channels()), expected["channels"]);
+    ppo_common::assert_json_eq!(json!(registry.channels()), expected["channels"]);
     let expected_steps = expected["steps"].as_array().unwrap();
     assert_eq!(steps.len(), expected_steps.len());
     for (got, want) in steps.iter().zip(expected_steps) {
-        assert_eq!(got, want, "step {}", want["name"]);
+        ppo_common::assert_json_eq!(got, want, "step {}", want["name"]);
     }
 }
