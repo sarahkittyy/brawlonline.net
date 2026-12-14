@@ -120,7 +120,9 @@ Three kinds of proof. A work package is done when all that apply are in the repo
    held up for seconds on this PC (for every program): a test's fake server is better behind a
    named pipe on Windows, as `crates/social/tests/common/mod.rs` does, and a test's waits give up
    after a minute, not seconds (a client that takes a base URL over TCP keeps 127.0.0.1 and
-   tries a connection again when it is not made). A golden script whose only live handle is an `unref()`ed timer
+   tries a connection again when it is not made; a golden script reaches a pipe by replacing
+   `globalThis.fetch` with one on an undici dispatcher with `socketPath`: `fetchOver` in
+   `crates/spectate/tests/golden`). A golden script whose only live handle is an `unref()`ed timer
    exits with code 0 and an empty file. Write U+2028 and U+FEFF in a script as `\u` escapes.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
    are compared byte for byte, or field by field where bytes hold a time.
 
@@ -289,9 +291,6 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   "[object Object]"; folder names are ordered by ICU4X (CLDR 49), not V8's ICU 74 (CLDR 44);
   `console.warn`/`console.log` go to stderr/stdout; a wrong-typed payload is refused by the
   registry.
-- `ppo-common` bugs found by `ppo-replays` (which keeps correct private copies):
-  `js::number_to_string` picks another last digit on ties ("188.78738403320313" for JavaScript's
-  "188.78738403320312"); `node_error::code_of` maps Windows error 267 to ENOENT (Node: ENOTDIR).
 - `ppo-game-assets`: `gameAssets_getGameStageIcons` with a `game` that is not text answers
   without calling `findGameCard` (same answer, events and files; one call fewer). The app's
   `protocols.rs` still gives its own `game-asset://` answer and `env.rs` its own cache root
@@ -304,6 +303,11 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   two start-up prefetch requests may reach the server in either order. At the switch-over
   `ppo_accounts::setup` must run before the sidecar's Electron starts on the same profile, or
   that Electron can write its own key over this one when it quits.
+- `ppo-spectate`: a failed write of the ignore list logs Rust's error text (`ppo-social`'s
+  `write_hidden` should answer Node's); a payload `uid` that is not text reaches `sessionToken`
+  as ""; at a stream's end the chat file may be written after the last playback request (the
+  original: before; two chains that both wait for the disk); `MOD_RELEASE_PREFIX` is a copy of
+  `mods/plus_family.ts`'s until `ppo-dolphin-mods` has it.
 - Copies to fold into one: `ppo-brawl-assets`' `node_path.rs` (`join`, `dirname`, `os.tmpdir()`,
   `mkdtemp`: `ppo-common` lacks them); `ppo-dolphin-base`'s `from_others.rs` and its own Node path, errno,
   tmpdir, number and date helpers (belong in `ppo-common`); `ppo-replays` has private `js`, `js_date`, `node_path`, `node_fs`,
@@ -364,7 +368,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 10 | accounts | `accounts/` | `ppo-accounts` | ported (Windows; macOS/Linux keyring code never built) |
 | 11 | game_assets | `game_assets/` | `ppo-game-assets` | ported (Windows) |
 | 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | ported (Windows) |
-| 13 | spectate | `spectate/` | `ppo-spectate` | doing |
+| 13 | spectate | `spectate/` | `ppo-spectate` | ported (Windows) |
 | 14 | dolphin install | `dolphin/install/`, `brawlback/remote_zip.ts` | `ppo-dolphin-install` | doing |
 | 15 | dolphin mods: the files | `dolphin/mods/` except the manager | `ppo-dolphin-mods` | doing |
 | 15b | dolphin mods: the manager | `mods_manager.ts`, `setup.ts`, `ipc.ts` | `ppo-dolphin-mods` | todo (after 15) |
