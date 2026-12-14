@@ -340,6 +340,21 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   current/staged/game.json reads as absent (the original passes it through); the HEAD request to
   the latest-release page has its own client, so its no-answer error text is not Node's;
   `parseRelease` refuses an asset of size NaN.
+- `ppo-dolphin-games`, `ppo-project-punch`: a catalog game whose id is `constructor` gets the
+  catalog's name (the original: the text of the `Object` function); a damaged save's log line
+  always says "unexpected end of file" (Node names the damage); an old launcher file that is a
+  folder gives an error without Node's code, errno and syscall; with test mode on and a malformed
+  test switch the port takes test mode as off (the original's setup throws, or its endpoints
+  reject); a zip that cannot be opened is closed (node-stream-zip leaves it open, so Remove fails
+  with EPERM until the launcher restarts: listed as wrong in the original). At the switch-over the
+  app calls `GamesHandle::when_ready()` (the original's `app.whenReady()`).
+- `ppo-brawlback` (its `PORT_NOTES.md`, "Deviations"): the sign-in listener is the port's own
+  HTTP server (Node's 300 s request timeout, chunked request bodies and `Expect: 100-continue` are
+  not there; a failure to listen has Rust's text); a cancel during the card build ends with
+  card_build's AbortError text, not "Cancelled"; the release-page request goes through its own
+  client; a child is killed with SIGKILL on Unix (Node: SIGTERM), and `execFile`'s timeout and
+  spawn error texts are not compared; an IPv6 zone that is not a number is sent with scope 0;
+  card_build drops its other downloads when one fails for good; TLS error texts are rustls'.
 - Copies to fold into one: `ppo-brawl-assets`' `node_path.rs` (`join`, `dirname`, `os.tmpdir()`,
   `mkdtemp`: `ppo-common` lacks them); `ppo-dolphin-base`'s `from_others.rs` and its own Node path, errno,
   tmpdir, number and date helpers (belong in `ppo-common`); `ppo-replays` has private `js`, `js_date`, `node_path`, `node_fs`,
@@ -413,7 +428,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 14 | dolphin install | `dolphin/install/`, `brawlback/remote_zip.ts` | `ppo-dolphin-install` | ported (Windows; golden files for the SD card files, saves and releases still to make) |
 | 15 | dolphin mods: the files | `dolphin/mods/` except the manager | `ppo-dolphin-mods` | doing |
 | 15b | dolphin mods: the manager | `mods_manager.ts`, `setup.ts`, `ipc.ts` | `ppo-dolphin-mods` | todo (after 15) |
-| 16 | games, Project Punch | `dolphin/games/`, `dolphin/project_punch/` | `ppo-dolphin-games`, `ppo-project-punch` | tests ported (Windows); golden files and its listed deviations: doing |
+| 16 | games, Project Punch | `dolphin/games/`, `dolphin/project_punch/` | `ppo-dolphin-games`, `ppo-project-punch` | ported (Windows; progress states between a step's first and last, clock values and the FAT images' bytes are not compared: they differ between two runs of the original) |
 | 17 | emissary | `dolphin/emissary/` | `ppo-emissary` | ported (Windows; the probe, extract and engine child processes are tested with doubles only) |
 | 18 | brawlback | `dolphin/brawlback/` (without `remote_zip`) | `ppo-brawlback`, `ppo-brawlback-inflate64` | every file but the manager ported (protocol, decoders, controls, card, server API, WebSocket, sign-in, peer ping, install, match, the hand-over window's logic); the manager (`brawlback.ts`), its stand-in server, `setup.ts` + `ipc.ts`: doing |
 | 19 | dolphin core A | `instance.ts`; the manager's state, closing, paths, moving folders, bundled Dolphin, settings | `ppo-dolphin` | doing |
