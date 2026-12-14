@@ -1,6 +1,7 @@
 //! What the tests share: scratch folders and SD card images made from a list of files.
 #![allow(dead_code)]
 
+pub mod gc;
 pub mod save;
 pub mod wad;
 

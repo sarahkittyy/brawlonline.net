@@ -78,7 +78,7 @@ pub struct SaveSummary {
     pub modified: Option<String>,
 }
 
-async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+pub(crate) async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
     tokio::task::spawn_blocking(f).await.expect("save_import")
 }
 
@@ -297,18 +297,18 @@ pub fn find_nand_save_sync(folder: &str, title_id: &str) -> Result<String, NodeE
 /// launcher (`<root>/User/Launcher/`, `<root>/Launcher/`) and SD card (`<root>/User/Wii/sd.raw`)
 /// next to the NAND its own Dolphin plays (bug report #144: Cobalt's save, played in its own
 /// Dolphin, never reached the room). Null when none of the folders up to three above a file has one.
-pub async fn find_dolphin_save_near(files: Vec<Option<String>>, title_id: &str) -> Option<String> {
+pub async fn find_dolphin_save_near(files: Vec<Option<String>>, title_id: &str) -> Result<Option<String>, NodeError> {
     let t = title_id.to_owned();
     blocking(move || find_dolphin_save_near_sync(&files, &t)).await
 }
 
-pub fn find_dolphin_save_near_sync(files: &[Option<String>], title_id: &str) -> Option<String> {
+pub fn find_dolphin_save_near_sync(files: &[Option<String>], title_id: &str) -> Result<Option<String>, NodeError> {
     for file in files.iter().flatten().filter(|f| !f.is_empty()) {
         let mut dir = dirname(file);
         for _ in 0..3 {
             if let Ok(found) = find_nand_save_sync(&dir, title_id) {
-                if summarize_save_sync(&found).files > 0.0 {
-                    return Some(found);
+                if summarize_save_sync(&found)?.files > 0.0 {
+                    return Ok(Some(found));
                 }
             }
             let parent = dirname(&dir);
@@ -318,7 +318,7 @@ pub fn find_dolphin_save_near_sync(files: &[Option<String>], title_id: &str) -> 
             dir = parent;
         }
     }
-    None
+    Ok(None)
 }
 
 /// The User folders the player's own Dolphin keeps its NAND in, where Dolphin itself puts it
@@ -350,16 +350,16 @@ pub fn own_dolphin_user_folders(platform: &str, home: &str, env: &dyn Fn(&str) -
 /// The title's save in the player's own Dolphin (`own_dolphin_user_folders`), the newest one when
 /// there are several (bug report #193: a Tatsunoko vs. Capcom save with everything unlocked, played
 /// in their own Dolphin, while rooms played a new save the room's game had made). Null for none.
-pub async fn find_own_dolphin_save(folders: Vec<String>, title_id: &str) -> Option<SaveSummary> {
+pub async fn find_own_dolphin_save(folders: Vec<String>, title_id: &str) -> Result<Option<SaveSummary>, NodeError> {
     let t = title_id.to_owned();
     blocking(move || find_own_dolphin_save_sync(&folders, &t)).await
 }
 
-pub fn find_own_dolphin_save_sync(folders: &[String], title_id: &str) -> Option<SaveSummary> {
+pub fn find_own_dolphin_save_sync(folders: &[String], title_id: &str) -> Result<Option<SaveSummary>, NodeError> {
     let mut best: Option<SaveSummary> = None;
     for folder in folders {
         let Ok(found) = find_nand_save_sync(folder, title_id) else { continue };
-        let save = summarize_save_sync(&found);
+        let save = summarize_save_sync(&found)?;
         let newer = match &best {
             None => true,
             Some(b) => compare(save.modified.as_deref().unwrap_or(""), b.modified.as_deref().unwrap_or("")) == std::cmp::Ordering::Greater,
@@ -368,12 +368,12 @@ pub fn find_own_dolphin_save_sync(folders: &[String], title_id: &str) -> Option<
             best = Some(save);
         }
     }
-    best
+    Ok(best)
 }
 
 /// `readdir(dir, { withFileTypes: true })`: names with whether each is a folder or a file (links
 /// and others are neither).
-fn read_dir_typed(dir: &str) -> std::io::Result<Vec<(String, bool, bool)>> {
+pub(crate) fn read_dir_typed(dir: &str) -> std::io::Result<Vec<(String, bool, bool)>> {
     let mut out = Vec::new();
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
@@ -419,7 +419,7 @@ pub fn same_save_sync(a: &str, b: &str) -> Result<bool, NodeError> {
     Ok(true)
 }
 
-fn mkdir_p(p: &str) -> Result<(), NodeError> {
+pub(crate) fn mkdir_p(p: &str) -> Result<(), NodeError> {
     fs::create_dir_all(p).map_err(|e| NodeError::from_io(&e, "mkdir", p))
 }
 
@@ -465,37 +465,36 @@ fn write_entries(entries: &[SaveEntry], to: &str) -> Result<usize, NodeError> {
 }
 
 /// What the store holds for the title: its files, their size, the newest change.
-pub async fn summarize_save(folder: &str) -> SaveSummary {
+pub async fn summarize_save(folder: &str) -> Result<SaveSummary, NodeError> {
     let f = folder.to_owned();
     blocking(move || summarize_save_sync(&f)).await
 }
 
-pub fn summarize_save_sync(folder: &str) -> SaveSummary {
+pub fn summarize_save_sync(folder: &str) -> Result<SaveSummary, NodeError> {
     let mut summary = SaveSummary { folder: folder.to_owned(), files: 0.0, bytes: 0.0, modified: None };
     let mut newest = 0f64;
-    fn walk(dir: &str, summary: &mut SaveSummary, newest: &mut f64) {
+    fn walk(dir: &str, summary: &mut SaveSummary, newest: &mut f64) -> Result<(), NodeError> {
         for (name, is_dir, is_file) in read_dir_typed(dir).unwrap_or_default() {
             let p = join(&[dir, &name]);
             if is_dir {
-                walk(&p, summary, newest);
+                walk(&p, summary, newest)?;
             } else if is_file {
-                // (The original's stat failing here rejects summarizeSave; a file gone between the
-                // listing and the stat is skipped.)
-                if let Ok(s) = fs::metadata(&p) {
-                    summary.files += 1.0;
-                    summary.bytes += s.len() as f64;
-                    *newest = newest.max(ppo_common::node_fs::mtime_ms(&s));
-                }
+                // A file gone between the listing and the stat rejects, as the original's stat does.
+                let s = fs::metadata(&p).map_err(|e| NodeError::from_io(&e, "stat", &p))?;
+                summary.files += 1.0;
+                summary.bytes += s.len() as f64;
+                *newest = newest.max(ppo_common::node_fs::mtime_ms(&s));
             }
         }
+        Ok(())
     }
-    walk(folder, &mut summary, &mut newest);
+    walk(folder, &mut summary, &mut newest)?;
     summary.modified = if newest > 0.0 { ppo_common::js_date::to_iso_string(newest) } else { None };
-    summary
+    Ok(summary)
 }
 
 /// "20261018-223011-123": sorts by time, and two imports in one second still differ.
-fn stamp(now_ms: f64) -> String {
+pub(crate) fn stamp(now_ms: f64) -> String {
     let iso = ppo_common::js_date::to_iso_string(now_ms).unwrap_or_default();
     let text = iso.replace(['-', ':'], "").replacen('T', "-", 1).replacen('.', "-", 1);
     ppo_common::js::slice(&text, 0, Some(19))
@@ -558,7 +557,7 @@ pub fn import_save_sync(options: &ImportSaveOptions) -> Result<ImportSaveResult,
         }
 
         let mut backup: Option<String> = None;
-        let current = summarize_save_sync(&dest);
+        let current = summarize_save_sync(&dest)?;
         if current.files > 0.0 {
             let b = join(&[
                 &backups,
@@ -582,7 +581,7 @@ pub fn import_save_sync(options: &ImportSaveOptions) -> Result<ImportSaveResult,
         if let Some(b) = &backup {
             prune_backups(&dirname(&dirname(b)))?;
         }
-        Ok(ImportSaveResult { save: summarize_save_sync(&dest), backup })
+        Ok(ImportSaveResult { save: summarize_save_sync(&dest)?, backup })
     })();
     let _ = ppo_common::node_fs::rm_recursive_force_sync(Path::new(&staging));
     result
@@ -594,7 +593,7 @@ fn is_backup_name(n: &str) -> bool {
 }
 
 /// Keeps the newest `KEEP_BACKUPS` of a build's backups (their names sort by time).
-fn prune_backups(dir: &str) -> Result<(), NodeError> {
+pub(crate) fn prune_backups(dir: &str) -> Result<(), NodeError> {
     let mut names: Vec<String> = fs::read_dir(dir)
         .map_err(|e| NodeError::from_io(&e, "scandir", dir))?
         .filter_map(|e| e.ok().map(|e| e.file_name().to_string_lossy().into_owned()))

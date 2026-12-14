@@ -9,7 +9,7 @@ per TypeScript file, with its name. Kept current with every commit.
 1. `types`, then what Emissary, Brawlback and games need first: `plus_family`, `controllers`,
    `online_release`. (done)
 2. Hashing: `build_hash_text`, `build_hash`, `code_keys`, `sd_hash`, `wad`. (done)
-3. Leaves of files: `save_import` (done), `gc_save`, `template_saves`, `room_save`, `room_files`.
+3. Leaves of files: `save_import`, `gc_save`, `template_saves` (done), `room_save`, `room_files`.
 4. Codes: `code_rules`, `codes` (+ `dolphin_codes.json`, `recommended_codes.json`, read from
    `src/` with `include_str!`), `card_codes`.
 5. Cards: `netplay_menu`, `netplay_stages`, `room_stage`, `stage_substages`, `sd_listing`,
@@ -35,6 +35,8 @@ runs it. Not to be ported.
 | `save_import.ts` | `src/save_import.rs` | 14 / 14 | `saves.json`: 90 data.bins (banner sizes, names that leave the save, cut short, patched; title and each entry's SHA-256, or the error), 4 too short; 25 NAND names escaped; 12 title IDs (game ID, data folder, errors); 6 `titleIdHex`; 4 store folders; 56 `findNandSave` over 8 folder layouts; 14 imports in a row into one store (data.bins, NAND folders, another game's, empty, missing), each with its result and the whole store's tree with SHA-256s |
 | `search_room.ts` | `src/search_room.rs` | 4 / 4 | `rooms.json`: 80 `searchMoveTarget` (non-ASCII codes: UTF-16 order), 14 `roomIsExact`, 12 `isLoneSearchRoom`, 60 `searchRoomSlotsToClose` |
 | `known_builds.ts` | `src/known_builds.rs` | none in the original | `rooms.json`: 9 names |
+| `gc_save.ts` | `src/gc_save.rs` | 9 / 9 | `gc_saves.json`: 60 `.gci` files (cut short, patched, blocks added), 60 card images of 6 to 2048 blocks (cut short, directory and block map bytes patched), a card too big, 27 `gciFileName`; 232 `readGcSaves` over 5 folder layouts (GCI folders, region folders, raw cards, damaged files; Node's ENOENT text); 10 imports in a row into one store (cards, `.gci` files, another game's, damaged, two saves whose names differ in case), each with its result and the whole tree with SHA-256s |
+| `template_saves.ts` | `src/template_saves.rs` | 2 / 2 | `gc_saves.json`: 5 `Saves` layouts, each cleared twice (the stores cleared, the log lines, the tree, the marker's text) |
 
 Helpers: `src/hash.rs` (hex digests), `src/node_rename.rs` (`fs.rename` as libuv does it on Windows: `MoveFileExW`; belongs in `ppo-common`, whose `move_tree::rename` uses Rust's rename and so says ENOTEMPTY where Node says EPERM for a folder renamed onto one with files), `src/serde_js.rs` (`x?: T | null` as `Option<Option<T>>`).
 
@@ -44,10 +46,9 @@ Golden files are made from `launcher/` with
 
 ## What is left
 
-Steps 3 to 6 above: `card_codes`, `code_rules`, `codes`, `disc_info`, `folder_import`, `gc_save`, `mod_textures`, `mods_args`,
+Steps 3 to 6 above: `card_codes`, `code_rules`, `codes`, `disc_info`, `folder_import`, `mod_textures`, `mods_args`,
 `netplay_menu`, `netplay_stages`, `one_card`, `room_files`, `room_match`, `room_save`,
-`room_stage`, `sd_listing`, `stage_substages`,
-`template_saves`, and wad.test.ts' fifth case, with their tests and golden files.
+`room_stage`, `sd_listing`, `stage_substages`, and wad.test.ts' fifth case, with their tests and golden files.
 
 ## Needs from others
 
@@ -89,6 +90,12 @@ Steps 3 to 6 above: `card_codes`, `code_rules`, `codes`, `disc_info`, `folder_im
   `own_dolphin_user_folders(platform, home, env)` takes Node's platform text and a variable
   lookup; `title_id_hex` takes the JSON number and returns `Result` (BigInt's RangeError text);
   `title_game_id` and `title_data_dir` return `Result` (the original throws for a bad title ID).
+- `save_import`: `summarize_save`, `find_dolphin_save_near` and `find_own_dolphin_save` return
+  `Result` (a file gone between a folder's listing and its `stat` rejects, as in the original).
+- `gc_save`: `GciSave.modified` is the entry's u32; `gci_file_name(maker, game_code, file_name)`;
+  `import_gc_save` returns `save_import::ImportSaveResult`; `ImportGcSaveOptions.now` is milliseconds.
+- `template_saves`: `clear_template_seeded_saves(user_folder, log)` (the original's default `log`
+  does nothing: pass `|_| {}`).
 - `wad`: `wad_identity_of_tmd` returns `Result` (Node's RangeError text for a short TMD);
   `read_wad_tmd_sync` reads on the caller's thread.
 - `online_release`: `catalog_games_first(builds, |b| catalog_id)` for any item type,
@@ -109,7 +116,5 @@ Steps 3 to 6 above: `card_codes`, `code_rules`, `codes`, `disc_info`, `folder_im
 - `sd_hash`: DolphinTool's output is decoded line by line (stderr) and whole (stdout); Node
   decodes each chunk, so a multi-byte character split between two chunks would read as U+FFFD
   there and whole here.
-- `save_import.summarizeSave`: a file that is gone between the folder's listing and its `stat` is
-  skipped; the original rejects (the callers then fail).
 - `save_import`: a failed recursive `mkdir` reports the path asked for; Node's names the first
   folder it could not make.

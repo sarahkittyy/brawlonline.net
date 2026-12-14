@@ -4,6 +4,7 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+mod gc_saves;
 mod hashes;
 mod leaves;
 mod rooms;

@@ -223,12 +223,12 @@ async fn finds_the_save_of_the_dolphin_a_mods_launcher_or_sd_card_is_in_bug_repo
     let data = j(&[&root, "User", "Wii", "title", "00010000", "52534245", "data"]);
     mkdirp(&ppo_common::node_path::dirname(&launcher));
     mkdirp(&data);
-    assert_eq!(find_dolphin_save_near(vec![Some(launcher.clone()), Some(sd.clone())], brawl).await, None);
+    assert_eq!(find_dolphin_save_near(vec![Some(launcher.clone()), Some(sd.clone())], brawl).await.unwrap(), None);
     std::fs::write(j(&[&data, "autosv0.bin"]), "rules").unwrap();
-    assert_eq!(find_dolphin_save_near(vec![Some(launcher.clone())], brawl).await, Some(data.clone()));
-    assert_eq!(find_dolphin_save_near(vec![None, Some(sd.clone())], brawl).await, Some(data.clone()));
-    assert_eq!(find_dolphin_save_near(vec![Some(launcher), Some(sd)], NSMBW).await, None);
-    assert_eq!(find_dolphin_save_near(vec![Some(env.tmp.join(&["elsewhere", "a", "b", "launcher.dol"]))], brawl).await, None);
+    assert_eq!(find_dolphin_save_near(vec![Some(launcher.clone())], brawl).await.unwrap(), Some(data.clone()));
+    assert_eq!(find_dolphin_save_near(vec![None, Some(sd.clone())], brawl).await.unwrap(), Some(data.clone()));
+    assert_eq!(find_dolphin_save_near(vec![Some(launcher), Some(sd)], NSMBW).await.unwrap(), None);
+    assert_eq!(find_dolphin_save_near(vec![Some(env.tmp.join(&["elsewhere", "a", "b", "launcher.dol"]))], brawl).await.unwrap(), None);
 }
 
 #[test]
@@ -256,8 +256,8 @@ async fn finds_the_newest_save_of_the_title_in_the_players_own_dolphins_bug_repo
     let old = save("Documents", "old", 1_577_836_800);
     let recent = save("AppData", "recent", 1_767_225_600);
     let folders: Vec<String> = ["AppData", "Documents", "none"].iter().map(|f| env.tmp.join(&[f])).collect();
-    assert_eq!(find_own_dolphin_save(folders.clone(), NSMBW).await.map(|s| s.folder), Some(recent.clone()));
-    assert_eq!(find_own_dolphin_save(folders, MKW).await, None);
+    assert_eq!(find_own_dolphin_save(folders.clone(), NSMBW).await.unwrap().map(|s| s.folder), Some(recent.clone()));
+    assert_eq!(find_own_dolphin_save(folders, MKW).await.unwrap(), None);
     assert!(!same_save(&old, &recent).await.unwrap());
     std::fs::write(j(&[&old, "wiiking2.sav"]), "recent").unwrap();
     assert!(same_save(&old, &recent).await.unwrap());

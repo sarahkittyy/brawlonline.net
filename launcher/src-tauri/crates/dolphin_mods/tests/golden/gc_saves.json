@@ -1,0 +1,6359 @@
+{
+ "gcis": [
+  {
+   "spec": {
+    "save": {
+     "game": "GALEX",
+     "maker": "0",
+     "name": "é?*",
+     "modified": 2000,
+     "blocks": 5,
+     "fill": 137
+    },
+    "patches": [],
+    "cut": 21763,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALEX",
+     "maker": "BJ",
+     "name": "",
+     "modified": 5,
+     "blocks": 3,
+     "fill": 171
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GALE",
+    "maker": "BJ",
+    "fileName": "",
+    "modified": 5,
+    "data": "2ab5e289f2e63eb75b5038ba70a4f4e8cef9b847cab82be5f29238722b04309d"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GM2E",
+     "maker": "8P",
+     "name": "a/b:c",
+     "modified": 1000,
+     "blocks": 2,
+     "fill": 149
+    },
+    "patches": [],
+    "cut": 9820,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALEX",
+     "maker": "BJ",
+     "name": "__",
+     "modified": 5,
+     "blocks": 0,
+     "fill": 81
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALP",
+     "maker": "01",
+     "name": "con",
+     "modified": 5,
+     "blocks": 2,
+     "fill": 37
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GALP",
+    "maker": "01",
+    "fileName": "con",
+    "modified": 5,
+    "data": "5e22f496b9e658aa1102ad7371d5b521c22673147355f9d2949838e7e3c14a77"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALP",
+     "maker": "0",
+     "name": "é?*",
+     "modified": 5,
+     "blocks": 1,
+     "fill": 217
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GALP",
+    "maker": "0",
+    "fileName": "é?*",
+    "modified": 5,
+    "data": "9e414c090362b6bf981109e198cf0fb016d5b16d8b135330ce1ab65c9e3b3438"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GAL",
+     "maker": "01",
+     "name": "SuperSmashBros0110290334",
+     "modified": 5,
+     "blocks": 3,
+     "fill": 134
+    },
+    "patches": [
+     [
+      40,
+      187
+     ]
+    ],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALE",
+     "maker": "0",
+     "name": "SuperSmashBros0110290334",
+     "modified": 2000,
+     "blocks": 0,
+     "fill": 251
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GAL",
+     "maker": "BJ",
+     "name": "SuperSmashBros0110290334",
+     "modified": 4294967295,
+     "blocks": 3,
+     "fill": 194
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 8192
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALP",
+     "maker": "01X",
+     "name": "super_monkey_ball_2.dat",
+     "modified": 0,
+     "blocks": 0,
+     "fill": 159
+    },
+    "patches": [],
+    "cut": 23,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GAL",
+     "maker": "01X",
+     "name": "__",
+     "modified": 4294967295,
+     "blocks": 3,
+     "fill": 235
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GAL",
+     "maker": "8P",
+     "name": "",
+     "modified": 0,
+     "blocks": 5,
+     "fill": 77
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALE",
+     "maker": "01",
+     "name": "con",
+     "modified": 2000,
+     "blocks": 3,
+     "fill": 26
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GALE",
+    "maker": "01",
+    "fileName": "con",
+    "modified": 2000,
+    "data": "6ca900c6c3e7b69fd8f93186591b619ef70e17807b27ed81e83ab3ae613f7e04"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALEX",
+     "maker": "01X",
+     "name": "...",
+     "modified": 2000,
+     "blocks": 0,
+     "fill": 146
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALE",
+     "maker": "0",
+     "name": "é?*",
+     "modified": 5,
+     "blocks": 0,
+     "fill": 34
+    },
+    "patches": [],
+    "cut": 41,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GÄLE",
+     "maker": "BJ",
+     "name": "...",
+     "modified": 1000,
+     "blocks": 0,
+     "fill": 167
+    },
+    "patches": [],
+    "cut": 18,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "",
+     "maker": "BJ",
+     "name": "é?*",
+     "modified": 1000,
+     "blocks": 0,
+     "fill": 80
+    },
+    "patches": [],
+    "cut": 35,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GAL",
+     "maker": "8P",
+     "name": "__",
+     "modified": 5,
+     "blocks": 0,
+     "fill": 1
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "gale",
+     "maker": "0",
+     "name": "con",
+     "modified": 4294967295,
+     "blocks": 1,
+     "fill": 126
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "gale",
+    "maker": "0",
+    "fileName": "con",
+    "modified": 4294967295,
+    "data": "389c4b09c840be3f06d10c354fbd95d41be1a6780ed1d855f7d8a1c4687c0572"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GM2E",
+     "maker": "",
+     "name": "SuperSmashBros0110290334",
+     "modified": 0,
+     "blocks": 5,
+     "fill": 156
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GM2E",
+    "maker": "",
+    "fileName": "SuperSmashBros0110290334",
+    "modified": 0,
+    "data": "730fd13b26d144ab41705790d43d02d0942e641ed94a86b49bb8dd5faed0b965"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "gale",
+     "maker": "01X",
+     "name": "...",
+     "modified": 0,
+     "blocks": 1,
+     "fill": 152
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 8192
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALEX",
+     "maker": "01",
+     "name": "SuperSmashBros0110290334",
+     "modified": 2000,
+     "blocks": 2,
+     "fill": 106
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GALE",
+    "maker": "01",
+    "fileName": "SuperSmashBros0110290334",
+    "modified": 2000,
+    "data": "60a6694c557cdc585a92897fcc29d1f01f8e037cb9adcc4a9ae3181ea9551a62"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GAL",
+     "maker": "BJ",
+     "name": "é?*",
+     "modified": 1000,
+     "blocks": 5,
+     "fill": 75
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GM2E",
+     "maker": "",
+     "name": "a/b:c",
+     "modified": 2000,
+     "blocks": 0,
+     "fill": 0
+    },
+    "patches": [],
+    "cut": 10,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "gale",
+     "maker": "01",
+     "name": "__",
+     "modified": 0,
+     "blocks": 0,
+     "fill": 211
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "gale",
+     "maker": "01",
+     "name": "SuperSmashBros0110290334",
+     "modified": 4294967295,
+     "blocks": 2,
+     "fill": 28
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 1
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GÄLE",
+     "maker": "0",
+     "name": "con",
+     "modified": 2000,
+     "blocks": 0,
+     "fill": 180
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 100
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GM2E",
+     "maker": "8P",
+     "name": "super_monkey_ball_2.dat",
+     "modified": 4294967295,
+     "blocks": 1,
+     "fill": 144
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GM2E",
+    "maker": "8P",
+    "fileName": "super_monkey_ball_2.dat",
+    "modified": 4294967295,
+    "data": "c6a5c8d1427648aa1fc441cdf8c610ad5b3fdf74c0d2282f184926a5698f4825"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "gale",
+     "maker": "0",
+     "name": "__",
+     "modified": 0,
+     "blocks": 3,
+     "fill": 196
+    },
+    "patches": [
+     [
+      54,
+      35
+     ]
+    ],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "gale",
+    "maker": "0",
+    "fileName": "__",
+    "modified": 0,
+    "data": "2029bbeb51c9fdb8381ee042b6418bc91c77314b46dc23e0dc857832af995e7a"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GÄLE",
+     "maker": "BJ",
+     "name": "...",
+     "modified": 5,
+     "blocks": 2,
+     "fill": 118
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GÄLE",
+    "maker": "BJ",
+    "fileName": "...",
+    "modified": 5,
+    "data": "375c27086670c1eb125bd2425149e06a67314a8592c2d510fa3dac32fdbea88b"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALE",
+     "maker": "8P",
+     "name": "SuperSmashBros0110290334",
+     "modified": 0,
+     "blocks": 5,
+     "fill": 140
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GALE",
+    "maker": "8P",
+    "fileName": "SuperSmashBros0110290334",
+    "modified": 0,
+    "data": "0f50fb859651d24ef5621ccb2ee46ad04c08d13cb4042b144945fbbe132ddb2e"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GM2E",
+     "maker": "01X",
+     "name": "SuperSmashBros0110290334",
+     "modified": 5,
+     "blocks": 2,
+     "fill": 16
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GM2E",
+    "maker": "01",
+    "fileName": "SuperSmashBros0110290334",
+    "modified": 5,
+    "data": "59b12bd5ed22bccdcf2fcb8a049109c0c9cb5dd29f10f55d075501510996c645"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GAL",
+     "maker": "01",
+     "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "modified": 0,
+     "blocks": 5,
+     "fill": 148
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GÄLE",
+     "maker": "BJ",
+     "name": "é?*",
+     "modified": 2000,
+     "blocks": 2,
+     "fill": 128
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GÄLE",
+    "maker": "BJ",
+    "fileName": "é?*",
+    "modified": 2000,
+    "data": "2c5bd15faeb5fe5f2a135dee28739075d0e8062786cc743c6deaf7934df10c29"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALP",
+     "maker": "BJ",
+     "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "modified": 0,
+     "blocks": 2,
+     "fill": 161
+    },
+    "patches": [],
+    "cut": 1516,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "",
+     "maker": "01",
+     "name": "super_monkey_ball_2.dat",
+     "modified": 2000,
+     "blocks": 0,
+     "fill": 153
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "",
+     "maker": "BJ",
+     "name": "con",
+     "modified": 5,
+     "blocks": 2,
+     "fill": 181
+    },
+    "patches": [],
+    "cut": 2155,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALEX",
+     "maker": "",
+     "name": "SuperSmashBros0110290334",
+     "modified": 5,
+     "blocks": 5,
+     "fill": 34
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GALE",
+    "maker": "X",
+    "fileName": "SuperSmashBros0110290334",
+    "modified": 5,
+    "data": "9c94c7d23d1f60b4ad70ba6d48af3fe526d68e7e243bc335103045d59511ecc6"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GAL",
+     "maker": "",
+     "name": "é?*",
+     "modified": 4294967295,
+     "blocks": 5,
+     "fill": 113
+    },
+    "patches": [
+     [
+      4,
+      183
+     ]
+    ],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "",
+     "maker": "01",
+     "name": "con",
+     "modified": 0,
+     "blocks": 3,
+     "fill": 193
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GÄLE",
+     "maker": "",
+     "name": "super_monkey_ball_2.dat",
+     "modified": 0,
+     "blocks": 1,
+     "fill": 4
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GÄLE",
+    "maker": "",
+    "fileName": "super_monkey_ball_2.dat",
+    "modified": 0,
+    "data": "8ccd2a404b9dc4c090d622913b1b09f74b3233daf89ee1cf5332f328f0ea720f"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALP",
+     "maker": "0",
+     "name": "a/b:c",
+     "modified": 1000,
+     "blocks": 0,
+     "fill": 193
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GÄLE",
+     "maker": "0",
+     "name": "__",
+     "modified": 2000,
+     "blocks": 2,
+     "fill": 73
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GÄLE",
+    "maker": "0",
+    "fileName": "__",
+    "modified": 2000,
+    "data": "2aad3f3177fe059fddf6c4c6476fd4492f46db3f1e6676eeda01ea8af8b8068f"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALE",
+     "maker": "0",
+     "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "modified": 4294967295,
+     "blocks": 3,
+     "fill": 48
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GALE",
+    "maker": "0",
+    "fileName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "modified": 4294967295,
+    "data": "fd43c44baf3a0cbe90de1618893f10fbe2589355103d2f10da29d04ec83a398e"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALP",
+     "maker": "8P",
+     "name": "SuperSmashBros0110290334",
+     "modified": 5,
+     "blocks": 2,
+     "fill": 25
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GALP",
+    "maker": "8P",
+    "fileName": "SuperSmashBros0110290334",
+    "modified": 5,
+    "data": "054a02f1dfec8aeccc0dac04fd04b83c4a633eb477dbe63a470247b199a6fbcd"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GAL",
+     "maker": "8P",
+     "name": "SuperSmashBros0110290334",
+     "modified": 0,
+     "blocks": 2,
+     "fill": 233
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GÄLE",
+     "maker": "BJ",
+     "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "modified": 4294967295,
+     "blocks": 1,
+     "fill": 94
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GÄLE",
+    "maker": "BJ",
+    "fileName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "modified": 4294967295,
+    "data": "e2a38eb72b8f106ca78ce175b63b5bd4b57442c1009b517c1ee96f53086a66a9"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "gale",
+     "maker": "",
+     "name": "é?*",
+     "modified": 5,
+     "blocks": 0,
+     "fill": 42
+    },
+    "patches": [],
+    "cut": 8,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GM2E",
+     "maker": "01X",
+     "name": "super_monkey_ball_2.dat",
+     "modified": 0,
+     "blocks": 1,
+     "fill": 214
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GM2E",
+    "maker": "01",
+    "fileName": "super_monkey_ball_2.dat",
+    "modified": 0,
+    "data": "651db14a144157bf211093a059b90c37d4f5d2c6456351082a6e30cf3d2e3546"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALE",
+     "maker": "BJ",
+     "name": "SuperSmashBros0110290334",
+     "modified": 1000,
+     "blocks": 5,
+     "fill": 120
+    },
+    "patches": [],
+    "cut": 1804,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALE",
+     "maker": "BJ",
+     "name": "",
+     "modified": 0,
+     "blocks": 5,
+     "fill": 233
+    },
+    "patches": [
+     [
+      4,
+      28
+     ]
+    ],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GALE",
+    "maker": "\u001cJ",
+    "fileName": "",
+    "modified": 0,
+    "data": "0cb4fb36bacfbc2f9adbd15f0bbbaa6d864c1307c46b5962b43f322e59c3e3ea"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GM2E",
+     "maker": "01",
+     "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "modified": 4294967295,
+     "blocks": 0,
+     "fill": 101
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GAL",
+     "maker": "8P",
+     "name": "é?*",
+     "modified": 4294967295,
+     "blocks": 0,
+     "fill": 100
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GAL",
+     "maker": "BJ",
+     "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "modified": 5,
+     "blocks": 2,
+     "fill": 162
+    },
+    "patches": [],
+    "cut": 10423,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GM2E",
+     "maker": "0",
+     "name": "super_monkey_ball_2.dat",
+     "modified": 5,
+     "blocks": 0,
+     "fill": 50
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GAL",
+     "maker": "BJ",
+     "name": "super_monkey_ball_2.dat",
+     "modified": 0,
+     "blocks": 5,
+     "fill": 34
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "gale",
+     "maker": "01X",
+     "name": "super_monkey_ball_2.dat",
+     "modified": 5,
+     "blocks": 2,
+     "fill": 142
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 8192
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALE",
+     "maker": "01",
+     "name": "a/b:c",
+     "modified": 0,
+     "blocks": 2,
+     "fill": 156
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GALE",
+    "maker": "01",
+    "fileName": "a/b:c",
+    "modified": 0,
+    "data": "bd74cee12c1f00b5236ecd852f4915a31beeccfd74aae21ef6f463287ba27367"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GM2E",
+     "maker": "0",
+     "name": "é?*",
+     "modified": 4294967295,
+     "blocks": 5,
+     "fill": 49
+    },
+    "patches": [],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "gameCode": "GM2E",
+    "maker": "0",
+    "fileName": "é?*",
+    "modified": 4294967295,
+    "data": "7fb107fcea4d6e019b95861f66f23daad05dc73d139cc950999fd8bb7e75af60"
+   }
+  },
+  {
+   "spec": {
+    "save": {
+     "game": "GALE",
+     "maker": "",
+     "name": "a/b:c",
+     "modified": 0,
+     "blocks": 0,
+     "fill": 66
+    },
+    "patches": [
+     [
+      56,
+      50
+     ]
+    ],
+    "cut": null,
+    "extra": 0
+   },
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  }
+ ],
+ "cards": [
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": true,
+    "total": 64,
+    "patches": [],
+    "cut": 30184
+   },
+   "result": {
+    "error": "This file is not a GameCube memory card."
+   }
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GALP",
+      "maker": "01X",
+      "name": "con",
+      "modified": 4294967295,
+      "blocks": 2,
+      "fill": 171
+     },
+     {
+      "game": "GAL",
+      "maker": "",
+      "name": "super_monkey_ball_2.dat",
+      "modified": 1000,
+      "blocks": 5,
+      "fill": 73
+     }
+    ],
+    "places": [
+     [
+      29,
+      57
+     ],
+     [
+      8,
+      55,
+      54,
+      19,
+      5
+     ]
+    ],
+    "backupNewer": true,
+    "total": 64,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GALP",
+     "maker": "01",
+     "fileName": "con",
+     "modified": 4294967295,
+     "data": "74dcd29abe6a21f26c98e281bda647baf8acc286a863cad0b4d4b260c26e2cf0"
+    },
+    {
+     "gameCode": "GAL",
+     "maker": "",
+     "fileName": "super_monkey_ball_2.dat",
+     "modified": 1000,
+     "data": "6a140fb592c0084165ddb650d61836b2d862de0aabb197299e19cfd7b7424850"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "",
+      "maker": "",
+      "name": "",
+      "modified": 1000,
+      "blocks": 5,
+      "fill": 247
+     },
+     {
+      "game": "gale",
+      "maker": "01X",
+      "name": "SuperSmashBros0110290334",
+      "modified": 1000,
+      "blocks": 2,
+      "fill": 242
+     }
+    ],
+    "places": [
+     [
+      43,
+      11,
+      24,
+      23,
+      35
+     ],
+     [
+      41,
+      32
+     ]
+    ],
+    "backupNewer": true,
+    "total": 64,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "",
+     "maker": "",
+     "fileName": "",
+     "modified": 1000,
+     "data": "317c9c3c5a4e72b5b24d06e6b2257df6c9831029fa8aed68a72f9de4c623de22"
+    },
+    {
+     "gameCode": "gale",
+     "maker": "01",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 1000,
+     "data": "80100822cbdd8eb50ade010c8225b460386f7963c9c992d341212758ab4ef8ea"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": false,
+    "total": 6,
+    "patches": [
+     [
+      16384,
+      86
+     ],
+     [
+      32772,
+      73
+     ],
+     [
+      16394,
+      102
+     ]
+    ],
+    "cut": null
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GALE",
+      "maker": "8P",
+      "name": "a/b:c",
+      "modified": 5,
+      "blocks": 1,
+      "fill": 2
+     },
+     {
+      "game": "GM2E",
+      "maker": "01",
+      "name": "__",
+      "modified": 4294967295,
+      "blocks": 1,
+      "fill": 192
+     }
+    ],
+    "places": [
+     [
+      39
+     ],
+     [
+      5
+     ]
+    ],
+    "backupNewer": true,
+    "total": 64,
+    "patches": [],
+    "cut": 516096
+   },
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "8P",
+     "fileName": "a/b:c",
+     "modified": 5,
+     "data": "f30dbf38efd356e5e9ed8f726cd4da8056954ace1c5980ee8dbf35663a02aec4"
+    },
+    {
+     "gameCode": "GM2E",
+     "maker": "01",
+     "fileName": "__",
+     "modified": 4294967295,
+     "data": "65b030287535ef02e4d939efdc168f181fb5c419e84cb0e146e9aaee2f2f1936"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": false,
+    "total": 64,
+    "patches": [],
+    "cut": null
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GALEX",
+      "maker": "",
+      "name": "a/b:c",
+      "modified": 0,
+      "blocks": 2,
+      "fill": 29
+     },
+     {
+      "game": "GALP",
+      "maker": "01",
+      "name": "__",
+      "modified": 2000,
+      "blocks": 5,
+      "fill": 184
+     }
+    ],
+    "places": [
+     [
+      570,
+      839
+     ],
+     [
+      295,
+      1063,
+      1365,
+      40,
+      810
+     ]
+    ],
+    "backupNewer": false,
+    "total": 2048,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "X",
+     "fileName": "a/b:c",
+     "modified": 0,
+     "data": "5513bda4dba2d0e93beab69cc2a27b1d7628c1e56dcb95369860b0ee988d5268"
+    },
+    {
+     "gameCode": "GALP",
+     "maker": "01",
+     "fileName": "__",
+     "modified": 2000,
+     "data": "1e7ce05ce048dfdb7fad76f88f6afac0df99b74d110395be26e2dc3c949f047a"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GAL",
+      "maker": "8P",
+      "name": "é?*",
+      "modified": 5,
+      "blocks": 2,
+      "fill": 19
+     },
+     {
+      "game": "GALP",
+      "maker": "",
+      "name": "...",
+      "modified": 2000,
+      "blocks": 2,
+      "fill": 31
+     }
+    ],
+    "places": [
+     [
+      24,
+      34
+     ],
+     [
+      46,
+      30
+     ]
+    ],
+    "backupNewer": true,
+    "total": 64,
+    "patches": [],
+    "cut": 516096
+   },
+   "result": [
+    {
+     "gameCode": "GAL",
+     "maker": "8P",
+     "fileName": "é?*",
+     "modified": 5,
+     "data": "d7d8ff54c6d9d2bd34bdbd77dbdcb64390f94bee406233ee3a693f016c615523"
+    },
+    {
+     "gameCode": "GALP",
+     "maker": "",
+     "fileName": "...",
+     "modified": 2000,
+     "data": "49a42a0962588ba5f493699a0615d78192b07a6322416e71e79506772116ed75"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GM2E",
+      "maker": "0",
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "modified": 5,
+      "blocks": 5,
+      "fill": 27
+     },
+     {
+      "game": "GM2E",
+      "maker": "0",
+      "name": "SuperSmashBros0110290334",
+      "modified": 2000,
+      "blocks": 0,
+      "fill": 187
+     }
+    ],
+    "places": [
+     [
+      26,
+      29,
+      20,
+      13,
+      53
+     ],
+     [
+      35
+     ]
+    ],
+    "backupNewer": false,
+    "total": 64,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GM2E",
+     "maker": "0",
+     "fileName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "modified": 5,
+     "data": "9dc996d599cdd1bee61f34a3520816e76623b8fe37a893074c5af1c06f3da28e"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GAL",
+      "maker": "",
+      "name": "é?*",
+      "modified": 4294967295,
+      "blocks": 3,
+      "fill": 177
+     },
+     {
+      "game": "",
+      "maker": "BJ",
+      "name": "é?*",
+      "modified": 2000,
+      "blocks": 0,
+      "fill": 210
+     }
+    ],
+    "places": [
+     [
+      5,
+      23,
+      31
+     ],
+     [
+      6
+     ]
+    ],
+    "backupNewer": false,
+    "total": 64,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GAL",
+     "maker": "",
+     "fileName": "é?*",
+     "modified": 4294967295,
+     "data": "a0361d7eee9303dc0dc9498d5deb035c0d51db6f8fbd0450bfc3e86f49db5f2c"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": true,
+    "total": 6,
+    "patches": [],
+    "cut": 15935
+   },
+   "result": {
+    "error": "This file is not a GameCube memory card."
+   }
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "gale",
+      "maker": "01",
+      "name": "super_monkey_ball_2.dat",
+      "modified": 0,
+      "blocks": 3,
+      "fill": 244
+     },
+     {
+      "game": "GAL",
+      "maker": "01",
+      "name": "",
+      "modified": 5,
+      "blocks": 3,
+      "fill": 110
+     }
+    ],
+    "places": [
+     [
+      1409,
+      380,
+      661
+     ],
+     [
+      170,
+      1334,
+      970
+     ]
+    ],
+    "backupNewer": false,
+    "total": 2048,
+    "patches": [
+     [
+      8197,
+      138
+     ],
+     [
+      8247,
+      79
+     ],
+     [
+      32763,
+      250
+     ]
+    ],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GAL",
+     "maker": "01",
+     "fileName": "",
+     "modified": 5,
+     "data": "8004968cbde5afbd7d415ee095ac3e7f829a125a3ed14b8dde09c65df39dd824"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "",
+      "maker": "0",
+      "name": "...",
+      "modified": 2000,
+      "blocks": 5,
+      "fill": 89
+     },
+     {
+      "game": "GM2E",
+      "maker": "8P",
+      "name": "con",
+      "modified": 4294967295,
+      "blocks": 2,
+      "fill": 143
+     }
+    ],
+    "places": [
+     [
+      8,
+      62,
+      42,
+      12,
+      11
+     ],
+     [
+      43,
+      46
+     ]
+    ],
+    "backupNewer": false,
+    "total": 64,
+    "patches": [],
+    "cut": 420411
+   },
+   "result": {
+    "error": "This file is not a GameCube memory card."
+   }
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GÄLE",
+      "maker": "01X",
+      "name": "...",
+      "modified": 2000,
+      "blocks": 2,
+      "fill": 239
+     },
+     {
+      "game": "gale",
+      "maker": "8P",
+      "name": "a/b:c",
+      "modified": 4294967295,
+      "blocks": 2,
+      "fill": 118
+     }
+    ],
+    "places": [
+     [
+      48,
+      49
+     ],
+     [
+      43,
+      35
+     ]
+    ],
+    "backupNewer": false,
+    "total": 64,
+    "patches": [
+     [
+      8205,
+      173
+     ],
+     [
+      24581,
+      48
+     ],
+     [
+      8197,
+      164
+     ]
+    ],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GÄLE",
+     "maker": "0¤",
+     "fileName": "...",
+     "modified": 2000,
+     "data": "fe30f3a84749fd71375029ab84250dc33fb190421887d4cdfd015066e934a2e3"
+    },
+    {
+     "gameCode": "gale",
+     "maker": "8P",
+     "fileName": "a/b:c",
+     "modified": 4294967295,
+     "data": "34a0d7dc28192c6788be3574c3689b19af113f8a78fadde6387605a56f3d6507"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "",
+      "maker": "",
+      "name": "...",
+      "modified": 1000,
+      "blocks": 2,
+      "fill": 22
+     }
+    ],
+    "places": [
+     [
+      7,
+      39
+     ]
+    ],
+    "backupNewer": true,
+    "total": 64,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "",
+     "maker": "",
+     "fileName": "...",
+     "modified": 1000,
+     "data": "f537d762cc4b861899a5d34e4ead38d21abd97ba20d4b66b9b0ae28934eb6762"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GAL",
+      "maker": "01",
+      "name": "con",
+      "modified": 5,
+      "blocks": 0,
+      "fill": 73
+     }
+    ],
+    "places": [
+     [
+      5
+     ]
+    ],
+    "backupNewer": false,
+    "total": 8,
+    "patches": [],
+    "cut": null
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": false,
+    "total": 7,
+    "patches": [],
+    "cut": null
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GM2E",
+      "maker": "01",
+      "name": "con",
+      "modified": 4294967295,
+      "blocks": 5,
+      "fill": 85
+     }
+    ],
+    "places": [
+     [
+      232,
+      956,
+      1846,
+      1162,
+      1290
+     ]
+    ],
+    "backupNewer": false,
+    "total": 2048,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GM2E",
+     "maker": "01",
+     "fileName": "con",
+     "modified": 4294967295,
+     "data": "b72326c673964bcdb171b77caadfa93780b9c7d5324c2cc856bb83e0fa03e689"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GM2E",
+      "maker": "8P",
+      "name": "",
+      "modified": 4294967295,
+      "blocks": 3,
+      "fill": 42
+     },
+     {
+      "game": "GALEX",
+      "maker": "",
+      "name": "é?*",
+      "modified": 0,
+      "blocks": 0,
+      "fill": 16
+     }
+    ],
+    "places": [
+     [
+      5,
+      24,
+      13
+     ],
+     [
+      20
+     ]
+    ],
+    "backupNewer": true,
+    "total": 64,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GM2E",
+     "maker": "8P",
+     "fileName": "",
+     "modified": 4294967295,
+     "data": "2a1cbbe2a1849fd1163806e200b158df6f2c2154557f6634aab1c83c32646491"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": false,
+    "total": 64,
+    "patches": [],
+    "cut": 516096
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GM2E",
+      "maker": "01",
+      "name": "...",
+      "modified": 1000,
+      "blocks": 2,
+      "fill": 215
+     },
+     {
+      "game": "gale",
+      "maker": "",
+      "name": "...",
+      "modified": 5,
+      "blocks": 2,
+      "fill": 104
+     },
+     {
+      "game": "GM2E",
+      "maker": "01",
+      "name": "con",
+      "modified": 2000,
+      "blocks": 2,
+      "fill": 11
+     }
+    ],
+    "places": [
+     [
+      46,
+      43
+     ],
+     [
+      24,
+      55
+     ],
+     [
+      32,
+      42
+     ]
+    ],
+    "backupNewer": true,
+    "total": 64,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GM2E",
+     "maker": "01",
+     "fileName": "...",
+     "modified": 1000,
+     "data": "bf4db7007f4684bcc9afd8428777a21f2821f47bafa65520d7180b7d85014cb7"
+    },
+    {
+     "gameCode": "gale",
+     "maker": "",
+     "fileName": "...",
+     "modified": 5,
+     "data": "07700c1d7ee3a36b8876f37b4b5443572a0636cb20cb661888852147d7860a2f"
+    },
+    {
+     "gameCode": "GM2E",
+     "maker": "01",
+     "fileName": "con",
+     "modified": 2000,
+     "data": "ace02ffb70ea1ef7a8d4a1f243ebcd82c9dc36e3adf14d1bffdc3c17c456caa1"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": false,
+    "total": 6,
+    "patches": [],
+    "cut": 40960
+   },
+   "result": {
+    "error": "This file is not a GameCube memory card."
+   }
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": false,
+    "total": 7,
+    "patches": [
+     [
+      32772,
+      16
+     ],
+     [
+      32768,
+      107
+     ],
+     [
+      32824,
+      0
+     ]
+    ],
+    "cut": null
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GALEX",
+      "maker": "0",
+      "name": "con",
+      "modified": 1000,
+      "blocks": 3,
+      "fill": 206
+     },
+     {
+      "game": "GÄLE",
+      "maker": "01",
+      "name": "super_monkey_ball_2.dat",
+      "modified": 4294967295,
+      "blocks": 1,
+      "fill": 212
+     }
+    ],
+    "places": [
+     [
+      2027,
+      988,
+      1640
+     ],
+     [
+      1228
+     ]
+    ],
+    "backupNewer": false,
+    "total": 2048,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "0",
+     "fileName": "con",
+     "modified": 1000,
+     "data": "71450a5700211619cc097fb94a95f01a1ad64cfd8f222e5d116a2b47be8581e0"
+    },
+    {
+     "gameCode": "GÄLE",
+     "maker": "01",
+     "fileName": "super_monkey_ball_2.dat",
+     "modified": 4294967295,
+     "data": "8b5f3453134432b66647b6dce18969b4c094f76faf6fc984aa0794a68437a07f"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GÄLE",
+      "maker": "BJ",
+      "name": "...",
+      "modified": 0,
+      "blocks": 1,
+      "fill": 40
+     }
+    ],
+    "places": [
+     [
+      5
+     ]
+    ],
+    "backupNewer": false,
+    "total": 6,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GÄLE",
+     "maker": "BJ",
+     "fileName": "...",
+     "modified": 0,
+     "data": "2ef086bef396db2d7b4a56f12c57b46e5e77b5dfb9165492483b81f53107c992"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GM2E",
+      "maker": "8P",
+      "name": "con",
+      "modified": 1000,
+      "blocks": 5,
+      "fill": 222
+     },
+     {
+      "game": "GÄLE",
+      "maker": "01X",
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "modified": 4294967295,
+      "blocks": 0,
+      "fill": 212
+     },
+     {
+      "game": "",
+      "maker": "8P",
+      "name": "é?*",
+      "modified": 1000,
+      "blocks": 5,
+      "fill": 59
+     }
+    ],
+    "places": [
+     [
+      51,
+      37,
+      54,
+      55,
+      7
+     ],
+     [
+      22
+     ],
+     [
+      63,
+      10,
+      12,
+      34,
+      14
+     ]
+    ],
+    "backupNewer": false,
+    "total": 64,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GM2E",
+     "maker": "8P",
+     "fileName": "con",
+     "modified": 1000,
+     "data": "7b8487015821983c643dcd14c89950fa87975c7cb8cfba70bbba54a0ca84452f"
+    },
+    {
+     "gameCode": "",
+     "maker": "8P",
+     "fileName": "é?*",
+     "modified": 1000,
+     "data": "a96ea5cbcc51d88ef3570b9e93ca404df9338c89fe83dde34814ce2308482e4b"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GAL",
+      "maker": "01X",
+      "name": "...",
+      "modified": 4294967295,
+      "blocks": 0,
+      "fill": 111
+     },
+     {
+      "game": "GALEX",
+      "maker": "BJ",
+      "name": "con",
+      "modified": 4294967295,
+      "blocks": 1,
+      "fill": 72
+     },
+     {
+      "game": "GAL",
+      "maker": "BJ",
+      "name": "__",
+      "modified": 1000,
+      "blocks": 5,
+      "fill": 151
+     }
+    ],
+    "places": [
+     [
+      1011
+     ],
+     [
+      1328
+     ],
+     [
+      914,
+      420,
+      286,
+      1924,
+      278
+     ]
+    ],
+    "backupNewer": false,
+    "total": 2048,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "BJ",
+     "fileName": "con",
+     "modified": 4294967295,
+     "data": "af647d586d53ee6b049d4567c7ee388bc73ec1763fb1c4cde4ced6526a7655c4"
+    },
+    {
+     "gameCode": "GAL",
+     "maker": "BJ",
+     "fileName": "__",
+     "modified": 1000,
+     "data": "d9ced17d25e4cc4a4e84c4eb15d8e3603ae7e3ab9e67f60796066651948caa30"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GALP",
+      "maker": "0",
+      "name": "__",
+      "modified": 2000,
+      "blocks": 0,
+      "fill": 60
+     }
+    ],
+    "places": [
+     [
+      6
+     ]
+    ],
+    "backupNewer": true,
+    "total": 8,
+    "patches": [
+     [
+      32781,
+      74
+     ],
+     [
+      16440,
+      221
+     ],
+     [
+      32779,
+      83
+     ]
+    ],
+    "cut": null
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GALE",
+      "maker": "0",
+      "name": "SuperSmashBros0110290334",
+      "modified": 0,
+      "blocks": 3,
+      "fill": 114
+     }
+    ],
+    "places": [
+     [
+      21,
+      43,
+      29
+     ]
+    ],
+    "backupNewer": false,
+    "total": 64,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "0",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 0,
+     "data": "8d04319380045b9d1c03582aa0c345d2943a59f05e7884da17c2e4aa4e5ed8fc"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "",
+      "maker": "01X",
+      "name": "",
+      "modified": 1000,
+      "blocks": 1,
+      "fill": 160
+     }
+    ],
+    "places": [
+     [
+      6
+     ]
+    ],
+    "backupNewer": false,
+    "total": 7,
+    "patches": [
+     [
+      16395,
+      118
+     ],
+     [
+      16379,
+      240
+     ],
+     [
+      8249,
+      109
+     ]
+    ],
+    "cut": null
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "gale",
+      "maker": "",
+      "name": "SuperSmashBros0110290334",
+      "modified": 2000,
+      "blocks": 3,
+      "fill": 52
+     }
+    ],
+    "places": [
+     [
+      239,
+      293,
+      418
+     ]
+    ],
+    "backupNewer": true,
+    "total": 2048,
+    "patches": [
+     [
+      8196,
+      6
+     ],
+     [
+      16397,
+      66
+     ],
+     [
+      16388,
+      71
+     ]
+    ],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "gale",
+     "maker": "G",
+     "fileName": "SuperBmashBros0110290334",
+     "modified": 2000,
+     "data": "7e5fc6b205023b08366cb19ed6ad0fd72cfae1e08efd9acf2cca7f47d38e6bc6"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": false,
+    "total": 6,
+    "patches": [],
+    "cut": null
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GALE",
+      "maker": "01",
+      "name": "__",
+      "modified": 1000,
+      "blocks": 2,
+      "fill": 245
+     },
+     {
+      "game": "GM2E",
+      "maker": "01X",
+      "name": "super_monkey_ball_2.dat",
+      "modified": 4294967295,
+      "blocks": 5,
+      "fill": 58
+     },
+     {
+      "game": "",
+      "maker": "8P",
+      "name": "con",
+      "modified": 1000,
+      "blocks": 5,
+      "fill": 40
+     }
+    ],
+    "places": [
+     [
+      41,
+      58
+     ],
+     [
+      55,
+      61,
+      24,
+      32,
+      50
+     ],
+     [
+      47,
+      54,
+      57,
+      39,
+      21
+     ]
+    ],
+    "backupNewer": false,
+    "total": 64,
+    "patches": [
+     [
+      32824,
+      110
+     ],
+     [
+      16438,
+      126
+     ],
+     [
+      8204,
+      76
+     ]
+    ],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "01",
+     "fileName": "__",
+     "modified": 1000,
+     "data": "b8665b9afa9cee2a1cf131ce1dcc41534ac6fc85ea180a515ebe8395b23416a6"
+    },
+    {
+     "gameCode": "GM2E",
+     "maker": "01",
+     "fileName": "super_monkey_ball_2.dat",
+     "modified": 4294967295,
+     "data": "1de8cbd592de82c35fc5482e62d2d7aed7a2bb5752fd768ec767e24ffca5ecb2"
+    },
+    {
+     "gameCode": "",
+     "maker": "8P",
+     "fileName": "con",
+     "modified": 1000,
+     "data": "228f2a8596a293a23b49a89be3d432fa6c683a09cb35504952886fbb80dfeadd"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": false,
+    "total": 2048,
+    "patches": [],
+    "cut": 364889
+   },
+   "result": {
+    "error": "This file is not a GameCube memory card."
+   }
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GALE",
+      "maker": "01",
+      "name": "é?*",
+      "modified": 0,
+      "blocks": 0,
+      "fill": 21
+     },
+     {
+      "game": "gale",
+      "maker": "",
+      "name": "",
+      "modified": 0,
+      "blocks": 0,
+      "fill": 241
+     },
+     {
+      "game": "GÄLE",
+      "maker": "0",
+      "name": "super_monkey_ball_2.dat",
+      "modified": 0,
+      "blocks": 5,
+      "fill": 179
+     }
+    ],
+    "places": [
+     [
+      32
+     ],
+     [
+      13
+     ],
+     [
+      30,
+      62,
+      16,
+      15,
+      24
+     ]
+    ],
+    "backupNewer": false,
+    "total": 64,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GÄLE",
+     "maker": "0",
+     "fileName": "super_monkey_ball_2.dat",
+     "modified": 0,
+     "data": "993d6abb17acee1cca083f9ddda52c5af7084cd4660824f79eec2d4fee7a172a"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GM2E",
+      "maker": "8P",
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "modified": 2000,
+      "blocks": 1,
+      "fill": 103
+     }
+    ],
+    "places": [
+     [
+      6
+     ]
+    ],
+    "backupNewer": false,
+    "total": 8,
+    "patches": [
+     [
+      32822,
+      153
+     ],
+     [
+      16397,
+      154
+     ],
+     [
+      32763,
+      67
+     ]
+    ],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GM2E",
+     "maker": "8P",
+     "fileName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "modified": 2000,
+     "data": "e272218ad700f3d07c626a6930ad9e0c9a0e2e76ec8c6821fd9a3f73c8a92422"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GM2E",
+      "maker": "01X",
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "modified": 5,
+      "blocks": 2,
+      "fill": 23
+     }
+    ],
+    "places": [
+     [
+      5,
+      6
+     ]
+    ],
+    "backupNewer": false,
+    "total": 7,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GM2E",
+     "maker": "01",
+     "fileName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "modified": 5,
+     "data": "03715cc9da952295ef45eb1bae828cb71c28b6f8bb8a48b5db157601529d3fe9"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GALE",
+      "maker": "8P",
+      "name": "SuperSmashBros0110290334",
+      "modified": 0,
+      "blocks": 0,
+      "fill": 21
+     },
+     {
+      "game": "GÄLE",
+      "maker": "",
+      "name": "...",
+      "modified": 2000,
+      "blocks": 2,
+      "fill": 141
+     }
+    ],
+    "places": [
+     [
+      12
+     ],
+     [
+      1817,
+      1510
+     ]
+    ],
+    "backupNewer": false,
+    "total": 2048,
+    "patches": [
+     [
+      24580,
+      193
+     ],
+     [
+      24580,
+      238
+     ],
+     [
+      40954,
+      221
+     ]
+    ],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GÄLE",
+     "maker": "",
+     "fileName": "...",
+     "modified": 2000,
+     "data": "26daec0e8a26996c0fee0c8ca8cf77e4273ffba55562529aacb689d2189a00a2"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": true,
+    "total": 64,
+    "patches": [],
+    "cut": null
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": false,
+    "total": 64,
+    "patches": [],
+    "cut": null
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": false,
+    "total": 6,
+    "patches": [],
+    "cut": null
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GM2E",
+      "maker": "0",
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "modified": 5,
+      "blocks": 0,
+      "fill": 12
+     },
+     {
+      "game": "GAL",
+      "maker": "8P",
+      "name": "con",
+      "modified": 1000,
+      "blocks": 2,
+      "fill": 45
+     }
+    ],
+    "places": [
+     [
+      7
+     ],
+     [
+      5,
+      6
+     ]
+    ],
+    "backupNewer": false,
+    "total": 8,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GAL",
+     "maker": "8P",
+     "fileName": "con",
+     "modified": 1000,
+     "data": "1bfbb3fae590137711c5c803cc8914b7cfab9a986a634c02ab102c1211aeccbe"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GÄLE",
+      "maker": "",
+      "name": "...",
+      "modified": 1000,
+      "blocks": 0,
+      "fill": 96
+     }
+    ],
+    "places": [
+     [
+      5
+     ]
+    ],
+    "backupNewer": true,
+    "total": 6,
+    "patches": [],
+    "cut": 43298
+   },
+   "result": {
+    "error": "This file is not a GameCube memory card."
+   }
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": false,
+    "total": 7,
+    "patches": [],
+    "cut": null
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "gale",
+      "maker": "0",
+      "name": "a/b:c",
+      "modified": 0,
+      "blocks": 1,
+      "fill": 201
+     },
+     {
+      "game": "GALEX",
+      "maker": "01",
+      "name": "...",
+      "modified": 0,
+      "blocks": 2,
+      "fill": 97
+     }
+    ],
+    "places": [
+     [
+      6
+     ],
+     [
+      7,
+      5
+     ]
+    ],
+    "backupNewer": false,
+    "total": 8,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "gale",
+     "maker": "0",
+     "fileName": "a/b:c",
+     "modified": 0,
+     "data": "f64108a46b945b68b68db4c0c3272e2a8fdc47ea9a962c0d2f597f43ef97de52"
+    },
+    {
+     "gameCode": "GALE",
+     "maker": "01",
+     "fileName": "...",
+     "modified": 0,
+     "data": "f6b9c1c7994d9558916c9bd09dfcd257d41fc542ca28752e410aa975ca7d9547"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GALP",
+      "maker": "01X",
+      "name": "super_monkey_ball_2.dat",
+      "modified": 2000,
+      "blocks": 0,
+      "fill": 147
+     }
+    ],
+    "places": [
+     [
+      5
+     ]
+    ],
+    "backupNewer": true,
+    "total": 6,
+    "patches": [],
+    "cut": null
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": false,
+    "total": 64,
+    "patches": [],
+    "cut": null
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": false,
+    "total": 8,
+    "patches": [
+     [
+      24588,
+      143
+     ],
+     [
+      16438,
+      251
+     ],
+     [
+      8205,
+      162
+     ]
+    ],
+    "cut": null
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GAL",
+      "maker": "8P",
+      "name": "__",
+      "modified": 2000,
+      "blocks": 1,
+      "fill": 81
+     },
+     {
+      "game": "GAL",
+      "maker": "01X",
+      "name": "__",
+      "modified": 5,
+      "blocks": 0,
+      "fill": 30
+     }
+    ],
+    "places": [
+     [
+      8
+     ],
+     [
+      51
+     ]
+    ],
+    "backupNewer": false,
+    "total": 64,
+    "patches": [],
+    "cut": 24522
+   },
+   "result": {
+    "error": "This file is not a GameCube memory card."
+   }
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": false,
+    "total": 7,
+    "patches": [],
+    "cut": 53310
+   },
+   "result": {
+    "error": "This file is not a GameCube memory card."
+   }
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": false,
+    "total": 64,
+    "patches": [
+     [
+      40955,
+      41
+     ],
+     [
+      24586,
+      201
+     ],
+     [
+      16389,
+      216
+     ]
+    ],
+    "cut": null
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GALEX",
+      "maker": "01X",
+      "name": "é?*",
+      "modified": 4294967295,
+      "blocks": 2,
+      "fill": 16
+     }
+    ],
+    "places": [
+     [
+      15,
+      36
+     ]
+    ],
+    "backupNewer": false,
+    "total": 64,
+    "patches": [],
+    "cut": 116391
+   },
+   "result": {
+    "error": "This file is not a GameCube memory card."
+   }
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GALP",
+      "maker": "BJ",
+      "name": "super_monkey_ball_2.dat",
+      "modified": 2000,
+      "blocks": 1,
+      "fill": 254
+     },
+     {
+      "game": "GALE",
+      "maker": "BJ",
+      "name": "SuperSmashBros0110290334",
+      "modified": 4294967295,
+      "blocks": 5,
+      "fill": 192
+     },
+     {
+      "game": "gale",
+      "maker": "01X",
+      "name": "",
+      "modified": 1000,
+      "blocks": 1,
+      "fill": 150
+     }
+    ],
+    "places": [
+     [
+      1741
+     ],
+     [
+      1450,
+      227,
+      1705,
+      1614,
+      1339
+     ],
+     [
+      498
+     ]
+    ],
+    "backupNewer": true,
+    "total": 2048,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GALP",
+     "maker": "BJ",
+     "fileName": "super_monkey_ball_2.dat",
+     "modified": 2000,
+     "data": "3bb539c046e23d75f17e6aba2ea6473e3a4e99f5e36814bd1e1999aa89591b95"
+    },
+    {
+     "gameCode": "GALE",
+     "maker": "BJ",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 4294967295,
+     "data": "8219e37cf7ef53a8596ce1e68883a47e8fedf70b52565afc14acc45f875e3439"
+    },
+    {
+     "gameCode": "gale",
+     "maker": "01",
+     "fileName": "",
+     "modified": 1000,
+     "data": "a423ac10c331c59ee63ace8b2534b9f831d815882b8a189048eea50d69968d7a"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GM2E",
+      "maker": "",
+      "name": "",
+      "modified": 2000,
+      "blocks": 1,
+      "fill": 30
+     },
+     {
+      "game": "GÄLE",
+      "maker": "8P",
+      "name": "a/b:c",
+      "modified": 1000,
+      "blocks": 5,
+      "fill": 244
+     }
+    ],
+    "places": [
+     [
+      46
+     ],
+     [
+      678,
+      540,
+      1431,
+      630,
+      1512
+     ]
+    ],
+    "backupNewer": true,
+    "total": 2048,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GM2E",
+     "maker": "",
+     "fileName": "",
+     "modified": 2000,
+     "data": "994cff6dafbfb91bf617c758f4d436e2895beaa9a4ef053632a64b9c78c2154e"
+    },
+    {
+     "gameCode": "GÄLE",
+     "maker": "8P",
+     "fileName": "a/b:c",
+     "modified": 1000,
+     "data": "6bf9fc948fe76aeb3bae6b955a23e33d14033df6afb14f664e810c03b5c52cd8"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": false,
+    "total": 2048,
+    "patches": [
+     [
+      32780,
+      146
+     ],
+     [
+      24589,
+      236
+     ],
+     [
+      32773,
+      44
+     ]
+    ],
+    "cut": null
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": false,
+    "total": 8,
+    "patches": [
+     [
+      16439,
+      117
+     ],
+     [
+      8248,
+      150
+     ],
+     [
+      8197,
+      13
+     ]
+    ],
+    "cut": null
+   },
+   "result": []
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GALE",
+      "maker": "BJ",
+      "name": "é?*",
+      "modified": 5,
+      "blocks": 0,
+      "fill": 251
+     },
+     {
+      "game": "GÄLE",
+      "maker": "",
+      "name": "a/b:c",
+      "modified": 5,
+      "blocks": 1,
+      "fill": 38
+     }
+    ],
+    "places": [
+     [
+      59
+     ],
+     [
+      56
+     ]
+    ],
+    "backupNewer": true,
+    "total": 64,
+    "patches": [
+     [
+      32822,
+      34
+     ],
+     [
+      24576,
+      240
+     ],
+     [
+      8247,
+      222
+     ]
+    ],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GÄLE",
+     "maker": "",
+     "fileName": "a/b:c",
+     "modified": 5,
+     "data": "ecc1778f510dce6ffbfe8c971ba01ca0bb4899aa5b1ef2dadc93073c7702de9c"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GALP",
+      "maker": "01X",
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "modified": 5,
+      "blocks": 5,
+      "fill": 12
+     },
+     {
+      "game": "GALP",
+      "maker": "BJ",
+      "name": "super_monkey_ball_2.dat",
+      "modified": 2000,
+      "blocks": 2,
+      "fill": 209
+     },
+     {
+      "game": "GALEX",
+      "maker": "01X",
+      "name": "a/b:c",
+      "modified": 4294967295,
+      "blocks": 1,
+      "fill": 119
+     }
+    ],
+    "places": [
+     [
+      1404,
+      1261,
+      1565,
+      467,
+      1497
+     ],
+     [
+      1455,
+      1115
+     ],
+     [
+      391
+     ]
+    ],
+    "backupNewer": false,
+    "total": 2048,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GALP",
+     "maker": "01",
+     "fileName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "modified": 5,
+     "data": "56cf36926cb9ab8c300568c0f5d3245e2c45f283e07b1d5384fabd55a444086e"
+    },
+    {
+     "gameCode": "GALP",
+     "maker": "BJ",
+     "fileName": "super_monkey_ball_2.dat",
+     "modified": 2000,
+     "data": "3edee273fc587d005f14489ea00cd14f0d67333bd0288de23e635862ed63c346"
+    },
+    {
+     "gameCode": "GALE",
+     "maker": "01",
+     "fileName": "a/b:c",
+     "modified": 4294967295,
+     "data": "b09cac81f62e940a5b7f514b75ff221bd831000ffd49d065d7f3d37b79cee7e1"
+    }
+   ]
+  },
+  {
+   "spec": {
+    "saves": [],
+    "places": [],
+    "backupNewer": false,
+    "total": 2048,
+    "patches": [],
+    "cut": 8249359
+   },
+   "result": {
+    "error": "This file is not a GameCube memory card."
+   }
+  },
+  {
+   "spec": {
+    "saves": [
+     {
+      "game": "GM2E",
+      "maker": "0",
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "modified": 0,
+      "blocks": 0,
+      "fill": 20
+     },
+     {
+      "game": "GALP",
+      "maker": "8P",
+      "name": "",
+      "modified": 5,
+      "blocks": 3,
+      "fill": 42
+     },
+     {
+      "game": "GÄLE",
+      "maker": "01X",
+      "name": "con",
+      "modified": 1000,
+      "blocks": 1,
+      "fill": 114
+     }
+    ],
+    "places": [
+     [
+      1847
+     ],
+     [
+      572,
+      964,
+      1797
+     ],
+     [
+      598
+     ]
+    ],
+    "backupNewer": false,
+    "total": 2048,
+    "patches": [],
+    "cut": null
+   },
+   "result": [
+    {
+     "gameCode": "GALP",
+     "maker": "8P",
+     "fileName": "",
+     "modified": 5,
+     "data": "9102ee804c989b0a68dce2409ad97147103e41be9e5cd2f19b9d29b6e0f001f6"
+    },
+    {
+     "gameCode": "GÄLE",
+     "maker": "01",
+     "fileName": "con",
+     "modified": 1000,
+     "data": "4111a3849e7df96ce6d1aa26d95057938b831cf24ffb0df70d6235a4fc9f257e"
+    }
+   ]
+  }
+ ],
+ "bigCard": "This file is not a GameCube memory card.",
+ "names": [
+  {
+   "maker": "01",
+   "game": "GALE",
+   "file": "SuperSmashBros0110290334",
+   "name": "01-GALE-SuperSmashBros0110290334.gci"
+  },
+  {
+   "maker": "8P",
+   "game": "GALE",
+   "file": "SuperSmashBros0110290334",
+   "name": "8P-GALE-SuperSmashBros0110290334.gci"
+  },
+  {
+   "maker": "BJ",
+   "game": "GALE",
+   "file": "SuperSmashBros0110290334",
+   "name": "BJ-GALE-SuperSmashBros0110290334.gci"
+  },
+  {
+   "maker": "01",
+   "game": "GALE",
+   "file": "super_monkey_ball_2.dat",
+   "name": "01-GALE-super_monkey_ball_2.dat.gci"
+  },
+  {
+   "maker": "8P",
+   "game": "GALE",
+   "file": "super_monkey_ball_2.dat",
+   "name": "8P-GALE-super_monkey_ball_2.dat.gci"
+  },
+  {
+   "maker": "BJ",
+   "game": "GALE",
+   "file": "super_monkey_ball_2.dat",
+   "name": "BJ-GALE-super_monkey_ball_2.dat.gci"
+  },
+  {
+   "maker": "01",
+   "game": "GALE",
+   "file": "a/b:c",
+   "name": "01-GALE-a__2f__b__3a__c.gci"
+  },
+  {
+   "maker": "8P",
+   "game": "GALE",
+   "file": "a/b:c",
+   "name": "8P-GALE-a__2f__b__3a__c.gci"
+  },
+  {
+   "maker": "BJ",
+   "game": "GALE",
+   "file": "a/b:c",
+   "name": "BJ-GALE-a__2f__b__3a__c.gci"
+  },
+  {
+   "maker": "01",
+   "game": "GALE",
+   "file": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "01-GALE-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.gci"
+  },
+  {
+   "maker": "8P",
+   "game": "GALE",
+   "file": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "8P-GALE-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.gci"
+  },
+  {
+   "maker": "BJ",
+   "game": "GALE",
+   "file": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "name": "BJ-GALE-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.gci"
+  },
+  {
+   "maker": "01",
+   "game": "GALE",
+   "file": "",
+   "name": "01-GALE-.gci"
+  },
+  {
+   "maker": "8P",
+   "game": "GALE",
+   "file": "",
+   "name": "8P-GALE-.gci"
+  },
+  {
+   "maker": "BJ",
+   "game": "GALE",
+   "file": "",
+   "name": "BJ-GALE-.gci"
+  },
+  {
+   "maker": "01",
+   "game": "GALE",
+   "file": "é?*",
+   "name": "01-GALE-é__3f____2a__.gci"
+  },
+  {
+   "maker": "8P",
+   "game": "GALE",
+   "file": "é?*",
+   "name": "8P-GALE-é__3f____2a__.gci"
+  },
+  {
+   "maker": "BJ",
+   "game": "GALE",
+   "file": "é?*",
+   "name": "BJ-GALE-é__3f____2a__.gci"
+  },
+  {
+   "maker": "01",
+   "game": "GALE",
+   "file": "con",
+   "name": "01-GALE-con.gci"
+  },
+  {
+   "maker": "8P",
+   "game": "GALE",
+   "file": "con",
+   "name": "8P-GALE-con.gci"
+  },
+  {
+   "maker": "BJ",
+   "game": "GALE",
+   "file": "con",
+   "name": "BJ-GALE-con.gci"
+  },
+  {
+   "maker": "01",
+   "game": "GALE",
+   "file": "__",
+   "name": "01-GALE-__5f____5f__.gci"
+  },
+  {
+   "maker": "8P",
+   "game": "GALE",
+   "file": "__",
+   "name": "8P-GALE-__5f____5f__.gci"
+  },
+  {
+   "maker": "BJ",
+   "game": "GALE",
+   "file": "__",
+   "name": "BJ-GALE-__5f____5f__.gci"
+  },
+  {
+   "maker": "01",
+   "game": "GALE",
+   "file": "...",
+   "name": "01-GALE-....gci"
+  },
+  {
+   "maker": "8P",
+   "game": "GALE",
+   "file": "...",
+   "name": "8P-GALE-....gci"
+  },
+  {
+   "maker": "BJ",
+   "game": "GALE",
+   "file": "...",
+   "name": "BJ-GALE-....gci"
+  }
+ ],
+ "layouts": [
+  {
+   "GC/USA/Card A/01-GALE-a.gci": {
+    "gci": {
+     "game": "GALE",
+     "name": "SuperSmashBros0110290334",
+     "blocks": 3,
+     "fill": 16,
+     "modified": 2000
+    }
+   },
+   "GC/USA/Card A/8P-GM2E-b.gci": {
+    "gci": {
+     "game": "GM2E",
+     "maker": "8P",
+     "name": "super_monkey_ball_2.dat",
+     "blocks": 2,
+     "fill": 64
+    }
+   },
+   "GC/MemoryCardA.USA.raw": {
+    "card": {
+     "saves": [
+      {
+       "game": "GALE",
+       "name": "SuperSmashBros0110290334",
+       "blocks": 3,
+       "fill": 119
+      }
+     ],
+     "places": [
+      [
+       5,
+       6,
+       7
+      ]
+     ],
+     "backupNewer": false,
+     "total": 64,
+     "patches": [],
+     "cut": null
+    }
+   }
+  },
+  {
+   "User/GC/EUR/card b/x.GCI": {
+    "gci": {
+     "game": "GALE",
+     "name": "SuperSmashBros0110290334",
+     "blocks": 3,
+     "fill": 1,
+     "modified": 3000
+    }
+   },
+   "User/GC/EUR/Card A/y.gci": {
+    "gci": {
+     "game": "GALE",
+     "name": "SuperSmashBros0110290334",
+     "blocks": 3,
+     "fill": 2,
+     "modified": 3000
+    }
+   },
+   "a.gcp": {
+    "card": {
+     "saves": [
+      {
+       "game": "GALE",
+       "name": "SuperSmashBros0110290334",
+       "blocks": 3,
+       "fill": 16
+      },
+      {
+       "game": "GALE",
+       "name": "other",
+       "blocks": 3,
+       "fill": 16
+      }
+     ],
+     "places": [
+      [
+       5,
+       6,
+       7
+      ],
+      [
+       8,
+       9,
+       10
+      ]
+     ],
+     "backupNewer": false,
+     "total": 64,
+     "patches": [],
+     "cut": null
+    }
+   },
+   "bad.gci": {
+    "bytes": [
+     100,
+     1
+    ]
+   },
+   "z.raw": {
+    "bytes": [
+     57344,
+     2
+    ]
+   }
+  },
+  {
+   "Card A/m.gci": {
+    "gci": {
+     "game": "GALE",
+     "name": "SuperSmashBros0110290334",
+     "blocks": 3,
+     "fill": 16,
+     "maker": "BJ"
+    }
+   },
+   "JAP/Card B/n.gci": {
+    "gci": {
+     "game": "GM2E",
+     "maker": "8P",
+     "name": "super_monkey_ball_2.dat",
+     "blocks": 2,
+     "fill": 64,
+     "modified": 1
+    }
+   },
+   "JAP/Card B/o.gci": {
+    "gci": {
+     "game": "GM2E",
+     "maker": "8P",
+     "name": "super_monkey_ball_2.dat",
+     "blocks": 2,
+     "fill": 64,
+     "modified": 9
+    }
+   },
+   "q.txt": {
+    "bytes": [
+     10,
+     3
+    ]
+   }
+  },
+  {
+   "sub/deeper/GC/USA/Card A/x.gci": {
+    "gci": {
+     "game": "GALE",
+     "name": "SuperSmashBros0110290334",
+     "blocks": 3,
+     "fill": 16
+    }
+   }
+  },
+  {}
+ ],
+ "finds": [
+  {
+   "layout": 0,
+   "pick": "",
+   "id": "GALE01",
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "01",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 2000,
+     "data": "29df799877d9f00f254c4796aa4b5c83fa8fddaf0931b1e6662b3d89191394f5"
+    }
+   ]
+  },
+  {
+   "layout": 0,
+   "pick": "",
+   "id": "gm2e8p",
+   "result": [
+    {
+     "gameCode": "GM2E",
+     "maker": "8P",
+     "fileName": "super_monkey_ball_2.dat",
+     "modified": 1000,
+     "data": "0cfc8a70400785a0119fe67a6c1c25b487962a417817f40f929a465f6fe3daac"
+    }
+   ]
+  },
+  {
+   "layout": 0,
+   "pick": "",
+   "id": "GALEBJ",
+   "result": {
+    "error": "There's no save of GALEBJ in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "",
+   "id": "GZLE01",
+   "result": {
+    "error": "There's no save of GZLE01 in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "GC",
+   "id": "GALE01",
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "01",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 2000,
+     "data": "29df799877d9f00f254c4796aa4b5c83fa8fddaf0931b1e6662b3d89191394f5"
+    }
+   ]
+  },
+  {
+   "layout": 0,
+   "pick": "GC",
+   "id": "gm2e8p",
+   "result": [
+    {
+     "gameCode": "GM2E",
+     "maker": "8P",
+     "fileName": "super_monkey_ball_2.dat",
+     "modified": 1000,
+     "data": "0cfc8a70400785a0119fe67a6c1c25b487962a417817f40f929a465f6fe3daac"
+    }
+   ]
+  },
+  {
+   "layout": 0,
+   "pick": "GC",
+   "id": "GALEBJ",
+   "result": {
+    "error": "There's no save of GALEBJ in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "GC",
+   "id": "GZLE01",
+   "result": {
+    "error": "There's no save of GZLE01 in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "GC/USA",
+   "id": "GALE01",
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "01",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 2000,
+     "data": "29df799877d9f00f254c4796aa4b5c83fa8fddaf0931b1e6662b3d89191394f5"
+    }
+   ]
+  },
+  {
+   "layout": 0,
+   "pick": "GC/USA",
+   "id": "gm2e8p",
+   "result": [
+    {
+     "gameCode": "GM2E",
+     "maker": "8P",
+     "fileName": "super_monkey_ball_2.dat",
+     "modified": 1000,
+     "data": "0cfc8a70400785a0119fe67a6c1c25b487962a417817f40f929a465f6fe3daac"
+    }
+   ]
+  },
+  {
+   "layout": 0,
+   "pick": "GC/USA",
+   "id": "GALEBJ",
+   "result": {
+    "error": "There's no save of GALEBJ in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "GC/USA",
+   "id": "GZLE01",
+   "result": {
+    "error": "There's no save of GZLE01 in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "GC/USA/Card A",
+   "id": "GALE01",
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "01",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 2000,
+     "data": "29df799877d9f00f254c4796aa4b5c83fa8fddaf0931b1e6662b3d89191394f5"
+    }
+   ]
+  },
+  {
+   "layout": 0,
+   "pick": "GC/USA/Card A",
+   "id": "gm2e8p",
+   "result": [
+    {
+     "gameCode": "GM2E",
+     "maker": "8P",
+     "fileName": "super_monkey_ball_2.dat",
+     "modified": 1000,
+     "data": "0cfc8a70400785a0119fe67a6c1c25b487962a417817f40f929a465f6fe3daac"
+    }
+   ]
+  },
+  {
+   "layout": 0,
+   "pick": "GC/USA/Card A",
+   "id": "GALEBJ",
+   "result": {
+    "error": "There's no save of GALEBJ in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "GC/USA/Card A",
+   "id": "GZLE01",
+   "result": {
+    "error": "There's no save of GZLE01 in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "User",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\User'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "User",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\User'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "User",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\User'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "User",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\User'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "User/GC/EUR",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\User\\GC\\EUR'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "User/GC/EUR",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\User\\GC\\EUR'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "User/GC/EUR",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\User\\GC\\EUR'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "User/GC/EUR",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\User\\GC\\EUR'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "Card A",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\Card A'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "Card A",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\Card A'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "Card A",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\Card A'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "Card A",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\Card A'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "JAP",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\JAP'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "JAP",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\JAP'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "JAP",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\JAP'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "JAP",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\JAP'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "GC/USA/Card A/01-GALE-a.gci",
+   "id": "GALE01",
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "01",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 2000,
+     "data": "29df799877d9f00f254c4796aa4b5c83fa8fddaf0931b1e6662b3d89191394f5"
+    }
+   ]
+  },
+  {
+   "layout": 0,
+   "pick": "GC/USA/Card A/01-GALE-a.gci",
+   "id": "gm2e8p",
+   "result": {
+    "error": "This save is for another game (GALE01), not GM2E8P."
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "GC/USA/Card A/01-GALE-a.gci",
+   "id": "GALEBJ",
+   "result": {
+    "error": "This save is for another game (GALE01), not GALEBJ."
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "GC/USA/Card A/01-GALE-a.gci",
+   "id": "GZLE01",
+   "result": {
+    "error": "This save is for another game (GALE01), not GZLE01."
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "GC/USA/Card A/8P-GM2E-b.gci",
+   "id": "GALE01",
+   "result": {
+    "error": "This save is for another game (GM2E8P), not GALE01."
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "GC/USA/Card A/8P-GM2E-b.gci",
+   "id": "gm2e8p",
+   "result": [
+    {
+     "gameCode": "GM2E",
+     "maker": "8P",
+     "fileName": "super_monkey_ball_2.dat",
+     "modified": 1000,
+     "data": "0cfc8a70400785a0119fe67a6c1c25b487962a417817f40f929a465f6fe3daac"
+    }
+   ]
+  },
+  {
+   "layout": 0,
+   "pick": "GC/USA/Card A/8P-GM2E-b.gci",
+   "id": "GALEBJ",
+   "result": {
+    "error": "This save is for another game (GM2E8P), not GALEBJ."
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "GC/USA/Card A/8P-GM2E-b.gci",
+   "id": "GZLE01",
+   "result": {
+    "error": "This save is for another game (GM2E8P), not GZLE01."
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "GC/MemoryCardA.USA.raw",
+   "id": "GALE01",
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "01",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 1000,
+     "data": "30cf2974c7316eef3c0753145595b0cf1cd02500b1ccc260081d65539074af6b"
+    }
+   ]
+  },
+  {
+   "layout": 0,
+   "pick": "GC/MemoryCardA.USA.raw",
+   "id": "gm2e8p",
+   "result": {
+    "error": "This memory card has no save of GM2E8P (it has GALE01)."
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "GC/MemoryCardA.USA.raw",
+   "id": "GALEBJ",
+   "result": {
+    "error": "This memory card has no save of GALEBJ (it has GALE01)."
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "GC/MemoryCardA.USA.raw",
+   "id": "GZLE01",
+   "result": {
+    "error": "This memory card has no save of GZLE01 (it has GALE01)."
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "missing",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\missing'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "missing",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\missing'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "missing",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\missing'"
+   }
+  },
+  {
+   "layout": 0,
+   "pick": "missing",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout0\\missing'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "",
+   "id": "GALE01",
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "01",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 3000,
+     "data": "f00b8796a0d5052d4796085b3d05bc5e2b9c6a118ebac78edfbc3e01dd1d9101"
+    },
+    {
+     "gameCode": "GALE",
+     "maker": "01",
+     "fileName": "other",
+     "modified": 1000,
+     "data": "77db496c6906af9e740b4093bf62786617819f90591b95c812877afa6108a914"
+    }
+   ]
+  },
+  {
+   "layout": 1,
+   "pick": "",
+   "id": "gm2e8p",
+   "result": {
+    "error": "There's no save of GM2E8P in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "",
+   "id": "GALEBJ",
+   "result": {
+    "error": "There's no save of GALEBJ in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "",
+   "id": "GZLE01",
+   "result": {
+    "error": "There's no save of GZLE01 in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "GC",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\GC'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "GC",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\GC'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "GC",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\GC'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "GC",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\GC'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "GC/USA",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\GC\\USA'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "GC/USA",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\GC\\USA'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "GC/USA",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\GC\\USA'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "GC/USA",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\GC\\USA'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "GC/USA/Card A",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\GC\\USA\\Card A'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "GC/USA/Card A",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\GC\\USA\\Card A'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "GC/USA/Card A",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\GC\\USA\\Card A'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "GC/USA/Card A",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\GC\\USA\\Card A'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "User",
+   "id": "GALE01",
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "01",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 3000,
+     "data": "f00b8796a0d5052d4796085b3d05bc5e2b9c6a118ebac78edfbc3e01dd1d9101"
+    }
+   ]
+  },
+  {
+   "layout": 1,
+   "pick": "User",
+   "id": "gm2e8p",
+   "result": {
+    "error": "There's no save of GM2E8P in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "User",
+   "id": "GALEBJ",
+   "result": {
+    "error": "There's no save of GALEBJ in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "User",
+   "id": "GZLE01",
+   "result": {
+    "error": "There's no save of GZLE01 in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "User/GC/EUR",
+   "id": "GALE01",
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "01",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 3000,
+     "data": "f00b8796a0d5052d4796085b3d05bc5e2b9c6a118ebac78edfbc3e01dd1d9101"
+    }
+   ]
+  },
+  {
+   "layout": 1,
+   "pick": "User/GC/EUR",
+   "id": "gm2e8p",
+   "result": {
+    "error": "There's no save of GM2E8P in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "User/GC/EUR",
+   "id": "GALEBJ",
+   "result": {
+    "error": "There's no save of GALEBJ in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "User/GC/EUR",
+   "id": "GZLE01",
+   "result": {
+    "error": "There's no save of GZLE01 in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "Card A",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\Card A'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "Card A",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\Card A'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "Card A",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\Card A'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "Card A",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\Card A'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "JAP",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\JAP'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "JAP",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\JAP'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "JAP",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\JAP'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "JAP",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\JAP'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "User/GC/EUR/card b/x.GCI",
+   "id": "GALE01",
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "01",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 3000,
+     "data": "efb6b58a8daeb9255be2995788b90d538fcbe73d0964601af4757af044bf1f82"
+    }
+   ]
+  },
+  {
+   "layout": 1,
+   "pick": "User/GC/EUR/card b/x.GCI",
+   "id": "gm2e8p",
+   "result": {
+    "error": "This save is for another game (GALE01), not GM2E8P."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "User/GC/EUR/card b/x.GCI",
+   "id": "GALEBJ",
+   "result": {
+    "error": "This save is for another game (GALE01), not GALEBJ."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "User/GC/EUR/card b/x.GCI",
+   "id": "GZLE01",
+   "result": {
+    "error": "This save is for another game (GALE01), not GZLE01."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "User/GC/EUR/Card A/y.gci",
+   "id": "GALE01",
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "01",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 3000,
+     "data": "f00b8796a0d5052d4796085b3d05bc5e2b9c6a118ebac78edfbc3e01dd1d9101"
+    }
+   ]
+  },
+  {
+   "layout": 1,
+   "pick": "User/GC/EUR/Card A/y.gci",
+   "id": "gm2e8p",
+   "result": {
+    "error": "This save is for another game (GALE01), not GM2E8P."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "User/GC/EUR/Card A/y.gci",
+   "id": "GALEBJ",
+   "result": {
+    "error": "This save is for another game (GALE01), not GALEBJ."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "User/GC/EUR/Card A/y.gci",
+   "id": "GZLE01",
+   "result": {
+    "error": "This save is for another game (GALE01), not GZLE01."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "a.gcp",
+   "id": "GALE01",
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "01",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 1000,
+     "data": "9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f"
+    },
+    {
+     "gameCode": "GALE",
+     "maker": "01",
+     "fileName": "other",
+     "modified": 1000,
+     "data": "77db496c6906af9e740b4093bf62786617819f90591b95c812877afa6108a914"
+    }
+   ]
+  },
+  {
+   "layout": 1,
+   "pick": "a.gcp",
+   "id": "gm2e8p",
+   "result": {
+    "error": "This memory card has no save of GM2E8P (it has GALE01)."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "a.gcp",
+   "id": "GALEBJ",
+   "result": {
+    "error": "This memory card has no save of GALEBJ (it has GALE01)."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "a.gcp",
+   "id": "GZLE01",
+   "result": {
+    "error": "This memory card has no save of GZLE01 (it has GALE01)."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "bad.gci",
+   "id": "GALE01",
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "bad.gci",
+   "id": "gm2e8p",
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "bad.gci",
+   "id": "GALEBJ",
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "bad.gci",
+   "id": "GZLE01",
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "z.raw",
+   "id": "GALE01",
+   "result": {
+    "error": "This memory card has no saves."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "z.raw",
+   "id": "gm2e8p",
+   "result": {
+    "error": "This memory card has no saves."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "z.raw",
+   "id": "GALEBJ",
+   "result": {
+    "error": "This memory card has no saves."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "z.raw",
+   "id": "GZLE01",
+   "result": {
+    "error": "This memory card has no saves."
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "missing",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\missing'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "missing",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\missing'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "missing",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\missing'"
+   }
+  },
+  {
+   "layout": 1,
+   "pick": "missing",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout1\\missing'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "",
+   "id": "GALE01",
+   "result": {
+    "error": "There's no save of GALE01 in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "",
+   "id": "gm2e8p",
+   "result": [
+    {
+     "gameCode": "GM2E",
+     "maker": "8P",
+     "fileName": "super_monkey_ball_2.dat",
+     "modified": 9,
+     "data": "8db796490aa02590a184bdae5ca63289ba21c5ad7dea75b7880cfe3885ef6132"
+    }
+   ]
+  },
+  {
+   "layout": 2,
+   "pick": "",
+   "id": "GALEBJ",
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "BJ",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 1000,
+     "data": "c1dfc2867812e6bcf104fa316a7cbf9c01e11d4fe5f7e35d51080d82d2f8d80c"
+    }
+   ]
+  },
+  {
+   "layout": 2,
+   "pick": "",
+   "id": "GZLE01",
+   "result": {
+    "error": "There's no save of GZLE01 in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "GC",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\GC'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "GC",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\GC'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "GC",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\GC'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "GC",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\GC'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "GC/USA",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\GC\\USA'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "GC/USA",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\GC\\USA'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "GC/USA",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\GC\\USA'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "GC/USA",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\GC\\USA'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "GC/USA/Card A",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\GC\\USA\\Card A'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "GC/USA/Card A",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\GC\\USA\\Card A'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "GC/USA/Card A",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\GC\\USA\\Card A'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "GC/USA/Card A",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\GC\\USA\\Card A'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "User",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\User'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "User",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\User'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "User",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\User'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "User",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\User'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "User/GC/EUR",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\User\\GC\\EUR'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "User/GC/EUR",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\User\\GC\\EUR'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "User/GC/EUR",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\User\\GC\\EUR'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "User/GC/EUR",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\User\\GC\\EUR'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "Card A",
+   "id": "GALE01",
+   "result": {
+    "error": "There's no save of GALE01 in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "Card A",
+   "id": "gm2e8p",
+   "result": {
+    "error": "There's no save of GM2E8P in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "Card A",
+   "id": "GALEBJ",
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "BJ",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 1000,
+     "data": "c1dfc2867812e6bcf104fa316a7cbf9c01e11d4fe5f7e35d51080d82d2f8d80c"
+    }
+   ]
+  },
+  {
+   "layout": 2,
+   "pick": "Card A",
+   "id": "GZLE01",
+   "result": {
+    "error": "There's no save of GZLE01 in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "JAP",
+   "id": "GALE01",
+   "result": {
+    "error": "There's no save of GALE01 in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "JAP",
+   "id": "gm2e8p",
+   "result": [
+    {
+     "gameCode": "GM2E",
+     "maker": "8P",
+     "fileName": "super_monkey_ball_2.dat",
+     "modified": 9,
+     "data": "8db796490aa02590a184bdae5ca63289ba21c5ad7dea75b7880cfe3885ef6132"
+    }
+   ]
+  },
+  {
+   "layout": 2,
+   "pick": "JAP",
+   "id": "GALEBJ",
+   "result": {
+    "error": "There's no save of GALEBJ in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "JAP",
+   "id": "GZLE01",
+   "result": {
+    "error": "There's no save of GZLE01 in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "Card A/m.gci",
+   "id": "GALE01",
+   "result": {
+    "error": "This save is for another game (GALEBJ), not GALE01."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "Card A/m.gci",
+   "id": "gm2e8p",
+   "result": {
+    "error": "This save is for another game (GALEBJ), not GM2E8P."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "Card A/m.gci",
+   "id": "GALEBJ",
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "BJ",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 1000,
+     "data": "c1dfc2867812e6bcf104fa316a7cbf9c01e11d4fe5f7e35d51080d82d2f8d80c"
+    }
+   ]
+  },
+  {
+   "layout": 2,
+   "pick": "Card A/m.gci",
+   "id": "GZLE01",
+   "result": {
+    "error": "This save is for another game (GALEBJ), not GZLE01."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "JAP/Card B/n.gci",
+   "id": "GALE01",
+   "result": {
+    "error": "This save is for another game (GM2E8P), not GALE01."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "JAP/Card B/n.gci",
+   "id": "gm2e8p",
+   "result": [
+    {
+     "gameCode": "GM2E",
+     "maker": "8P",
+     "fileName": "super_monkey_ball_2.dat",
+     "modified": 1,
+     "data": "6ab426b1a9f21ed360abdce2967023028b2faf82ac7cbc4dbab0fb6e24174ac7"
+    }
+   ]
+  },
+  {
+   "layout": 2,
+   "pick": "JAP/Card B/n.gci",
+   "id": "GALEBJ",
+   "result": {
+    "error": "This save is for another game (GM2E8P), not GALEBJ."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "JAP/Card B/n.gci",
+   "id": "GZLE01",
+   "result": {
+    "error": "This save is for another game (GM2E8P), not GZLE01."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "JAP/Card B/o.gci",
+   "id": "GALE01",
+   "result": {
+    "error": "This save is for another game (GM2E8P), not GALE01."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "JAP/Card B/o.gci",
+   "id": "gm2e8p",
+   "result": [
+    {
+     "gameCode": "GM2E",
+     "maker": "8P",
+     "fileName": "super_monkey_ball_2.dat",
+     "modified": 9,
+     "data": "8db796490aa02590a184bdae5ca63289ba21c5ad7dea75b7880cfe3885ef6132"
+    }
+   ]
+  },
+  {
+   "layout": 2,
+   "pick": "JAP/Card B/o.gci",
+   "id": "GALEBJ",
+   "result": {
+    "error": "This save is for another game (GM2E8P), not GALEBJ."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "JAP/Card B/o.gci",
+   "id": "GZLE01",
+   "result": {
+    "error": "This save is for another game (GM2E8P), not GZLE01."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "q.txt",
+   "id": "GALE01",
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "q.txt",
+   "id": "gm2e8p",
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "q.txt",
+   "id": "GALEBJ",
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "q.txt",
+   "id": "GZLE01",
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "missing",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\missing'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "missing",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\missing'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "missing",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\missing'"
+   }
+  },
+  {
+   "layout": 2,
+   "pick": "missing",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout2\\missing'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "",
+   "id": "GALE01",
+   "result": {
+    "error": "There's no save of GALE01 in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "",
+   "id": "gm2e8p",
+   "result": {
+    "error": "There's no save of GM2E8P in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "",
+   "id": "GALEBJ",
+   "result": {
+    "error": "There's no save of GALEBJ in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "",
+   "id": "GZLE01",
+   "result": {
+    "error": "There's no save of GZLE01 in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "GC",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\GC'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "GC",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\GC'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "GC",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\GC'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "GC",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\GC'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "GC/USA",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\GC\\USA'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "GC/USA",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\GC\\USA'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "GC/USA",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\GC\\USA'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "GC/USA",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\GC\\USA'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "GC/USA/Card A",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\GC\\USA\\Card A'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "GC/USA/Card A",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\GC\\USA\\Card A'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "GC/USA/Card A",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\GC\\USA\\Card A'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "GC/USA/Card A",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\GC\\USA\\Card A'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "User",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\User'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "User",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\User'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "User",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\User'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "User",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\User'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "User/GC/EUR",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\User\\GC\\EUR'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "User/GC/EUR",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\User\\GC\\EUR'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "User/GC/EUR",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\User\\GC\\EUR'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "User/GC/EUR",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\User\\GC\\EUR'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "Card A",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\Card A'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "Card A",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\Card A'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "Card A",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\Card A'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "Card A",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\Card A'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "JAP",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\JAP'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "JAP",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\JAP'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "JAP",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\JAP'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "JAP",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\JAP'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "sub/deeper/GC/USA/Card A/x.gci",
+   "id": "GALE01",
+   "result": [
+    {
+     "gameCode": "GALE",
+     "maker": "01",
+     "fileName": "SuperSmashBros0110290334",
+     "modified": 1000,
+     "data": "9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f"
+    }
+   ]
+  },
+  {
+   "layout": 3,
+   "pick": "sub/deeper/GC/USA/Card A/x.gci",
+   "id": "gm2e8p",
+   "result": {
+    "error": "This save is for another game (GALE01), not GM2E8P."
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "sub/deeper/GC/USA/Card A/x.gci",
+   "id": "GALEBJ",
+   "result": {
+    "error": "This save is for another game (GALE01), not GALEBJ."
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "sub/deeper/GC/USA/Card A/x.gci",
+   "id": "GZLE01",
+   "result": {
+    "error": "This save is for another game (GALE01), not GZLE01."
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "missing",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\missing'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "missing",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\missing'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "missing",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\missing'"
+   }
+  },
+  {
+   "layout": 3,
+   "pick": "missing",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout3\\missing'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "",
+   "id": "GALE01",
+   "result": {
+    "error": "There's no save of GALE01 in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "",
+   "id": "gm2e8p",
+   "result": {
+    "error": "There's no save of GM2E8P in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "",
+   "id": "GALEBJ",
+   "result": {
+    "error": "There's no save of GALEBJ in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "",
+   "id": "GZLE01",
+   "result": {
+    "error": "There's no save of GZLE01 in this folder. Pick your Dolphin's User folder (the one with a GC folder in it), a GCI folder like GC/USA/Card A, or a .gci file or memory card."
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "GC",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\GC'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "GC",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\GC'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "GC",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\GC'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "GC",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\GC'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "GC/USA",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\GC\\USA'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "GC/USA",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\GC\\USA'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "GC/USA",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\GC\\USA'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "GC/USA",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\GC\\USA'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "GC/USA/Card A",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\GC\\USA\\Card A'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "GC/USA/Card A",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\GC\\USA\\Card A'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "GC/USA/Card A",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\GC\\USA\\Card A'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "GC/USA/Card A",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\GC\\USA\\Card A'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "User",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\User'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "User",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\User'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "User",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\User'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "User",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\User'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "User/GC/EUR",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\User\\GC\\EUR'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "User/GC/EUR",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\User\\GC\\EUR'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "User/GC/EUR",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\User\\GC\\EUR'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "User/GC/EUR",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\User\\GC\\EUR'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "Card A",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\Card A'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "Card A",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\Card A'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "Card A",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\Card A'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "Card A",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\Card A'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "JAP",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\JAP'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "JAP",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\JAP'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "JAP",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\JAP'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "JAP",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\JAP'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "missing",
+   "id": "GALE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\missing'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "missing",
+   "id": "gm2e8p",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\missing'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "missing",
+   "id": "GALEBJ",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\missing'"
+   }
+  },
+  {
+   "layout": 4,
+   "pick": "missing",
+   "id": "GZLE01",
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\layout4\\missing'"
+   }
+  }
+ ],
+ "imports": [
+  {
+   "source": {
+    "card": {
+     "saves": [
+      {
+       "game": "GALE",
+       "name": "SuperSmashBros0110290334",
+       "blocks": 3,
+       "fill": 16
+      },
+      {
+       "game": "GM2E",
+       "maker": "8P",
+       "name": "super_monkey_ball_2.dat",
+       "blocks": 2,
+       "fill": 64
+      }
+     ],
+     "places": [
+      [
+       5,
+       6,
+       7
+      ],
+      [
+       8,
+       9
+      ]
+     ],
+     "backupNewer": false,
+     "total": 64,
+     "patches": [],
+     "cut": null
+    }
+   },
+   "now": 1792724400000,
+   "result": {
+    "files": 1,
+    "bytes": 24640,
+    "folder": "<root>\\netplay\\Saves\\14e34197d0329e2e\\GC",
+    "modified": true,
+    "backup": null
+   },
+   "tree": [
+    "SaveBackups/",
+    "Saves/",
+    "Saves/14e34197d0329e2e/",
+    "Saves/14e34197d0329e2e/GC/",
+    "Saves/14e34197d0329e2e/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f"
+   ]
+  },
+  {
+   "source": {
+    "card": {
+     "saves": [
+      {
+       "game": "GALE",
+       "name": "SuperSmashBros0110290334",
+       "blocks": 3,
+       "fill": 16
+      },
+      {
+       "game": "GM2E",
+       "maker": "8P",
+       "name": "super_monkey_ball_2.dat",
+       "blocks": 2,
+       "fill": 64
+      }
+     ],
+     "places": [
+      [
+       5,
+       6,
+       7
+      ],
+      [
+       8,
+       9
+      ]
+     ],
+     "backupNewer": false,
+     "total": 64,
+     "patches": [],
+     "cut": null
+    }
+   },
+   "now": 1792724400001,
+   "result": {
+    "files": 1,
+    "bytes": 24640,
+    "folder": "<root>\\netplay\\Saves\\14e34197d0329e2e\\GC",
+    "modified": true,
+    "backup": "<root>\\netplay\\SaveBackups\\14e34197d0329e2e\\20261023-030000-001\\GC"
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/14e34197d0329e2e/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "Saves/",
+    "Saves/14e34197d0329e2e/",
+    "Saves/14e34197d0329e2e/GC/",
+    "Saves/14e34197d0329e2e/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f"
+   ]
+  },
+  {
+   "source": {
+    "gci": {
+     "game": "GALE",
+     "name": "a/b",
+     "blocks": 3,
+     "fill": 16
+    }
+   },
+   "now": 1792724402014,
+   "result": {
+    "files": 1,
+    "bytes": 24640,
+    "folder": "<root>\\netplay\\Saves\\14e34197d0329e2e\\GC",
+    "modified": true,
+    "backup": "<root>\\netplay\\SaveBackups\\14e34197d0329e2e\\20261023-030002-014\\GC"
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/14e34197d0329e2e/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "Saves/",
+    "Saves/14e34197d0329e2e/",
+    "Saves/14e34197d0329e2e/GC/",
+    "Saves/14e34197d0329e2e/GC/01-GALE-a__2f__b.gci 02480abe910d0b885e9143ca164a3f0db41764875caf7ce4077af585f7f526e8"
+   ]
+  },
+  {
+   "source": {
+    "gci": {
+     "game": "GALE",
+     "name": "a/b",
+     "blocks": 3,
+     "fill": 16
+    }
+   },
+   "now": 1792724402015,
+   "result": {
+    "files": 1,
+    "bytes": 24640,
+    "folder": "<root>\\netplay\\Saves\\14e34197d0329e2e\\GC",
+    "modified": true,
+    "backup": "<root>\\netplay\\SaveBackups\\14e34197d0329e2e\\20261023-030002-015\\GC"
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/14e34197d0329e2e/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/GC/01-GALE-a__2f__b.gci 02480abe910d0b885e9143ca164a3f0db41764875caf7ce4077af585f7f526e8",
+    "Saves/",
+    "Saves/14e34197d0329e2e/",
+    "Saves/14e34197d0329e2e/GC/",
+    "Saves/14e34197d0329e2e/GC/01-GALE-a__2f__b.gci 02480abe910d0b885e9143ca164a3f0db41764875caf7ce4077af585f7f526e8"
+   ]
+  },
+  {
+   "source": {
+    "gci": {
+     "game": "GM2E",
+     "maker": "8P",
+     "name": "super_monkey_ball_2.dat",
+     "blocks": 2,
+     "fill": 64
+    }
+   },
+   "now": 1792724404028,
+   "result": {
+    "error": "This save is for another game (GM2E8P), not GALE01."
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/14e34197d0329e2e/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/GC/01-GALE-a__2f__b.gci 02480abe910d0b885e9143ca164a3f0db41764875caf7ce4077af585f7f526e8",
+    "Saves/",
+    "Saves/14e34197d0329e2e/",
+    "Saves/14e34197d0329e2e/GC/",
+    "Saves/14e34197d0329e2e/GC/01-GALE-a__2f__b.gci 02480abe910d0b885e9143ca164a3f0db41764875caf7ce4077af585f7f526e8"
+   ]
+  },
+  {
+   "source": {
+    "gci": {
+     "game": "GM2E",
+     "maker": "8P",
+     "name": "super_monkey_ball_2.dat",
+     "blocks": 2,
+     "fill": 64
+    }
+   },
+   "now": 1792724404029,
+   "result": {
+    "error": "This save is for another game (GM2E8P), not GALE01."
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/14e34197d0329e2e/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/GC/01-GALE-a__2f__b.gci 02480abe910d0b885e9143ca164a3f0db41764875caf7ce4077af585f7f526e8",
+    "Saves/",
+    "Saves/14e34197d0329e2e/",
+    "Saves/14e34197d0329e2e/GC/",
+    "Saves/14e34197d0329e2e/GC/01-GALE-a__2f__b.gci 02480abe910d0b885e9143ca164a3f0db41764875caf7ce4077af585f7f526e8"
+   ]
+  },
+  {
+   "source": {
+    "card": {
+     "saves": [
+      {
+       "game": "GALE",
+       "name": "SuperSmashBros0110290334",
+       "blocks": 3,
+       "fill": 16
+      },
+      {
+       "game": "GALE",
+       "name": "SUPERSMASHBROS0110290334",
+       "blocks": 3,
+       "fill": 3,
+       "maker": "01"
+      }
+     ],
+     "places": [
+      [
+       5,
+       6,
+       7
+      ],
+      [
+       8,
+       9,
+       10
+      ]
+     ],
+     "backupNewer": false,
+     "total": 64,
+     "patches": [],
+     "cut": null
+    }
+   },
+   "now": 1792724406042,
+   "result": {
+    "files": 2,
+    "bytes": 49280,
+    "folder": "<root>\\netplay\\Saves\\14e34197d0329e2e\\GC",
+    "modified": true,
+    "backup": "<root>\\netplay\\SaveBackups\\14e34197d0329e2e\\20261023-030006-042\\GC"
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/14e34197d0329e2e/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/GC/01-GALE-a__2f__b.gci 02480abe910d0b885e9143ca164a3f0db41764875caf7ce4077af585f7f526e8",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-042/",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-042/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-042/GC/01-GALE-a__2f__b.gci 02480abe910d0b885e9143ca164a3f0db41764875caf7ce4077af585f7f526e8",
+    "Saves/",
+    "Saves/14e34197d0329e2e/",
+    "Saves/14e34197d0329e2e/GC/",
+    "Saves/14e34197d0329e2e/GC/01-GALE-SUPERSMASHBROS0110290334-1.gci 65486915ac97235880fe34639904a38199e04dbbb3ea71066af56ee31af5e249",
+    "Saves/14e34197d0329e2e/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f"
+   ]
+  },
+  {
+   "source": {
+    "card": {
+     "saves": [
+      {
+       "game": "GALE",
+       "name": "SuperSmashBros0110290334",
+       "blocks": 3,
+       "fill": 16
+      },
+      {
+       "game": "GALE",
+       "name": "SUPERSMASHBROS0110290334",
+       "blocks": 3,
+       "fill": 3,
+       "maker": "01"
+      }
+     ],
+     "places": [
+      [
+       5,
+       6,
+       7
+      ],
+      [
+       8,
+       9,
+       10
+      ]
+     ],
+     "backupNewer": false,
+     "total": 64,
+     "patches": [],
+     "cut": null
+    }
+   },
+   "now": 1792724406043,
+   "result": {
+    "files": 2,
+    "bytes": 49280,
+    "folder": "<root>\\netplay\\Saves\\14e34197d0329e2e\\GC",
+    "modified": true,
+    "backup": "<root>\\netplay\\SaveBackups\\14e34197d0329e2e\\20261023-030006-043\\GC"
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/14e34197d0329e2e/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/GC/01-GALE-a__2f__b.gci 02480abe910d0b885e9143ca164a3f0db41764875caf7ce4077af585f7f526e8",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-042/",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-042/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-042/GC/01-GALE-a__2f__b.gci 02480abe910d0b885e9143ca164a3f0db41764875caf7ce4077af585f7f526e8",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-043/",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-043/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-043/GC/01-GALE-SUPERSMASHBROS0110290334-1.gci 65486915ac97235880fe34639904a38199e04dbbb3ea71066af56ee31af5e249",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-043/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "Saves/",
+    "Saves/14e34197d0329e2e/",
+    "Saves/14e34197d0329e2e/GC/",
+    "Saves/14e34197d0329e2e/GC/01-GALE-SUPERSMASHBROS0110290334-1.gci 65486915ac97235880fe34639904a38199e04dbbb3ea71066af56ee31af5e249",
+    "Saves/14e34197d0329e2e/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f"
+   ]
+  },
+  {
+   "source": {
+    "bytes": [
+     10,
+     1
+    ]
+   },
+   "now": 1792724408056,
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/14e34197d0329e2e/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/GC/01-GALE-a__2f__b.gci 02480abe910d0b885e9143ca164a3f0db41764875caf7ce4077af585f7f526e8",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-042/",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-042/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-042/GC/01-GALE-a__2f__b.gci 02480abe910d0b885e9143ca164a3f0db41764875caf7ce4077af585f7f526e8",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-043/",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-043/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-043/GC/01-GALE-SUPERSMASHBROS0110290334-1.gci 65486915ac97235880fe34639904a38199e04dbbb3ea71066af56ee31af5e249",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-043/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "Saves/",
+    "Saves/14e34197d0329e2e/",
+    "Saves/14e34197d0329e2e/GC/",
+    "Saves/14e34197d0329e2e/GC/01-GALE-SUPERSMASHBROS0110290334-1.gci 65486915ac97235880fe34639904a38199e04dbbb3ea71066af56ee31af5e249",
+    "Saves/14e34197d0329e2e/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f"
+   ]
+  },
+  {
+   "source": {
+    "bytes": [
+     10,
+     1
+    ]
+   },
+   "now": 1792724408057,
+   "result": {
+    "error": "This file is not a GameCube save (.gci)."
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/14e34197d0329e2e/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030000-001/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-014/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030002-015/GC/01-GALE-a__2f__b.gci 02480abe910d0b885e9143ca164a3f0db41764875caf7ce4077af585f7f526e8",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-042/",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-042/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-042/GC/01-GALE-a__2f__b.gci 02480abe910d0b885e9143ca164a3f0db41764875caf7ce4077af585f7f526e8",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-043/",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-043/GC/",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-043/GC/01-GALE-SUPERSMASHBROS0110290334-1.gci 65486915ac97235880fe34639904a38199e04dbbb3ea71066af56ee31af5e249",
+    "SaveBackups/14e34197d0329e2e/20261023-030006-043/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f",
+    "Saves/",
+    "Saves/14e34197d0329e2e/",
+    "Saves/14e34197d0329e2e/GC/",
+    "Saves/14e34197d0329e2e/GC/01-GALE-SUPERSMASHBROS0110290334-1.gci 65486915ac97235880fe34639904a38199e04dbbb3ea71066af56ee31af5e249",
+    "Saves/14e34197d0329e2e/GC/01-GALE-SuperSmashBros0110290334.gci 9bec671c5faac29def0ef6bb1a209788118c9d1e13ba5bb4fa3cbc9639255a8f"
+   ]
+  }
+ ],
+ "templates": [
+  {
+   "layout": [],
+   "cleared": [],
+   "again": [],
+   "logs": [
+    "No build's Brawl save started from P+'s save"
+   ],
+   "tree": [
+    "Saves/",
+    "Saves/.pplus-template-saves-cleared"
+   ],
+   "marker": true
+  },
+  {
+   "layout": [
+    "aaaaaaaaaaaaaaaa/title/00010000/52534245/data/a.bin",
+    "bbbbbbbbbbbbbbbb/title/00010000/534d4e45/data/b.bin",
+    "not-a-build/title/00010000/52534245/data/c"
+   ],
+   "cleared": [
+    "aaaaaaaaaaaaaaaa"
+   ],
+   "again": [],
+   "logs": [
+    "Cleared the Brawl saves of 1 build(s) that started from P+'s save: aaaaaaaaaaaaaaaa"
+   ],
+   "tree": [
+    "Saves/",
+    "Saves/.pplus-template-saves-cleared",
+    "Saves/bbbbbbbbbbbbbbbb/",
+    "Saves/bbbbbbbbbbbbbbbb/title/",
+    "Saves/bbbbbbbbbbbbbbbb/title/00010000/",
+    "Saves/bbbbbbbbbbbbbbbb/title/00010000/534d4e45/",
+    "Saves/bbbbbbbbbbbbbbbb/title/00010000/534d4e45/data/",
+    "Saves/bbbbbbbbbbbbbbbb/title/00010000/534d4e45/data/b.bin 2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881",
+    "Saves/not-a-build/",
+    "Saves/not-a-build/title/",
+    "Saves/not-a-build/title/00010000/",
+    "Saves/not-a-build/title/00010000/52534245/",
+    "Saves/not-a-build/title/00010000/52534245/data/",
+    "Saves/not-a-build/title/00010000/52534245/data/c/"
+   ],
+   "marker": true
+  },
+  {
+   "layout": [
+    "AAAAAAAAAAAAAAAA/title/00010000/52534245/",
+    "cccccccccccccccc/title/00010000/52534245",
+    "dddddddddddddddd/title/00010000/52534250/data/x"
+   ],
+   "cleared": [
+    "AAAAAAAAAAAAAAAA",
+    "cccccccccccccccc"
+   ],
+   "again": [],
+   "logs": [
+    "Cleared the Brawl saves of 2 build(s) that started from P+'s save: AAAAAAAAAAAAAAAA, cccccccccccccccc"
+   ],
+   "tree": [
+    "Saves/",
+    "Saves/.pplus-template-saves-cleared",
+    "Saves/dddddddddddddddd/",
+    "Saves/dddddddddddddddd/title/",
+    "Saves/dddddddddddddddd/title/00010000/",
+    "Saves/dddddddddddddddd/title/00010000/52534250/",
+    "Saves/dddddddddddddddd/title/00010000/52534250/data/",
+    "Saves/dddddddddddddddd/title/00010000/52534250/data/x/"
+   ],
+   "marker": true
+  },
+  {
+   "layout": [
+    ".pplus-template-saves-cleared",
+    "aaaaaaaaaaaaaaaa/title/00010000/52534245/data/a.bin"
+   ],
+   "cleared": [],
+   "again": [],
+   "logs": [],
+   "tree": [
+    "Saves/",
+    "Saves/.pplus-template-saves-cleared",
+    "Saves/aaaaaaaaaaaaaaaa/",
+    "Saves/aaaaaaaaaaaaaaaa/title/",
+    "Saves/aaaaaaaaaaaaaaaa/title/00010000/",
+    "Saves/aaaaaaaaaaaaaaaa/title/00010000/52534245/",
+    "Saves/aaaaaaaaaaaaaaaa/title/00010000/52534245/data/",
+    "Saves/aaaaaaaaaaaaaaaa/title/00010000/52534245/data/a.bin 2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+   ],
+   "marker": true
+  },
+  {
+   "layout": [
+    "0123456789abcdefg/title/00010000/52534245/data/a",
+    "0123456789abcde/title/00010000/52534245/data/a",
+    "eeeeeeeeeeeeeeee"
+   ],
+   "cleared": [],
+   "again": [],
+   "logs": [
+    "No build's Brawl save started from P+'s save"
+   ],
+   "tree": [
+    "Saves/",
+    "Saves/.pplus-template-saves-cleared",
+    "Saves/0123456789abcde/",
+    "Saves/0123456789abcde/title/",
+    "Saves/0123456789abcde/title/00010000/",
+    "Saves/0123456789abcde/title/00010000/52534245/",
+    "Saves/0123456789abcde/title/00010000/52534245/data/",
+    "Saves/0123456789abcde/title/00010000/52534245/data/a/",
+    "Saves/0123456789abcdefg/",
+    "Saves/0123456789abcdefg/title/",
+    "Saves/0123456789abcdefg/title/00010000/",
+    "Saves/0123456789abcdefg/title/00010000/52534245/",
+    "Saves/0123456789abcdefg/title/00010000/52534245/data/",
+    "Saves/0123456789abcdefg/title/00010000/52534245/data/a/",
+    "Saves/eeeeeeeeeeeeeeee/"
+   ],
+   "marker": true
+  }
+ ]
+}
