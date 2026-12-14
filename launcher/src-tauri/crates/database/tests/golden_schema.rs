@@ -16,7 +16,7 @@ use ppo_database::sqlite::{all_objects, capture_statements, run, Statement};
 use ppo_database::{create_database_blocking, migrate_to_latest, migrations, Connection, Database, MigrateToLatestOptions};
 use serde_json::{json, Value};
 
-use common::{golden_json, gunzip, scratch};
+use common::{golden_json, gunzip, is_iso_time, scratch, without_times};
 
 /// The log is one for the process: the tests that read it take turns.
 static LOG: Mutex<()> = Mutex::new(());
@@ -58,26 +58,6 @@ fn make_file(file: &Path, count: usize, user_version: i64) -> Vec<Statement> {
     statements
 }
 
-fn is_iso_time(text: &[u8]) -> bool {
-    let shape = b"dddd-dd-ddTdd:dd:dd.dddZ";
-    text.len() == shape.len() && text.iter().zip(shape).all(|(b, s)| if *s == b'd' { b.is_ascii_digit() } else { b == s })
-}
-
-/// The file's bytes with every time of `toISOString` blanked (the `kysely_migration` rows have the
-/// time each migration ran).
-fn without_times(mut bytes: Vec<u8>) -> Vec<u8> {
-    let mut at = 0;
-    while at + 24 <= bytes.len() {
-        if is_iso_time(&bytes[at..at + 24]) {
-            bytes[at..at + 24].fill(b'#');
-            at += 24;
-        } else {
-            at += 1;
-        }
-    }
-    bytes
-}
-
 #[test]
 fn sqlite_is_the_version_the_electron_launcher_has() {
     let golden = golden_json("schema.json");
@@ -90,7 +70,7 @@ fn sqlite_is_the_version_the_electron_launcher_has() {
 #[test]
 fn each_migration_runs_the_statements_kysely_ran_and_leaves_the_same_file() {
     let golden = golden_json("schema.json");
-    let dir = scratch("schema-levels");
+    let dir = common::rust_dbs("schema-levels");
     let names: Vec<&str> = golden["migrationNames"].as_array().unwrap().iter().map(|n| n.as_str().unwrap()).collect();
     assert_eq!(names, migrations::all().iter().map(|m| m.name).collect::<Vec<_>>());
 

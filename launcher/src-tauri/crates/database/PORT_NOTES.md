@@ -23,11 +23,22 @@ it is `rusqlite` 0.36.0 with its bundled SQLite, which is the same SQLite as bet
 | better-sqlite3's binding and reading of values | `sqlite.rs` | golden queries, unit tests |
 | what `${err}` gives for an error | `error.rs` | golden queries and schema (error texts), unit test |
 
-Not ported: the `Updateable` types of `schema.ts` (nothing uses them).
+Not ported: the `Updateable` types of `schema.ts` (nothing uses them), and
+`tests/esm_migration_provider.ts` (how the tests load the migration files on Windows; here the
+migrations are compiled in, `migrations::all()`).
 
 ## Tests
 
-See "Test cases of the TypeScript" at the end for the count per test file.
+`cargo test -p ppo-database`: 93 tests. 79 are the cases of the TypeScript's six test files (the
+table at the end), 7 are unit tests of the pieces that stand in for kysely and better-sqlite3, and
+7 hold the crate to the golden files:
+
+- `tests/golden_schema.rs` (4): the SQLite version; each schema level's statements, `sqlite_master`,
+  kysely rows, pragmas and file bytes; the 13 `createDatabase` scenarios; the `Database` handle from
+  async code.
+- `tests/golden_queries.rs`, `tests/golden_queries_other_sep.rs` (1 each): every call, search and
+  walk of `queries.<system>.json.gz`, for this system's folder separator and for the other's.
+- `tests/golden_filled.rs` (1): a filled database both ways (below).
 
 Golden files, all made by the TypeScript (`tests/golden/*.golden.ts`, see "Golden files" below):
 
@@ -50,6 +61,40 @@ Golden files, all made by the TypeScript (`tests/golden/*.golden.ts`, see "Golde
   two `highlight_cache` rows.
 - `game_filter.json` (`game_filter.golden.ts`): the builds and the 10 filters of `gameFilterOf`
   that `filters/game_filter.test.ts` takes from the catalogue.
+
+## A database both ways between the launchers
+
+Electron's database in the Rust launcher (`tests/golden_filled.rs`, `tests/golden_schema.rs`):
+
+- `filled.sqlite.gz` is opened by `create_database` (no backup, no migration to run), its two
+  `highlight_cache` rows are read with their types, and every call, search and walk of
+  `queries.win32.json.gz` answers on it what the TypeScript answered.
+- The 13 scenarios start from the TypeScript's `empty_m<N>.sqlite.gz`: a database of an older
+  launcher (1, 2 or 3 migrations) is migrated up with its rows kept, one of an older
+  `user_version` is backed up and made new, as the original does.
+
+The Rust launcher's database in Electron (`tests/golden/check_rust_db.ts`):
+
+```
+cd launcher
+cargo test --manifest-path src-tauri/Cargo.toml -p ppo-database --test golden_schema --test golden_filled
+node src-tauri/tools/golden/run.js src-tauri/crates/database/tests/golden/check_rust_db.ts
+```
+
+The two Rust tests leave their databases in `<target>/tmp/ppo-database` (`schema-levels/rust_m1..4.sqlite`,
+empty at each schema version, and `rust-made/replays.sqlite`, made by `create_database` and filled
+through the repositories); with `CARGO_TARGET_DIR` set, the script finds them from it, and
+`PPO_DATABASE_RUST_DBS` names another folder for both commands. The script opens a copy of each
+with the real `createDatabase` and holds it to: the log lines of the TypeScript's own database in
+that state (no backup, the missing migrations run), the schema of a database the TypeScript makes,
+`integrity_check` and `foreign_key_check`, rows going in and out through the real repositories,
+and for the filled one the bytes of `filled.sqlite.gz` and every call, search and walk of
+`queries.win32.json.gz` through the real repositories. Last run (2026-12-13, Windows):
+"check_rust_db: 1766 comparisons, all the same". It exits 1 at the first difference (tried with a
+changed row and an added index). Windows only.
+
+The files themselves are equal: each `rust_m<N>.sqlite` and the filled database have the bytes of
+the TypeScript's, all of them, but for the times the migrations ran.
 
 ## How callers use it
 
@@ -91,9 +136,11 @@ db.destroy().await;
 
 Two things about the connection that are easy to lose (`database.rs`, `open_connection`):
 
-- `SQLITE_DBCONFIG_ENABLE_QPSG` is on. better-sqlite3 plans a statement from its text alone;
-  SQLite by default plans it again once the values are bound, and rusqlite lets it. With a bound
-  `LIMIT` the plan of `searchPlayers` then differs, and with it the order of rows that tie.
+- `SQLITE_DBCONFIG_ENABLE_QPSG` is on. Seen with EXPLAIN QUERY PLAN on both sides: better-sqlite3's
+  SQLite plans a statement from its text alone, rusqlite's build of the same version plans it
+  again with the bound values. With a bound `LIMIT` of 1 the plan of `searchPlayers` then differs,
+  and with it the order of rows that tie. Which build option makes the difference was not looked
+  for; with the switch on, every golden answer is the same.
 - Statements are prepared for each run, not cached, as the worker did.
 
 ## Golden files: how they are made
@@ -106,13 +153,11 @@ node src-tauri/tools/golden/run.js src-tauri/crates/database/tests/golden/querie
 node src-tauri/tools/golden/run.js src-tauri/crates/database/tests/golden/game_filter.golden.ts
 ```
 
+(`filled.sqlite.gz` is written by `queries.golden.ts`, on Windows.)
+
 `support.ts` finds better-sqlite3 and kysely from `src/database` (a script outside `src/` cannot
 resolve them), stands in for `electron` and `electron-log`, and keeps the log lines. Scratch files
 go to `E:\brawl-online-testing\tauri-launcher\database` (or `PPO_DATABASE_SCRATCH`).
-
-## What is left
-
-See the end of this file.
 
 ## Known differences
 
@@ -181,7 +226,13 @@ expects a failure (`rejects.toThrow()`), the Rust test also names SQLite's messa
 "Filter Negation" assert nothing in the original when no row comes back; the Rust tests also name
 the rows.
 
-## Left to do
+## What is left
 
-- A database made by this crate, checked by the TypeScript (`tests/golden/check_rust_db.ts`).
-- `filled.sqlite.gz` opened and read by the Rust side.
+Nothing of `src/database` is left to port. Not checked:
+
+- macOS and Linux: every test ran on Windows only. The queries of a system with "/" folders are
+  checked there by setting the separator; the three scenarios that end differently where an open
+  file can be renamed (not_a_database, future_migration, migrations_out_of_order) are skipped off
+  Windows and have no golden answers from such a system.
+- The `down` of the migrations and the two "Known differences" about migration names and times.
+- `check_rust_db.ts` is run by hand, not by `cargo test`.

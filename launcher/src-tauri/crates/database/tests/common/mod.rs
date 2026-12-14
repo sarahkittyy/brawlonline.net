@@ -89,6 +89,42 @@ pub fn scratch(name: &str) -> PathBuf {
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }
+
+/// An empty folder for the databases a test leaves for tests/golden/check_rust_db.ts: under
+/// `PPO_DATABASE_RUST_DBS` when that is set, else where [`scratch`] has its folders.
+pub fn rust_dbs(name: &str) -> PathBuf {
+    match std::env::var_os("PPO_DATABASE_RUST_DBS") {
+        Some(dir) => {
+            let dir = PathBuf::from(dir).join(name);
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            dir
+        }
+        None => scratch(name),
+    }
+}
+
+/// Whether the bytes are a time as `toISOString` writes one.
+pub fn is_iso_time(text: &[u8]) -> bool {
+    let shape = b"dddd-dd-ddTdd:dd:dd.dddZ";
+    text.len() == shape.len() && text.iter().zip(shape).all(|(b, s)| if *s == b'd' { b.is_ascii_digit() } else { b == s })
+}
+
+/// A database file's bytes with every time of `toISOString` blanked (the `kysely_migration` rows
+/// have the time each migration ran).
+pub fn without_times(mut bytes: Vec<u8>) -> Vec<u8> {
+    let mut at = 0;
+    while at + 24 <= bytes.len() {
+        if is_iso_time(&bytes[at..at + 24]) {
+            bytes[at..at + 24].fill(b'#');
+            at += 24;
+        } else {
+            at += 1;
+        }
+    }
+    bytes
+}
+
 pub mod queries;
 
 /// Filters as a test of the TypeScript writes them (`{ type: "duration", minFrames: 100 }`).

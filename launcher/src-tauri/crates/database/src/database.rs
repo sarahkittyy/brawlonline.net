@@ -180,11 +180,12 @@ pub fn open_connection(source: &str) -> Result<Connection, DatabaseError> {
     }
     let connection = Connection::open(source)?;
     connection.pragma_update(None, "foreign_keys", true)?;
-    // better-sqlite3 plans a statement without looking at the values bound to it: with `limit ?`
-    // bound to 1 it keeps the plan of any limit, where SQLite by default plans again for the 1 (and
-    // then reads the rows of PlayerRepository::search_players' ties in another order). This is
-    // SQLite's "query planner stability guarantee" switch, which gives the same: a plan that
-    // depends on the statement's text alone.
+    // Seen with EXPLAIN QUERY PLAN in both: better-sqlite3's SQLite plans a statement without
+    // looking at the values bound to it (with `limit ?` bound to 1 it keeps the plan of any limit),
+    // where rusqlite's build of the same SQLite plans again for the 1, and then reads the rows of
+    // PlayerRepository::search_players' ties in another order. Which build option makes the
+    // difference was not looked for. This is SQLite's "query planner stability guarantee" switch,
+    // which gives what better-sqlite3 does: a plan that depends on the statement's text alone.
     connection.set_db_config(rusqlite::config::DbConfig::SQLITE_DBCONFIG_ENABLE_QPSG, true)?;
     Ok(connection)
 }

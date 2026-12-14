@@ -131,44 +131,56 @@ fn check_search(db: &Connection, folder: Option<&str>, filters: &[ReplayFilter],
     }
 }
 
-/// The whole of `queries.<variant>.json.gz`.
+/// One entry of `inserts`: a row (or a game's players) through its repository.
+pub fn insert(db: &Connection, insert: &Value) -> Result<(), DatabaseError> {
+    let args = insert["args"].as_array().unwrap();
+    match insert["fn"].as_str().unwrap() {
+        "insertFile" => drop(FileRepository::insert_file(db, &parse::<NewFile>(&args[0]))?),
+        "insertGame" => {
+            let new_game: NewGame = parse(&args[0]);
+            let game = GameRepository::insert_game(db, &new_game)?;
+            assert_eq!(game.file_id, new_game.file_id);
+        }
+        "insertPlayer" => {
+            let players: Vec<NewPlayer> = args.iter().map(parse).collect();
+            let records = PlayerRepository::insert_player(db, &players)?;
+            // In the order given.
+            assert_eq!(records.iter().map(|r| r.port).collect::<Vec<_>>(), players.iter().map(|p| p.port).collect::<Vec<_>>());
+        }
+        other => panic!("{other}"),
+    }
+    Ok(())
+}
+
+/// The whole of `queries.<variant>.json.gz`, in a new database.
 pub fn check(variant: &str) {
     let golden = golden_json(&format!("queries.{variant}.json.gz"));
     let db = init_test_db();
 
     // The rows, through the repositories.
-    for insert in golden["inserts"].as_array().unwrap() {
-        let args = insert["args"].as_array().unwrap();
-        match insert["fn"].as_str().unwrap() {
-            "insertFile" => drop(FileRepository::insert_file(&db, &parse::<NewFile>(&args[0])).unwrap()),
-            "insertGame" => {
-                let new_game: NewGame = parse(&args[0]);
-                let game = GameRepository::insert_game(&db, &new_game).unwrap();
-                assert_eq!(game.file_id, new_game.file_id);
-            }
-            "insertPlayer" => {
-                let players: Vec<NewPlayer> = args.iter().map(parse).collect();
-                let records = PlayerRepository::insert_player(&db, &players).unwrap();
-                // In the order given.
-                assert_eq!(records.iter().map(|r| r.port).collect::<Vec<_>>(), players.iter().map(|p| p.port).collect::<Vec<_>>());
-            }
-            other => panic!("{other}"),
-        }
+    for entry in golden["inserts"].as_array().unwrap() {
+        insert(&db, entry).unwrap();
     }
+    check_filled(&db, &golden);
+}
+
+/// The same for a database that has the rows already: the tables, then every call, search and
+/// walk, then the deletes.
+pub fn check_filled(db: &Connection, golden: &Value) {
     for table in ["file", "game", "player"] {
-        let ours = dump(&db, table);
+        let ours = dump(db, table);
         let theirs = &golden["tables"][table];
         assert_eq!(ours.as_array().unwrap().len(), theirs.as_array().unwrap().len(), "{table}");
         for (ours, theirs) in ours.as_array().unwrap().iter().zip(theirs.as_array().unwrap()) {
             assert_eq!(text(ours), text(theirs), "{table}");
         }
         // Each value's storage class (integer, real, text, null).
-        let columns: Vec<String> = all_objects(&db, &Statement::raw(format!("select name from pragma_table_info('{table}')")))
+        let columns: Vec<String> = all_objects(db, &Statement::raw(format!("select name from pragma_table_info('{table}')")))
             .unwrap()
             .into_iter()
             .map(|row| format!("substr(typeof(\"{}\"), 1, 1)", row["name"].as_str().unwrap()))
             .collect();
-        let types = all_objects(&db, &Statement::raw(format!("select {} as t from {table} order by _id", columns.join(" || ")))).unwrap();
+        let types = all_objects(db, &Statement::raw(format!("select {} as t from {table} order by _id", columns.join(" || ")))).unwrap();
         let types: Vec<Value> = types.into_iter().map(|row| row["t"].clone()).collect();
         assert_eq!(Value::Array(types), golden["types"][table], "{table}: types");
     }
@@ -177,7 +189,7 @@ pub fn check(variant: &str) {
     let calls = golden["calls"].as_array().unwrap();
     let first_delete = calls.iter().position(|c| c["fn"] == "FileRepository.deleteFileById").unwrap();
     for entry in &calls[..first_delete] {
-        check_call(&db, entry);
+        check_call(db, entry);
     }
 
     let files = golden["tables"]["file"].as_array().unwrap();
@@ -186,11 +198,11 @@ pub fn check(variant: &str) {
         let folder = folder_of(&entry["folder"]);
         let filters: Vec<ReplayFilter> = parse(&entry["filters"]);
         let what = format!("search {index} {} {}", entry["filters"], entry["options"]);
-        check_search(&db, folder.as_deref(), &filters, entry, &what);
+        check_search(db, folder.as_deref(), &filters, entry, &what);
         if let Some(count) = entry.get("count") {
-            assert_eq!(json!(GameRepository::count_games(&db, folder.as_deref(), &filters).unwrap()), *count, "{what}: count");
+            assert_eq!(json!(GameRepository::count_games(db, folder.as_deref(), &filters).unwrap()), *count, "{what}: count");
             let order: OrderBy = parse(&entry["options"]["orderBy"]);
-            let paths = GameRepository::get_all_file_paths(&db, folder.as_deref(), &filters, order).unwrap();
+            let paths = GameRepository::get_all_file_paths(db, folder.as_deref(), &filters, order).unwrap();
             let ids: Vec<Value> = paths
                 .iter()
                 .map(|path| {
@@ -206,15 +218,15 @@ pub fn check(variant: &str) {
         let filters: Vec<ReplayFilter> = parse(&walk["filters"]);
         for (index, page) in walk["pages"].as_array().unwrap().iter().enumerate() {
             let what = format!("page {index} of {} {} {}", walk["filters"], walk["orderBy"], page["options"]);
-            check_search(&db, folder.as_deref(), &filters, page, &what);
+            check_search(db, folder.as_deref(), &filters, page, &what);
         }
     }
 
     for entry in &calls[first_delete..] {
-        check_call(&db, entry);
+        check_call(db, entry);
     }
     for table in ["file", "game", "player"] {
-        let ids: Vec<Value> = dump(&db, table).as_array().unwrap().iter().map(|row| row["_id"].clone()).collect();
+        let ids: Vec<Value> = dump(db, table).as_array().unwrap().iter().map(|row| row["_id"].clone()).collect();
         assert_eq!(Value::Array(ids), golden["after"]["ids"][table], "{table} after the deletes");
     }
 }
