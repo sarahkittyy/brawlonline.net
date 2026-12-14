@@ -823,9 +823,10 @@ impl PPlusVersions {
     pub async fn states(&self) -> Vec<PPlusVersionState> {
         let index = self.index(false).await;
         let mut names: Vec<String> = vec![self.inner.current_release.clone()];
-        let listed = index.iter().flat_map(|index| index.releases.iter().map(|r| r.release.clone()));
+        // (Collected before the wait below, so the future is Send.)
+        let listed: Vec<String> = index.iter().flat_map(|index| index.releases.iter().map(|r| r.release.clone())).collect();
         let cards = fsx::readdir(&node_path::join(&[&self.inner.root, "cards"])).await.unwrap_or_default();
-        for name in listed.chain(cards.into_iter().filter(|c| is_pplus_release_str(c))) {
+        for name in listed.into_iter().chain(cards.into_iter().filter(|c| is_pplus_release_str(c))) {
             if !names.contains(&name) {
                 names.push(name);
             }
