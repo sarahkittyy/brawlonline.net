@@ -27,7 +27,7 @@ pub use time::LocalTime;
 use ppo_core::log::{Level, Line, Sink};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Condvar, Mutex, RwLock};
 
 /// The longest scope label of the old main process: `replay_indexing_pool_manager`. electron-log
 /// pads every scope to the longest one made so far, and the main process made all of its scopes as it
@@ -117,6 +117,34 @@ pub struct Log {
     label_length: AtomicUsize,
     /// The `ipc` transport, when it is on ([`ipc::transport_on`]).
     ipc: RwLock<Option<ipc::Sender>>,
+    /// The messages being written now, for [`Log::flush`].
+    in_flight: InFlight,
+}
+
+/// How many messages are being written (on any thread), and whether the log has ended.
+#[derive(Default)]
+struct InFlight {
+    state: Mutex<InFlightState>,
+    idle: Condvar,
+}
+
+#[derive(Default)]
+struct InFlightState {
+    count: usize,
+    ended: bool,
+}
+
+/// One message being written: counted out when dropped.
+struct MessageInFlight<'a>(&'a InFlight);
+
+impl Drop for MessageInFlight<'_> {
+    fn drop(&mut self) {
+        let mut state = self.0.state.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        state.count -= 1;
+        if state.count == 0 {
+            self.0.idle.notify_all();
+        }
+    }
 }
 
 impl Log {
@@ -126,7 +154,39 @@ impl Log {
             console: options.console.then(console::ConsoleTransport::new),
             label_length: AtomicUsize::new(MAIN_SCOPE_LABEL_LENGTH),
             ipc: RwLock::new(None),
+            in_flight: InFlight::default(),
         }
+    }
+
+    /// Returns once every message begun before it (on any thread) is written to each transport.
+    ///
+    /// electron-log writes a message on the main process's one thread, to the console and then to
+    /// the file (`writeFileSync`), before the next line of JavaScript runs: a process that ends has
+    /// written each of its lines everywhere or nowhere. Here lines are logged from many threads, so
+    /// a process that ends at once (`std::process::exit`) could cut one between the console and the
+    /// file; it calls this (or [`Log::end`]) first.
+    pub fn flush(&self) {
+        let state = self.in_flight.state.lock().unwrap();
+        let _idle = self.in_flight.idle.wait_while(state, |state| state.count > 0).unwrap();
+    }
+
+    /// [`Log::flush`], and no message is begun after it: a thread that logs from now on waits for
+    /// the process's end, so the last line is whole in every transport. For a process that ends
+    /// right after (the thread that called this must not log again).
+    pub fn end(&self) {
+        let mut state = self.in_flight.state.lock().unwrap();
+        state.ended = true;
+        let _idle = self.in_flight.idle.wait_while(state, |state| state.count > 0).unwrap();
+    }
+
+    /// Counts a message in while it is written; after [`Log::end`] waits for the process's end.
+    fn begin_message(&self) -> MessageInFlight<'_> {
+        let mut state = self.in_flight.state.lock().unwrap();
+        while state.ended {
+            state = self.in_flight.idle.wait(state).unwrap();
+        }
+        state.count += 1;
+        MessageInFlight(&self.in_flight)
     }
 
     /// The file transport, when this process writes the file.
@@ -147,6 +207,7 @@ impl Log {
     /// `filter_level` is the level the message was sent with (a level electron-log does not know
     /// passes every filter and is written as "info").
     pub fn process_message(&self, message: &Message, filter_level: &str) {
+        let _in_flight = self.begin_message();
         let label_length = self.label_length();
         if let Some(console) = &self.console {
             // The console's level is "silly": everything passes.
@@ -284,5 +345,55 @@ mod tests {
             }
         }
         assert_eq!(longest, MAIN_SCOPE_LABEL_LENGTH);
+    }
+
+    #[test]
+    fn flush_waits_for_the_lines_being_written_and_end_holds_later_ones() {
+        let dir = std::env::temp_dir().join(format!("ppo-platform-flush-{}", std::process::id()));
+        let log = Arc::new(Log::new(&LogOptions { file: dir.join("main.log"), write_file: true, file_level: Level::Info, console: false }));
+        let read = || std::fs::read_to_string(dir.join("main.log")).unwrap_or_default();
+
+        // A message counted in (as while another thread writes it): flush waits for its end.
+        let writing = log.begin_message();
+        let flushed = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flusher = {
+            let (log, flushed) = (log.clone(), flushed.clone());
+            std::thread::spawn(move || {
+                log.flush();
+                flushed.store(true, Ordering::SeqCst);
+            })
+        };
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert!(!flushed.load(Ordering::SeqCst), "flush returned while a line was being written");
+        drop(writing);
+        flusher.join().unwrap();
+        assert!(flushed.load(Ordering::SeqCst));
+
+        // Lines from many threads are all in the file after flush.
+        let threads: Vec<_> = (0..8)
+            .map(|n| {
+                let log = log.clone();
+                std::thread::spawn(move || log.write(&Line { level: Level::Info, scope: "", text: format!("line {n}") }))
+            })
+            .collect();
+        for thread in threads {
+            thread.join().unwrap();
+        }
+        log.flush();
+        assert_eq!(read().lines().count(), 8);
+
+        // After end, a line logged on another thread is never begun: the file stays as it was.
+        log.end();
+        let late = {
+            let log = log.clone();
+            std::thread::spawn(move || log.write(&Line { level: Level::Info, scope: "", text: "after the end".into() }))
+        };
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert!(!late.is_finished());
+        assert!(!read().contains("after the end"));
+        assert_eq!(read().lines().count(), 8);
+        // (The waiting thread is left behind: in the app the process ends.)
+        drop(late);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

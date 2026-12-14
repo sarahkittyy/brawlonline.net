@@ -231,9 +231,15 @@ When the sidecar is gone, `true`.
   `prepared.log_ipc` (not packaged, not development), `log.set_ipc(Some(sender))` with a sender
   that hands the value to every window's page as the event `log::ipc::CHANNEL`
   (`__ELECTRON_LOG_IPC__`; Electron sends to each window whose page is neither destroyed nor
-  crashed; the bridge already listens), and must not log. Not done in `app/` yet: until it is,
-  the pages of an unpackaged build get no main process lines in their console. While the sidecar
-  writes main.log, its own electron-log sends its lines to no window (it has none).
+  crashed; the bridge already listens), and must not log. Done in `app/` since commit `956415b8d`
+  (`main.rs`, `Host::deliver`; app PORT_NOTES "Closing (22d)", section 2). While the sidecar
+  writes main.log, its own electron-log sends its lines to no window (it has none). And
+  `Log::end` (or `Log::flush`) before the process ends at once (`std::process::exit`): lines are
+  logged from many threads here, and one could otherwise reach the console and not the file (seen
+  in a second start: "Game asset cache" on stdout, not in main.log). electron-log wrote each line to
+  both before the next line of JavaScript, so a line is in both or neither; `flush` waits for the
+  lines being written, `end` also keeps any later line from being begun. The app calls `end` before
+  a second start exits.
 - **macOS bundle**: the Info.plist must declare the `brawlonline` scheme (`CFBundleURLTypes`), as
   electron-builder.json's `protocols` did; Launch Services only accepts a handler that declares it.
 - **Workspace `serde_json`**: it is built without the `float_roundtrip` feature, so reading a
