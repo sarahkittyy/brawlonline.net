@@ -145,6 +145,26 @@ fn object_path(key: &str) -> String {
     }
 }
 
+/// An update of the page's list as `change` reads it: `update.key` (any value: its text, as
+/// `key in object` and a template literal take it, and the path lodash's `set` makes of the value
+/// itself) and `update.value` in the bridge's form.
+#[derive(Debug, Clone)]
+pub struct PageUpdate {
+    /// `String(update.key)`.
+    pub key: String,
+    /// The path lodash's `set` makes of `update.key` where the setting is not nested (`objectPath`
+    /// hands it the key itself), written as a path text that `lodash::set` reads the same way.
+    pub path: String,
+    pub value: Value,
+}
+
+impl PageUpdate {
+    fn placed(self) -> (String, String, JsValue) {
+        let path = if is_nested_setting(&self.key) { format!("settings.{}", self.key) } else { self.path };
+        (self.key, path, JsValue::from_wire(&self.value))
+    }
+}
+
 fn value_of<'a>(settings: &'a JsValue, key: &str) -> Option<&'a JsValue> {
     if is_nested_setting(key) {
         settings.get("settings")?.get(key)
@@ -409,7 +429,23 @@ impl SettingsManager {
     /// windows are told those objects as they are (their keys in their order, a missing `value`
     /// missing), as the original passes the page's list on.
     pub fn update_settings_as_sent(&self, updates: Vec<SettingUpdate>, sent: Vec<Value>) -> Saved {
-        self.change(updates, Some(sent))
+        self.change(updates, Some(Value::Array(sent)))
+    }
+
+    /// `updateSettings(updates)` with whatever the page sent as `updates` (`sent`, told to the
+    /// windows as it is) and its updates as `for (const update of updates)` found them: each key
+    /// any value (`PageUpdate`).
+    pub fn update_settings_from_page(&self, updates: Vec<PageUpdate>, sent: Value) -> Saved {
+        self.change_at(updates.into_iter().map(PageUpdate::placed).collect(), Some(sent))
+    }
+
+    /// [`set_unsaved`](Self::set_unsaved) of updates as the page's list gave them.
+    pub fn set_unsaved_from_page(&self, updates: &[PageUpdate]) {
+        let mut state = self.0.state.lock().unwrap();
+        for update in updates {
+            let (_, path, value) = update.clone().placed();
+            lodash::set(&mut state.app_settings, &path, value);
+        }
     }
 
     /// `set(this.appSettings, this.objectPath(update.key), update.value)` for each, and nothing
@@ -430,18 +466,23 @@ impl SettingsManager {
     /// busy one (5 to 9 s measured on a hard disk the launcher itself was installing games to), and a window's control
     /// shows the value the launcher tells it: a clicked switch stayed where it was until the disk answered, and each
     /// further click waited for the ones before it.
-    fn change(&self, updates: Vec<SettingUpdate>, sent: Option<Vec<Value>>) -> Saved {
-        let values: Vec<(String, JsValue)> = updates.iter().map(|update| (update.key.clone(), JsValue::from_wire(&update.value))).collect();
+    fn change(&self, updates: Vec<SettingUpdate>, sent: Option<Value>) -> Saved {
+        let values = updates.iter().map(|update| (update.key.clone(), object_path(&update.key), JsValue::from_wire(&update.value))).collect();
+        self.change_at(values, sent)
+    }
+
+    /// `change`, each update as (its key's text, `this.objectPath(update.key)` as lodash takes it, its value).
+    fn change_at(&self, values: Vec<(String, String, JsValue)>, sent: Option<Value>) -> Saved {
         let (before, saved) = {
             let mut state = self.0.state.lock().unwrap();
             let before = lodash::merge(&[&self.0.defaults_value, &state.app_settings]);
-            for (key, value) in &values {
-                lodash::set(&mut state.app_settings, &object_path(key), value.clone());
+            for (_, path, value) in &values {
+                lodash::set(&mut state.app_settings, path, value.clone());
             }
 
             // (A save that fails must not keep the later ones waiting: each job ends with its own result.)
             let (done, result) = oneshot::channel();
-            let job = Job { updates: values.iter().map(|(key, value)| (object_path(key), value.clone())).collect(), done };
+            let job = Job { updates: values.iter().map(|(_, path, value)| (path.clone(), value.clone())).collect(), done };
             self.0.saving.fetch_add(1, Ordering::SeqCst);
             if state.jobs.send(job).is_err() {
                 self.0.saving.fetch_sub(1, Ordering::SeqCst);
@@ -457,7 +498,7 @@ impl SettingsManager {
         };
 
         // Single incremental broadcast for all changes
-        let told: Vec<SettingUpdate> = values.iter().map(|(key, value)| SettingUpdate { key: key.clone(), value: value.to_wire() }).collect();
+        let told: Vec<SettingUpdate> = values.iter().map(|(key, _, value)| SettingUpdate { key: key.clone(), value: value.to_wire() }).collect();
         match sent {
             Some(sent) => self.0.events.emit(SETTING_CHANGED_EVENT, serde_json::json!({ "updates": sent })),
             None => self.0.events.emit(SETTING_CHANGED_EVENT, SettingChanged { updates: told.clone() }),

@@ -206,18 +206,20 @@ Where the port knowingly does not do what the original does.
   which tells the page's updates as they came (their keys in their order, a missing `value`
   missing; one the page sent as `undefined` arrives missing too).
 - **`updateSettings`'s payload** (setup.rs `handle_update_settings`, tests/update_payload_golden.rs
-  against tests/golden/update_payload.json, 16 payloads): taken as the original takes it. No
-  payload, `updates` that is not iterable, a `null` in the list (the updates before it made in the
-  launcher's copy only), and a BigInt in the payload (after the change, from utils/ipc.ts's hash)
-  fail where and as the original fails. Two texts are not the source's: "e is not iterable", which
+  against tests/golden/update_payload.json, 31 payloads): taken as the original takes it, the
+  bridge's value (`Registry::handle_wire`, so no payload and null, and an `undefined` and a `null`
+  in the list, are two things). No payload, null, `updates` that is not iterable (an ArrayBuffer
+  too), a `null` or `undefined` in the list (the updates before it made in the launcher's copy
+  only), and a BigInt in the payload (after the change, from utils/ipc.ts's hash) fail where and
+  as the original fails. A text, a Map, a Set or a typed array as the list are gone through as
+  `for...of` goes through them, and an update that is no object, or whose `key` is no text, sets
+  what lodash's `set` makes of the key (`PageUpdate`: a number, null or undefined one key of its
+  text, a list each item a key, `settings.<String(key)>` for a nested setting's name), with the
+  windows told the list as it was sent. One text is not the source's: "e is not iterable", which
   run from the source is "updates is not iterable": the Electron launcher's bundle
   (release/app/dist/main/app.js, esbuild's minifier) names `change`'s parameter `e`, and that build
   is what the port replaces (the name is the minifier's choice, so another build of other source
-  could name it otherwise); and an `undefined` in the list, which reaches the handler as `null`
-  (ppo_ipc's `plain`), says "of null" where the original says "of undefined". Not taken as the
-  original takes it, refused with "updateSettings: the payload is not what the endpoint takes":
-  a text, a Map, a Set or bytes as the list (the original iterates them), and an update that is
-  no object or whose `key` is no text (the original sets the path `String(key)`).
+  could name it otherwise). A key that is a Date is not taken by its text (no page sends one).
 - **Threads.** Two changes made at the same moment from two threads are both made and saved in one
   order, but their messages and events may interleave; JavaScript had one thread. The saves run on
   a thread of the manager's own, one at a time in the order of the changes.

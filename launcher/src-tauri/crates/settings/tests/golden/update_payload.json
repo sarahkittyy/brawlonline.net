@@ -112,9 +112,100 @@
   },
   {
    "name": "no payload",
-   "payload": null,
+   "payload": {
+    "$ppo": "undefined"
+   },
    "answer": {
     "error": "TypeError: Cannot destructure property 'updates' of 'undefined' as it is undefined."
+   },
+   "told": [],
+   "file": "{\n  \"settings\": {\n    \"matchOfflineSplit\": true\n  }\n}",
+   "get": {
+    "accounts": {
+     "activeId": null,
+     "list": []
+    },
+    "settings": {
+     "isoPath": null,
+     "rootSlpPath": "<root>\\home\\Documents\\Brawl Online",
+     "enableNetplayReplays": true,
+     "useMonthlySubfolders": true,
+     "extraSlpPaths": [],
+     "launchGameOnPlay": true,
+     "playProjectPlusWith": "dolphin",
+     "onlineGame": "pplus",
+     "emissaryAutoUpdate": true,
+     "brawlbackCrossplay": true,
+     "hideBrawlbackOnHome": false,
+     "howToPlayAsked": false,
+     "brawlbackDelay": null,
+     "brawlbackBuffer": null,
+     "brawlbackMaxPing": 150,
+     "inputDelay": 0,
+     "offlineInputDelay": true,
+     "lastOnlineInputDelay": null,
+     "matchOfflineSplit": true,
+     "enableMusic": true,
+     "disableChat": false,
+     "quickChat": [
+      "ggs",
+      "brb",
+      "good luck",
+      "one more",
+      "sorry",
+      "lol",
+      "nerf jigglypuff",
+      "my b",
+      "gotta go",
+      "let's play again later",
+      "bad connection",
+      "one sec",
+      "well played",
+      "thanks",
+      "too good",
+      "that was fun"
+     ],
+     "potatoMode": false,
+     "disableScreenShake": false,
+     "redFlashLCancel": false,
+     "enableStreamGames": true,
+     "netplayNetwork": "",
+     "closeDolphinAfterSpectating": true,
+     "inputDisplay": {
+      "enabled": false,
+      "x": 20,
+      "y": 760,
+      "width": 220
+     },
+     "clipOnLrz": true,
+     "clipHotkeys": [],
+     "disableHighlightDetection": false,
+     "clipsFolder": null,
+     "clipResolution": 720,
+     "favoriteHighlights": [],
+     "manualClips": [],
+     "autoUpdateLauncher": true,
+     "hardwareAcceleration": true,
+     "netplayDolphinPath": null,
+     "playbackDolphinPath": null,
+     "gameFilesFolder": null,
+     "mainFolder": null,
+     "enableRankDisplay": true,
+     "notificationSounds": true,
+     "notificationVolume": 15,
+     "interfaceZoom": 100,
+     "themeColor": null,
+     "discordActivity": true,
+     "discordShowPlayers": true,
+     "discordButtons": false
+    }
+   }
+  },
+  {
+   "name": "payload null",
+   "payload": null,
+   "answer": {
+    "error": "TypeError: Cannot destructure property 'updates' of 'object null' as it is null."
    },
    "told": [],
    "file": "{\n  \"settings\": {\n    \"matchOfflineSplit\": true\n  }\n}",
@@ -1564,6 +1655,1530 @@
      "discordActivity": true,
      "discordShowPlayers": true,
      "discordButtons": false
+    }
+   }
+  },
+  {
+   "name": "updates a text",
+   "payload": {
+    "updates": "ab"
+   },
+   "answer": {
+    "result": {
+     "success": true
+    }
+   },
+   "told": [
+    {
+     "channel": "settings_settingChanged",
+     "payload": {
+      "updates": "ab"
+     }
+    }
+   ],
+   "file": "{\n  \"settings\": {\n    \"matchOfflineSplit\": true\n  }\n}",
+   "get": {
+    "accounts": {
+     "activeId": null,
+     "list": []
+    },
+    "settings": {
+     "isoPath": null,
+     "rootSlpPath": "<root>\\home\\Documents\\Brawl Online",
+     "enableNetplayReplays": true,
+     "useMonthlySubfolders": true,
+     "extraSlpPaths": [],
+     "launchGameOnPlay": true,
+     "playProjectPlusWith": "dolphin",
+     "onlineGame": "pplus",
+     "emissaryAutoUpdate": true,
+     "brawlbackCrossplay": true,
+     "hideBrawlbackOnHome": false,
+     "howToPlayAsked": false,
+     "brawlbackDelay": null,
+     "brawlbackBuffer": null,
+     "brawlbackMaxPing": 150,
+     "inputDelay": 0,
+     "offlineInputDelay": true,
+     "lastOnlineInputDelay": null,
+     "matchOfflineSplit": true,
+     "enableMusic": true,
+     "disableChat": false,
+     "quickChat": [
+      "ggs",
+      "brb",
+      "good luck",
+      "one more",
+      "sorry",
+      "lol",
+      "nerf jigglypuff",
+      "my b",
+      "gotta go",
+      "let's play again later",
+      "bad connection",
+      "one sec",
+      "well played",
+      "thanks",
+      "too good",
+      "that was fun"
+     ],
+     "potatoMode": false,
+     "disableScreenShake": false,
+     "redFlashLCancel": false,
+     "enableStreamGames": true,
+     "netplayNetwork": "",
+     "closeDolphinAfterSpectating": true,
+     "inputDisplay": {
+      "enabled": false,
+      "x": 20,
+      "y": 760,
+      "width": 220
+     },
+     "clipOnLrz": true,
+     "clipHotkeys": [],
+     "disableHighlightDetection": false,
+     "clipsFolder": null,
+     "clipResolution": 720,
+     "favoriteHighlights": [],
+     "manualClips": [],
+     "autoUpdateLauncher": true,
+     "hardwareAcceleration": true,
+     "netplayDolphinPath": null,
+     "playbackDolphinPath": null,
+     "gameFilesFolder": null,
+     "mainFolder": null,
+     "enableRankDisplay": true,
+     "notificationSounds": true,
+     "notificationVolume": 15,
+     "interfaceZoom": 100,
+     "themeColor": null,
+     "discordActivity": true,
+     "discordShowPlayers": true,
+     "discordButtons": false
+    },
+    "undefined": {
+     "$ppo": "undefined"
+    }
+   }
+  },
+  {
+   "name": "updates an empty text",
+   "payload": {
+    "updates": ""
+   },
+   "answer": {
+    "result": {
+     "success": true
+    }
+   },
+   "told": [
+    {
+     "channel": "settings_settingChanged",
+     "payload": {
+      "updates": ""
+     }
+    }
+   ],
+   "file": "{\n  \"settings\": {\n    \"matchOfflineSplit\": true\n  }\n}",
+   "get": {
+    "accounts": {
+     "activeId": null,
+     "list": []
+    },
+    "settings": {
+     "isoPath": null,
+     "rootSlpPath": "<root>\\home\\Documents\\Brawl Online",
+     "enableNetplayReplays": true,
+     "useMonthlySubfolders": true,
+     "extraSlpPaths": [],
+     "launchGameOnPlay": true,
+     "playProjectPlusWith": "dolphin",
+     "onlineGame": "pplus",
+     "emissaryAutoUpdate": true,
+     "brawlbackCrossplay": true,
+     "hideBrawlbackOnHome": false,
+     "howToPlayAsked": false,
+     "brawlbackDelay": null,
+     "brawlbackBuffer": null,
+     "brawlbackMaxPing": 150,
+     "inputDelay": 0,
+     "offlineInputDelay": true,
+     "lastOnlineInputDelay": null,
+     "matchOfflineSplit": true,
+     "enableMusic": true,
+     "disableChat": false,
+     "quickChat": [
+      "ggs",
+      "brb",
+      "good luck",
+      "one more",
+      "sorry",
+      "lol",
+      "nerf jigglypuff",
+      "my b",
+      "gotta go",
+      "let's play again later",
+      "bad connection",
+      "one sec",
+      "well played",
+      "thanks",
+      "too good",
+      "that was fun"
+     ],
+     "potatoMode": false,
+     "disableScreenShake": false,
+     "redFlashLCancel": false,
+     "enableStreamGames": true,
+     "netplayNetwork": "",
+     "closeDolphinAfterSpectating": true,
+     "inputDisplay": {
+      "enabled": false,
+      "x": 20,
+      "y": 760,
+      "width": 220
+     },
+     "clipOnLrz": true,
+     "clipHotkeys": [],
+     "disableHighlightDetection": false,
+     "clipsFolder": null,
+     "clipResolution": 720,
+     "favoriteHighlights": [],
+     "manualClips": [],
+     "autoUpdateLauncher": true,
+     "hardwareAcceleration": true,
+     "netplayDolphinPath": null,
+     "playbackDolphinPath": null,
+     "gameFilesFolder": null,
+     "mainFolder": null,
+     "enableRankDisplay": true,
+     "notificationSounds": true,
+     "notificationVolume": 15,
+     "interfaceZoom": 100,
+     "themeColor": null,
+     "discordActivity": true,
+     "discordShowPlayers": true,
+     "discordButtons": false
+    }
+   }
+  },
+  {
+   "name": "updates a Map",
+   "payload": {
+    "updates": {
+     "$ppo": "map",
+     "v": [
+      [
+       "potatoMode",
+       true
+      ]
+     ]
+    }
+   },
+   "answer": {
+    "result": {
+     "success": true
+    }
+   },
+   "told": [
+    {
+     "channel": "settings_settingChanged",
+     "payload": {
+      "updates": {
+       "$ppo": "map",
+       "v": [
+        [
+         "potatoMode",
+         true
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "file": "{\n  \"settings\": {\n    \"matchOfflineSplit\": true\n  }\n}",
+   "get": {
+    "accounts": {
+     "activeId": null,
+     "list": []
+    },
+    "settings": {
+     "isoPath": null,
+     "rootSlpPath": "<root>\\home\\Documents\\Brawl Online",
+     "enableNetplayReplays": true,
+     "useMonthlySubfolders": true,
+     "extraSlpPaths": [],
+     "launchGameOnPlay": true,
+     "playProjectPlusWith": "dolphin",
+     "onlineGame": "pplus",
+     "emissaryAutoUpdate": true,
+     "brawlbackCrossplay": true,
+     "hideBrawlbackOnHome": false,
+     "howToPlayAsked": false,
+     "brawlbackDelay": null,
+     "brawlbackBuffer": null,
+     "brawlbackMaxPing": 150,
+     "inputDelay": 0,
+     "offlineInputDelay": true,
+     "lastOnlineInputDelay": null,
+     "matchOfflineSplit": true,
+     "enableMusic": true,
+     "disableChat": false,
+     "quickChat": [
+      "ggs",
+      "brb",
+      "good luck",
+      "one more",
+      "sorry",
+      "lol",
+      "nerf jigglypuff",
+      "my b",
+      "gotta go",
+      "let's play again later",
+      "bad connection",
+      "one sec",
+      "well played",
+      "thanks",
+      "too good",
+      "that was fun"
+     ],
+     "potatoMode": false,
+     "disableScreenShake": false,
+     "redFlashLCancel": false,
+     "enableStreamGames": true,
+     "netplayNetwork": "",
+     "closeDolphinAfterSpectating": true,
+     "inputDisplay": {
+      "enabled": false,
+      "x": 20,
+      "y": 760,
+      "width": 220
+     },
+     "clipOnLrz": true,
+     "clipHotkeys": [],
+     "disableHighlightDetection": false,
+     "clipsFolder": null,
+     "clipResolution": 720,
+     "favoriteHighlights": [],
+     "manualClips": [],
+     "autoUpdateLauncher": true,
+     "hardwareAcceleration": true,
+     "netplayDolphinPath": null,
+     "playbackDolphinPath": null,
+     "gameFilesFolder": null,
+     "mainFolder": null,
+     "enableRankDisplay": true,
+     "notificationSounds": true,
+     "notificationVolume": 15,
+     "interfaceZoom": 100,
+     "themeColor": null,
+     "discordActivity": true,
+     "discordShowPlayers": true,
+     "discordButtons": false
+    },
+    "undefined": {
+     "$ppo": "undefined"
+    }
+   }
+  },
+  {
+   "name": "updates a Set",
+   "payload": {
+    "updates": {
+     "$ppo": "set",
+     "v": [
+      {
+       "key": "potatoMode",
+       "value": true
+      }
+     ]
+    }
+   },
+   "answer": {
+    "result": {
+     "success": true
+    }
+   },
+   "told": [
+    {
+     "channel": "settings_settingChanged",
+     "payload": {
+      "updates": {
+       "$ppo": "set",
+       "v": [
+        {
+         "key": "potatoMode",
+         "value": true
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "file": "{\n  \"settings\": {\n    \"matchOfflineSplit\": true,\n    \"potatoMode\": true\n  }\n}",
+   "get": {
+    "accounts": {
+     "activeId": null,
+     "list": []
+    },
+    "settings": {
+     "isoPath": null,
+     "rootSlpPath": "<root>\\home\\Documents\\Brawl Online",
+     "enableNetplayReplays": true,
+     "useMonthlySubfolders": true,
+     "extraSlpPaths": [],
+     "launchGameOnPlay": true,
+     "playProjectPlusWith": "dolphin",
+     "onlineGame": "pplus",
+     "emissaryAutoUpdate": true,
+     "brawlbackCrossplay": true,
+     "hideBrawlbackOnHome": false,
+     "howToPlayAsked": false,
+     "brawlbackDelay": null,
+     "brawlbackBuffer": null,
+     "brawlbackMaxPing": 150,
+     "inputDelay": 0,
+     "offlineInputDelay": true,
+     "lastOnlineInputDelay": null,
+     "matchOfflineSplit": true,
+     "enableMusic": true,
+     "disableChat": false,
+     "quickChat": [
+      "ggs",
+      "brb",
+      "good luck",
+      "one more",
+      "sorry",
+      "lol",
+      "nerf jigglypuff",
+      "my b",
+      "gotta go",
+      "let's play again later",
+      "bad connection",
+      "one sec",
+      "well played",
+      "thanks",
+      "too good",
+      "that was fun"
+     ],
+     "potatoMode": true,
+     "disableScreenShake": false,
+     "redFlashLCancel": false,
+     "enableStreamGames": true,
+     "netplayNetwork": "",
+     "closeDolphinAfterSpectating": true,
+     "inputDisplay": {
+      "enabled": false,
+      "x": 20,
+      "y": 760,
+      "width": 220
+     },
+     "clipOnLrz": true,
+     "clipHotkeys": [],
+     "disableHighlightDetection": false,
+     "clipsFolder": null,
+     "clipResolution": 720,
+     "favoriteHighlights": [],
+     "manualClips": [],
+     "autoUpdateLauncher": true,
+     "hardwareAcceleration": true,
+     "netplayDolphinPath": null,
+     "playbackDolphinPath": null,
+     "gameFilesFolder": null,
+     "mainFolder": null,
+     "enableRankDisplay": true,
+     "notificationSounds": true,
+     "notificationVolume": 15,
+     "interfaceZoom": 100,
+     "themeColor": null,
+     "discordActivity": true,
+     "discordShowPlayers": true,
+     "discordButtons": false
+    }
+   }
+  },
+  {
+   "name": "updates bytes",
+   "payload": {
+    "updates": {
+     "$ppo": "bytes",
+     "t": "Uint8Array",
+     "v": "AQI="
+    }
+   },
+   "answer": {
+    "result": {
+     "success": true
+    }
+   },
+   "told": [
+    {
+     "channel": "settings_settingChanged",
+     "payload": {
+      "updates": {
+       "$ppo": "bytes",
+       "t": "Uint8Array",
+       "v": "AQI="
+      }
+     }
+    }
+   ],
+   "file": "{\n  \"settings\": {\n    \"matchOfflineSplit\": true\n  }\n}",
+   "get": {
+    "accounts": {
+     "activeId": null,
+     "list": []
+    },
+    "settings": {
+     "isoPath": null,
+     "rootSlpPath": "<root>\\home\\Documents\\Brawl Online",
+     "enableNetplayReplays": true,
+     "useMonthlySubfolders": true,
+     "extraSlpPaths": [],
+     "launchGameOnPlay": true,
+     "playProjectPlusWith": "dolphin",
+     "onlineGame": "pplus",
+     "emissaryAutoUpdate": true,
+     "brawlbackCrossplay": true,
+     "hideBrawlbackOnHome": false,
+     "howToPlayAsked": false,
+     "brawlbackDelay": null,
+     "brawlbackBuffer": null,
+     "brawlbackMaxPing": 150,
+     "inputDelay": 0,
+     "offlineInputDelay": true,
+     "lastOnlineInputDelay": null,
+     "matchOfflineSplit": true,
+     "enableMusic": true,
+     "disableChat": false,
+     "quickChat": [
+      "ggs",
+      "brb",
+      "good luck",
+      "one more",
+      "sorry",
+      "lol",
+      "nerf jigglypuff",
+      "my b",
+      "gotta go",
+      "let's play again later",
+      "bad connection",
+      "one sec",
+      "well played",
+      "thanks",
+      "too good",
+      "that was fun"
+     ],
+     "potatoMode": false,
+     "disableScreenShake": false,
+     "redFlashLCancel": false,
+     "enableStreamGames": true,
+     "netplayNetwork": "",
+     "closeDolphinAfterSpectating": true,
+     "inputDisplay": {
+      "enabled": false,
+      "x": 20,
+      "y": 760,
+      "width": 220
+     },
+     "clipOnLrz": true,
+     "clipHotkeys": [],
+     "disableHighlightDetection": false,
+     "clipsFolder": null,
+     "clipResolution": 720,
+     "favoriteHighlights": [],
+     "manualClips": [],
+     "autoUpdateLauncher": true,
+     "hardwareAcceleration": true,
+     "netplayDolphinPath": null,
+     "playbackDolphinPath": null,
+     "gameFilesFolder": null,
+     "mainFolder": null,
+     "enableRankDisplay": true,
+     "notificationSounds": true,
+     "notificationVolume": 15,
+     "interfaceZoom": 100,
+     "themeColor": null,
+     "discordActivity": true,
+     "discordShowPlayers": true,
+     "discordButtons": false
+    },
+    "undefined": {
+     "$ppo": "undefined"
+    }
+   }
+  },
+  {
+   "name": "updates empty bytes",
+   "payload": {
+    "updates": {
+     "$ppo": "bytes",
+     "t": "Uint8Array",
+     "v": ""
+    }
+   },
+   "answer": {
+    "result": {
+     "success": true
+    }
+   },
+   "told": [
+    {
+     "channel": "settings_settingChanged",
+     "payload": {
+      "updates": {
+       "$ppo": "bytes",
+       "t": "Uint8Array",
+       "v": ""
+      }
+     }
+    }
+   ],
+   "file": "{\n  \"settings\": {\n    \"matchOfflineSplit\": true\n  }\n}",
+   "get": {
+    "accounts": {
+     "activeId": null,
+     "list": []
+    },
+    "settings": {
+     "isoPath": null,
+     "rootSlpPath": "<root>\\home\\Documents\\Brawl Online",
+     "enableNetplayReplays": true,
+     "useMonthlySubfolders": true,
+     "extraSlpPaths": [],
+     "launchGameOnPlay": true,
+     "playProjectPlusWith": "dolphin",
+     "onlineGame": "pplus",
+     "emissaryAutoUpdate": true,
+     "brawlbackCrossplay": true,
+     "hideBrawlbackOnHome": false,
+     "howToPlayAsked": false,
+     "brawlbackDelay": null,
+     "brawlbackBuffer": null,
+     "brawlbackMaxPing": 150,
+     "inputDelay": 0,
+     "offlineInputDelay": true,
+     "lastOnlineInputDelay": null,
+     "matchOfflineSplit": true,
+     "enableMusic": true,
+     "disableChat": false,
+     "quickChat": [
+      "ggs",
+      "brb",
+      "good luck",
+      "one more",
+      "sorry",
+      "lol",
+      "nerf jigglypuff",
+      "my b",
+      "gotta go",
+      "let's play again later",
+      "bad connection",
+      "one sec",
+      "well played",
+      "thanks",
+      "too good",
+      "that was fun"
+     ],
+     "potatoMode": false,
+     "disableScreenShake": false,
+     "redFlashLCancel": false,
+     "enableStreamGames": true,
+     "netplayNetwork": "",
+     "closeDolphinAfterSpectating": true,
+     "inputDisplay": {
+      "enabled": false,
+      "x": 20,
+      "y": 760,
+      "width": 220
+     },
+     "clipOnLrz": true,
+     "clipHotkeys": [],
+     "disableHighlightDetection": false,
+     "clipsFolder": null,
+     "clipResolution": 720,
+     "favoriteHighlights": [],
+     "manualClips": [],
+     "autoUpdateLauncher": true,
+     "hardwareAcceleration": true,
+     "netplayDolphinPath": null,
+     "playbackDolphinPath": null,
+     "gameFilesFolder": null,
+     "mainFolder": null,
+     "enableRankDisplay": true,
+     "notificationSounds": true,
+     "notificationVolume": 15,
+     "interfaceZoom": 100,
+     "themeColor": null,
+     "discordActivity": true,
+     "discordShowPlayers": true,
+     "discordButtons": false
+    }
+   }
+  },
+  {
+   "name": "updates an ArrayBuffer",
+   "payload": {
+    "updates": {
+     "$ppo": "bytes",
+     "t": "ArrayBuffer",
+     "v": "AQI="
+    }
+   },
+   "answer": {
+    "error": "TypeError: updates is not iterable"
+   },
+   "told": [],
+   "file": "{\n  \"settings\": {\n    \"matchOfflineSplit\": true\n  }\n}",
+   "get": {
+    "accounts": {
+     "activeId": null,
+     "list": []
+    },
+    "settings": {
+     "isoPath": null,
+     "rootSlpPath": "<root>\\home\\Documents\\Brawl Online",
+     "enableNetplayReplays": true,
+     "useMonthlySubfolders": true,
+     "extraSlpPaths": [],
+     "launchGameOnPlay": true,
+     "playProjectPlusWith": "dolphin",
+     "onlineGame": "pplus",
+     "emissaryAutoUpdate": true,
+     "brawlbackCrossplay": true,
+     "hideBrawlbackOnHome": false,
+     "howToPlayAsked": false,
+     "brawlbackDelay": null,
+     "brawlbackBuffer": null,
+     "brawlbackMaxPing": 150,
+     "inputDelay": 0,
+     "offlineInputDelay": true,
+     "lastOnlineInputDelay": null,
+     "matchOfflineSplit": true,
+     "enableMusic": true,
+     "disableChat": false,
+     "quickChat": [
+      "ggs",
+      "brb",
+      "good luck",
+      "one more",
+      "sorry",
+      "lol",
+      "nerf jigglypuff",
+      "my b",
+      "gotta go",
+      "let's play again later",
+      "bad connection",
+      "one sec",
+      "well played",
+      "thanks",
+      "too good",
+      "that was fun"
+     ],
+     "potatoMode": false,
+     "disableScreenShake": false,
+     "redFlashLCancel": false,
+     "enableStreamGames": true,
+     "netplayNetwork": "",
+     "closeDolphinAfterSpectating": true,
+     "inputDisplay": {
+      "enabled": false,
+      "x": 20,
+      "y": 760,
+      "width": 220
+     },
+     "clipOnLrz": true,
+     "clipHotkeys": [],
+     "disableHighlightDetection": false,
+     "clipsFolder": null,
+     "clipResolution": 720,
+     "favoriteHighlights": [],
+     "manualClips": [],
+     "autoUpdateLauncher": true,
+     "hardwareAcceleration": true,
+     "netplayDolphinPath": null,
+     "playbackDolphinPath": null,
+     "gameFilesFolder": null,
+     "mainFolder": null,
+     "enableRankDisplay": true,
+     "notificationSounds": true,
+     "notificationVolume": 15,
+     "interfaceZoom": 100,
+     "themeColor": null,
+     "discordActivity": true,
+     "discordShowPlayers": true,
+     "discordButtons": false
+    }
+   }
+  },
+  {
+   "name": "a key that is a number",
+   "payload": {
+    "updates": [
+     {
+      "key": 5,
+      "value": 1
+     }
+    ]
+   },
+   "answer": {
+    "result": {
+     "success": true
+    }
+   },
+   "told": [
+    {
+     "channel": "settings_settingChanged",
+     "payload": {
+      "updates": [
+       {
+        "key": 5,
+        "value": 1
+       }
+      ]
+     }
+    }
+   ],
+   "file": "{\n  \"5\": 1,\n  \"settings\": {\n    \"matchOfflineSplit\": true\n  }\n}",
+   "get": {
+    "5": 1,
+    "accounts": {
+     "activeId": null,
+     "list": []
+    },
+    "settings": {
+     "isoPath": null,
+     "rootSlpPath": "<root>\\home\\Documents\\Brawl Online",
+     "enableNetplayReplays": true,
+     "useMonthlySubfolders": true,
+     "extraSlpPaths": [],
+     "launchGameOnPlay": true,
+     "playProjectPlusWith": "dolphin",
+     "onlineGame": "pplus",
+     "emissaryAutoUpdate": true,
+     "brawlbackCrossplay": true,
+     "hideBrawlbackOnHome": false,
+     "howToPlayAsked": false,
+     "brawlbackDelay": null,
+     "brawlbackBuffer": null,
+     "brawlbackMaxPing": 150,
+     "inputDelay": 0,
+     "offlineInputDelay": true,
+     "lastOnlineInputDelay": null,
+     "matchOfflineSplit": true,
+     "enableMusic": true,
+     "disableChat": false,
+     "quickChat": [
+      "ggs",
+      "brb",
+      "good luck",
+      "one more",
+      "sorry",
+      "lol",
+      "nerf jigglypuff",
+      "my b",
+      "gotta go",
+      "let's play again later",
+      "bad connection",
+      "one sec",
+      "well played",
+      "thanks",
+      "too good",
+      "that was fun"
+     ],
+     "potatoMode": false,
+     "disableScreenShake": false,
+     "redFlashLCancel": false,
+     "enableStreamGames": true,
+     "netplayNetwork": "",
+     "closeDolphinAfterSpectating": true,
+     "inputDisplay": {
+      "enabled": false,
+      "x": 20,
+      "y": 760,
+      "width": 220
+     },
+     "clipOnLrz": true,
+     "clipHotkeys": [],
+     "disableHighlightDetection": false,
+     "clipsFolder": null,
+     "clipResolution": 720,
+     "favoriteHighlights": [],
+     "manualClips": [],
+     "autoUpdateLauncher": true,
+     "hardwareAcceleration": true,
+     "netplayDolphinPath": null,
+     "playbackDolphinPath": null,
+     "gameFilesFolder": null,
+     "mainFolder": null,
+     "enableRankDisplay": true,
+     "notificationSounds": true,
+     "notificationVolume": 15,
+     "interfaceZoom": 100,
+     "themeColor": null,
+     "discordActivity": true,
+     "discordShowPlayers": true,
+     "discordButtons": false
+    }
+   }
+  },
+  {
+   "name": "a key that is null",
+   "payload": {
+    "updates": [
+     {
+      "key": null,
+      "value": 1
+     }
+    ]
+   },
+   "answer": {
+    "result": {
+     "success": true
+    }
+   },
+   "told": [
+    {
+     "channel": "settings_settingChanged",
+     "payload": {
+      "updates": [
+       {
+        "key": null,
+        "value": 1
+       }
+      ]
+     }
+    }
+   ],
+   "file": "{\n  \"settings\": {\n    \"matchOfflineSplit\": true\n  },\n  \"null\": 1\n}",
+   "get": {
+    "accounts": {
+     "activeId": null,
+     "list": []
+    },
+    "settings": {
+     "isoPath": null,
+     "rootSlpPath": "<root>\\home\\Documents\\Brawl Online",
+     "enableNetplayReplays": true,
+     "useMonthlySubfolders": true,
+     "extraSlpPaths": [],
+     "launchGameOnPlay": true,
+     "playProjectPlusWith": "dolphin",
+     "onlineGame": "pplus",
+     "emissaryAutoUpdate": true,
+     "brawlbackCrossplay": true,
+     "hideBrawlbackOnHome": false,
+     "howToPlayAsked": false,
+     "brawlbackDelay": null,
+     "brawlbackBuffer": null,
+     "brawlbackMaxPing": 150,
+     "inputDelay": 0,
+     "offlineInputDelay": true,
+     "lastOnlineInputDelay": null,
+     "matchOfflineSplit": true,
+     "enableMusic": true,
+     "disableChat": false,
+     "quickChat": [
+      "ggs",
+      "brb",
+      "good luck",
+      "one more",
+      "sorry",
+      "lol",
+      "nerf jigglypuff",
+      "my b",
+      "gotta go",
+      "let's play again later",
+      "bad connection",
+      "one sec",
+      "well played",
+      "thanks",
+      "too good",
+      "that was fun"
+     ],
+     "potatoMode": false,
+     "disableScreenShake": false,
+     "redFlashLCancel": false,
+     "enableStreamGames": true,
+     "netplayNetwork": "",
+     "closeDolphinAfterSpectating": true,
+     "inputDisplay": {
+      "enabled": false,
+      "x": 20,
+      "y": 760,
+      "width": 220
+     },
+     "clipOnLrz": true,
+     "clipHotkeys": [],
+     "disableHighlightDetection": false,
+     "clipsFolder": null,
+     "clipResolution": 720,
+     "favoriteHighlights": [],
+     "manualClips": [],
+     "autoUpdateLauncher": true,
+     "hardwareAcceleration": true,
+     "netplayDolphinPath": null,
+     "playbackDolphinPath": null,
+     "gameFilesFolder": null,
+     "mainFolder": null,
+     "enableRankDisplay": true,
+     "notificationSounds": true,
+     "notificationVolume": 15,
+     "interfaceZoom": 100,
+     "themeColor": null,
+     "discordActivity": true,
+     "discordShowPlayers": true,
+     "discordButtons": false
+    },
+    "null": 1
+   }
+  },
+  {
+   "name": "an update without a key",
+   "payload": {
+    "updates": [
+     {
+      "value": 1
+     }
+    ]
+   },
+   "answer": {
+    "result": {
+     "success": true
+    }
+   },
+   "told": [
+    {
+     "channel": "settings_settingChanged",
+     "payload": {
+      "updates": [
+       {
+        "value": 1
+       }
+      ]
+     }
+    }
+   ],
+   "file": "{\n  \"settings\": {\n    \"matchOfflineSplit\": true\n  },\n  \"undefined\": 1\n}",
+   "get": {
+    "accounts": {
+     "activeId": null,
+     "list": []
+    },
+    "settings": {
+     "isoPath": null,
+     "rootSlpPath": "<root>\\home\\Documents\\Brawl Online",
+     "enableNetplayReplays": true,
+     "useMonthlySubfolders": true,
+     "extraSlpPaths": [],
+     "launchGameOnPlay": true,
+     "playProjectPlusWith": "dolphin",
+     "onlineGame": "pplus",
+     "emissaryAutoUpdate": true,
+     "brawlbackCrossplay": true,
+     "hideBrawlbackOnHome": false,
+     "howToPlayAsked": false,
+     "brawlbackDelay": null,
+     "brawlbackBuffer": null,
+     "brawlbackMaxPing": 150,
+     "inputDelay": 0,
+     "offlineInputDelay": true,
+     "lastOnlineInputDelay": null,
+     "matchOfflineSplit": true,
+     "enableMusic": true,
+     "disableChat": false,
+     "quickChat": [
+      "ggs",
+      "brb",
+      "good luck",
+      "one more",
+      "sorry",
+      "lol",
+      "nerf jigglypuff",
+      "my b",
+      "gotta go",
+      "let's play again later",
+      "bad connection",
+      "one sec",
+      "well played",
+      "thanks",
+      "too good",
+      "that was fun"
+     ],
+     "potatoMode": false,
+     "disableScreenShake": false,
+     "redFlashLCancel": false,
+     "enableStreamGames": true,
+     "netplayNetwork": "",
+     "closeDolphinAfterSpectating": true,
+     "inputDisplay": {
+      "enabled": false,
+      "x": 20,
+      "y": 760,
+      "width": 220
+     },
+     "clipOnLrz": true,
+     "clipHotkeys": [],
+     "disableHighlightDetection": false,
+     "clipsFolder": null,
+     "clipResolution": 720,
+     "favoriteHighlights": [],
+     "manualClips": [],
+     "autoUpdateLauncher": true,
+     "hardwareAcceleration": true,
+     "netplayDolphinPath": null,
+     "playbackDolphinPath": null,
+     "gameFilesFolder": null,
+     "mainFolder": null,
+     "enableRankDisplay": true,
+     "notificationSounds": true,
+     "notificationVolume": 15,
+     "interfaceZoom": 100,
+     "themeColor": null,
+     "discordActivity": true,
+     "discordShowPlayers": true,
+     "discordButtons": false
+    },
+    "undefined": 1
+   }
+  },
+  {
+   "name": "a key that is a list",
+   "payload": {
+    "updates": [
+     {
+      "key": [
+       "potatoMode"
+      ],
+      "value": true
+     }
+    ]
+   },
+   "answer": {
+    "result": {
+     "success": true
+    }
+   },
+   "told": [
+    {
+     "channel": "settings_settingChanged",
+     "payload": {
+      "updates": [
+       {
+        "key": [
+         "potatoMode"
+        ],
+        "value": true
+       }
+      ]
+     }
+    }
+   ],
+   "file": "{\n  \"settings\": {\n    \"matchOfflineSplit\": true,\n    \"potatoMode\": true\n  }\n}",
+   "get": {
+    "accounts": {
+     "activeId": null,
+     "list": []
+    },
+    "settings": {
+     "isoPath": null,
+     "rootSlpPath": "<root>\\home\\Documents\\Brawl Online",
+     "enableNetplayReplays": true,
+     "useMonthlySubfolders": true,
+     "extraSlpPaths": [],
+     "launchGameOnPlay": true,
+     "playProjectPlusWith": "dolphin",
+     "onlineGame": "pplus",
+     "emissaryAutoUpdate": true,
+     "brawlbackCrossplay": true,
+     "hideBrawlbackOnHome": false,
+     "howToPlayAsked": false,
+     "brawlbackDelay": null,
+     "brawlbackBuffer": null,
+     "brawlbackMaxPing": 150,
+     "inputDelay": 0,
+     "offlineInputDelay": true,
+     "lastOnlineInputDelay": null,
+     "matchOfflineSplit": true,
+     "enableMusic": true,
+     "disableChat": false,
+     "quickChat": [
+      "ggs",
+      "brb",
+      "good luck",
+      "one more",
+      "sorry",
+      "lol",
+      "nerf jigglypuff",
+      "my b",
+      "gotta go",
+      "let's play again later",
+      "bad connection",
+      "one sec",
+      "well played",
+      "thanks",
+      "too good",
+      "that was fun"
+     ],
+     "potatoMode": true,
+     "disableScreenShake": false,
+     "redFlashLCancel": false,
+     "enableStreamGames": true,
+     "netplayNetwork": "",
+     "closeDolphinAfterSpectating": true,
+     "inputDisplay": {
+      "enabled": false,
+      "x": 20,
+      "y": 760,
+      "width": 220
+     },
+     "clipOnLrz": true,
+     "clipHotkeys": [],
+     "disableHighlightDetection": false,
+     "clipsFolder": null,
+     "clipResolution": 720,
+     "favoriteHighlights": [],
+     "manualClips": [],
+     "autoUpdateLauncher": true,
+     "hardwareAcceleration": true,
+     "netplayDolphinPath": null,
+     "playbackDolphinPath": null,
+     "gameFilesFolder": null,
+     "mainFolder": null,
+     "enableRankDisplay": true,
+     "notificationSounds": true,
+     "notificationVolume": 15,
+     "interfaceZoom": 100,
+     "themeColor": null,
+     "discordActivity": true,
+     "discordShowPlayers": true,
+     "discordButtons": false
+    }
+   }
+  },
+  {
+   "name": "an update that is a number",
+   "payload": {
+    "updates": [
+     5
+    ]
+   },
+   "answer": {
+    "result": {
+     "success": true
+    }
+   },
+   "told": [
+    {
+     "channel": "settings_settingChanged",
+     "payload": {
+      "updates": [
+       5
+      ]
+     }
+    }
+   ],
+   "file": "{\n  \"settings\": {\n    \"matchOfflineSplit\": true\n  }\n}",
+   "get": {
+    "accounts": {
+     "activeId": null,
+     "list": []
+    },
+    "settings": {
+     "isoPath": null,
+     "rootSlpPath": "<root>\\home\\Documents\\Brawl Online",
+     "enableNetplayReplays": true,
+     "useMonthlySubfolders": true,
+     "extraSlpPaths": [],
+     "launchGameOnPlay": true,
+     "playProjectPlusWith": "dolphin",
+     "onlineGame": "pplus",
+     "emissaryAutoUpdate": true,
+     "brawlbackCrossplay": true,
+     "hideBrawlbackOnHome": false,
+     "howToPlayAsked": false,
+     "brawlbackDelay": null,
+     "brawlbackBuffer": null,
+     "brawlbackMaxPing": 150,
+     "inputDelay": 0,
+     "offlineInputDelay": true,
+     "lastOnlineInputDelay": null,
+     "matchOfflineSplit": true,
+     "enableMusic": true,
+     "disableChat": false,
+     "quickChat": [
+      "ggs",
+      "brb",
+      "good luck",
+      "one more",
+      "sorry",
+      "lol",
+      "nerf jigglypuff",
+      "my b",
+      "gotta go",
+      "let's play again later",
+      "bad connection",
+      "one sec",
+      "well played",
+      "thanks",
+      "too good",
+      "that was fun"
+     ],
+     "potatoMode": false,
+     "disableScreenShake": false,
+     "redFlashLCancel": false,
+     "enableStreamGames": true,
+     "netplayNetwork": "",
+     "closeDolphinAfterSpectating": true,
+     "inputDisplay": {
+      "enabled": false,
+      "x": 20,
+      "y": 760,
+      "width": 220
+     },
+     "clipOnLrz": true,
+     "clipHotkeys": [],
+     "disableHighlightDetection": false,
+     "clipsFolder": null,
+     "clipResolution": 720,
+     "favoriteHighlights": [],
+     "manualClips": [],
+     "autoUpdateLauncher": true,
+     "hardwareAcceleration": true,
+     "netplayDolphinPath": null,
+     "playbackDolphinPath": null,
+     "gameFilesFolder": null,
+     "mainFolder": null,
+     "enableRankDisplay": true,
+     "notificationSounds": true,
+     "notificationVolume": 15,
+     "interfaceZoom": 100,
+     "themeColor": null,
+     "discordActivity": true,
+     "discordShowPlayers": true,
+     "discordButtons": false
+    },
+    "undefined": {
+     "$ppo": "undefined"
+    }
+   }
+  },
+  {
+   "name": "an update that is a text",
+   "payload": {
+    "updates": [
+     "potatoMode"
+    ]
+   },
+   "answer": {
+    "result": {
+     "success": true
+    }
+   },
+   "told": [
+    {
+     "channel": "settings_settingChanged",
+     "payload": {
+      "updates": [
+       "potatoMode"
+      ]
+     }
+    }
+   ],
+   "file": "{\n  \"settings\": {\n    \"matchOfflineSplit\": true\n  }\n}",
+   "get": {
+    "accounts": {
+     "activeId": null,
+     "list": []
+    },
+    "settings": {
+     "isoPath": null,
+     "rootSlpPath": "<root>\\home\\Documents\\Brawl Online",
+     "enableNetplayReplays": true,
+     "useMonthlySubfolders": true,
+     "extraSlpPaths": [],
+     "launchGameOnPlay": true,
+     "playProjectPlusWith": "dolphin",
+     "onlineGame": "pplus",
+     "emissaryAutoUpdate": true,
+     "brawlbackCrossplay": true,
+     "hideBrawlbackOnHome": false,
+     "howToPlayAsked": false,
+     "brawlbackDelay": null,
+     "brawlbackBuffer": null,
+     "brawlbackMaxPing": 150,
+     "inputDelay": 0,
+     "offlineInputDelay": true,
+     "lastOnlineInputDelay": null,
+     "matchOfflineSplit": true,
+     "enableMusic": true,
+     "disableChat": false,
+     "quickChat": [
+      "ggs",
+      "brb",
+      "good luck",
+      "one more",
+      "sorry",
+      "lol",
+      "nerf jigglypuff",
+      "my b",
+      "gotta go",
+      "let's play again later",
+      "bad connection",
+      "one sec",
+      "well played",
+      "thanks",
+      "too good",
+      "that was fun"
+     ],
+     "potatoMode": false,
+     "disableScreenShake": false,
+     "redFlashLCancel": false,
+     "enableStreamGames": true,
+     "netplayNetwork": "",
+     "closeDolphinAfterSpectating": true,
+     "inputDisplay": {
+      "enabled": false,
+      "x": 20,
+      "y": 760,
+      "width": 220
+     },
+     "clipOnLrz": true,
+     "clipHotkeys": [],
+     "disableHighlightDetection": false,
+     "clipsFolder": null,
+     "clipResolution": 720,
+     "favoriteHighlights": [],
+     "manualClips": [],
+     "autoUpdateLauncher": true,
+     "hardwareAcceleration": true,
+     "netplayDolphinPath": null,
+     "playbackDolphinPath": null,
+     "gameFilesFolder": null,
+     "mainFolder": null,
+     "enableRankDisplay": true,
+     "notificationSounds": true,
+     "notificationVolume": 15,
+     "interfaceZoom": 100,
+     "themeColor": null,
+     "discordActivity": true,
+     "discordShowPlayers": true,
+     "discordButtons": false
+    },
+    "undefined": {
+     "$ppo": "undefined"
+    }
+   }
+  },
+  {
+   "name": "an update that is a list",
+   "payload": {
+    "updates": [
+     [
+      "potatoMode",
+      true
+     ]
+    ]
+   },
+   "answer": {
+    "result": {
+     "success": true
+    }
+   },
+   "told": [
+    {
+     "channel": "settings_settingChanged",
+     "payload": {
+      "updates": [
+       [
+        "potatoMode",
+        true
+       ]
+      ]
+     }
+    }
+   ],
+   "file": "{\n  \"settings\": {\n    \"matchOfflineSplit\": true\n  }\n}",
+   "get": {
+    "accounts": {
+     "activeId": null,
+     "list": []
+    },
+    "settings": {
+     "isoPath": null,
+     "rootSlpPath": "<root>\\home\\Documents\\Brawl Online",
+     "enableNetplayReplays": true,
+     "useMonthlySubfolders": true,
+     "extraSlpPaths": [],
+     "launchGameOnPlay": true,
+     "playProjectPlusWith": "dolphin",
+     "onlineGame": "pplus",
+     "emissaryAutoUpdate": true,
+     "brawlbackCrossplay": true,
+     "hideBrawlbackOnHome": false,
+     "howToPlayAsked": false,
+     "brawlbackDelay": null,
+     "brawlbackBuffer": null,
+     "brawlbackMaxPing": 150,
+     "inputDelay": 0,
+     "offlineInputDelay": true,
+     "lastOnlineInputDelay": null,
+     "matchOfflineSplit": true,
+     "enableMusic": true,
+     "disableChat": false,
+     "quickChat": [
+      "ggs",
+      "brb",
+      "good luck",
+      "one more",
+      "sorry",
+      "lol",
+      "nerf jigglypuff",
+      "my b",
+      "gotta go",
+      "let's play again later",
+      "bad connection",
+      "one sec",
+      "well played",
+      "thanks",
+      "too good",
+      "that was fun"
+     ],
+     "potatoMode": false,
+     "disableScreenShake": false,
+     "redFlashLCancel": false,
+     "enableStreamGames": true,
+     "netplayNetwork": "",
+     "closeDolphinAfterSpectating": true,
+     "inputDisplay": {
+      "enabled": false,
+      "x": 20,
+      "y": 760,
+      "width": 220
+     },
+     "clipOnLrz": true,
+     "clipHotkeys": [],
+     "disableHighlightDetection": false,
+     "clipsFolder": null,
+     "clipResolution": 720,
+     "favoriteHighlights": [],
+     "manualClips": [],
+     "autoUpdateLauncher": true,
+     "hardwareAcceleration": true,
+     "netplayDolphinPath": null,
+     "playbackDolphinPath": null,
+     "gameFilesFolder": null,
+     "mainFolder": null,
+     "enableRankDisplay": true,
+     "notificationSounds": true,
+     "notificationVolume": 15,
+     "interfaceZoom": 100,
+     "themeColor": null,
+     "discordActivity": true,
+     "discordShowPlayers": true,
+     "discordButtons": false
+    },
+    "undefined": {
+     "$ppo": "undefined"
     }
    }
   }

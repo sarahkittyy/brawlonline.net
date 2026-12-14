@@ -13,9 +13,8 @@
 //! is that here.
 
 use crate::ipc::{GET_APP_SETTINGS_SYNC, UPDATE_SETTINGS};
-use crate::types::SettingUpdate;
 use crate::js_value::JsValue;
-use crate::settings_manager::SettingsManager;
+use crate::settings_manager::{PageUpdate, SettingsManager};
 use crate::SettingsError;
 use futures::future::BoxFuture;
 use futures::stream::FuturesUnordered;
@@ -300,17 +299,19 @@ pub fn setup(registry: &mut Registry, deps: SettingsSetup) {
 ///   iterable");
 /// - a list with `null` or `undefined` in it: the updates before it are made in the launcher's copy only (no save, no
 ///   message, no event), then "Cannot read properties of null (reading 'key')";
+/// - anything else `for...of` goes through (a text by its characters, a Map by its entries, a Set, a typed array)
+///   gives its items as updates; an item's `key` and `value` are its own properties (a primitive's, a list's are
+///   undefined), the key any value (`PageUpdate`), and the windows are told `updates` as it was sent;
 /// - after the handler, utils/ipc.ts writes the payload as JSON for its hash: a BigInt in it rejects then, the change
 ///   made and saved.
 ///
-/// What the port does not take as the original does (a text, a Map, a Set or bytes as the list, an update that is no
-/// object or whose key is no text) is refused as before: PORT_NOTES.md, "Differences".
+/// The handler takes the bridge's value (`handle_wire`): a null payload is null, an `undefined` in the list undefined.
 pub fn handle_update_settings(registry: &mut Registry, settings: SettingsManager) {
-    registry.handle(UPDATE_SETTINGS, move |payload: Value| {
+    registry.handle_wire(UPDATE_SETTINGS, move |payload: Value| {
         let settings = settings.clone();
         async move {
             let (updates, sent) = updates_of(&payload, &settings)?;
-            settings.update_settings_as_sent(updates, sent).await?;
+            settings.update_settings_from_page(updates, sent).await?;
             if has_bigint(&payload) {
                 return Err(IpcError::named("TypeError", "Do not know how to serialize a BigInt"));
             }
@@ -323,38 +324,133 @@ fn tag(value: &Value) -> Option<&str> {
     value.as_object()?.get("$ppo")?.as_str()
 }
 
-/// The updates of `{ updates }`, or the TypeError reading them throws.
-fn updates_of(payload: &Value, settings: &SettingsManager) -> Result<(Vec<SettingUpdate>, Vec<Value>), IpcError> {
-    let type_error = |message: &str| IpcError::named("TypeError", message);
-    if payload.is_null() {
-        return Err(type_error("Cannot destructure property 'updates' of 'undefined' as it is undefined."));
+/// `v[key]` of a value that is not undefined or null: a plain object's own property; a primitive's,
+/// a list's and another object's (the keys read here are no methods) are undefined.
+fn prop(v: &JsValue, key: &str) -> JsValue {
+    match v {
+        JsValue::Object(object) => object.get(key).cloned().unwrap_or(JsValue::Undefined),
+        _ => JsValue::Undefined,
     }
-    let not_taken = |what: &str| IpcError::new(format!("{UPDATE_SETTINGS}: the payload is not what the endpoint takes: {what}"));
-    let items = match payload.get("updates") {
-        Some(Value::Array(items)) => items,
-        Some(Value::String(_)) => return Err(not_taken("a text for the list")),
-        Some(value) if matches!(tag(value), Some("map" | "set" | "bytes")) => return Err(not_taken("a Map, a Set or bytes for the list")),
-        _ => return Err(type_error("e is not iterable")),
+}
+
+/// The items `for (const update of updates)` goes through, or None when `updates` is not iterable.
+fn iterated(updates: &JsValue) -> Option<Vec<JsValue>> {
+    match updates {
+        JsValue::Array(items) => Some(items.clone()),
+        // (By code points: a pair is one item.)
+        JsValue::String(text) => Some(text.chars().map(|c| JsValue::String(c.to_string())).collect()),
+        JsValue::Other(tagged) => {
+            let v = tagged.get("v");
+            match tag(tagged)? {
+                "map" => Some(v?.as_array()?.iter().map(|pair| JsValue::Array(pair.as_array().map(|kv| kv.iter().map(JsValue::from_wire).collect()).unwrap_or_default())).collect()),
+                "set" => Some(v?.as_array()?.iter().map(JsValue::from_wire).collect()),
+                "bytes" => typed_array_items(tagged.get("t").and_then(Value::as_str).unwrap_or("Uint8Array"), &ppo_ipc::js::base64_decode(v?.as_str()?)?),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+/// A typed array's elements (an ArrayBuffer and a DataView are not iterable).
+fn typed_array_items(t: &str, bytes: &[u8]) -> Option<Vec<JsValue>> {
+    let numbers = |size: usize, read: &dyn Fn(&[u8]) -> f64| Some(bytes.chunks_exact(size).map(|b| JsValue::Number(read(b))).collect());
+    let bigints = |read: &dyn Fn(&[u8]) -> String| {
+        Some(bytes.chunks_exact(8).map(|b| JsValue::Other(serde_json::json!({ "$ppo": "bigint", "v": read(b) }))).collect())
     };
-    let mut updates = Vec::with_capacity(items.len());
-    for item in items {
-        let nothing = if item.is_null() {
-            Some("null")
-        } else if tag(item) == Some("undefined") {
-            Some("undefined")
-        } else {
-            None
-        };
-        if let Some(nothing) = nothing {
-            settings.set_unsaved(&updates);
+    match t {
+        "Uint8Array" | "Uint8ClampedArray" => numbers(1, &|b| f64::from(b[0])),
+        "Int8Array" => numbers(1, &|b| f64::from(b[0] as i8)),
+        "Uint16Array" => numbers(2, &|b| f64::from(u16::from_le_bytes([b[0], b[1]]))),
+        "Int16Array" => numbers(2, &|b| f64::from(i16::from_le_bytes([b[0], b[1]]))),
+        "Uint32Array" => numbers(4, &|b| f64::from(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))),
+        "Int32Array" => numbers(4, &|b| f64::from(i32::from_le_bytes([b[0], b[1], b[2], b[3]]))),
+        "Float32Array" => numbers(4, &|b| f64::from(f32::from_le_bytes([b[0], b[1], b[2], b[3]]))),
+        "Float64Array" => numbers(8, &|b| f64::from_le_bytes(b.try_into().expect("8 bytes"))),
+        "BigInt64Array" => bigints(&|b| i64::from_le_bytes(b.try_into().expect("8 bytes")).to_string()),
+        "BigUint64Array" => bigints(&|b| u64::from_le_bytes(b.try_into().expect("8 bytes")).to_string()),
+        _ => None,
+    }
+}
+
+/// `String(v)`, for a key.
+fn string_of(v: &JsValue) -> String {
+    match v {
+        JsValue::Undefined => "undefined".into(),
+        JsValue::Null => "null".into(),
+        JsValue::Bool(b) => b.to_string(),
+        JsValue::Number(n) => ppo_common::js::number_to_string(*n),
+        JsValue::String(s) => s.clone(),
+        JsValue::Array(items) => items.iter().map(|item| if item.is_nullish() { String::new() } else { string_of(item) }).collect::<Vec<_>>().join(","),
+        JsValue::Object(_) => "[object Object]".into(),
+        // (A Date's text: no page sends one as a key.)
+        JsValue::Date(_) => "[a Date]".into(),
+        JsValue::Other(tagged) => match tag(tagged) {
+            Some("bigint") => tagged.get("v").and_then(Value::as_str).unwrap_or_default().to_owned(),
+            Some("map") => "[object Map]".into(),
+            Some("set") => "[object Set]".into(),
+            Some("error") => {
+                let field = |k: &str| tagged.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
+                let (name, message) = (field("name"), field("message"));
+                if message.is_empty() { name } else { format!("{name}: {message}") }
+            }
+            Some("bytes") => match iterated(v) {
+                Some(items) => items.iter().map(string_of).collect::<Vec<_>>().join(","),
+                None => format!("[object {}]", tagged.get("t").and_then(Value::as_str).unwrap_or("ArrayBuffer")),
+            },
+            _ => String::new(),
+        },
+    }
+}
+
+/// lodash's `toKey`: `String`, with -0 as "-0".
+fn to_key(v: &JsValue) -> String {
+    match v {
+        JsValue::Number(n) if *n == 0.0 && n.is_sign_negative() => "-0".into(),
+        other => string_of(other),
+    }
+}
+
+/// A path text that `lodash::set` reads as the one property `key`.
+fn one_key(key: &str) -> String {
+    format!("[\"{}\"]", key.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+/// The path lodash's `set` makes of a key that is no text (`castPath`): a list's items each as a key, a number,
+/// boolean, null or undefined as one key, anything else as its text taken as a path.
+fn path_of(key: &JsValue) -> String {
+    match key {
+        JsValue::String(text) => text.clone(),
+        JsValue::Array(items) => items.iter().map(|item| one_key(&to_key(item))).collect(),
+        JsValue::Undefined | JsValue::Null | JsValue::Bool(_) | JsValue::Number(_) => one_key(&to_key(key)),
+        other => string_of(other),
+    }
+}
+
+/// The updates of `{ updates }`, or the TypeError reading them throws; with `updates` as it was sent.
+fn updates_of(payload: &Value, settings: &SettingsManager) -> Result<(Vec<PageUpdate>, Value), IpcError> {
+    let type_error = |message: &str| IpcError::named("TypeError", message);
+    let payload_value = JsValue::from_wire(payload);
+    match payload_value {
+        JsValue::Undefined => return Err(type_error("Cannot destructure property 'updates' of 'undefined' as it is undefined.")),
+        JsValue::Null => return Err(type_error("Cannot destructure property 'updates' of 'object null' as it is null.")),
+        _ => {}
+    }
+    let updates = prop(&payload_value, "updates");
+    let Some(items) = iterated(&updates) else {
+        return Err(type_error("e is not iterable"));
+    };
+    let mut out = Vec::with_capacity(items.len());
+    for item in &items {
+        if item.is_nullish() {
+            settings.set_unsaved_from_page(&out);
+            let nothing = if item.is_undefined() { "undefined" } else { "null" };
             return Err(type_error(&format!("Cannot read properties of {nothing} (reading 'key')")));
         }
-        let (Some(Value::String(key)), None) = (item.get("key"), tag(item)) else {
-            return Err(not_taken("an update that is no object with a text for its key"));
-        };
-        updates.push(SettingUpdate { key: key.clone(), value: item.get("value").cloned().unwrap_or_else(ppo_ipc::js::undefined) });
+        let key = prop(item, "key");
+        out.push(PageUpdate { key: string_of(&key), path: path_of(&key), value: prop(item, "value").to_wire() });
     }
-    Ok((updates, items.clone()))
+    Ok((out, updates.to_wire()))
 }
 
 /// A BigInt anywhere in the payload (JSON.stringify throws for one), as the bridge tags it.

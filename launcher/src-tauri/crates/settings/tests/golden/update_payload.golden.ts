@@ -9,8 +9,8 @@
  *   cd launcher
  *   node src-tauri/tools/golden/run.js src-tauri/crates/settings/tests/golden/update_payload.golden.ts > src-tauri/crates/settings/tests/golden/update_payload.json
  *
- * Payloads are written as the bridge sends them (src/tauri/codec.ts) and decoded by its `decode`;
- * `null` stands for no payload at all. The scratch folder is written `<root>`. Made on Windows.
+ * Payloads are written as the bridge sends them (src/tauri/codec.ts) and decoded by its `decode`
+ * (no payload at all is `undefined`). The scratch folder is written `<root>`. Made on Windows.
  */
 import fs from "fs";
 import Module from "module";
@@ -45,11 +45,13 @@ const standInLoad = (Module as any)._load;
 };
 const { SettingsManager } = req("./settings_manager");
 const { ipc_updateSettings } = req("./ipc");
-const { decode } = require(path.join(launcher, "src", "tauri", "codec"));
+// (What the windows are told in the bridge's form: a Map, a Set or bytes the page sent as its list are told as they are.)
+const { decode, encode } = require(path.join(launcher, "src", "tauri", "codec"));
 
 const CASES: { name: string; payload: unknown }[] = [
   { name: "one update", payload: { updates: [{ key: "potatoMode", value: true }] } },
-  { name: "no payload", payload: null },
+  { name: "no payload", payload: { $ppo: "undefined" } },
+  { name: "payload null", payload: null },
   { name: "no updates", payload: {} },
   { name: "updates null", payload: { updates: null } },
   { name: "updates a number", payload: { updates: 5 } },
@@ -64,6 +66,20 @@ const CASES: { name: string; payload: unknown }[] = [
   { name: "an update without a value", payload: { updates: [{ key: "launchGameOnPlay" }] } },
   { name: "a BigInt beside", payload: { updates: [{ key: "potatoMode", value: false }], extra: { $ppo: "bigint", v: "1" } } },
   { name: "updates keyed", payload: { updates: [{ value: 1, key: "inputDelay" }], more: 1 } },
+  { name: "updates a text", payload: { updates: "ab" } },
+  { name: "updates an empty text", payload: { updates: "" } },
+  { name: "updates a Map", payload: { updates: { $ppo: "map", v: [["potatoMode", true]] } } },
+  { name: "updates a Set", payload: { updates: { $ppo: "set", v: [{ key: "potatoMode", value: true }] } } },
+  { name: "updates bytes", payload: { updates: { $ppo: "bytes", t: "Uint8Array", v: "AQI=" } } },
+  { name: "updates empty bytes", payload: { updates: { $ppo: "bytes", t: "Uint8Array", v: "" } } },
+  { name: "updates an ArrayBuffer", payload: { updates: { $ppo: "bytes", t: "ArrayBuffer", v: "AQI=" } } },
+  { name: "a key that is a number", payload: { updates: [{ key: 5, value: 1 }] } },
+  { name: "a key that is null", payload: { updates: [{ key: null, value: 1 }] } },
+  { name: "an update without a key", payload: { updates: [{ value: 1 }] } },
+  { name: "a key that is a list", payload: { updates: [{ key: ["potatoMode"], value: true }] } },
+  { name: "an update that is a number", payload: { updates: [5] } },
+  { name: "an update that is a text", payload: { updates: ["potatoMode"] } },
+  { name: "an update that is a list", payload: { updates: [["potatoMode", true]] } },
 ];
 
 async function main() {
@@ -81,7 +97,7 @@ async function main() {
     fake.sent.length = 0;
     let answer: unknown;
     try {
-      const payload = c.payload === null ? undefined : decode(c.payload);
+      const payload = decode(c.payload);
       const answered: any = await handlers.get("updateSettings")!({}, payload);
       answer = { result: enc(answered.result) };
     } catch (err) {
@@ -93,7 +109,7 @@ async function main() {
       name: c.name,
       payload: c.payload,
       answer,
-      told: fake.sent.map((sent) => ({ channel: sent.channel, payload: enc(sent.payload) })),
+      told: fake.sent.map((sent) => ({ channel: sent.channel, payload: encode(sent.payload) })),
       file: fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null,
       get: enc(manager.get()),
     });

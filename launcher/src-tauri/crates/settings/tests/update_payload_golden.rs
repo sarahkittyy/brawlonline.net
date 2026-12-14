@@ -50,7 +50,7 @@ async fn update_payload_golden() {
     let defaults = default_app_settings_at(format!("{root_text}\\home\\Documents\\Brawl Online"));
     let mut wrong = Vec::new();
     let cases = golden["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 16);
+    assert_eq!(cases.len(), 31);
     for (index, case) in cases.iter().enumerate() {
         let name = case["name"].as_str().unwrap();
         let mut same = |what: &str, port: String, original: String| {
@@ -72,10 +72,6 @@ async fn update_payload_golden() {
         let mut expected = case["answer"].clone();
         if expected["error"] == "TypeError: updates is not iterable" {
             expected["error"] = json!("TypeError: e is not iterable");
-        }
-        // ppo_ipc's registry hands the handler an `undefined` in a list as `null` (PORT_NOTES.md, "Differences").
-        if name == "an undefined after a change" {
-            expected["error"] = json!("TypeError: Cannot read properties of null (reading 'key')");
         }
         same("answer", wire(&answer), wire(&expected));
 
