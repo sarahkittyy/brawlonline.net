@@ -44,6 +44,8 @@ runs it. Not to be ported.
 | `card_codes.ts` | `src/card_codes.rs` | 4 / 6 whole; the other 2 call `mods_manager.ts`' `withCardCodes` (their `activeCardCodes` lines are here, the rest with the manager) | `codes.json.gz`: 7 FAT32 cards (upper and lower case names, mod folders with and without gc.txt, empty folders): `findCardCodesets`, `readCardCodesets` for two games, 24 extractions (the files' SHA-256 or the error and what is left), a missing card (Node's text), `isCardCodesGame`, `sameCardCodeset`, `activeCardCodes` / `cardCodesKey` of builds |
 | `netplay_menu.ts` | `src/netplay_menu.rs` | 4 / 4 | `menus.json`: 312 menu files (lines of random sizes, types, text offsets, pages, latin-1 text, no terminator; cut short and patched; first addresses below the base: `addonTable`'s RangeError text): `codeMenuEntries`, `addonTable`; 200 pairs of builds (`lineMap`, 800 `remapIndex`); 26 FAT32 cards over 36 folders (`netplayMenuFix`: the files' bytes and the log lines; add-ons a folder up, hidden, loose files, a folder named idx.dat, lower-case names), a missing card, a card that is not FAT and a folder |
 | `netplay_stages.ts` | `src/netplay_stages.rs` | 15 / 15 (the `gameStagePages` case runs ppo-common's `game_stages`) | `stages.json`: 250 switch files (v3.2 design files of random pages, short ones, patched: `switchFilePages`, `withoutStages`, `randomSwitch`); 60 FAT32 cards (every game whose pages the launcher knows, and P+, PEX, none and an unknown id: the casual list written, Cobalt 1.35's Switch00 present, missing, reordered, longer, of the old design or P+'s, Combo Mode's The Pit taken off SwitchFF and the presets matching `/^Switch.*\.rss$/i`, pages reversed, patched) with each run's file bytes and log lines; a missing card and one that is not FAT |
+| `room_stage.ts` | `src/room_stage.rs` | 4 / 4 | `room_stages.json`: 204 ASL files (names past the end, repeated, empty, latin-1, cut short, patched: `aslNames`), 253 STEX params (`stexStageFile`); 22 FAT32 cards over 3 folders (`roomStageFix`: Raturdays' card, R+'s Online Training with and without its file, the Training Room's file in other cases, as a substage, as a folder or without its dot, no stand-in, no ASL, no room param, the disc's room, a damaged param or ASL, latin-1 names whose upper case grows) with the file bytes and log lines; a missing card and one that is not FAT |
+| `stage_substages.ts` | `src/stage_substages.rs` | 4 / 4 | `room_stages.json`: the 253 STEX params (`stexSubstages`); 34 FAT32 cards over 3 folders (`substageFix`: Shadow Moses with each variant missing, mixed case names, ranges, flags and types, params sorted, two params sharing files, disc stems, names in both cases on one card, empty and non-ASCII suffixes, 15 random stages) with the file bytes and log lines; a missing card and one that is not FAT |
 
 Helpers: `src/hash.rs` (hex digests), `src/node_rename.rs` (`fs.rename` as libuv does it on Windows: `MoveFileExW`; belongs in `ppo-common`, whose `move_tree::rename` uses Rust's rename and so says ENOTEMPTY where Node says EPERM for a folder renamed onto one with files), `src/serde_js.rs` (`x?: T | null` as `Option<Option<T>>`).
 
@@ -55,7 +57,7 @@ Golden files are made from `launcher/` with
 
 Steps 5 and 6 above: `disc_info`, `folder_import`, `mod_textures`, `mods_args`,
 `one_card`, `room_match`,
-`room_stage`, `sd_listing`, `stage_substages`, and wad.test.ts' fifth case, with their tests and golden files.
+`sd_listing`, and wad.test.ts' fifth case, with their tests and golden files.
 
 ## Needs from others
 
@@ -131,6 +133,8 @@ Steps 5 and 6 above: `disc_info`, `folder_import`, `mod_textures`, `mods_args`,
   `netplay_menu_fix(image, folder, log)` takes an optional `Arc` log, `_sync` a `&dyn Fn(&str)`.
 - `netplay_stages`: stage ids are `u32` (ppo-common's `game_stages`); `netplay_stage_switch_fix(image, folder, game, log)`
   like `netplay_menu_fix`, giving `netplay_menu::CardFile`s.
+- `room_stage`, `stage_substages`: `room_stage_fix` / `substage_fix(image, folder, log)` like `netplay_menu_fix`;
+  `stex_substages` gives `StexSubstages { file, random, range, substages }`.
 - `online_release`: `catalog_games_first(builds, |b| catalog_id)` for any item type,
   `catalog_builds_first(&[ModBuild])`; `on_newest_release(&build, catalog_id, Option<&CatalogNewest>)`.
 

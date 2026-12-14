@@ -10,6 +10,7 @@ mod hashes;
 mod leaves;
 mod menus;
 mod room_saves;
+mod room_stages;
 mod rooms;
 mod saves;
 mod stages;
