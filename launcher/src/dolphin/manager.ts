@@ -135,6 +135,7 @@ import { fighterRelocFix } from "./mods/fighter_relocs";
 import { findModTextures } from "./mods/mod_textures";
 import type { ModsOfflineSaves, ModsRoomArg } from "./mods/mods_args";
 import { buildModsDolphinArgs } from "./mods/mods_args";
+import type { CardFile } from "./mods/netplay_menu";
 import { netplayMenuFix } from "./mods/netplay_menu";
 import { netplayStageSwitchFix } from "./mods/netplay_stages";
 import { adoptOwnGame, MOD_CARD_COPY_PREFIX, planCardCopies, releaseOwnGames } from "./mods/one_card";
@@ -1645,8 +1646,10 @@ export class DolphinManager {
     Preconditions.checkState(this.netplayDolphinInstance == null, this.netplayOpenMessage());
     this._assertNoBrawlbackMatch();
     await this.launchGate();
-    // A downloaded game's card plays here as it came: our online files come off it first.
-    await this._plainDownloadedCard(build.sdPath);
+    // A downloaded game's card plays here as it came: our online files come off it first. Played alone, a mod of
+    // P+ keeps one: its netplay Code Menu's activation as its offline menu has it (bug report #705: vBrawl and Combo
+    // Mode have it OFF there, and their Netplay Launcher is the only one the store has). A room keeps the card's own.
+    await this._plainDownloadedCard(build.sdPath, room ? [] : await this._offlineCodeMenuFix(build));
     const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
     await this._repairBundledDolphin();
     const dolphinPath = await installation.findDolphinExecutable();
@@ -3950,11 +3953,22 @@ export class DolphinManager {
     return result.image;
   }
 
+  /** A mod of P+'s netplay Code Menu fix for playing it alone (netplayMenuFix's activation): none for another game. */
+  private async _offlineCodeMenuFix(build: ModBuild): Promise<CardFile[]> {
+    if (!build.sdPath) {
+      return [];
+    }
+    const boot = this.getInstallation(DolphinLaunchType.NETPLAY).netplayLauncherDol;
+    const card = await identifyPlusFamilyCard(build, boot).catch(() => null);
+    return card ? await netplayMenuFix(build.sdPath, card.build.folder, (message) => log.info(message), true) : [];
+  }
+
   /**
    * A downloaded game's card as it came, before Other Games plays it (Play offline, a lobby): our plugin and online
-   * files off it again (a few small files). A card the player added is never written; nor one with nothing of ours.
+   * files off it again (a few small files), but `files`. A card the player added is never written; nor one with
+   * nothing of ours.
    */
-  private async _plainDownloadedCard(sdPath: string | null | undefined): Promise<void> {
+  private async _plainDownloadedCard(sdPath: string | null | undefined, files: CardFile[] = []): Promise<void> {
     const pplusCard = this.getInstallation(DolphinLaunchType.NETPLAY).sdCardImage;
     const ours = this.isDownloadedCard(sdPath)
       ? !(await this._gamesShared())
@@ -3964,14 +3978,15 @@ export class DolphinManager {
     }
     await this.cardMigration;
     const state = await readInPlaceState(sdPath);
-    if (!state || state.written.length === 0) {
+    if ((!state || state.written.length === 0) && files.length === 0) {
       return;
     }
     try {
       await this._cardJob(sdPath, () =>
         prepareCardInPlace({
           image: sdPath,
-          files: [],
+          files,
+          prune: false,
           inUse: this.playbackDolphinInstances.size > 0,
           log: (message) => log.info(message),
         }),

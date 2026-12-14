@@ -437,6 +437,15 @@ choices at boot other folders' codesets). Its releases are on GitHub
   art: "LEGAL" with a tick on the first page, "NOT LEGAL" with a cross on the others. Anyone picks
   shares the page as on P+ (`sss_cursors.cpp`: a turn turns the other players' pages, two turns at
   once end on one; `test_room_anyone_picks.py::test_room_anyone_picks` passes on Combo).
+- **The Code Menu offline** (bug report #705, 2026-12-14). Its `dnet.cmnu` (as vBrawl's) has Code
+  Menu Activation OFF (value and default 2 of Default / PM 3.6 / OFF; its `data.cmnu` has Default),
+  and every game of ours boots the Netplay Launcher, offline too (the store has no other), so L + R +
+  D-pad Down never opened it: no Debug Mode, hitbox display or Special Modes in Training or Versus,
+  in Dolphin or EmissaryRecomp. Our copy of the card gets `data.cmnu`'s activation into `dnet.cmnu`
+  (`netplay_menu.ts activationAsOffline`, with the other card fixes), and Other Games' Play offline
+  writes that one file too (a room keeps the card's own). Online the plugin has it OFF whatever the
+  file says (`codeMenuOff`), as on P+, whose menu has Default. Checked in the harness on Combo's
+  card: L + R + D-pad Down on the offline Versus CSS opens it, and Debug Mode ON sets `0x80583FFF`.
 - **Hazards.** P+'s per-stage switch (no `layout.hazards`). Yoshi's Island, Green Hill Zone (P+) and
   Dream Land (Snowman's Land's R alternate) load P+'s own hazard-switch modules
   (`st_crayon_noshyguy_ht`, `st_greenhill_ht`, `st_dreamland64_ht`, the same files as P+'s); its

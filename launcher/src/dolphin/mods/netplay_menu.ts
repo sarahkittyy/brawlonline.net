@@ -151,29 +151,61 @@ export function addonTable(menu: Buffer, entries: CodeMenuEntries): { at: number
 
 export type CardFile = { sdPath: string; data: Buffer };
 
+/** A line's value and its default (fudgepop's layout: +8 and +0x10; online_menu.cpp). */
+const LINE_VALUE = 8;
+const LINE_DEFAULT = 0x10;
+const ACTIVATION = "Code Menu Activation:";
+
+/** The one value line whose text starts with `prefix` (null: none, or more than one). */
+function valueLine(entries: CodeMenuEntries, prefix: string): number | null {
+  const lines = [...entries.at].filter(([, text]) => text.startsWith(prefix)).map(([at]) => at);
+  return lines.length === 1 ? lines[0] : null;
+}
+
 /**
- * The files our copy of a mod's card needs in place of its own so that its add-ons find their lines in
- * dnet.cmnu: each add-on index built for data.cmnu, and dnet.cmnu with data.cmnu's add-on table (its
- * slots holding dnet.cmnu's lines; the file as long as data.cmnu when that is longer). Nothing for a card
- * whose add-on indexes fit dnet.cmnu, or that has none. Reads the card (a few small files); a card it
- * cannot read gets nothing.
+ * dnet.cmnu with data.cmnu's "Code Menu Activation" (its value and default; Default / PM 3.6 / OFF), or null when
+ * it has it already or either menu lacks the line. vBrawl's and Combo Mode's netplay menus have it OFF, so the
+ * netplay boot, which every game of theirs plays (offline too: the store has only their Netplay Launcher), never
+ * opened the Code Menu: no Debug Mode, hitbox display or Special Modes offline (bug report #705). Online the plugin
+ * has it OFF whatever the file says (online_menu.cpp codeMenuOff) and gives back the player's own when they leave;
+ * the session's setup key has its value, OFF on every machine (PeerData).
  */
-export async function netplayMenuFix(image: string, folder: string, log?: (m: string) => void): Promise<CardFile[]> {
+export function activationAsOffline(dnet: Buffer, data: Buffer): Buffer | null {
+  const from = valueLine(codeMenuEntries(data), ACTIVATION);
+  const to = valueLine(codeMenuEntries(dnet), ACTIVATION);
+  if (from === null || to === null || data[from + 2] !== 0 || dnet[to + 2] !== 0) {
+    return null;
+  }
+  const want = data.readUInt32BE(from + LINE_DEFAULT);
+  if (dnet.readUInt32BE(to + LINE_VALUE) === want && dnet.readUInt32BE(to + LINE_DEFAULT) === want) {
+    return null;
+  }
+  const out = Buffer.from(dnet);
+  out.writeUInt32BE(want, to + LINE_VALUE);
+  out.writeUInt32BE(want, to + LINE_DEFAULT);
+  return out;
+}
+
+/**
+ * The files our copy of a mod's card needs in place of its own so that its netplay boot's Code Menu works as its
+ * offline one does: each add-on index built for data.cmnu pointing at dnet.cmnu's same lines, and dnet.cmnu with
+ * data.cmnu's add-on table (its slots holding dnet.cmnu's lines; the file as long as data.cmnu when that is longer)
+ * and data.cmnu's Code Menu Activation (activationAsOffline). Nothing for a card whose netplay menu needs none of
+ * that. Reads the card (a few small files); a card it cannot read gets nothing. `activationOnly`: just the
+ * activation (Other Games' Play offline).
+ */
+export async function netplayMenuFix(
+  image: string,
+  folder: string,
+  log?: (m: string) => void,
+  activationOnly = false,
+): Promise<CardFile[]> {
   let fat: FatImage | null = null;
   try {
     fat = await FatImage.open(image);
     const dataPath = `/${folder}/pf/menu3/data.cmnu`;
     const dnetPath = `/${folder}/pf/menu3/dnet.cmnu`;
-    // The add-ons' sources are beside the codesets (Combo Mode: /ComboMode+/Source, its files in
-    // ComboMode+/rsbe): the first of the folder and those above it that has them.
-    let addons = "";
-    for (const codes of codeFolders(folder)) {
-      if (await fat.exists(`/${codes}/Source/CM_Addons`)) {
-        addons = `/${codes}/Source/CM_Addons`;
-        break;
-      }
-    }
-    if (!(await fat.exists(dataPath)) || !(await fat.exists(dnetPath)) || !addons) {
+    if (!(await fat.exists(dataPath)) || !(await fat.exists(dnetPath))) {
       return [];
     }
     const data = await fat.readFile(dataPath);
@@ -181,11 +213,20 @@ export async function netplayMenuFix(image: string, folder: string, log?: (m: st
     if (data.equals(dnet)) {
       return [];
     }
+    // The add-ons' sources are beside the codesets (Combo Mode: /ComboMode+/Source, its files in
+    // ComboMode+/rsbe): the first of the folder and those above it that has them.
+    let addons = "";
+    for (const codes of activationOnly ? [] : codeFolders(folder)) {
+      if (await fat.exists(`/${codes}/Source/CM_Addons`)) {
+        addons = `/${codes}/Source/CM_Addons`;
+        break;
+      }
+    }
     const dataEntries = codeMenuEntries(data);
     const dnetEntries = codeMenuEntries(dnet);
     const map = lineMap(dataEntries, dnetEntries);
     const out: CardFile[] = [];
-    for (const addon of await fat.readdir(addons)) {
+    for (const addon of addons ? await fat.readdir(addons) : []) {
       if (!addon.isDirectory || addon.name.startsWith(".")) {
         continue;
       }
@@ -198,25 +239,31 @@ export async function netplayMenuFix(image: string, folder: string, log?: (m: st
         out.push({ sdPath: indexPath, data: fixed });
       }
     }
-    if (out.length === 0) {
-      return [];
-    }
-    // The codesets' add-on slots, as data.cmnu has them, holding dnet.cmnu's lines. They are past
-    // dnet.cmnu's own lines (its table there is read by nothing: the slots are data.cmnu's).
-    const table = addonTable(data, dataEntries);
-    if (table && table.at >= dnetEntries.end && table.lines.every((l) => map.has(l))) {
-      const menu = Buffer.alloc(Math.max(dnet.length, table.at + 4 * table.lines.length));
-      dnet.copy(menu);
-      table.lines.forEach((l, i) => menu.writeUInt32BE(CODE_MENU + map.get(l)!, table.at + 4 * i));
-      if (!menu.equals(dnet)) {
-        out.push({ sdPath: dnetPath, data: menu });
+    let menu = dnet;
+    if (out.length > 0) {
+      // The codesets' add-on slots, as data.cmnu has them, holding dnet.cmnu's lines. They are past
+      // dnet.cmnu's own lines (its table there is read by nothing: the slots are data.cmnu's).
+      const table = addonTable(data, dataEntries);
+      if (table && table.at >= dnetEntries.end && table.lines.every((l) => map.has(l))) {
+        menu = Buffer.alloc(Math.max(dnet.length, table.at + 4 * table.lines.length));
+        dnet.copy(menu);
+        table.lines.forEach((l, i) => menu.writeUInt32BE(CODE_MENU + map.get(l)!, table.at + 4 * i));
       }
+      log?.(
+        `${folder}'s add-ons are built for data.cmnu: the online card points them at dnet.cmnu's lines (${[
+          ...out.map((f) => f.sdPath),
+          ...(menu.equals(dnet) ? [] : [dnetPath]),
+        ].join(", ")})`,
+      );
     }
-    log?.(
-      `${folder}'s add-ons are built for data.cmnu: the online card points them at dnet.cmnu's lines (${out
-        .map((f) => f.sdPath)
-        .join(", ")})`,
-    );
+    const opened = activationAsOffline(menu, data);
+    if (opened) {
+      menu = opened;
+      log?.(`${folder}'s netplay Code Menu had its activation off: ${dnetPath} gets data.cmnu's`);
+    }
+    if (!menu.equals(dnet)) {
+      out.push({ sdPath: dnetPath, data: menu });
+    }
     return out;
   } catch (err) {
     log?.(`Could not check ${folder}'s Code Menu on ${image}: ${err instanceof Error ? err.message : String(err)}`);
