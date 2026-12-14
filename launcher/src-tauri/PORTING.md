@@ -117,7 +117,7 @@ Three kinds of proof. A work package is done when all that apply are in the repo
    lock; `sqlite::capture_statements` is per thread. A script that loads `utils/ipc` sets
    `process.type = "browser"` first. Files made in the same millisecond have no order by file
    time on Windows: wait between them and mask the times. libuv says a folder's size is 0 on
-   Windows, Rust's `metadata.len()` 4096. Close a database before its `TempDir` is dropped. Connections to 127.0.0.1 are at times
+   Windows, Rust's `metadata.len()` 4096. Close a database before its `TempDir` is dropped. A fetch to a port the system chose (30000 and up) can time out on this PC: a script's raw server binds the first free port from a fixed number. Windows holds an acknowledgement back for about 200 ms on loopback: answers that must arrive in an order are spaced 600 ms apart. Connections to 127.0.0.1 are at times
    held up for seconds on this PC (for every program): a test's fake server is better behind a
    named pipe on Windows, as `crates/social/tests/common/mod.rs` does, and a test's waits give up
    after a minute, not seconds (a client that takes a base URL over TCP keeps 127.0.0.1 and
@@ -316,10 +316,16 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   as ""; at a stream's end the chat file may be written after the last playback request (in the
   original the two wait for the disk with nothing ordering them); `MOD_RELEASE_PREFIX` is a copy of
   `mods/plus_family.ts`'s until `ppo-dolphin-mods` has it.
-- `ppo-dolphin-install` (full list in its `PORT_NOTES.md`): manifest entries and clip paths that
-  are not text are handled differently; `fs.cp`'s refusals differ; the syscall named in
-  Dolphin.ini errors is "open"; link sizes from lstat and the form of link targets differ;
-  whole-archive extraction is the port's own.
+- `ppo-dolphin-install` (full list in its `PORT_NOTES.md`, each with what an outsider could tell):
+  a Dolphin.ini that cannot be saved always names `open` of Dolphin.ini (the original names the
+  call that failed: `ppo-dolphin-base`'s `IniFile::save` should answer a `NodeError`); a release
+  zip's ranges cost GitHub one more request each (the redirect is followed again); request
+  headers' order and case (package 27); a damaged Deflate64 entry's error text; numbers in
+  progress and log lines for a hand-edited `dolphin.json` or a hosted manifest with odd sizes;
+  sockets and FIFOs are copied as files by the config import on macOS and Linux; an absolute
+  link target on Windows has no `\\?\` prefix in its raw data. `rebase_settings` still leaves a
+  manual clip that is null or has no text path alone: `ppo-dolphin`'s `rebase_paths` is to call
+  `try_rebase_settings` and treat its error as the original treats the throw.
 - `ppo-dolphin-mods`: `sd_hash` decodes DolphinTool's output per line (Node: per chunk);
   `save_import` skips a file that vanishes mid-check (the original fails) and names the asked
   path in a folder creation error (Node: the first folder it could not make).
@@ -425,7 +431,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 11 | game_assets | `game_assets/` | `ppo-game-assets` | ported (Windows) |
 | 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | ported (Windows) |
 | 13 | spectate | `spectate/` | `ppo-spectate` | ported (Windows) |
-| 14 | dolphin install | `dolphin/install/`, `brawlback/remote_zip.ts` | `ppo-dolphin-install` | ported (Windows; golden files for the SD card files, saves and releases still to make) |
+| 14 | dolphin install | `dolphin/install/`, `brawlback/remote_zip.ts` | `ppo-dolphin-install` | ported (Windows; the development tool `pplus_builds_cli.ts` is not ported) |
 | 15 | dolphin mods: the files | `dolphin/mods/` except the manager | `ppo-dolphin-mods` | doing |
 | 15b | dolphin mods: the manager | `mods_manager.ts`, `setup.ts`, `ipc.ts` | `ppo-dolphin-mods` | todo (after 15) |
 | 16 | games, Project Punch | `dolphin/games/`, `dolphin/project_punch/` | `ppo-dolphin-games`, `ppo-project-punch` | ported (Windows; progress states between a step's first and last, clock values and the FAT images' bytes are not compared: they differ between two runs of the original) |
