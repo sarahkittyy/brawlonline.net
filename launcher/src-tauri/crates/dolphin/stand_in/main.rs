@@ -1,7 +1,8 @@
 //! A stand-in for Dolphin (and EmissaryRecomp) in the tests: never the real program.
 //!
 //! Its own arguments come first and end at `--`; what follows is the launcher's and is only
-//! recorded:
+//! recorded. The lines of a `stand-in.args` file next to the program come before them (a copy the
+//! launcher starts as its Dolphin gets its arguments so):
 //!
 //! - `--out <file>`: writes `{ argv, env, cwd }` there as JSON (`argv`: every argument after
 //!   the program, `env`: the whole environment as `[name, value]` pairs in the order given).
@@ -13,6 +14,8 @@
 //! - `--linger <file>`: runs until the file exists (or it is ended).
 //! - `--sleep <ms>`: waits that long before exiting.
 //! - `--exit <code>`: its exit code (0 by default).
+//! - `--edit <file>` with `--from <text> --to <text>` (several): replaces those texts in the file
+//!   when it starts, as Dolphin writes its settings.
 
 use std::io::Write;
 use std::path::Path;
@@ -38,7 +41,15 @@ fn json_string(s: &str) -> String {
 fn main() {
     let all: Vec<String> = std::env::args().skip(1).collect();
     let split = all.iter().position(|a| a == "--").unwrap_or(all.len());
-    let own = &all[..split];
+    // A copy started by the launcher itself gets no own arguments: they are the lines of
+    // `stand-in.args` next to it, when there is one.
+    let mut own: Vec<String> = std::env::current_exe()
+        .ok()
+        .and_then(|exe| std::fs::read_to_string(exe.with_file_name("stand-in.args")).ok())
+        .map(|text| text.lines().map(str::to_owned).filter(|line| !line.is_empty()).collect())
+        .unwrap_or_default();
+    own.extend(all[..split].iter().cloned());
+    let own = &own[..];
     let mut out = None;
     let mut stderr = Vec::new();
     let mut online = None;
@@ -47,6 +58,9 @@ fn main() {
     let mut sleep_ms = 0u64;
     let mut exit = 0i32;
     let mut version = None;
+    let mut edit: Option<String> = None;
+    let mut from: Vec<String> = Vec::new();
+    let mut to: Vec<String> = Vec::new();
     let mut i = 0;
     while i + 1 < own.len() + 1 && i < own.len() {
         let value = own.get(i + 1).cloned().unwrap_or_default();
@@ -59,6 +73,9 @@ fn main() {
             "--sleep" => sleep_ms = value.parse().unwrap_or(0),
             "--exit" => exit = value.parse().unwrap_or(0),
             "--version" => version = Some(value),
+            "--edit" => edit = Some(value),
+            "--from" => from.push(value),
+            "--to" => to.push(value),
             _ => {}
         }
         i += 2;
@@ -76,6 +93,15 @@ fn main() {
         if all.iter().any(|a| a == "--version") {
             println!("{version}");
             std::process::exit(0);
+        }
+    }
+    // (As Dolphin saves its settings: before it goes.)
+    if let Some(edit) = &edit {
+        if let Ok(mut text) = std::fs::read_to_string(edit) {
+            for (a, b) in from.iter().zip(&to) {
+                text = text.replace(a.as_str(), b);
+            }
+            let _ = std::fs::write(edit, text);
         }
     }
     for text in &stderr {

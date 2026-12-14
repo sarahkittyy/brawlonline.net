@@ -35,6 +35,7 @@ mod progress;
 mod stubs;
 mod to_game;
 
+pub use configure::ConfigureOptions;
 pub use moving::{GameFilesMoveAction, GameFilesMoveResult, MainFolderGameFiles, MainFolderMoveResult, MainFolderReplays};
 
 use crate::instance::{start_now, DolphinInstance, PlaybackDolphinInstance};

@@ -1,0 +1,496 @@
+/* eslint-disable no-console, simple-import-sort/imports, import/first, no-await-in-loop, no-restricted-syntax, @typescript-eslint/no-explicit-any */
+/**
+ * The real DolphinManager (manager.ts) with the real SettingsManager, Electron and electron-settings stood in for,
+ * on folders made here, and the crate's stand-in program as Dolphin. Each step does one thing and has what came of
+ * it: the answer or the error, the events the manager sent in order, the log's lines, the message boxes asked, the
+ * stand-ins called (installDolphin, bundledDolphinReady in the moves), some settings, and every file under the
+ * scratch folder (text files with their text, `.exe` files as "<binary>").
+ *
+ * Sections: moving the Brawl Online folder and the game files (every refusal the folders can give, cancelled and
+ * taken copies, the install folder of a packaged launcher); closing the netplay Dolphin in every state (nothing open,
+ * a game that answers it is closing, one in its game, one that does not answer, one that crashes, Configure's
+ * playback Dolphin) and the settings sent to a running game; the bundled Dolphin's install (fresh, done, its
+ * executable gone, a newer bundle, a bundle without its manifest).
+ *
+ * The scratch folder is written "<tmp>", a UUID "<uuid>", a time "N ms" or "N s", a kept crash log's date "<date>".
+ * Made on Windows. Needs the stand-in built first:
+ *
+ *   cd launcher/src-tauri && cargo build -p ppo-dolphin --bin ppo-dolphin-stand-in
+ *   cd .. && node src-tauri/tools/golden/run.js src-tauri/crates/dolphin/tests/golden/manager.golden.ts > src-tauri/crates/dolphin/tests/golden/manager.json
+ */
+import fs from "fs";
+import Module from "module";
+import path from "path";
+
+Object.defineProperty(process, "type", { value: "browser" });
+
+const STAND_IN =
+  process.env.PPO_STAND_IN ?? "E:\\brawl-online-testing\\tauri-launcher\\target\\debug\\ppo-dolphin-stand-in.exe";
+const SCRATCH = process.env.PPO_DOLPHIN_SCRATCH ?? "E:\\brawl-online-testing\\tauri-launcher\\dolphin";
+fs.mkdirSync(SCRATCH, { recursive: true });
+const dir = fs.mkdtempSync(path.join(SCRATCH, "manager-"));
+const at = (...parts: string[]) => path.join(dir, ...parts);
+
+const logged: string[] = [];
+const logOf = (scope: string) => {
+  const log: Record<string, unknown> = {};
+  for (const level of ["error", "warn", "info", "verbose", "debug", "silly"]) {
+    log[level] = (...args: unknown[]) =>
+      logged.push(`${level} (${scope}): ${args.map((a) => (a instanceof Error ? String(a) : a)).join(" ")}`);
+  }
+  return log;
+};
+const fakeLog = { ...logOf(""), scope: (name: string) => logOf(name) };
+
+// AppInfo::for_tests's folders.
+const paths: Record<string, string> = {
+  userData: at("userData"),
+  appData: dir,
+  logs: at("userData", "logs"),
+  temp: at("temp"),
+  home: at("home"),
+  desktop: at("home", "Desktop"),
+  documents: at("home", "Documents"),
+  downloads: at("home", "Downloads"),
+  videos: at("home", "Videos"),
+  exe: at("app", "Brawl Online.exe"),
+};
+const app = {
+  isPackaged: false,
+  getPath: (name: string) => paths[name],
+  getVersion: () => "0.1.0",
+  getName: () => "Brawl Online-dev",
+  getLocale: () => "en-US",
+  whenReady: async () => undefined,
+  on: () => undefined,
+};
+const dialogs: unknown[] = [];
+const answers: number[] = [];
+let store: Record<string, unknown> = {};
+
+const originalLoad = (Module as any)._load;
+(Module as any)._load = function load(request: string, ...rest: unknown[]) {
+  if (request === "electron-log") {
+    return { __esModule: true, default: fakeLog };
+  }
+  if (request === "electron-settings") {
+    const setAt = (key: string, value: unknown) => {
+      const parts = key.split(".");
+      let o: any = store;
+      for (const p of parts.slice(0, -1)) {
+        o[p] = o[p] ?? {};
+        o = o[p];
+      }
+      o[parts[parts.length - 1]] = value;
+    };
+    return {
+      __esModule: true,
+      default: {
+        configure: () => undefined,
+        getSync: () => structuredClone(store),
+        setSync: setAt,
+        set: async (key: string, value: unknown) => setAt(key, value),
+      },
+    };
+  }
+  if (request === "electron") {
+    return {
+      app,
+      net: {},
+      shell: {},
+      protocol: { handle: () => undefined },
+      ipcMain: { handle: () => undefined, on: () => undefined, removeHandler: () => undefined },
+      ipcRenderer: {},
+      BrowserWindow: { getFocusedWindow: () => null, getAllWindows: () => [] },
+      dialog: {
+        showMessageBox: async (options: unknown) => {
+          dialogs.push(options);
+          return { response: answers.shift() ?? 0 };
+        },
+      },
+    };
+  }
+  return originalLoad.call(this, request, ...rest);
+};
+
+import { DolphinManager } from "@dolphin/manager";
+import { SettingsManager } from "@settings/settings_manager";
+
+const NETPLAY = "netplay" as any;
+const PLAYBACK = "playback" as any;
+
+// --- what is told ------------------------------------------------------------------------------------------------
+const escaped = JSON.stringify(dir).slice(1, -1);
+const scrub = (s: string) =>
+  s
+    .split(escaped)
+    .join("<tmp>")
+    .split(dir)
+    .join("<tmp>")
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<uuid>")
+    .replace(/\b\d+ ms\b/g, "N ms")
+    .replace(/\b\d+\.\d s\b/g, "N s")
+    .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g, "<time>")
+    .replace(/\d{4}-\d{2}-\d{2}-\d{6}/g, "<date>");
+const told = (value: unknown): any => (value === undefined ? null : JSON.parse(scrub(JSON.stringify(value))));
+
+function listing(): unknown {
+  const out: unknown[] = [];
+  const walk = (d: string, rel: string) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const p = rel ? `${rel}/${e.name}` : e.name;
+      if (p === "bin" || p === "userData/Settings" || p === "temp") {
+        continue;
+      }
+      if (e.isDirectory()) {
+        // (userData itself: the Rust SettingsManager keeps its Settings file there, this script's in memory.)
+        if (p !== "userData") {
+          out.push([`${p}/`]);
+        }
+        walk(path.join(d, e.name), p);
+      } else {
+        out.push([
+          scrub(p),
+          e.name.endsWith(".exe") ? "<binary>" : scrub(fs.readFileSync(path.join(d, e.name), "utf8")),
+        ]);
+      }
+    }
+  };
+  walk(dir, "");
+  return out;
+}
+
+const SETTING_KEYS = [
+  "mainFolder",
+  "gameFilesFolder",
+  "rootSlpPath",
+  "favoriteHighlights",
+  "clipsFolder",
+  "netplayDolphinPath",
+  "playbackDolphinPath",
+  "enableMusic",
+  "disableChat",
+  "potatoMode",
+  "enableNetplayReplays",
+  "useMonthlySubfolders",
+  "enableStreamGames",
+];
+
+let settings: SettingsManager;
+let manager: DolphinManager;
+const events: unknown[] = [];
+const calls: string[] = [];
+const steps: unknown[] = [];
+
+async function step(name: string, run: () => Promise<unknown>) {
+  let outcome: Record<string, unknown>;
+  try {
+    outcome = { result: told(await run()) };
+  } catch (err: any) {
+    outcome = { error: { name: err?.name ?? null, message: scrub(String(err?.message ?? err)) } };
+  }
+  const s = settings.get().settings as any;
+  steps.push({
+    step: name,
+    ...outcome,
+    events: told(events.splice(0)),
+    log: told(logged.splice(0)),
+    dialogs: told(dialogs.splice(0)),
+    calls: calls.splice(0),
+    settings: told(Object.fromEntries(SETTING_KEYS.map((k) => [k, s[k] ?? null]))),
+    tree: listing(),
+  });
+}
+
+function write(p: string, content = "x") {
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, content);
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+async function until(check: () => boolean) {
+  for (let i = 0; i < 400 && !check(); i += 1) {
+    await sleep(25);
+  }
+}
+
+/** A fresh scratch folder (but the stand-in), Settings and manager. */
+function fresh({ packaged = false, stubs = false } = {}) {
+  for (const name of fs.readdirSync(dir)) {
+    if (name !== "bin") {
+      fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+    }
+  }
+  store = {};
+  app.isPackaged = packaged;
+  settings = new SettingsManager();
+  manager = new DolphinManager(settings);
+  manager.events.subscribe((event: unknown) => events.push(event));
+  if (stubs) {
+    (manager as any).installDolphin = async (type: string) => void calls.push(`installDolphin ${type}`);
+    (manager as any).bundledDolphinReady = async () => void calls.push("bundledDolphinReady");
+  }
+  manager.setReplayPathRebaser(async (move) => void calls.push(`rebase ${scrub(move.from)} -> ${scrub(move.to)}`));
+  logged.splice(0);
+  events.splice(0);
+}
+
+/** The game files where the launcher leaves them, and replays with a clip and a spectated game. */
+async function legacyLayout() {
+  const netplay = at("userData", "netplay");
+  write(path.join(netplay, "User", "Config", "Dolphin.ini"), "[General]\n");
+  write(path.join(netplay, "User", "Wii", "sd.raw"), "card");
+  write(path.join(netplay, "pplus", "pplus.json"), "{}");
+  write(path.join(netplay, "Dolphin.exe"), "exe");
+  write(
+    path.join(netplay, "dolphin.json"),
+    JSON.stringify({ version: "1", executable: "Dolphin.exe", entries: ["Dolphin.exe"], files: 1, size: 3 }),
+  );
+  const replays = settings.getRootSlpPath();
+  const replay = path.join(replays, "2026-10", "Game_1.brep");
+  write(replay, "replay");
+  write(path.join(replays, "Highlights", "combo.mp4"), "video");
+  write(path.join(replays, "Spectated", "s.brep"), "spectated");
+  await settings.updateSetting("favoriteHighlights", [`${replay}|combo|10`]);
+}
+
+/** The stand-in as the netplay Dolphin, with its own arguments for the next start. */
+function standIn(...args: string[]) {
+  write(at("bin", "stand-in.args"), args.join("\n"));
+}
+
+async function moves() {
+  fresh({ stubs: true });
+  await legacyLayout();
+  await step("main folder: moves the game files and the replays", () => manager.moveMainFolder(at("D", "Brawl")));
+  await step("main folder: already there", () => manager.moveMainFolder(at("D", "Brawl")));
+  await step("main folder: moves everything again", () => manager.moveMainFolder(at("second")));
+
+  fresh({ stubs: true });
+  await legacyLayout();
+  write(at("Games", "other.txt"));
+  await step("main folder: a folder with other things gets a Brawl Online folder", () =>
+    manager.moveMainFolder(at("Games")),
+  );
+
+  fresh({ stubs: true });
+  await legacyLayout();
+  write(at("My Replays", "a.brep"));
+  await settings.updateSetting("rootSlpPath", at("My Replays"));
+  await step("main folder: the player's replay folder stays", () => manager.moveMainFolder(at("D", "Brawl")));
+
+  fresh({ stubs: true });
+  await legacyLayout();
+  write(at("D", "Brawl", "Replays", "someone else's.brep"));
+  await step("main folder: its Replays folder has things", () => manager.moveMainFolder(at("D", "Brawl")));
+
+  fresh({ stubs: true });
+  await legacyLayout();
+  await step("main folder: inside the replay folder", () =>
+    manager.moveMainFolder(path.join(settings.getRootSlpPath(), "BO")),
+  );
+
+  fresh({ stubs: true });
+  await legacyLayout();
+  write(at("X", "Game Files", "User", "Config", "Dolphin.ini"), "[Core]\n");
+  answers.push(1);
+  await step("main folder: game files there, not taken", () => manager.moveMainFolder(at("X")));
+  answers.push(0);
+  await step("main folder: game files there, taken", () => manager.moveMainFolder(at("X")));
+
+  fresh({ stubs: true });
+  write(at("My Replays", "a.brep"));
+  write(at("Y", "Game Files", "User", "Wii", "sd.raw"), "card");
+  await settings.updateSetting("rootSlpPath", at("My Replays"));
+  await settings.updateSetting("gameFilesFolder", at("Y", "Game Files"));
+  await step("main folder: nothing to move", () => manager.moveMainFolder(at("Y")));
+  await step("main folder: nothing to move again", () => manager.moveMainFolder(at("Y")));
+
+  fresh({ stubs: true });
+  await legacyLayout();
+  await settings.updateSetting("netplayDolphinPath", at("userData", "netplay", "Dolphin.exe"));
+  await step("game files: moved", () => manager.moveGameFiles(at("E", "Games")));
+  await step("game files: already there", () => manager.moveGameFiles(at("E", "Games")));
+  await step("game files: inside them", () => manager.moveGameFiles(at("E", "Games", "sub")));
+  await step("game files: back to the default", () => manager.moveGameFiles(null));
+  await step("game files: the default again", () => manager.moveGameFiles(null));
+  write(at("F", "x.txt"));
+  await step("game files: a folder with other things", () => manager.moveGameFiles(at("F")));
+  write(at("userData", "netplay", "User", "Config", "Dolphin.ini"), "[Core]\n");
+  answers.push(1);
+  await step("game files: a copy in the default, not taken", () => manager.moveGameFiles(null));
+  answers.push(0);
+  await step("game files: a copy in the default, taken", () => manager.moveGameFiles(null));
+
+  fresh({ packaged: true, stubs: true });
+  await legacyLayout();
+  await step("main folder: inside the install folder", () => manager.moveMainFolder(at("app", "sub")));
+  await step("game files: inside the install folder", () => manager.moveGameFiles(at("app", "g")));
+}
+
+async function closing() {
+  fresh();
+  fs.mkdirSync(at("bin"), { recursive: true });
+  fs.copyFileSync(STAND_IN, at("bin", "Dolphin.exe"));
+  write(at("bin", "template", "Config", "Dolphin.ini"), "[General]\n");
+  process.env.PPO_DOLPHIN_PATH = at("bin", "Dolphin.exe");
+  process.env.PPO_DOLPHIN_USER_TEMPLATE = at("bin", "template");
+  fresh();
+  const online = manager.netplayOnlineDir();
+  const user = manager.netplayUserFolder();
+  const running = () => manager.isNetplayRunning();
+  const state = () => ({
+    running: manager.isNetplayRunning(),
+    busy: manager.isBusy(),
+    message: manager.netplayOpenMessage(),
+    refusedBy: manager.handOffRefusedBy(),
+  });
+
+  await step("nothing open", async () => ({
+    ifIdle: await manager.closeNetplayIfIdle(),
+    otherGame: await manager.closeNetplayForOtherGame(),
+    quit: (await manager.closeNetplayForQuit()) ?? null,
+    switch: (await manager.closeNetplayForSwitch()) ?? null,
+    brawlback: (await manager.closeNetplayForBrawlback()) ?? null,
+    emissaryUpdate: await manager.closeEmissaryForUpdate(),
+    inputDelay: (await manager.sendInputDelayToGame({ inputDelay: 3 })) ?? null,
+    rank: (await manager.sendRankDisplayToGame(true)) ?? null,
+    hotkey: (await manager.sendClipHotkeyToGame(5)) ?? null,
+    display: (await manager.sendInputDisplayToGame({ enabled: true, x: 1, y: 2, width: 3 })) ?? null,
+    ...state(),
+  }));
+
+  standIn("--online", online, "--answer", "closing");
+  await step("configure: the netplay Dolphin starts", async () => {
+    await manager.configureDolphin(NETPLAY);
+    return state();
+  });
+  await step("settings sent to the running game", async () => {
+    await manager.sendInputDelayToGame({ inputDelay: 4, offlineDelay: 2 });
+    await manager.sendInputDisplayToGame({ enabled: true, x: 10, y: 20, width: 300 });
+    await manager.sendRankDisplayToGame(false);
+    await manager.sendClipHotkeyToGame(96);
+    await manager.sendChatSettingsToGame(true);
+    await manager.writeQuickChat();
+    return null;
+  });
+  await step("close if idle: it closes", async () => {
+    const closed = await manager.closeNetplayIfIdle();
+    await until(() => !running());
+    return { closed, ...state() };
+  });
+
+  standIn("--online", online, "--answer", "in-game");
+  await manager.configureDolphin(NETPLAY);
+  await step("close if idle: in its game", async () => ({
+    ifIdle: await manager.closeNetplayIfIdle(),
+    otherGame: await manager.closeNetplayForOtherGame(),
+    ...state(),
+  }));
+  await step("quit: closed though in its game", async () => {
+    await manager.closeNetplayForQuit();
+    await until(() => !running());
+    return state();
+  });
+
+  standIn("--online", online, "--answer", "none", "--linger", at("bin", "go"));
+  await manager.configureDolphin(NETPLAY);
+  await step("switch: no answer, ended", async () => {
+    await manager.closeNetplayForSwitch();
+    await until(() => !running());
+    return state();
+  });
+
+  standIn("--online", online, "--answer", "closing");
+  await manager.configureDolphin(NETPLAY);
+  await step("brawlback: it closes", async () => {
+    await manager.closeNetplayForBrawlback();
+    await until(() => !running());
+    return state();
+  });
+
+  standIn("--linger", at("bin", "go2"));
+  await manager.configureDolphin(NETPLAY, { extraArgs: ["--extra"] });
+  await step("reset while open", async () => {
+    await manager.reinstallDolphin(NETPLAY, true);
+    await manager.configureDolphin(NETPLAY);
+    write(at("bin", "go2"));
+    await until(() => !running());
+    return state();
+  });
+
+  write(path.join(user, "Logs", "dolphin.log"), "the crashed run");
+  // (It saves other settings than the launcher's, and the launcher takes them when it closes.)
+  standIn(
+    "--exit",
+    "3",
+    "--edit",
+    path.join(user, "Config", "Dolphin.ini"),
+    ...["Music", "DisableChat", "PotatoMode", "SaveReplays"].flatMap((key) => {
+      const on = key === "DisableChat" || key === "PotatoMode";
+      return ["--from", `${key} = ${on ? "False" : "True"}`, "--to", `${key} = ${on ? "True" : "False"}`];
+    }),
+  );
+  await step("a crash", async () => {
+    await manager.configureDolphin(NETPLAY);
+    await until(() => !running());
+    // (The kept log is the close handler's last act.)
+    await until(() => fs.readdirSync(path.join(user, "Logs")).some((name) => name.startsWith("crash-")));
+    return state();
+  });
+
+  standIn("--exit", "0");
+  await step("configure: the playback Dolphin", async () => {
+    await manager.configureDolphin(PLAYBACK);
+    await until(() => !manager.isBusy());
+    return state();
+  });
+  delete process.env.PPO_DOLPHIN_PATH;
+  delete process.env.PPO_DOLPHIN_USER_TEMPLATE;
+}
+
+async function bundled() {
+  const bundle = (version: string, exe: string, manifest = true) => {
+    fs.rmSync(at("bundle"), { recursive: true, force: true });
+    write(at("bundle", "Dolphin.exe"), exe);
+    if (manifest) {
+      write(
+        at("bundle", "dolphin.json"),
+        JSON.stringify({ version, executable: "Dolphin.exe", entries: ["Dolphin.exe"], files: 1, size: exe.length }),
+      );
+    }
+  };
+  process.env.PPO_BUNDLED_DOLPHIN = at("bundle");
+  fresh({ packaged: true });
+  bundle("1.0.0", "exe1");
+  await step("bundled: installed", () => manager.bundledDolphinReady());
+  await step("bundled: done already", () => manager.bundledDolphinReady());
+  fs.rmSync(at("userData", "netplay", "Dolphin.exe"));
+  await step("bundled: its executable gone", () => manager.bundledDolphinReady());
+  const kept = fs.readFileSync(at("userData", "netplay", "dolphin.json"));
+  fresh({ packaged: true });
+  write(at("userData", "netplay", "dolphin.json"), kept.toString());
+  write(at("userData", "netplay", "Dolphin.exe"), "exe1");
+  bundle("1.0.1", "exe22");
+  await step("bundled: a newer bundle", () => manager.bundledDolphinReady());
+  fresh({ packaged: true });
+  bundle("1.0.2", "exe333", false);
+  await step("bundled: no manifest", async () => {
+    await manager.bundledDolphinReady();
+    return manager.isBusy();
+  });
+  await step("bundled: no manifest, tried again", () => manager.bundledDolphinReady());
+  delete process.env.PPO_BUNDLED_DOLPHIN;
+}
+
+(async () => {
+  await moves();
+  await closing();
+  await bundled();
+  console.log(JSON.stringify({ steps }, null, 1));
+  fs.rmSync(dir, { recursive: true, force: true });
+  process.exit(0);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

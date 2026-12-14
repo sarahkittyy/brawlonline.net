@@ -10,7 +10,7 @@ setup/ipc and the traits other crates wait for). Kept current with every commit.
 | TypeScript | Rust | Tests ported / total | Golden cases |
 | --- | --- | --- | --- |
 | `instance.ts` | `src/instance.rs` | 2 / 2 (`instance.test.ts`; 4 of the port's own, 1 unit) | none |
-| `manager.ts` part A (see the table below) | `src/manager/` | 6 / 6 (`move_main_folder.test.ts`) | see "Golden" |
+| `manager.ts` part A (see the table below) | `src/manager/` | 6 / 6 (`move_main_folder.test.ts`) | 38 steps (`manager.golden.ts`) |
 | `manager.ts` part B, part C | | 0 (`plus_family_sd_card_jobs`, `remove_project_plus`, `one_card_migration`) | |
 | `setup.ts`, `ipc.ts` | | part C | |
 
@@ -19,7 +19,9 @@ tests and golden scripts start it, never the real Dolphin. Its own arguments com
 `--out <file>` (writes `{argv, env, cwd}`), `--stderr <text>`, `--version <text>` (printed, exit 0,
 when `--version` is in its arguments), `--online <dir>` with `--answer closing|in-game|none` (answers
 quit_if_idle's request; a forced one is `closing`; exits after closing), `--linger <file>`,
-`--sleep <ms>`, `--exit <code>`.
+`--sleep <ms>`, `--exit <code>`, `--edit <file>` with `--from <text> --to <text>` pairs (replaced in
+the file as it starts, as Dolphin saves its settings). A copy the manager starts as its Dolphin
+reads its own arguments from the lines of `stand-in.args` next to it.
 
 ## Design
 
@@ -72,45 +74,75 @@ State: P = ported, T = proved by ported tests, G = proved by golden runs, S = st
 | 372 | setLaunchGate (+ launchGate) | A | `set_launch_gate`, `launch_gate` | P |
 | 384 | setBrawlbackMatch | A | `set_brawlback_match` | P |
 | 389 | _assertNoBrawlbackMatch | A | `assert_no_brawlback_match` | P |
-| 403 | closeNetplayForBrawlback | A | `close_netplay_for_brawlback` | P |
-| 412 | closeNetplayForSwitch | A | `close_netplay_for_switch` | P |
-| 416 | _closeNetplayOnPurpose | A | `close_netplay_on_purpose` | P |
+| 403 | closeNetplayForBrawlback | A | `close_netplay_for_brawlback` | P, G |
+| 412 | closeNetplayForSwitch | A | `close_netplay_for_switch` | P, G |
+| 416 | _closeNetplayOnPurpose | A | `close_netplay_on_purpose` | P, G |
 | 453 | setEmissary | A | `set_emissary` | P |
-| 458-508 | isNetplayRunning, runningOtherGame, runningPlusFamily, handOffRefusedBy, runningCatalogId, isBusy | A | same names | P |
-| 530 | closeNetplayIfIdle | A | `close_netplay_if_idle` | P |
-| 550 | closeNetplayForQuit | A | `close_netplay_for_quit` | P |
+| 458-508 | isNetplayRunning, runningOtherGame, runningPlusFamily, handOffRefusedBy, runningCatalogId, isBusy | A | same names | P, G |
+| 530 | closeNetplayIfIdle | A | `close_netplay_if_idle` | P, G |
+| 550 | closeNetplayForQuit | A | `close_netplay_for_quit` | P, G |
 | 574 | isEmissaryRunning | A | `is_emissary_running` | P |
-| 583 | netplayOpenMessage | A | `netplay_open_message` | P |
-| 595 | closeNetplayForOtherGame | A | `close_netplay_for_other_game` | P |
+| 583 | netplayOpenMessage | A | `netplay_open_message` | P, G |
+| 595 | closeNetplayForOtherGame | A | `close_netplay_for_other_game` | P, G |
 | 618 | closeEmissaryForUpdate | A | `close_emissary_for_update` | P |
 | 639 | _closeEmissary | A | `close_emissary_instance` | P |
 | 649 | _inputDelayForGame | A | `input_delay_for_game` | P |
 | 661 | inputDelayForRunningGame | A | `input_delay_for_running_game` | P |
-| 671-753 | sendInputDelayToGame, sendInputDisplayToGame, writeQuickChat, sendRankDisplayToGame, sendClipHotkeyToGame, sendChatSettingsToGame | A | same names | P |
-| 763-800 | netplayUserFolder, netplayOnlineDir, netplayFolder, _pathEnv, getDolphinExecutablePath, dolphinToolPath, getInstallation | A | same names (`with_path_env`) | P, T |
+| 671-753 | sendInputDelayToGame, sendInputDisplayToGame, writeQuickChat, sendRankDisplayToGame, sendClipHotkeyToGame, sendChatSettingsToGame | A | same names | P, G |
+| 763-800 | netplayUserFolder, netplayOnlineDir, netplayFolder, _pathEnv, getDolphinExecutablePath, dolphinToolPath, getInstallation | A | same names (`with_path_env`) | P, T, G |
 | 817 | installDolphin | A | `install_dolphin` | P |
 | 985 | launchRenderDolphin | B | `stubs.rs` | S |
-| 2677 | configureDolphin | A | `configure_dolphin` | P |
-| 2738 | reinstallDolphin | A | `reinstall_dolphin` | P |
-| 2773-2905 | moveGameFiles, _moveGameFiles, _assertCanMoveGameFiles, _relocateGameFiles, _finishGameFilesMove, _rebasePaths, setReplayPathRebaser, moveMainFolder, _moveMainFolder | A | `moving.rs` | P, T (moveMainFolder) |
+| 2677 | configureDolphin | A | `configure_dolphin` | P, G |
+| 2738 | reinstallDolphin | A | `reinstall_dolphin` | P, G (refused while open) |
+| 2773-2905 | moveGameFiles, _moveGameFiles, _assertCanMoveGameFiles, _relocateGameFiles, _finishGameFilesMove, _rebasePaths, setReplayPathRebaser, moveMainFolder, _moveMainFolder | A | `moving.rs` | P, T (moveMainFolder), G |
 | 3031-3087 | _launcherInstallFolder, _gameFilesInInstallFolder, _moveGameFilesOutOfInstallFolder, _assertNotMoving | A | `paths.rs`, `moving.rs` | P |
 | 3097-3139 | ensureNetplayUserFolder, _withProgress, cachedDolphinVersion, _cachedVersion, _assertBrawlOnlineDolphin | A | `paths.rs` | P |
 | 3182 | _otherReleaseBundledDolphin | A | `other_release_bundled_dolphin` | P |
-| 3219-3288 | _installBundledDolphin, bundledDolphinReady, _repairBundledDolphin | A | `bundled.rs` | P |
+| 3219-3288 | _installBundledDolphin, bundledDolphinReady, _repairBundledDolphin | A | `bundled.rs` | P, G (but _repairBundledDolphin) |
 | 3305 | _ensureProjectPlusFiles | B (reached by A) | `pplus_files.rs` | P |
 | 3353 | projectPlusRemoved | B (reached by A) | `project_plus_removed` | P |
-| 3445-3493 | _switchedToMod, _ensureModBootFiles, _pplusRelease, _keepCrashLog | B (reached by A) | `pplus_files.rs` | P |
+| 3445-3493 | _switchedToMod, _ensureModBootFiles, _pplusRelease, _keepCrashLog | B (reached by A) | `pplus_files.rs` | P, G (_keepCrashLog) |
 | 3577 | pplusVersions | B (reached by A) | `pplus_versions` | P |
-| 4228-4333 | _getIsoPath, importConfig, _updateDolphinSettings, _updateLauncherSettings, _updateLauncherSetting | A | `configure.rs` | P |
-| 4335-4357 | _onStart, _onProgress, _onComplete | A | `progress.rs` | P |
-| 4366-4425 | GameFilesMoveResult, MainFolderMoveResult, isInside, fileId, defaultGameFilesTarget, confirmAdoptGameFiles | A | `moving.rs` | P |
+| 4228-4333 | _getIsoPath, importConfig, _updateDolphinSettings, _updateLauncherSettings, _updateLauncherSetting | A | `configure.rs` | P, G (but importConfig, _getIsoPath) |
+| 4335-4357 | _onStart, _onProgress, _onComplete | A | `progress.rs` | P, G |
+| 4366-4425 | GameFilesMoveResult, MainFolderMoveResult, isInside, fileId, defaultGameFilesTarget, confirmAdoptGameFiles | A | `moving.rs` | P, G (but isInside, fileId: part B uses them) |
 
 Everything else of manager.ts (899-2676 but 985, 3364-3440, 3517-3576, 3594-4227) is part B or C
 and not started.
 
 ## Golden
 
-None yet.
+`tests/golden/manager.golden.ts` runs the real `DolphinManager` with the real TypeScript
+`SettingsManager` (electron-settings in memory, Electron stood in for with AppInfo::for_tests's
+folders) and the stand-in as Dolphin; `tests/golden_manager.rs` replays the 38 steps on the Rust
+manager with the real Rust `SettingsManager` and compares, per step: the answer or the error (name
+and message), the events in order, the log lines, the message boxes, the stand-ins called
+(installDolphin, bundledDolphinReady, the replay path rebaser), 13 settings, and every file under
+the scratch folder with its text. The script gives the same file twice in a row.
+
+- Moves (20 steps): the Brawl Online folder moved, already there, moved again; a folder with other
+  things; the player's replay folder kept; a Replays folder that has things; inside the replay
+  folder; game files there not taken and taken (dialog answers 1 and 0); nothing to move and again;
+  the game files moved (an executable setting inside them cleared), already there, inside them,
+  back to the default, the default again, a folder with other things, a copy in the default not
+  taken and taken; the install folder of a packaged launcher refused for both.
+- Closing and the running game (11 steps): every closing with nothing open and the sends then; the
+  netplay Dolphin started by Configure (User folder seeded, Dolphin.ini written); input delay,
+  input display, rank display, clip hotkey, chat settings and quick chat written to the running
+  game; close if idle when it closes; close if idle and for another game when it is in its game;
+  quit (forced) when in its game; a switch when it does not answer (ended: exit code null); a
+  Brawlback match; Reset while open (refused) and a second Configure while open; a crash (exit 3,
+  its log kept, the settings it saved in Dolphin.ini taken back into the launcher's); Configure's
+  playback Dolphin.
+- The bundled Dolphin (6 steps, packaged): installed with its progress, done already, its executable
+  gone (installed again), a newer bundle over an older install, a bundle without its manifest, and
+  that again.
+
+Not covered by a golden run: the refusals that need a Dolphin or a download running during a move
+("Close Dolphin first.", "Wait for the Project+ download to finish first.", "Wait for the videos
+being rendered to finish first."), a replays move that fails half-way, old files that cannot be
+deleted, `installDolphin` as a whole (it reaches the network for Project+'s release),
+`importConfig`, EmissaryRecomp's closing (part B starts it).
 
 ## Needs from others
 
