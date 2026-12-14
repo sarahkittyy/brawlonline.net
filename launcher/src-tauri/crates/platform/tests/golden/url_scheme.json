@@ -1,0 +1,41 @@
+{
+ "desktopFile": "net.brawlonline.launcher-links.desktop",
+ "entries": [
+  {
+   "input": "/home/deck/Apps/BrawlOnline.AppImage",
+   "output": "[Desktop Entry]\nType=Application\nName=Brawl Online\nExec=\"/home/deck/Apps/BrawlOnline.AppImage\" %u\nTerminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/brawlonline;\n"
+  },
+  {
+   "input": "/home/deck/Apps/Brawl \"Online\" $1.AppImage",
+   "output": "[Desktop Entry]\nType=Application\nName=Brawl Online\nExec=\"/home/deck/Apps/Brawl \\\"Online\\\" \\$1.AppImage\" %u\nTerminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/brawlonline;\n"
+  },
+  {
+   "input": "/home/deck/Apps/back\\slash and `backquote`.AppImage",
+   "output": "[Desktop Entry]\nType=Application\nName=Brawl Online\nExec=\"/home/deck/Apps/back\\\\slash and \\`backquote\\`.AppImage\" %u\nTerminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/brawlonline;\n"
+  },
+  {
+   "input": "/home/deck/Applications/Brawl Online (1).AppImage",
+   "output": "[Desktop Entry]\nType=Application\nName=Brawl Online\nExec=\"/home/deck/Applications/Brawl Online (1).AppImage\" %u\nTerminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/brawlonline;\n"
+  },
+  {
+   "input": "/home/déjà vu/ブロール/BrawlOnline.AppImage",
+   "output": "[Desktop Entry]\nType=Application\nName=Brawl Online\nExec=\"/home/déjà vu/ブロール/BrawlOnline.AppImage\" %u\nTerminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/brawlonline;\n"
+  },
+  {
+   "input": "/tmp/100% $HOME $$ \\\\ \"\".AppImage",
+   "output": "[Desktop Entry]\nType=Application\nName=Brawl Online\nExec=\"/tmp/100% \\$HOME \\$\\$ \\\\\\\\ \\\"\\\".AppImage\" %u\nTerminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/brawlonline;\n"
+  },
+  {
+   "input": "",
+   "output": "[Desktop Entry]\nType=Application\nName=Brawl Online\nExec=\"\" %u\nTerminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/brawlonline;\n"
+  },
+  {
+   "input": "relative/BrawlOnline.AppImage",
+   "output": "[Desktop Entry]\nType=Application\nName=Brawl Online\nExec=\"relative/BrawlOnline.AppImage\" %u\nTerminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/brawlonline;\n"
+  },
+  {
+   "input": "/home/deck/new\nline.AppImage",
+   "output": "[Desktop Entry]\nType=Application\nName=Brawl Online\nExec=\"/home/deck/new\nline.AppImage\" %u\nTerminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/brawlonline;\n"
+  }
+ ]
+}

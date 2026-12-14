@@ -1,0 +1,297 @@
+[
+ {
+  "platform": "win32",
+  "release": "10.0.19045",
+  "output": "Windows 10 (10.0.19045)"
+ },
+ {
+  "platform": "win32",
+  "release": "10.0.22631",
+  "output": "Windows 11 (10.0.22631)"
+ },
+ {
+  "platform": "win32",
+  "release": "10.0.26100",
+  "output": "Windows 11 (10.0.26100)"
+ },
+ {
+  "platform": "win32",
+  "release": "10.0.22000",
+  "output": "Windows 11 (10.0.22000)"
+ },
+ {
+  "platform": "win32",
+  "release": "10.0.21999",
+  "output": "Windows 10 (10.0.21999)"
+ },
+ {
+  "platform": "win32",
+  "release": "10.0.10240",
+  "output": "Windows 10 (10.0.10240)"
+ },
+ {
+  "platform": "win32",
+  "release": "6.3.9600",
+  "output": "Windows (6.3.9600)"
+ },
+ {
+  "platform": "win32",
+  "release": "6.1.7601",
+  "output": "Windows (6.1.7601)"
+ },
+ {
+  "platform": "win32",
+  "release": "10.0",
+  "output": "Windows (10.0)"
+ },
+ {
+  "platform": "win32",
+  "release": "10.1.22631",
+  "output": "Windows (10.1.22631)"
+ },
+ {
+  "platform": "win32",
+  "release": "11.0.30000",
+  "output": "Windows (11.0.30000)"
+ },
+ {
+  "platform": "win32",
+  "release": "10.0.26100.1",
+  "output": "Windows 11 (10.0.26100.1)"
+ },
+ {
+  "platform": "win32",
+  "release": "garbage",
+  "output": "Windows (garbage)"
+ },
+ {
+  "platform": "win32",
+  "release": "10.0.x",
+  "output": "Windows (10.0.x)"
+ },
+ {
+  "platform": "win32",
+  "release": " 10.0.22631",
+  "output": "Windows ( 10.0.22631)"
+ },
+ {
+  "platform": "win32",
+  "release": "10.0.22631-extra",
+  "output": "Windows 11 (10.0.22631-extra)"
+ },
+ {
+  "platform": "darwin",
+  "release": "4.4.0",
+  "output": "OS X (4.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "5.4.0",
+  "output": "OS X Puma (5.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "6.4.0",
+  "output": "OS X Jaguar (6.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "7.4.0",
+  "output": "OS X Panther (7.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "8.4.0",
+  "output": "OS X Tiger (8.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "9.4.0",
+  "output": "OS X Leopard (9.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "10.4.0",
+  "output": "OS X Snow Leopard (10.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "11.4.0",
+  "output": "OS X Lion (11.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "12.4.0",
+  "output": "OS X Mountain Lion (12.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "13.4.0",
+  "output": "OS X Mavericks (13.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "14.4.0",
+  "output": "OS X Yosemite (14.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "15.4.0",
+  "output": "OS X El Capitan (15.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "16.4.0",
+  "output": "macOS Sierra (16.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "17.4.0",
+  "output": "macOS High Sierra (17.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "18.4.0",
+  "output": "macOS Mojave (18.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "19.4.0",
+  "output": "macOS Catalina (19.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "20.4.0",
+  "output": "macOS Big Sur (20.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "21.4.0",
+  "output": "macOS Monterey (21.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "22.4.0",
+  "output": "macOS Ventura (22.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "23.4.0",
+  "output": "macOS Sonoma (23.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "24.4.0",
+  "output": "macOS Sequoia (24.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "25.4.0",
+  "output": "macOS Tahoe (25.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "26.4.0",
+  "output": "macOS (26.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "27.4.0",
+  "output": "macOS (27.4.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "23",
+  "output": "macOS Sonoma (23)"
+ },
+ {
+  "platform": "darwin",
+  "release": "23.4.0-beta",
+  "output": "macOS Sonoma (23.4.0-beta)"
+ },
+ {
+  "platform": "darwin",
+  "release": "x.1",
+  "output": "OS X (x.1)"
+ },
+ {
+  "platform": "darwin",
+  "release": "15.6.0",
+  "output": "OS X El Capitan (15.6.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": "16.0.0",
+  "output": "macOS Sierra (16.0.0)"
+ },
+ {
+  "platform": "darwin",
+  "release": " 24.1.0",
+  "output": "macOS Sequoia ( 24.1.0)"
+ },
+ {
+  "platform": "linux",
+  "release": "6.8.0-45-generic",
+  "output": "Linux 6.8 (6.8.0-45-generic)"
+ },
+ {
+  "platform": "linux",
+  "release": "5.15.153.1-microsoft-standard-WSL2",
+  "output": "Linux 5.15 (5.15.153.1-microsoft-standard-WSL2)"
+ },
+ {
+  "platform": "linux",
+  "release": "6.1.52-valve16-1-neptune-61",
+  "output": "Linux 6.1 (6.1.52-valve16-1-neptune-61)"
+ },
+ {
+  "platform": "linux",
+  "release": "4.4",
+  "output": "Linux 4.4 (4.4)"
+ },
+ {
+  "platform": "linux",
+  "release": "6",
+  "output": "Linux 6 (6)"
+ },
+ {
+  "platform": "linux",
+  "release": "6.x",
+  "output": "Linux 6.x (6.x)"
+ },
+ {
+  "platform": "linux",
+  "release": "7.0.0",
+  "output": "Linux 7.0 (7.0.0)"
+ },
+ {
+  "platform": "linux",
+  "release": "garbage",
+  "output": "Linux garbage (garbage)"
+ },
+ {
+  "platform": "linux",
+  "release": "6.8.0\nsecond line",
+  "output": "Linux 6.8\nsecond line (6.8.0\nsecond line)"
+ },
+ {
+  "platform": "linux",
+  "release": "6.8rest\nline2",
+  "output": "Linux 6.8\nline2 (6.8rest\nline2)"
+ },
+ {
+  "platform": "linux",
+  "release": "10.12.3-arch1-1",
+  "output": "Linux 10.12 (10.12.3-arch1-1)"
+ },
+ {
+  "platform": "freebsd",
+  "release": "14.0-RELEASE",
+  "output": "freebsd (14.0-RELEASE)"
+ },
+ {
+  "platform": "sunos",
+  "release": "5.11",
+  "output": "sunos (5.11)"
+ }
+]
