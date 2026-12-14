@@ -128,10 +128,16 @@ impl RawServer {
         *self.script.lock().unwrap() = Some(Script { answers: answers.into(), fill, log });
     }
 
-    fn close(&self) {
+    /// Ends the case: its connections are closed before this returns. (An endpoint's requests go
+    /// through the process's one fetch, whose pool keeps a connection for the next case's request
+    /// to the same listener; a connection only being closed when that request leaves would carry
+    /// it and fail with `read ECONNRESET`. Closed first, the pool sees its end and connects anew.)
+    async fn close(&self) {
         *self.script.lock().unwrap() = None;
-        for task in self.tasks.lock().unwrap().drain(..) {
+        let tasks: Vec<JoinHandle<()>> = self.tasks.lock().unwrap().drain(..).collect();
+        for task in tasks {
             task.abort();
+            let _ = task.await;
         }
     }
 }
@@ -424,8 +430,8 @@ async fn run(rig: &Rig, seed: &Value, case: &Value) -> Ran {
         let manager = AccountsManager::new(client.clone(), Arc::new(SessionStore::new(&file, None)));
         call(&manager, &client, case.get("target").and_then(Value::as_str), case["method"].as_str().unwrap(), &args).await
     };
-    rig.a.close();
-    rig.b.close();
+    rig.a.close().await;
+    rig.b.close().await;
     let after = std::fs::read_to_string(&file).unwrap();
     let _ = std::fs::remove_file(&file);
     if endpoint {
