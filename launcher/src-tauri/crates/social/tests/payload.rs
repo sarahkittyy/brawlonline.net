@@ -41,14 +41,14 @@ fn values_are_taken_as_javascript_takes_them() {
         if wraps_an_object_with_the_tag_key(&case["wire"]) {
             continue;
         }
-        assert_eq!(Value::Bool(v.as_ref().is_some_and(truthy)), case["truthy"], "!!{name}");
+        ppo_common::assert_json_eq!(Value::Bool(v.as_ref().is_some_and(truthy)), case["truthy"], "!!{name}");
         // `String(v)`: an absent field is undefined.
         let text = match &v {
             None => Some("undefined".to_owned()),
             Some(v) => string_of(v),
         };
         match text {
-            Some(text) => assert_eq!(json!({ "value": text }), case["string"], "String({name})"),
+            Some(text) => ppo_common::assert_json_eq!(json!({ "value": text }), case["string"], "String({name})"),
             // A Date's text is not made (string_of's note): its weekday and a space.
             None => {
                 let expected = case["string"]["value"].as_str().unwrap();
@@ -60,7 +60,7 @@ fn values_are_taken_as_javascript_takes_them() {
             Ok(json) => json!({ "value": ppo_social::js::json_stringify(&json.unwrap()) }),
             Err(err) => json!({ "error": err.js_string() }),
         };
-        assert_eq!(written, case["json"], "JSON.stringify({{ x: {name} }})");
+        ppo_common::assert_json_eq!(written, case["json"], "JSON.stringify({{ x: {name} }})");
         fields.push((name, v));
     }
     let mut equal = Vec::new();
@@ -83,7 +83,7 @@ fn values_are_taken_as_javascript_takes_them() {
         .filter(|pair| pair.as_array().unwrap().iter().all(|name| fields.iter().any(|(n, _)| *n == name.as_str().unwrap())))
         .cloned()
         .collect();
-    assert_eq!(Value::Array(equal), Value::Array(expected));
+    ppo_common::assert_json_eq!(Value::Array(equal), Value::Array(expected));
 }
 
 #[tokio::test]
@@ -135,8 +135,9 @@ async fn the_endpoints_take_any_payload_as_the_original_did() {
                 expected["rejected"] = json!(text.replace("of 'object null' as it is null.", "of 'undefined' as it is undefined."));
             }
         }
-        if got != expected {
-            wrong.push(format!("{i} {channel} {}: {got} != {expected}", step["payload"]));
+        // (Key order included at every depth: the page sees it.)
+        if let Some(difference) = ppo_common::testing::json_difference(&got, &expected) {
+            wrong.push(format!("{i} {channel} {}: {difference}: {got} != {expected}", step["payload"]));
         }
         let file = std::fs::read_to_string(&hidden).ok();
         if json!(file) != step["hidden"] {

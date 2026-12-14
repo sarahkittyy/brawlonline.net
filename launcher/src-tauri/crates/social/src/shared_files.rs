@@ -352,6 +352,8 @@ mod tests {
         let list: Vec<String> = [CAROL, BOB, "junk", BOB].iter().map(|s| s.to_string()).collect();
         write_hidden(&dir, &list, HIDDEN_FILE).await.unwrap();
         assert_eq!(read_hidden(&dir), vec![BOB, CAROL]);
+        // The file as `JSON.stringify({ hidden: list }, null, 2)` writes it, its key order included.
+        ppo_common::testing::assert_json_text(&fs::read_to_string(dir.join(HIDDEN_FILE)).unwrap(), 2, &json!({ "hidden": [BOB, CAROL] }), "chat-hidden.json");
         fs::write(dir.join(HIDDEN_FILE), json!({ "hidden": [BOB, 5, "x"] }).to_string()).unwrap();
         assert_eq!(read_hidden(&dir), vec![BOB]);
         fs::write(dir.join(HIDDEN_FILE), "{").unwrap();
