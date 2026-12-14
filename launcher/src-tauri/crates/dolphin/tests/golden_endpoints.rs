@@ -299,6 +299,13 @@ async fn every_channel_answers_as_setup_ts_does() {
     r.invoke("configureDolphin", json!({ "dolphinType": "nonsense" })).await;
     r.invoke("configureDolphin", json!({})).await;
 
+    r.invoke("downloadDolphin", json!({ "dolphinType": "netplay" })).await;
+    r.invoke("softResetDolphin", json!({ "dolphinType": "playback" })).await;
+    r.invoke("hardResetDolphin", json!({ "dolphinType": "playback" })).await;
+    let none = r.at(&["none.brep"]);
+    r.invoke("viewSlpReplay", json!({ "files": [{ "path": none }] })).await;
+    r.invoke("launchNetplayDolphin", json!({ "bootGame": true })).await;
+
     let want = &golden["steps"].as_array().unwrap()[1..];
     assert_eq!(r.steps.len(), want.len());
     let mut wrong = Vec::new();

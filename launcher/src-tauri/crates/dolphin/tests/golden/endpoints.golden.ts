@@ -327,6 +327,14 @@ async function invoke(channel: string, payload: unknown = {}, settle: () => bool
   await invoke("configureDolphin", { dolphinType: "nonsense" });
   await invoke("configureDolphin", {});
 
+  // The set-up channels (installDolphin is the stand-in above) and the two that play: both need Project+'s files,
+  // whose download is refused here.
+  await invoke("downloadDolphin", { dolphinType: "netplay" });
+  await invoke("softResetDolphin", { dolphinType: "playback" });
+  await invoke("hardResetDolphin", { dolphinType: "playback" });
+  await invoke("viewSlpReplay", { files: [{ path: at("none.brep") }] });
+  await invoke("launchNetplayDolphin", { bootGame: true });
+
   delete process.env.PPO_DOLPHIN_PATH;
   delete process.env.PPO_DOLPHIN_USER_TEMPLATE;
   print(JSON.stringify({ steps, printed }, null, 1));
