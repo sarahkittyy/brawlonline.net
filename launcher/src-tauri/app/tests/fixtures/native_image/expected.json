@@ -1,0 +1,202 @@
+[
+  {
+    "name": "big_gradient.png",
+    "empty": false,
+    "size": [
+      1200,
+      500
+    ],
+    "resized": [
+      960,
+      400
+    ],
+    "pngBytes": 18268
+  },
+  {
+    "name": "cmyk.jpg",
+    "empty": false,
+    "size": [
+      50,
+      30
+    ],
+    "pngBytes": 677
+  },
+  {
+    "name": "empty.bin",
+    "empty": true
+  },
+  {
+    "name": "exif_rotated.jpg",
+    "empty": false,
+    "size": [
+      200,
+      100
+    ],
+    "pngBytes": 31377
+  },
+  {
+    "name": "gamma1.png",
+    "empty": false,
+    "size": [
+      30,
+      20
+    ],
+    "pngBytes": 387
+  },
+  {
+    "name": "garbage.bin",
+    "empty": true
+  },
+  {
+    "name": "gray.jpg",
+    "empty": false,
+    "size": [
+      40,
+      24
+    ],
+    "pngBytes": 671
+  },
+  {
+    "name": "gray.png",
+    "empty": false,
+    "size": [
+      30,
+      20
+    ],
+    "pngBytes": 231
+  },
+  {
+    "name": "image.bmp",
+    "empty": true
+  },
+  {
+    "name": "image.gif",
+    "empty": true
+  },
+  {
+    "name": "image.ico",
+    "empty": true
+  },
+  {
+    "name": "image.svg",
+    "empty": true
+  },
+  {
+    "name": "image.tiff",
+    "empty": true
+  },
+  {
+    "name": "image.webp",
+    "empty": true
+  },
+  {
+    "name": "interlaced.png",
+    "empty": false,
+    "size": [
+      30,
+      20
+    ],
+    "pngBytes": 122
+  },
+  {
+    "name": "line.png",
+    "empty": false,
+    "size": [
+      2000,
+      1
+    ],
+    "resized": [
+      960,
+      1
+    ],
+    "pngBytes": 880
+  },
+  {
+    "name": "palette.png",
+    "empty": false,
+    "size": [
+      30,
+      20
+    ],
+    "pngBytes": 368
+  },
+  {
+    "name": "progressive.jpg",
+    "empty": false,
+    "size": [
+      120,
+      80
+    ],
+    "pngBytes": 15405
+  },
+  {
+    "name": "rgb16.png",
+    "empty": false,
+    "size": [
+      30,
+      20
+    ],
+    "pngBytes": 189
+  },
+  {
+    "name": "rgba.png",
+    "empty": false,
+    "size": [
+      64,
+      40
+    ],
+    "pngBytes": 2474
+  },
+  {
+    "name": "rgba_big.png",
+    "empty": false,
+    "size": [
+      1000,
+      625
+    ],
+    "resized": [
+      768,
+      480
+    ],
+    "pngBytes": 53959
+  },
+  {
+    "name": "small.jpg",
+    "empty": false,
+    "size": [
+      48,
+      32
+    ],
+    "pngBytes": 2387
+  },
+  {
+    "name": "tall.jpg",
+    "empty": false,
+    "size": [
+      200,
+      600
+    ],
+    "resized": [
+      160,
+      480
+    ],
+    "pngBytes": 129870
+  },
+  {
+    "name": "truncated.png",
+    "empty": true
+  },
+  {
+    "name": "wide.png",
+    "empty": false,
+    "size": [
+      3000,
+      100
+    ],
+    "resized": [
+      960,
+      32
+    ],
+    "pngBytes": 7329
+  }
+]

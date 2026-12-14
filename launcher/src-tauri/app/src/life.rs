@@ -162,6 +162,8 @@ pub fn after_ready(app: AppHandle, host: Arc<Host>, argv: Vec<String>, mut secon
         let options = ppo_platform::url_scheme::RegisterOptions { packaged: host.env.packaged, test_mode: host.env.test_mode, exe: host.env.exe.clone() };
         std::thread::spawn(move || ppo_platform::url_scheme::register_url_scheme(&options));
         crate::window::create_window(&app, &host).await;
+        // A run from the checkout may show the window-level host services alone (host/try_services.rs).
+        crate::host::try_services::run(&host);
         // The renderer checks once as it starts (initialize_app); a launcher left open keeps checking.
         // TODO(port): at the switch-over, the updater's `start_periodic_checks` (ppo-main).
         if host.sidecar().is_some() {

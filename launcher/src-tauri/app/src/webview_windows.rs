@@ -103,7 +103,44 @@ pub fn environment(host: &Host, settings: &AppSettings) -> Result<ICoreWebView2E
         log::warn!("Hardware acceleration is off (Settings > Advanced)");
     }
     let arguments = browser_arguments(host, settings.hardware_acceleration, true);
-    make_environment(&host.env.user_data_dir.join("webview"), arguments, true)
+    let environment = make_environment(&host.env.user_data_dir.join("webview"), arguments, true)?;
+    LAUNCHER_ENVIRONMENT.with(|kept| *kept.borrow_mut() = Some(environment.clone()));
+    Ok(environment)
+}
+
+thread_local! {
+    /// The launcher window's environment, once made: its other windows (the hand-over window,
+    /// host/hand_over.rs) share its profile folder, which WebView2 lets only one set of options use.
+    static LAUNCHER_ENVIRONMENT: RefCell<Option<ICoreWebView2Environment>> = const { RefCell::new(None) };
+}
+
+/// The environment of the launcher's own windows other than the main one (Electron: the default
+/// session). The main window's when it was made, else one made with the same options. On the
+/// main thread.
+pub fn launcher_environment(host: &Host) -> Result<ICoreWebView2Environment> {
+    if let Some(kept) = LAUNCHER_ENVIRONMENT.with(|kept| kept.borrow().clone()) {
+        return Ok(kept);
+    }
+    let arguments = browser_arguments(host, HARDWARE_ACCELERATION.load(Ordering::SeqCst), true);
+    let environment = make_environment(&host.env.user_data_dir.join("webview"), arguments, true)?;
+    LAUNCHER_ENVIRONMENT.with(|kept| *kept.borrow_mut() = Some(environment.clone()));
+    Ok(environment)
+}
+
+/// A window of the launcher's own that shows a page of its making and nothing else (the hand-over
+/// window): none of the browser's menus, keys, developer tools or prompts, as an Electron window.
+pub fn attach_plain(window: &WebviewWindow, host: Arc<Host>) -> Result<()> {
+    window
+        .with_webview(move |webview| {
+            let result = (|| -> Result<()> {
+                let core = unsafe { webview.controller().CoreWebView2()? };
+                unsafe { apply_settings(&core, &host, Kind::External) }
+            })();
+            if let Err(err) = result {
+                log::warn!("The web view could not be set up: {err:#}");
+            }
+        })
+        .context("the web view")
 }
 
 thread_local! {

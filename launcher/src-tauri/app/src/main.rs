@@ -152,7 +152,8 @@ fn main() {
         std::process::exit(0);
     }
 
-    let host = Arc::new(host::Host::new(env, registry, pending_links, start_lines));
+    let services = Arc::new(host::services::HostServices::new(env.app_info.clone(), argv.clone(), env.test_mode, env.launcher_dir.clone(), env.node_env_production));
+    let host = Arc::new(host::Host::new(env, registry, pending_links, start_lines, services));
     life::add_main_process_quit_steps(&host);
 
     let (for_app, for_assets, for_sync, for_setup, for_run) = (host.clone(), host.clone(), host.clone(), host.clone(), host.clone());
@@ -172,11 +173,14 @@ fn main() {
         .on_menu_event(|app, event| menu::on_menu_event(app, event.id().as_ref()))
         .setup(move |app| {
             // `await app.whenReady()`.
+            host::hand_over::note_main_thread();
             window::set_app(app.handle(), &for_setup);
             for_setup.start(app.handle().clone(), &app_log);
             // menu.ts: macOS has one menu, the app's; Windows and Linux have the window's (window.rs).
             #[cfg(target_os = "macos")]
             app.set_menu(menu::build(app.handle(), &for_setup)?)?;
+            // `app.whenReady()` resolves for every module that waits on it (host/ready.rs).
+            for_setup.services.ready.set();
             if let Some(second_rx) = second_rx.take() {
                 life::after_ready(app.handle().clone(), for_setup.clone(), argv.clone(), second_rx);
             }

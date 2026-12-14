@@ -10,3 +10,6 @@ app/tests/fixtures/electron_local_storage/**/*.log binary
 MANIFEST-* binary
 CURRENT binary
 LOCK binary
+# Pictures nativeImage is tried on (app/tests/fixtures/native_image): read as bytes.
+app/tests/fixtures/native_image/inputs/** binary
+app/tests/fixtures/native_image/electron/** binary

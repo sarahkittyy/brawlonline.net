@@ -1,4 +1,19 @@
 //! Where a call from the page goes: to the endpoint's Rust handler, or to the old main process.
+//! And (the modules below) what the crates' setups ask of the app: PORT_NOTES.md, "Host services
+//! (22a)".
+
+pub mod art;
+pub mod dolphin_host;
+pub mod hand_over;
+pub mod message_box;
+pub mod notification;
+pub mod process;
+pub mod ready;
+pub mod save_dialog;
+pub mod services;
+pub mod shell_ops;
+pub mod system;
+pub mod try_services;
 
 use crate::env::{AppEnv, Backend};
 use crate::sidecar::{Sidecar, StartLine, Told};
@@ -22,6 +37,8 @@ pub struct Host {
     pub shutdown: crate::shutdown::Shutdown,
     /// Lines main.ts logs once its modules are installed, for the old main process to write there.
     start_lines: std::sync::Mutex<Vec<StartLine>>,
+    /// What the crates' setups ask of the app (host/services.rs).
+    pub services: Arc<services::HostServices>,
 }
 
 /// Why main.ts `playReplayAndShowStats` failed, as its caller logs it.
@@ -101,7 +118,7 @@ fn is_bridge_channel(channel: &str) -> bool {
 }
 
 impl Host {
-    pub fn new(env: AppEnv, registry: Registry, links: Arc<crate::links::PendingLinks>, start_lines: Vec<StartLine>) -> Self {
+    pub fn new(env: AppEnv, registry: Registry, links: Arc<crate::links::PendingLinks>, start_lines: Vec<StartLine>, services: Arc<services::HostServices>) -> Self {
         Self {
             env,
             registry,
@@ -112,12 +129,14 @@ impl Host {
             links,
             shutdown: crate::shutdown::Shutdown::new(),
             start_lines: std::sync::Mutex::new(start_lines),
+            services,
         }
     }
 
     /// Once the app exists: starts the old main process (unless `PPO_BACKEND=rust`), which from
     /// then on gets this process's log lines for main.log.
     pub fn start(self: &Arc<Self>, app: AppHandle, app_log: &crate::applog::AppLog) {
+        self.services.set_app(app.clone(), self);
         let _ = self.app.set(app);
         if self.env.backend == Backend::Rust {
             return;

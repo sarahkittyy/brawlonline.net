@@ -48,6 +48,10 @@ pub struct AppEnv {
     pub file_log_level: &'static str,
     /// Electron's `app.getPath("exe")`.
     pub exe: PathBuf,
+    /// Electron's `app` as the modules read it (folders, locale, platform), from main.ts's first steps.
+    pub app_info: ppo_core::AppInfo,
+    /// `process.env.NODE_ENV === "production"` (see `development_settings` for when it is read).
+    pub node_env_production: bool,
 }
 
 fn env_path(name: &str) -> Option<PathBuf> {
@@ -131,6 +135,8 @@ impl AppEnv {
             test_mode: prepared.test_mode.active,
             file_log_level: prepared.log_file_level.name(),
             exe: prepared.app.paths.exe.clone(),
+            app_info: prepared.app.clone(),
+            node_env_production: build_setting(packaged, "NODE_ENV", option_env!("NODE_ENV")).as_deref() == Some("production"),
         }
     }
 
