@@ -19,7 +19,7 @@ depends on `ppo-dolphin-install`, so it cannot live in this crate without a cycl
 6. `server_api`, `ws_client` - done; `auth` (the sign-in listener) - left
 7. `peer_ping` (UDP), `match` (the child process, its files) - done
 8. `install` (the emulator's tree, its release zip through `ppo-dolphin-install::remote_zip`) - done
-9. `brawlback` (the manager), `transition_window` (logic + a trait the app implements)
+9. `transition_window` (logic + a trait the app implements) - done; `brawlback` (the manager) - left
 10. `ipc` + `setup` (endpoints; golden of the real setup.ts with stubs), `testing` (the stand-in
     server, for the Rust tests)
 
@@ -42,13 +42,34 @@ depends on `ppo-dolphin-install`, so it cannot live in this crate without a cycl
 | `peer_ping.ts` | `src/peer_ping.rs` | 1 / 1 (auth.test.ts' connection check) | `auth.json`: `summarize` over 48 sample sets (8 made, 40 random; empty lists give NaN), `splitHostPort` over 17 addresses, `runPeerPing` over 4 addresses that fail before a socket and 6 scenarios against a stand-in rendezvous and peer on 127.0.0.1 (the register packet byte for byte, how many, the pings sent, the pongs answered to good and bad pings, the result; a manifest with own, named, duplicate, silent and unanswering players; no samples; the manifest never sent; cancelled while registering and while measuring) |
 | `install.ts` | `src/install.rs` (errors are `InstallError`s; `BrawlbackCancelled` is `cancelled()`; `execFile` is the trait `ExecFile`, `NodeExecFile` by default; GitHub's release page with `redirect: "manual"` is the trait `PageFetch`) | `updates.test.ts` 6 / 6, `match.test.ts`' 3 install cases, `card_build.test.ts`' 2 `ensureCard` cases | `install.json`: `checkedSettings` over 31 values; `releaseSettings` over 6 sources (regex edge cases, a BOM, null and array card files) with the requests; `latestRelease` over 16 answer sets (bad JSON, null, assets not an array, wrong types, the rate-limited page with and without a location, escaped and malformed tags, SHA256SUMS lines) with the requests and their options; `isReleaseAsset` 13 names x 2 platforms; `releaseAssetName` 8 versions; `installItems` 5 zips; state.json: 12 texts read and written back byte for byte |
 | `match.ts` | `src/match.rs` (the child process is `SpawnProcess` -> `Spawned`: its events and `kill`; `node_spawn` by default; `done` is a shared future) | 6 / 7 (`ourSearchOf`'s describe is brawlback.ts') | `install.json`: `carryOverSettings` over 5 User folders (backends, scales, fullscreen, volume, Qt geometry, existing ini, Logger.ini, overrides): the answer, the log line and every file it leaves |
+| `transition_window.ts` | `src/transition_window.rs` (the window is the app's: `HandOverWindows` / `HandOverWindow`) | no test file of its own; 2 Rust tests of the port's logic with a stand-in for the windows (placement kept whole on the screen, one window per match, the page loaded again only when its text changes, closed when playing, the 90 s limit, the two log lines) | - (no input-to-output function: the page is `transition_page`'s, golden there) |
 | `testing.ts` | `src/testing.rs` | - | `saveWithTags` only so far (`makeZip`, the stand-in server and `until` come with install/brawlback) |
 | `types.ts` | `src/types.rs` | - | - (the state's struct comes with the manager's port: `installed` and `match` are spread copies of the manager's own objects) |
 
 ## What is left
 
-Everything from the manager on (see the order above): `brawlback.ts` (the manager), `transition_window.ts`, `ipc.ts`, `setup.ts`, the rest of
-`testing.ts`, and the state struct of `types.ts`. Tests not yet ported: `brawlback.test.ts`, `match.test.ts`' describe of `ourSearchOf` (brawlback.ts), and the controls cases of `brawlback.test.ts` if any. `brawlback.e2e.test.ts` is not part of the normal test run (it needs
+The manager and its endpoints, in this order:
+
+1. `testing.ts`' rest: `makeZip` (a hand-written zip: local headers, data, central directory, end
+   record) and `until` (the match tests have a local `until`), and the stand-in server
+   (`startFakeBrawlback`, which imports `tools/staging/fake_brawlback.mjs`: port it into
+   `testing.rs`, or run it with node from the Rust tests).
+2. The state struct of `types.ts` (`BrawlbackStatus`: `installed` and `match` are spread copies of
+   the manager's own objects; key order, null vs absent).
+3. `brawlback.ts` (1,723 lines), with `brawlback.test.ts` (1,366 lines) and `match.test.ts`' describe
+   "our own search, as Brawlback's queue follows it" (`ourSearchOf`) ported first. What it takes
+   from this crate is all here: `auth::{SignInListener, sign_in_with_browser, SignInOptions}` (its
+   `opts.signIn` stand-in is a function of `SignInOptions`), `peer_ping::run_peer_ping` (its
+   `opts.peerPing`), `install::*` (`ExecFile` for `discMd5`/`validateTicket`), `r#match::{run_match,
+   RunMatch, SpawnProcess, carry_over_settings}`, `server_api`, `ws_client`, `transition_window`.
+   A scenario golden of the real class (stand-in server, processes and clock) through sign-in,
+   search, match found, connect, play, end, cancel and errors at each point, and updates.
+4. `ipc.ts` + `setup.ts` (301 lines): `pub fn setup(registry, events, ...)`, and an endpoints golden
+   of the real setup.ts with stand-ins through every channel (as
+   `crates/replays/tests/golden/endpoints.golden.ts`). Quitting: `transition.close()`,
+   `store.dispose()` (app/PORT_NOTES.md section 7).
+
+Tests not yet ported: `brawlback.test.ts` (all), `match.test.ts`' describe of `ourSearchOf`. `brawlback.e2e.test.ts` is not part of the normal test run (it needs
 `BRAWLBACK_E2E=1`, Brawlback's real release, a card and a disc, and starts two real Dolphins): it is
 not to be ported as a test that runs. The manager's tests use `startFakeBrawlback` (testing.ts), which imports `tools/staging/fake_brawlback.mjs`, the stand-in Brawlback server staging uses too: its Rust tests need that server ported into `testing.rs` or run with node.
 
@@ -56,6 +77,8 @@ Not proven by a golden file or a test (the original has none either): `installDo
 
 ## Needs from others
 
+- The app (package 22): `transition_window::HandOverWindows` for the hand-over window: `work_area_near(point)` is `screen.getDisplayNearestPoint(point ?? screen.getCursorScreenPoint()).workArea`; `open(place)` is the original's `new BrowserWindow({...})` with the options listed on `WindowPlace` (hidden, frameless, never focusable, not in the taskbar, always on top at "screen-saver" level, no menu bar, background `#171a2e`, sandboxed page without JavaScript) and `showInactive()` at `ready-to-show`; `HandOverWindow` is `isDestroyed`, `loadURL` (its error as `String(err)`), `destroy`. Quitting calls `TransitionWindow::close()` (app/PORT_NOTES.md section 7).
+- Package 27 (one HTTP client): `install::PageFetch` exists because ppo-dolphin-install's `Fetch` (through ppo-common's `node_fetch`) cannot do `redirect: "manual"`; once it can, `latest_release` takes the one fetch the original takes.
 - `ppo-dolphin-install` (`remote_zip`): to use `ppo_brawlback_inflate64::Inflate64` in place of the
   `deflate64` crate for zip method 9 (its PORT_NOTES lists it). `Inflate64::push(Some(piece))` is
   `inflater.push(piece)`, `push(None)` the end, `flush()` the Transform's flush (an error when the
@@ -107,16 +130,15 @@ Not proven by a golden file or a test (the original has none either): `installDo
 - `card_build.rs`: when one request fails for good, `Promise.all` rejects but the original's other
   workers go on fetching (and writing into the closed file) in the background; the Rust drops them
   (`try_join_all`). Nothing the caller sees differs: the answer, the error and the deleted `out` are
-  the same. The local card and `out` are read and written with tokio's file (the original's
+  the same. What an outsider could tell: Project+'s download server gets fewer range requests after a failure (the original's other workers go on asking for their runs). The local card and `out` are read and written with tokio's file (the original's
   `FileHandle` reads/writes at offsets).
 
 - `server_api.rs`: `fetch` is called with the body read whole (`HttpResponse::body`); the original
   reads it with `response.json()` (a failure is `{}`, as here) and `deleteSession` cancels it
   unread, which throws only when the body had failed already. `NodeHttp` reads the body of a
   DELETE too, so a connection that breaks while that body comes in fails `deleteSession` where
-  Node's cancel would not; the callers ignore its failure.
-- `ws_client.rs`: wss:// checks the server's certificate with the system's store
-  (rustls-platform-verifier); Node checks it against its own bundled list. A connection error after
+  Node's cancel would not; the callers ignore its failure. What an outsider could tell: nothing on the wire (the request is the same); Brawlback's server sees the client read a DELETE's answer to its end where Node may close the connection before it.
+- `ws_client.rs`: wss:// checks the server's certificate against Mozilla's root list (webpki-roots), the list Node bundles (the system's store is no longer used); the two lists' versions may differ by a root added or removed lately. A connection error after
   the handshake is reported as `read <CODE>` (Node's text of a socket error); TLS errors have
   rustls' texts. `onMessage` panicking is caught as the original catches a handler's throw.
 

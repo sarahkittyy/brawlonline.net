@@ -21,6 +21,7 @@ pub mod server_api;
 pub mod testing;
 pub mod text;
 pub mod transition_page;
+pub mod transition_window;
 pub mod types;
 pub mod ws_client;
 

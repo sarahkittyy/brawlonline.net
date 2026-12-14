@@ -185,8 +185,16 @@ async fn connect(secure: bool, host: &str, port: u16) -> Result<Box<dyn Stream>,
     if !secure {
         return Ok(Box::new(tcp));
     }
-    use rustls_platform_verifier::ConfigVerifierExt;
-    let config = tokio_rustls::rustls::ClientConfig::with_platform_verifier().map_err(|err| err.to_string())?;
+    // Node checks a server's certificate against its own bundled roots (Mozilla's list), not the
+    // system's: webpki-roots is the same list.
+    use tokio_rustls::rustls;
+    let mut roots = rustls::RootCertStore::empty();
+    roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    let config = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+        .with_safe_default_protocol_versions()
+        .map_err(|err| err.to_string())?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
     let name = tokio_rustls::rustls::pki_types::ServerName::try_from(host.trim_start_matches('[').trim_end_matches(']').to_owned()).map_err(|err| err.to_string())?;
     let tls = tokio_rustls::TlsConnector::from(Arc::new(config)).connect(name, tcp).await.map_err(|err| err.to_string())?;
     Ok(Box::new(tls))
