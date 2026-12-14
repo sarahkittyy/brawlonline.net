@@ -598,6 +598,16 @@ struct PlaybackInner {
 #[derive(Clone)]
 pub struct PlaybackDolphinInstance(Arc<PlaybackInner>);
 
+/// [`PlaybackDolphinInstance::downgrade`].
+#[derive(Clone)]
+pub struct WeakPlaybackDolphinInstance(std::sync::Weak<PlaybackInner>);
+
+impl WeakPlaybackDolphinInstance {
+    pub fn upgrade(&self) -> Option<PlaybackDolphinInstance> {
+        self.0.upgrade().map(PlaybackDolphinInstance)
+    }
+}
+
 /// `generateTempCommunicationFile`: `<userData>/temp/playback-comms-<24 hex>.json` (the folder made).
 fn generate_temp_communication_file(user_data: &str) -> String {
     let tmp_dir = node_path::join(&[user_data, "temp"]);
@@ -608,7 +618,7 @@ fn generate_temp_communication_file(user_data: &str) -> String {
 }
 
 /// `Math.random().toString(36).slice(2)`: a request's id.
-fn random_command_id() -> String {
+pub(crate) fn random_command_id() -> String {
     let mut n = uuid::Uuid::new_v4().as_u128();
     let mut out = String::new();
     for _ in 0..11 {
@@ -694,6 +704,11 @@ impl PlaybackDolphinInstance {
     /// `===`.
     pub fn same(&self, other: &PlaybackDolphinInstance) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
+    }
+
+    /// A reference that does not keep the instance (its own listeners hold one).
+    pub fn downgrade(&self) -> WeakPlaybackDolphinInstance {
+        WeakPlaybackDolphinInstance(Arc::downgrade(&self.0))
     }
 
     pub fn comm_path(&self) -> &str {

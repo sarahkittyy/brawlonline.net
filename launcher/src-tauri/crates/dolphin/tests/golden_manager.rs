@@ -195,6 +195,7 @@ impl Run {
                     b.lock().unwrap().push("bundledDolphinReady".into());
                     async {}.boxed()
                 })),
+                ..TestHooks::default()
             });
         }
         let calls = self.calls.clone();

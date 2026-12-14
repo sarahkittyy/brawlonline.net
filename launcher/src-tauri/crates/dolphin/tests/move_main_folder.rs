@@ -55,6 +55,7 @@ fn case() -> Case {
     manager.set_test_hooks(TestHooks {
         bundled_dolphin_ready: Some(Arc::new(|| async {}.boxed())),
         install_dolphin: Some(Arc::new(|_| async { Ok(()) }.boxed())),
+        ..TestHooks::default()
     });
     let rebased = Arc::new(Mutex::new(Vec::new()));
     let told = rebased.clone();

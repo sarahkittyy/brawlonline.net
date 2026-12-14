@@ -22,6 +22,8 @@ ppo-emissary = { path = "../emissary" }
 # ModBuild (modBuilds) and KeptRelease (gameReleases), the types of two hooks the manager keeps.
 ppo-dolphin-mods = { path = "../dolphin_mods" }
 ppo-dolphin-games = { path = "../dolphin_games" }
+# readReplayHeader: which release or mod a replay plays on (decideReplayRelease).
+ppo-replays = { path = "../replays" }
 futures.workspace = true
 serde.workspace = true
 serde_json.workspace = true

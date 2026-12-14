@@ -26,16 +26,23 @@
 #![allow(dead_code)]
 
 mod bundled;
+mod cards;
 mod closing;
 mod configure;
+mod emissary_launch;
 mod moving;
+mod netplay;
 mod paths;
+mod playback;
 mod pplus_files;
 mod progress;
-mod stubs;
+mod releases;
 mod to_game;
 
+pub use cards::HookFuture;
 pub use configure::ConfigureOptions;
+pub use emissary_launch::OnClosed;
+pub use releases::{PPlusVersionStates, PrepareProgressFn, RenderReleaseDecision, ReplayReleaseDecision};
 pub use moving::{GameFilesMoveAction, GameFilesMoveResult, MainFolderGameFiles, MainFolderMoveResult, MainFolderReplays};
 
 use crate::instance::{start_now, DolphinInstance, PlaybackDolphinInstance};
@@ -141,6 +148,8 @@ pub struct MessageBoxOptions {
     pub buttons: Vec<String>,
     pub default_id: u32,
     pub cancel_id: u32,
+    /// The replay question's "Replay"; none in confirmAdoptGameFiles.
+    pub title: Option<String>,
     pub message: String,
     pub detail: String,
 }
@@ -193,7 +202,8 @@ pub struct ProjectPlusLook {
 /// One entry of `plusFamilySdCardJobs` (part B's `_cardJob`).
 #[derive(Clone)]
 pub struct CardJob {
-    pub done: Promise<Result<(), InstallError>>,
+    /// Settles when the job does (`running.done.catch(() => undefined)`).
+    pub done: Promise<()>,
     pub watchers: Arc<Mutex<Vec<(u64, Arc<dyn Fn(f64, f64) + Send + Sync>)>>>,
 }
 
@@ -203,6 +213,13 @@ pub struct CardJob {
 pub struct TestHooks {
     pub bundled_dolphin_ready: Option<Arc<dyn Fn() -> BoxFuture<'static, ()> + Send + Sync>>,
     pub install_dolphin: Option<Arc<dyn Fn(DolphinLaunchType) -> BoxFuture<'static, ManagerResult<()>> + Send + Sync>>,
+    /// `vi.mock("./install/sd_card")`'s `loadPlugin`.
+    pub load_plugin: Option<Arc<dyn Fn() -> cards::HookFuture<ppo_dolphin_install::sd_card::PluginBinary> + Send + Sync>>,
+    /// `vi.mock("./install/sd_card_in_place")`'s `cardOnlineFiles` (given the card).
+    pub card_online_files: Option<Arc<dyn Fn(String) -> cards::HookFuture<Vec<ppo_dolphin_install::sd_card::SdFile>> + Send + Sync>>,
+    /// `vi.mock("./install/sd_card_in_place")`'s `prepareCardInPlace` (given the card).
+    pub prepare_card_in_place:
+        Option<Arc<dyn Fn(String) -> cards::HookFuture<ppo_dolphin_install::sd_card_in_place::InPlaceResult> + Send + Sync>>,
 }
 
 /// Every field of the original class (in its order), behind the manager's one lock.
@@ -551,7 +568,7 @@ impl DolphinManager {
                 let manager = DolphinManager::from_weak(&launch_of);
                 async move {
                     let manager = manager.ok_or_else(|| DolphinError::new("The Dolphin manager is gone"))?;
-                    manager.launch_render_dolphin(key).map_err(|err| DolphinError::new(err.message))
+                    Ok(manager.launch_render_dolphin(key))
                 }
                 .boxed()
             }),

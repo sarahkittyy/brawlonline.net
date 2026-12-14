@@ -164,6 +164,7 @@ impl DolphinManager {
             buttons: vec!["Use these files".to_owned(), "Cancel".to_owned()],
             default_id: 0,
             cancel_id: 1,
+            title: None,
             message: format!("{folder} already has game files."),
             detail: format!("Use them? The game files in {current} are deleted."),
         };
