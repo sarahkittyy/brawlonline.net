@@ -348,11 +348,18 @@ it for the Electron launcher; a Tauri build must make the same):
   (`net::ERR_...`) are mapped from reqwest's errors for the common cases only (refused, reset,
   timed out, name not resolved, certificate).
 - A cancelled download stops at once and its temporary file is deleted at once (Electron's is
-  delete pending until its stream closes; seen as EPERM on stat).
+  delete pending until its stream closes; seen as EPERM on stat). Not removed: when Chromium closes
+  that file is not known. In the golden's one cancel (a server that stalls after two pieces), the
+  file `pending/temp-<installer>` was still listed 1 s after the cancel, and `stat` of it failed
+  with EPERM; when it goes after that was not measured. What an outsider could tell: for that
+  while the original leaves a name in the pending folder that cannot be opened or stat'ed; the
+  port's folder has none.
 - Progress events are throttled to one a second as electron-updater does; their number for a slow
   download depends on the timing in both.
-- js-yaml's error messages (with the snippet of the line) are not ported: a feed that is no YAML
-  fails the same way with the same code, with another text after `YAMLException: `.
+- js-yaml's error messages are not ported whole: a feed that is no YAML fails the same way with
+  the same code and js-yaml's reason, but without its ` (<line>:<column>)` and the snippet of the
+  lines after it. Not done in this pass: the positions are those of js-yaml's reader at the throw,
+  which this parser (built otherwise) does not track.
 - Error stacks have no JavaScript frames (`Error: <message>` only), in the log line, in the
   "error" event's text and in texts built from a stack.
 - A date in a feed (a YAML timestamp) shows as ISO text where JavaScript's `String(date)` would
