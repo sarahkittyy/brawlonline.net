@@ -14,11 +14,8 @@
 
 use super::os_crypt::win::{self, KEY_LENGTH, NONCE_LENGTH};
 use super::OsCrypt;
-use ppo_core::Scope;
 use serde_json::{Map, Value};
 use std::path::Path;
-
-const LOG: Scope = Scope::new("accounts/safeStorage");
 
 const LOCAL_STATE: &str = "Local State";
 /// kDPAPIKeyPrefix: what the stored key starts with, before the DPAPI blob.
@@ -56,7 +53,7 @@ impl WindowsOsCrypt {
         if let Some(stored) = stored {
             let blob = stored.as_str().and_then(base64_strict).and_then(|bytes| bytes.strip_prefix(DPAPI_KEY_PREFIX).map(<[u8]>::to_vec));
             let Some(blob) = blob else {
-                LOG.warn("The profile's encryption key is not one this version reads; sessions are stored without encryption");
+                // (Chromium says so on its own console, not in the launcher's log: nothing is logged)
                 return Self { key: None };
             };
             if let Some(key) = dpapi::unprotect(&blob) {
@@ -148,12 +145,13 @@ fn read_local_state(path: &Path) -> Option<Map<String, Value>> {
     }
 }
 
-/// Written next to its place and renamed, as Chromium's ImportantFileWriter does. A failure is
-/// logged and the key used all the same, as Chromium does (the next start then makes another).
+/// Written next to its place and renamed, as Chromium's ImportantFileWriter does. On a failure
+/// the key is used all the same, as Chromium does (the next start then makes another); Chromium
+/// says so on its own console, not in the launcher's log, so nothing is logged.
 fn write_local_state(path: &Path, prefs: &Map<String, Value>) {
     let mut text = String::new();
     write_chromium_json(&mut text, &Value::Object(prefs.clone()));
-    let written = (|| {
+    let _ = (|| -> std::io::Result<()> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
@@ -162,9 +160,6 @@ fn write_local_state(path: &Path, prefs: &Map<String, Value>) {
         std::fs::write(&tmp, text.as_bytes())?;
         std::fs::rename(&tmp, path)
     })();
-    if let Err(err) = written {
-        LOG.warn(format!("Could not write the profile's encryption key: {err}"));
-    }
 }
 
 /// base::JSONWriter as the pref store uses it: no spaces, an object's keys in order of their
