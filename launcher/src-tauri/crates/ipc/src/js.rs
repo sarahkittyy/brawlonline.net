@@ -133,7 +133,7 @@ pub mod number {
     }
 }
 
-/// A JavaScript `Date`: milliseconds since 1970 (NaN for an invalid date is not carried: `None`).
+/// A JavaScript `Date`: milliseconds since 1970, NaN for an invalid date (JSON carries that as null).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct JsDate(pub f64);
 
@@ -162,7 +162,10 @@ impl<'de> Deserialize<'de> for JsDate {
         if tag_of(&value) != Some("date") {
             return Err(D::Error::custom("not a Date"));
         }
-        value.get("v").and_then(Value::as_f64).map(JsDate).ok_or_else(|| D::Error::custom("a Date without its time"))
+        match value.get("v") {
+            Some(Value::Null) => Ok(JsDate(f64::NAN)),
+            other => other.and_then(Value::as_f64).map(JsDate).ok_or_else(|| D::Error::custom("a Date without its time")),
+        }
     }
 }
 
@@ -294,6 +297,13 @@ mod tests {
             serde_json::to_value(Timed { at: f64::NEG_INFINITY }).unwrap(),
             json!({ "at": { "$ppo": "number", "v": "-Infinity" } })
         );
+    }
+
+    #[test]
+    fn an_invalid_date_stays_invalid() {
+        let date: JsDate = serde_json::from_value(json!({ "$ppo": "date", "v": null })).unwrap();
+        assert!(date.0.is_nan());
+        assert_eq!(serde_json::to_value(JsDate(f64::NAN)).unwrap(), json!({ "$ppo": "date", "v": null }));
     }
 
     #[test]

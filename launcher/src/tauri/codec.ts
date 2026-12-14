@@ -120,7 +120,7 @@ function encodeValue(value: unknown, seen: Set<object>): unknown {
     }
     const out: Record<string, unknown> = {};
     for (const key of Object.keys(object)) {
-      out[key] = encodeValue((object as Record<string, unknown>)[key], seen);
+      setOwn(out, key, encodeValue((object as Record<string, unknown>)[key], seen));
     }
     // An object of the page's own with the tag's key (none has one) is kept apart from a tag.
     return TAG in out ? { [TAG]: "object", v: out } : out;
@@ -147,7 +147,8 @@ export function decode(value: unknown): unknown {
       case "bigint":
         return BigInt(tagged.v as string);
       case "date":
-        return new Date(tagged.v as number);
+        // An invalid Date's time is NaN, which JSON writes as null (and `new Date(null)` is 1970).
+        return new Date(tagged.v === null || tagged.v === undefined ? NaN : (tagged.v as number));
       case "error": {
         const error = new Error(tagged.message);
         error.name = tagged.name ?? "Error";
@@ -175,7 +176,16 @@ export function decode(value: unknown): unknown {
 function decodeRecord(record: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const key of Object.keys(record)) {
-    out[key] = decode(record[key]);
+    setOwn(out, key, decode(record[key]));
   }
   return out;
+}
+
+/** An own "__proto__" key stays a key, as in a structured clone: assigning it would set the prototype. */
+function setOwn(out: Record<string, unknown>, key: string, value: unknown): void {
+  if (key === "__proto__") {
+    Object.defineProperty(out, key, { value, enumerable: true, writable: true, configurable: true });
+  } else {
+    out[key] = value;
+  }
 }

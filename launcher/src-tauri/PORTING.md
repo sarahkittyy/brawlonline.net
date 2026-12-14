@@ -105,7 +105,9 @@ Three kinds of proof. A work package is done when all that apply are in the repo
    `deflate.rs` is a port of it. `TextDecoder("shift_jis")` and `encoding_rs` differ at lead byte
    0xF9. `serde_json` refuses `1e999`, a lone surrogate escape and nesting past 128 levels, which
    `JSON.parse` takes. After `commit.ps1`, a reformatted golden script can be left `MM`: `git add`
-   that path again.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
+   that path again. A large golden file may be committed gzipped (`<name>.json.gz`, read with
+   `flate2` as a dev-dependency). The log sink is one per process: tests that read the log share a
+   lock.) Files the launcher writes (settings, ini, sqlite, SD card images, zips)
    are compared byte for byte, or field by field where bytes hold a time.
 
 3. **Parity probes** for endpoints, once the module is switched: `tools/parity/probes/<module>.js`
@@ -262,6 +264,11 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   image's first sector (the original does: it destroys the card); `decodeWav` of 0 channels with
   data answers an error (the original never returns); `default_exec`'s texts for a program that
   does not start or fails are not compared with Node's.
+- `ppo-settings`: a stored value of the wrong type read through the typed `get()` is the default
+  (the original hands back what is stored; `get_value()`, the file and the messages are exact);
+  an `undefined` inside a setting's value from the page arrives absent; two subscribers of one
+  change may write Dolphin.ini in the other order; the atomic write's temp file name has another
+  number than write-file-atomic's; an unhandled rejection's log line has no stack.
 - Copies to fold into one: `ppo-brawl-assets`' `node_path.rs` (`join`, `dirname`, `os.tmpdir()`,
   `mkdtemp`: `ppo-common` lacks them); `ppo-dolphin-base`'s `from_others.rs` and its own Node path, errno,
   tmpdir, number and date helpers (belong in `ppo-common`); `ppo-replays` has private `js`, `js_date`, `node_path`, `node_fs`,
@@ -305,7 +312,7 @@ Status: `todo`, `doing (who)`, `ported` (crate complete, tests and golden files 
 | 6 | the window | window, web view behaviour, menus, dialogs, drag and drop | `app`, `src/tauri/bridge` | doing |
 | 7 | social | `social/`, `social/discord/` | `ppo-social` | ported (Windows) |
 | 8 | replays 1: the files | `replays/` format, stats, highlights | `ppo-replays` | ported (Windows) |
-| 9 | settings | `settings/` | `ppo-settings` | doing |
+| 9 | settings | `settings/` | `ppo-settings` | ported (Windows) |
 | 10 | accounts | `accounts/` | `ppo-accounts` | doing |
 | 11 | game_assets | `game_assets/` | `ppo-game-assets` | doing |
 | 12 | replays 2: the list | provider, indexing pool, folder services, endpoints | `ppo-replays` | doing |

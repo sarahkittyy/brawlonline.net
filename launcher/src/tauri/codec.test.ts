@@ -51,6 +51,18 @@ describe("the Tauri launcher's IPC values", () => {
     expect(() => encode({ f: () => 1 })).toThrow(CloneError);
   });
 
+  it("keeps an invalid Date invalid", () => {
+    const back = roundTrip({ at: new Date(NaN) }) as { at: Date };
+    expect(back.at).toBeInstanceOf(Date);
+    expect(Number.isNaN(back.at.getTime())).toBe(true);
+  });
+
+  it("keeps an own __proto__ key a key", () => {
+    const back = roundTrip(JSON.parse('{"__proto__": {"x": 1}, "y": 2}')) as Record<string, unknown>;
+    expect(Object.keys(back)).toEqual(["__proto__", "y"]);
+    expect(Object.getPrototypeOf(back)).toBe(Object.prototype);
+  });
+
   it("keeps an object that has the tag's own key apart from a tag", () => {
     const value = { $ppo: "date", v: 5 };
     expect(roundTrip(value)).toEqual(value);
