@@ -62,7 +62,7 @@ use ppo_dolphin_base::room_watch_files::{RoomWatchFiles, RoomWatchFilesDeps};
 use ppo_dolphin_base::setup_progress::{create_progress_throttle, ProgressThrottle};
 use ppo_dolphin_base::snapshot_makers::SnapshotMakers;
 use ppo_dolphin_base::types::{
-    DolphinEvent, DolphinLaunchType, DolphinPlaybackStatusEvent, DolphinRenderProgressEvent, NetplayLaunchResult, PlaybackMark, PlaybackOverlayFile,
+    DolphinEvent, DolphinPlaybackStatusEvent, DolphinRenderProgressEvent, NetplayLaunchResult, PlaybackMark, PlaybackOverlayFile,
     PlusFamilyLaunchResult, RenderJobState, ROOM_WATCH_INSTANCE_ID,
 };
 use ppo_dolphin_install::main_folder::FolderMove;
@@ -227,7 +227,8 @@ pub struct CardJob {
 #[derive(Clone, Default)]
 pub struct TestHooks {
     pub bundled_dolphin_ready: Option<Arc<dyn Fn() -> BoxFuture<'static, ()> + Send + Sync>>,
-    pub install_dolphin: Option<Arc<dyn Fn(DolphinLaunchType) -> BoxFuture<'static, ManagerResult<()>> + Send + Sync>>,
+    /// Given the `dolphinType` as it came (any value the page sent).
+    pub install_dolphin: Option<Arc<dyn Fn(ppo_dolphin_base::types::DolphinTypeValue) -> BoxFuture<'static, ManagerResult<()>> + Send + Sync>>,
     /// `vi.mock("./install/sd_card")`'s `loadPlugin`.
     pub load_plugin: Option<Arc<dyn Fn() -> cards::HookFuture<ppo_dolphin_install::sd_card::PluginBinary> + Send + Sync>>,
     /// `vi.mock("./install/sd_card_in_place")`'s `cardOnlineFiles` (given the card).

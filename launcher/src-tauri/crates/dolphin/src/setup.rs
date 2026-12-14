@@ -16,7 +16,7 @@ use ppo_dolphin_base::from_others::HighlightPlayItem;
 use ppo_dolphin_base::render_queue::{RenderJob, RenderJobPiece};
 use ppo_dolphin_base::room_handoff::{clear_room_request, hand_off_room, is_hand_off_code, write_room_request, HandOffOptions, RoomHandOffResult};
 use ppo_dolphin_base::types::{
-    DolphinLaunchType, PlaybackOverlayFile, RenderRequest, RenderResult, ReplayPlayChoice, ReplayPlayResult, SearchGameLook,
+    DolphinLaunchType, DolphinTypeValue, PlaybackOverlayFile, RenderRequest, RenderResult, ReplayPlayChoice, ReplayPlayResult, SearchGameLook,
 };
 use ppo_dolphin_install::pplus_versions::KeptReason;
 use ppo_dolphin_install::InstallError;
@@ -73,30 +73,12 @@ fn present<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Value>, D::E
 impl TypePayload {
     /// The Dolphin it names, or `None` for a value that is neither.
     fn known(&self) -> Option<DolphinLaunchType> {
-        match self.dolphin_type.as_ref().and_then(Value::as_str) {
-            Some("netplay") => Some(DolphinLaunchType::Netplay),
-            Some("playback") => Some(DolphinLaunchType::Playback),
-            _ => None,
-        }
+        self.value().known()
     }
 
-    /// `String(dolphinType)` (the configure log line's text).
-    fn name(&self) -> String {
-        match &self.dolphin_type {
-            None => "undefined".to_owned(),
-            Some(Value::String(s)) => s.clone(),
-            Some(Value::Number(n)) => ppo_common::js::number_to_string(n.as_f64().unwrap_or(f64::NAN)),
-            Some(Value::Array(_)) => "[array]".to_owned(),
-            Some(Value::Object(_)) => "[object Object]".to_owned(),
-            Some(other) => other.to_string(),
-        }
-    }
-
-    /// The type the install and reset channels take; a value that is neither is refused (PORT_NOTES, Deviations).
-    fn required(&self, channel: &str) -> IpcResult<DolphinLaunchType> {
-        self.known().ok_or_else(|| {
-            IpcError::new(format!("{channel}: the payload is not what the endpoint takes: dolphinType {} is neither netplay nor playback", self.name()))
-        })
+    /// The value as setup.ts hands it to the manager (the install and reset channels; their events carry it).
+    fn value(&self) -> DolphinTypeValue {
+        DolphinTypeValue::from_payload(self.dolphin_type.clone())
     }
 }
 
@@ -273,7 +255,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
     registry.handle(DOWNLOAD_DOLPHIN, move |p: TypePayload| {
         let m = m.clone();
         async move {
-            m.install_dolphin(p.required(DOWNLOAD_DOLPHIN)?).await.map_err(ipc_error)?;
+            m.install_dolphin_of(p.value()).await.map_err(ipc_error)?;
             Ok(success())
         }
     });
@@ -285,7 +267,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
             println!("configuring dolphin...");
             match p.known() {
                 Some(dolphin_type) => m.configure_dolphin(dolphin_type, Default::default()).await.map_err(ipc_error)?,
-                None => m.configure_dolphin_of_other(&p.name()).await.map_err(ipc_error)?,
+                None => m.configure_dolphin_of_other(&p.value().js_string()).await.map_err(ipc_error)?,
             }
             Ok(success())
         }
@@ -296,7 +278,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
         let m = m.clone();
         async move {
             println!("soft resetting dolphin...");
-            m.reinstall_dolphin(p.required(SOFT_RESET_DOLPHIN)?, false).await.map_err(ipc_error)?;
+            m.reinstall_dolphin_of(p.value(), false).await.map_err(ipc_error)?;
             Ok(success())
         }
     });
@@ -318,7 +300,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
         let m = m.clone();
         async move {
             println!("hard resetting dolphin...");
-            m.reinstall_dolphin(p.required(HARD_RESET_DOLPHIN)?, true).await.map_err(ipc_error)?;
+            m.reinstall_dolphin_of(p.value(), true).await.map_err(ipc_error)?;
             Ok(success())
         }
     });
@@ -501,7 +483,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
                 });
             }
             let resolution = m.clip_resolution();
-            let job = |name: String, pieces: Vec<RenderJobPiece>| RenderJob { name, music, play_anyway: d.play_anyway, resolution, pieces, whole_match };
+            let job = |name: Option<String>, pieces: Vec<RenderJobPiece>| RenderJob { name, music, play_anyway: d.play_anyway, resolution, pieces, whole_match };
             let jobs: Vec<RenderJob> = if combo {
                 // One movie, in the list's order: a run of clips recorded on another Project+ release than
                 // the one before is another piece (a Dolphin plays one release's card), the pieces joined.
@@ -513,18 +495,18 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
                         _ => pieces.push(RenderJobPiece { release, items: vec![item] }),
                     }
                 }
-                vec![job(names.first().cloned().unwrap_or_default(), pieces)]
+                vec![job(names.first().cloned(), pieces)]
             } else {
                 items
                     .into_iter()
                     .enumerate()
                     .map(|(i, item)| {
-                        let name = names.get(i).or(names.first()).cloned().unwrap_or_default();
+                        let name = names.get(i).or(names.first()).cloned();
                         job(name, vec![RenderJobPiece { release: d.releases.get(i).cloned().flatten(), items: vec![item] }])
                     })
                     .collect()
             };
-            Ok(RenderResult::Queued { jobs: m.renders().add(jobs) })
+            Ok(RenderResult::Queued { jobs: m.renders().add(jobs)? })
         }
     });
 

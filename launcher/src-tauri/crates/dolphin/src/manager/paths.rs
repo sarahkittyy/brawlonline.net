@@ -11,7 +11,7 @@ use ppo_dolphin_base::brawl_online_build::{
 };
 use ppo_dolphin_base::dolphin_tool::dolphin_tool_next_to;
 use ppo_dolphin_base::setup_progress::{run_with_progress, OnProgress, ProgressEvents};
-use ppo_dolphin_base::types::{DolphinLaunchType, DolphinSetupPhase};
+use ppo_dolphin_base::types::{DolphinLaunchType, DolphinSetupPhase, DolphinTypeValue};
 use ppo_dolphin_install::bundled_dolphin::{
     bundled_dolphin_source, is_other_release_dolphin, other_release_dolphin_message, BundledDolphinSourceCtx, DOLPHIN_MANIFEST_NAME,
 };
@@ -112,12 +112,31 @@ impl DolphinManager {
     /// Slippi downloads or updates its Dolphin here. We check the configured build
     /// and prepare its User folder; the update channel hook is a stub for now.
     pub async fn install_dolphin(&self, dolphin_type: DolphinLaunchType) -> ManagerResult<()> {
+        self.install_dolphin_of(dolphin_type.into()).await
+    }
+
+    /// `installDolphin(dolphinType)` with the `dolphinType` the page sent, whatever it is (setup.ts
+    /// passes it on): a value that is neither Dolphin is set up as `getInstallation` takes it (the
+    /// playback folder, the default executable), and the events carry the value.
+    pub async fn install_dolphin_of(&self, dolphin_type: DolphinTypeValue) -> ManagerResult<()> {
         if let Some(hook) = self.hooks().install_dolphin {
             return hook(dolphin_type).await;
         }
+        let known = dolphin_type.known();
         let use_beta = false;
         // (fetch_latest_version logs its own failure as the original's catch does.)
-        let update = fetch_latest_version(dolphin_type, use_beta).await;
+        let update = match known {
+            Some(t) => fetch_latest_version(t, use_beta).await,
+            None => {
+                // fetch_latest_version.ts's one line, with the value as the page sent it.
+                const FETCH_LOG: ppo_core::Scope = ppo_core::Scope::new("dolphin/fetchLatestVersion");
+                FETCH_LOG.debug(format!(
+                    "Dolphin update channel not configured (type={}, beta={use_beta}); skipping",
+                    dolphin_type.js_string()
+                ));
+                None
+            }
+        };
         if let Some(update) = update {
             LOG.info(format!("Dolphin {} is available, but installing updates is not implemented yet", update.version));
         }
@@ -127,7 +146,7 @@ impl DolphinManager {
             return Ok(());
         }
 
-        let dolphin_install = self.get_installation(dolphin_type);
+        let dolphin_install = self.get_installation_of(known);
         let result: ManagerResult<()> = async {
             self.install_bundled_dolphin().await?;
             if dolphin_type == DolphinLaunchType::Netplay {
@@ -147,7 +166,7 @@ impl DolphinManager {
         if let Err(err) = result {
             LOG.error(error_text(&err));
             // Still mark it as ready so Play shows the real error (missing executable) when pressed.
-            self.on_complete(dolphin_type, None);
+            self.on_complete(dolphin_type.clone(), None);
             return Err(as_disk_space_error(err, &self.netplay_folder(), "Dolphin's set-up", None, None).await);
         }
 
@@ -161,8 +180,9 @@ impl DolphinManager {
 
         // Ready as soon as the build is found. `--version` can take many seconds (our build
         // initialises Qt first), so report the version when it arrives, cached per executable.
-        let exe_path = self.get_dolphin_executable_path(dolphin_type);
-        self.on_complete(dolphin_type, self.cached_version(dolphin_type));
+        let exe_path = self.get_dolphin_executable_path_of(known);
+        let cached = self.state().version_cache.get(&exe_path).cloned();
+        self.on_complete(dolphin_type.clone(), cached);
         let weak = self.weak();
         let exe = exe_path.clone();
         let install = dolphin_install.clone();
@@ -204,7 +224,7 @@ impl DolphinManager {
                 let Some(manager) = DolphinManager::from_weak(&weak) else {
                     return;
                 };
-                manager.on_complete(dolphin_type, version.clone());
+                manager.on_complete(dolphin_type.clone(), version.clone());
                 if dolphin_type == DolphinLaunchType::Netplay {
                     manager.other_release_bundled_dolphin(version.as_deref()).await;
                 }

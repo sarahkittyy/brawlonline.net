@@ -161,7 +161,9 @@ const scrub = (s: string) =>
     .join("<tmp>")
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<uuid>")
     .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g, "<time>")
-    .replace(/"at":\d{13}/g, '"at":0');
+    .replace(/"at":\d{13}/g, '"at":0')
+    // (How long a seed took: 0.0 s or 0.1 s, run by run.)
+    .replace(/ in \d+\.\d s/g, " in <s> s");
 const told = (value: unknown): any => (value === undefined ? null : JSON.parse(scrub(JSON.stringify(value))));
 
 function listing(): unknown {
@@ -283,6 +285,15 @@ async function invoke(channel: string, payload: unknown = {}, settle: () => bool
     request: { items: [item], names: ["clip"], music: false, combo: false, wholeMatch: true },
     choice: "current",
   });
+  // No names: the render queue's safeFileName of undefined throws, before anything is queued or played.
+  await invoke("renderHighlights", {
+    request: { items: [item], names: [], music: false, combo: false },
+    choice: "current",
+  });
+  await invoke("renderHighlights", {
+    request: { items: [item], names: [], music: true, combo: true },
+    choice: "current",
+  });
   await invoke("setPlaybackOverlay", { overlay: { accent: "#12abef", clip: "#ef5412", toasts: [] } });
   await invoke("setPlaybackOverlay", { overlay: null });
   await invoke("setPlaybackOverlay", { overlay: { accent: "#12abef" } });
@@ -332,6 +343,13 @@ async function invoke(channel: string, payload: unknown = {}, settle: () => bool
   await invoke("downloadDolphin", { dolphinType: "netplay" });
   await invoke("softResetDolphin", { dolphinType: "playback" });
   await invoke("hardResetDolphin", { dolphinType: "playback" });
+  // A dolphinType that is neither, or none: passed on to the manager, and carried by its events.
+  await invoke("downloadDolphin", { dolphinType: "nonsense" });
+  await invoke("downloadDolphin", {});
+  await invoke("softResetDolphin", { dolphinType: "nonsense" });
+  await invoke("hardResetDolphin", { dolphinType: 5 });
+  await invoke("softResetDolphin", {});
+  await invoke("hardResetDolphin", { dolphinType: [1, null] });
   await invoke("viewSlpReplay", { files: [{ path: at("none.brep") }] });
   await invoke("launchNetplayDolphin", { bootGame: true });
 

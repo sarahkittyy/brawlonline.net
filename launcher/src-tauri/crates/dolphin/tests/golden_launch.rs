@@ -511,7 +511,7 @@ async fn render(r: &mut Run) {
     r.set("isoPath", json!(r.at(&["disc.iso"]))).await;
     let go = r.at(&["bin", "go-render"]);
     let job = |r: &Run, name: &str| RenderJob {
-        name: name.into(),
+        name: Some(name.into()),
         music: false,
         play_anyway: false,
         resolution: 720,
@@ -526,13 +526,13 @@ async fn render(r: &mut Run) {
         queue.jobs().iter().all(|j| ["done", "error", "cancelled"].contains(&json!(j.state).as_str().unwrap())) && !queue.busy() && r.closed()
     };
     r.stand_in(&["--play", &go, "--render", "ended"]);
-    let added = r.manager.renders().add(vec![job(r, "a clip")]);
+    let added = r.manager.renders().add(vec![job(r, "a clip")]).unwrap();
     let run = r.ran().await;
     r.until(finished).await;
     let o = Ok(json!({ "added": added, "run": run, "jobs": r.manager.renders().jobs(), "open": r.manager.is_playback_open("render") }));
     r.record("render: a job to its end", o);
     r.stand_in(&["--play", &go, "--render", "error"]);
-    r.manager.renders().add(vec![job(r, "a failed clip")]);
+    r.manager.renders().add(vec![job(r, "a failed clip")]).unwrap();
     r.ran().await;
     r.until(finished).await;
     let o = Ok(json!({ "jobs": r.manager.renders().jobs(), "open": r.manager.is_playback_open("render") }));
@@ -628,7 +628,7 @@ async fn refusals(r: &mut Run) {
         .boxed()
     }));
     r.manager.renders().add(vec![RenderJob {
-        name: "waiting".into(),
+        name: Some("waiting".into()),
         music: true,
         play_anyway: false,
         resolution: 480,
@@ -637,7 +637,8 @@ async fn refusals(r: &mut Run) {
             items: vec![serde_json::from_value(json!({ "path": r.at(&["r.brep"]), "startFrame": 0, "endFrame": 60 })).unwrap()],
         }],
         whole_match: None,
-    }]);
+    }])
+    .unwrap();
     let calls = r.calls.clone();
     r.until(move |_| calls.lock().unwrap().iter().any(|c| c == "gate")).await;
     let o = val(r.manager.move_main_folder(&r.at(&["Z"])).await);

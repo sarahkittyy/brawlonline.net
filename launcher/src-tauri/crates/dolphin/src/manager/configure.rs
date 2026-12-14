@@ -11,7 +11,9 @@ use ppo_dolphin_base::config::config::PartialSyncedDolphinSettings;
 use ppo_dolphin_base::from_others::InputDisplaySettings;
 use ppo_dolphin_base::input_delay_handoff::clear_input_delay_request;
 use ppo_dolphin_base::js::JsNumber;
-use ppo_dolphin_base::types::{DolphinClosedEvent, DolphinEvent, DolphinLaunchType, DolphinNetplayClosedEvent, DolphinPlaybackClosedEvent};
+use ppo_dolphin_base::types::{
+    DolphinClosedEvent, DolphinEvent, DolphinLaunchType, DolphinNetplayClosedEvent, DolphinPlaybackClosedEvent, DolphinTypeValue,
+};
 use ppo_dolphin_install::InstallError;
 use serde::Serialize;
 use std::sync::Arc;
@@ -106,29 +108,37 @@ impl DolphinManager {
     /// soft reset clears the cache and a hard reset also recreates the User folder
     /// (the online `user.json` is rewritten on the next Play).
     pub async fn reinstall_dolphin(&self, launch_type: DolphinLaunchType, clean_install: bool) -> ManagerResult<()> {
-        match launch_type {
-            DolphinLaunchType::Netplay => {
+        self.reinstall_dolphin_of(launch_type.into(), clean_install).await
+    }
+
+    /// `reinstallDolphin(launchType, cleanInstall)` with the `dolphinType` the page sent, whatever it
+    /// is: a value that is neither Dolphin meets no case of the switch, and the rest goes on with
+    /// `getInstallation`'s other branch and the value in the events.
+    pub async fn reinstall_dolphin_of(&self, launch_type: DolphinTypeValue, clean_install: bool) -> ManagerResult<()> {
+        match launch_type.known() {
+            Some(DolphinLaunchType::Netplay) => {
                 if self.state().netplay_dolphin_instance.is_some() {
                     LOG.warn("A netplay dolphin is open");
                     return Ok(());
                 }
             }
-            DolphinLaunchType::Playback => {
+            Some(DolphinLaunchType::Playback) => {
                 if self.state().playback_count() > 0 {
                     LOG.warn("A playback dolphin is open");
                     return Ok(());
                 }
             }
+            None => {}
         }
 
         self.assert_not_moving()?;
-        let installation = self.get_installation(launch_type);
-        self.on_start(launch_type);
+        let installation = self.get_installation_of(launch_type.known());
+        self.on_start(launch_type.clone());
         installation.clear_cache().await?;
         if clean_install {
             installation.reset_user_folder().await?;
         }
-        self.install_dolphin(launch_type).await
+        self.install_dolphin_of(launch_type).await
     }
 
     /// `_getIsoPath`: the disc image in Settings, when it is there.

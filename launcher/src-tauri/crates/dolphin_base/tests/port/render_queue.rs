@@ -216,7 +216,7 @@ fn item(start_frame: i32) -> HighlightPlayItem {
 
 fn job(name: &str, music: bool, pieces: Vec<(Option<&str>, Vec<HighlightPlayItem>)>) -> RenderJob {
     RenderJob {
-        name: name.into(),
+        name: Some(name.into()),
         music,
         play_anyway: false,
         resolution: 720,
@@ -236,7 +236,8 @@ async fn renders_jobs_one_after_another_in_one_dolphin_while_they_need_the_same_
         job("a vs b", true, vec![(None, vec![item(100)])]),
         job("a vs b", true, vec![(None, vec![item(400)])]),
         job("combo", false, vec![(None, vec![item(700), item(900)])]),
-    ]);
+    ])
+    .unwrap();
     s.done.notified().await;
     let jobs = s.queue.jobs();
     assert_eq!(states(&jobs), vec![RenderJobState::Done; 3]);
@@ -261,7 +262,7 @@ async fn renders_jobs_one_after_another_in_one_dolphin_while_they_need_the_same_
 #[tokio::test]
 async fn reports_progress_then_an_error_and_deletes_the_failed_file() {
     let s = setup(Some("setup differs"), None);
-    let added = s.queue.add(vec![job("combo", true, vec![(None, vec![item(100), item(300)])])]);
+    let added = s.queue.add(vec![job("combo", true, vec![(None, vec![item(100), item(300)])])]).unwrap();
     s.done.notified().await;
     let mine: Vec<RenderJobInfo> = s.events.lock().unwrap().iter().filter(|e| e.job_id == added[0].job_id).cloned().collect();
     assert!(states(&mine).contains(&RenderJobState::Rendering));
@@ -274,7 +275,7 @@ async fn reports_progress_then_an_error_and_deletes_the_failed_file() {
 #[tokio::test]
 async fn cancels_a_queued_job_before_it_starts() {
     let s = setup(None, None);
-    let added = s.queue.add(vec![job("one", true, vec![(None, vec![item(100)])]), job("two", true, vec![(None, vec![item(200)])])]);
+    let added = s.queue.add(vec![job("one", true, vec![(None, vec![item(100)])]), job("two", true, vec![(None, vec![item(200)])])]).unwrap();
     s.queue.cancel(&added[1].job_id);
     s.done.notified().await;
     assert_eq!(states(&s.queue.jobs()), [RenderJobState::Done, RenderJobState::Cancelled]);
@@ -299,7 +300,8 @@ async fn renders_a_combo_of_two_project_plus_releases_in_pieces_and_joins_them_i
         "combo",
         true,
         vec![(Some("v3.2.0"), vec![item(100), item(300)]), (None, vec![item(500)]), (Some("v3.2.0"), vec![item(700)])],
-    )]);
+    )])
+    .unwrap();
     s.done.notified().await;
     let first = &s.queue.jobs()[0];
     assert_eq!((first.state, first.clips.get(), first.clip.get(), first.progress.get()), (RenderJobState::Done, 4.0, 4.0, 1.0));
@@ -376,7 +378,7 @@ fn event(job: &RenderJobInfo) -> Value {
 fn to_job(spec: &Value) -> RenderJob {
     let mut frame = 0;
     RenderJob {
-        name: spec["name"].as_str().unwrap().into(),
+        name: spec["name"].as_str().map(Into::into),
         music: spec["music"].as_bool().unwrap(),
         play_anyway: spec["playAnyway"].as_bool().unwrap(),
         resolution: spec["resolution"].as_u64().unwrap() as u32,
@@ -446,7 +448,7 @@ async fn run(sc: &Value) -> Value {
                         queue.cancel(&job_id);
                     }
                     if let Some(add) = a.get("add").and_then(Value::as_array) {
-                        let infos: Vec<Value> = queue.add(add.iter().map(to_job).collect()).iter().map(info).collect();
+                        let infos: Vec<Value> = queue.add(add.iter().map(to_job).collect()).unwrap().iter().map(info).collect();
                         added.lock().unwrap().push(json!(infos));
                     }
                 }
@@ -470,7 +472,7 @@ async fn run(sc: &Value) -> Value {
     });
     let _ = slot.set(queue.clone());
     let jobs: Vec<RenderJob> = sc["jobs"].as_array().unwrap().iter().map(to_job).collect();
-    let first: Vec<Value> = queue.add(jobs).iter().map(info).collect();
+    let first: Vec<Value> = queue.add(jobs).unwrap().iter().map(info).collect();
     added.lock().unwrap().push(json!(first));
     let busy_after_add = queue.busy();
     // (Until every job has ended and the queue has closed its Dolphin.)

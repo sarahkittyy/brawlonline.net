@@ -13,7 +13,7 @@ setup/ipc and the traits other crates wait for). Kept current with every commit.
 | `manager.ts` part A (see the table below) | `src/manager/` | 6 / 6 (`move_main_folder.test.ts`) | 41 steps (`manager.golden.ts`) |
 | `manager.ts` part B (see the table below) | `src/manager/` | 5 / 5 (`plus_family_sd_card_jobs.test.ts` 3, `remove_project_plus.test.ts` 2) | 19 steps (`manager.golden.ts`) |
 | `manager.ts` part C (card migration, snapshot makers: 1946-2497 but prepareSearchGames) | `src/manager/card_migration.rs`, `src/manager/snapshots.rs` | 5 / 5 (`one_card_migration.test.ts`) | 14 steps (`manager.golden.ts`) |
-| `setup.ts`, `ipc.ts` | `src/setup.rs` (`setup`, `DolphinIpcHost`), `src/ipc.rs` (the 34 channel names, `DOLPHIN_EVENT`) | none in TypeScript | 64 steps (`endpoints.golden.ts`) |
+| `setup.ts`, `ipc.ts` | `src/setup.rs` (`setup`, `DolphinIpcHost`), `src/ipc.rs` (the 34 channel names, `DOLPHIN_EVENT`) | none in TypeScript | 72 steps (`endpoints.golden.ts`) |
 | the launch paths (manager.ts 960-1630, 2676-2770, 2810-2910, 3097-3350, 3440-3580, 4170-4310) | `src/manager/` | | 32 steps (`launch.golden.ts`) |
 | the other modules' traits of the manager | `src/for_others.rs` | none in TypeScript; 5 of the port's own (`tests/for_others.rs`) | |
 | `snapshot_makers.ts` | dolphin_base `src/snapshot_makers.rs` (done there, with its 19 tests and golden) | | |
@@ -162,7 +162,7 @@ of setPlaybackOverlay is any value, written as it came (dolphin_base `PlaybackOv
 
 `tests/golden/manager.golden.ts` runs the real `DolphinManager` with the real TypeScript
 `SettingsManager` (electron-settings in memory, Electron stood in for with AppInfo::for_tests's
-folders) and the stand-in as Dolphin; `tests/golden_manager.rs` replays the 60 steps on the Rust
+folders) and the stand-in as Dolphin; `tests/golden_manager.rs` replays the 62 steps on the Rust
 manager with the real Rust `SettingsManager` and compares, per step: the answer or the error (name
 and message), the events in order, the log lines, the message boxes, the stand-ins called
 (installDolphin, bundledDolphinReady, the replay path rebaser), 13 settings, and every file under
@@ -185,10 +185,12 @@ the scratch folder with its text. The script gives the same file twice in a row.
 - The bundled Dolphin (6 steps, packaged): installed with its progress, done already, its executable
   gone (installed again), a newer bundle over an older install, a bundle without its manifest, and
   that again.
-- The set-up (3 steps): installDolphin with a bundle without its manifest (logged, DOWNLOAD_COMPLETE
+- The set-up (5 steps): installDolphin with a bundle without its manifest (logged, DOWNLOAD_COMPLETE
   without a version, the error thrown); switched to a mod whose share of Project+'s files is in place
   (the bundle installed, the User folder seeded, the save template copied, the version probe's
-  second DOWNLOAD_COMPLETE); the playback Dolphin (its version from the cache).
+  second DOWNLOAD_COMPLETE); the playback Dolphin (its version from the cache); installDolphin and
+  reinstallDolphin of a type that is neither ("nonsense", 5: the default executable, the playback
+  folder, the value in the events and in fetchLatestVersion's line).
 - Launching (19 steps): replays without a header (play, render, render on the current release);
   the search's list with no games and with games not set up (search-games.json, the log); the game
   switch request with nothing open; the release Play is on and its files; a mod of Project+ whose
@@ -203,7 +205,7 @@ the scratch folder with its text. The script gives the same file twice in a row.
 
 `tests/golden/endpoints.golden.ts` runs setup.ts itself (`setupDolphinIpc`) with the real manager and
 SettingsManager, ipcMain and the windows stood in for, `fetch` offline and Node's sockets throwing;
-`tests/golden_endpoints.rs` invokes the same 64 payloads through the Rust `Registry` and compares the
+`tests/golden_endpoints.rs` invokes the same 72 payloads through the Rust `Registry` and compares the
 answer as the bridge sends it (or the rejection's `String(err)`), the events sent to the windows (the
 settings' too), the folders opened, the log lines and every file, per step. installDolphin and
 bundledDolphinReady are stand-ins (a move calls them; the real ones get Project+'s files). Steps: the
@@ -218,7 +220,9 @@ none, a launch and its cancel); the chat key (read, set, refused keys); Rosetta;
 closes; a `dolphinType` that is neither or none (getDolphinPaths of "nonsense", none and 5;
 openDolphinSettingsFolder, findMissingDlls and configureDolphin of "nonsense"; configureDolphin of
 none); overlays without `toasts`, with a field of their own, and no overlay; downloadDolphin,
-softResetDolphin and hardResetDolphin; viewSlpReplay and launchNetplayDolphin refused for the missing
+softResetDolphin and hardResetDolphin, of the two types and of "nonsense", none, 5 and `[1, null]`
+(the value in DOWNLOAD_START, the stand-in's installDolphin given it); renders whose request has no
+names (the render queue's TypeError, nothing queued); viewSlpReplay and launchNetplayDolphin refused for the missing
 disc after the netplay set-up. Every answer is the original's.
 
 Not invoked by the endpoints golden: preparePPlusRelease, getProjectPlus, replaceProjectPlusCard,
@@ -452,12 +456,14 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
   original's closure keeps it alive).
 - `pplus_versions()` takes `TestHooks.pplus_versions_fetch` as the store's fetch when set (tests only).
 - setup.rs: a payload that is not what ipc.ts types is refused by the registry with its own text
-  ("<channel>: the payload is not what the endpoint takes: ..."), where setup.ts goes on with it: a
-  `dolphinType` other than "netplay"/"playback" (or none) given to downloadDolphin, softResetDolphin
-  or hardResetDolphin (the original sets up the playback folder and sends DOWNLOAD_START /
-  DOWNLOAD_COMPLETE events carrying the page's value as their `dolphinType`, which the typed events
-  cannot carry; the page sends only the two). A `reason` of preparePPlusRelease other than
-  "replay"/"download" is none. (setPlaybackOverlay as the original since 12-14: no `overlay` is
+  ("<channel>: the payload is not what the endpoint takes: ..."), where setup.ts goes on with it. A
+  `reason` of preparePPlusRelease other than "replay"/"download" is none. (A `dolphinType` of any
+  value is passed on by every channel since 12-14: downloadDolphin, softResetDolphin and
+  hardResetDolphin give it to `install_dolphin_of` / `reinstall_dolphin_of`, which set up the
+  playback folder with the default executable as `getInstallation`'s other branch does, and the
+  DOWNLOAD_START / DOWNLOAD_COMPLETE events carry the value as it came: dolphin_base's
+  `DolphinTypeValue`, `undefined` included. Proved by the endpoints golden's six steps of
+  "nonsense", none, 5 and `[1, null]` and the manager golden's two of a real set-up and reset.) (setPlaybackOverlay as the original since 12-14: no `overlay` is
   `undefined`, whose write to each open playback Dolphin is logged as the original's TypeError
   (launch.json "playback: an overlay of undefined, then of null"); `false`, `0` and `""` leave room
   watch's file out, dolphin_base misc.json.)
@@ -475,4 +481,3 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
   `set_mod_builds` leaves such builds out. Spectate's `comm` that is not an object is an empty
   request. A manager error reaches settings and game_assets without its name (Needs from others).
 - checkPlayKeyExists: a play key file that is not JSON is logged with serde's parse error text, not V8's.
-- renderHighlights: a request without `names[0]` names the video "" (the original's `undefined`).

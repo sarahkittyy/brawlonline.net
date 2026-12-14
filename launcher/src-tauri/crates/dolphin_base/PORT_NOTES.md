@@ -157,6 +157,9 @@ replay folder for `get_online_settings`.
   - a piece with more than about 125,000 samples in a track is joined (see
     "Looks wrong").
 - `render_queue`:
+  - (not a difference) `add` of a job whose name is `None` (setup.ts's `names[0]` of an empty
+    list) fails as `safeFileName(undefined)` throws: a TypeError "Cannot read properties of
+    undefined (reading 'replace')", the job's id used up, the jobs before it kept unannounced;
   - `cancel` is not `async`; `add` must be called in a tokio runtime (the
     rendering is a task of it);
   - a status the playback Dolphin wrote is compared and logged as the file's

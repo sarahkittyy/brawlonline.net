@@ -9,7 +9,7 @@ use ppo_dolphin::manager::{ConfigureOptions, DolphinHost, DolphinManager, Messag
 use ppo_dolphin_base::input_delay_handoff::InputDelayChange;
 use ppo_dolphin_base::snapshot_makers::{SnapshotEngine, SnapshotTarget};
 use ppo_emissary::emissary::{EmissaryOptions, EmissaryRecomp};
-use ppo_dolphin_base::types::{ReplayPlayChoice, SearchGameLook};
+use ppo_dolphin_base::types::{DolphinTypeValue, ReplayPlayChoice, SearchGameLook};
 use ppo_dolphin_mods::mods_args::ModsOfflineSaves;
 use ppo_dolphin_mods::types::ModBuild;
 use ppo_dolphin_base::types::DolphinLaunchType::{Netplay, Playback};
@@ -194,7 +194,7 @@ impl Run {
             let (a, b) = (self.calls.clone(), self.calls.clone());
             self.manager.set_test_hooks(TestHooks {
                 install_dolphin: Some(Arc::new(move |t| {
-                    a.lock().unwrap().push(format!("installDolphin {}", t.as_str()));
+                    a.lock().unwrap().push(format!("installDolphin {}", t.js_string()));
                     async { Ok(()) }.boxed()
                 })),
                 bundled_dolphin_ready: Some(Arc::new(move || {
@@ -547,6 +547,23 @@ async fn bundled(r: &mut Run) {
     }
     .await;
     r.record("set-up: the playback Dolphin", o);
+    // A dolphinType that is neither: getInstallation's other branch, the default executable (the stand-in, its
+    // version cached), and the value in the events.
+    r.host.env.lock().unwrap().insert("PPO_DOLPHIN_PATH".into(), exe.clone());
+    let o: Outcome = async {
+        r.manager.install_dolphin_of(DolphinTypeValue::Other(Some(json!("nonsense")))).await?;
+        r.until(|_| completes(1)).await;
+        Ok(Value::Null)
+    }
+    .await;
+    r.record("set-up: a dolphinType that is neither", o);
+    let o: Outcome = async {
+        r.manager.reinstall_dolphin_of(DolphinTypeValue::Other(Some(json!(5))), true).await?;
+        r.until(|_| completes(1)).await;
+        Ok(Value::Null)
+    }
+    .await;
+    r.record("reset: a dolphinType that is neither", o);
     r.host.env.lock().unwrap().clear();
 }
 

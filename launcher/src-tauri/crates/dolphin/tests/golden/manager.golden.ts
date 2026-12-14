@@ -512,6 +512,20 @@ async function bundled() {
     await until(() => completes() >= 1);
     return manager.cachedDolphinVersion(PLAYBACK) ?? null;
   });
+  // A dolphinType that is neither (setup.ts passes the page's value on): getInstallation's other branch, the
+  // default executable (the stand-in, its version cached), and the value in the events.
+  process.env.PPO_DOLPHIN_PATH = at("bin", "Dolphin.exe");
+  await step("set-up: a dolphinType that is neither", async () => {
+    await manager.installDolphin("nonsense" as any);
+    await until(() => completes() >= 1);
+    return null;
+  });
+  await step("reset: a dolphinType that is neither", async () => {
+    await manager.reinstallDolphin(5 as any, true);
+    await until(() => completes() >= 1);
+    return null;
+  });
+  delete process.env.PPO_DOLPHIN_PATH;
   delete process.env.PPO_DOLPHIN_USER_TEMPLATE;
   delete process.env.PPO_BUNDLED_DOLPHIN;
 }

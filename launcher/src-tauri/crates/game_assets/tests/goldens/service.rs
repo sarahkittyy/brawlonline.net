@@ -466,9 +466,9 @@ async fn run_steps(world: &World, run: &Run, cache_root: &str, steps: &[Value], 
                 };
                 let event = match step["event"]["type"].as_str().unwrap() {
                     "DOWNLOAD_COMPLETE" => {
-                        DolphinEvent::DownloadComplete(DolphinDownloadCompleteEvent { dolphin_type, dolphin_version: None })
+                        DolphinEvent::DownloadComplete(DolphinDownloadCompleteEvent { dolphin_type: dolphin_type.into(), dolphin_version: None })
                     }
-                    "DOWNLOAD_START" => DolphinEvent::DownloadStart(DolphinDownloadStartEvent { dolphin_type }),
+                    "DOWNLOAD_START" => DolphinEvent::DownloadStart(DolphinDownloadStartEvent { dolphin_type: dolphin_type.into() }),
                     other => panic!("{other}"),
                 };
                 run.game_assets.on_dolphin_event(&event);

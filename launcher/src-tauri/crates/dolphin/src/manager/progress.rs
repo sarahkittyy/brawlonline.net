@@ -1,15 +1,18 @@
 //! The Play button's set-up events (manager.ts `_onStart`, `_onProgress`, `_onComplete`).
+//!
+//! The events carry the `dolphinType` they were given, whatever the page sent (setup.ts passes it
+//! on): [`DolphinTypeValue`].
 
 use super::DolphinManager;
 use ppo_dolphin_base::js::JsNumber;
 use ppo_dolphin_base::types::{
     DolphinDownloadCompleteEvent, DolphinDownloadProgress, DolphinDownloadProgressEvent, DolphinDownloadStartEvent, DolphinEvent,
-    DolphinLaunchType, DolphinSetupPhase,
+    DolphinLaunchType, DolphinSetupPhase, DolphinTypeValue,
 };
 
 impl DolphinManager {
-    pub(crate) fn on_start(&self, dolphin_type: DolphinLaunchType) {
-        self.emit(DolphinEvent::DownloadStart(DolphinDownloadStartEvent { dolphin_type }));
+    pub(crate) fn on_start(&self, dolphin_type: impl Into<DolphinTypeValue>) {
+        self.emit(DolphinEvent::DownloadStart(DolphinDownloadStartEvent { dolphin_type: dolphin_type.into() }));
     }
 
     /// Sends progress, at most every PROGRESS_INTERVAL_MS per launch type; the start and end of a
@@ -21,12 +24,12 @@ impl DolphinManager {
             return;
         }
         self.emit(DolphinEvent::DownloadProgress(DolphinDownloadProgressEvent {
-            dolphin_type,
+            dolphin_type: dolphin_type.into(),
             progress: DolphinDownloadProgress { current: JsNumber(current), total: JsNumber(total), phase },
         }));
     }
 
-    pub(crate) fn on_complete(&self, dolphin_type: DolphinLaunchType, dolphin_version: Option<String>) {
-        self.emit(DolphinEvent::DownloadComplete(DolphinDownloadCompleteEvent { dolphin_type, dolphin_version }));
+    pub(crate) fn on_complete(&self, dolphin_type: impl Into<DolphinTypeValue>, dolphin_version: Option<String>) {
+        self.emit(DolphinEvent::DownloadComplete(DolphinDownloadCompleteEvent { dolphin_type: dolphin_type.into(), dolphin_version }));
     }
 }

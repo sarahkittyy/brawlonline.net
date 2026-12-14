@@ -65,8 +65,9 @@ pub struct RenderJobPiece {
 /// one (mp4_concat.rs).
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenderJob {
-    /// The file's name, without folder or extension (made safe and unique here).
-    pub name: String,
+    /// The file's name, without folder or extension (made safe and unique here). `None` is
+    /// setup.ts's `names[0]` of an empty list (`undefined`), which `add` throws on.
+    pub name: Option<String>,
     pub music: bool,
     pub play_anyway: bool,
     pub resolution: ClipResolution,
@@ -237,11 +238,16 @@ impl RenderQueue {
     }
 
     /// Queues `jobs`; their states come as `emit` calls (and from `jobs()`).
-    pub fn add(&self, jobs: Vec<RenderJob>) -> Vec<RenderJobInfo> {
+    ///
+    /// A job without a name (`undefined`) throws in `safeFileName` as the original does, with what
+    /// went before it: the jobs before it are in the queue (unannounced, not started), its own id is
+    /// used up, nothing after it is added.
+    pub fn add(&self, jobs: Vec<RenderJob>) -> DolphinResult<Vec<RenderJobInfo>> {
         let added: Vec<usize> = {
             let mut state = self.inner.lock();
-            jobs.into_iter()
-                .map(|job| {
+            let mut added = Vec::new();
+            for job in jobs {
+                {
                     let items = job_items(&job);
                     let mut paths: Vec<String> = Vec::new();
                     for item in &items {
@@ -251,9 +257,12 @@ impl RenderQueue {
                     }
                     let id = state.next_id;
                     state.next_id += 1;
+                    let Some(name) = job.name.as_deref() else {
+                        return Err(DolphinError::named("TypeError", "Cannot read properties of undefined (reading 'replace')"));
+                    };
                     let info = RenderJobInfo {
                         job_id: format!("render-{}-{id}", to_base36(date_now().max(0) as u64)),
-                        name: safe_file_name(&job.name),
+                        name: safe_file_name(name),
                         output: None,
                         paths,
                         whole_match: job.whole_match == Some(true),
@@ -267,9 +276,10 @@ impl RenderQueue {
                         error: None,
                     };
                     state.entries.push(Entry { info, job: Arc::new(job), cancelled: false });
-                    state.entries.len() - 1
-                })
-                .collect()
+                    added.push(state.entries.len() - 1);
+                }
+            }
+            added
         };
         for &i in &added {
             let info = self.inner.lock().entries[i].info.clone();
@@ -277,7 +287,7 @@ impl RenderQueue {
         }
         self.run();
         let state = self.inner.lock();
-        added.iter().map(|&i| state.entries[i].info.clone()).collect()
+        Ok(added.iter().map(|&i| state.entries[i].info.clone()).collect())
     }
 
     /// Every job of this launcher run, oldest first.

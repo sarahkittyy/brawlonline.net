@@ -761,6 +761,82 @@ impl fmt::Display for DolphinLaunchType {
     }
 }
 
+/// A `dolphinType` as the page sent it: setup.ts hands the payload's value to the manager as it is,
+/// and the set-up events carry it back (`{ type: DOWNLOAD_START, dolphinType }`). One of the two
+/// Dolphins, or any other value (`Other(None)` is `undefined`, the key still written).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DolphinTypeValue {
+    Known(DolphinLaunchType),
+    Other(Option<serde_json::Value>),
+}
+
+impl DolphinTypeValue {
+    /// The value of a payload's `dolphinType` (`None`: absent, `undefined`).
+    pub fn from_payload(value: Option<serde_json::Value>) -> Self {
+        match value.as_ref().and_then(serde_json::Value::as_str) {
+            Some("netplay") => DolphinTypeValue::Known(DolphinLaunchType::Netplay),
+            Some("playback") => DolphinTypeValue::Known(DolphinLaunchType::Playback),
+            _ => DolphinTypeValue::Other(value),
+        }
+    }
+
+    /// The Dolphin it names, `None` for any other value.
+    pub fn known(&self) -> Option<DolphinLaunchType> {
+        match self {
+            DolphinTypeValue::Known(t) => Some(*t),
+            DolphinTypeValue::Other(_) => None,
+        }
+    }
+
+    /// `String(dolphinType)` / `${dolphinType}`.
+    pub fn js_string(&self) -> String {
+        fn text(value: &serde_json::Value, top: bool) -> String {
+            match value {
+                serde_json::Value::Null if top => "null".to_owned(),
+                serde_json::Value::Null => String::new(),
+                serde_json::Value::Bool(b) => b.to_string(),
+                serde_json::Value::Number(n) => crate::js::number_to_string(n.as_f64().unwrap_or(f64::NAN)),
+                serde_json::Value::String(s) => s.clone(),
+                serde_json::Value::Array(items) => items.iter().map(|v| text(v, false)).collect::<Vec<_>>().join(","),
+                serde_json::Value::Object(_) => "[object Object]".to_owned(),
+            }
+        }
+        match self {
+            DolphinTypeValue::Known(t) => t.as_str().to_owned(),
+            DolphinTypeValue::Other(None) => "undefined".to_owned(),
+            DolphinTypeValue::Other(Some(v)) => text(v, true),
+        }
+    }
+}
+
+impl From<DolphinLaunchType> for DolphinTypeValue {
+    fn from(t: DolphinLaunchType) -> Self {
+        DolphinTypeValue::Known(t)
+    }
+}
+
+impl PartialEq<DolphinLaunchType> for DolphinTypeValue {
+    fn eq(&self, other: &DolphinLaunchType) -> bool {
+        self.known() == Some(*other)
+    }
+}
+
+impl Serialize for DolphinTypeValue {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            DolphinTypeValue::Known(t) => t.serialize(serializer),
+            DolphinTypeValue::Other(v) => ppo_ipc::js::undefined_if_none(v, serializer),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for DolphinTypeValue {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = serde_json::Value::deserialize(deserializer)?;
+        Ok(if ppo_ipc::js::is_undefined(&value) { DolphinTypeValue::Other(None) } else { DolphinTypeValue::from_payload(Some(value)) })
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum DolphinUseType {
@@ -925,7 +1001,8 @@ impl Serialize for DolphinClosedEvent {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DolphinDownloadStartEvent {
-    pub dolphin_type: DolphinLaunchType,
+    /// The page's value as setup.ts passed it on (any value).
+    pub dolphin_type: DolphinTypeValue,
 }
 
 /// The step a Dolphin download/progress event belongs to, so the Play button can name it. Slippi
@@ -966,14 +1043,16 @@ pub struct DolphinDownloadProgress {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DolphinDownloadProgressEvent {
-    pub dolphin_type: DolphinLaunchType,
+    /// The page's value as setup.ts passed it on (any value).
+    pub dolphin_type: DolphinTypeValue,
     pub progress: DolphinDownloadProgress,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DolphinDownloadCompleteEvent {
-    pub dolphin_type: DolphinLaunchType,
+    /// The page's value as setup.ts passed it on (any value).
+    pub dolphin_type: DolphinTypeValue,
     /// `string | undefined`, the key always written: `None` is `undefined` for the page.
     #[serde(default, serialize_with = "ppo_ipc::js::undefined_if_none")]
     pub dolphin_version: Option<String>,

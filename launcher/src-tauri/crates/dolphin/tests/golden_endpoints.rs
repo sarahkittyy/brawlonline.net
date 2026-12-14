@@ -86,7 +86,9 @@ impl Run {
         let s = s.replace(escaped, "<tmp>").replace(&self.dir, "<tmp>");
         let s = Regex::new("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}").unwrap().replace_all(&s, "<uuid>");
         let s = Regex::new(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z").unwrap().replace_all(&s, "<time>");
-        Regex::new(r#""at":\d{13}"#).unwrap().replace_all(&s, r#""at":0"#).into_owned()
+        let s = Regex::new(r#""at":\d{13}"#).unwrap().replace_all(&s, r#""at":0"#);
+        // (How long a seed took: 0.0 s or 0.1 s, run by run.)
+        Regex::new(r" in \d+\.\d s").unwrap().replace_all(&s, " in <s> s").into_owned()
     }
 
     fn told(&self, v: &Value) -> Value {
@@ -187,7 +189,7 @@ async fn every_channel_answers_as_setup_ts_does() {
     const STAND_IN: Scope = Scope::new("stand-in");
     manager.set_test_hooks(TestHooks {
         install_dolphin: Some(Arc::new(|t| {
-            STAND_IN.info(format!("installDolphin {}", t.as_str()));
+            STAND_IN.info(format!("installDolphin {}", t.js_string()));
             async { Ok(()) }.boxed()
         })),
         bundled_dolphin_ready: Some(Arc::new(|| {
@@ -253,6 +255,14 @@ async fn every_channel_answers_as_setup_ts_does() {
         }),
     )
     .await;
+    // No names: the render queue's safeFileName of undefined throws, before anything is queued or played.
+    r.invoke(
+        "renderHighlights",
+        json!({ "request": { "items": [item], "names": [], "music": false, "combo": false }, "choice": "current" }),
+    )
+    .await;
+    r.invoke("renderHighlights", json!({ "request": { "items": [item], "names": [], "music": true, "combo": true }, "choice": "current" }))
+        .await;
     r.invoke("setPlaybackOverlay", json!({ "overlay": { "accent": "#12abef", "clip": "#ef5412", "toasts": [] } })).await;
     r.invoke("setPlaybackOverlay", json!({ "overlay": null })).await;
     r.invoke("setPlaybackOverlay", json!({ "overlay": { "accent": "#12abef" } })).await;
@@ -302,6 +312,13 @@ async fn every_channel_answers_as_setup_ts_does() {
     r.invoke("downloadDolphin", json!({ "dolphinType": "netplay" })).await;
     r.invoke("softResetDolphin", json!({ "dolphinType": "playback" })).await;
     r.invoke("hardResetDolphin", json!({ "dolphinType": "playback" })).await;
+    // A dolphinType that is neither, or none: passed on to the manager, and carried by its events.
+    r.invoke("downloadDolphin", json!({ "dolphinType": "nonsense" })).await;
+    r.invoke("downloadDolphin", json!({})).await;
+    r.invoke("softResetDolphin", json!({ "dolphinType": "nonsense" })).await;
+    r.invoke("hardResetDolphin", json!({ "dolphinType": 5 })).await;
+    r.invoke("softResetDolphin", json!({})).await;
+    r.invoke("hardResetDolphin", json!({ "dolphinType": [1, null] })).await;
     let none = r.at(&["none.brep"]);
     r.invoke("viewSlpReplay", json!({ "files": [{ "path": none }] })).await;
     r.invoke("launchNetplayDolphin", json!({ "bootGame": true })).await;
