@@ -269,9 +269,17 @@ pub struct HighlightPick {
 }
 
 /// What the playback Dolphin writes to `<comm file>.status.json` (Core/Rollback/ReplayPlayback.h).
+///
+/// The original hands on the parsed object itself (`status as ReplayPlaybackStatus`): a status read
+/// from the file keeps it in `raw`, and is written back as that object (its keys in the file's order,
+/// fields this type lacks included), as the PLAYBACK_STATUS event and `JSON.stringify(status)` have it.
+/// A status made here (`raw` none) is written from its fields.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", remote = "Self")]
 pub struct ReplayPlaybackStatus {
+    /// The object it was read from (see the type's doc).
+    #[serde(skip)]
+    pub raw: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub command_id: Option<String>,
     /// Room watch's (ROOM_WATCH_INSTANCE_ID): the netplay game's run, whose `seq`s count from 1.
@@ -340,6 +348,30 @@ pub struct ReplayPlaybackStatus {
     /// Spectator chat (spectate/spectator_chat.ts): what the spectator did in the window, for the launcher to do.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chat: Option<SpectatorChatOutbox>,
+}
+
+impl Serialize for ReplayPlaybackStatus {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match &self.raw {
+            Some(raw) => raw.serialize(serializer),
+            None => ReplayPlaybackStatus::serialize(self, serializer),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for ReplayPlaybackStatus {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        ReplayPlaybackStatus::deserialize(deserializer)
+    }
+}
+
+impl ReplayPlaybackStatus {
+    /// The status file's parsed object as the original has it: its fields, and the object itself kept (`raw`).
+    pub fn from_raw(value: serde_json::Value) -> Result<Self, serde_json::Error> {
+        let mut status: ReplayPlaybackStatus = serde_json::from_value(value.clone())?;
+        status.raw = Some(value);
+        Ok(status)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -790,14 +822,16 @@ pub enum DolphinErrorType {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DolphinNetplayClosedEvent {
-    pub exit_code: Option<i32>,
+    /// A Windows exit code is a DWORD (a crash is 3221225477), which Node reports as it is.
+    pub exit_code: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DolphinPlaybackClosedEvent {
     pub instance_id: String,
-    pub exit_code: Option<i32>,
+    /// A Windows exit code is a DWORD (a crash is 3221225477), which Node reports as it is.
+    pub exit_code: Option<i64>,
     /// Closed by the launcher to start it again (on another Project+ release's card), not by the player.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replaced: Option<bool>,

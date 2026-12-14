@@ -149,9 +149,11 @@ replay folder for `get_online_settings`.
 - `render_queue`:
   - `cancel` is not `async`; `add` must be called in a tokio runtime (the
     rendering is a task of it);
-  - a status is compared and logged as this crate's `ReplayPlaybackStatus`
-    writes it: a field of the status file the type does not have does not
-    count as progress, and the stall's log line has the type's key order;
+  - a status the playback Dolphin wrote is compared and logged as the file's
+    object (`ReplayPlaybackStatus::from_raw` keeps it in `raw`, which its
+    `Serialize` writes, as the PLAYBACK_STATUS event does); only a status made
+    without `raw` (the tests' doubles) is written from the type's fields, in
+    its key order;
   - a name cut at 150 UTF-16 units inside a pair has U+FFFD where the
     original's string has half the pair (the file's name is the same: Node
     writes U+FFFD too).
