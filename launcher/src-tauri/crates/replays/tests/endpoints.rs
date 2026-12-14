@@ -174,8 +174,12 @@ fn wire(folder: &Folder, user_data: String, is_development: bool) -> Wired {
     Wired { registry, recorded, replays, trashed }
 }
 
+/// The log is the process's: the test that compares its lines runs alone.
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_endpoints_answer_as_the_typescripts_do() {
+    let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let captured = ppo_core::log::capture();
     let file = golden("endpoints");
     let mut folder = Folder { dir: TempDir::new("replays-endpoints-"), births: BTreeSet::new(), probes: 0 };
@@ -285,6 +289,7 @@ async fn the_endpoints_answer_as_the_typescripts_do() {
 /// opened the launcher says so in its log and lists replays from a database in memory.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_database_is_in_the_user_data_folder_or_in_memory_when_it_cannot_be() {
+    let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let folder = Folder { dir: TempDir::new("replays-endpoints-db-"), births: BTreeSet::new(), probes: 0 };
     std::fs::create_dir_all(folder.real("userData")).unwrap();
     std::fs::create_dir_all(folder.real("replays")).unwrap();
