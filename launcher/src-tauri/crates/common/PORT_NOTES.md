@@ -25,6 +25,10 @@ default sort order, `String(n)`, `toFixed`, `Math.round`, `setTimeout`'s delay).
 | `common/input_display.ts` | `input_display.rs` (not `INPUT_DISPLAY_LAYOUTS`, the page's preview) | 2 / 3 | `input_display.json`: 1035 stored values, 8 picture shapes |
 | `common/input_delay.ts` | `input_delay.rs` | 14 / 14 | `input_delay.json`: 74 stored values, 26 numbers through every function, 624 offline cases |
 | `common/clip_hotkey.ts` | `clip_hotkey.rs` | 5 / 5 | `clip_hotkey.json`: 340 masks, 224 histories each at 11 times and with 6 new hotkeys |
+| `common/quick_chat.ts` | `quick_chat.rs` | 5 / 5 | `quick_chat.json`: 420 messages, 60 stored settings, 80 files |
+| `common/badges.ts` | `badges.rs` | 3 / 3 | `badges.json`: 23 icon ids, 260 lists as the server could send them, each shown in the 6 places |
+| `common/pplus_releases.ts` | `pplus_releases.rs` | no test file (1 / 1 of its case in `dolphin/install/pplus_versions.test.ts`) | `pplus_releases.json`: 220 names, 141 replay builds, 2799 pairs compared (1681 among release-like names, 1118 that differ in a number), 24 sorts |
+| `common/disk_space.ts` | `disk_space.rs` | no test file (2 / 2 of its cases in `dolphin/install/disk_space.test.ts`) | `disk_space.json`: 300 sizes, 80 messages, 140 texts through `isDiskSpaceError` and `withoutIpcPrefix` |
 | `utils/is_subdirectory.ts` | `is_subdirectory.rs` (+ `node_path.rs`: Node's `path.relative`/`resolve`/`isAbsolute`, win32 and posix) | no test file | `is_subdirectory.json`: 3182 pairs, each with win32 and posix `resolve`, `relative`, `isAbsolute`, `isSubdirectory` |
 | `utils/file_exists.ts` | `file_exists.rs` | no test file | - |
 | `utils/copy_file.ts` | `copy_file.rs` | 13 / 13 | `copy_file.json`: 30 hashes with their progress reports, 24 `throttleProgress` runs, the read-only copy |
@@ -64,6 +68,16 @@ How TypeScript shapes became Rust ones:
   `normalize_input_display(&Value)`, `clip_buttons_at(&[Value], time)`. What comes out is typed
   (`i32` delays, `InputDisplaySettings`, `u32` button masks). JSON has no `undefined` or `NaN`: a
   missing setting is `Value::Null` (or `&[]` for a list, `None` where the TypeScript tells the two apart).
+- `unknown` checked with a type guard has two forms: `badges::is_icon_id(&Value)` and `is_icon_id_str(&str)`,
+  `pplus_releases::is_pplus_release(&Value)` and `is_pplus_release_str(&str)`.
+  `replay_pplus_release(pplus, dolphin)` takes the two fields of `build` as `Option<&str>` (a value
+  that is not a text counts as absent, as in the original).
+- `compare_pplus_releases` gives the original's number; `pplus_release_order` is the same as an
+  `Ordering` for `sort_by` (stable, like `Array.prototype.sort`).
+- `is_disk_space_error(message)` takes the message (the original takes an Error or a text).
+  `disk_space_message(DiskSpace { what, place, need_bytes, free_bytes })`.
+- `normalize_quick_chat(&Value)` for a stored setting; `normalize_quick_chat_messages` and
+  `quick_chat_file_text` take texts.
 - `appVersion` reads `release/app/package.json` with `include_str!` at build time (no copy).
 
 ## Tests not ported
@@ -78,6 +92,16 @@ How TypeScript shapes became Rust ones:
   to JSON as an integer. A size JSON.parse reads as `Infinity` (`1e999`) is an error in
   serde_json, so the whole value is rejected with the same message the original gives for a bad one;
   the original would reject it too (`Number.isInteger(Infinity)` is false).
+
+- A Rust string cannot hold half of a surrogate pair. `badges::parse_badges` cuts a label at 60
+  UTF-16 units as the original does; where that cut falls inside a pair the original keeps the
+  first half and the port has U+FFFD in its place. `quick_chat` is given whole characters only.
+- `pplus_releases::compare_pplus_releases` ends, as the original, in the order of the two texts.
+  The original's is `localeCompare` (the system language's order, from ICU); the port's is the order
+  of the characters. They are the same for texts of ".", digits and lowercase English letters, which
+  is every release name (`isPPlusRelease`) and all the launcher sorts with it; the golden file's
+  pairs are of that kind or differ in a number. For other texts (capitals, accents, spaces) that
+  have the same numbers the two can differ.
 
 - `remove_tree`: the test hook has no options argument, so the original's check that `rm` is
   called without `maxRetries` has no Rust form; the ported test checks instead that each try is
@@ -126,3 +150,8 @@ Nothing yet.
   cancel) is swallowed and the file is then copied again in chunks over the clone. Ported as it is.
 - `utils/move_tree.ts`: with `tries: 0` it throws `undefined` (or, with `copyFallback`, a TypeError
   about reading `message`). Nobody passes 0; the port returns an error with that TypeError's text.
+- `common/pplus_releases.ts` `comparePPlusReleases` falls back to `localeCompare` with the system's
+  language, so two names with the same numbers could sort differently on two PCs. Release names are
+  limited to characters every language orders the same way, so nothing shows.
+- `common/badges.ts` `parseBadges` cuts a label with `slice(0, 60)`, which can leave half an emoji at
+  the end of a 60-unit label.

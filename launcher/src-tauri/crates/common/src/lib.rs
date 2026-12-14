@@ -4,18 +4,22 @@
 pub mod js;
 
 // src/common
+pub mod badges;
 pub mod chat_key;
 pub mod chunk;
 pub mod clip_hotkey;
 pub mod clip_resolution;
 pub mod constants;
 pub mod delay;
+pub mod disk_space;
 pub mod input_delay;
 pub mod input_display;
 pub mod interface_zoom;
 pub mod launcher_update;
+pub mod pplus_releases;
 pub mod preconditions;
 pub mod product;
+pub mod quick_chat;
 pub mod test_mode;
 pub mod types;
 
