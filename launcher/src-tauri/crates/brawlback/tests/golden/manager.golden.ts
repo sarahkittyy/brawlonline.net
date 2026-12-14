@@ -29,6 +29,7 @@ import { makeZip, until } from "../../../../../src/dolphin/brawlback/testing";
 import type { BrawlbackState } from "../../../../../src/dolphin/brawlback/types";
 import type { WsConnection } from "../../../../../src/dolphin/brawlback/ws_client";
 import { openWebSocket } from "../../../../../src/dolphin/brawlback/ws_client";
+import { encode } from "../../../../../src/tauri/codec";
 
 net.setDefaultAutoSelectFamily(false);
 
@@ -131,11 +132,14 @@ const localOnly = (async (input: Parameters<typeof fetch>[0], init?: Parameters<
   return withLocalFiles(fetch)(input, init);
 }) as typeof fetch;
 
-/** The state as recorded: the job without its byte counts, no room list (it is listed by steps). */
+/**
+ * The state as recorded: the job without its byte counts, no room list (it is listed by steps). In the bridge's form
+ * (codec.ts encode): the page gets a key whose value is undefined, which JSON.stringify drops.
+ */
 function shown(state: BrawlbackState): unknown {
-  const copy = JSON.parse(JSON.stringify(state)) as Record<string, unknown>;
-  const job = copy.job as { kind: string; phase: string } | null;
-  copy.job = job ? { kind: job.kind, phase: job.phase } : null;
+  const copy = encode(state) as Record<string, unknown>;
+  const job = state.job as Record<string, unknown> | null;
+  copy.job = job ? encode(Object.fromEntries(["kind", "phase"].filter((k) => k in job).map((k) => [k, job[k]]))) : null;
   delete copy.rooms;
   return copy;
 }
