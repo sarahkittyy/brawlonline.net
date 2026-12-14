@@ -35,6 +35,8 @@ rustls-platform-verifier = "0.7"
 sha2 = "0.11"
 md-5 = "0.11"
 hex = "0.4"
+# peer_ping.rs: udp6 sockets that take IPv4 too, as Node's.
+socket2 = "0.6"
 
 [dev-dependencies]
 hex = "0.4"

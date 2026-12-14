@@ -38,15 +38,16 @@ depends on `ppo-dolphin-install`, so it cannot live in this crate without a cycl
 | `pplus_card_blocks.ts` | `src/pplus_card_blocks.rs` + `src/pplus_card_blocks.bin` (the base64 decoded: 64,000 bytes, SHA-256 896da4ad...) | 1 / 1 (in card_build) | - |
 | `server_api.ts` | `src/server_api.rs` (the injected `fetch` is the trait `HttpFetch`; `NodeHttp` is Node's, through `ppo_accounts::fetch`) | 2 / 2 (auth.test.ts' "server address and accounts") | `wire.json`: `httpBase`/`isLocalServer` over 23 addresses (ports, IPv6, IDN, user info, bad ones with "Invalid URL"), `accountFrom` over 15 values; every call of `BrawlbackServerApi` (7) over 17 answers (statuses, bodies that are not JSON or not objects, a BOM, 204, thrown fetches, a body that fails) on 3 servers: the requests (URL, method, headers in order, body, whether a timeout is set) and the answer or the error's class, text and `why` |
 | `ws_client.ts` | `src/ws_client.rs` | 2 / 2 (auth.test.ts' "WebSocket frames") | `wire.json`: frame heads of 8 lengths, `decodeFrames` over 15 inputs x 3 limits; `openWebSocket` against a stand-in server in 14 scenarios (messages in pieces with ping, binary, invalid UTF-8, close frames, the server dropping, a frame too long, an unknown opcode, path and query, a bad accept, 404, silence with the timeout, a socket closed at once, not ws:, nothing listening): the handshake request byte for byte, the frames the client sent, the messages and close reasons, or the error text |
+| `auth.ts` | `src/auth.rs` (the listener is an HTTP/1.1 server of its own, written to answer as Node's `http.createServer`) | 6 / 6 (auth.test.ts' sign-in describe) | `auth.json`: `authorizeUrl` over 4 inputs (odd text, empty, own client id), `readCallback` over 31 request targets (repeated, empty and escaped parameters, dot segments, absolute and scheme-relative targets, fragments, bad escapes), the listener's answer byte for byte (Date masked) and whether it closed the connection for 23 raw requests (warm-up, 404, redirect, page, HEAD, POST with a body, pipelined, HTTP/1.0 with and without keep-alive, HTTP/2.0, no Host, bad request lines and headers) |
+| `peer_ping.ts` | `src/peer_ping.rs` | 1 / 1 (auth.test.ts' connection check) | `auth.json`: `summarize` over 48 sample sets (8 made, 40 random; empty lists give NaN), `splitHostPort` over 17 addresses, `runPeerPing` over 4 addresses that fail before a socket and 6 scenarios against a stand-in rendezvous and peer on 127.0.0.1 (the register packet byte for byte, how many, the pings sent, the pongs answered to good and bad pings, the result; a manifest with own, named, duplicate, silent and unanswering players; no samples; the manifest never sent; cancelled while registering and while measuring) |
 | `testing.ts` | `src/testing.rs` | - | `saveWithTags` only so far (`makeZip`, the stand-in server and `until` come with install/brawlback) |
 | `types.ts` | `src/types.rs` | - | - (the state's struct comes with the manager's port: `installed` and `match` are spread copies of the manager's own objects) |
 
 ## What is left
 
-`auth` and everything from step 7 on (see the order above): `auth.ts`, `peer_ping.ts`, `match.ts`,
+Everything from `match` on (see the order above): `match.ts`,
 `install.ts`, `brawlback.ts` (the manager), `transition_window.ts`, `ipc.ts`, `setup.ts`, the rest of
-`testing.ts`, and the state struct of `types.ts`. Tests not yet ported: `auth.test.ts`' sign-in
-describe (6) and its peer_ping case (1), `match.test.ts`, `brawlback.test.ts`, `updates.test.ts`,
+`testing.ts`, and the state struct of `types.ts`. Tests not yet ported: `match.test.ts`, `brawlback.test.ts`, `updates.test.ts`,
 `card_build.test.ts`' two `ensureCard` cases, and the controls cases of `brawlback.test.ts` if any. `brawlback.e2e.test.ts` is not part of the normal test run (it needs
 `BRAWLBACK_E2E=1`, Brawlback's real release, a card and a disc, and starts two real Dolphins): it is
 not to be ported as a test that runs; `updates.test.ts` runs in the normal run (install.ts'
@@ -90,7 +91,12 @@ not to be ported as a test that runs; `updates.test.ts` runs in the normal run (
 - `inflate64.ts` `Inflate64.push` after an error: the generator is finished, so the next push says
   the stream `ended` and hands out what was unpacked before the error. Ported as it is.
 
+- `auth.ts` `SignInListener.ready`: once the listener is closed, its warm-up interval goes on ticking (doing nothing) for the rest of the process. The Rust stops it at its next tick. `ready` given a signal that is aborted already waits its whole `maxMs` (`addEventListener` on an aborted signal never fires); ported so.
+
 ## Deviations
+
+- `auth.rs`: the listener's HTTP server is the port's own. What it answers was compared with Node's server byte for byte (`auth.json`); not compared: Node's `requestTimeout` (300 s, not ported; `headersTimeout` 60 s is, with Node's 408 answer), chunked request bodies (taken as having none), `Expect: 100-continue`, header lines split by obsolete folding. A failure to listen has Rust's error text, not Node's `listen E...`. `tryOnce`'s 25 s limit is on the whole try (Node's: on inactivity; the listener answers at once, so the same).
+- `peer_ping.rs`: an IPv6 peer with a zone that is not a number is sent to with scope 0 (Node resolves the interface name). The name lookup is std's `getaddrinfo` (hints: stream sockets); Node's has no socket type; the first address is the same.
 
 - `card_build.rs`: when one request fails for good, `Promise.all` rejects but the original's other
   workers go on fetching (and writing into the closed file) in the background; the Rust drops them
