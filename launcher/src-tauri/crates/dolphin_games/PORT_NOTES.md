@@ -140,3 +140,9 @@ program holds open shared for delete, where libuv leaves it pending: `tests/game
 
 - `card_files_testing` deflates with flate2, so its lists and packs are not Node's bytes (test
   helper only; what they hold is the same).
+
+- (2026-12-14) `payload::string_of` and `received` of a RegExp, a wrapper object or a cycle's place are ppo-common's
+  (`js_payload`), where they were a plain object's (`[object Object]`, `Received an instance of Object`), as
+  ppo-replays' were made. Proved only by the crate's payload golden still passing: its generator (its own, not
+  tools/golden/payload_cases.ts) has none of those values yet. Left: give it payload_cases.ts' `ODD_KINDS` for each field
+  at the end of its steps, run it twice (the diff only adds steps) and compare.

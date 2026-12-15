@@ -138,6 +138,8 @@ pub fn string_of(v: &JsValue) -> String {
                     message => format!("{name}: {message}"),
                 }
             }
+            // A RegExp, a wrapper object, a cycle's place: as ppo-common reads them.
+            Some("regexp" | "booleanObject" | "numberObject" | "stringObject" | "bigintObject" | "ref") => ppo_common::js_payload::string_of(v),
             _ => "[object Object]".into(),
         },
     }
@@ -170,6 +172,7 @@ pub fn received(v: &JsValue) -> String {
             Some("set") => "Received an instance of Set".into(),
             Some("error") => "Received an instance of Error".into(),
             Some("bytes") => format!("Received an instance of {}", tag_field(v, "t").and_then(Value::as_str).unwrap_or("Uint8Array")),
+            Some("regexp" | "booleanObject" | "numberObject" | "stringObject" | "bigintObject") => ppo_common::js_payload::received(v),
             _ => "Received an instance of Object".into(),
         },
     }

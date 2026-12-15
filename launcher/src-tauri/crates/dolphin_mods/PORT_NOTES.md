@@ -290,3 +290,9 @@ and `shell.openPath`; and hand the returned `ModsManager` to dolphin/games' setu
 - a stored build field or room status field of the wrong type: read the stored JSON as `JsValue` and
   keep the value where the original carries it on; needs a manager golden whose store has such a
   build (none of the page's calls can write one, so only a hand-edited store shows it).
+
+- (2026-12-14) `payload::string_of` and `received` of a RegExp, a wrapper object or a cycle's place are ppo-common's
+  (`js_payload`), where they were a plain object's (`[object Object]`, `Received an instance of Object`), as
+  ppo-replays' were made. Proved only by the crate's payload golden still passing: its generator (its own, not
+  tools/golden/payload_cases.ts) has none of those values yet. Left: give it payload_cases.ts' `ODD_KINDS` for each field
+  at the end of its steps, run it twice (the diff only adds steps) and compare.
