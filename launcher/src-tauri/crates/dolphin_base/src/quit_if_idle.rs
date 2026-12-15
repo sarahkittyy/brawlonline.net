@@ -93,7 +93,7 @@ pub async fn close_if_idle(
     let file = node_path::join(&[online_dir, QUIT_IF_IDLE_FILE]);
     let answer_file = node_path::join(&[online_dir, QUIT_IF_IDLE_ANSWER_FILE]);
     let id = uuid::Uuid::new_v4().to_string();
-    let _ = tokio::fs::remove_file(&answer_file).await;
+    let _ = ppo_common::node_fs::unlink_path(&answer_file).await;
     let tmp = format!("{file}.{id}.tmp");
     let request =
         Request { version: 1, id: &id, created_at: to_iso_string(now()), force: (opts.force == Some(true)).then_some(true) };
@@ -123,8 +123,8 @@ pub async fn close_if_idle(
         deadline = now() + opts.closing_timeout_ms.unwrap_or(CLOSING_TIMEOUT_MS);
     }
     // (The TypeScript's `finally`.)
-    let _ = tokio::fs::remove_file(&file).await;
-    let _ = tokio::fs::remove_file(&answer_file).await;
+    let _ = ppo_common::node_fs::unlink_path(&file).await;
+    let _ = ppo_common::node_fs::unlink_path(&answer_file).await;
     if in_game {
         return Ok(false);
     }

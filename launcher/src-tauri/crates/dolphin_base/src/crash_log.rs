@@ -3,6 +3,7 @@
 use crate::js::cmp_utf16;
 use crate::node_path;
 use chrono::{DateTime, Datelike, Local, Timelike};
+use ppo_common::node_error::NodeError;
 
 /// How many crash logs a User folder keeps.
 pub const CRASH_LOGS_KEPT: usize = 3;
@@ -30,6 +31,12 @@ fn stamp(date: &DateTime<Local>) -> String {
 /// (staging feedback 2026-10-11: a zip of two clean runs for a Linux player's crashes).
 /// Returns the copy's path, or `None` when there was no log. `now`: `None` is this moment.
 pub async fn keep_crash_log(logs_folder: &str, now: Option<DateTime<Local>>) -> Option<String> {
+    try_keep_crash_log(logs_folder, now).await.ok().flatten()
+}
+
+/// [`keep_crash_log`] as the original rejects: the delete of an older copy past the kept number
+/// (`rm(p, { force: true })`) that fails (a copy another program holds open: EBUSY) is its error.
+pub async fn try_keep_crash_log(logs_folder: &str, now: Option<DateTime<Local>>) -> Result<Option<String>, NodeError> {
     keep_log_copy(logs_folder, "crash", CRASH_LOGS_KEPT, now.unwrap_or_else(Local::now)).await
 }
 
@@ -44,13 +51,18 @@ pub const EMISSARY_LOGS_KEPT: usize = 3;
 /// its console.log was left, which has no rollback or frame cost figures).
 /// Returns the copy's path, or `None` when there was no log.
 pub async fn keep_emissary_log(logs_folder: &str, now: Option<DateTime<Local>>) -> Option<String> {
+    try_keep_emissary_log(logs_folder, now).await.ok().flatten()
+}
+
+/// [`keep_emissary_log`] as the original rejects (see [`try_keep_crash_log`]).
+pub async fn try_keep_emissary_log(logs_folder: &str, now: Option<DateTime<Local>>) -> Result<Option<String>, NodeError> {
     keep_log_copy(logs_folder, "emissary", EMISSARY_LOGS_KEPT, now.unwrap_or_else(Local::now)).await
 }
 
-async fn keep_log_copy(logs_folder: &str, prefix: &str, kept: usize, now: DateTime<Local>) -> Option<String> {
+async fn keep_log_copy(logs_folder: &str, prefix: &str, kept: usize, now: DateTime<Local>) -> Result<Option<String>, NodeError> {
     let dest = node_path::join(&[logs_folder, &format!("{prefix}-{}.log", stamp(&now))]);
-    if tokio::fs::copy(node_path::join(&[logs_folder, "dolphin.log"]), &dest).await.is_err() {
-        return None;
+    if ppo_common::node_fs::copy_file(node_path::join(&[logs_folder, "dolphin.log"]), &dest, 0).await.is_err() {
+        return Ok(None);
     }
     // The stamp sorts by time.
     let mut copies: Vec<String> = Vec::new();
@@ -65,7 +77,8 @@ async fn keep_log_copy(logs_folder: &str, prefix: &str, kept: usize, now: DateTi
     copies.sort_by(|a, b| cmp_utf16(a, b));
     copies.reverse();
     for name in copies.iter().skip(kept) {
-        let _ = tokio::fs::remove_file(node_path::join(&[logs_folder, name])).await;
+        let force = ppo_common::node_fs::RmOptions { force: true, ..Default::default() };
+        ppo_common::node_fs::rm(node_path::join(&[logs_folder, name]), force).await?;
     }
-    Some(dest)
+    Ok(Some(dest))
 }

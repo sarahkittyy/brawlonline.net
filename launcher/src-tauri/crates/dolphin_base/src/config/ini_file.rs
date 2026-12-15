@@ -481,7 +481,7 @@ impl IniFile {
         tokio::fs::write(&temp_path, self.to_text()).await.map_err(|err| NodeError::from_io(&err, "open", &temp_path))?;
         if let Err(err) = rename_with_retry(&temp_path, &self.file_path).await {
             // `fs.promises.rm(tempPath, { force: true })`: its own failure is thrown instead.
-            ppo_common::node_fs::rm_recursive_force(&temp_path).await?;
+            ppo_common::node_fs::rm(&temp_path, ppo_common::node_fs::RmOptions { force: true, ..Default::default() }).await?;
             return Err(err);
         }
         Ok(())

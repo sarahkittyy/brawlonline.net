@@ -303,7 +303,7 @@ pub async fn clear_room_request(online_dir: &str, id: Option<&str>) -> bool {
             }
         }
     }
-    tokio::fs::remove_file(&file).await.is_ok()
+    ppo_common::node_fs::unlink_path(&file).await.is_ok()
 }
 
 /// Reads `game-status.json`. Anything unreadable counts as missing. `now`: `Date.now()`.

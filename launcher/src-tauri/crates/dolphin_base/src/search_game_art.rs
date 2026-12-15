@@ -255,7 +255,7 @@ pub async fn keep_search_game_art(host: &dyn SearchGameArtHost, url: &str, dir: 
     }
     for other in others {
         if art_name(&other) == Some(name.as_str()) && node_path::join(&[dir, &other]) != file {
-            let _ = tokio::fs::remove_file(node_path::join(&[dir, &other])).await;
+            let _ = ppo_common::node_fs::rm(node_path::join(&[dir, &other]), ppo_common::node_fs::RmOptions { force: true, ..Default::default() }).await;
         }
     }
     Ok(Some(file))

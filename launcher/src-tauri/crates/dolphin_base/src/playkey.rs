@@ -20,7 +20,7 @@ pub async fn delete_play_key_file(installation: &dyn DolphinInstallation) -> Dol
     let key_path = installation.find_play_key().await?;
     let play_key_exists = file_exists(&key_path).await;
     if play_key_exists {
-        tokio::fs::remove_file(&key_path).await.map_err(|e| DolphinError::fs(&e, "unlink", &key_path))?;
+        ppo_common::node_fs::unlink_path(&key_path).await.map_err(DolphinError::from)?;
     }
     Ok(())
 }

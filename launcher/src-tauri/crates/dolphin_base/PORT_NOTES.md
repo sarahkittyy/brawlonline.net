@@ -151,6 +151,24 @@ replay folder for `get_online_settings`.
   with EPERM. `rename_errors.json`: the first five with a folder with a file, a read-only file and
   a held file at the target; the five held cases differed before. search_game_art renames only
   when `fileExists` finds nothing at the target, so no case of it can differ there.)
+- (Not a difference since 12-14: every single-file delete is libuv's, ppo-common's
+  `node_fs::unlink_path` / `node_fs::rm`: clearInputDelayRequest, clearRoomRequest, closeIfIdle's
+  request and answer, room watch's overlay, search game art's older pictures, render_queue's
+  output and `.part`, deletePlayKeyFile, keepCrashLog's older copies, `IniFile::save`'s temporary
+  file (`rm` with force, no longer recursive). Rust's `remove_file` failed on a read-only file
+  (libuv takes the attribute away) and freed the name of a file another program held open shared
+  for delete (libuv leaves it pending until that program closes it). keepCrashLog's copy is
+  `node_fs::copy_file`, and an older copy that cannot be deleted rejects as the original's `rm`
+  does (`crash_log::try_keep_crash_log` / `try_keep_emissary_log`; `keep_crash_log` answers
+  `None` then, as brawlback's `.catch(() => null)`), where the port ignored it.
+  `delete_errors.json` (`tests/golden/delete_errors.golden.ts`, `tests/delete_errors.rs`): the
+  original's clearInputDelayRequest, clearRoomRequest, deletePlayKeyFile and keepCrashLog on a
+  read-only file and a file ppo-file-holder holds with and without delete sharing (12 calls: the
+  answer or `String(err)` and code, the folder while held and after); with `remove_file` put back
+  the test failed. closeIfIdle's, room watch's, search game art's and render_queue's deletes
+  ignore their failure and are not in that golden: the same call, proved by `node_rm.json`.
+  `remove_tree` and `move_tree` (from_others) are ppo-common's `remove_tree_node_with` and
+  `move_tree_node`, the copies this crate had, moved there.)
 - `game_data`, `dolphin_tool`: the child's output is decoded whole (the
   original decodes each chunk: a character split between two chunks is
   U+FFFD characters there, itself here). Not made the same: a chunk is what

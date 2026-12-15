@@ -165,7 +165,7 @@ impl RoomWatchFiles {
                 tokio::fs::write(&tmp, &text).await.map_err(|e| crate::error::DolphinError::fs(&e, "open", &tmp))?;
                 ppo_common::node_fs::rename(&tmp, &file).await.map_err(crate::error::DolphinError::from)?;
             } else {
-                let _ = tokio::fs::remove_file(&file).await;
+                let _ = ppo_common::node_fs::unlink_path(&file).await;
             }
             Ok(())
         }

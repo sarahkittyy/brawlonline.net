@@ -114,71 +114,20 @@ pub use ppo_common::file_exists::file_exists;
 
 // ---- utils/remove_tree, utils/move_tree ----
 
-/// `removeTree(p, { tries, delayMs })` (ppo-common's): `fs.promises.rm(p, { recursive: true,
-/// force: true })` tried again up to `tries` times in all with a linear backoff while it fails with
-/// an error a held file gives; the last error, Node's, is returned. The delete is
-/// `ppo_common::node_fs::rm`, libuv's: a file another program holds open (shared for delete) is
-/// left pending, so its folders stay and the next try's `lstat` of it fails with EPERM, as in the
-/// original.
+/// `removeTree(p, { tries, delayMs })`: ppo-common's `remove_tree_node_with`, whose delete is
+/// `node_fs::rm` (libuv's): a file another program holds open (shared for delete) is left pending,
+/// so its folders stay and the next try's `lstat` of it fails with EPERM, as in the original.
 pub async fn remove_tree(p: &str, tries: u32, delay_ms: u64) -> Result<(), NodeError> {
     let options = ppo_common::remove_tree::RemoveTreeOptions { tries, delay_ms: delay_ms as f64 };
-    remove_tree_node(std::path::Path::new(p), options).await
-}
-
-async fn remove_tree_node(p: &std::path::Path, options: ppo_common::remove_tree::RemoveTreeOptions) -> Result<(), NodeError> {
-    ppo_common::remove_tree::remove_tree_using(p, options, |path| {
-        let path = path.to_owned();
-        async move {
-            let rm = ppo_common::node_fs::RmOptions { recursive: true, force: true, ..Default::default() };
-            ppo_common::node_fs::rm(path, rm).await
-        }
-    })
-    .await
+    ppo_common::remove_tree::remove_tree_node_with(p, options).await
 }
 
 pub use ppo_common::move_tree::MoveTreeOptions;
 
-/// What Windows answers a rename with while another program has a file in the folder open
-/// (move_tree.ts' `HELD_CODES`).
-const HELD_CODES: [&str; 3] = ["EPERM", "EACCES", "EBUSY"];
-
-/// `moveTree(from, to, options)`: its renames libuv's (`MoveFileExW`, which a read-only file, a
-/// folder or a file another handle has open refuses with EPERM, where Rust's rename replaces them),
-/// its copy fallback Node's `cp`, and the deletes of that fallback (`removeTree(to)` when the copy
-/// fails, `removeTree(from)` after it) [`remove_tree`]'s, libuv's. The renames are ppo-common's
-/// `move_tree_using` without its fallback (whose deletes are ppo-common's other delete); the
-/// fallback is here, as move_tree.ts has it.
+/// `moveTree(from, to, options)`: ppo-common's `move_tree_node`, its renames libuv's
+/// (`MoveFileExW`, which a read-only file, a folder or a file another handle has open refuses with
+/// EPERM, where Rust's rename replaces them), its copy fallback Node's `cp`, and the deletes of that
+/// fallback libuv's.
 pub async fn move_tree(from: &str, to: &str, options: MoveTreeOptions<'_>) -> Result<(), NodeError> {
-    let (from_path, to_path) = (std::path::Path::new(from), std::path::Path::new(to));
-    let renames = MoveTreeOptions { copy_fallback: false, ..options };
-    let result = ppo_common::move_tree::move_tree_using(
-        from_path,
-        to_path,
-        renames,
-        |a, b| ppo_common::node_fs::rename(a.to_owned(), b.to_owned()),
-        |a, b| ppo_common::node_fs::cp_recursive(a.to_owned(), b.to_owned()),
-    )
-    .await;
-    let last_err = match result {
-        // Moved, or a failure that is not a held file's (thrown at once, the fallback not reached;
-        // `tries` of 0 is the TypeError reading `lastErr.message`, which the fallback's log line
-        // throws in the original).
-        Ok(()) => return Ok(()),
-        Err(err) if !options.copy_fallback || !HELD_CODES.contains(&err.code.as_str()) => return Err(err),
-        Err(err) => err,
-    };
-    let log = |message: String| {
-        if let Some(log) = options.log {
-            log(message);
-        }
-    };
-    log(format!("Could not move {from} to {to} ({}): copying it instead", last_err.message));
-    if let Err(err) = ppo_common::node_fs::cp_recursive(from_path, to_path).await {
-        let _ = remove_tree_node(to_path, Default::default()).await;
-        return Err(err);
-    }
-    if let Err(err) = remove_tree_node(from_path, Default::default()).await {
-        log(format!("Could not delete {from} after copying it: {}", err.message));
-    }
-    Ok(())
+    ppo_common::move_tree::move_tree_node(from, to, options).await
 }

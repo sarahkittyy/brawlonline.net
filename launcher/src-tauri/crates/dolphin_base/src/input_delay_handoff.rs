@@ -79,5 +79,5 @@ pub async fn write_input_delay_request(online_dir: &str, change: InputDelayChang
 
 /// Removes `input-delay.json` (one the game never took).
 pub async fn clear_input_delay_request(online_dir: &str) {
-    let _ = tokio::fs::remove_file(input_delay_request_path(online_dir)).await;
+    let _ = ppo_common::node_fs::unlink_path(input_delay_request_path(online_dir)).await;
 }

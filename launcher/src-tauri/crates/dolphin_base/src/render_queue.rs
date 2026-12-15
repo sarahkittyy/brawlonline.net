@@ -215,8 +215,8 @@ struct Entry {
 
 /// A render given up: Dolphin writes `<output>.part` and names it `output` once complete (ClipRecorder.h).
 async fn remove_output(output: &str) {
-    let _ = tokio::fs::remove_file(output).await;
-    let _ = tokio::fs::remove_file(format!("{output}.part")).await;
+    let _ = ppo_common::node_fs::unlink_path(output).await;
+    let _ = ppo_common::node_fs::unlink_path(format!("{output}.part")).await;
 }
 
 /// Where piece `i` of a file of several is written before they are joined.
