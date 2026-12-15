@@ -226,6 +226,8 @@ pub fn string_of(v: &JsValue) -> String {
         JsValue::Date(_) => "[a Date]".into(),
         JsValue::Other(tagged) => match tagged.get(ppo_ipc::js::TAG).and_then(Value::as_str) {
             Some("bigint") => tagged.get("v").and_then(Value::as_str).unwrap_or_default().to_owned(),
+            // A RegExp, a wrapper object (`new String("pplus")` is the key "pplus"), a cycle's place: ppo-common's.
+            Some("regexp" | "booleanObject" | "numberObject" | "stringObject" | "bigintObject" | "ref") => ppo_common::js_payload::string_of(v),
             Some(kind) => format!("[object {kind}]"),
             None => String::new(),
         },

@@ -37,6 +37,30 @@ export const KINDS: [string, () => unknown][] = [
   ["Date", () => new Date(0)],
 ];
 
+/**
+ * A field's values that KINDS lacks and Electron's structured clone keeps: a RegExp, the wrapper objects and an object
+ * that contains itself (the bridge carries each tagged). A script adds them after KINDS (`[...KINDS, ...ODD_KINDS]`),
+ * so that its golden file only gains steps.
+ */
+export const ODD_KINDS: [string, () => unknown][] = [
+  ["RegExp", () => /a.b/gi],
+  // eslint-disable-next-line no-new-wrappers
+  ["new Number(1)", () => new Number(1)],
+  // eslint-disable-next-line no-new-wrappers
+  ["new Boolean(false)", () => new Boolean(false)],
+  // eslint-disable-next-line no-new-wrappers
+  ['new String("x")', () => new String("x")],
+  ["Object(1n)", () => Object(BigInt(1))],
+  [
+    "cycle",
+    () => {
+      const o: any = { k: 1 };
+      o.self = o;
+      return o;
+    },
+  ],
+];
+
 /** Whole payloads. */
 export const WHOLE: [string, () => unknown][] = [
   ["no payload", () => undefined],

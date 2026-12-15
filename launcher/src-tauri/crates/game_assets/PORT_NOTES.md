@@ -110,3 +110,7 @@ the development case (`<cwd>/.asset-cache` when not packaged and `PPO_USER_DATA_
   whose text is "" (`[]`) asked `findGameCard` as Project+'s. tests/golden_payload.rs (payload.golden.ts,
   tools/golden/payload_cases.ts): the 3 channels given 64 odd payloads; 19 differed before.)
 - The scheme's privileges (`GAME_ASSET_SCHEME_PRIVILEGES`) are the web view's to give: not in this crate.
+- The values the payload goldens lacked (tools/golden/payload_cases.ts `ODD_KINDS`: a RegExp, the wrapper objects,
+  an object that contains itself) and `new String("pplus")` for `game`: 7 steps more (the same file twice, the diff only
+  adds them). `String(game)` of a RegExp, a wrapper or a cycle's place is ppo-common's (`js_payload::string_of`), where it
+  was `[object <tag>]`: a String object naming a game is that game's key (one step differed before).

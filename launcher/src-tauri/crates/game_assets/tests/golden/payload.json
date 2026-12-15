@@ -730,6 +730,123 @@
    "log": []
   },
   {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game RegExp",
+   "payload": {
+    "game": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game new Number(1)",
+   "payload": {
+    "game": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game new Boolean(false)",
+   "payload": {
+    "game": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game new String(\"x\")",
+   "payload": {
+    "game": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game Object(1n)",
+   "payload": {
+    "game": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game cycle",
+   "payload": {
+    "game": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game new String(\"pplus\")",
+   "payload": {
+    "game": {
+     "$ppo": "stringObject",
+     "v": "pplus"
+    }
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard pplus"
+   ],
+   "log": []
+  },
+  {
    "channel": "gameAssets_extract",
    "name": "payload no payload",
    "payload": {

@@ -15,7 +15,7 @@ import fs from "fs";
 import Module from "module";
 import path from "path";
 
-import { callHandler, KINDS, payloadMatrix } from "../../../../tools/golden/payload_cases";
+import { callHandler, KINDS, ODD_KINDS, payloadMatrix } from "../../../../tools/golden/payload_cases";
 
 Object.defineProperty(process, "type", { value: "browser" });
 // (A Date's text is in this zone.)
@@ -108,6 +108,9 @@ async function main() {
     ['"pplus"', () => "pplus"],
     ['"constructor"', () => "constructor"],
     ['"toString"', () => "toString"],
+    ...ODD_KINDS,
+    // eslint-disable-next-line no-new-wrappers
+    ['new String("pplus")', () => new String("pplus")],
   ];
   const steps = [
     ...payloadMatrix("gameAssets_getState", () => ({}), []),
