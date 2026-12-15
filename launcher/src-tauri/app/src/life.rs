@@ -6,7 +6,6 @@
 //! - [`after_ready`]: main.ts `main()` from `app.whenReady()` on.
 //! - [`quit`]: `app.quit()`.
 
-use crate::env::Backend;
 use crate::host::Host;
 use crate::links::PendingLinks;
 use crate::shutdown::{Phase, QuitInfo};
@@ -23,92 +22,26 @@ const LOG: Scope = Scope::new("");
 /// Every step of the quit has run: the exit that follows is let through (main.rs).
 pub static READY_TO_EXIT: AtomicBool = AtomicBool::new(false);
 
-/// The old main process started the quit itself: this process only waits for it to end.
-static MAIN_PROCESS_QUITS: AtomicBool = AtomicBool::new(false);
-
-/// How long the quit waits for the old main process, at most. (Electron sets no limit on the
-/// game's Dolphin closing; a main process that no longer answers must not keep a launcher with no
-/// window running.)
-const QUIT_WAIT: Duration = Duration::from_secs(60);
-
 /// The endpoints of main.ts's own.
-pub fn register(registry: &mut ppo_ipc::Registry, links: Arc<PendingLinks>, own_log: Option<Arc<ppo_platform::log::Log>>) {
+pub fn register(registry: &mut ppo_ipc::Registry, links: Arc<PendingLinks>, log: Arc<ppo_platform::log::Log>) {
     // main.ts `ipc_takeBrawlLinks`: the links that arrived, each handed out once.
     registry.handle("takeBrawlLinks", move |_: Value| {
         let links = links.clone();
         async move { Ok(json!({ "links": links.take() })) }
     });
 
-    // electron-log's main side (`log.initialize()`): the page's log calls go to main.log. While the
-    // old main process writes the file, its electron-log takes them.
-    if let Some(log) = own_log {
-        let for_messages = log.clone();
-        registry.on_send(ppo_platform::log::renderer::CHANNEL, move |args| {
-            let Some(message) = args.first() else { return };
-            if let ppo_platform::log::renderer::Outcome::ErrorBox { title, content } = for_messages.renderer_message(message) {
-                // (Electron's box holds its main process up; here only this thread.)
-                std::thread::spawn(move || crate::applog::error_box(&title, &content));
-            }
-        });
-        registry.handle(ppo_platform::log::renderer::CHANNEL, move |payload: Value| {
-            let log = log.clone();
-            async move { Ok(log.renderer_invoke(&payload)) }
-        });
-    }
-}
-
-/// The quit's steps while the launcher's modules live in the old main process: its own
-/// `before-quit`, `will-quit` and `quit` listeners are what the quit waits for. Each module that
-/// moves to Rust adds its own step instead (shutdown.rs; PORT_NOTES.md lists them).
-pub fn add_main_process_quit_steps(host: &Arc<Host>) {
-    if host.env.backend == Backend::Rust {
-        return;
-    }
-    // main.ts `before-quit`: in the Launch Project+ mode the game's Dolphin closes with the launcher.
-    let weak = Arc::downgrade(host);
-    host.shutdown.add(Phase::BeforeQuit, "the old main process: the game's Dolphin of Launch Project+", move |_| {
-        let host = weak.upgrade();
-        async move {
-            let Some(host) = host else { return };
-            if MAIN_PROCESS_QUITS.load(Ordering::SeqCst) || host.sidecar().is_none_or(|sidecar| sidecar.is_gone()) {
-                return;
-            }
-            match tokio::time::timeout(QUIT_WAIT, host.sidecar_call("sidecar:beforeQuit", json!({}))).await {
-                Ok(Ok(_)) => {}
-                Ok(Err(err)) => log::warn!("{err}"),
-                Err(_) => log::warn!("The launcher's main process did not answer before the quit"),
-            }
+    // electron-log's main side (`log.initialize()`): the page's log calls go to main.log.
+    let for_messages = log.clone();
+    registry.on_send(ppo_platform::log::renderer::CHANNEL, move |args| {
+        let Some(message) = args.first() else { return };
+        if let ppo_platform::log::renderer::Outcome::ErrorBox { title, content } = for_messages.renderer_message(message) {
+            // (The box holds only this thread up.)
+            std::thread::spawn(move || crate::applog::error_box(&title, &content));
         }
     });
-    // `will-quit` (Discord's connection, Brawlback's, the settings save) and `quit` (the replay
-    // workers): the old main process quits as the launcher did, and is waited for.
-    let weak = Arc::downgrade(host);
-    host.shutdown.add(Phase::WillQuit, "the old main process: its own quit", move |_| {
-        let host = weak.upgrade();
-        async move {
-            let Some(host) = host else { return };
-            let Some(sidecar) = host.sidecar().cloned() else { return };
-            if sidecar.is_gone() {
-                return;
-            }
-            if !MAIN_PROCESS_QUITS.load(Ordering::SeqCst) {
-                sidecar.quit();
-            }
-            let gone = sidecar.gone();
-            let limit = tokio::time::sleep(QUIT_WAIT);
-            tokio::pin!(gone, limit);
-            loop {
-                tokio::select! {
-                    () = &mut gone => break,
-                    () = &mut limit => {
-                        log::warn!("The launcher's main process did not end with the quit");
-                        break;
-                    }
-                    // Electron's second `app.quit()`: its `will-quit` then no longer waits for the settings.
-                    () = host.shutdown.asked_again() => sidecar.quit(),
-                }
-            }
-        }
+    registry.handle(ppo_platform::log::renderer::CHANNEL, move |payload: Value| {
+        let log = log.clone();
+        async move { Ok(log.renderer_invoke(&payload)) }
     });
 }
 
@@ -138,13 +71,6 @@ pub fn quit(app: &AppHandle, host: &Arc<Host>, info: QuitInfo) {
         READY_TO_EXIT.store(true, Ordering::SeqCst);
         app.exit(info.exit_code);
     });
-}
-
-/// The old main process quits by itself (a module's `app.quit()`: the updater's install): the
-/// launcher ends with it.
-pub fn quit_with_the_main_process(app: &AppHandle, host: &Arc<Host>, for_update: bool) {
-    MAIN_PROCESS_QUITS.store(true, Ordering::SeqCst);
-    quit(app, host, QuitInfo { exit_code: 0, for_update });
 }
 
 /// electron-log's `log.initialize()` at `ready`, before main.ts's own listeners: its preload file
@@ -202,11 +128,6 @@ pub fn after_ready(app: AppHandle, host: Arc<Host>, argv: Vec<String>, mut secon
     }
     tauri::async_runtime::spawn(async move {
         // `await appUpdater.verifyPendingUpdate(); await noteLaunchVersion(settingsManager, app.getVersion());`
-        // While the old main process runs, it does both before it says it is ready
-        // (src/tauri/sidecar/main.ts).
-        if let Some(sidecar) = host.sidecar() {
-            let _ = sidecar.ready().await;
-        }
         if let Some(modules) = host.modules() {
             // `main().catch(log.error)`: a failure ends main() here, before the window.
             if let Err(err) = modules.updater.verify_pending_update().await {
@@ -227,10 +148,6 @@ pub fn after_ready(app: AppHandle, host: Arc<Host>, argv: Vec<String>, mut secon
         // The renderer checks once as it starts (initialize_app); a launcher left open keeps checking.
         if let Some(modules) = host.modules() {
             modules.updater.start_periodic_checks();
-        } else if host.sidecar().is_some() {
-            if let Err(err) = host.sidecar_call("sidecar:windowCreated", json!({})).await {
-                log::warn!("{err}");
-            }
         }
         // Handle a link or a replay file if provided.
         crate::links::at_start(&app, &host, &argv);

@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# Checks an unpacked launcher package (electron-builder's linux-unpacked / win-unpacked / mac-arm64) before it
-# is published: no docs (.md) anywhere, including inside app.asar; LICENSE and NOTICE (GPL) and
-# the bundled Dolphin and game plugin are present; no game files.
+# Checks the launcher's package before it is published: LICENSE and NOTICE (GPL), the bundled Dolphin (its license, and its version the launcher's),
+# the game plugin, the page and its bridge, app-update.yml; no docs (.md), source maps, game files or
+# Brawl save template or staging-env.json anywhere.
 #
-#   .github/scripts/check-package.sh <unpacked dir>      (run from launcher/release/build)
+#   .github/scripts/check-package.sh <tree> [<program, relative to the tree>]
+#
+# <tree> is whatever holds the package's files: Windows' win-unpacked folder, an AppImage's
+# extracted squashfs-root, the macOS zip's unpacked folder (Brawl Online.app inside). The resources
+# folder is found in it: the folder whose dolphin/dolphin.json is nearest the top. With VERSION set
+# (CI's stamped version), dolphin.json must name it: the launcher refuses a bundled Dolphin of
+# another release (bundled_dolphin.rs).
 set -euo pipefail
-dir="${1:?unpacked dir}"
-res="$dir/resources"
-# macOS: the app bundle's Contents/Resources.
-for app in "$dir"/*.app; do
-  if [ -d "$app" ]; then res="$app/Contents/Resources"; fi
-done
+dir="${1:?tree}"
+program="${2:-}"
 fail=0
 # In GitHub Actions the errors also become annotations, which anyone can read (step logs need a
 # signed-in user).
@@ -20,13 +22,37 @@ err() {
   fail=1
 }
 
-for f in LICENSE NOTICE plugins/PPOnline.rel plugins/PPOnline.json dolphin/dolphin.json app.asar app-update.yml; do
+manifest="$(find "$dir" -maxdepth 8 -type f -path '*/dolphin/dolphin.json' | awk '{ print length($0) "\t" $0 }' | sort -n | head -n 1 | cut -f2-)"
+[ -n "$manifest" ] || { err "no dolphin/dolphin.json under $dir: no bundled Dolphin"; exit 1; }
+res="$(dirname "$(dirname "$manifest")")"
+echo "resources: $res"
+
+[ -z "$program" ] || [ -f "$dir/$program" ] || err "missing the program $program"
+for f in LICENSE NOTICE plugins/PPOnline.rel plugins/PPOnline.json dolphin/dolphin.json app-update.yml \
+  dist/renderer/index.html dist/renderer/i18n/en.json dist/tauri/bridge.js assets/icon.png; do
   [ -e "$res/$f" ] || err "missing resources/$f"
 done
 [ -e "$res/dolphin/COPYING" ] || err "missing the Dolphin license (resources/dolphin/COPYING)"
+if [ -f "$res/app-update.yml" ]; then
+  grep -q '^provider: generic' "$res/app-update.yml" && grep -q '^url: https://brawlonline.net/updates/launcher' "$res/app-update.yml" ||
+    err "app-update.yml is not the generic feed https://brawlonline.net/updates/launcher:"$'\n'"$(cat "$res/app-update.yml")"
+fi
+
+dolphin_version="$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$manifest" | head -n 1)"
+echo "dolphin: $dolphin_version ($manifest)"
+if [ -n "${VERSION:-}" ] && [ "$dolphin_version" != "$VERSION" ]; then
+  err "the bundled Dolphin is $dolphin_version, not $VERSION: the launcher would refuse it"
+fi
+
+# A staging or test build's environment (tools/staging; packaging/mac --staging-env): the launcher
+# would take its servers from it.
+staging=$(find "$dir" -type f -iname 'staging-env.json' | head -n 20)
+[ -z "$staging" ] || err "a staging environment in the package:"$'\n'"$staging"
 
 docs=$(find "$dir" -type f \( -iname '*.md' -o -iname '*.markdown' \) | head -n 20)
 [ -z "$docs" ] || err "docs in the package:"$'\n'"$docs"
+maps=$(find "$res/dist" -type f -name '*.map' | head -n 20)
+[ -z "$maps" ] || err "source maps in the package:"$'\n'"$maps"
 
 # Game and P+ data must never ship (the launcher downloads P+ from P+'s release at setup).
 game=$(find "$dir" -type f \( -iname '*.iso' -o -iname '*.raw' -o -iname '*.dol' -o -iname '*.rvz' \
@@ -36,13 +62,7 @@ game=$(find "$dir" -type f \( -iname '*.iso' -o -iname '*.raw' -o -iname '*.dol'
   [ ! -e "$res/dolphin/Dolphin.app/Contents/Resources/Sys/NetplaySave" ] ||
   err "the Brawl save template (Sys/NetplaySave) is in the package"
 
-asar_md=$(node -e '
-  const asar = require("@electron/asar");
-  const files = asar.listPackage(process.argv[1], { isPack: false });
-  for (const f of files) if (/\.(md|markdown)$/i.test(f)) console.log(f);' "$res/app.asar" | head -n 20)
-[ -z "$asar_md" ] || err "docs inside app.asar:"$'\n'"$asar_md"
-
 echo "resources: $(ls "$res" | tr '\n' ' ')"
-echo "dolphin: $(node -p 'const m=require(process.argv[1]); `${m.version} ${m.executable} ${m.files} files`' "$(cd "$res/dolphin" && pwd)/dolphin.json")"
+echo "page: $(find "$res/dist/renderer" -type f | wc -l) files"
 [ "$fail" -eq 0 ] && echo "check-package: ok"
 exit "$fail"

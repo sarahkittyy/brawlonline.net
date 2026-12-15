@@ -17,7 +17,7 @@ import path from "path";
 import { isSubdirectory } from "utils/is_subdirectory";
 
 import commonApi from "./api";
-import type { AppBootstrap } from "./bootstrap";
+import type { AppBootstrap } from "./types";
 
 const bootstrap = ipcRenderer.sendSync("getAppBootstrapSync") as AppBootstrap;
 

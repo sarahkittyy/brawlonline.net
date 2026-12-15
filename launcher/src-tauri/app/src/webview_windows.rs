@@ -251,7 +251,7 @@ fn attach_as(kind: Kind, window: &WebviewWindow, host: Arc<Host>, page: String, 
                     apply_settings(&core, &host, kind)?;
                     allow_permissions(&core)?;
                     save_downloads(&core, &for_events)?;
-                    name_as_electron(&core, &host, &for_events)?;
+                    name_to_servers(&core, &host, &for_events)?;
                     match kind {
                         Kind::Page => {
                             serve_schemes(&core, &environment, host.clone())?;
@@ -883,13 +883,13 @@ unsafe fn save_downloads(core: &ICoreWebView2, window: &WebviewWindow) -> Result
     Ok(())
 }
 
-/// The page names itself to servers as the Electron launcher's did. The `User-Agent` is the
-/// window's (window.rs `user_agent`); this adds what a setting cannot reach: the `Sec-CH-UA`
-/// brands (WebView2's own name Microsoft Edge and WebView2) and `Accept-Language` with
-/// `navigator.languages` (Electron: the app's one locale; WebView2 adds the bare language).
-unsafe fn name_as_electron(core: &ICoreWebView2, host: &Host, window: &WebviewWindow) -> Result<()> {
+/// How the page names itself to servers. The `User-Agent` is the window's (window.rs
+/// `user_agent`); this adds what a setting cannot reach: the `Sec-CH-UA` brands (WebView2's own
+/// name Microsoft Edge and WebView2) and `Accept-Language` with `navigator.languages` (the app's
+/// one locale; WebView2 would add the bare language).
+unsafe fn name_to_servers(core: &ICoreWebView2, host: &Host, window: &WebviewWindow) -> Result<()> {
     let version = window.app_handle().package_info().version.to_string();
-    let chrome = crate::window::ELECTRON_CHROME_VERSION;
+    let chrome = crate::window::CHROME_VERSION;
     let major = chrome.split('.').next().unwrap_or(chrome);
     // Chromium 132's brand list: its own name and that version's "not a brand" entry.
     let brands = |full: bool| {

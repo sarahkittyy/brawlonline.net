@@ -64,7 +64,7 @@ fn every_case_as_the_original() {
 #[test]
 fn the_pieces_handed_back_as_the_original() {
     let golden = golden();
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../src/dolphin/brawlback/fixtures/deflate64.bin");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/deflate64.bin");
     let fixture = std::fs::read(path).unwrap();
     for expected in golden["fixturePieces"].as_array().unwrap() {
         assert_eq!(pieces(&fixture, expected["size"].as_u64().unwrap() as usize), *expected);

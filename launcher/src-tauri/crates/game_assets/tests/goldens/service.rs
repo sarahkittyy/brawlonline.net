@@ -33,7 +33,7 @@ use ppo_ipc::{Events, IpcError, RecordedEvents, Registry};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 
-use crate::common::{electron, golden, join, Scratch};
+use crate::common::{golden, join, node, Scratch};
 
 fn sha256(bytes: &[u8]) -> String {
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
@@ -698,8 +698,8 @@ fn a_time_taken_is_told_as_the_script_tells_it() {
 /// between two milliseconds and for folders. Skipped where the launcher's Electron is not installed.
 #[test]
 fn a_stamps_numbers_are_nodes() {
-    let Some(electron) = electron() else {
-        eprintln!("skipped: no Electron under launcher/node_modules");
+    let Some(node) = node() else {
+        eprintln!("skipped: no node on PATH");
         return;
     };
     let scratch = Scratch::new("ppo-assets-stat-");
@@ -717,8 +717,7 @@ fn a_stamps_numbers_are_nodes() {
         paths.extend([join(&[&windows, "System32"]), join(&[&windows, "win.ini"])]);
     }
     let script = "const fs = require('fs'); console.log(JSON.stringify(JSON.parse(process.argv[1]).map((p) => { const s = fs.statSync(p); return [s.size, s.mtimeMs]; })));";
-    let output = std::process::Command::new(electron)
-        .env("ELECTRON_RUN_AS_NODE", "1")
+    let output = std::process::Command::new(node)
         .args(["-e", script, &serde_json::to_string(&paths).unwrap()])
         .output()
         .unwrap();

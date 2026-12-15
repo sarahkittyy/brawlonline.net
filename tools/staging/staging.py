@@ -33,7 +33,7 @@ Everything lives in run/staging/ on this PC (gitignored) and on the Mac in
     run/staging/mail.jsonl    mail the accounts server "sent" (MAILER=file)
     run/staging/src/          a git worktree of the commit being built (own Dolphin build)
     run/staging/cargo-target/ the staging server binaries, built from that commit
-    run/staging/win/app/      the packaged Windows launcher (electron-builder's win-unpacked)
+    run/staging/win/app/      the packaged Windows launcher (packaging/win's win-unpacked folder)
     run/staging/win/profiles/ launcher profiles (PPO_USER_DATA_DIR): settings, logins, Dolphin
     run/staging/pplus/        P+'s release zip, downloaded once for every profile
     run/staging-shared/games/ the downloaded games and mods of every profile of every stage
@@ -165,9 +165,8 @@ MAC_DIR = "code/brawlonline.net/brawl-staging" + (f"-{STAGE_NAME}" if STAGE_NAME
 MAC_HOME = f"$HOME/{MAC_DIR}"
 # The ccache shim from `mac setup`, one for every stage.
 MAC_BIN = "$HOME/code/brawlonline.net/brawl-staging/bin"
-# Its own folder name. The bundle ID stays the real one: Electron's helper apps carry IDs derived
-# from it, and a changed main ID made Electron stop at start-up (EXC_BREAKPOINT in ElectronMain).
-# What keeps a Dock or Finder start on staging is the staging-env.json inside the app.
+# Its own folder name; the bundle ID stays the real one. What keeps a Dock or Finder start on
+# staging is the staging-env.json inside the app.
 MAC_APP = f"{MAC_HOME}/app/Brawl Online Staging.app"
 # EmissaryRecomp built on the Mac for this stage (`emissary build --mac`): its checkout, build and the
 # release feed the Mac's launchers install from (PPO_EMISSARY_RELEASES), as EMISSARY on Windows.
@@ -1410,7 +1409,9 @@ def win_build(args: argparse.Namespace) -> None:
     # 3. The game plugin.
     run([bash(), "./build.sh"], cwd=SRC / "game-code", log=log)
 
-    # 4. The launcher, packaged like a release (electron-builder's unpacked dir: no installer).
+    # 4. The launcher, packaged like a release (the install folder, no installer): the page, its
+    # bridge and the program, built by launcher/src-tauri/packaging/win/package.mjs. Version 0.1.0,
+    # the tree's own (the bundled Dolphin is 0.1.0-staging.<commit>, the same release).
     launcher = SRC / "launcher"
     lock = hashlib.sha256((launcher / "package-lock.json").read_bytes()).hexdigest()
     marker = launcher / "node_modules" / ".staging-lock"
@@ -1418,14 +1419,14 @@ def win_build(args: argparse.Namespace) -> None:
         run("npm ci --no-audit --no-fund", cwd=launcher, log=log, shell=True)
         marker.write_text(lock)
     run("npm run stage:plugin", cwd=launcher, log=log, shell=True)
-    run("npm run build", cwd=launcher, log=log, shell=True)
     stage_windows_dolphin(build / "Binaries", launcher / "release" / "dolphin", dsrc, sha, log,
                           vc_runtime_dir(build))
     shutil.rmtree(launcher / "release" / "build", ignore_errors=True)
-    run("npx electron-builder build --win dir --publish never", cwd=launcher, log=log, shell=True)
-    unpacked = launcher / "release" / "build" / "win-unpacked"
+    run("node src-tauri/packaging/win/package.mjs --build --folder --version 0.1.0", cwd=launcher, log=log,
+        shell=True, env=dict(os.environ, CARGO_TARGET_DIR=str(CARGO_TARGET)))
+    unpacked = launcher / "release" / "build" / "tauri" / "win-unpacked"
     if not (unpacked / "Brawl Online.exe").exists():
-        die(f"electron-builder made no {unpacked / 'Brawl Online.exe'}")
+        die(f"packaging made no {unpacked / 'Brawl Online.exe'}")
     win_stop(None)
     app = WIN / "app"
     shutil.rmtree(app, ignore_errors=True)
@@ -1916,6 +1917,8 @@ def mac_setup(_args: argparse.Namespace) -> None:
     mac(cfg, f"""mkdir -p {MAC_BIN}
 command -v node >/dev/null || {{ echo 'no Node: install 24 with nvm (nvm install 24)' >&2; exit 1; }}
 echo "node $(node -v)"
+command -v cargo >/dev/null || {{ echo 'no Rust: install it with rustup (https://rustup.rs)' >&2; exit 1; }}
+echo "$(cargo -V)"
 if ! command -v ccache >/dev/null || [ -f {MAC_BIN}/ccache ]; then
   printf '%s' {shlex.quote(CCACHE_SHIM)} > {MAC_BIN}/ccache && chmod +x {MAC_BIN}/ccache
   echo "ccache: pass-through shim in ~/code/brawlonline.net/brawl-staging/bin"
@@ -1985,19 +1988,21 @@ fi
 cd launcher
 lock=$(shasum -a 256 package-lock.json | cut -d' ' -f1)
 if [ "$(cat node_modules/.staging-lock 2>/dev/null)" != "$lock" ]; then
-  npm ci --no-audit --no-fund && node node_modules/electron/install.js && echo "$lock" > node_modules/.staging-lock
+  npm ci --no-audit --no-fund && echo "$lock" > node_modules/.staging-lock
 fi
 PPO_PLUGIN_PATH={h}/PPOnline.rel npm run stage:plugin
-npm run build
 unset MAC_SIGN_IDENTITY
-nice -n 10 ../.github/scripts/package-launcher-macos.sh {h}/out arm64
+# The page, its bridge and the program, as an ad-hoc signed app bundle (src-tauri/packaging/mac).
+rm -rf release/build/tauri-mac
+MACOSX_DEPLOYMENT_TARGET=11.0 CARGO_TARGET_DIR={h}/cache/tauri-target \\
+  nice -n 10 node src-tauri/packaging/mac/package.mjs --build --app-only --version 0.1.0 --out release/build/tauri-mac --arch arm64
 pkill -f '{MAC_PROC}' || true
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 for old in "{h}/app/Brawl Online.app" "{MAC_APP}"; do
   if [ -d "$old" ]; then "$LSREG" -u "$old" 2>/dev/null || true; rm -rf "$old"; fi
 done
 mkdir -p {h}/app
-ditto "release/build/mac-arm64/Brawl Online.app" "{MAC_APP}"
+ditto "release/build/tauri-mac/mac-arm64/Brawl Online.app" "{MAC_APP}"
 # Its staging settings inside it (applied however it is started), then re-signed ad hoc.
 printf '%s' {shlex.quote(staging_env_json(cfg, f"__HOME__/{MAC_DIR}/profiles/a"))}   | sed "s|__HOME__|$HOME|g" > "{MAC_APP}/Contents/Resources/staging-env.json"
 codesign --force --deep --sign - "{MAC_APP}"

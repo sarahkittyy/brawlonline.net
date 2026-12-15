@@ -1,21 +1,7 @@
 {
   "productName": "Brawl Online",
   "appId": "net.brawlonline.launcher",
-  "asar": true,
-  "asarUnpack": [
-    "**\\*.{node,dll}",
-    "./dist/main/*.js",
-    "./node_modules/**/*.{js,json}"
-  ],
-  "files": [
-    "dist",
-    "node_modules",
-    "package.json",
-    "!**/*.map",
-    "!**/*.md"
-  ],
-  "afterPack": ".erb/scripts/linux-steam-wrapper.js",
-  "afterSign": ".erb/scripts/notarize.js",
+  "electronVersion": "34.5.8",
   "fileAssociations": {
     "ext": "brep",
     "name": "brep",

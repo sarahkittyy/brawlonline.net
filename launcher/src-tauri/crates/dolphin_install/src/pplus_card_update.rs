@@ -21,7 +21,7 @@ use serde::Deserialize;
 use std::sync::OnceLock;
 
 /// pplus_card_update_v3.2.1.json, read where the TypeScript has it.
-const V3_2_1: &str = include_str!("../../../../src/dolphin/install/pplus_card_update_v3.2.1.json");
+const V3_2_1: &str = include_str!("../data/pplus_card_update_v3.2.1.json");
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct PPlusCardUpdate {

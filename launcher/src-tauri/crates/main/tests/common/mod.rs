@@ -47,30 +47,22 @@ pub fn golden(name: &str) -> serde_json::Value {
     serde_json::from_str(&text).unwrap_or_else(|err| panic!("{}: {err}", file.display()))
 }
 
-/// The launcher's own Electron, to ask Node what it does (skipped where it is not installed).
-pub fn electron() -> Option<PathBuf> {
-    let launcher = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("..");
-    let exe = launcher.join("node_modules").join("electron").join("dist").join(if cfg!(windows) {
-        "electron.exe"
-    } else if cfg!(target_os = "macos") {
-        "Electron.app/Contents/MacOS/Electron"
-    } else {
-        "electron"
-    });
-    exe.exists().then_some(exe)
+/// Node, to ask it what it does (skipped where `node` is not on PATH).
+pub fn node() -> Option<PathBuf> {
+    let name = if cfg!(windows) { "node.exe" } else { "node" };
+    std::env::split_paths(&std::env::var_os("PATH")?).map(|dir| dir.join(name)).find(|exe| exe.is_file())
 }
 
-/// Runs `script` in the launcher's Electron as Node and returns what it printed.
+/// Runs `script` in Node and returns what it printed.
 pub fn node_eval(script: &str, args: &[&str]) -> Option<String> {
-    let exe = electron()?;
+    let exe = node()?;
     let output = std::process::Command::new(exe)
         .arg("-e")
         .arg(script)
         .arg("--")
         .args(args)
-        .env("ELECTRON_RUN_AS_NODE", "1")
         .output()
-        .expect("Electron runs as Node");
+        .expect("node runs");
     assert!(output.status.success(), "node: {}", String::from_utf8_lossy(&output.stderr));
     Some(String::from_utf8(output.stdout).expect("UTF-8"))
 }

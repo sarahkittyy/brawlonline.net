@@ -6,16 +6,6 @@ use ppo_common::js_value::JsValue;
 use ppo_ipc::{IpcError, Registry};
 use serde::Deserialize;
 
-/// Endpoints that are this process's whatever `PPO_BACKEND` says: they act on the window itself,
-/// which the old main process does not have.
-pub fn owns(channel: &str) -> bool {
-    WINDOW_CHANNELS.contains(&channel)
-}
-
-/// The launcher's endpoints that act on the window (main/setup.ts, main/app_scheme.ts), and main.ts's own
-/// (`takeBrawlLinks`: the links arrive in this process).
-const WINDOW_CHANNELS: &[&str] = &["takeLegacyLocalStorage", "showOpenDialog", "openInNewBrowserWindow", "onDragStart", "takeBrawlLinks"];
-
 #[derive(Deserialize)]
 struct PathArg {
     path: String,

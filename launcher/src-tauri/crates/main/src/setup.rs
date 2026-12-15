@@ -160,8 +160,8 @@ pub trait AppForMain: Send + Sync {
     fn operating_system(&self) -> String;
     /// `new Date().toString()`.
     fn date_string(&self) -> String;
-    /// `process.versions.electron`: what stands for it (the web view's version).
-    fn electron_version(&self) -> String;
+    /// The web view's name and version.
+    fn webview_version(&self) -> String;
     /// `os.cpus()`: the first one's model and how many there are.
     fn cpus(&self) -> (Option<String>, usize);
     /// `os.totalmem()`.
@@ -546,7 +546,7 @@ pub async fn system_info(deps: &MainSetup) -> String {
     let mut lines: Vec<(&str, String)> = vec![
         ("Created", app.date_string()),
         ("Launcher", format!("{}{}", app.version(), if app.is_packaged() { "" } else { " (development)" })),
-        ("Electron", app.electron_version()),
+        ("Web view", app.webview_version()),
         ("OS", app.operating_system()),
         ("Arch", app.arch()),
         ("CPU", format!("{} ({} threads)", cpu_model.unwrap_or_else(|| "unknown".to_string()), cpu_count)),

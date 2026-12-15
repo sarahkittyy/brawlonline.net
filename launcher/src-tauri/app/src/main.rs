@@ -1,7 +1,7 @@
-//! Brawl Online's launcher, the Tauri one. See ../PORTING.md.
+//! Brawl Online's launcher. See ../README.md.
 //!
-//! `main` is main.ts in its order (PORT_NOTES.md, "Life of the app"): the first steps
-//! (`ppo_platform::startup`), the single instance lock, the modules, the app, the window.
+//! `main`, in order: the first steps (`ppo_platform::startup`), the single instance lock, the
+//! modules, the app, the window.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -27,7 +27,6 @@ mod menu;
 mod protocols;
 mod shell;
 mod shutdown;
-mod sidecar;
 mod single_instance;
 #[cfg(windows)]
 mod webview_windows;
@@ -37,7 +36,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use tauri::{AppHandle, RunEvent};
 
-/// This port's own notes (the sidecar's state, a call that failed on its way): on stderr, never in
+/// The app's own notes (a call that failed on its way): on stderr, never in
 /// main.log, whose lines are the launcher's (`ppo_core::Scope`).
 struct StderrLog;
 
@@ -63,8 +62,6 @@ pub fn quit(app: &AppHandle, host: &Arc<host::Host>) {
     life::quit(app, host, shutdown::QuitInfo { exit_code: 0, for_update: false });
 }
 
-pub use life::quit_with_the_main_process;
-
 fn main() {
     // Electron's main process sets ORIGINAL_XDG_CURRENT_DESKTOP in its own environment as it starts,
     // so every program the launcher starts has it: first of all, before any thread exists.
@@ -79,15 +76,13 @@ fn main() {
     let packaged = env::is_packaged();
     let (node_env_development, debug_prod) = env::development_settings(packaged);
     let argv: Vec<String> = std::env::args_os().map(|arg| arg.to_string_lossy().into_owned()).collect();
-    // main.log has one writer: the old main process while it runs beside this one (applog.rs).
-    let writes_log_file = env::backend() == env::Backend::Rust;
     let input = ppo_platform::startup::StartInput {
         identity: ppo_platform::AppIdentity { packaged, version: context.package_info().version.to_string(), resources: None },
         argv: argv.clone(),
         node_env_development,
         debug_prod,
     };
-    let (prepared, platform_log) = match ppo_platform::startup::start(&input, writes_log_file) {
+    let (prepared, platform_log) = match ppo_platform::startup::start(&input, true) {
         Ok(started) => started,
         Err(err) => {
             // A test switch with a bad value: `readTestMode` threw at the top of main.ts, which
@@ -105,7 +100,7 @@ fn main() {
     // switches), still before any other thread exists.
     #[cfg(target_os = "linux")]
     linux::prepare(prepared.test_mode.active, prepared.remote_debugging_port);
-    let app_log = applog::AppLog::install(platform_log.clone(), !writes_log_file);
+    applog::AppLog::install(platform_log.clone());
     let env = env::AppEnv::read(&prepared);
 
     // Only allow a single app instance in production
@@ -141,12 +136,11 @@ fn main() {
         None
     };
 
-    // main.ts `installModules(flags)`. With `PPO_BACKEND=rust` every module is set up here
-    // (install_modules.rs); otherwise the old main process installs them as it starts.
+    // main.ts `installModules(flags)`: every module is set up here (install_modules.rs).
     let pending_links = Arc::new(links::PendingLinks::default());
     let mut registry = ppo_ipc::Registry::new();
     shell::register(&mut registry);
-    life::register(&mut registry, pending_links.clone(), writes_log_file.then(|| platform_log.clone()));
+    life::register(&mut registry, pending_links.clone(), platform_log.clone());
     let services = Arc::new(host::services::HostServices::new(env.app_info.clone(), argv.clone(), env.test_mode, env.launcher_dir.clone(), env.node_env_production));
     let app_events = Arc::new(install_modules::AppEvents::default());
     // What the original's replay database did on Node's event loop waits for the app to be ready,
@@ -154,7 +148,7 @@ fn main() {
     // (ppo_database::start; released in `setup` below).
     ppo_database::start::MAIN_LOOP.hold();
     ppo_database::start::DRIVER.hold();
-    let modules = if env.backend == env::Backend::Rust {
+    let modules = {
         let _runtime = tauri::async_runtime::handle().inner().enter();
         let start = if lock_obtained { install_modules::Start::First } else { install_modules::Start::Second };
         match install_modules::install(&mut registry, ppo_ipc::Events::new(app_events.clone()), &services, prepared.flags, start) {
@@ -169,29 +163,20 @@ fn main() {
                 }
             }
         }
-    } else {
-        None
     };
 
     // Settings > Advanced > Hardware Acceleration, before the app is ready (Electron's rule). The
-    // web view's own switch is set by webview_windows.rs; while the old main process runs, it logs this.
+    // web view's own switch is set by webview_windows.rs.
     if let Some(modules) = &modules {
         services.log_hardware_acceleration(modules.settings.get().settings.hardware_acceleration);
     }
 
-    // The lines main.ts logs here about its first steps. While the old main process runs it writes
-    // them, at this same place of its own start.
-    let start_lines = if writes_log_file {
-        prepared.log_start_lines();
-        Vec::new()
-    } else {
-        app_log.collect(|| prepared.log_start_lines()).into_iter().map(|line| sidecar::StartLine { level: line.level.name(), text: line.text }).collect()
-    };
+    // The lines main.ts logs here about its first steps.
+    prepared.log_start_lines();
 
     // A second start: main.ts `main()` returns at `if (!lockObtained)` once the app is ready, and
     // the `app.quit()` of above ends the process with code 0, no window made, no event of the quit's
-    // run. The modules it installed meanwhile: in the old main process in its "second instance"
-    // mode, or (`PPO_BACKEND=rust`) above, and then this process lives as Electron's does: the
+    // run. The modules it installed meanwhile (above), and then this process lives as Electron's does: the
     // `app.quit()` made before the app was ready has no message loop to end, so Electron runs on
     // until it is ready, emits `ready` (`whenReady` resolves: the modules' own waits for it go on),
     // and only then posts the loop's end (Browser::Shutdown / RunQuitClosure, the run loop's
@@ -205,10 +190,6 @@ fn main() {
     // to its thread pool (the ISO check, DolphinTool's run for the mods, electron-settings' save):
     // `install_modules::Start::Second` leaves those unanswered here too.
     if !lock_obtained {
-        if env.backend != env::Backend::Rust {
-            sidecar::run_second_instance(&env, &start_lines);
-            std::process::exit(0);
-        }
         let (services, platform_log, user_data) = (services.clone(), platform_log.clone(), env.user_data_dir.clone());
         let app = tauri::Builder::default()
             .setup(move |_| {
@@ -226,7 +207,7 @@ fn main() {
         std::process::exit(0);
     }
 
-    let host = Arc::new(host::Host::new(env, registry, pending_links, start_lines, services));
+    let host = Arc::new(host::Host::new(env, registry, pending_links, services));
     app_events.set_host(&host);
     // electron-log's `ipc` transport (on in an unpackaged run that is not development: main.ts and
     // `logger.isDev`): every line of this process goes to each window's page on
@@ -240,7 +221,6 @@ fn main() {
             }
         })));
     }
-    life::add_main_process_quit_steps(&host);
     if let Some(modules) = modules {
         install_modules::add_quit_steps(&host, &modules);
         host.set_modules(modules);
@@ -264,16 +244,13 @@ fn main() {
         .invoke_handler(tauri::generate_handler![host::ipc_invoke, host::ipc_send])
         .on_menu_event(|app, event| menu::on_menu_event(app, event.id().as_ref()))
         .setup(move |app| {
-            // `await app.whenReady()`. electron-log's `ready` listener came before main.ts's (the old
-            // main process's own electron-log does it while it runs).
-            if writes_log_file {
-                life::write_log_preload(&for_setup.env.user_data_dir);
-            }
+            // `await app.whenReady()`. electron-log's `ready` listener came before main.ts's.
+            life::write_log_preload(&for_setup.env.user_data_dir);
             host::hand_over::note_main_thread();
             #[cfg(target_os = "linux")]
             linux::after_gtk_start();
             window::set_app(app.handle(), &for_setup);
-            for_setup.start(app.handle().clone(), &app_log);
+            for_setup.start(app.handle().clone());
             // menu.ts: macOS has one menu, the app's; Windows and Linux have the window's (window.rs).
             #[cfg(target_os = "macos")]
             app.set_menu(menu::build(app.handle(), &for_setup)?)?;

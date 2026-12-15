@@ -4,7 +4,7 @@ import type { IsoValidity, NatType, PortMapping, Presence } from "@common/types"
 import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
-import type { NetplayNetwork } from "./netplay_networks";
+import type { NetplayNetwork } from "./types";
 
 export const ipc_checkValidIso = makeEndpoint.main(
   "checkValidIso",

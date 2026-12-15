@@ -6,7 +6,7 @@ import { useSharedPoll } from "./shared_poll";
 describe("useSharedPoll", () => {
   it("lets the user asking most often poll, and another take over when it goes", () => {
     const slow = renderHook(({ ms }: { ms: number | false }) => useSharedPoll("list-a", ms), {
-      initialProps: { ms: 20_000 },
+      initialProps: { ms: 20_000 as number | false },
     });
     expect(slow.result.current).toBe(20_000);
 

@@ -14,8 +14,8 @@ use crate::code_rules::{codes_json, fits_room, is_runnable, normalize_line, spli
 use crate::save_import::blocking;
 use crate::types::{ModBuildCodes, ModCode, ModCodeKind, ModCodeLists, ModCodeSource, ModOnCode};
 
-const DOLPHIN_CODES_JSON: &str = include_str!("../../../../src/dolphin/mods/dolphin_codes.json");
-const RECOMMENDED_CODES_JSON: &str = include_str!("../../../../src/dolphin/mods/recommended_codes.json");
+const DOLPHIN_CODES_JSON: &str = include_str!("../data/dolphin_codes.json");
+const RECOMMENDED_CODES_JSON: &str = include_str!("../data/recommended_codes.json");
 
 fn dolphin_table() -> &'static Map<String, Value> {
     static TABLE: OnceLock<Map<String, Value>> = OnceLock::new();

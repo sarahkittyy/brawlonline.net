@@ -17,10 +17,8 @@ pub const MAIN_WINDOW: &str = "main";
 // Neutral until the page applies the theme (main.ts BACKGROUND_COLOR).
 const BACKGROUND_COLOR: (u8, u8, u8) = (0x1c, 0x1c, 0x1c);
 
-/// Electron's version and its Chromium's, which the Electron launcher's page names in its user
-/// agent (launcher/package.json "electron"). See `user_agent`.
-pub const ELECTRON_VERSION: &str = "34.5.8";
-pub const ELECTRON_CHROME_VERSION: &str = "132.0.6834.210";
+/// The Chromium version the page names in its user agent and `Sec-CH-UA` brands. See `user_agent`.
+pub const CHROME_VERSION: &str = "132.0.6834.210";
 
 /// A window that shows the launcher's page (and so gets the events for it), not a web page opened
 /// from it.
@@ -43,9 +41,8 @@ pub fn app_scheme_url(file: &str) -> String {
 }
 
 /// The page's `navigator.userAgent`, and the User-Agent of what it loads (pictures from the
-/// launcher's servers and from game art sites): Electron's default one, word for word, so a server
-/// reads the same launcher. Electron builds it from the app's name without its spaces, the app's
-/// version, and its own and its Chromium's versions; WebView2's own would name Edge.
+/// launcher's servers and from game art sites): a Chromium one naming the app (its name without
+/// spaces, and its version). WebView2's own would name Edge.
 pub fn user_agent(app_name: &str, app_version: &str) -> String {
     let system = if cfg!(windows) {
         "Windows NT 10.0; Win64; x64"
@@ -57,7 +54,7 @@ pub fn user_agent(app_name: &str, app_version: &str) -> String {
     let name: String = app_name.chars().filter(|c| !c.is_whitespace()).collect();
     format!(
         "Mozilla/5.0 ({system}) AppleWebKit/537.36 (KHTML, like Gecko) {name}/{app_version} \
-         Chrome/{ELECTRON_CHROME_VERSION} Electron/{ELECTRON_VERSION} Safari/537.36"
+         Chrome/{CHROME_VERSION} Safari/537.36"
     )
 }
 
@@ -606,7 +603,7 @@ mod tests {
         if cfg!(windows) {
             assert_eq!(
                 user_agent("Brawl Online-dev", "0.1.0"),
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline-dev/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36"
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline-dev/0.1.0 Chrome/132.0.6834.210 Safari/537.36"
             );
         }
     }

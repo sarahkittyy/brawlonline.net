@@ -30,10 +30,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock};
 
-/// The longest scope label of the old main process: `replay_indexing_pool_manager`. electron-log
-/// pads every scope to the longest one made so far, and the main process made all of its scopes as it
-/// loaded, so every line of main.log has this padding (or a longer one, once the page has logged
-/// under a longer label).
+/// The longest scope label of the launcher's own (`Scope::new`): `replay_indexing_pool_manager`.
+/// main.log pads every scope to the longest one, in electron-log's line format, so every line has
+/// this padding (or a longer one, once the page has logged under a longer label).
 pub const MAIN_SCOPE_LABEL_LENGTH: usize = 28;
 
 /// electron-log's `levels`, most important first.
@@ -318,27 +317,23 @@ mod tests {
     }
 
     #[test]
-    fn the_scope_padding_is_the_longest_label_of_the_typescript() {
-        // Every scope of the launcher is a literal: electronLog.scope("name").
-        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../src");
-        if !src.is_dir() {
-            eprintln!("skipped: {} is not there", src.display());
-            return;
-        }
+    fn the_scope_padding_is_the_longest_scope_label() {
+        // Every scope of the launcher is a literal: Scope::new("name").
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut longest = 0;
-        let mut pending = vec![src];
+        let mut pending = vec![root.join("app").join("src"), root.join("crates")];
         while let Some(dir) = pending.pop() {
             for entry in std::fs::read_dir(dir).unwrap().flatten() {
                 let path = entry.path();
                 let name = entry.file_name().to_string_lossy().into_owned();
                 if path.is_dir() {
-                    if name != "node_modules" {
+                    if name != "tests" {
                         pending.push(path);
                     }
-                } else if (name.ends_with(".ts") || name.ends_with(".tsx")) && !name.contains(".test.") {
+                } else if name.ends_with(".rs") {
                     let text = std::fs::read_to_string(&path).unwrap_or_default();
-                    for (at, _) in text.match_indices(".scope(\"") {
-                        let label = &text[at + 8..];
+                    for (at, _) in text.match_indices("Scope::new(\"") {
+                        let label = &text[at + 12..];
                         let label = &label[..label.find('"').unwrap_or(0)];
                         longest = longest.max(label.len());
                     }

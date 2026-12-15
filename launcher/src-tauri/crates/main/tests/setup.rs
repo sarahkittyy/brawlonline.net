@@ -182,7 +182,7 @@ impl AppForMain for FakeApp {
     fn date_string(&self) -> String {
         "Mon Dec 14 2026 10:11:12 GMT+0100 (Central European Standard Time)".to_string()
     }
-    fn electron_version(&self) -> String {
+    fn webview_version(&self) -> String {
         "WebView2 131.0".to_string()
     }
     fn cpus(&self) -> (Option<String>, usize) {
@@ -331,7 +331,7 @@ async fn system_txt_has_the_originals_lines_in_order() {
         text,
         "Created: Mon Dec 14 2026 10:11:12 GMT+0100 (Central European Standard Time)\n\
          Launcher: 0.2.46 (development)\n\
-         Electron: WebView2 131.0\n\
+         Web view: WebView2 131.0\n\
          OS: Windows 11\n\
          Arch: x64\n\
          CPU: AMD Ryzen 7 5800X 8-Core Processor (16 threads)\n\

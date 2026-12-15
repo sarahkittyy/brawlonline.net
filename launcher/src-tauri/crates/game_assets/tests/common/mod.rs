@@ -52,15 +52,8 @@ pub fn golden(name: &str) -> serde_json::Value {
     serde_json::from_str(&text).unwrap_or_else(|err| panic!("{}: {err}", file.display()))
 }
 
-/// The launcher's own Electron, to ask Node what it does (skipped where it is not installed).
-pub fn electron() -> Option<PathBuf> {
-    let launcher = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("..");
-    let exe = launcher.join("node_modules").join("electron").join("dist").join(if cfg!(windows) {
-        "electron.exe"
-    } else if cfg!(target_os = "macos") {
-        "Electron.app/Contents/MacOS/Electron"
-    } else {
-        "electron"
-    });
-    exe.exists().then_some(exe)
+/// Node, to ask it what it does (skipped where `node` is not on PATH).
+pub fn node() -> Option<PathBuf> {
+    let name = if cfg!(windows) { "node.exe" } else { "node" };
+    std::env::split_paths(&std::env::var_os("PATH")?).map(|dir| dir.join(name)).find(|exe| exe.is_file())
 }

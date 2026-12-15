@@ -12,9 +12,7 @@ fn hops_in(trace: &TraceCommand, output: &str) -> Vec<f64> {
 
 /// A stand-in program: node printing `output` (and then waiting `wait_ms`), exiting with `code`.
 fn fake(hop_of: &TraceCommand, output: &str, code: i32, wait_ms: u32) -> TraceCommand {
-    // The launcher's Electron is Node when this is set (the TypeScript test runs in Node itself).
-    std::env::set_var("ELECTRON_RUN_AS_NODE", "1");
-    let exe = common::electron().expect("the launcher's Electron (npm install)");
+    let exe = common::node().expect("node on PATH");
     let script = format!(
         "process.stdout.write({}); setTimeout(() => process.exit({code}), {wait_ms});",
         serde_json::to_string(output).unwrap()

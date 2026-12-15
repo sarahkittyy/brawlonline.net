@@ -17,7 +17,7 @@ use serde::Deserialize;
 use std::sync::OnceLock;
 
 /// pplus_build_fingerprints.json, read where the TypeScript has it.
-const BUILDS: &str = include_str!("../../../../src/dolphin/install/pplus_build_fingerprints.json");
+const BUILDS: &str = include_str!("../data/pplus_build_fingerprints.json");
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]

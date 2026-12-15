@@ -153,7 +153,7 @@ mod a_game_from_its_makers_download {
     #[tokio::test]
     async fn unpacks_a_card_the_makers_packed_with_deflate64() {
         let dir = TempDir::new("games-test-");
-        let fixture = read(&format!("{}/../../../src/dolphin/brawlback/fixtures/deflate64.bin", env!("CARGO_MANIFEST_DIR")));
+        let fixture = read(&format!("{}/../brawlback_inflate64/tests/fixtures/deflate64.bin", env!("CARGO_MANIFEST_DIR")));
         let card = ppo_brawlback_inflate64::inflate64_sync(&fixture).unwrap();
         let s = set_up(&dir, &card, false, Some(ZipSource { name: CARD_ENTRY.into(), data: card.clone(), packed: Some((fixture, 9)) }));
         s.games.install("rex").await.unwrap();

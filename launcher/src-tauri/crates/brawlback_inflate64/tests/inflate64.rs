@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 // bytes made to need what Deflate64 adds: 20,000 random bytes again 35,000 bytes on (a distance past 32 KiB),
 // 300,000 zero bytes and 70,000 "x" (lengths past 258), and text.
 fn fixture() -> Vec<u8> {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../src/dolphin/brawlback/fixtures/deflate64.bin");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/deflate64.bin");
     std::fs::read(path).unwrap()
 }
 const SIZE: usize = 545_954;

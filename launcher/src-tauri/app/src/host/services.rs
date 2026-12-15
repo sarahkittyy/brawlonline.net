@@ -268,7 +268,7 @@ impl AppForMain for MainApp {
         crate::host::system::date_string()
     }
     /// What stands for Electron's version: the web view's (PORT_NOTES.md, "Differences that remain").
-    fn electron_version(&self) -> String {
+    fn webview_version(&self) -> String {
         webview_version().unwrap_or_else(|| "unknown".to_string())
     }
     fn cpus(&self) -> (Option<String>, usize) {

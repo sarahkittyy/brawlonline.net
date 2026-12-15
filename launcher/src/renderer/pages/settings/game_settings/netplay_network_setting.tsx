@@ -1,6 +1,6 @@
 import LanOutlinedIcon from "@mui/icons-material/LanOutlined";
 import log from "electron-log";
-import type { NetplayNetwork } from "main/netplay_networks";
+import type { NetplayNetwork } from "main/types";
 import React from "react";
 
 import { Dropdown } from "@/components/form/dropdown";

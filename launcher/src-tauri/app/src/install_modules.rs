@@ -1,12 +1,9 @@
-//! main/install_modules.ts: every module of the old main process, made and set up in the
-//! original's order, with the managers handed from one to the next (work package 22b). Used when
-//! this process answers the page itself (`PPO_BACKEND=rust`); otherwise the old main process
-//! installs them as it starts.
+//! Every module of the launcher, made and set up in order, with the managers handed from one to
+//! the next.
 //!
-//! The adapters between crates are in adapters.rs; what the setups ask of Electron is the host
-//! services (host/services.rs). What each module hung on Electron's quit events is added to the
-//! quit by [`add_quit_steps`]; what main.ts does with the managers after the app is ready is in
-//! life.rs.
+//! The adapters between crates are in adapters.rs; what the setups ask of the app is the host
+//! services (host/services.rs). What each module does at quit is added to the quit by
+//! [`add_quit_steps`]; what is done with the managers after the app is ready is in life.rs.
 
 use crate::adapters::{self, AccountsForMainOf, ModsAccountsOf, SettingsForMainOf, SpectateSettingsOf, UpdaterSettingsOf};
 use crate::host::dolphin_host::AppDolphinHost;

@@ -1,5 +1,5 @@
 /**
- * Build config for electron renderer process
+ * Build config for the launcher's page
  */
 
 import { EsbuildPlugin } from "esbuild-loader";
@@ -33,7 +33,7 @@ const configuration: webpack.Configuration = {
 
   mode: "production",
 
-  target: ["web", "electron-renderer"],
+  target: "web",
 
   stats: { assets: true },
 

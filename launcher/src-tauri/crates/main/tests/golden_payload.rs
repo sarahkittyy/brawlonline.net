@@ -172,7 +172,7 @@ impl AppForMain for FakeApp {
     fn date_string(&self) -> String {
         "Mon Dec 14 2026 10:11:12 GMT+0100 (Central European Standard Time)".to_string()
     }
-    fn electron_version(&self) -> String {
+    fn webview_version(&self) -> String {
         "WebView2".to_string()
     }
     fn cpus(&self) -> (Option<String>, usize) {
