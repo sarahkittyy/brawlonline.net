@@ -1,5 +1,6 @@
 //! tests/golden/wire.json: server_api.ts and ws_client.ts (wire.golden.ts).
 
+use ppo_common::testing::loopback::checked_again_when_held_up;
 use ppo_brawlback::server_api::*;
 use ppo_brawlback::ws_client::*;
 use ppo_settings::js_value::JsValue;
@@ -252,7 +253,10 @@ async fn web_socket_as_the_original() {
     for case in golden()["ws"].as_array().unwrap() {
         let mut wanted = case.clone();
         let scenario = wanted.as_object_mut().unwrap().shift_remove("scenario").unwrap();
-        let got = ws_run(&scenario).await;
+        // Over TCP, as the original's WebSocket client (Node's http) connects: a scenario is run again only
+        // when connections to 127.0.0.1 did not get through while it ran.
+        let what = format!("web_socket_as_the_original: {}", case["name"]);
+        let got = checked_again_when_held_up(&what, || ws_run(&scenario), |got| ppo_common::testing::json_difference(got, &wanted)).await;
         ppo_common::assert_json_eq!(got, wanted, "{}", case["name"]);
     }
 }

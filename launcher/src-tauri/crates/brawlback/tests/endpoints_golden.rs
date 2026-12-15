@@ -4,6 +4,7 @@
 //! the states sent to the page, the calls made of the stand-ins, the log, what the server saw and the
 //! files are the original's. The steps are read from the file.
 
+use ppo_common::testing::loopback::again_when_held_up;
 use ppo_accounts::session_store::Cipher;
 use ppo_brawlback::setup::{setup, BrawlbackDolphin, BrawlbackSettings, BrawlbackSetup, BrawlbackSocial};
 use ppo_brawlback::testing::FakeBrawlback;
@@ -345,208 +346,211 @@ impl Page {
 
 #[tokio::test]
 async fn the_endpoints_do_what_the_originals_do() {
-    // The original answers by platform and arch (paths; no Brawlback release off Windows and x64
-    // Linux): the file made on this system.
-    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(ppo_common::testing::platform_golden("endpoints.json"));
-    let golden: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
-    let captured = ppo_core::log::capture();
-    let fake = FakeBrawlback::start().await;
-    let temp = tempfile::Builder::new().prefix("bbends-").tempdir().unwrap();
-    let dir = temp.path().to_string_lossy().into_owned();
-    let user_data = join(&[&dir, "userData"]);
-    std::fs::create_dir_all(&user_data).unwrap();
-    std::fs::write(join(&[&dir, "brawlback.zip"]), "not a zip at all").unwrap();
-    std::fs::write(join(&[&dir, "pplus.zip"]), "not one either").unwrap();
-    std::fs::write(join(&[&dir, "disc.iso"]), "a disc").unwrap();
-    {
-        use base64::Engine;
-        let stored = format!("enc:{}", base64::engine::general_purpose::STANDARD.encode(reverse(STALE_TOKEN)));
-        std::fs::write(join(&[&user_data, "brawlback-session.json"]), json!({ "version": 1, "sessions": { "brawlback": stored } }).to_string()).unwrap();
-    }
-    std::fs::write(
-        join(&[&user_data, "brawlback-account.json"]),
-        r#"{"id":"stale-account","username":"stale","display_name":"Stale Player","avatar_url":"https://avatars.test/a.png"}"#,
-    )
-    .unwrap();
-    let env: HashMap<String, String> = [
-        ("PPO_BRAWLBACK_SERVER", format!("  {}  ", fake.server_url)),
-        ("PPO_BRAWLBACK_TEST_PLAYER", "1".into()),
-        ("PPO_BRAWLBACK_TEST_NAME", "Endpoint Tester".into()),
-        ("PPO_BRAWLBACK_ZIP", join(&[&dir, "brawlback.zip"])),
-        ("PPO_BRAWLBACK_PPLUS_ZIP", join(&[&dir, "pplus.zip"])),
-        ("PPO_BRAWLBACK_DOLPHIN_ARGS", "not json".into()),
-        ("PPO_BRAWLBACK_DOLPHIN_INI", "{".into()),
-    ]
-    .into_iter()
-    .map(|(k, v)| (k.to_owned(), v))
-    .collect();
-
-    let calls: Calls = Arc::default();
-    let dolphin = Arc::new(Dolphin { calls: calls.clone(), netplay: Mutex::new(join(&[&dir, "netplay"])), running: Mutex::new(false), in_match: Mutex::new(None), closed: Mutex::default() });
-    let mut schema = ppo_settings::default_settings::default_app_settings_at(dir.clone()).settings;
-    schema.iso_path = None;
-    schema.enable_netplay_replays = true;
-    schema.brawlback_crossplay = false;
-    schema.brawlback_delay = None;
-    schema.brawlback_buffer = Some(2.0);
-    schema.brawlback_max_ping = 150.0;
-    schema.enable_music = false;
-    schema.theme_color = Some("#123456".into());
-    let settings = Arc::new(Settings { calls: calls.clone(), settings: Mutex::new(schema), listeners: Mutex::default() });
-    let social = Arc::new(Social::default());
-    let opened: Arc<Mutex<Vec<String>>> = Arc::default();
-
-    let events = RecordedEvents::new();
-    let page = Page { events: events.clone(), sent: Mutex::default(), last: Mutex::new(Value::Null) };
-    let mut registry = Registry::new();
-    let opened2 = opened.clone();
-    let handle = setup(
-        &mut registry,
-        Events::new(events.clone()),
-        BrawlbackSetup {
-            dolphin: dolphin.clone(),
-            settings: settings.clone(),
-            social: social.clone(),
-            windows: Arc::new(NoWindows),
-            user_data: user_data.clone(),
-            is_packaged: false,
-            when_ready: Arc::new(|| Box::pin(async {})),
-            safe_storage: Some(Arc::new(Backwards)),
-            open_external: Arc::new(move |url| {
-                opened2.lock().unwrap().push(url);
-                Box::pin(async { Ok(()) })
-            }),
-            env: Arc::new(move |name| env.get(name).cloned()),
-            platform: ppo_common::testing::PLATFORM.into(),
-        },
-    );
-
-    let mut events_seen = 0;
-    let mut told = |extra: Vec<(&str, Value)>, page: &Page| -> Value {
-        let server = fake.events();
-        let new_events: Vec<Value> = server[events_seen..].to_vec();
-        events_seen = server.len();
-        let mut o = Map::new();
-        for (k, v) in extra {
-            o.insert(k.into(), v);
+    again_when_held_up("the_endpoints_do_what_the_originals_do", || async {
+        // The original answers by platform and arch (paths; no Brawlback release off Windows and x64
+        // Linux): the file made on this system.
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(ppo_common::testing::platform_golden("endpoints.json"));
+        let golden: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+        let captured = ppo_core::log::capture();
+        let fake = FakeBrawlback::start().await;
+        let temp = tempfile::Builder::new().prefix("bbends-").tempdir().unwrap();
+        let dir = temp.path().to_string_lossy().into_owned();
+        let user_data = join(&[&dir, "userData"]);
+        std::fs::create_dir_all(&user_data).unwrap();
+        std::fs::write(join(&[&dir, "brawlback.zip"]), "not a zip at all").unwrap();
+        std::fs::write(join(&[&dir, "pplus.zip"]), "not one either").unwrap();
+        std::fs::write(join(&[&dir, "disc.iso"]), "a disc").unwrap();
+        {
+            use base64::Engine;
+            let stored = format!("enc:{}", base64::engine::general_purpose::STANDARD.encode(reverse(STALE_TOKEN)));
+            std::fs::write(join(&[&user_data, "brawlback-session.json"]), json!({ "version": 1, "sessions": { "brawlback": stored } }).to_string()).unwrap();
         }
-        o.insert("states".into(), Value::Array(page.recorded()));
-        o.insert("calls".into(), Value::Array(std::mem::take(&mut *calls.lock().unwrap())));
-        let log: Vec<Value> = captured
-            .take()
-            .iter()
-            .map(|l| format!("{} ({}): {}", l.level.name(), l.scope, l.text))
-            .filter(|line| !line.starts_with("error (ipc)"))
-            .map(Value::String)
-            .collect();
-        o.insert("log".into(), Value::Array(log));
-        o.insert("opened".into(), json!(std::mem::take(&mut *opened.lock().unwrap())));
-        o.insert("server".into(), Value::Array(new_events));
-        o.insert("userData".into(), user_data_files(&user_data));
-        o.insert("netplay".into(), files_of(&dolphin.netplay_folder()));
-        serde_json::from_str(&mask(&Value::Object(o).to_string(), &dir)).unwrap()
-    };
+        std::fs::write(
+            join(&[&user_data, "brawlback-account.json"]),
+            r#"{"id":"stale-account","username":"stale","display_name":"Stale Player","avatar_url":"https://avatars.test/a.png"}"#,
+        )
+        .unwrap();
+        let env: HashMap<String, String> = [
+            ("PPO_BRAWLBACK_SERVER", format!("  {}  ", fake.server_url)),
+            ("PPO_BRAWLBACK_TEST_PLAYER", "1".into()),
+            ("PPO_BRAWLBACK_TEST_NAME", "Endpoint Tester".into()),
+            ("PPO_BRAWLBACK_ZIP", join(&[&dir, "brawlback.zip"])),
+            ("PPO_BRAWLBACK_PPLUS_ZIP", join(&[&dir, "pplus.zip"])),
+            ("PPO_BRAWLBACK_DOLPHIN_ARGS", "not json".into()),
+            ("PPO_BRAWLBACK_DOLPHIN_INI", "{".into()),
+        ]
+        .into_iter()
+        .map(|(k, v)| (k.to_owned(), v))
+        .collect();
 
-    let mut failures = Vec::new();
-    // (The original's channels in the order setup.ts made them; the registry lists them sorted.)
-    let mut want_channels: Vec<String> = golden["setup"]["channels"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_owned()).collect();
-    want_channels.sort();
-    let got_setup = told(vec![("channels", json!(want_channels.clone())), ("returned", json!("function")), ("quitListeners", json!(1))], &page);
-    if registry.channels() != want_channels {
-        failures.push(format!("channels {:?}, the original's {want_channels:?}", registry.channels()));
-    }
-    let mut want_setup = golden["setup"].clone();
-    want_setup["channels"] = json!(want_channels);
-    if let Some(d) = first_difference("setup", &got_setup, &want_setup) {
-        failures.push(d);
-    }
+        let calls: Calls = Arc::default();
+        let dolphin = Arc::new(Dolphin { calls: calls.clone(), netplay: Mutex::new(join(&[&dir, "netplay"])), running: Mutex::new(false), in_match: Mutex::new(None), closed: Mutex::default() });
+        let mut schema = ppo_settings::default_settings::default_app_settings_at(dir.clone()).settings;
+        schema.iso_path = None;
+        schema.enable_netplay_replays = true;
+        schema.brawlback_crossplay = false;
+        schema.brawlback_delay = None;
+        schema.brawlback_buffer = Some(2.0);
+        schema.brawlback_max_ping = 150.0;
+        schema.enable_music = false;
+        schema.theme_color = Some("#123456".into());
+        let settings = Arc::new(Settings { calls: calls.clone(), settings: Mutex::new(schema), listeners: Mutex::default() });
+        let social = Arc::new(Social::default());
+        let opened: Arc<Mutex<Vec<String>>> = Arc::default();
 
-    for (step, want) in golden["stepsRun"].as_array().unwrap().iter().zip(golden["steps"].as_array().unwrap()) {
-        let name = step["name"].as_str().unwrap();
-        let from = page.len();
-        let mut answer = Value::Null;
-        let mut rooms: Option<Value> = None;
-        let op = step["op"].as_str().unwrap();
-        let run = async {
-            match op {
-                "invoke" => {
-                    let channel = step["channel"].as_str().unwrap();
-                    match registry.invoke(channel, step["payload"].clone()).expect("a handler").await {
-                        Ok(mut value) => {
-                            if channel == "brawlback_getState" {
-                                value = shown(&value);
-                            } else if value.get("state").is_some_and(|s| !s.is_null()) {
-                                value["state"] = shown(&value["state"]);
-                            }
-                            answer = value;
-                        }
-                        Err(err) => answer = json!({ "thrown": err.js_string() }),
-                    }
-                }
-                "wait" => {}
-                "setting" => {
-                    let key = step["key"].as_str().unwrap();
-                    let value = if key == "isoPath" { json!(join(&[&dir, step["value"].as_str().unwrap()])) } else { step["value"].clone() };
-                    settings.change(key, &value);
-                }
-                "netplay" => *dolphin.running.lock().unwrap() = step["running"].as_bool().unwrap(),
-                "social" => {
-                    let q = &step["queue"];
-                    assert_eq!(q["state"], "searching");
-                    let queue = QueueState::Searching { mode: q["mode"].as_str().unwrap().into(), since: q["since"].as_str().unwrap().into(), partner: None };
-                    *social.queue.lock().unwrap() = Some(queue.clone());
-                    let listeners: Vec<_> = social.listeners.lock().unwrap().clone();
-                    for listener in listeners {
-                        listener(Some(queue.clone()));
-                    }
-                }
-                "netplayClosed" => {
-                    *dolphin.running.lock().unwrap() = false;
-                    let listeners: Vec<_> = dolphin.closed.lock().unwrap().clone();
-                    for listener in listeners {
-                        listener();
-                    }
-                }
-                "inMatch" => {
-                    let hook = dolphin.in_match.lock().unwrap().clone().expect("the match hook");
-                    answer = json!(hook());
-                }
-                "folder" => *dolphin.netplay.lock().unwrap() = join(&[&dir, step["folder"].as_str().unwrap()]),
-                "quit" => handle.quit(),
-                other => panic!("no op {other}"),
+        let events = RecordedEvents::new();
+        let page = Page { events: events.clone(), sent: Mutex::default(), last: Mutex::new(Value::Null) };
+        let mut registry = Registry::new();
+        let opened2 = opened.clone();
+        let handle = setup(
+            &mut registry,
+            Events::new(events.clone()),
+            BrawlbackSetup {
+                dolphin: dolphin.clone(),
+                settings: settings.clone(),
+                social: social.clone(),
+                windows: Arc::new(NoWindows),
+                user_data: user_data.clone(),
+                is_packaged: false,
+                when_ready: Arc::new(|| Box::pin(async {})),
+                safe_storage: Some(Arc::new(Backwards)),
+                open_external: Arc::new(move |url| {
+                    opened2.lock().unwrap().push(url);
+                    Box::pin(async { Ok(()) })
+                }),
+                env: Arc::new(move |name| env.get(name).cloned()),
+                platform: ppo_common::testing::PLATFORM.into(),
+            },
+        );
+
+        let mut events_seen = 0;
+        let mut told = |extra: Vec<(&str, Value)>, page: &Page| -> Value {
+            let server = fake.events();
+            let new_events: Vec<Value> = server[events_seen..].to_vec();
+            events_seen = server.len();
+            let mut o = Map::new();
+            for (k, v) in extra {
+                o.insert(k.into(), v);
             }
-            // testing.ts' until() throws when the time is up, and the script's catch makes the step's
-            // answer that error (its settle and rooms skipped): on a computer Brawlback has no
-            // release for (macOS, arm64 Linux) the set-up never runs and its waits time out.
-            if let Some(condition) = step["until"].as_str() {
-                let end = std::time::Instant::now() + Duration::from_millis(WAIT);
-                while !holds(condition, &page.states_since(from)) {
-                    if std::time::Instant::now() > end {
-                        answer = json!({ "thrown": format!("Error: Timed out waiting for {condition}") });
-                        return;
-                    }
-                    tokio::time::sleep(Duration::from_millis(10)).await;
-                }
-            }
-            tokio::time::sleep(Duration::from_millis(SETTLE_MS)).await;
-            if step["until"] == "roomsListed" {
-                rooms = page.states_since(from).into_iter().find(|s| !s["rooms"].is_null()).map(|s| s["rooms"].clone());
-            }
+            o.insert("states".into(), Value::Array(page.recorded()));
+            o.insert("calls".into(), Value::Array(std::mem::take(&mut *calls.lock().unwrap())));
+            let log: Vec<Value> = captured
+                .take()
+                .iter()
+                .map(|l| format!("{} ({}): {}", l.level.name(), l.scope, l.text))
+                .filter(|line| !line.starts_with("error (ipc)"))
+                .map(Value::String)
+                .collect();
+            o.insert("log".into(), Value::Array(log));
+            o.insert("opened".into(), json!(std::mem::take(&mut *opened.lock().unwrap())));
+            o.insert("server".into(), Value::Array(new_events));
+            o.insert("userData".into(), user_data_files(&user_data));
+            o.insert("netplay".into(), files_of(&dolphin.netplay_folder()));
+            serde_json::from_str(&mask(&Value::Object(o).to_string(), &dir)).unwrap()
         };
-        run.await;
-        let mut extra = vec![("step", json!(name)), ("answer", answer)];
-        if let Some(rooms) = rooms {
-            extra.push(("rooms", rooms));
+
+        let mut failures = Vec::new();
+        // (The original's channels in the order setup.ts made them; the registry lists them sorted.)
+        let mut want_channels: Vec<String> = golden["setup"]["channels"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_owned()).collect();
+        want_channels.sort();
+        let got_setup = told(vec![("channels", json!(want_channels.clone())), ("returned", json!("function")), ("quitListeners", json!(1))], &page);
+        if registry.channels() != want_channels {
+            failures.push(format!("channels {:?}, the original's {want_channels:?}", registry.channels()));
         }
-        let got = told(extra, &page);
-        if let Some(d) = first_difference(name, &got, want) {
+        let mut want_setup = golden["setup"].clone();
+        want_setup["channels"] = json!(want_channels);
+        if let Some(d) = first_difference("setup", &got_setup, &want_setup) {
             failures.push(d);
         }
-    }
-    let not_javascripts = fake.messages_not_as_javascript_writes();
-    if !not_javascripts.is_empty() {
-        failures.push(format!("messages to the server not written as JSON.stringify writes them: {not_javascripts:?}"));
-    }
-    fake.close().await;
-    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+
+        for (step, want) in golden["stepsRun"].as_array().unwrap().iter().zip(golden["steps"].as_array().unwrap()) {
+            let name = step["name"].as_str().unwrap();
+            let from = page.len();
+            let mut answer = Value::Null;
+            let mut rooms: Option<Value> = None;
+            let op = step["op"].as_str().unwrap();
+            let run = async {
+                match op {
+                    "invoke" => {
+                        let channel = step["channel"].as_str().unwrap();
+                        match registry.invoke(channel, step["payload"].clone()).expect("a handler").await {
+                            Ok(mut value) => {
+                                if channel == "brawlback_getState" {
+                                    value = shown(&value);
+                                } else if value.get("state").is_some_and(|s| !s.is_null()) {
+                                    value["state"] = shown(&value["state"]);
+                                }
+                                answer = value;
+                            }
+                            Err(err) => answer = json!({ "thrown": err.js_string() }),
+                        }
+                    }
+                    "wait" => {}
+                    "setting" => {
+                        let key = step["key"].as_str().unwrap();
+                        let value = if key == "isoPath" { json!(join(&[&dir, step["value"].as_str().unwrap()])) } else { step["value"].clone() };
+                        settings.change(key, &value);
+                    }
+                    "netplay" => *dolphin.running.lock().unwrap() = step["running"].as_bool().unwrap(),
+                    "social" => {
+                        let q = &step["queue"];
+                        assert_eq!(q["state"], "searching");
+                        let queue = QueueState::Searching { mode: q["mode"].as_str().unwrap().into(), since: q["since"].as_str().unwrap().into(), partner: None };
+                        *social.queue.lock().unwrap() = Some(queue.clone());
+                        let listeners: Vec<_> = social.listeners.lock().unwrap().clone();
+                        for listener in listeners {
+                            listener(Some(queue.clone()));
+                        }
+                    }
+                    "netplayClosed" => {
+                        *dolphin.running.lock().unwrap() = false;
+                        let listeners: Vec<_> = dolphin.closed.lock().unwrap().clone();
+                        for listener in listeners {
+                            listener();
+                        }
+                    }
+                    "inMatch" => {
+                        let hook = dolphin.in_match.lock().unwrap().clone().expect("the match hook");
+                        answer = json!(hook());
+                    }
+                    "folder" => *dolphin.netplay.lock().unwrap() = join(&[&dir, step["folder"].as_str().unwrap()]),
+                    "quit" => handle.quit(),
+                    other => panic!("no op {other}"),
+                }
+                // testing.ts' until() throws when the time is up, and the script's catch makes the step's
+                // answer that error (its settle and rooms skipped): on a computer Brawlback has no
+                // release for (macOS, arm64 Linux) the set-up never runs and its waits time out.
+                if let Some(condition) = step["until"].as_str() {
+                    let end = std::time::Instant::now() + Duration::from_millis(WAIT);
+                    while !holds(condition, &page.states_since(from)) {
+                        if std::time::Instant::now() > end {
+                            answer = json!({ "thrown": format!("Error: Timed out waiting for {condition}") });
+                            return;
+                        }
+                        tokio::time::sleep(Duration::from_millis(10)).await;
+                    }
+                }
+                tokio::time::sleep(Duration::from_millis(SETTLE_MS)).await;
+                if step["until"] == "roomsListed" {
+                    rooms = page.states_since(from).into_iter().find(|s| !s["rooms"].is_null()).map(|s| s["rooms"].clone());
+                }
+            };
+            run.await;
+            let mut extra = vec![("step", json!(name)), ("answer", answer)];
+            if let Some(rooms) = rooms {
+                extra.push(("rooms", rooms));
+            }
+            let got = told(extra, &page);
+            if let Some(d) = first_difference(name, &got, want) {
+                failures.push(d);
+            }
+        }
+        let not_javascripts = fake.messages_not_as_javascript_writes();
+        if !not_javascripts.is_empty() {
+            failures.push(format!("messages to the server not written as JSON.stringify writes them: {not_javascripts:?}"));
+        }
+        fake.close().await;
+        assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+    })
+    .await;
 }

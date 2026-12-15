@@ -71,6 +71,17 @@ Not proven by a golden file or a test (the original has none either): `installDo
 
 Payloads (tests/golden_payload.rs, 216 steps from tests/golden/payload.golden.ts): the 10 endpoints take the bridge's value as it came, with V8's destructuring errors for no payload or null and the `JSON.stringify` BigInt error after the work. `watchRooms` keeps the value as given and compares the next with `===` (`Brawlback::watch_rooms_value`), reading it as true or false where it is used. `connect`'s mode that is not undefined is its `String`. The golden has nothing installed, no session and a plain http server elsewhere, so every sign-in fails at once and no room is listed. Not reached by it: a `joinRoom` password that is not text (brawlback.ts sends it to the server as it is, a number or an object included; the port sends its `String`), and an id that is not text (no listed room has it; the port asks for the room "", which none has either). connect, watchRooms and joinRoom are compared on the answer, the stand-ins' calls, the log and the pages opened; the others on whether they answered and the rejection's text.
 
+Tests and TCP on 127.0.0.1: the sign-in listener is a TCP listener in the original and here, the
+WebSocket client connects with Node's http (ppo-http's `node_http`, which has no `socketPath`), and
+the stand-in server (`testing::FakeBrawlback`) is reached by both, so these tests stay on TCP:
+`auth.rs` (the three listener tests), `auth_golden.rs` (the listener's bytes), `brawlback.rs` (its 37
+tests with the stand-in), `testing.rs`, `manager_golden.rs` (per scenario), `endpoints_golden.rs` and
+`wire_golden.rs` (per WebSocket scenario). On the PC the port is developed on, connections of this
+computer to itself stop getting through for minutes at a time; each of these runs a failed case again
+only when `ppo_common::testing::loopback`'s watcher saw a connection not get through while it ran (at
+most 3 times, printed on stderr with the failure). A failure while connections get through fails at
+once. (`wire_golden.rs`' server calls and `golden_payload.rs` use stand-in fetches, no socket.)
+
 ## Needs from others
 
 - The Dolphin manager (`crates/dolphin`), for `setup::BrawlbackDolphin`: `netplay_folder()`,

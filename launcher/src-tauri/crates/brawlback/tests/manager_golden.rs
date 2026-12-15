@@ -3,6 +3,7 @@
 //! the clock. Each scenario's log, the states the page was sent, what the server saw and what each
 //! step answered are the original's.
 
+use ppo_common::testing::loopback::checked_again_when_held_up;
 use futures::future::FutureExt;
 use ppo_brawlback::brawlback::*;
 use ppo_brawlback::install::CardImage2;
@@ -891,50 +892,69 @@ fn first_difference(path: &str, got: &Value, want: &Value) -> Option<String> {
     }
 }
 
+/// One scenario run against a stand-in server of its own: its differences from the original's record.
+async fn scenario(name: &str, want: &Value) -> Vec<String> {
+    let fake = FakeBrawlback::start().await;
+    let dir = tempfile::Builder::new().prefix("bbgold-").tempdir().unwrap();
+    let h = H { fake, dir: dir.path().to_string_lossy().into_owned(), notes: Arc::default(), players: Mutex::default(), sockets: Mutex::default() };
+    // (A step that panics, such as a wait that gave up, is a failure of this scenario: caught so that the
+    // scenario can be run again, and the others still run.)
+    let outcome = std::panic::AssertUnwindSafe(tokio::time::timeout(Duration::from_secs(300), run_scenario(name, &h))).catch_unwind().await;
+    let mut failures = Vec::new();
+    let error = match outcome {
+        Ok(Ok(())) => Value::Null,
+        Ok(Err(_)) => json!("the scenario did not end in 5 minutes"),
+        Err(panic) => {
+            let text = panic.downcast_ref::<&str>().map(|s| (*s).to_owned()).or_else(|| panic.downcast_ref::<String>().cloned()).unwrap_or_default();
+            failures.push(format!("{name}: {text}"));
+            Value::Null
+        }
+    };
+    let players: Vec<Value> = h
+        .players
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            let d = p.d.lock().unwrap();
+            json!({ "logs": d.logs, "states": d.states })
+        })
+        .collect();
+    let record = json!({ "name": name, "error": error, "notes": *h.notes.lock().unwrap(), "players": players, "events": h.fake.events() });
+    let got: Value = serde_json::from_str(&mask(&record.to_string(), &h.dir)).unwrap();
+    if failures.is_empty() {
+        if let Some(difference) = first_difference(name, &got, want) {
+            failures.push(difference);
+        }
+    }
+    let not_javascripts = h.fake.messages_not_as_javascript_writes();
+    if !not_javascripts.is_empty() {
+        failures.push(format!("{name}: messages to the server not written as JSON.stringify writes them: {not_javascripts:?}"));
+    }
+    let players: Vec<Player> = h.players.lock().unwrap().clone();
+    for p in &players {
+        p.brawlback.dispose();
+    }
+    for s in h.sockets.lock().unwrap().iter() {
+        s.close();
+    }
+    for p in &players {
+        p.brawlback.settled().await;
+    }
+    h.fake.close().await;
+    failures
+}
+
 #[tokio::test]
 async fn the_manager_does_what_the_original_does_in_each_scenario() {
     let golden: Value = serde_json::from_str(&std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(ppo_common::testing::platform_golden("manager.json"))).unwrap()).unwrap();
     let mut failures = Vec::new();
     for want in golden.as_array().unwrap() {
         let name = want["name"].as_str().unwrap();
-        let fake = FakeBrawlback::start().await;
-        let dir = tempfile::Builder::new().prefix("bbgold-").tempdir().unwrap();
-        let h = H { fake, dir: dir.path().to_string_lossy().into_owned(), notes: Arc::default(), players: Mutex::default(), sockets: Mutex::default() };
-        let outcome = tokio::time::timeout(Duration::from_secs(300), run_scenario(name, &h)).await;
-        let error = match outcome {
-            Ok(()) => Value::Null,
-            Err(_) => json!("the scenario did not end in 5 minutes"),
-        };
-        let players: Vec<Value> = h
-            .players
-            .lock()
-            .unwrap()
-            .iter()
-            .map(|p| {
-                let d = p.d.lock().unwrap();
-                json!({ "logs": d.logs, "states": d.states })
-            })
-            .collect();
-        let record = json!({ "name": name, "error": error, "notes": *h.notes.lock().unwrap(), "players": players, "events": h.fake.events() });
-        let got: Value = serde_json::from_str(&mask(&record.to_string(), &h.dir)).unwrap();
-        if let Some(difference) = first_difference(name, &got, want) {
-            failures.push(difference);
-        }
-        let not_javascripts = h.fake.messages_not_as_javascript_writes();
-        if !not_javascripts.is_empty() {
-            failures.push(format!("{name}: messages to the server not written as JSON.stringify writes them: {not_javascripts:?}"));
-        }
-        let players: Vec<Player> = h.players.lock().unwrap().clone();
-        for p in &players {
-            p.brawlback.dispose();
-        }
-        for s in h.sockets.lock().unwrap().iter() {
-            s.close();
-        }
-        for p in &players {
-            p.brawlback.settled().await;
-        }
-        h.fake.close().await;
+        // The players reach the stand-in over TCP (Brawlback's WebSocket is Node's http, which has no
+        // socketPath here): a scenario is run again only when connections to 127.0.0.1 did not get through.
+        let found = checked_again_when_held_up(name, || scenario(name, want), |found: &Vec<String>| found.first().cloned()).await;
+        failures.extend(found);
     }
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }

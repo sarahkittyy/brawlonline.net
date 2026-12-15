@@ -7,6 +7,7 @@ use base64::Engine;
 use ppo_brawlback::auth::*;
 use ppo_brawlback::peer_ping::{summarize, Sample, Summary};
 use ppo_common::abort::AbortController;
+use ppo_common::testing::loopback::again_when_held_up;
 use sha2::{Digest, Sha256};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -86,103 +87,112 @@ fn collect(said: &Arc<Mutex<Vec<String>>>) -> Log {
 
 #[tokio::test]
 async fn sends_the_browser_to_the_listener_first_waits_for_it_to_come_back_and_hands_out_the_code() {
-    let asked: Arc<Mutex<Option<Url>>> = Arc::default();
-    let said: Arc<Mutex<Vec<String>>> = Arc::default();
-    let mut opts = SignInOptions::new(
-        "sign-in",
-        open_url({
-            let asked = asked.clone();
-            move |url: String| {
+    again_when_held_up("sends_the_browser_to_the_listener_first_waits_for_it_to_come_back_and_hands_out_the_code", || async {
+        let asked: Arc<Mutex<Option<Url>>> = Arc::default();
+        let said: Arc<Mutex<Vec<String>>> = Arc::default();
+        let mut opts = SignInOptions::new(
+            "sign-in",
+            open_url({
                 let asked = asked.clone();
-                async move {
-                    let page = sign_in_page(&url).await;
-                    *asked.lock().unwrap() = Some(page.clone());
-                    assert_eq!(format!("{}{}", page.origin().ascii_serialization(), page.path()), "https://api.workos.com/user_management/authorize");
-                    let mut redirect = Url::parse(&param(&page, "redirect_uri")).unwrap();
-                    assert_eq!(redirect.host_str(), Some("127.0.0.1"));
-                    assert_eq!(redirect.port(), Url::parse(&url).unwrap().port());
-                    // A stray request first, and a start that is not this sign-in's: neither is the answer.
-                    assert_eq!(client().get(redirect.join("/favicon.ico").unwrap()).send().await.unwrap().status().as_u16(), 404);
-                    assert_eq!(client().get(redirect.join("/auth/start?n=other").unwrap()).send().await.unwrap().status().as_u16(), 404);
-                    redirect.query_pairs_mut().append_pair("state", &param(&page, "state")).append_pair("code", "the-code");
-                    let text = client().get(redirect).send().await.unwrap().text().await.unwrap();
-                    assert!(text.to_lowercase().contains("complete"));
+                move |url: String| {
+                    let asked = asked.clone();
+                    async move {
+                        let page = sign_in_page(&url).await;
+                        *asked.lock().unwrap() = Some(page.clone());
+                        assert_eq!(format!("{}{}", page.origin().ascii_serialization(), page.path()), "https://api.workos.com/user_management/authorize");
+                        let mut redirect = Url::parse(&param(&page, "redirect_uri")).unwrap();
+                        assert_eq!(redirect.host_str(), Some("127.0.0.1"));
+                        assert_eq!(redirect.port(), Url::parse(&url).unwrap().port());
+                        // A stray request first, and a start that is not this sign-in's: neither is the answer.
+                        assert_eq!(client().get(redirect.join("/favicon.ico").unwrap()).send().await.unwrap().status().as_u16(), 404);
+                        assert_eq!(client().get(redirect.join("/auth/start?n=other").unwrap()).send().await.unwrap().status().as_u16(), 404);
+                        redirect.query_pairs_mut().append_pair("state", &param(&page, "state")).append_pair("code", "the-code");
+                        let text = client().get(redirect).send().await.unwrap().text().await.unwrap();
+                        assert!(text.to_lowercase().contains("complete"));
+                    }
                 }
-            }
-        }),
-    );
-    opts.log = Some(collect(&said));
-    let result = sign_in_with_browser(opts).await.unwrap();
-    assert_eq!(result.code, "the-code");
-    let asked = asked.lock().unwrap().clone().unwrap();
-    let challenge = param(&asked, "code_challenge");
-    assert_eq!(URL_SAFE_NO_PAD.encode(Sha256::digest(result.code_verifier.as_bytes())), challenge);
-    // Every step is in the log, without the code or the state.
-    let said = said.lock().unwrap().clone();
-    assert!(said.iter().any(|line| line.contains("the browser reached the listener")));
-    assert!(said.iter().any(|line| line.contains("came back with a code")));
-    assert!(!said.join("\n").contains("the-code"));
-    assert!(!said.join("\n").contains(&param(&asked, "state")));
+            }),
+        );
+        opts.log = Some(collect(&said));
+        let result = sign_in_with_browser(opts).await.unwrap();
+        assert_eq!(result.code, "the-code");
+        let asked = asked.lock().unwrap().clone().unwrap();
+        let challenge = param(&asked, "code_challenge");
+        assert_eq!(URL_SAFE_NO_PAD.encode(Sha256::digest(result.code_verifier.as_bytes())), challenge);
+        // Every step is in the log, without the code or the state.
+        let said = said.lock().unwrap().clone();
+        assert!(said.iter().any(|line| line.contains("the browser reached the listener")));
+        assert!(said.iter().any(|line| line.contains("came back with a code")));
+        assert!(!said.join("\n").contains("the-code"));
+        assert!(!said.join("\n").contains(&param(&asked, "state")));
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn fails_on_the_sign_in_pages_error_on_cancel_and_when_nobody_comes_back() {
-    let error = sign_in_with_browser(SignInOptions::new(
-        "sign-in",
-        open_url(|url: String| async move {
-            let asked = sign_in_page(&url).await;
-            let mut redirect = Url::parse(&param(&asked, "redirect_uri")).unwrap();
-            redirect.query_pairs_mut().append_pair("state", &param(&asked, "state")).append_pair("error", "access_denied");
-            client().get(redirect).send().await.unwrap();
-        }),
-    ))
-    .await
-    .unwrap_err();
-    assert!(error.message().contains("access_denied"));
-    let abort = AbortController::new();
-    let said: Arc<Mutex<Vec<String>>> = Arc::default();
-    let mut opts = SignInOptions::new("sign-in", open_url(|_| async {}));
-    opts.signal = Some(abort.signal());
-    opts.log = Some(collect(&said));
-    let waiting = tokio::spawn(sign_in_with_browser(opts));
-    tokio::time::sleep(Duration::from_millis(60)).await;
-    abort.abort();
-    assert_eq!(waiting.await.unwrap(), Err(SignInError::Cancelled));
-    let last = said.lock().unwrap().last().cloned().unwrap();
-    let re = last.strip_prefix("Brawlback's sign-in: cancelled after ").unwrap();
-    let (seconds, rest) = re.split_once(" s, ").unwrap();
-    assert!(seconds.chars().all(|c| c.is_ascii_digit()));
-    assert!(rest.starts_with("the browser had not come back (0 request"));
-    let mut opts = SignInOptions::new("sign-in", open_url(|_| async {}));
-    opts.timeout_ms = Some(60);
-    assert!(sign_in_with_browser(opts).await.unwrap_err().message().contains("timed out"));
+    again_when_held_up("fails_on_the_sign_in_pages_error_on_cancel_and_when_nobody_comes_back", || async {
+        let error = sign_in_with_browser(SignInOptions::new(
+            "sign-in",
+            open_url(|url: String| async move {
+                let asked = sign_in_page(&url).await;
+                let mut redirect = Url::parse(&param(&asked, "redirect_uri")).unwrap();
+                redirect.query_pairs_mut().append_pair("state", &param(&asked, "state")).append_pair("error", "access_denied");
+                client().get(redirect).send().await.unwrap();
+            }),
+        ))
+        .await
+        .unwrap_err();
+        assert!(error.message().contains("access_denied"));
+        let abort = AbortController::new();
+        let said: Arc<Mutex<Vec<String>>> = Arc::default();
+        let mut opts = SignInOptions::new("sign-in", open_url(|_| async {}));
+        opts.signal = Some(abort.signal());
+        opts.log = Some(collect(&said));
+        let waiting = tokio::spawn(sign_in_with_browser(opts));
+        tokio::time::sleep(Duration::from_millis(60)).await;
+        abort.abort();
+        assert_eq!(waiting.await.unwrap(), Err(SignInError::Cancelled));
+        let last = said.lock().unwrap().last().cloned().unwrap();
+        let re = last.strip_prefix("Brawlback's sign-in: cancelled after ").unwrap();
+        let (seconds, rest) = re.split_once(" s, ").unwrap();
+        assert!(seconds.chars().all(|c| c.is_ascii_digit()));
+        assert!(rest.starts_with("the browser had not come back (0 request"));
+        let mut opts = SignInOptions::new("sign-in", open_url(|_| async {}));
+        opts.timeout_ms = Some(60);
+        assert!(sign_in_with_browser(opts).await.unwrap_err().message().contains("timed out"));
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn keeps_one_listener_for_the_launchers_life_tried_until_it_can_be_reached_used_by_each_sign_in() {
-    let listener = SignInListener::new(None);
-    assert!(listener.ready(5000, None).await.unwrap());
-    let port = Url::parse(&listener.redirect_uri()).unwrap().port();
-    let sign_in = |code: &'static str| {
-        let mut opts = SignInOptions::new(
-            "sign-in",
-            open_url(move |url: String| async move {
-                assert_eq!(Url::parse(&url).unwrap().port(), port);
-                let asked = sign_in_page(&url).await;
-                let mut redirect = Url::parse(&param(&asked, "redirect_uri")).unwrap();
-                redirect.query_pairs_mut().append_pair("state", &param(&asked, "state")).append_pair("code", code);
-                client().get(redirect).send().await.unwrap();
-            }),
-        );
-        opts.listener = Some(listener.clone());
-        sign_in_with_browser(opts)
-    };
-    assert_eq!(sign_in("one").await.unwrap().code, "one");
-    // Between sign-ins nobody waits: an old tab's answer gets nothing.
-    let old = format!("http://127.0.0.1:{}/auth/callback?state=x&code=y", port.unwrap());
-    assert_eq!(client().get(old).send().await.unwrap().status().as_u16(), 404);
-    assert_eq!(sign_in("two").await.unwrap().code, "two");
-    listener.close();
+    again_when_held_up("keeps_one_listener_for_the_launchers_life_tried_until_it_can_be_reached_used_by_each_sign_in", || async {
+        let listener = SignInListener::new(None);
+        assert!(listener.ready(5000, None).await.unwrap());
+        let port = Url::parse(&listener.redirect_uri()).unwrap().port();
+        let sign_in = |code: &'static str| {
+            let mut opts = SignInOptions::new(
+                "sign-in",
+                open_url(move |url: String| async move {
+                    assert_eq!(Url::parse(&url).unwrap().port(), port);
+                    let asked = sign_in_page(&url).await;
+                    let mut redirect = Url::parse(&param(&asked, "redirect_uri")).unwrap();
+                    redirect.query_pairs_mut().append_pair("state", &param(&asked, "state")).append_pair("code", code);
+                    client().get(redirect).send().await.unwrap();
+                }),
+            );
+            opts.listener = Some(listener.clone());
+            sign_in_with_browser(opts)
+        };
+        assert_eq!(sign_in("one").await.unwrap().code, "one");
+        // Between sign-ins nobody waits: an old tab's answer gets nothing.
+        let old = format!("http://127.0.0.1:{}/auth/callback?state=x&code=y", port.unwrap());
+        assert_eq!(client().get(old).send().await.unwrap().status().as_u16(), 404);
+        assert_eq!(sign_in("two").await.unwrap().code, "two");
+        listener.close();
+    })
+    .await;
 }
 
 #[tokio::test]

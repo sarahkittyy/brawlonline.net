@@ -1,5 +1,6 @@
 //! tests/golden/auth.json: auth.ts and peer_ping.ts (auth.golden.ts).
 
+use ppo_common::testing::loopback::again_when_held_up;
 use ppo_brawlback::auth::*;
 use ppo_brawlback::peer_ping::*;
 use ppo_common::abort::AbortController;
@@ -106,26 +107,29 @@ async fn exchange(port: u16, request: &str) -> (String, bool) {
 
 #[tokio::test]
 async fn the_listener_answers_as_nodes_server() {
-    let listener = SignInListener::new(None);
-    let port = listener.open().await.unwrap();
-    let _release = listener.attach(Arc::new(|url: &str| {
-        if url == "/go" {
-            return Some(ListenerAnswer::Redirect("https://example.com/a?b=c&d=%20".into()));
+    again_when_held_up("the_listener_answers_as_nodes_server", || async {
+        let listener = SignInListener::new(None);
+        let port = listener.open().await.unwrap();
+        let _release = listener.attach(Arc::new(|url: &str| {
+            if url == "/go" {
+                return Some(ListenerAnswer::Redirect("https://example.com/a?b=c&d=%20".into()));
+            }
+            if url == "/page" || url == "http://127.0.0.1/page" {
+                return Some(ListenerAnswer::Page("Fertig — ü 😀".into()));
+            }
+            if url.starts_with("/page?") {
+                return Some(ListenerAnswer::Page(String::new()));
+            }
+            None
+        }));
+        for case in golden()["listener"].as_array().unwrap() {
+            let (response, closed) = exchange(port, s(&case["request"])).await;
+            assert_eq!(response, s(&case["response"]), "{:?}", case["request"]);
+            assert_eq!(closed, case["closed"].as_bool().unwrap(), "{:?}", case["request"]);
         }
-        if url == "/page" || url == "http://127.0.0.1/page" {
-            return Some(ListenerAnswer::Page("Fertig — ü 😀".into()));
-        }
-        if url.starts_with("/page?") {
-            return Some(ListenerAnswer::Page(String::new()));
-        }
-        None
-    }));
-    for case in golden()["listener"].as_array().unwrap() {
-        let (response, closed) = exchange(port, s(&case["request"])).await;
-        assert_eq!(response, s(&case["response"]), "{:?}", case["request"]);
-        assert_eq!(closed, case["closed"].as_bool().unwrap(), "{:?}", case["request"]);
-    }
-    listener.close();
+        listener.close();
+    })
+    .await;
 }
 
 fn mask(value: Value, port: u16) -> Value {

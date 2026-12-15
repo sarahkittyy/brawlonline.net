@@ -4,6 +4,7 @@
 //! The runtime is tokio's current-thread one, as Node's: what the original's tests time with
 //! `setImmediate` happens in the same order here.
 
+use ppo_common::testing::loopback::again_when_held_up;
 use futures::future::FutureExt;
 use ppo_brawlback::brawlback::*;
 use ppo_brawlback::ini_text::read_ini_value;
@@ -622,192 +623,216 @@ fn rooms_len(p: &Player) -> Option<usize> {
 
 #[tokio::test]
 async fn is_ready_once_signed_in_with_dolphin_the_card_and_a_listed_disc_in_place() {
-    let t = T::new().await;
-    let a = t.player(1, PlayerOpts::default()).await;
-    assert_like!(
-        a.state(),
-        json!({
-            "status": "ready",
-            "account": { "id": "test-player-1", "username": "player1", "displayName": "Player 1" },
-            "dolphin": { "installed": { "version": "v1.0.0" } },
-            "cardReady": true,
-            "cardBytes": 0,
-            "disc": { "status": "listed", "md5": LISTED_DISC },
-            "connection": "off",
-            "queue": "idle",
-            "match": null,
-        })
-    );
-    t.finish().await;
+    again_when_held_up("is_ready_once_signed_in_with_dolphin_the_card_and_a_listed_disc_in_place", || async {
+        let t = T::new().await;
+        let a = t.player(1, PlayerOpts::default()).await;
+        assert_like!(
+            a.state(),
+            json!({
+                "status": "ready",
+                "account": { "id": "test-player-1", "username": "player1", "displayName": "Player 1" },
+                "dolphin": { "installed": { "version": "v1.0.0" } },
+                "cardReady": true,
+                "cardBytes": 0,
+                "disc": { "status": "listed", "md5": LISTED_DISC },
+                "connection": "off",
+                "queue": "idle",
+                "match": null,
+            })
+        );
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn says_what_is_missing_first_thing_first() {
-    let t = T::new().await;
-    assert_eq!(t.player(1, PlayerOpts { signed_in: false, ..Default::default() }).await.brawlback.state().status, BrawlbackStatus::SignedOut);
-    assert_like!(
-        t.player(2, PlayerOpts { fresh: true, ..Default::default() }).await.state(),
-        json!({ "status": "needsDolphin", "cardReady": false, "cardBytes": CARD_DATA.len() })
-    );
-    let no_card = t.player(3, PlayerOpts::default()).await;
-    std::fs::write(join(&[&no_card.root, "sd.raw"]), "changed since it was checked!!").unwrap();
-    no_card.brawlback.dispose();
-    let zeros = "0".repeat(32);
-    assert_like!(
-        t.player(4, PlayerOpts { disc_md5: Some(zeros.clone()), ..Default::default() }).await.state(),
-        json!({ "status": "discUnlisted", "disc": { "status": "unlisted", "md5": zeros } })
-    );
-    let off = t.player(5, PlayerOpts::default()).await;
-    off.enabled.store(false, Ordering::SeqCst);
-    assert_eq!(off.brawlback.state().status, BrawlbackStatus::Off);
-    let mac = t
-        .player(
-            6,
-            with(|o| {
-                o.platform = Some("darwin".into());
-                o.arch = Some("arm64".into());
-            }),
-        )
-        .await;
-    assert_eq!(mac.brawlback.state().status, BrawlbackStatus::Unsupported);
-    t.finish().await;
+    again_when_held_up("says_what_is_missing_first_thing_first", || async {
+        let t = T::new().await;
+        assert_eq!(t.player(1, PlayerOpts { signed_in: false, ..Default::default() }).await.brawlback.state().status, BrawlbackStatus::SignedOut);
+        assert_like!(
+            t.player(2, PlayerOpts { fresh: true, ..Default::default() }).await.state(),
+            json!({ "status": "needsDolphin", "cardReady": false, "cardBytes": CARD_DATA.len() })
+        );
+        let no_card = t.player(3, PlayerOpts::default()).await;
+        std::fs::write(join(&[&no_card.root, "sd.raw"]), "changed since it was checked!!").unwrap();
+        no_card.brawlback.dispose();
+        let zeros = "0".repeat(32);
+        assert_like!(
+            t.player(4, PlayerOpts { disc_md5: Some(zeros.clone()), ..Default::default() }).await.state(),
+            json!({ "status": "discUnlisted", "disc": { "status": "unlisted", "md5": zeros } })
+        );
+        let off = t.player(5, PlayerOpts::default()).await;
+        off.enabled.store(false, Ordering::SeqCst);
+        assert_eq!(off.brawlback.state().status, BrawlbackStatus::Off);
+        let mac = t
+            .player(
+                6,
+                with(|o| {
+                    o.platform = Some("darwin".into());
+                    o.arch = Some("arm64".into());
+                }),
+            )
+            .await;
+        assert_eq!(mac.brawlback.state().status, BrawlbackStatus::Unsupported);
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn does_not_trust_a_card_that_changed_since_its_check() {
-    let t = T::new().await;
-    let a = t.player(1, PlayerOpts::default()).await;
-    sleep(20).await;
-    std::fs::write(join(&[&a.root, "sd.raw"]), CARD_DATA).unwrap();
-    let again = Brawlback::new(t.options_of(&a));
-    again.load().await;
-    assert_eq!(again.state().status, BrawlbackStatus::NeedsCard);
-    again.dispose();
-    t.finish().await;
+    again_when_held_up("does_not_trust_a_card_that_changed_since_its_check", || async {
+        let t = T::new().await;
+        let a = t.player(1, PlayerOpts::default()).await;
+        sleep(20).await;
+        std::fs::write(join(&[&a.root, "sd.raw"]), CARD_DATA).unwrap();
+        let again = Brawlback::new(t.options_of(&a));
+        again.load().await;
+        assert_eq!(again.state().status, BrawlbackStatus::NeedsCard);
+        again.dispose();
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn searches_brawlbacks_queue_while_ours_searches_and_leaves_when_ours_stops() {
-    let t = T::new().await;
-    let a = t.player(1, PlayerOpts::default()).await;
-    a.searching(OurSearch::Searching);
-    until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
-    assert_like!(a.state(), json!({ "connection": "online", "queue": "searching", "online": 1 }));
-    // Not to be challenged by Brawlback's players: the launcher shows none of that.
-    assert_eq!(t.seen(&a).unwrap().availability, "away");
-    let join = t.events("queue_join").remove(0);
-    let hashes = game_hashes(LAUNCHER, &card().sha256, Some(LISTED_DISC), &[OTHER_LISTED_DISC.to_string(), LISTED_DISC.to_string()]);
-    assert_like!(join, json!({ "game": "project-plus", "game_hash": hashes.game_hash, "accepted": 2 }));
+    again_when_held_up("searches_brawlbacks_queue_while_ours_searches_and_leaves_when_ours_stops", || async {
+        let t = T::new().await;
+        let a = t.player(1, PlayerOpts::default()).await;
+        a.searching(OurSearch::Searching);
+        until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
+        assert_like!(a.state(), json!({ "connection": "online", "queue": "searching", "online": 1 }));
+        // Not to be challenged by Brawlback's players: the launcher shows none of that.
+        assert_eq!(t.seen(&a).unwrap().availability, "away");
+        let join = t.events("queue_join").remove(0);
+        let hashes = game_hashes(LAUNCHER, &card().sha256, Some(LISTED_DISC), &[OTHER_LISTED_DISC.to_string(), LISTED_DISC.to_string()]);
+        assert_like!(join, json!({ "game": "project-plus", "game_hash": hashes.game_hash, "accepted": 2 }));
 
-    a.searching(OurSearch::Idle);
-    until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
-    assert_like!(a.state(), json!({ "connection": "off", "queue": "idle", "online": null }));
-    assert!(!t.events("queue_leave").is_empty());
-    assert_eq!(a.closed(), 0);
-    t.finish().await;
+        a.searching(OurSearch::Idle);
+        until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
+        assert_like!(a.state(), json!({ "connection": "off", "queue": "idle", "online": null }));
+        assert!(!t.events("queue_leave").is_empty());
+        assert_eq!(a.closed(), 0);
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn gives_our_own_search_a_head_start_before_brawlbacks_queue_is_joined() {
-    let t = T::new().await;
-    let a = t.player(1, with(|o| o.head_start_ms = Some(400.0))).await;
-    a.searching(OurSearch::Searching);
-    sleep(200).await;
-    // Still ours alone: not even connected to Brawlback's server.
-    assert!(t.seen(&a).is_none());
-    assert_like!(a.state(), json!({ "connection": "off", "queue": "idle" }));
-    until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
+    again_when_held_up("gives_our_own_search_a_head_start_before_brawlbacks_queue_is_joined", || async {
+        let t = T::new().await;
+        let a = t.player(1, with(|o| o.head_start_ms = Some(400.0))).await;
+        a.searching(OurSearch::Searching);
+        sleep(200).await;
+        // Still ours alone: not even connected to Brawlback's server.
+        assert!(t.seen(&a).is_none());
+        assert_like!(a.state(), json!({ "connection": "off", "queue": "idle" }));
+        until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
 
-    // Ours matched: Brawlback's queue is left.
-    a.searching(OurSearch::Playing);
-    until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
-    let joins = || t.events("queue_join").len();
-    assert_eq!(joins(), 1);
-    // The next search has a head start of its own, and one that ends within it never joins.
-    a.searching(OurSearch::Searching);
-    sleep(200).await;
-    a.searching(OurSearch::Idle);
-    sleep(400).await;
-    assert_eq!(joins(), 1);
-    assert!(t.seen(&a).is_none());
-    t.finish().await;
+        // Ours matched: Brawlback's queue is left.
+        a.searching(OurSearch::Playing);
+        until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
+        let joins = || t.events("queue_join").len();
+        assert_eq!(joins(), 1);
+        // The next search has a head start of its own, and one that ends within it never joins.
+        a.searching(OurSearch::Searching);
+        sleep(200).await;
+        a.searching(OurSearch::Idle);
+        sleep(400).await;
+        assert_eq!(joins(), 1);
+        assert!(t.seen(&a).is_none());
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn leaves_brawlbacks_queue_when_our_own_matchmaking_finds_the_match() {
-    let t = T::new().await;
-    let a = t.player(1, PlayerOpts::default()).await;
-    a.searching(OurSearch::Searching);
-    until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
-    a.searching(OurSearch::Playing);
-    until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
-    assert_eq!(a.started(), 0);
-    assert_eq!(a.closed(), 0);
-    t.finish().await;
+    again_when_held_up("leaves_brawlbacks_queue_when_our_own_matchmaking_finds_the_match", || async {
+        let t = T::new().await;
+        let a = t.player(1, PlayerOpts::default()).await;
+        a.searching(OurSearch::Searching);
+        until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
+        a.searching(OurSearch::Playing);
+        until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
+        assert_eq!(a.started(), 0);
+        assert_eq!(a.closed(), 0);
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn does_not_search_for_a_player_who_is_not_ready_or_turned_it_off() {
-    let t = T::new().await;
-    let unlisted = t.player(1, PlayerOpts { disc_md5: Some("0".repeat(32)), ..Default::default() }).await;
-    let off = t.player(2, PlayerOpts::default()).await;
-    off.enabled.store(false, Ordering::SeqCst);
-    unlisted.searching(OurSearch::Searching);
-    off.searching(OurSearch::Searching);
-    sleep(150).await;
-    assert!(t.fake.players().is_empty());
-    // Turned on while our search runs: it joins.
-    off.enabled.store(true, Ordering::SeqCst);
-    off.brawlback.enabled_changed();
-    until(|| t.seen_queue(&off).as_deref() == Some("searching"), "the queue join", WAIT).await;
-    off.enabled.store(false, Ordering::SeqCst);
-    off.brawlback.enabled_changed();
-    until(|| t.seen(&off).is_none(), "the link to close", WAIT).await;
-    t.finish().await;
+    again_when_held_up("does_not_search_for_a_player_who_is_not_ready_or_turned_it_off", || async {
+        let t = T::new().await;
+        let unlisted = t.player(1, PlayerOpts { disc_md5: Some("0".repeat(32)), ..Default::default() }).await;
+        let off = t.player(2, PlayerOpts::default()).await;
+        off.enabled.store(false, Ordering::SeqCst);
+        unlisted.searching(OurSearch::Searching);
+        off.searching(OurSearch::Searching);
+        sleep(150).await;
+        assert!(t.fake.players().is_empty());
+        // Turned on while our search runs: it joins.
+        off.enabled.store(true, Ordering::SeqCst);
+        off.brawlback.enabled_changed();
+        until(|| t.seen_queue(&off).as_deref() == Some("searching"), "the queue join", WAIT).await;
+        off.enabled.store(false, Ordering::SeqCst);
+        off.brawlback.enabled_changed();
+        until(|| t.seen(&off).is_none(), "the link to close", WAIT).await;
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn plays_a_match_brawlback_finds_first_our_game_closes_its_dolphin_starts() {
-    let t = T::new().await;
-    // Different listed discs pair: each accepts the other's hash.
-    let a = t.player(1, PlayerOpts::default()).await;
-    let b = t.player(2, PlayerOpts { disc_md5: Some(OTHER_LISTED_DISC.into()), ..Default::default() }).await;
-    a.searching(OurSearch::Searching);
-    b.searching(OurSearch::Searching);
-    until(|| a.started() == 1 && b.started() == 1, "both Dolphins to start", WAIT).await;
-    // The connection check ran for real, over this computer's own network.
-    let results = t.events("match_probe_result");
-    assert_eq!(results.len(), 2);
-    assert!(results.iter().all(|e| e["accepted"] == true && e["ping_ms"].is_number()));
+    again_when_held_up("plays_a_match_brawlback_finds_first_our_game_closes_its_dolphin_starts", || async {
+        let t = T::new().await;
+        // Different listed discs pair: each accepts the other's hash.
+        let a = t.player(1, PlayerOpts::default()).await;
+        let b = t.player(2, PlayerOpts { disc_md5: Some(OTHER_LISTED_DISC.into()), ..Default::default() }).await;
+        a.searching(OurSearch::Searching);
+        b.searching(OurSearch::Searching);
+        until(|| a.started() == 1 && b.started() == 1, "both Dolphins to start", WAIT).await;
+        // The connection check ran for real, over this computer's own network.
+        let results = t.events("match_probe_result");
+        assert_eq!(results.len(), 2);
+        assert!(results.iter().all(|e| e["accepted"] == true && e["ping_ms"].is_number()));
 
-    assert_eq!(a.closed(), 1);
-    assert_eq!(b.closed(), 1);
-    assert_like!(a.started_at(0), json!({ "game": "project-plus", "frame_boundary": 1, "input_delay_mode": "safe" }));
-    let mut seats = vec![a.started_at(0)["seat"].as_f64().unwrap(), b.started_at(0)["seat"].as_f64().unwrap()];
-    seats.sort_by(f64::total_cmp);
-    assert_eq!(seats, vec![1.0, 2.0]);
-    let match_id = a.started_at(0)["match_id"].clone();
-    ppo_common::assert_json_eq!(match_id, b.started_at(0)["match_id"]);
-    assert_like!(a.state(), json!({ "queue": "idle", "match": { "id": match_id, "opponents": ["Player 2"], "phase": "starting" } }));
-    assert!(a.brawlback.in_match());
-    // Our game is gone, so our search is: the link stays for the match all the same.
-    a.searching(OurSearch::Idle);
-    let dolphin = a.dolphin();
-    dolphin.status("connecting");
-    assert_eq!(a.brawlback.state().r#match.unwrap().phase, MatchPhase::Connecting);
-    dolphin.status("synchronizing");
-    assert_eq!(a.brawlback.state().r#match.unwrap().phase, MatchPhase::Synchronizing);
-    dolphin.status("started");
-    assert_eq!(a.brawlback.state().r#match.unwrap().phase, MatchPhase::Playing);
-    assert!(t.seen(&a).is_some());
+        assert_eq!(a.closed(), 1);
+        assert_eq!(b.closed(), 1);
+        assert_like!(a.started_at(0), json!({ "game": "project-plus", "frame_boundary": 1, "input_delay_mode": "safe" }));
+        let mut seats = vec![a.started_at(0)["seat"].as_f64().unwrap(), b.started_at(0)["seat"].as_f64().unwrap()];
+        seats.sort_by(f64::total_cmp);
+        assert_eq!(seats, vec![1.0, 2.0]);
+        let match_id = a.started_at(0)["match_id"].clone();
+        ppo_common::assert_json_eq!(match_id, b.started_at(0)["match_id"]);
+        assert_like!(a.state(), json!({ "queue": "idle", "match": { "id": match_id, "opponents": ["Player 2"], "phase": "starting" } }));
+        assert!(a.brawlback.in_match());
+        // Our game is gone, so our search is: the link stays for the match all the same.
+        a.searching(OurSearch::Idle);
+        let dolphin = a.dolphin();
+        dolphin.status("connecting");
+        assert_eq!(a.brawlback.state().r#match.unwrap().phase, MatchPhase::Connecting);
+        dolphin.status("synchronizing");
+        assert_eq!(a.brawlback.state().r#match.unwrap().phase, MatchPhase::Synchronizing);
+        dolphin.status("started");
+        assert_eq!(a.brawlback.state().r#match.unwrap().phase, MatchPhase::Playing);
+        assert!(t.seen(&a).is_some());
 
-    dolphin.exit(end("closed", true, "", Some(0)));
-    until(|| a.brawlback.state().r#match.is_none(), "the match to end", WAIT).await;
-    until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
-    assert_like!(a.state(), json!({ "connection": "off", "queue": "idle", "error": null }));
-    assert!(!a.brawlback.in_match());
-    assert!(t.fake.events().contains(&json!({ "event": "match_ended", "player": "test-player-1", "match": match_id })));
-    t.finish().await;
+        dolphin.exit(end("closed", true, "", Some(0)));
+        until(|| a.brawlback.state().r#match.is_none(), "the match to end", WAIT).await;
+        until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
+        assert_like!(a.state(), json!({ "connection": "off", "queue": "idle", "error": null }));
+        assert!(!a.brawlback.in_match());
+        assert!(t.fake.events().contains(&json!({ "event": "match_ended", "player": "test-player-1", "match": match_id })));
+        t.finish().await;
+    })
+    .await;
 }
 
 /// Our game takes a while to close, as the real one does.
@@ -842,53 +867,59 @@ impl SlowClose {
 
 #[tokio::test]
 async fn starts_brawlbacks_dolphin_while_our_game_still_closes_unless_the_controller_is_one_our_game_holds() {
-    let t = T::new().await;
-    let ours = Arc::new(SlowClose::default());
-    let close = ours.close();
-    let a = t.player(1, with(move |o| o.close_our_game = close)).await;
-    let b = t.player(2, PlayerOpts { disc_md5: Some(OTHER_LISTED_DISC.into()), ..Default::default() }).await;
-    // Player 1 plays on a standard controller (shared between programs).
-    std::fs::write(t.path(&["p1", "User", "Config", "Dolphin.ini"]), "[Core]\nSIDevice0 = 6\n").unwrap();
-    std::fs::write(t.path(&["p1", "User", "Config", "GCPadNew.ini"]), "[GCPad1]\nDevice = XInput/0/Gamepad\n").unwrap();
-    a.searching(OurSearch::Searching);
-    b.searching(OurSearch::Searching);
-    // Player 1's Dolphin starts though our game has not finished closing.
-    until(|| a.started() == 1, "player 1's Dolphin to start", WAIT).await;
-    assert_eq!(ours.asked(), 1);
-    assert!(a.logs().contains(&"Starting Brawlback's Dolphin while our game closes: the controller is shared".to_string()));
-    assert_eq!(a.brawlback.state().r#match.unwrap().phase, MatchPhase::Starting);
-    ours.finish();
+    again_when_held_up("starts_brawlbacks_dolphin_while_our_game_still_closes_unless_the_controller_is_one_our_game_holds", || async {
+        let t = T::new().await;
+        let ours = Arc::new(SlowClose::default());
+        let close = ours.close();
+        let a = t.player(1, with(move |o| o.close_our_game = close)).await;
+        let b = t.player(2, PlayerOpts { disc_md5: Some(OTHER_LISTED_DISC.into()), ..Default::default() }).await;
+        // Player 1 plays on a standard controller (shared between programs).
+        std::fs::write(t.path(&["p1", "User", "Config", "Dolphin.ini"]), "[Core]\nSIDevice0 = 6\n").unwrap();
+        std::fs::write(t.path(&["p1", "User", "Config", "GCPadNew.ini"]), "[GCPad1]\nDevice = XInput/0/Gamepad\n").unwrap();
+        a.searching(OurSearch::Searching);
+        b.searching(OurSearch::Searching);
+        // Player 1's Dolphin starts though our game has not finished closing.
+        until(|| a.started() == 1, "player 1's Dolphin to start", WAIT).await;
+        assert_eq!(ours.asked(), 1);
+        assert!(a.logs().contains(&"Starting Brawlback's Dolphin while our game closes: the controller is shared".to_string()));
+        assert_eq!(a.brawlback.state().r#match.unwrap().phase, MatchPhase::Starting);
+        ours.finish();
 
-    // Our default, the adapter: Brawlback's Dolphin waits until our game is gone.
-    let theirs = Arc::new(SlowClose::default());
-    let close = theirs.close();
-    let c = t.player(3, PlayerOpts { disc_md5: Some(OTHER_LISTED_DISC.into()), options: Some(Box::new(move |o| o.close_our_game = close)), ..Default::default() }).await;
-    let d = t.player(4, PlayerOpts::default()).await;
-    c.searching(OurSearch::Searching);
-    d.searching(OurSearch::Searching);
-    until(|| theirs.asked() == 1 && d.started() == 1, "player 3's game to be asked to close", WAIT).await;
-    sleep(200).await;
-    assert_eq!(c.started(), 0);
-    assert_eq!(c.brawlback.state().r#match.unwrap().phase, MatchPhase::Closing);
-    theirs.finish();
-    until(|| c.started() == 1, "player 3's Dolphin to start", WAIT).await;
-    t.finish().await;
+        // Our default, the adapter: Brawlback's Dolphin waits until our game is gone.
+        let theirs = Arc::new(SlowClose::default());
+        let close = theirs.close();
+        let c = t.player(3, PlayerOpts { disc_md5: Some(OTHER_LISTED_DISC.into()), options: Some(Box::new(move |o| o.close_our_game = close)), ..Default::default() }).await;
+        let d = t.player(4, PlayerOpts::default()).await;
+        c.searching(OurSearch::Searching);
+        d.searching(OurSearch::Searching);
+        until(|| theirs.asked() == 1 && d.started() == 1, "player 3's game to be asked to close", WAIT).await;
+        sleep(200).await;
+        assert_eq!(c.started(), 0);
+        assert_eq!(c.brawlback.state().r#match.unwrap().phase, MatchPhase::Closing);
+        theirs.finish();
+        until(|| c.started() == 1, "player 3's Dolphin to start", WAIT).await;
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn says_why_when_brawlbacks_dolphin_fails_before_the_game() {
-    let t = T::new().await;
-    let a = t.player(1, PlayerOpts::default()).await;
-    let b = t.player(2, PlayerOpts::default()).await;
-    a.searching(OurSearch::Searching);
-    b.searching(OurSearch::Searching);
-    until(|| a.started() == 1, "Dolphin to start", WAIT).await;
-    let dolphin = a.dolphin();
-    dolphin.status("connecting");
-    dolphin.exit(end("failed", false, "Brawlback rendezvous failed: Timed out waiting for every matched player to open Dolphin", Some(1)));
-    until(|| a.brawlback.state().r#match.is_none(), "the match to end", WAIT).await;
-    assert!(a.brawlback.state().error.unwrap().contains("Timed out waiting"));
-    t.finish().await;
+    again_when_held_up("says_why_when_brawlbacks_dolphin_fails_before_the_game", || async {
+        let t = T::new().await;
+        let a = t.player(1, PlayerOpts::default()).await;
+        let b = t.player(2, PlayerOpts::default()).await;
+        a.searching(OurSearch::Searching);
+        b.searching(OurSearch::Searching);
+        until(|| a.started() == 1, "Dolphin to start", WAIT).await;
+        let dolphin = a.dolphin();
+        dolphin.status("connecting");
+        dolphin.exit(end("failed", false, "Brawlback rendezvous failed: Timed out waiting for every matched player to open Dolphin", Some(1)));
+        until(|| a.brawlback.state().r#match.is_none(), "the match to end", WAIT).await;
+        assert!(a.brawlback.state().error.unwrap().contains("Timed out waiting"));
+        t.finish().await;
+    })
+    .await;
 }
 
 /// A connection check for real, then `after` with the manager.
@@ -905,64 +936,73 @@ fn ping_then(cell: Arc<OnceLock<Brawlback>>, after: fn(&Arc<OnceLock<Brawlback>>
 
 #[tokio::test]
 async fn gives_up_a_brawlback_match_that_arrives_after_ours() {
-    let t = T::new().await;
-    let b = t.player(2, PlayerOpts::default()).await;
-    // A's connection check passes; the moment its answer is out, our own matchmaking has matched.
-    let cell = Arc::new(OnceLock::<Brawlback>::new());
-    let hook = ping_then(cell.clone(), |cell| {
-        let cell = cell.clone();
-        // As setOurSearch would record it, without its reconcile: the link is still open when the match arrives.
-        tokio::spawn(async move { cell.get().unwrap().set_our_search_field(OurSearch::Playing) });
-    });
-    let a = t.player(1, with(move |o| o.peer_ping = Some(hook))).await;
-    let _ = cell.set(a.brawlback.clone());
-    a.searching(OurSearch::Searching);
-    b.searching(OurSearch::Searching);
-    until(|| b.started() == 1, "the other player's Dolphin", WAIT).await;
-    until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
-    assert_eq!(a.started(), 0);
-    assert_eq!(a.closed(), 0);
-    assert!(a.brawlback.state().r#match.is_none());
-    assert!(a.logged("came too late"));
-    assert!(t.events("match_ended").iter().any(|e| e["player"] == "test-player-1"));
-    t.finish().await;
+    again_when_held_up("gives_up_a_brawlback_match_that_arrives_after_ours", || async {
+        let t = T::new().await;
+        let b = t.player(2, PlayerOpts::default()).await;
+        // A's connection check passes; the moment its answer is out, our own matchmaking has matched.
+        let cell = Arc::new(OnceLock::<Brawlback>::new());
+        let hook = ping_then(cell.clone(), |cell| {
+            let cell = cell.clone();
+            // As setOurSearch would record it, without its reconcile: the link is still open when the match arrives.
+            tokio::spawn(async move { cell.get().unwrap().set_our_search_field(OurSearch::Playing) });
+        });
+        let a = t.player(1, with(move |o| o.peer_ping = Some(hook))).await;
+        let _ = cell.set(a.brawlback.clone());
+        a.searching(OurSearch::Searching);
+        b.searching(OurSearch::Searching);
+        until(|| b.started() == 1, "the other player's Dolphin", WAIT).await;
+        until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
+        assert_eq!(a.started(), 0);
+        assert_eq!(a.closed(), 0);
+        assert!(a.brawlback.state().r#match.is_none());
+        assert!(a.logged("came too late"));
+        assert!(t.events("match_ended").iter().any(|e| e["player"] == "test-player-1"));
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn declines_a_candidate_when_our_own_search_is_over_by_the_time_the_check_is_done() {
-    let t = T::new().await;
-    let b = t.player(2, PlayerOpts::default()).await;
-    let cell = Arc::new(OnceLock::<Brawlback>::new());
-    let hook = ping_then(cell.clone(), |cell| cell.get().unwrap().set_our_search_field(OurSearch::Playing));
-    let a = t.player(1, with(move |o| o.peer_ping = Some(hook))).await;
-    let _ = cell.set(a.brawlback.clone());
-    a.searching(OurSearch::Searching);
-    b.searching(OurSearch::Searching);
-    until(|| !t.events("match_declined").is_empty(), "the decline", WAIT).await;
-    assert_eq!(a.started(), 0);
-    assert_eq!(b.started(), 0);
-    until(|| t.seen_queue(&b).as_deref() == Some("searching"), "the other player to search on", WAIT).await;
-    t.finish().await;
+    again_when_held_up("declines_a_candidate_when_our_own_search_is_over_by_the_time_the_check_is_done", || async {
+        let t = T::new().await;
+        let b = t.player(2, PlayerOpts::default()).await;
+        let cell = Arc::new(OnceLock::<Brawlback>::new());
+        let hook = ping_then(cell.clone(), |cell| cell.get().unwrap().set_our_search_field(OurSearch::Playing));
+        let a = t.player(1, with(move |o| o.peer_ping = Some(hook))).await;
+        let _ = cell.set(a.brawlback.clone());
+        a.searching(OurSearch::Searching);
+        b.searching(OurSearch::Searching);
+        until(|| !t.events("match_declined").is_empty(), "the decline", WAIT).await;
+        assert_eq!(a.started(), 0);
+        assert_eq!(b.started(), 0);
+        until(|| t.seen_queue(&b).as_deref() == Some("searching"), "the other player to search on", WAIT).await;
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn plays_with_the_players_delay_and_buffer_frames_as_brawlbacks_client_does() {
-    let t = T::new().await;
-    // Player 1 picked both; player 2 left them to Brawlback's Dolphin.
-    let a = t.player(1, with(|o| o.latency = Some(Arc::new(|| BrawlbackLatency { delay: Some(3.0), buffer: Some(7.0), max_ping: 150.0 })))).await;
-    let b = t.player(2, PlayerOpts { disc_md5: Some(OTHER_LISTED_DISC.into()), ..Default::default() }).await;
-    a.searching(OurSearch::Searching);
-    b.searching(OurSearch::Searching);
-    until(|| a.started() == 1 && b.started() == 1, "both Dolphins to start", WAIT).await;
-    let joins = t.events("queue_join");
-    ppo_common::assert_json_eq!(joins.iter().find(|e| e["player"] == "test-player-1").unwrap()["rollback_window_override"], json!(7));
-    ppo_common::assert_json_eq!(joins.iter().find(|e| e["player"] == "test-player-2").unwrap()["rollback_window_override"], Value::Null);
-    // The buffer is the match's (the server settles one for everyone: it is fingerprinted); the delay each player's.
-    ppo_common::assert_json_eq!(a.started_at(0)["rollback_window_override"], json!(7));
-    ppo_common::assert_json_eq!(b.started_at(0)["rollback_window_override"], json!(7));
-    assert_eq!(a.d.lock().unwrap().delays, vec![Some(3.0)]);
-    assert_eq!(b.d.lock().unwrap().delays, vec![None]);
-    t.finish().await;
+    again_when_held_up("plays_with_the_players_delay_and_buffer_frames_as_brawlbacks_client_does", || async {
+        let t = T::new().await;
+        // Player 1 picked both; player 2 left them to Brawlback's Dolphin.
+        let a = t.player(1, with(|o| o.latency = Some(Arc::new(|| BrawlbackLatency { delay: Some(3.0), buffer: Some(7.0), max_ping: 150.0 })))).await;
+        let b = t.player(2, PlayerOpts { disc_md5: Some(OTHER_LISTED_DISC.into()), ..Default::default() }).await;
+        a.searching(OurSearch::Searching);
+        b.searching(OurSearch::Searching);
+        until(|| a.started() == 1 && b.started() == 1, "both Dolphins to start", WAIT).await;
+        let joins = t.events("queue_join");
+        ppo_common::assert_json_eq!(joins.iter().find(|e| e["player"] == "test-player-1").unwrap()["rollback_window_override"], json!(7));
+        ppo_common::assert_json_eq!(joins.iter().find(|e| e["player"] == "test-player-2").unwrap()["rollback_window_override"], Value::Null);
+        // The buffer is the match's (the server settles one for everyone: it is fingerprinted); the delay each player's.
+        ppo_common::assert_json_eq!(a.started_at(0)["rollback_window_override"], json!(7));
+        ppo_common::assert_json_eq!(b.started_at(0)["rollback_window_override"], json!(7));
+        assert_eq!(a.d.lock().unwrap().delays, vec![Some(3.0)]);
+        assert_eq!(b.d.lock().unwrap().delays, vec![None]);
+        t.finish().await;
+    })
+    .await;
 }
 
 fn ping_of(ping_ms: f64) -> PeerPingFn {
@@ -978,521 +1018,572 @@ fn ping_of(ping_ms: f64) -> PeerPingFn {
 
 #[tokio::test]
 async fn declines_a_candidate_whose_ping_is_above_the_players_max_ping() {
-    let t = T::new().await;
-    let strict = t.player(1, with(|o| o.peer_ping = Some(ping_of(160.0)))).await;
-    let other = t.player(2, with(|o| o.peer_ping = Some(ping_of(160.0)))).await;
-    strict.searching(OurSearch::Searching);
-    other.searching(OurSearch::Searching);
-    // Brawlback's default limit (150 ms) for both: 160 ms is too far.
-    until(|| !t.events("match_declined").is_empty(), "the decline", WAIT).await;
-    assert_eq!(strict.started(), 0);
-    assert!(strict.logged("160 ms (limit 150 ms), declined"));
-    strict.searching(OurSearch::Idle);
-    other.searching(OurSearch::Idle);
-    until(|| t.seen(&strict).is_none() && t.seen(&other).is_none(), "both links to close", WAIT).await;
+    again_when_held_up("declines_a_candidate_whose_ping_is_above_the_players_max_ping", || async {
+        let t = T::new().await;
+        let strict = t.player(1, with(|o| o.peer_ping = Some(ping_of(160.0)))).await;
+        let other = t.player(2, with(|o| o.peer_ping = Some(ping_of(160.0)))).await;
+        strict.searching(OurSearch::Searching);
+        other.searching(OurSearch::Searching);
+        // Brawlback's default limit (150 ms) for both: 160 ms is too far.
+        until(|| !t.events("match_declined").is_empty(), "the decline", WAIT).await;
+        assert_eq!(strict.started(), 0);
+        assert!(strict.logged("160 ms (limit 150 ms), declined"));
+        strict.searching(OurSearch::Idle);
+        other.searching(OurSearch::Idle);
+        until(|| t.seen(&strict).is_none() && t.seen(&other).is_none(), "both links to close", WAIT).await;
 
-    // Both allow 200 ms: the same connection plays.
-    let lenient = |o: &mut BrawlbackOptions| {
-        o.peer_ping = Some(ping_of(160.0));
-        o.latency = Some(Arc::new(|| BrawlbackLatency { delay: None, buffer: None, max_ping: 200.0 }));
-    };
-    let a = t.player(3, with(lenient)).await;
-    let b = t.player(4, with(lenient)).await;
-    a.searching(OurSearch::Searching);
-    b.searching(OurSearch::Searching);
-    until(|| a.started() == 1 && b.started() == 1, "both Dolphins to start", WAIT).await;
-    assert!(a.started_at(0).get("rollback_window_override").is_none());
-    t.finish().await;
+        // Both allow 200 ms: the same connection plays.
+        let lenient = |o: &mut BrawlbackOptions| {
+            o.peer_ping = Some(ping_of(160.0));
+            o.latency = Some(Arc::new(|| BrawlbackLatency { delay: None, buffer: None, max_ping: 200.0 }));
+        };
+        let a = t.player(3, with(lenient)).await;
+        let b = t.player(4, with(lenient)).await;
+        a.searching(OurSearch::Searching);
+        b.searching(OurSearch::Searching);
+        until(|| a.started() == 1 && b.started() == 1, "both Dolphins to start", WAIT).await;
+        assert!(a.started_at(0).get("rollback_window_override").is_none());
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn ends_a_match_the_server_cancels_before_the_game_started() {
-    let t = T::new().await;
-    let a = t.player(1, PlayerOpts::default()).await;
-    let b = t.player(2, PlayerOpts::default()).await;
-    a.searching(OurSearch::Searching);
-    b.searching(OurSearch::Searching);
-    until(|| a.started() == 1, "Dolphin to start", WAIT).await;
-    t.fake.cancel_match(a.started_at(0)["match_id"].as_str().unwrap(), Some("The other player left"));
-    until(|| a.d.lock().unwrap().stopped == 1, "Dolphin to be ended", WAIT).await;
-    until(|| a.brawlback.state().r#match.is_none(), "the match to end", WAIT).await;
-    // A game that already runs is not ended by the server's word.
-    until(|| b.brawlback.state().r#match.is_none() || b.started() == 1, "b", WAIT).await;
-    t.finish().await;
+    again_when_held_up("ends_a_match_the_server_cancels_before_the_game_started", || async {
+        let t = T::new().await;
+        let a = t.player(1, PlayerOpts::default()).await;
+        let b = t.player(2, PlayerOpts::default()).await;
+        a.searching(OurSearch::Searching);
+        b.searching(OurSearch::Searching);
+        until(|| a.started() == 1, "Dolphin to start", WAIT).await;
+        t.fake.cancel_match(a.started_at(0)["match_id"].as_str().unwrap(), Some("The other player left"));
+        until(|| a.d.lock().unwrap().stopped == 1, "Dolphin to be ended", WAIT).await;
+        until(|| a.brawlback.state().r#match.is_none(), "the match to end", WAIT).await;
+        // A game that already runs is not ended by the server's word.
+        until(|| b.brawlback.state().r#match.is_none() || b.started() == 1, "b", WAIT).await;
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn signs_out_when_the_server_no_longer_knows_the_session() {
-    let t = T::new().await;
-    let a = t.player(1, PlayerOpts::default()).await;
-    {
-        let mut data = a.d.lock().unwrap();
-        let account = data.session.as_ref().unwrap().account.clone();
-        data.session = Some(BrawlbackSession { token: "not a session".into(), account });
-    }
-    let mut o = t.options_of(&a);
-    let d = a.d.clone();
-    o.save_session = Arc::new(move |session| {
-        d.lock().unwrap().session = session;
-        Box::pin(async { Ok(()) })
-    });
-    let again = Brawlback::new(o);
-    again.load().await;
-    again.set_our_search(OurSearch::Searching);
-    until(|| again.state().status == BrawlbackStatus::SignedOut, "the sign-out", WAIT).await;
-    assert!(a.d.lock().unwrap().session.is_none());
-    assert_eq!(again.state().connection, BrawlbackConnection::Off);
-    again.dispose();
-    t.finish().await;
+    again_when_held_up("signs_out_when_the_server_no_longer_knows_the_session", || async {
+        let t = T::new().await;
+        let a = t.player(1, PlayerOpts::default()).await;
+        {
+            let mut data = a.d.lock().unwrap();
+            let account = data.session.as_ref().unwrap().account.clone();
+            data.session = Some(BrawlbackSession { token: "not a session".into(), account });
+        }
+        let mut o = t.options_of(&a);
+        let d = a.d.clone();
+        o.save_session = Arc::new(move |session| {
+            d.lock().unwrap().session = session;
+            Box::pin(async { Ok(()) })
+        });
+        let again = Brawlback::new(o);
+        again.load().await;
+        again.set_our_search(OurSearch::Searching);
+        until(|| again.state().status == BrawlbackStatus::SignedOut, "the sign-out", WAIT).await;
+        assert!(a.d.lock().unwrap().session.is_none());
+        assert_eq!(again.state().connection, BrawlbackConnection::Off);
+        again.dispose();
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn connects_an_account_then_gets_dolphin_the_card_and_the_disc_by_itself() {
-    let t = T::new().await;
-    let zip_file = t.path(&["Brawlback-Windows.zip"]);
-    std::fs::write(&zip_file, release_zip()).unwrap();
-    let pplus_zip = t.path(&["pplus.zip"]);
-    std::fs::write(&pplus_zip, make_zip(&[ZipSource::new("user/Wii/sd.raw", CARD_DATA.to_vec())])).unwrap();
-    let a = t
-        .player(
-            1,
-            PlayerOpts {
-                fresh: true,
-                signed_in: false,
-                options: Some(Box::new(move |o| {
-                    o.test_player = Some(7.0);
-                    o.release = Some(release("v1.0.0", &zip_file));
-                    o.pplus_zip_url = Some(file_url(&pplus_zip));
-                })),
-                ..Default::default()
-            },
-        )
-        .await;
-    assert_eq!(a.brawlback.state().status, BrawlbackStatus::SignedOut);
-    let state = a.brawlback.connect("sign-in").await.unwrap();
-    assert_like!(serde_json::to_value(&state.account).unwrap(), json!({ "id": "test-player-7", "displayName": "Player 7" }));
-    assert_eq!(a.d.lock().unwrap().saved.last().unwrap().as_ref().unwrap().account.id, "test-player-7");
+    again_when_held_up("connects_an_account_then_gets_dolphin_the_card_and_the_disc_by_itself", || async {
+        let t = T::new().await;
+        let zip_file = t.path(&["Brawlback-Windows.zip"]);
+        std::fs::write(&zip_file, release_zip()).unwrap();
+        let pplus_zip = t.path(&["pplus.zip"]);
+        std::fs::write(&pplus_zip, make_zip(&[ZipSource::new("user/Wii/sd.raw", CARD_DATA.to_vec())])).unwrap();
+        let a = t
+            .player(
+                1,
+                PlayerOpts {
+                    fresh: true,
+                    signed_in: false,
+                    options: Some(Box::new(move |o| {
+                        o.test_player = Some(7.0);
+                        o.release = Some(release("v1.0.0", &zip_file));
+                        o.pplus_zip_url = Some(file_url(&pplus_zip));
+                    })),
+                    ..Default::default()
+                },
+            )
+            .await;
+        assert_eq!(a.brawlback.state().status, BrawlbackStatus::SignedOut);
+        let state = a.brawlback.connect("sign-in").await.unwrap();
+        assert_like!(serde_json::to_value(&state.account).unwrap(), json!({ "id": "test-player-7", "displayName": "Player 7" }));
+        assert_eq!(a.d.lock().unwrap().saved.last().unwrap().as_ref().unwrap().account.id, "test-player-7");
 
-    // v1.0.0 pairs by the disc's MD5, read by Brawlback's Dolphin, which this test has none of:
-    // the set-up gets that far.
-    a.brawlback.set_up(false).await;
-    let client = join(&[&a.root, "client"]);
-    let exists = |parts: &[&str]| std::path::Path::new(&join(&[&[client.as_str()][..], parts].concat())).exists();
-    assert_eq!(std::fs::read_to_string(join(&[&client, "Dolphin", EXECUTABLE])).unwrap(), "their dolphin");
-    assert!(!exists(&["Dolphin", "Dolphin.pdb"]));
-    assert!(!exists(&["Dolphin", "Updater.exe"]));
-    assert!(!exists(&["Brawlback Client.exe"]));
-    // The other games' configs come along, without their SD cards.
-    assert!(exists(&["GameConfigs", "vbrawl", "game.json"]));
-    assert!(!exists(&["GameConfigs", "vbrawl", "vBrawl_V4.raw"]));
-    assert_eq!(std::fs::read_to_string(join(&[&client, "GameConfigs", "project-plus", "codes.ini"])).unwrap(), CODES);
-    assert_eq!(std::fs::read(join(&[&a.root, "sd.raw"])).unwrap(), CARD_DATA);
-    assert_like!(
-        a.state(),
-        json!({
-            "status": "needsDisc",
-            "dolphin": { "installed": { "version": "v1.0.0" }, "latest": { "version": "v1.0.0" } },
-            "cardReady": true,
-            "job": null,
-        })
-    );
-    assert!(a.brawlback.state().error.is_some_and(|e| !e.is_empty()));
-    // Every step showed as a job on the way.
-    assert_eq!(a.job_kinds(), vec!["card", "disc", "dolphin"]);
+        // v1.0.0 pairs by the disc's MD5, read by Brawlback's Dolphin, which this test has none of:
+        // the set-up gets that far.
+        a.brawlback.set_up(false).await;
+        let client = join(&[&a.root, "client"]);
+        let exists = |parts: &[&str]| std::path::Path::new(&join(&[&[client.as_str()][..], parts].concat())).exists();
+        assert_eq!(std::fs::read_to_string(join(&[&client, "Dolphin", EXECUTABLE])).unwrap(), "their dolphin");
+        assert!(!exists(&["Dolphin", "Dolphin.pdb"]));
+        assert!(!exists(&["Dolphin", "Updater.exe"]));
+        assert!(!exists(&["Brawlback Client.exe"]));
+        // The other games' configs come along, without their SD cards.
+        assert!(exists(&["GameConfigs", "vbrawl", "game.json"]));
+        assert!(!exists(&["GameConfigs", "vbrawl", "vBrawl_V4.raw"]));
+        assert_eq!(std::fs::read_to_string(join(&[&client, "GameConfigs", "project-plus", "codes.ini"])).unwrap(), CODES);
+        assert_eq!(std::fs::read(join(&[&a.root, "sd.raw"])).unwrap(), CARD_DATA);
+        assert_like!(
+            a.state(),
+            json!({
+                "status": "needsDisc",
+                "dolphin": { "installed": { "version": "v1.0.0" }, "latest": { "version": "v1.0.0" } },
+                "cardReady": true,
+                "job": null,
+            })
+        );
+        assert!(a.brawlback.state().error.is_some_and(|e| !e.is_empty()));
+        // Every step showed as a job on the way.
+        assert_eq!(a.job_kinds(), vec!["card", "disc", "dolphin"]);
 
-    a.brawlback.disconnect().await.unwrap();
-    assert_like!(a.state(), json!({ "status": "signedOut", "account": null }));
-    assert!(a.d.lock().unwrap().session.is_none());
-    // What was downloaded stays until Remove.
-    assert!(exists(&["Dolphin", EXECUTABLE]));
-    a.brawlback.remove().await.unwrap();
-    assert!(!std::path::Path::new(&a.root).exists());
-    t.finish().await;
+        a.brawlback.disconnect().await.unwrap();
+        assert_like!(a.state(), json!({ "status": "signedOut", "account": null }));
+        assert!(a.d.lock().unwrap().session.is_none());
+        // What was downloaded stays until Remove.
+        assert!(exists(&["Dolphin", EXECUTABLE]));
+        a.brawlback.remove().await.unwrap();
+        assert!(!std::path::Path::new(&a.root).exists());
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn takes_the_card_from_the_one_on_this_pc_when_that_is_the_releases() {
-    let t = T::new().await;
-    let zip_file = t.path(&["Brawlback-Windows.zip"]);
-    std::fs::write(&zip_file, release_zip()).unwrap();
-    let local = t.path(&["installed-sd.raw"]);
-    std::fs::write(&local, CARD_DATA).unwrap();
-    let missing = t.path(&["missing.zip"]);
-    let a = t
-        .player(
-            1,
-            PlayerOpts {
-                fresh: true,
-                options: Some(Box::new(move |o| {
-                    o.release = Some(release("v9.9.9", &zip_file));
-                    o.local_card = Arc::new(move || Some(local.clone()));
-                    // No Project+ download may be needed.
-                    o.pplus_zip_url = Some(file_url(&missing));
-                })),
-                ..Default::default()
-            },
-        )
-        .await;
-    a.brawlback.set_up(false).await;
-    assert_eq!(std::fs::read(join(&[&a.root, "sd.raw"])).unwrap(), CARD_DATA);
-    assert!(a.brawlback.state().card_ready);
-    let mut phases: Vec<String> = Vec::new();
-    for s in &a.d.lock().unwrap().states {
-        if let Some(job) = s.job.as_ref().filter(|j| j.kind == JobKind::Card) {
-            let phase = serde_json::to_value(job.phase).unwrap().as_str().unwrap().to_string();
-            if !phases.contains(&phase) {
-                phases.push(phase);
+    again_when_held_up("takes_the_card_from_the_one_on_this_pc_when_that_is_the_releases", || async {
+        let t = T::new().await;
+        let zip_file = t.path(&["Brawlback-Windows.zip"]);
+        std::fs::write(&zip_file, release_zip()).unwrap();
+        let local = t.path(&["installed-sd.raw"]);
+        std::fs::write(&local, CARD_DATA).unwrap();
+        let missing = t.path(&["missing.zip"]);
+        let a = t
+            .player(
+                1,
+                PlayerOpts {
+                    fresh: true,
+                    options: Some(Box::new(move |o| {
+                        o.release = Some(release("v9.9.9", &zip_file));
+                        o.local_card = Arc::new(move || Some(local.clone()));
+                        // No Project+ download may be needed.
+                        o.pplus_zip_url = Some(file_url(&missing));
+                    })),
+                    ..Default::default()
+                },
+            )
+            .await;
+        a.brawlback.set_up(false).await;
+        assert_eq!(std::fs::read(join(&[&a.root, "sd.raw"])).unwrap(), CARD_DATA);
+        assert!(a.brawlback.state().card_ready);
+        let mut phases: Vec<String> = Vec::new();
+        for s in &a.d.lock().unwrap().states {
+            if let Some(job) = s.job.as_ref().filter(|j| j.kind == JobKind::Card) {
+                let phase = serde_json::to_value(job.phase).unwrap().as_str().unwrap().to_string();
+                if !phases.contains(&phase) {
+                    phases.push(phase);
+                }
             }
         }
-    }
-    phases.sort();
-    assert_eq!(phases, vec!["copy", "verify"]);
-    t.finish().await;
+        phases.sort();
+        assert_eq!(phases, vec!["copy", "verify"]);
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn cancels_the_sign_in_pages_wait() {
-    let t = T::new().await;
-    let a = t
-        .player(
-            1,
-            PlayerOpts {
-                signed_in: false,
-                options: Some(Box::new(|o| {
-                    o.sign_in = Some(Arc::new(|opts| {
-                        Box::pin(async move {
-                            if let Some(signal) = opts.signal {
-                                signal.cancelled().await;
-                            } else {
-                                std::future::pending::<()>().await;
-                            }
-                            // `new (class extends Error {})("Cancelled")`: not the sign-in's own SignInCancelled.
-                            Err(ppo_brawlback::auth::SignInError::Failed("Cancelled".into()))
-                        })
-                    }));
-                })),
-                ..Default::default()
-            },
-        )
-        .await;
-    let brawlback = a.brawlback.clone();
-    let connecting = tokio::spawn(async move { brawlback.connect("sign-in").await });
-    until(|| a.brawlback.state().status == BrawlbackStatus::SigningIn, "the sign-in to start", WAIT).await;
-    a.brawlback.cancel_connect();
-    assert!(connecting.await.unwrap().is_err());
-    assert_eq!(a.brawlback.state().status, BrawlbackStatus::SignedOut);
-    t.finish().await;
+    again_when_held_up("cancels_the_sign_in_pages_wait", || async {
+        let t = T::new().await;
+        let a = t
+            .player(
+                1,
+                PlayerOpts {
+                    signed_in: false,
+                    options: Some(Box::new(|o| {
+                        o.sign_in = Some(Arc::new(|opts| {
+                            Box::pin(async move {
+                                if let Some(signal) = opts.signal {
+                                    signal.cancelled().await;
+                                } else {
+                                    std::future::pending::<()>().await;
+                                }
+                                // `new (class extends Error {})("Cancelled")`: not the sign-in's own SignInCancelled.
+                                Err(ppo_brawlback::auth::SignInError::Failed("Cancelled".into()))
+                            })
+                        }));
+                    })),
+                    ..Default::default()
+                },
+            )
+            .await;
+        let brawlback = a.brawlback.clone();
+        let connecting = tokio::spawn(async move { brawlback.connect("sign-in").await });
+        until(|| a.brawlback.state().status == BrawlbackStatus::SigningIn, "the sign-in to start", WAIT).await;
+        a.brawlback.cancel_connect();
+        assert!(connecting.await.unwrap().is_err());
+        assert_eq!(a.brawlback.state().status, BrawlbackStatus::SignedOut);
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn signs_in_on_the_latest_releases_server_when_no_release_is_installed_yet() {
-    let t = T::new().await;
-    // Brawlback v1.0.3 moved its server; a launcher with nothing installed signed in on the old one.
-    let zip_file = t.path(&["Brawlback-Windows.zip"]);
-    std::fs::write(&zip_file, release_zip()).unwrap();
-    let pplus_zip = t.path(&["pplus.zip"]);
-    std::fs::write(&pplus_zip, make_zip(&[ZipSource::new("user/Wii/sd.raw", CARD_DATA.to_vec())])).unwrap();
-    let asked = Arc::new(Mutex::new(Vec::<String>::new()));
-    let server_url = t.fake.server_url.clone();
-    let asking = asked.clone();
-    let a = t
-        .player(
-            1,
-            PlayerOpts {
-                fresh: true,
-                signed_in: false,
-                options: Some(Box::new(move |o| {
-                    // No fixed server: only the release's own settings lead to the stand-in.
-                    o.server_url = None;
-                    o.test_player = Some(7.0);
-                    o.release = Some(release("v1.0.3", &zip_file));
-                    o.release_settings = Some(Arc::new(move |version, _| {
-                        asking.lock().unwrap().push(version);
-                        let server_url = server_url.clone();
-                        Box::pin(async move { ReleaseSettings { server_url: Some(server_url), workos_client_id: None, card: None } })
-                    }));
-                    o.pplus_zip_url = Some(file_url(&pplus_zip));
-                })),
-                ..Default::default()
-            },
-        )
-        .await;
-    let state = a.brawlback.connect("sign-in").await.unwrap();
-    assert_eq!(state.account.unwrap().id, "test-player-7");
-    assert_eq!(*asked.lock().unwrap(), vec!["v1.0.3"]);
-    assert!(a.logged("the latest release v1.0.3 has server"));
-    // The install that follows reads the same release's settings for itself.
-    a.brawlback.set_up(false).await;
-    assert_eq!(*asked.lock().unwrap(), vec!["v1.0.3", "v1.0.3"]);
-    assert_eq!(a.brawlback.state().account.unwrap().id, "test-player-7");
-    t.finish().await;
+    again_when_held_up("signs_in_on_the_latest_releases_server_when_no_release_is_installed_yet", || async {
+        let t = T::new().await;
+        // Brawlback v1.0.3 moved its server; a launcher with nothing installed signed in on the old one.
+        let zip_file = t.path(&["Brawlback-Windows.zip"]);
+        std::fs::write(&zip_file, release_zip()).unwrap();
+        let pplus_zip = t.path(&["pplus.zip"]);
+        std::fs::write(&pplus_zip, make_zip(&[ZipSource::new("user/Wii/sd.raw", CARD_DATA.to_vec())])).unwrap();
+        let asked = Arc::new(Mutex::new(Vec::<String>::new()));
+        let server_url = t.fake.server_url.clone();
+        let asking = asked.clone();
+        let a = t
+            .player(
+                1,
+                PlayerOpts {
+                    fresh: true,
+                    signed_in: false,
+                    options: Some(Box::new(move |o| {
+                        // No fixed server: only the release's own settings lead to the stand-in.
+                        o.server_url = None;
+                        o.test_player = Some(7.0);
+                        o.release = Some(release("v1.0.3", &zip_file));
+                        o.release_settings = Some(Arc::new(move |version, _| {
+                            asking.lock().unwrap().push(version);
+                            let server_url = server_url.clone();
+                            Box::pin(async move { ReleaseSettings { server_url: Some(server_url), workos_client_id: None, card: None } })
+                        }));
+                        o.pplus_zip_url = Some(file_url(&pplus_zip));
+                    })),
+                    ..Default::default()
+                },
+            )
+            .await;
+        let state = a.brawlback.connect("sign-in").await.unwrap();
+        assert_eq!(state.account.unwrap().id, "test-player-7");
+        assert_eq!(*asked.lock().unwrap(), vec!["v1.0.3"]);
+        assert!(a.logged("the latest release v1.0.3 has server"));
+        // The install that follows reads the same release's settings for itself.
+        a.brawlback.set_up(false).await;
+        assert_eq!(*asked.lock().unwrap(), vec!["v1.0.3", "v1.0.3"]);
+        assert_eq!(a.brawlback.state().account.unwrap().id, "test-player-7");
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn names_a_test_player_after_stagings_account_again_after_a_disconnect() {
-    let t = T::new().await;
-    let a = t
-        .player(
-            1,
-            PlayerOpts {
-                fresh: true,
-                signed_in: false,
-                options: Some(Box::new(|o| {
-                    o.test_player = Some(3.0);
-                    o.test_name = Some("Red".into());
-                })),
-                ..Default::default()
-            },
-        )
-        .await;
-    let account = a.brawlback.connect("sign-in").await.unwrap().account.unwrap();
-    assert_eq!((account.id.as_str(), account.display_name.as_str()), ("test-player-3", "Red"));
-    a.brawlback.disconnect().await.unwrap();
-    assert_eq!(a.brawlback.state().status, BrawlbackStatus::SignedOut);
-    let account = a.brawlback.connect("sign-in").await.unwrap().account.unwrap();
-    assert_eq!((account.id.as_str(), account.display_name.as_str()), ("test-player-3", "Red"));
-    t.finish().await;
+    again_when_held_up("names_a_test_player_after_stagings_account_again_after_a_disconnect", || async {
+        let t = T::new().await;
+        let a = t
+            .player(
+                1,
+                PlayerOpts {
+                    fresh: true,
+                    signed_in: false,
+                    options: Some(Box::new(|o| {
+                        o.test_player = Some(3.0);
+                        o.test_name = Some("Red".into());
+                    })),
+                    ..Default::default()
+                },
+            )
+            .await;
+        let account = a.brawlback.connect("sign-in").await.unwrap().account.unwrap();
+        assert_eq!((account.id.as_str(), account.display_name.as_str()), ("test-player-3", "Red"));
+        a.brawlback.disconnect().await.unwrap();
+        assert_eq!(a.brawlback.state().status, BrawlbackStatus::SignedOut);
+        let account = a.brawlback.connect("sign-in").await.unwrap().account.unwrap();
+        assert_eq!((account.id.as_str(), account.display_name.as_str()), ("test-player-3", "Red"));
+        t.finish().await;
+    })
+    .await;
 }
 
 // ---- rooms ----
 
 #[tokio::test]
 async fn lists_brawlbacks_rooms_while_a_page_shows_them_and_says_which_it_can_play() {
-    let t = T::new().await;
-    let a = t.player(1, PlayerOpts::default()).await;
-    let host = t.other_player(2).await;
-    let other = t.other_player(3).await;
-    let third = t.other_player(4).await;
-    t.host(&host, "project-plus", json!({ "name": "P+ friendlies" })).await;
-    t.host(&other, "brawl", json!({ "name": "vanilla", "password": "secret", "max_players": 4 })).await;
-    t.host(&third, "dolphin:GALE01:2:0:0:1:1", json!({ "game_name": "Super Smash Bros. Melee" })).await;
-    assert!(a.brawlback.state().rooms.is_none());
-    assert!(t.seen(&a).is_none());
+    again_when_held_up("lists_brawlbacks_rooms_while_a_page_shows_them_and_says_which_it_can_play", || async {
+        let t = T::new().await;
+        let a = t.player(1, PlayerOpts::default()).await;
+        let host = t.other_player(2).await;
+        let other = t.other_player(3).await;
+        let third = t.other_player(4).await;
+        t.host(&host, "project-plus", json!({ "name": "P+ friendlies" })).await;
+        t.host(&other, "brawl", json!({ "name": "vanilla", "password": "secret", "max_players": 4 })).await;
+        t.host(&third, "dolphin:GALE01:2:0:0:1:1", json!({ "game_name": "Super Smash Bros. Melee" })).await;
+        assert!(a.brawlback.state().rooms.is_none());
+        assert!(t.seen(&a).is_none());
 
-    a.brawlback.watch_rooms(true);
-    until(|| rooms_len(&a) == Some(3), "the list", WAIT).await;
-    assert_like!(
-        a.state()["rooms"].clone(),
-        json!([
-            { "name": "P+ friendlies", "game": "project-plus", "gameName": "Project+", "players": 1, "maxPlayers": 2, "locked": false, "playable": "yes" },
-            // Vanilla Brawl's SD card comes with the join.
-            { "name": "vanilla", "gameName": "Super Smash Bros. Brawl", "maxPlayers": 4, "locked": true, "playable": "download" },
-            // A disc the launcher has no way to start: named as its host's client named it.
-            { "gameName": "Super Smash Bros. Melee", "playable": "no" },
-        ])
-    );
-    // Listed as online there only for this, and not to be challenged.
-    assert_eq!(t.seen(&a).unwrap().availability, "away");
-    assert_eq!(a.brawlback.state().connection, BrawlbackConnection::Online);
+        a.brawlback.watch_rooms(true);
+        until(|| rooms_len(&a) == Some(3), "the list", WAIT).await;
+        assert_like!(
+            a.state()["rooms"].clone(),
+            json!([
+                { "name": "P+ friendlies", "game": "project-plus", "gameName": "Project+", "players": 1, "maxPlayers": 2, "locked": false, "playable": "yes" },
+                // Vanilla Brawl's SD card comes with the join.
+                { "name": "vanilla", "gameName": "Super Smash Bros. Brawl", "maxPlayers": 4, "locked": true, "playable": "download" },
+                // A disc the launcher has no way to start: named as its host's client named it.
+                { "gameName": "Super Smash Bros. Melee", "playable": "no" },
+            ])
+        );
+        // Listed as online there only for this, and not to be challenged.
+        assert_eq!(t.seen(&a).unwrap().availability, "away");
+        assert_eq!(a.brawlback.state().connection, BrawlbackConnection::Online);
 
-    // A room that closes leaves the list at the next look.
-    third.leave();
-    until(|| rooms_len(&a) == Some(2), "the list to follow", WAIT).await;
+        // A room that closes leaves the list at the next look.
+        third.leave();
+        until(|| rooms_len(&a) == Some(2), "the list to follow", WAIT).await;
 
-    a.brawlback.watch_rooms(false);
-    until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
-    assert_like!(a.state(), json!({ "rooms": null, "connection": "off" }));
-    t.finish().await;
+        a.brawlback.watch_rooms(false);
+        until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
+        assert_like!(a.state(), json!({ "rooms": null, "connection": "off" }));
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn lists_rooms_for_a_player_who_has_not_set_up_as_not_playable_yet() {
-    let t = T::new().await;
-    let a = t.player(1, PlayerOpts { fresh: true, ..Default::default() }).await;
-    let host = t.other_player(2).await;
-    t.host(&host, "project-plus", json!({})).await;
-    a.brawlback.watch_rooms(true);
-    until(|| rooms_len(&a) == Some(1), "the list", WAIT).await;
-    let room = a.brawlback.state().rooms.unwrap().remove(0);
-    assert_eq!(room.playable, BrawlbackRoomPlayable::SetUp);
-    let err = a.brawlback.join_room(&room.id, "").await.unwrap_err();
-    assert!(err.message().contains("not set up"), "{err}");
-    // Signed out: nothing is listed and nothing connects.
-    let b = t.player(5, PlayerOpts { signed_in: false, ..Default::default() }).await;
-    b.brawlback.watch_rooms(true);
-    sleep(150).await;
-    assert!(b.brawlback.state().rooms.is_none());
-    assert!(!t.fake.players().iter().any(|p| p.id == "test-player-5"));
-    t.finish().await;
+    again_when_held_up("lists_rooms_for_a_player_who_has_not_set_up_as_not_playable_yet", || async {
+        let t = T::new().await;
+        let a = t.player(1, PlayerOpts { fresh: true, ..Default::default() }).await;
+        let host = t.other_player(2).await;
+        t.host(&host, "project-plus", json!({})).await;
+        a.brawlback.watch_rooms(true);
+        until(|| rooms_len(&a) == Some(1), "the list", WAIT).await;
+        let room = a.brawlback.state().rooms.unwrap().remove(0);
+        assert_eq!(room.playable, BrawlbackRoomPlayable::SetUp);
+        let err = a.brawlback.join_room(&room.id, "").await.unwrap_err();
+        assert!(err.message().contains("not set up"), "{err}");
+        // Signed out: nothing is listed and nothing connects.
+        let b = t.player(5, PlayerOpts { signed_in: false, ..Default::default() }).await;
+        b.brawlback.watch_rooms(true);
+        sleep(150).await;
+        assert!(b.brawlback.state().rooms.is_none());
+        assert!(!t.fake.players().iter().any(|p| p.id == "test-player-5"));
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn joins_a_room_and_plays_when_its_host_starts_our_game_closes_brawlbacks_dolphin_starts() {
-    let t = T::new().await;
-    let a = t.player(1, PlayerOpts::default()).await;
-    let host = t.other_player(2).await;
-    let id = t.host(&host, "project-plus", json!({ "name": "P+ friendlies" })).await;
-    a.brawlback.watch_rooms(true);
-    until(|| rooms_len(&a) == Some(1), "the list", WAIT).await;
-    a.brawlback.join_room(&id, "").await.unwrap();
-    assert_like!(
-        a.state()["room"].clone(),
-        json!({
-            "id": id,
-            "name": "P+ friendlies",
-            "gameName": "Project+",
-            "players": 2,
-            "members": [
-                { "id": "test-player-2", "name": "Player 2", "host": true, "me": false },
-                { "id": "test-player-1", "name": "Player 1", "host": false, "me": true },
-            ],
-        })
-    );
-    // One room at a time.
-    assert!(a.brawlback.join_room(&id, "").await.unwrap_err().message().contains("Already"));
+    again_when_held_up("joins_a_room_and_plays_when_its_host_starts_our_game_closes_brawlbacks_dolphin_starts", || async {
+        let t = T::new().await;
+        let a = t.player(1, PlayerOpts::default()).await;
+        let host = t.other_player(2).await;
+        let id = t.host(&host, "project-plus", json!({ "name": "P+ friendlies" })).await;
+        a.brawlback.watch_rooms(true);
+        until(|| rooms_len(&a) == Some(1), "the list", WAIT).await;
+        a.brawlback.join_room(&id, "").await.unwrap();
+        assert_like!(
+            a.state()["room"].clone(),
+            json!({
+                "id": id,
+                "name": "P+ friendlies",
+                "gameName": "Project+",
+                "players": 2,
+                "members": [
+                    { "id": "test-player-2", "name": "Player 2", "host": true, "me": false },
+                    { "id": "test-player-1", "name": "Player 1", "host": false, "me": true },
+                ],
+            })
+        );
+        // One room at a time.
+        assert!(a.brawlback.join_room(&id, "").await.unwrap_err().message().contains("Already"));
 
-    host.start();
-    until(|| a.started() == 1, "Brawlback's Dolphin to start", WAIT).await;
-    assert_eq!(a.closed(), 1);
-    assert_like!(a.started_at(0), json!({ "game": "project-plus", "seat": 2 }));
-    let game = a.d.lock().unwrap().games[0].clone().unwrap();
-    assert_eq!(game.ticket.game_id, "ID-Project+ Netplay Launcher");
-    assert_eq!(game.ticket.replay_name, "Project+");
-    assert_eq!(game.ticket.card_bytes, Some(CARD_DATA.len() as f64));
-    assert_eq!(game.ticket.card_sha256, Some(card().sha256));
-    assert_eq!(game.card, join(&[&a.root, "sd.raw"]));
-    assert_eq!(game.nand, join(&[&a.root, "nand"]));
-    assert_like!(a.state(), json!({ "room": null, "match": { "opponents": ["Player 2"] } }));
-    let dolphin = a.dolphin();
-    dolphin.status("started");
-    dolphin.exit(end("closed", true, "", Some(0)));
-    until(|| a.brawlback.state().r#match.is_none(), "the match to end", WAIT).await;
-    // The page still lists the rooms: the link stays for that.
-    assert!(t.seen(&a).is_some());
-    assert_eq!(a.brawlback.state().connection, BrawlbackConnection::Online);
-    t.finish().await;
+        host.start();
+        until(|| a.started() == 1, "Brawlback's Dolphin to start", WAIT).await;
+        assert_eq!(a.closed(), 1);
+        assert_like!(a.started_at(0), json!({ "game": "project-plus", "seat": 2 }));
+        let game = a.d.lock().unwrap().games[0].clone().unwrap();
+        assert_eq!(game.ticket.game_id, "ID-Project+ Netplay Launcher");
+        assert_eq!(game.ticket.replay_name, "Project+");
+        assert_eq!(game.ticket.card_bytes, Some(CARD_DATA.len() as f64));
+        assert_eq!(game.ticket.card_sha256, Some(card().sha256));
+        assert_eq!(game.card, join(&[&a.root, "sd.raw"]));
+        assert_eq!(game.nand, join(&[&a.root, "nand"]));
+        assert_like!(a.state(), json!({ "room": null, "match": { "opponents": ["Player 2"] } }));
+        let dolphin = a.dolphin();
+        dolphin.status("started");
+        dolphin.exit(end("closed", true, "", Some(0)));
+        until(|| a.brawlback.state().r#match.is_none(), "the match to end", WAIT).await;
+        // The page still lists the rooms: the link stays for that.
+        assert!(t.seen(&a).is_some());
+        assert_eq!(a.brawlback.state().connection, BrawlbackConnection::Online);
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn plays_a_rooms_match_whatever_the_unranked_switch_says_and_with_our_own_search_over() {
-    let t = T::new().await;
-    let a = t.player(1, PlayerOpts::default()).await;
-    a.enabled.store(false, Ordering::SeqCst);
-    let host = t.other_player(2).await;
-    let id = t.host(&host, "project-plus", json!({})).await;
-    a.brawlback.watch_rooms(true);
-    until(|| rooms_len(&a) == Some(1), "the list", WAIT).await;
-    a.brawlback.join_room(&id, "").await.unwrap();
-    a.brawlback.watch_rooms(false);
-    // In a room: the link stays without the page.
-    sleep(100).await;
-    assert!(t.seen(&a).is_some());
-    host.start();
-    until(|| a.started() == 1, "Brawlback's Dolphin to start", WAIT).await;
-    a.dolphin().exit(end("closed", true, "", Some(0)));
-    until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
-    t.finish().await;
+    again_when_held_up("plays_a_rooms_match_whatever_the_unranked_switch_says_and_with_our_own_search_over", || async {
+        let t = T::new().await;
+        let a = t.player(1, PlayerOpts::default()).await;
+        a.enabled.store(false, Ordering::SeqCst);
+        let host = t.other_player(2).await;
+        let id = t.host(&host, "project-plus", json!({})).await;
+        a.brawlback.watch_rooms(true);
+        until(|| rooms_len(&a) == Some(1), "the list", WAIT).await;
+        a.brawlback.join_room(&id, "").await.unwrap();
+        a.brawlback.watch_rooms(false);
+        // In a room: the link stays without the page.
+        sleep(100).await;
+        assert!(t.seen(&a).is_some());
+        host.start();
+        until(|| a.started() == 1, "Brawlback's Dolphin to start", WAIT).await;
+        a.dolphin().exit(end("closed", true, "", Some(0)));
+        until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn shows_the_servers_reason_when_a_join_is_refused() {
-    let t = T::new().await;
-    let a = t.player(1, PlayerOpts::default()).await;
-    let host = t.other_player(2).await;
-    let full = t.other_player(3).await;
-    let locked = t.host(&host, "project-plus", json!({ "password": "secret" })).await;
-    a.brawlback.watch_rooms(true);
-    until(|| rooms_len(&a) == Some(1), "the list", WAIT).await;
-    assert_eq!(a.brawlback.join_room(&locked, "wrong").await.unwrap_err().message(), "Incorrect lobby password");
-    assert_like!(a.state(), json!({ "room": null, "error": null }));
-    full.send(json!({ "action": "game_lobby_join", "lobby_id": locked, "password": "secret", "input_delay_mode": "safe", "frame_boundary": 1 }));
-    until(|| t.fake.lobbies()[0]["players"] == 2, "the room to fill", WAIT).await;
-    assert_eq!(a.brawlback.join_room(&locked, "secret").await.unwrap_err().message(), "Lobby is full");
-    assert!(a.brawlback.join_room("no-such-room", "").await.unwrap_err().message().contains("gone"));
-    t.finish().await;
+    again_when_held_up("shows_the_servers_reason_when_a_join_is_refused", || async {
+        let t = T::new().await;
+        let a = t.player(1, PlayerOpts::default()).await;
+        let host = t.other_player(2).await;
+        let full = t.other_player(3).await;
+        let locked = t.host(&host, "project-plus", json!({ "password": "secret" })).await;
+        a.brawlback.watch_rooms(true);
+        until(|| rooms_len(&a) == Some(1), "the list", WAIT).await;
+        assert_eq!(a.brawlback.join_room(&locked, "wrong").await.unwrap_err().message(), "Incorrect lobby password");
+        assert_like!(a.state(), json!({ "room": null, "error": null }));
+        full.send(json!({ "action": "game_lobby_join", "lobby_id": locked, "password": "secret", "input_delay_mode": "safe", "frame_boundary": 1 }));
+        until(|| t.fake.lobbies()[0]["players"] == 2, "the room to fill", WAIT).await;
+        assert_eq!(a.brawlback.join_room(&locked, "secret").await.unwrap_err().message(), "Lobby is full");
+        assert!(a.brawlback.join_room("no-such-room", "").await.unwrap_err().message().contains("gone"));
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn leaves_a_room_and_is_put_out_of_one_its_host_closes() {
-    let t = T::new().await;
-    let a = t.player(1, PlayerOpts::default()).await;
-    let host = t.other_player(2).await;
-    let id = t.host(&host, "project-plus", json!({})).await;
-    a.brawlback.watch_rooms(true);
-    until(|| rooms_len(&a) == Some(1), "the list", WAIT).await;
-    a.brawlback.join_room(&id, "").await.unwrap();
-    a.brawlback.leave_room();
-    assert!(a.brawlback.state().room.is_none());
-    until(|| t.fake.lobbies()[0]["players"] == 1, "the server to know", WAIT).await;
+    again_when_held_up("leaves_a_room_and_is_put_out_of_one_its_host_closes", || async {
+        let t = T::new().await;
+        let a = t.player(1, PlayerOpts::default()).await;
+        let host = t.other_player(2).await;
+        let id = t.host(&host, "project-plus", json!({})).await;
+        a.brawlback.watch_rooms(true);
+        until(|| rooms_len(&a) == Some(1), "the list", WAIT).await;
+        a.brawlback.join_room(&id, "").await.unwrap();
+        a.brawlback.leave_room();
+        assert!(a.brawlback.state().room.is_none());
+        until(|| t.fake.lobbies()[0]["players"] == 1, "the server to know", WAIT).await;
 
-    a.brawlback.join_room(&id, "").await.unwrap();
-    host.leave();
-    until(|| a.brawlback.state().room.is_none(), "the room to close", WAIT).await;
-    assert_eq!(a.brawlback.state().error.as_deref(), Some("The host closed the lobby"));
-    t.finish().await;
+        a.brawlback.join_room(&id, "").await.unwrap();
+        host.leave();
+        until(|| a.brawlback.state().room.is_none(), "the room to close", WAIT).await;
+        assert_eq!(a.brawlback.state().error.as_deref(), Some("The host closed the lobby"));
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn gets_vanilla_brawls_sd_card_when_a_room_needs_it_then_joins() {
-    let t = T::new().await;
-    let a = t.player(1, PlayerOpts::default()).await;
-    let host = t.other_player(2).await;
-    let id = t.host(&host, "brawl", json!({})).await;
-    a.brawlback.watch_rooms(true);
-    until(|| rooms_len(&a) == Some(1), "the list", WAIT).await;
-    assert_eq!(a.brawlback.state().rooms.unwrap()[0].playable, BrawlbackRoomPlayable::Download);
-    a.brawlback.join_room(&id, "").await.unwrap();
-    let card_file = join(&[&a.root, "client", "GameConfigs", "vbrawl", "vBrawl_V4.raw"]);
-    assert_eq!(std::fs::read(&card_file).unwrap(), VBRAWL_CARD);
-    assert!(a.job_kinds().contains(&"game".to_string()));
-    assert_like!(a.state(), json!({ "job": null, "room": { "gameName": "Super Smash Bros. Brawl", "playable": "yes" } }));
+    again_when_held_up("gets_vanilla_brawls_sd_card_when_a_room_needs_it_then_joins", || async {
+        let t = T::new().await;
+        let a = t.player(1, PlayerOpts::default()).await;
+        let host = t.other_player(2).await;
+        let id = t.host(&host, "brawl", json!({})).await;
+        a.brawlback.watch_rooms(true);
+        until(|| rooms_len(&a) == Some(1), "the list", WAIT).await;
+        assert_eq!(a.brawlback.state().rooms.unwrap()[0].playable, BrawlbackRoomPlayable::Download);
+        a.brawlback.join_room(&id, "").await.unwrap();
+        let card_file = join(&[&a.root, "client", "GameConfigs", "vbrawl", "vBrawl_V4.raw"]);
+        assert_eq!(std::fs::read(&card_file).unwrap(), VBRAWL_CARD);
+        assert!(a.job_kinds().contains(&"game".to_string()));
+        assert_like!(a.state(), json!({ "job": null, "room": { "gameName": "Super Smash Bros. Brawl", "playable": "yes" } }));
 
-    host.start();
-    until(|| a.started() == 1, "Brawlback's Dolphin to start", WAIT).await;
-    assert_eq!(a.started_at(0)["game"], "brawl");
-    let game = a.d.lock().unwrap().games[0].clone().unwrap();
-    assert_eq!(
-        game,
-        MatchGame {
-            // Not Project+'s card: its size is what the players share, no exact image.
-            ticket: ppo_brawlback::protocol::TicketGame {
-                game_id: "ID-vBrawl Netplay Launcher".into(),
-                replay_name: "Brawl".into(),
-                card_bytes: Some(VBRAWL_CARD.len() as f64),
-                card_sha256: None,
-            },
-            launcher: join(&[&a.root, "client", "Dolphin", "User", "Launcher", "vBrawl Netplay Launcher.dol"]),
-            card: card_file,
-            gecko_codes_file: join(&[&a.root, "client", "GameConfigs", "vbrawl", "codes.ini"]),
-            nand: join(&[&a.root, "client", "GameConfigs", "vbrawl", "nand"]),
-        }
-    );
-    t.finish().await;
+        host.start();
+        until(|| a.started() == 1, "Brawlback's Dolphin to start", WAIT).await;
+        assert_eq!(a.started_at(0)["game"], "brawl");
+        let game = a.d.lock().unwrap().games[0].clone().unwrap();
+        assert_eq!(
+            game,
+            MatchGame {
+                // Not Project+'s card: its size is what the players share, no exact image.
+                ticket: ppo_brawlback::protocol::TicketGame {
+                    game_id: "ID-vBrawl Netplay Launcher".into(),
+                    replay_name: "Brawl".into(),
+                    card_bytes: Some(VBRAWL_CARD.len() as f64),
+                    card_sha256: None,
+                },
+                launcher: join(&[&a.root, "client", "Dolphin", "User", "Launcher", "vBrawl Netplay Launcher.dol"]),
+                card: card_file,
+                gecko_codes_file: join(&[&a.root, "client", "GameConfigs", "vbrawl", "codes.ini"]),
+                nand: join(&[&a.root, "client", "GameConfigs", "vbrawl", "nand"]),
+            }
+        );
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn takes_a_room_games_sd_card_from_v1_0_0s_zip_when_the_installed_release_has_none_v1_0_1s() {
-    let t = T::new().await;
-    let a = t.player(1, PlayerOpts::default()).await;
-    std::fs::write(t.path(&["p1", "Brawlback-Windows.zip"]), make_zip(&[ZipSource::new("Brawlback Client/GameConfigs/vbrawl/game.json", vbrawl_config().into_bytes())])).unwrap();
-    let earlier = t.path(&["earlier.zip"]);
-    std::fs::write(&earlier, release_zip()).unwrap();
-    let game = a.brawlback.files().read_games().await.into_iter().find(|(k, _)| k == "brawl").unwrap().1;
-    let card_file = join(&[&game.folder, "vBrawl_V4.raw"]);
-    let fetch = TestFetch::default();
-    let err = ensure_game_card(a.brawlback.files(), &game, Some(&fetch), None, None, Some(&[][..])).await.unwrap_err();
-    assert_eq!(err.message, "Brawlback's release has no vBrawl_V4.raw for Super Smash Bros. Brawl");
-    ensure_game_card(a.brawlback.files(), &game, Some(&fetch), None, None, Some(&[file_url(&earlier)][..])).await.unwrap();
-    assert_eq!(std::fs::read(&card_file).unwrap(), VBRAWL_CARD);
-    // Once there, it stays in use though no release has it.
-    ensure_game_card(a.brawlback.files(), &game, Some(&fetch), None, None, Some(&[][..])).await.unwrap();
-    assert_eq!(std::fs::read(&card_file).unwrap(), VBRAWL_CARD);
-    t.finish().await;
+    again_when_held_up("takes_a_room_games_sd_card_from_v1_0_0s_zip_when_the_installed_release_has_none_v1_0_1s", || async {
+        let t = T::new().await;
+        let a = t.player(1, PlayerOpts::default()).await;
+        std::fs::write(t.path(&["p1", "Brawlback-Windows.zip"]), make_zip(&[ZipSource::new("Brawlback Client/GameConfigs/vbrawl/game.json", vbrawl_config().into_bytes())])).unwrap();
+        let earlier = t.path(&["earlier.zip"]);
+        std::fs::write(&earlier, release_zip()).unwrap();
+        let game = a.brawlback.files().read_games().await.into_iter().find(|(k, _)| k == "brawl").unwrap().1;
+        let card_file = join(&[&game.folder, "vBrawl_V4.raw"]);
+        let fetch = TestFetch::default();
+        let err = ensure_game_card(a.brawlback.files(), &game, Some(&fetch), None, None, Some(&[][..])).await.unwrap_err();
+        assert_eq!(err.message, "Brawlback's release has no vBrawl_V4.raw for Super Smash Bros. Brawl");
+        ensure_game_card(a.brawlback.files(), &game, Some(&fetch), None, None, Some(&[file_url(&earlier)][..])).await.unwrap();
+        assert_eq!(std::fs::read(&card_file).unwrap(), VBRAWL_CARD);
+        // Once there, it stays in use though no release has it.
+        ensure_game_card(a.brawlback.files(), &game, Some(&fetch), None, None, Some(&[][..])).await.unwrap();
+        assert_eq!(std::fs::read(&card_file).unwrap(), VBRAWL_CARD);
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn keeps_the_link_for_the_room_list_when_our_search_ends_and_only_leaves_the_queue() {
-    let t = T::new().await;
-    let a = t.player(1, PlayerOpts::default()).await;
-    a.brawlback.watch_rooms(true);
-    a.searching(OurSearch::Searching);
-    until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
-    a.searching(OurSearch::Idle);
-    until(|| t.seen_queue(&a).as_deref() == Some("idle"), "the queue leave", WAIT).await;
-    assert_like!(a.state(), json!({ "connection": "online", "queue": "idle", "rooms": [] }));
-    a.brawlback.watch_rooms(false);
-    until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
-    t.finish().await;
+    again_when_held_up("keeps_the_link_for_the_room_list_when_our_search_ends_and_only_leaves_the_queue", || async {
+        let t = T::new().await;
+        let a = t.player(1, PlayerOpts::default()).await;
+        a.brawlback.watch_rooms(true);
+        a.searching(OurSearch::Searching);
+        until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
+        a.searching(OurSearch::Idle);
+        until(|| t.seen_queue(&a).as_deref() == Some("idle"), "the queue leave", WAIT).await;
+        assert_like!(a.state(), json!({ "connection": "online", "queue": "idle", "rooms": [] }));
+        a.brawlback.watch_rooms(false);
+        until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
+        t.finish().await;
+    })
+    .await;
 }
 
 // ---- Brawlback's own updates ----
@@ -1504,291 +1595,312 @@ fn github(version: &str, zip: &str) -> TestFetch {
 
 #[tokio::test]
 async fn looks_for_a_newer_brawlback_release_before_a_search_installs_it_then_searches() {
-    let t = T::new().await;
-    let newer = t.path(&["v2.zip"]);
-    std::fs::write(&newer, newer_zip()).unwrap();
-    let hub = github("v2.0.0", &newer);
-    let now = Arc::new(Mutex::new(1_000_000.0));
-    let (fetch, clock) = (hub.clone(), now.clone());
-    // No fixed release for this player: GitHub (the stand-in above) says what the latest is.
-    let a = t
-        .player(
-            1,
-            with(move |o| {
-                o.release = None;
-                o.fetch = Some(Arc::new(fetch));
-                o.now = Some(Arc::new(move || *clock.lock().unwrap()));
-            }),
-        )
-        .await;
-    a.searching(OurSearch::Searching);
-    until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
-    assert_eq!(hub.latest_asked(), 1);
-    assert_like!(a.state()["dolphin"].clone(), json!({ "installed": { "version": "v2.0.0" }, "latest": { "version": "v2.0.0" } }));
-    assert_eq!(std::fs::read_to_string(join(&[&a.root, "client", "Dolphin", EXECUTABLE])).unwrap(), "their dolphin, version two");
-    // The update came before the queue: nobody searched on the old Dolphin.
-    let logs = a.logs();
-    let installed = logs.iter().position(|l| l.contains("v2.0.0 is installed")).expect("the install's line");
-    let joined = logs.iter().position(|l| l.contains("Searching Brawlback's queue")).expect("the join's line");
-    assert!(joined > installed);
+    again_when_held_up("looks_for_a_newer_brawlback_release_before_a_search_installs_it_then_searches", || async {
+        let t = T::new().await;
+        let newer = t.path(&["v2.zip"]);
+        std::fs::write(&newer, newer_zip()).unwrap();
+        let hub = github("v2.0.0", &newer);
+        let now = Arc::new(Mutex::new(1_000_000.0));
+        let (fetch, clock) = (hub.clone(), now.clone());
+        // No fixed release for this player: GitHub (the stand-in above) says what the latest is.
+        let a = t
+            .player(
+                1,
+                with(move |o| {
+                    o.release = None;
+                    o.fetch = Some(Arc::new(fetch));
+                    o.now = Some(Arc::new(move || *clock.lock().unwrap()));
+                }),
+            )
+            .await;
+        a.searching(OurSearch::Searching);
+        until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
+        assert_eq!(hub.latest_asked(), 1);
+        assert_like!(a.state()["dolphin"].clone(), json!({ "installed": { "version": "v2.0.0" }, "latest": { "version": "v2.0.0" } }));
+        assert_eq!(std::fs::read_to_string(join(&[&a.root, "client", "Dolphin", EXECUTABLE])).unwrap(), "their dolphin, version two");
+        // The update came before the queue: nobody searched on the old Dolphin.
+        let logs = a.logs();
+        let installed = logs.iter().position(|l| l.contains("v2.0.0 is installed")).expect("the install's line");
+        let joined = logs.iter().position(|l| l.contains("Searching Brawlback's queue")).expect("the join's line");
+        assert!(joined > installed);
 
-    // A search right after another (within the minute a look counts for) does not ask again; every later one does.
-    a.searching(OurSearch::Idle);
-    until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
-    *now.lock().unwrap() += 30_000.0;
-    a.searching(OurSearch::Searching);
-    until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
-    assert_eq!(hub.latest_asked(), 1);
-    a.searching(OurSearch::Idle);
-    until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
-    *now.lock().unwrap() += 61_000.0;
-    a.searching(OurSearch::Searching);
-    until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
-    assert_eq!(hub.latest_asked(), 2);
-    // A long search is not taken out of the queue to look again.
-    *now.lock().unwrap() += 10.0 * 60_000.0;
-    a.brawlback.enabled_changed();
-    sleep(100).await;
-    assert_eq!(t.seen_queue(&a).as_deref(), Some("searching"));
-    assert_eq!(hub.latest_asked(), 2);
-    t.finish().await;
+        // A search right after another (within the minute a look counts for) does not ask again; every later one does.
+        a.searching(OurSearch::Idle);
+        until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
+        *now.lock().unwrap() += 30_000.0;
+        a.searching(OurSearch::Searching);
+        until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
+        assert_eq!(hub.latest_asked(), 1);
+        a.searching(OurSearch::Idle);
+        until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;
+        *now.lock().unwrap() += 61_000.0;
+        a.searching(OurSearch::Searching);
+        until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
+        assert_eq!(hub.latest_asked(), 2);
+        // A long search is not taken out of the queue to look again.
+        *now.lock().unwrap() += 10.0 * 60_000.0;
+        a.brawlback.enabled_changed();
+        sleep(100).await;
+        assert_eq!(t.seen_queue(&a).as_deref(), Some("searching"));
+        assert_eq!(hub.latest_asked(), 2);
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn does_not_search_brawlback_while_its_latest_release_cant_be_looked_up_and_does_once_it_can() {
-    let t = T::new().await;
-    let down = Arc::new(AtomicBool::new(true));
-    let hub = TestFetch { down: Some(down.clone()), ..github("v1.0.0", &t.path(&["p1", "Brawlback-Windows.zip"])) };
-    let now = Arc::new(Mutex::new(1_000_000.0));
-    let (fetch, clock) = (hub.clone(), now.clone());
-    let a = t
-        .player(
-            1,
-            with(move |o| {
-                o.release = None;
-                o.fetch = Some(Arc::new(fetch));
-                o.now = Some(Arc::new(move || *clock.lock().unwrap()));
-            }),
-        )
-        .await;
-    assert_eq!(a.brawlback.state().status, BrawlbackStatus::Ready);
-    a.searching(OurSearch::Searching);
-    sleep(300).await;
-    // Ours searches on; Brawlback's queue was never joined, and nothing is shown as broken.
-    assert_eq!(t.seen_queue(&a).unwrap_or_else(|| "idle".into()), "idle");
-    assert!(t.events("queue_join").is_empty());
-    assert_like!(a.state(), json!({ "status": "ready", "queue": "idle" }));
-    assert!(a.logged("ENOTFOUND"));
-    // The same search, a little later, with GitHub back: it looks again and joins.
-    down.store(false, Ordering::SeqCst);
-    *now.lock().unwrap() += 16_000.0;
-    a.searching(OurSearch::Idle);
-    a.searching(OurSearch::Searching);
-    until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
-    assert_eq!(hub.latest_asked(), 1);
-    t.finish().await;
+    again_when_held_up("does_not_search_brawlback_while_its_latest_release_cant_be_looked_up_and_does_once_it_can", || async {
+        let t = T::new().await;
+        let down = Arc::new(AtomicBool::new(true));
+        let hub = TestFetch { down: Some(down.clone()), ..github("v1.0.0", &t.path(&["p1", "Brawlback-Windows.zip"])) };
+        let now = Arc::new(Mutex::new(1_000_000.0));
+        let (fetch, clock) = (hub.clone(), now.clone());
+        let a = t
+            .player(
+                1,
+                with(move |o| {
+                    o.release = None;
+                    o.fetch = Some(Arc::new(fetch));
+                    o.now = Some(Arc::new(move || *clock.lock().unwrap()));
+                }),
+            )
+            .await;
+        assert_eq!(a.brawlback.state().status, BrawlbackStatus::Ready);
+        a.searching(OurSearch::Searching);
+        sleep(300).await;
+        // Ours searches on; Brawlback's queue was never joined, and nothing is shown as broken.
+        assert_eq!(t.seen_queue(&a).unwrap_or_else(|| "idle".into()), "idle");
+        assert!(t.events("queue_join").is_empty());
+        assert_like!(a.state(), json!({ "status": "ready", "queue": "idle" }));
+        assert!(a.logged("ENOTFOUND"));
+        // The same search, a little later, with GitHub back: it looks again and joins.
+        down.store(false, Ordering::SeqCst);
+        *now.lock().unwrap() += 16_000.0;
+        a.searching(OurSearch::Idle);
+        a.searching(OurSearch::Searching);
+        until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
+        assert_eq!(hub.latest_asked(), 1);
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn shows_an_update_of_an_installed_brawlback_as_an_update_and_joins_a_room_only_after_it() {
-    let t = T::new().await;
-    let newer = t.path(&["v2.zip"]);
-    std::fs::write(&newer, newer_zip()).unwrap();
-    let down = Arc::new(AtomicBool::new(true));
-    let hub = TestFetch { down: Some(down.clone()), ..github("v2.0.0", &newer) };
-    let fetch = hub.clone();
-    let a = t
-        .player(
-            1,
-            with(move |o| {
-                o.release = None;
-                o.fetch = Some(Arc::new(fetch));
-            }),
-        )
-        .await;
-    let host = t.other_player(2).await;
-    let id = t.host(&host, "project-plus", json!({})).await;
-    a.brawlback.watch_rooms(true);
-    until(|| rooms_len(&a) == Some(1), "the list", WAIT).await;
-    // No look at the latest release, no room.
-    assert_eq!(a.brawlback.join_room(&id, "").await.unwrap_err().message(), "Could not check for a Brawlback update.");
-    assert!(a.brawlback.state().room.is_none());
-    down.store(false, Ordering::SeqCst);
-    a.d.lock().unwrap().states.clear();
-    a.brawlback.join_room(&id, "").await.unwrap();
-    assert_eq!(a.state()["dolphin"]["installed"]["version"], "v2.0.0");
-    assert_eq!(a.brawlback.state().room.unwrap().room.id, id);
-    // The download showed as an update, never as the set-up's first download.
-    let jobs = a.job_kinds();
-    assert!(jobs.contains(&"update".to_string()));
-    assert!(!jobs.contains(&"dolphin".to_string()));
-    assert!(a.logs().contains(&"Updating Brawlback's Dolphin from v1.0.0 to v2.0.0".to_string()));
-    t.finish().await;
+    again_when_held_up("shows_an_update_of_an_installed_brawlback_as_an_update_and_joins_a_room_only_after_it", || async {
+        let t = T::new().await;
+        let newer = t.path(&["v2.zip"]);
+        std::fs::write(&newer, newer_zip()).unwrap();
+        let down = Arc::new(AtomicBool::new(true));
+        let hub = TestFetch { down: Some(down.clone()), ..github("v2.0.0", &newer) };
+        let fetch = hub.clone();
+        let a = t
+            .player(
+                1,
+                with(move |o| {
+                    o.release = None;
+                    o.fetch = Some(Arc::new(fetch));
+                }),
+            )
+            .await;
+        let host = t.other_player(2).await;
+        let id = t.host(&host, "project-plus", json!({})).await;
+        a.brawlback.watch_rooms(true);
+        until(|| rooms_len(&a) == Some(1), "the list", WAIT).await;
+        // No look at the latest release, no room.
+        assert_eq!(a.brawlback.join_room(&id, "").await.unwrap_err().message(), "Could not check for a Brawlback update.");
+        assert!(a.brawlback.state().room.is_none());
+        down.store(false, Ordering::SeqCst);
+        a.d.lock().unwrap().states.clear();
+        a.brawlback.join_room(&id, "").await.unwrap();
+        assert_eq!(a.state()["dolphin"]["installed"]["version"], "v2.0.0");
+        assert_eq!(a.brawlback.state().room.unwrap().room.id, id);
+        // The download showed as an update, never as the set-up's first download.
+        let jobs = a.job_kinds();
+        assert!(jobs.contains(&"update".to_string()));
+        assert!(!jobs.contains(&"dolphin".to_string()));
+        assert!(a.logs().contains(&"Updating Brawlback's Dolphin from v1.0.0 to v2.0.0".to_string()));
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn plays_brawlbacks_match_with_the_players_own_controller_mapping_and_name_tag() {
-    let t = T::new().await;
-    let a = t.player(1, PlayerOpts::default()).await;
-    let b = t.player(2, PlayerOpts { disc_md5: Some(OTHER_LISTED_DISC.into()), ..Default::default() }).await;
-    // Player 1 plays ours on port 2 (an Xbox controller; port 1 is left on our default, the adapter) with the tag
-    // NoTap; player 2 never set anything up.
-    let ours = t.path(&["p1", "User"]);
-    std::fs::write(join(&[&ours, "Config", "Dolphin.ini"]), "[Core]\nSIDevice1 = 6\n[DSP]\nVolume = 40\n").unwrap();
-    std::fs::write(join(&[&ours, "Config", "GCPadNew.ini"]), "[GCPad2]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n").unwrap();
-    std::fs::create_dir_all(join(&[&ours, "Online", "css-picks"])).unwrap();
-    std::fs::write(join(&[&ours, "Online", "css-picks", "2.ini"]), "[Pick]\n").unwrap();
-    std::fs::write(join(&[&ours, "Online", "last-tag.json"]), json!({ "tag": "ＮｏＴａｐ" }).to_string()).unwrap();
-    let save = join(&[&ours, "Wii", "title", "00010000", "52534245", "data"]);
-    std::fs::create_dir_all(&save).unwrap();
-    std::fs::write(join(&[&save, "autosv0.bin"]), save_with_tags(&[TagSpec::named("Ｏｔｈｅｒ"), TagSpec::named("ＮｏＴａｐ")], 0)).unwrap();
+    again_when_held_up("plays_brawlbacks_match_with_the_players_own_controller_mapping_and_name_tag", || async {
+        let t = T::new().await;
+        let a = t.player(1, PlayerOpts::default()).await;
+        let b = t.player(2, PlayerOpts { disc_md5: Some(OTHER_LISTED_DISC.into()), ..Default::default() }).await;
+        // Player 1 plays ours on port 2 (an Xbox controller; port 1 is left on our default, the adapter) with the tag
+        // NoTap; player 2 never set anything up.
+        let ours = t.path(&["p1", "User"]);
+        std::fs::write(join(&[&ours, "Config", "Dolphin.ini"]), "[Core]\nSIDevice1 = 6\n[DSP]\nVolume = 40\n").unwrap();
+        std::fs::write(join(&[&ours, "Config", "GCPadNew.ini"]), "[GCPad2]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n").unwrap();
+        std::fs::create_dir_all(join(&[&ours, "Online", "css-picks"])).unwrap();
+        std::fs::write(join(&[&ours, "Online", "css-picks", "2.ini"]), "[Pick]\n").unwrap();
+        std::fs::write(join(&[&ours, "Online", "last-tag.json"]), json!({ "tag": "ＮｏＴａｐ" }).to_string()).unwrap();
+        let save = join(&[&ours, "Wii", "title", "00010000", "52534245", "data"]);
+        std::fs::create_dir_all(&save).unwrap();
+        std::fs::write(join(&[&save, "autosv0.bin"]), save_with_tags(&[TagSpec::named("Ｏｔｈｅｒ"), TagSpec::named("ＮｏＴａｐ")], 0)).unwrap();
 
-    a.searching(OurSearch::Searching);
-    b.searching(OurSearch::Searching);
-    until(|| a.started() == 1 && b.started() == 1, "both Dolphins to start", WAIT).await;
-    // Both players' tickets carry player 1's tag and its controls; player 2 has none.
-    for found in [a.started_at(0), b.started_at(0)] {
-        let players = found["players"].as_array().unwrap();
-        let one = players.iter().find(|p| p["player_id"] == "test-player-1").unwrap();
-        assert_eq!(one["controller_type"], "gamecube");
-        assert_eq!(one["controller_tag"], "ＮｏＴａｐ");
-        let profile = one["controller_profile"].as_str().unwrap();
-        assert!(
-            profile.len() == 26 + 66 && profile.starts_with("000303040a0b0c000105020270") && profile[26..].bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()),
-            "{profile}"
-        );
-        let two = players.iter().find(|p| p["player_id"] == "test-player-2").unwrap();
-        assert_like!(two.clone(), json!({ "controller_type": "gamecube", "controller_tag": "", "controller_profile": "" }));
-    }
-    // Brawlback's Dolphin reads port 1 only: player 1's port 2 is its port 1, with its mapping.
-    let theirs = |who: &Player, file: &str| std::fs::read_to_string(join(&[&who.brawlback.files().user(), "Config", file])).unwrap();
-    let dolphin_ini = theirs(&a, "Dolphin.ini");
-    assert_eq!(read_ini_value(&dolphin_ini, "Core", "SIDevice0").as_deref(), Some("6"));
-    assert_eq!(read_ini_value(&dolphin_ini, "Core", "SIDevice1").as_deref(), Some("0"));
-    assert_eq!(read_ini_value(&dolphin_ini, "DSP", "Volume").as_deref(), Some("40"));
-    assert_eq!(read_ini_value(&theirs(&a, "GCPadNew.ini"), "GCPad1", "Device").as_deref(), Some("XInput/0/Gamepad"));
-    assert!(a.logs().contains(&"Controls: GameCube port 2 (XInput/0/Gamepad) as Brawlback's port 1".to_string()));
-    // Nothing set up: our Dolphin's default (the adapter on port 1), written out for Brawlback's.
-    assert_eq!(read_ini_value(&theirs(&b, "Dolphin.ini"), "Core", "SIDevice0").as_deref(), Some("12"));
-    assert!(b.logs().contains(&"Controls: GameCube port 1 (the adapter) as Brawlback's port 1".to_string()));
-    t.finish().await;
+        a.searching(OurSearch::Searching);
+        b.searching(OurSearch::Searching);
+        until(|| a.started() == 1 && b.started() == 1, "both Dolphins to start", WAIT).await;
+        // Both players' tickets carry player 1's tag and its controls; player 2 has none.
+        for found in [a.started_at(0), b.started_at(0)] {
+            let players = found["players"].as_array().unwrap();
+            let one = players.iter().find(|p| p["player_id"] == "test-player-1").unwrap();
+            assert_eq!(one["controller_type"], "gamecube");
+            assert_eq!(one["controller_tag"], "ＮｏＴａｐ");
+            let profile = one["controller_profile"].as_str().unwrap();
+            assert!(
+                profile.len() == 26 + 66 && profile.starts_with("000303040a0b0c000105020270") && profile[26..].bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()),
+                "{profile}"
+            );
+            let two = players.iter().find(|p| p["player_id"] == "test-player-2").unwrap();
+            assert_like!(two.clone(), json!({ "controller_type": "gamecube", "controller_tag": "", "controller_profile": "" }));
+        }
+        // Brawlback's Dolphin reads port 1 only: player 1's port 2 is its port 1, with its mapping.
+        let theirs = |who: &Player, file: &str| std::fs::read_to_string(join(&[&who.brawlback.files().user(), "Config", file])).unwrap();
+        let dolphin_ini = theirs(&a, "Dolphin.ini");
+        assert_eq!(read_ini_value(&dolphin_ini, "Core", "SIDevice0").as_deref(), Some("6"));
+        assert_eq!(read_ini_value(&dolphin_ini, "Core", "SIDevice1").as_deref(), Some("0"));
+        assert_eq!(read_ini_value(&dolphin_ini, "DSP", "Volume").as_deref(), Some("40"));
+        assert_eq!(read_ini_value(&theirs(&a, "GCPadNew.ini"), "GCPad1", "Device").as_deref(), Some("XInput/0/Gamepad"));
+        assert!(a.logs().contains(&"Controls: GameCube port 2 (XInput/0/Gamepad) as Brawlback's port 1".to_string()));
+        // Nothing set up: our Dolphin's default (the adapter on port 1), written out for Brawlback's.
+        assert_eq!(read_ini_value(&theirs(&b, "Dolphin.ini"), "Core", "SIDevice0").as_deref(), Some("12"));
+        assert!(b.logs().contains(&"Controls: GameCube port 1 (the adapter) as Brawlback's port 1".to_string()));
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn turns_crossplay_off_with_dolphins_reason_when_an_updates_dolphin_refuses_this_launchers_tickets() {
-    let t = T::new().await;
-    let takes = Arc::new(AtomicBool::new(false));
-    let launcher_version = Arc::new(Mutex::new("0.3.0".to_string()));
-    let zip_file = t.path(&["Brawlback-Windows.zip"]);
-    std::fs::write(&zip_file, release_zip()).unwrap();
-    let options = {
-        let (takes, launcher_version, zip_file) = (takes.clone(), launcher_version.clone(), zip_file.clone());
-        move |o: &mut BrawlbackOptions| {
-            o.release = Some(release("v1.0.0", &zip_file));
-            o.launcher_version = Some(launcher_version.lock().unwrap().clone());
-            let takes = takes.clone();
-            o.validate_ticket = Some(Arc::new(move |_, ticket: LaunchTicket| {
-                assert!(like(&ticket.to_json(), &json!({ "schema_version": 1, "mode": "netplay", "game": "project-plus" })), "{:#}", ticket.to_json());
-                let ok = takes.load(Ordering::SeqCst);
-                Box::pin(async move { Ok(if ok { (true, String::new()) } else { (false, "Unknown managed launch field 'x'".to_string()) }) })
-            }));
-        }
-    };
-    let a = t.player(1, with(options.clone())).await;
-    a.brawlback.set_up(true).await;
-    assert_like!(a.state(), json!({ "status": "outdated", "error": "Unknown managed launch field 'x'" }));
-    a.searching(OurSearch::Searching);
-    sleep(150).await;
-    assert!(t.fake.players().is_empty());
-    // Retry asks nothing new of the same Dolphin, and its words stay.
-    a.brawlback.set_up(true).await;
-    assert_like!(a.state(), json!({ "status": "outdated", "error": "Unknown managed launch field 'x'" }));
-    // Its rooms can be looked at, not joined.
-    let host = t.other_player(2).await;
-    let id = t.host(&host, "project-plus", json!({})).await;
-    a.brawlback.watch_rooms(true);
-    until(|| rooms_len(&a) == Some(1), "the list", WAIT).await;
-    assert_eq!(a.brawlback.state().rooms.unwrap()[0].playable, BrawlbackRoomPlayable::SetUp);
-    assert!(a.brawlback.join_room(&id, "").await.unwrap_err().message().contains("not set up"));
-    a.brawlback.dispose();
+    again_when_held_up("turns_crossplay_off_with_dolphins_reason_when_an_updates_dolphin_refuses_this_launchers_tickets", || async {
+        let t = T::new().await;
+        let takes = Arc::new(AtomicBool::new(false));
+        let launcher_version = Arc::new(Mutex::new("0.3.0".to_string()));
+        let zip_file = t.path(&["Brawlback-Windows.zip"]);
+        std::fs::write(&zip_file, release_zip()).unwrap();
+        let options = {
+            let (takes, launcher_version, zip_file) = (takes.clone(), launcher_version.clone(), zip_file.clone());
+            move |o: &mut BrawlbackOptions| {
+                o.release = Some(release("v1.0.0", &zip_file));
+                o.launcher_version = Some(launcher_version.lock().unwrap().clone());
+                let takes = takes.clone();
+                o.validate_ticket = Some(Arc::new(move |_, ticket: LaunchTicket| {
+                    assert!(like(&ticket.to_json(), &json!({ "schema_version": 1, "mode": "netplay", "game": "project-plus" })), "{:#}", ticket.to_json());
+                    let ok = takes.load(Ordering::SeqCst);
+                    Box::pin(async move { Ok(if ok { (true, String::new()) } else { (false, "Unknown managed launch field 'x'".to_string()) }) })
+                }));
+            }
+        };
+        let a = t.player(1, with(options.clone())).await;
+        a.brawlback.set_up(true).await;
+        assert_like!(a.state(), json!({ "status": "outdated", "error": "Unknown managed launch field 'x'" }));
+        a.searching(OurSearch::Searching);
+        sleep(150).await;
+        assert!(t.fake.players().is_empty());
+        // Retry asks nothing new of the same Dolphin, and its words stay.
+        a.brawlback.set_up(true).await;
+        assert_like!(a.state(), json!({ "status": "outdated", "error": "Unknown managed launch field 'x'" }));
+        // Its rooms can be looked at, not joined.
+        let host = t.other_player(2).await;
+        let id = t.host(&host, "project-plus", json!({})).await;
+        a.brawlback.watch_rooms(true);
+        until(|| rooms_len(&a) == Some(1), "the list", WAIT).await;
+        assert_eq!(a.brawlback.state().rooms.unwrap()[0].playable, BrawlbackRoomPlayable::SetUp);
+        assert!(a.brawlback.join_room(&id, "").await.unwrap_err().message().contains("not set up"));
+        a.brawlback.dispose();
 
-    // The answer is kept: the next start does not ask the same Dolphin again with the same launcher.
-    takes.store(true, Ordering::SeqCst);
-    let mut o = t.options_of(&a);
-    options(&mut o);
-    let again = Brawlback::new(o);
-    again.set_up(true).await;
-    assert_eq!(again.state().status, BrawlbackStatus::Outdated);
-    again.dispose();
+        // The answer is kept: the next start does not ask the same Dolphin again with the same launcher.
+        takes.store(true, Ordering::SeqCst);
+        let mut o = t.options_of(&a);
+        options(&mut o);
+        let again = Brawlback::new(o);
+        again.set_up(true).await;
+        assert_eq!(again.state().status, BrawlbackStatus::Outdated);
+        again.dispose();
 
-    // A launcher update asks again.
-    *launcher_version.lock().unwrap() = "0.3.1".into();
-    let mut o = t.options_of(&a);
-    options(&mut o);
-    let updated = Brawlback::new(o);
-    updated.set_up(true).await;
-    assert_eq!(updated.state().status, BrawlbackStatus::Ready);
-    updated.dispose();
-    t.finish().await;
+        // A launcher update asks again.
+        *launcher_version.lock().unwrap() = "0.3.1".into();
+        let mut o = t.options_of(&a);
+        options(&mut o);
+        let updated = Brawlback::new(o);
+        updated.set_up(true).await;
+        assert_eq!(updated.state().status, BrawlbackStatus::Ready);
+        updated.dispose();
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn follows_a_release_that_requires_another_project_card() {
-    let t = T::new().await;
-    let zip_file = t.path(&["Brawlback-Windows.zip"]);
-    std::fs::write(&zip_file, release_zip()).unwrap();
-    let next_card: &[u8] = b"the card of Project+'s next release";
-    let next = CardImage2 { bytes: next_card.len() as f64, sha256: sha256_hex(next_card) };
-    let latest_card = t.path(&["latest-sd.raw"]);
-    std::fs::write(&latest_card, next_card).unwrap();
-    let no_such = t.path(&["no-such.zip"]);
-    let wanted = next.clone();
-    let a = t
-        .player(
-            1,
-            with(move |o| {
-                // No fixed card: the release's own requirement decides.
-                o.card = None;
-                o.release = Some(release("v1.1.0", &zip_file));
-                o.release_settings = Some(Arc::new(move |version, _| {
-                    assert_eq!(version, "v1.1.0");
-                    let card = wanted.clone();
-                    Box::pin(async move { ReleaseSettings { server_url: None, workos_client_id: None, card: Some(card) } })
-                }));
-                // Project+'s pinned release has the old card; its current one is the new.
-                o.pplus_zip_url = Some(file_url(&no_such));
-                o.fetch = Some(Arc::new(TestFetch { pplus_card: Some(latest_card), ..Default::default() }));
-            }),
-        )
-        .await;
-    a.brawlback.set_up(true).await;
-    assert_eq!(std::fs::read(join(&[&a.root, "sd.raw"])).unwrap(), next_card);
-    assert_like!(a.state(), json!({ "status": "ready", "cardReady": true }));
-    assert!(a.logged("requires another Project+ card"));
-    // The queue's game hash is salted with the card the release requires.
-    a.searching(OurSearch::Searching);
-    until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
-    let join = t.events("queue_join").remove(0);
-    ppo_common::assert_json_eq!(join["game_hash"], json!(game_hashes(LAUNCHER, &next.sha256, None, &[]).game_hash));
-    t.finish().await;
+    again_when_held_up("follows_a_release_that_requires_another_project_card", || async {
+        let t = T::new().await;
+        let zip_file = t.path(&["Brawlback-Windows.zip"]);
+        std::fs::write(&zip_file, release_zip()).unwrap();
+        let next_card: &[u8] = b"the card of Project+'s next release";
+        let next = CardImage2 { bytes: next_card.len() as f64, sha256: sha256_hex(next_card) };
+        let latest_card = t.path(&["latest-sd.raw"]);
+        std::fs::write(&latest_card, next_card).unwrap();
+        let no_such = t.path(&["no-such.zip"]);
+        let wanted = next.clone();
+        let a = t
+            .player(
+                1,
+                with(move |o| {
+                    // No fixed card: the release's own requirement decides.
+                    o.card = None;
+                    o.release = Some(release("v1.1.0", &zip_file));
+                    o.release_settings = Some(Arc::new(move |version, _| {
+                        assert_eq!(version, "v1.1.0");
+                        let card = wanted.clone();
+                        Box::pin(async move { ReleaseSettings { server_url: None, workos_client_id: None, card: Some(card) } })
+                    }));
+                    // Project+'s pinned release has the old card; its current one is the new.
+                    o.pplus_zip_url = Some(file_url(&no_such));
+                    o.fetch = Some(Arc::new(TestFetch { pplus_card: Some(latest_card), ..Default::default() }));
+                }),
+            )
+            .await;
+        a.brawlback.set_up(true).await;
+        assert_eq!(std::fs::read(join(&[&a.root, "sd.raw"])).unwrap(), next_card);
+        assert_like!(a.state(), json!({ "status": "ready", "cardReady": true }));
+        assert!(a.logged("requires another Project+ card"));
+        // The queue's game hash is salted with the card the release requires.
+        a.searching(OurSearch::Searching);
+        until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
+        let join = t.events("queue_join").remove(0);
+        ppo_common::assert_json_eq!(join["game_hash"], json!(game_hashes(LAUNCHER, &next.sha256, None, &[]).game_hash));
+        t.finish().await;
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn since_v1_0_1_pairs_any_disc_by_the_launcher_and_its_card_alone_without_reading_the_disc() {
-    let t = T::new().await;
-    let zip_file = t.path(&["Brawlback-Windows.zip"]);
-    std::fs::write(&zip_file, release_zip()).unwrap();
-    let a = t
-        .player(1, PlayerOpts { disc_md5: Some("0".repeat(32)), options: Some(Box::new(move |o| o.release = Some(release("v1.0.1", &zip_file)))), ..Default::default() })
-        .await;
-    assert_eq!(a.brawlback.state().status, BrawlbackStatus::DiscUnlisted);
-    a.brawlback.set_up(true).await;
-    assert_like!(a.state(), json!({ "status": "ready", "dolphin": { "installed": { "version": "v1.0.1" } } }));
-    assert!(!a.job_kinds().contains(&"disc".to_string()));
-    a.searching(OurSearch::Searching);
-    until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
-    let join = t.events("queue_join").remove(0);
-    ppo_common::assert_json_eq!(join["game_hash"], json!(game_hashes(LAUNCHER, &card().sha256, None, &[]).game_hash));
-    ppo_common::assert_json_eq!(join["accepted"], json!(0));
-    t.finish().await;
+    again_when_held_up("since_v1_0_1_pairs_any_disc_by_the_launcher_and_its_card_alone_without_reading_the_disc", || async {
+        let t = T::new().await;
+        let zip_file = t.path(&["Brawlback-Windows.zip"]);
+        std::fs::write(&zip_file, release_zip()).unwrap();
+        let a = t
+            .player(1, PlayerOpts { disc_md5: Some("0".repeat(32)), options: Some(Box::new(move |o| o.release = Some(release("v1.0.1", &zip_file)))), ..Default::default() })
+            .await;
+        assert_eq!(a.brawlback.state().status, BrawlbackStatus::DiscUnlisted);
+        a.brawlback.set_up(true).await;
+        assert_like!(a.state(), json!({ "status": "ready", "dolphin": { "installed": { "version": "v1.0.1" } } }));
+        assert!(!a.job_kinds().contains(&"disc".to_string()));
+        a.searching(OurSearch::Searching);
+        until(|| t.seen_queue(&a).as_deref() == Some("searching"), "the queue join", WAIT).await;
+        let join = t.events("queue_join").remove(0);
+        ppo_common::assert_json_eq!(join["game_hash"], json!(game_hashes(LAUNCHER, &card().sha256, None, &[]).game_hash));
+        ppo_common::assert_json_eq!(join["accepted"], json!(0));
+        t.finish().await;
+    })
+    .await;
 }
