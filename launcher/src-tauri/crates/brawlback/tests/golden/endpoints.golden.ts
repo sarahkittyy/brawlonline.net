@@ -28,7 +28,9 @@ import { pathToFileURL } from "url";
 Object.defineProperty(process, "type", { value: "browser" });
 net.setDefaultAutoSelectFamily(false);
 
-const SCRATCH = "E:\\brawl-online-testing\\tauri-launcher\\brawlback\\endpoints";
+const SCRATCH = process.env.PPO_GOLDEN_SCRATCH
+  ? path.join(process.env.PPO_GOLDEN_SCRATCH, "brawlback", "endpoints")
+  : "E:\\brawl-online-testing\\tauri-launcher\\brawlback\\endpoints";
 fs.rmSync(SCRATCH, { recursive: true, force: true });
 fs.mkdirSync(SCRATCH, { recursive: true });
 const dir = SCRATCH;

@@ -6,7 +6,7 @@
 
 use ppo_accounts::session_store::Cipher;
 use ppo_brawlback::setup::{setup, BrawlbackDolphin, BrawlbackSettings, BrawlbackSetup, BrawlbackSocial};
-use ppo_brawlback::testing::{until, FakeBrawlback};
+use ppo_brawlback::testing::FakeBrawlback;
 use ppo_brawlback::transition_window::{HandOverWindow, HandOverWindows, WindowPlace, WorkArea};
 use ppo_brawlback::BoxFuture;
 use ppo_common::node_path::join;
@@ -345,7 +345,10 @@ impl Page {
 
 #[tokio::test]
 async fn the_endpoints_do_what_the_originals_do() {
-    let golden: Value = serde_json::from_str(&std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/endpoints.json")).unwrap()).unwrap();
+    // The original answers by platform and arch (paths; no Brawlback release off Windows and x64
+    // Linux): the file made on this system.
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(ppo_common::testing::platform_golden("endpoints.json"));
+    let golden: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
     let captured = ppo_core::log::capture();
     let fake = FakeBrawlback::start().await;
     let temp = tempfile::Builder::new().prefix("bbends-").tempdir().unwrap();
@@ -414,7 +417,7 @@ async fn the_endpoints_do_what_the_originals_do() {
                 Box::pin(async { Ok(()) })
             }),
             env: Arc::new(move |name| env.get(name).cloned()),
-            platform: "win32".into(),
+            platform: ppo_common::testing::PLATFORM.into(),
         },
     );
 
@@ -512,8 +515,18 @@ async fn the_endpoints_do_what_the_originals_do() {
                 "quit" => handle.quit(),
                 other => panic!("no op {other}"),
             }
+            // testing.ts' until() throws when the time is up, and the script's catch makes the step's
+            // answer that error (its settle and rooms skipped): on a computer Brawlback has no
+            // release for (macOS, arm64 Linux) the set-up never runs and its waits time out.
             if let Some(condition) = step["until"].as_str() {
-                until(|| holds(condition, &page.states_since(from)), condition, WAIT).await;
+                let end = std::time::Instant::now() + Duration::from_millis(WAIT);
+                while !holds(condition, &page.states_since(from)) {
+                    if std::time::Instant::now() > end {
+                        answer = json!({ "thrown": format!("Error: Timed out waiting for {condition}") });
+                        return;
+                    }
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
             }
             tokio::time::sleep(Duration::from_millis(SETTLE_MS)).await;
             if step["until"] == "roomsListed" {
