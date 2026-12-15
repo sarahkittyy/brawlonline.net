@@ -3,6 +3,23 @@
 # electron-updater feed https://brawlonline.net/updates/launcher/ (generic provider). Installed
 # launchers update themselves from that feed; the bundled Dolphin and plugin update with them.
 #
+# The launcher is the Tauri (Rust) one (launcher/src-tauri): each platform's packaging script under
+# launcher/src-tauri/packaging/ makes the same files the Electron build made (same names, same
+# feeds, same installer), and .github/scripts/check-package-tauri.sh checks them.
+#
+# Dry run: a run that builds, signs and submits the macOS build to Apple's notary service, and
+# publishes nothing. Every run whose ref is not main is one (only a hand-started finish of a failed
+# run, windows_from_run, publishes from another ref), and on main the input dry_run makes one:
+#   gh workflow run client.yml --ref <branch> -f dry_run=true
+# The plugin job decides (output publish); in a dry run publish, publish-linux-arm64 and
+# start-mac-publish are skipped (none of sarahvps2's jobs runs), the artifacts are named
+# <name>-dry-run and kept 7 days (client-mac-publish.yml and the publish job look for the plain
+# names only, so nothing of a dry run can be published later), each job's concurrency group is
+# <group>-dry-run (a dry run never replaces a waiting job of a release), and the big caches (ccache,
+# Cargo) are not saved (restored from main's, never evicting them). A dry run still uses up its run
+# number: its version (0.2.<run number - VERSION_FIRST_RUN>) is never published, so the next release
+# skips one number, as after a failed run; nothing compares versions by their distance.
+#
 # Version: 0.2.<run number of this workflow - VERSION_FIRST_RUN> (0.2.0 is the first run after
 # 0.1.141; 0.1.<run number> before), stamped into the launcher, Dolphin's version string and its
 # matchmaking appVersion (.github/scripts/stamp-version.sh). The plugin job works it out (outputs
@@ -75,6 +92,11 @@ on:
         description: "Finishing a run: its run id. Only Linux is built; that run's Windows build is published with it"
         required: false
         default: ""
+      dry_run:
+        description: "Dry run: build, sign and submit to Apple, publish nothing (always so on a ref other than main)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -88,19 +110,23 @@ jobs:
   plugin:
     # The game plugin (PPOnline.rel, one for every build of the game) is platform independent:
     # built once, on Linux.
+    # (The dry run's test is written out here: the other jobs read this job's output publish.)
     concurrency:
-      group: client-plugin
+      group: client-plugin${{ (inputs.dry_run || (github.ref != 'refs/heads/main' && !inputs.windows_from_run)) && '-dry-run' || '' }}
       cancel-in-progress: false
     # Linux client runner (same default as the linux job):
     runs-on: ${{ fromJSON(vars.CLIENT_LINUX_RUNNER || '["namespace-profile-brawlonline"]') }}
     timeout-minutes: 20
     outputs:
       version: ${{ steps.version.outputs.version }}
+      # "true": this run publishes; "false": a dry run (the header).
+      publish: ${{ steps.version.outputs.publish }}
     steps:
       - name: Version
         id: version
         env:
           INPUT_VERSION: ${{ inputs.version }}
+          PUBLISH: ${{ !inputs.dry_run && (github.ref == 'refs/heads/main' || inputs.windows_from_run) && 'true' || 'false' }}
         run: |
           if [ -n "$INPUT_VERSION" ]; then
             v="$INPUT_VERSION"
@@ -111,6 +137,10 @@ jobs:
           fi
           echo "version $v"
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          if [ "$PUBLISH" != true ]; then
+            echo "::notice title=Dry run::$GITHUB_REF_NAME, version $v: built, signed and submitted to Apple, never published (artifacts *-dry-run, kept 7 days)"
+          fi
       - uses: actions/checkout@v6
         with:
           path: client
@@ -143,13 +173,15 @@ jobs:
   linux:
     needs: plugin
     concurrency:
-      group: client-linux
+      group: client-linux${{ needs.plugin.outputs.publish != 'true' && '-dry-run' || '' }}
       cancel-in-progress: false
     # Linux client runner (same default as the plugin job):
     runs-on: ${{ fromJSON(vars.CLIENT_LINUX_RUNNER || '["namespace-profile-brawlonline"]') }}
     timeout-minutes: 240
     env:
       VERSION: ${{ needs.plugin.outputs.version }}
+      # "-dry-run" in a dry run (the header): the artifact's name.
+      DRY: ${{ needs.plugin.outputs.publish != 'true' && '-dry-run' || '' }}
       NODE_OPTIONS: --max-old-space-size=4096
       USE_HARD_LINKS: "false"
     steps:
@@ -164,15 +196,27 @@ jobs:
         if: startsWith(runner.name, 'nsc-runner-') || runner.environment == 'github-hosted'
         run: |
           # Dolphin's Linux build dependencies (dolphin/Tools/docker/linux-build.Dockerfile) and
-          # qmake6 for linuxdeploy's Qt plugin. Our own self-hosted runners have them in their image.
+          # qmake6 for linuxdeploy's Qt plugin; the Tauri launcher's (WebKitGTK 4.1, GTK 3, libsoup 3,
+          # src-tauri/UNIX_BUILD.md); the libraries Electron loads even as node (npm test and the Rust
+          # tests that run it). Our own self-hosted runners have them in their image.
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends             cmake ninja-build ccache pkg-config gettext qt6-base-dev qt6-base-private-dev qt6-svg-dev             qmake6 qt6-qpa-plugins libavcodec-dev libavformat-dev libavutil-dev libswscale-dev             libxi-dev libxrandr-dev libudev-dev libevdev-dev libsfml-dev libminiupnpc-dev             libmbedtls-dev libcurl4-openssl-dev libhidapi-dev libsystemd-dev libbluetooth-dev             libasound2-dev libpulse-dev libpugixml-dev libbz2-dev libzstd-dev liblzo2-dev libpng-dev             libusb-1.0-0-dev libgl-dev libegl-dev file patchelf
+          sudo apt-get install -y -q --no-install-recommends \
+            cmake ninja-build ccache pkg-config gettext qt6-base-dev qt6-base-private-dev qt6-svg-dev \
+            qmake6 qt6-qpa-plugins libavcodec-dev libavformat-dev libavutil-dev libswscale-dev \
+            libxi-dev libxrandr-dev libudev-dev libevdev-dev libsfml-dev libminiupnpc-dev \
+            libmbedtls-dev libcurl4-openssl-dev libhidapi-dev libsystemd-dev libbluetooth-dev \
+            libasound2-dev libpulse-dev libpugixml-dev libbz2-dev libzstd-dev liblzo2-dev libpng-dev \
+            libusb-1.0-0-dev libgl-dev libegl-dev file patchelf \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev \
+            libnss3 libnspr4
           echo "JOBS=$(nproc)" >> "$GITHUB_ENV"
           echo "CCACHE_MAXSIZE=2G" >> "$GITHUB_ENV"
       - name: Cache volume (Namespace runner)
         if: startsWith(runner.name, 'nsc-runner-')
         run: |
-          # The profile's cache volume (50 GB) keeps the build tree and ccache between runs.
+          # The profile's cache volume (50 GB) keeps the build tree, ccache and Cargo's target
+          # folder between runs.
           echo "CI_CACHE=$NSC_CACHE_PATH/ci-cache" >> "$GITHUB_ENV"
           echo "CCACHE_MAXSIZE=5G" >> "$GITHUB_ENV"
       - uses: actions/cache/restore@v5
@@ -185,9 +229,9 @@ jobs:
         run: client/.github/scripts/stamp-version.sh "$VERSION"
       - name: Dolphin
         run: client/.github/scripts/build-dolphin-linux.sh "$VERSION" "$GITHUB_WORKSPACE/client/launcher/release/dolphin"
-      # Saved right after the build, also when a later step fails.
+      # Saved right after the build, also when a later step fails (not by a dry run).
       - uses: actions/cache/save@v5
-        if: ${{ runner.environment == 'github-hosted' && !cancelled() }}
+        if: ${{ runner.environment == 'github-hosted' && !cancelled() && !env.DRY }}
         with:
           path: ~/ci-cache/ccache
           key: linux-ccache-${{ github.run_id }}
@@ -206,42 +250,77 @@ jobs:
         env:
           RANK_BADGES_TOKEN: ${{ secrets.RANK_BADGES_TOKEN }}
         run: bash tools/rank-badges/fetch_badges.sh
-      - name: Launcher build
+      - name: Stage the plugin
         working-directory: client/launcher
         env:
           PPO_PLUGIN_PATH: ${{ runner.temp }}/plugin/PPOnline.rel
-        run: |
-          npm run stage:plugin
-          nice -n 19 npm run build
+        run: npm run stage:plugin
       - name: Launcher checks and tests
         working-directory: client/launcher
         run: |
           npm run typecheck
           nice -n 19 npm test
-      - name: Package (AppImage)
+      - name: Rust toolchain
+        run: |
+          # GitHub's runner image (also Namespace's) has rustup; a machine without it gets it here.
+          if ! command -v rustup >/dev/null; then
+            [ -x "$HOME/.cargo/bin/rustup" ] ||
+              curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustc -V
+          # Cargo's target folder on the cache volume (Namespace) or in the runner's own cache
+          # folder (GitHub-hosted: gone after the job, a cold build each time).
+          echo "CARGO_TARGET_DIR=${CI_CACHE:-$HOME/ci-cache}/tauri-target" >> "$GITHUB_ENV"
+      - name: Rust tests (the launcher's crates)
+        working-directory: client/launcher/src-tauri
+        env:
+          # Two golden files were made in this zone (src-tauri/PORTING.md, "Work packages").
+          TZ: America/New_York
+        run: nice -n 19 cargo test --workspace --no-fail-fast --locked -j "${JOBS:-$(nproc)}"
+      - name: Package (Tauri, AppImage)
         working-directory: client/launcher
         run: |
-          nice -n 19 npx electron-builder build --linux --publish never
-          ls -l release/build
-      - name: Check the package
-        working-directory: client/launcher/release/build
-        run: |
-          ../../../.github/scripts/check-package.sh linux-unpacked
+          # The page, its bridge and the program, the folder and the AppImage with its feed file
+          # (packaging/linux/package.mjs), built in build-linux; only the published files go on.
+          b="$RUNNER_TEMP/build-linux-x64"
+          rm -rf "$b"
+          nice -n 19 node src-tauri/packaging/linux/package.mjs --build --arch x64 --out "$b"
+          ls -l "$b"
           mkdir -p "$RUNNER_TEMP/out-linux"
-          mv latest-linux.yml *.AppImage "$RUNNER_TEMP/out-linux/"
-          ls -l "$RUNNER_TEMP/out-linux"
+          mv "$b/latest-linux.yml" "$b"/*.AppImage "$RUNNER_TEMP/out-linux/"
+      - name: Check the package
+        working-directory: ${{ runner.temp }}/out-linux
+        run: |
+          ls -l
+          appimage=(Brawl-Online-"$VERSION"-x86_64.AppImage)
+          [ -f "${appimage[0]}" ] && [ -f latest-linux.yml ] ||
+            { echo "::error::expected Brawl-Online-$VERSION-x86_64.AppImage and latest-linux.yml"; exit 1; }
+          grep -qx "version: $VERSION" latest-linux.yml || { echo "::error::latest-linux.yml does not name $VERSION"; exit 1; }
+          rm -rf "$RUNNER_TEMP/check-linux" && mkdir -p "$RUNNER_TEMP/check-linux" && cd "$RUNNER_TEMP/check-linux"
+          chmod +x "$RUNNER_TEMP/out-linux/${appimage[0]}"
+          "$RUNNER_TEMP/out-linux/${appimage[0]}" --appimage-extract >/dev/null
+          "$GITHUB_WORKSPACE/client/.github/scripts/check-package-tauri.sh" squashfs-root
+          rm -rf "$RUNNER_TEMP/check-linux"
+
       - uses: actions/upload-artifact@v7
         with:
-          name: launcher-linux
+          name: launcher-linux${{ env.DRY }}
           path: ${{ runner.temp }}/out-linux/
-          retention-days: 1
+          retention-days: ${{ env.DRY && 7 || 1 }}
           compression-level: 0
           if-no-files-found: error
       - name: Clean up
         if: always()
         run: |
-          rm -rf "$RUNNER_TEMP/out-linux" "$RUNNER_TEMP/plugin" client/launcher/release/build client/launcher/release/dolphin
-          # Keep the caches bounded (ccache trims itself to CCACHE_MAXSIZE).
+          rm -rf "$RUNNER_TEMP/out-linux" "$RUNNER_TEMP/build-linux-x64" "$RUNNER_TEMP/check-linux" "$RUNNER_TEMP/plugin" client/launcher/release/build client/launcher/release/dolphin
+          # Keep the caches bounded (ccache trims itself to CCACHE_MAXSIZE; Cargo's target folder
+          # is emptied above 12 GB).
+          t="${CI_CACHE:-$HOME/ci-cache}/tauri-target"
+          if [ -d "$t" ] && [ "$(du -sm "$t" | cut -f1)" -gt 12288 ]; then echo "emptying $t"; rm -rf "$t"; fi
           du -sh "${CI_CACHE:-$HOME/ci-cache}"/* 2>/dev/null || true
           df -h / | tail -n 1
 
@@ -249,7 +328,8 @@ jobs:
     # The arm64 Linux launcher (AppImage: Asahi Linux on Apple silicon, Snapdragon laptops and the
     # like), on GitHub's arm64 runner (ubuntu-24.04-arm, free on this public repository; the
     # optional repository variable CLIENT_LINUX_ARM64_RUNNER, a JSON list of labels, overrides it).
-    # The linux job's steps on the runner's own CPU: Dolphin runs JitArm64, as on macOS.
+    # The linux job's steps on the runner's own CPU (Dolphin runs JitArm64, as on macOS), without
+    # the Rust tests (run on x64 Linux and Windows).
     # Its own pipeline, as macOS has: publish-linux-arm64 publishes it (latest-linux-arm64.yml) as
     # soon as it is built, it never holds back the other platforms, and arm64 launchers only see an
     # update once their own build is out. DISABLE_LINUX_ARM64="true" turns it off.
@@ -257,12 +337,14 @@ jobs:
     if: ${{ vars.DISABLE_LINUX_ARM64 != 'true' && !inputs.windows_from_run }}
     needs: plugin
     concurrency:
-      group: client-linux-arm64
+      group: client-linux-arm64${{ needs.plugin.outputs.publish != 'true' && '-dry-run' || '' }}
       cancel-in-progress: false
     runs-on: ${{ fromJSON(vars.CLIENT_LINUX_ARM64_RUNNER || '["ubuntu-24.04-arm"]') }}
     timeout-minutes: 240
     env:
       VERSION: ${{ needs.plugin.outputs.version }}
+      # "-dry-run" in a dry run (the header): the artifact's name.
+      DRY: ${{ needs.plugin.outputs.publish != 'true' && '-dry-run' || '' }}
       NODE_OPTIONS: --max-old-space-size=4096
       USE_HARD_LINKS: "false"
     steps:
@@ -276,8 +358,10 @@ jobs:
       - name: Build packages (Namespace or GitHub-hosted runner)
         if: startsWith(runner.name, 'nsc-runner-') || runner.environment == 'github-hosted'
         run: |
-          # The linux job's packages (Dolphin's Linux build dependencies and qmake6), and the
-          # libraries Electron loads even as node (npm test), which the arm64 image lacks.
+          # Dolphin's Linux build dependencies (dolphin/Tools/docker/linux-build.Dockerfile) and
+          # qmake6 for linuxdeploy's Qt plugin; the Tauri launcher's (WebKitGTK 4.1, GTK 3, libsoup 3,
+          # src-tauri/UNIX_BUILD.md); the libraries Electron loads even as node (npm test and the Rust
+          # tests that run it). Our own self-hosted runners have them in their image.
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends \
             cmake ninja-build ccache pkg-config gettext qt6-base-dev qt6-base-private-dev qt6-svg-dev \
@@ -286,13 +370,16 @@ jobs:
             libmbedtls-dev libcurl4-openssl-dev libhidapi-dev libsystemd-dev libbluetooth-dev \
             libasound2-dev libpulse-dev libpugixml-dev libbz2-dev libzstd-dev liblzo2-dev libpng-dev \
             libusb-1.0-0-dev libgl-dev libegl-dev file patchelf \
-            libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libgtk-3-0t64 libxcomposite1 \
-            libxdamage1 libatspi2.0-0t64
+            libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev \
+            libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libgtk-3-0t64 libxcomposite1 libxdamage1 libatspi2.0-0t64
           echo "JOBS=$(nproc)" >> "$GITHUB_ENV"
           echo "CCACHE_MAXSIZE=2G" >> "$GITHUB_ENV"
       - name: Cache volume (Namespace runner)
         if: startsWith(runner.name, 'nsc-runner-')
         run: |
+          # The profile's cache volume (50 GB) keeps the build tree, ccache and Cargo's target
+          # folder between runs.
           echo "CI_CACHE=$NSC_CACHE_PATH/ci-cache" >> "$GITHUB_ENV"
           echo "CCACHE_MAXSIZE=5G" >> "$GITHUB_ENV"
       - uses: actions/cache/restore@v5
@@ -305,9 +392,9 @@ jobs:
         run: client/.github/scripts/stamp-version.sh "$VERSION"
       - name: Dolphin
         run: client/.github/scripts/build-dolphin-linux.sh "$VERSION" "$GITHUB_WORKSPACE/client/launcher/release/dolphin"
-      # Saved right after the build, also when a later step fails.
+      # Saved right after the build, also when a later step fails (not by a dry run).
       - uses: actions/cache/save@v5
-        if: ${{ runner.environment == 'github-hosted' && !cancelled() }}
+        if: ${{ runner.environment == 'github-hosted' && !cancelled() && !env.DRY }}
         with:
           path: ~/ci-cache/ccache
           key: linux-arm64-ccache-${{ github.run_id }}
@@ -326,43 +413,74 @@ jobs:
         env:
           RANK_BADGES_TOKEN: ${{ secrets.RANK_BADGES_TOKEN }}
         run: bash tools/rank-badges/fetch_badges.sh
-      - name: Launcher build
+      - name: Stage the plugin
         working-directory: client/launcher
         env:
           PPO_PLUGIN_PATH: ${{ runner.temp }}/plugin/PPOnline.rel
-        run: |
-          npm run stage:plugin
-          nice -n 19 npm run build
+        run: npm run stage:plugin
       - name: Launcher checks and tests
         working-directory: client/launcher
         run: |
           npm run typecheck
           nice -n 19 npm test
-      - name: Package (AppImage)
+      - name: Rust toolchain
+        run: |
+          # GitHub's runner image (also Namespace's) has rustup; a machine without it gets it here.
+          if ! command -v rustup >/dev/null; then
+            [ -x "$HOME/.cargo/bin/rustup" ] ||
+              curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustc -V
+          # Cargo's target folder on the cache volume (Namespace) or in the runner's own cache
+          # folder (GitHub-hosted, the default here: gone after the job, a cold build each time).
+          echo "CARGO_TARGET_DIR=${CI_CACHE:-$HOME/ci-cache}/tauri-target" >> "$GITHUB_ENV"
+      - name: Package (Tauri, AppImage)
         working-directory: client/launcher
         run: |
-          nice -n 19 npx electron-builder build --linux --arm64 --publish never
-          ls -l release/build
-      - name: Check the package
-        working-directory: client/launcher/release/build
-        run: |
-          ../../../.github/scripts/check-package.sh linux-arm64-unpacked
-          file linux-arm64-unpacked/resources/dolphin/usr/bin/project-plus-dolphin | grep -q 'ARM aarch64' ||
-            { echo "::error::the bundled Dolphin is not an arm64 build"; exit 1; }
+          # The page, its bridge and the program, the folder and the AppImage with its feed file
+          # (packaging/linux/package.mjs), built in build-linux; only the published files go on.
+          b="$RUNNER_TEMP/build-linux-arm64"
+          rm -rf "$b"
+          nice -n 19 node src-tauri/packaging/linux/package.mjs --build --arch arm64 --out "$b"
+          ls -l "$b"
           mkdir -p "$RUNNER_TEMP/out-linux-arm64"
-          mv latest-linux-arm64.yml *-arm64.AppImage "$RUNNER_TEMP/out-linux-arm64/"
-          ls -l "$RUNNER_TEMP/out-linux-arm64"
+          mv "$b/latest-linux-arm64.yml" "$b"/*.AppImage "$RUNNER_TEMP/out-linux-arm64/"
+      - name: Check the package
+        working-directory: ${{ runner.temp }}/out-linux-arm64
+        run: |
+          ls -l
+          appimage=(Brawl-Online-"$VERSION"-arm64.AppImage)
+          [ -f "${appimage[0]}" ] && [ -f latest-linux-arm64.yml ] ||
+            { echo "::error::expected Brawl-Online-$VERSION-arm64.AppImage and latest-linux-arm64.yml"; exit 1; }
+          grep -qx "version: $VERSION" latest-linux-arm64.yml || { echo "::error::latest-linux-arm64.yml does not name $VERSION"; exit 1; }
+          rm -rf "$RUNNER_TEMP/check-linux-arm64" && mkdir -p "$RUNNER_TEMP/check-linux-arm64" && cd "$RUNNER_TEMP/check-linux-arm64"
+          chmod +x "$RUNNER_TEMP/out-linux-arm64/${appimage[0]}"
+          "$RUNNER_TEMP/out-linux-arm64/${appimage[0]}" --appimage-extract >/dev/null
+          "$GITHUB_WORKSPACE/client/.github/scripts/check-package-tauri.sh" squashfs-root
+          d="$(find squashfs-root -maxdepth 8 -type d -path '*/resources/dolphin' | head -n 1)"
+          grep -q 'ARM aarch64' <<<"$(file "$d/usr/bin/project-plus-dolphin")" ||
+            { echo "::error::the bundled Dolphin is not an arm64 build"; exit 1; }
+          rm -rf "$RUNNER_TEMP/check-linux-arm64"
+
       - uses: actions/upload-artifact@v7
         with:
-          name: launcher-linux-arm64
+          name: launcher-linux-arm64${{ env.DRY }}
           path: ${{ runner.temp }}/out-linux-arm64/
-          retention-days: 1
+          retention-days: ${{ env.DRY && 7 || 1 }}
           compression-level: 0
           if-no-files-found: error
       - name: Clean up
         if: always()
         run: |
-          rm -rf "$RUNNER_TEMP/out-linux-arm64" "$RUNNER_TEMP/plugin" client/launcher/release/build client/launcher/release/dolphin
+          rm -rf "$RUNNER_TEMP/out-linux-arm64" "$RUNNER_TEMP/build-linux-arm64" "$RUNNER_TEMP/check-linux-arm64" "$RUNNER_TEMP/plugin" client/launcher/release/build client/launcher/release/dolphin
+          # Keep the caches bounded (ccache trims itself to CCACHE_MAXSIZE; Cargo's target folder
+          # is emptied above 12 GB).
+          t="${CI_CACHE:-$HOME/ci-cache}/tauri-target"
+          if [ -d "$t" ] && [ "$(du -sm "$t" | cut -f1)" -gt 12288 ]; then echo "emptying $t"; rm -rf "$t"; fi
           du -sh "${CI_CACHE:-$HOME/ci-cache}"/* 2>/dev/null || true
           df -h / | tail -n 1
 
@@ -371,12 +489,15 @@ jobs:
     if: ${{ !inputs.windows_from_run }}
     needs: plugin
     concurrency:
-      group: client-windows
+      group: client-windows${{ needs.plugin.outputs.publish != 'true' && '-dry-run' || '' }}
       cancel-in-progress: false
     runs-on: windows-latest
-    timeout-minutes: 180
+    # (A cold run builds Dolphin, the program and its tests in release: about two hours at most.)
+    timeout-minutes: 240
     env:
       VERSION: ${{ needs.plugin.outputs.version }}
+      # "-dry-run" in a dry run (the header): the artifact's name.
+      DRY: ${{ needs.plugin.outputs.publish != 'true' && '-dry-run' || '' }}
       CCACHE_DIR: ${{ github.workspace }}\.ccache
       CCACHE_BASEDIR: ${{ github.workspace }}
       CCACHE_NOHASHDIR: "1"
@@ -387,11 +508,12 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=8192
       USE_HARD_LINKS: "false"
       # Code signing with Azure Artifact Signing (formerly Trusted Signing), on once the repository
-      # variable WIN_SIGN_ACCOUNT is set (see docs/ci.md, "Windows signing"): electron-builder
-      # signs Brawl Online.exe, every .exe under resources (Dolphin.exe, DolphinTool.exe,
-      # elevate.exe), the installer and its uninstaller. While WIN_SIGN_ACCOUNT is unset the build
-      # stays unsigned, as before. A .pfx still works instead: secrets WIN_CSC_LINK and
-      # WIN_CSC_KEY_PASSWORD.
+      # variable WIN_SIGN_ACCOUNT is set (see docs/ci.md, "Windows signing"): the step "Sign the
+      # package's programs" signs Brawl Online.exe and every .exe under resources (Dolphin.exe,
+      # DolphinTool.exe), electron-builder (package.mjs --installer) elevate.exe, the installer and
+      # its uninstaller. While WIN_SIGN_ACCOUNT is unset the build stays unsigned, as before. A .pfx
+      # (secrets WIN_CSC_LINK and WIN_CSC_KEY_PASSWORD) signs only what electron-builder signs: the
+      # folder's programs need the Artifact Signing account.
       CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
       CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
@@ -495,9 +617,10 @@ jobs:
         id: dolphin
         shell: pwsh
         run: .github/scripts/build-dolphin-windows.ps1 -Version $env:VERSION -Out launcher/release/dolphin
-      # Saved right after the build, also when a later step fails (actions/cache saves on success only).
+      # Saved right after the build, also when a later step fails (actions/cache saves on success
+      # only); not by a dry run.
       - uses: actions/cache/save@v5
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !env.DRY }}
         with:
           path: .ccache
           key: win-ccache-${{ steps.compiler.outputs.id }}-${{ github.run_id }}
@@ -531,54 +654,127 @@ jobs:
         env:
           RANK_BADGES_TOKEN: ${{ secrets.RANK_BADGES_TOKEN }}
         run: bash tools/rank-badges/fetch_badges.sh
-      - name: Package (NSIS)
+      # The Tauri program: Rust from rustup (the runner image has it; MSVC as for Dolphin), Cargo's
+      # registry and target folder in the Actions cache (exact toolchain; restored from the newest
+      # entry of the same Cargo.lock, else of the toolchain; saved by releases only).
+      - name: Rust toolchain
+        id: rust
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustc -Vv
+          echo "id=$(rustc -Vv | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            launcher/src-tauri/target
+          key: win-cargo-${{ steps.rust.outputs.id }}-${{ hashFiles('launcher/src-tauri/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            win-cargo-${{ steps.rust.outputs.id }}-${{ hashFiles('launcher/src-tauri/Cargo.lock') }}-
+            win-cargo-${{ steps.rust.outputs.id }}-
+      - name: Package (Tauri program and folder)
         working-directory: launcher
         shell: bash
         env:
           PPO_PLUGIN_PATH: ${{ runner.temp }}/plugin/PPOnline.rel
-          # The Azure app registration that may sign with the account's certificate profile
-          # (role "Artifact Signing Certificate Profile Signer"); read by the TrustedSigning
-          # PowerShell module electron-builder installs.
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
         run: |
-          sign=()
           if [ -n "$WIN_SIGN_ACCOUNT" ]; then
             # Once a signed launcher is out it only installs updates signed by the same publisher
-            # (electron-updater checks win.azureSignOptions.publisherName, written into
-            # app-update.yml), so a half-configured run fails here instead of publishing an
-            # unsigned build that every signed launcher would refuse.
+            # (electron-updater's check of app-update.yml's publisherName, which package.mjs writes),
+            # so a half-configured run fails here instead of publishing an unsigned build that every
+            # signed launcher would refuse.
             for v in WIN_SIGN_ENDPOINT WIN_SIGN_PROFILE WIN_SIGN_PUBLISHER AZURE_TENANT_ID AZURE_CLIENT_ID AZURE_CLIENT_SECRET; do
               [ -n "${!v}" ] || { echo "::error::WIN_SIGN_ACCOUNT is set but $v is not (docs/ci.md, Windows signing)"; exit 1; }
             done
-            sign=(
-              "-c.win.azureSignOptions.codeSigningAccountName=$WIN_SIGN_ACCOUNT"
-              "-c.win.azureSignOptions.endpoint=$WIN_SIGN_ENDPOINT"
-              "-c.win.azureSignOptions.certificateProfileName=$WIN_SIGN_PROFILE"
-              "-c.win.azureSignOptions.publisherName=$WIN_SIGN_PUBLISHER"
-            )
           fi
           npm run stage:plugin
-          npm run build
-          npx electron-builder build --win --publish never "${sign[@]}"
-          ls -l release/build
+          # The page and its bridge, the program (cargo build --release, PPO_PACKAGED=1), the folder
+          # release/build/tauri/win-unpacked. The version is release/app/package.json's (stamped),
+          # which the bundled Dolphin's must be (package.mjs refuses another).
+          node src-tauri/packaging/win/package.mjs --build --folder
+          ls -l release/build/tauri release/build/tauri/win-unpacked
+      # Saved right after the build, also when a later step fails; not by a dry run.
+      - uses: actions/cache/save@v5
+        if: ${{ !cancelled() && !env.DRY }}
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            launcher/src-tauri/target
+          key: win-cargo-${{ steps.rust.outputs.id }}-${{ hashFiles('launcher/src-tauri/Cargo.lock') }}-${{ github.run_id }}
+      - name: Sign the package's programs
+        if: ${{ vars.WIN_SIGN_ACCOUNT != '' }}
+        shell: pwsh
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: |
+          # What electron-builder signs in an Electron folder and not in a prepackaged one: Brawl
+          # Online.exe and every .exe under resources (Dolphin.exe, DolphinTool.exe; elevate.exe is
+          # electron-builder's own, signed by it in the next step). The same Artifact Signing account
+          # and profile, through the TrustedSigning module electron-builder uses, one file a call as
+          # it signs.
+          $ErrorActionPreference = "Stop"
+          try { Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force -Scope CurrentUser | Out-Null } catch { Write-Host "NuGet provider: $_" }
+          Install-Module -Name TrustedSigning -MinimumVersion 0.5.0 -Force -Repository PSGallery -Scope CurrentUser
+          $files = @(Get-ChildItem "launcher\release\build\tauri\win-unpacked" -Recurse -File -Filter *.exe |
+            Where-Object Name -ne "elevate.exe")
+          foreach ($f in $files) {
+            Write-Host "signing $($f.FullName)"
+            Invoke-TrustedSigning -Endpoint $env:WIN_SIGN_ENDPOINT -CodeSigningAccountName $env:WIN_SIGN_ACCOUNT `
+              -CertificateProfileName $env:WIN_SIGN_PROFILE -Files $f.FullName -FileDigest SHA256 `
+              -TimestampRfc3161 http://timestamp.acs.microsoft.com -TimestampDigest SHA256
+            if (-not $?) { throw "signing $($f.FullName) failed" }
+          }
+      - name: Installer (Tauri, NSIS)
+        working-directory: launcher
+        shell: bash
+        env:
+          # (electron-builder signs elevate.exe, the uninstaller and the installer itself.)
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: |
+          node src-tauri/packaging/win/package.mjs --installer
+          ls -l release/build/tauri
       - name: Check the package
-        working-directory: launcher/release/build
+        working-directory: launcher/release/build/tauri
         shell: bash
         run: |
-          ../../../.github/scripts/check-package.sh win-unpacked
+          ../../../../.github/scripts/check-package-tauri.sh win-unpacked "Brawl Online.exe"
+          [ -f "Brawl-Online-Setup-$VERSION.exe" ] && grep -qx "version: $VERSION" latest.yml ||
+            { echo "::error::expected Brawl-Online-Setup-$VERSION.exe and a latest.yml naming $VERSION"; exit 1; }
           mkdir -p "$RUNNER_TEMP/out-win"
-          mv latest.yml *.exe "$RUNNER_TEMP/out-win/"
+          mv latest.yml "Brawl-Online-Setup-$VERSION.exe" "$RUNNER_TEMP/out-win/"
           # No blockmap while nsis.differentialPackage is false (the updater downloads in full).
           mv *.exe.blockmap "$RUNNER_TEMP/out-win/" 2>/dev/null || true
           ls -l "$RUNNER_TEMP/out-win"
+      - name: Check the program
+        shell: pwsh
+        run: |
+          # The program's own version and name, as Windows shows them (package.mjs writes Electron's
+          # version resource), and its manifest's execution level.
+          $exe = Get-Item "launcher\release\build\tauri\win-unpacked\Brawl Online.exe"
+          $v = $exe.VersionInfo
+          Write-Host "Brawl Online.exe: $($v.ProductName) $($v.ProductVersion) / $($v.FileVersion), $([math]::Round($exe.Length / 1MB, 1)) MB"
+          if ($v.ProductName -ne "Brawl Online" -or -not $v.FileVersion.StartsWith($env:VERSION)) {
+            Write-Host "::error::Brawl Online.exe is $($v.ProductName) $($v.FileVersion), not Brawl Online $env:VERSION"; exit 1
+          }
       - name: Check the signatures
         if: ${{ vars.WIN_SIGN_ACCOUNT != '' }}
         shell: pwsh
         run: |
           $files = @(Get-ChildItem "$env:RUNNER_TEMP\out-win\*.exe") +
-            @(Get-ChildItem "launcher\release\build\win-unpacked" -Recurse -File -Filter *.exe)
+            @(Get-ChildItem "launcher\release\build\tauri\win-unpacked" -Recurse -File -Filter *.exe)
           # As electron-updater checks an update: valid, and the subject's CN exactly the publisher name.
           $bad = 0
           foreach ($f in $files) {
@@ -587,14 +783,38 @@ jobs:
             Write-Host "$($s.Status) $($f.Name) $($s.SignerCertificate.Subject)"
             if ($s.Status -ne "Valid" -or $cn -cne $env:WIN_SIGN_PUBLISHER) { $bad++ }
           }
+          # The installer's own copy of the folder: its programs signed too (7-Zip reads NSIS's archive).
+          $x = "$env:RUNNER_TEMP\installer-x"
+          & 7z x -y -o"$x" "$env:RUNNER_TEMP\out-win\Brawl-Online-Setup-$env:VERSION.exe" '$PLUGINSDIR\app-64.7z' | Out-Null
+          & 7z x -y -o"$x\app" "$x\`$PLUGINSDIR\app-64.7z" | Out-Null
+          foreach ($f in @(Get-ChildItem "$x\app" -Recurse -File -Filter *.exe)) {
+            $s = Get-AuthenticodeSignature -LiteralPath $f.FullName
+            Write-Host "(installed) $($s.Status) $($f.Name)"
+            if ($s.Status -ne "Valid") { $bad++ }
+          }
+          if (-not (Test-Path "$x\app\Brawl Online.exe")) { Write-Host "::error::the installer holds no Brawl Online.exe"; $bad++ }
+          Remove-Item -Recurse -Force $x
           if ($bad) { Write-Host "::error::$bad exe(s) not signed by $env:WIN_SIGN_PUBLISHER"; exit 1 }
       - uses: actions/upload-artifact@v7
         with:
-          name: launcher-windows
+          name: launcher-windows${{ env.DRY }}
           path: ${{ runner.temp }}/out-win/
-          retention-days: 1
+          retention-days: ${{ env.DRY && 7 || 1 }}
           compression-level: 0
           if-no-files-found: error
+      # After the package is uploaded (a dry run's stays there to look at), still before anything is
+      # published: publish needs this job to succeed.
+      - name: Rust tests (the launcher's crates)
+        working-directory: launcher/src-tauri
+        shell: pwsh
+        run: |
+          # Two golden files were made in this zone (src-tauri/PORTING.md, "Work packages"); the
+          # runner is thrown away after the job.
+          tzutil /s "Eastern Standard Time"
+          # The release profile, whose dependencies the package's build just made (one profile in
+          # the cache instead of two).
+          cargo test --workspace --release --no-fail-fast --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
   mac-runner:
     # Where the macOS build runs: Sarah's Mac when its runner answers, Namespace otherwise
@@ -670,12 +890,15 @@ jobs:
     if: ${{ vars.DISABLE_MACOS != 'true' && !inputs.windows_from_run }}
     needs: [plugin, mac-runner]
     concurrency:
-      group: client-macos
+      group: client-macos${{ needs.plugin.outputs.publish != 'true' && '-dry-run' || '' }}
       cancel-in-progress: false
     runs-on: ${{ fromJSON(needs.mac-runner.outputs.runs_on) }}
     timeout-minutes: 150
     env:
       VERSION: ${{ needs.plugin.outputs.version }}
+      # "-dry-run" in a dry run (the header): the artifacts' names. client-mac-publish.yml publishes
+      # only launcher-mac / mac-notary, so a dry run's build, accepted by Apple or not, never is.
+      DRY: ${{ needs.plugin.outputs.publish != 'true' && '-dry-run' || '' }}
       NODE_OPTIONS: --max-old-space-size=4096
       USE_HARD_LINKS: "false"
     steps:
@@ -716,13 +939,25 @@ jobs:
         env:
           RANK_BADGES_TOKEN: ${{ secrets.RANK_BADGES_TOKEN }}
         run: bash tools/rank-badges/fetch_badges.sh
-      - name: Launcher build
+      - name: Stage the plugin
         working-directory: client/launcher
         env:
           PPO_PLUGIN_PATH: ${{ runner.temp }}/plugin/PPOnline.rel
+        run: npm run stage:plugin
+      - name: Rust toolchain
         run: |
-          npm run stage:plugin
-          npm run build
+          # Sarah's Mac keeps rustup in ~/.cargo (jobs get only ~/runners/bin and the system's
+          # folders on PATH); a Namespace Mac gets it here. Cargo's target folder in $CI_CACHE.
+          if ! command -v rustup >/dev/null; then
+            [ -x "$HOME/.cargo/bin/rustup" ] ||
+              curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none --no-modify-path
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustc -V
+          echo "CARGO_TARGET_DIR=${CI_CACHE:-$HOME/ci-cache}/tauri-target" >> "$GITHUB_ENV"
       - name: Signing keychain
         env:
           P12: ${{ secrets.MACOS_SIGNING_P12 }}
@@ -762,14 +997,38 @@ jobs:
           } >>"$GITHUB_ENV"
       - name: Dolphin
         run: client/.github/scripts/build-dolphin-macos.sh "$VERSION" "$GITHUB_WORKSPACE/client/launcher/release/dolphin" arm64
-      - name: Package (app, DMG, zip) and submit the DMG to Apple
+      - name: Package (Tauri app, DMG, zip) and submit the DMG to Apple
         env:
-          # Don't wait for Apple: client-mac-publish.yml publishes the build once it is accepted.
+          # Don't wait for Apple: client-mac-publish.yml publishes the build once it is accepted
+          # (a dry run's: never, its artifacts have other names).
           MAC_NOTARY_SUBMIT: ${{ runner.temp }}/notary/notary.json
-        run: client/.github/scripts/package-launcher-macos.sh "$RUNNER_TEMP/out-mac" arm64
+        run: |
+          # The page, its bridge and the program, the signed app, the DMG, the updater zip and
+          # latest-mac.yml (packaging/mac/package.sh, README.md there).
+          bash client/launcher/src-tauri/packaging/mac/package.sh "$RUNNER_TEMP/out-mac" arm64
       - name: Check the package
-        working-directory: client/launcher/release/build
-        run: ../../../.github/scripts/check-package.sh mac-arm64
+        working-directory: ${{ runner.temp }}/out-mac
+        run: |
+          ls -l
+          dmg="Brawl-Online-$VERSION-arm64.dmg"
+          zips=(*.zip)
+          [ -f "$dmg" ] && [ -f latest-mac.yml ] && [ -f "${zips[0]}" ] ||
+            { echo "::error::expected $dmg, the update zip and latest-mac.yml"; exit 1; }
+          grep -qx "version: $VERSION" latest-mac.yml || { echo "::error::latest-mac.yml does not name $VERSION"; exit 1; }
+          notary="$(node -p 'const n = require(process.argv[1]); `${n.version} ${n.file}`' "$RUNNER_TEMP/notary/notary.json")"
+          [ "$notary" = "$VERSION $dmg" ] ||
+            { echo "::error::notary.json is not this DMG's submission: $(cat "$RUNNER_TEMP/notary/notary.json")"; exit 1; }
+          # What the updater installs: the zip's app, signed with the Developer ID, and its files.
+          x="$RUNNER_TEMP/check-mac"; rm -rf "$x"; mkdir -p "$x"
+          ditto -x -k "${zips[0]}" "$x"
+          codesign --verify --deep --strict "$x/Brawl Online.app"
+          grep -q '^Authority=Developer ID Application:' <<<"$(codesign -dvv "$x/Brawl Online.app" 2>&1)" ||
+            { echo "::error::the app is not Developer ID signed"; exit 1; }
+          "$GITHUB_WORKSPACE/client/.github/scripts/check-package-tauri.sh" "$x" "Brawl Online.app/Contents/Info.plist"
+          rm -rf "$x"
+          # Only what is published (package.sh also leaves the app folder and the page's build here).
+          find . -mindepth 1 -maxdepth 1 ! -name latest-mac.yml ! -name '*.dmg' ! -name '*.zip' ! -name '*.blockmap' -exec rm -rf {} +
+          ls -l
       - name: Remove the signing keychain
         if: always()
         run: |
@@ -779,16 +1038,16 @@ jobs:
       # published or dropped). launcher-mac is exactly what pp-release publishes.
       - uses: actions/upload-artifact@v7
         with:
-          name: launcher-mac
+          name: launcher-mac${{ env.DRY }}
           path: ${{ runner.temp }}/out-mac/
-          retention-days: 90
+          retention-days: ${{ env.DRY && 7 || 90 }}
           compression-level: 0
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
-          name: mac-notary
+          name: mac-notary${{ env.DRY }}
           path: ${{ runner.temp }}/notary/notary.json
-          retention-days: 90
+          retention-days: ${{ env.DRY && 7 || 90 }}
           if-no-files-found: error
 
   start-mac-publish:
@@ -796,7 +1055,9 @@ jobs:
     # trigger fires only when this whole run has finished, and linux-arm64 takes longer than the
     # other builds, so Macs used to wait for arm64 Linux (0.2.4 on 2026-11-17). GITHUB_TOKEN may
     # start workflow_dispatch runs. A GitHub-hosted runner: the Mac runner keeps read-only rights.
-    needs: macos
+    # Not in a dry run.
+    needs: [plugin, macos]
+    if: ${{ needs.plugin.outputs.publish == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -812,9 +1073,10 @@ jobs:
     # macOS build by client-mac-publish.yml once Apple
     # accepts it. Finishing another run (windows_from_run): that run's Windows build.
     needs: [plugin, linux, windows]
+    # Not in a dry run (the header).
     if: >-
-      ${{ !cancelled() && needs.linux.result == 'success' && (needs.windows.result == 'success' ||
-      (inputs.windows_from_run && needs.windows.result == 'skipped')) }}
+      ${{ !cancelled() && needs.plugin.outputs.publish == 'true' && needs.linux.result == 'success' &&
+      (needs.windows.result == 'success' || (inputs.windows_from_run && needs.windows.result == 'skipped')) }}
     concurrency:
       group: client-publish
       cancel-in-progress: false
@@ -887,7 +1149,8 @@ jobs:
     # the other platforms. Never an older version over a newer one: runs of this job don't overlap
     # (its concurrency group), and a build older than the site's latest-linux-arm64.yml is dropped.
     needs: [plugin, linux-arm64]
-    if: ${{ !cancelled() && needs.linux-arm64.result == 'success' }}
+    # Not in a dry run (the header).
+    if: ${{ !cancelled() && needs.plugin.outputs.publish == 'true' && needs.linux-arm64.result == 'success' }}
     concurrency:
       group: client-publish-linux-arm64
       cancel-in-progress: false

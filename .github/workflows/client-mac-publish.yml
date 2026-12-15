@@ -20,6 +20,11 @@
 # publish-mac runs on sarahvps2 (self-hosted, where pp-release lives; also the server and website
 # deploys' only runner, so nothing waits there): a run that finds nothing to do takes a few
 # seconds. Repository variable DISABLE_MACOS="true" turns it off, as for the macos job.
+#
+# A client dry run (client.yml's header) uploads launcher-mac-dry-run and mac-notary-dry-run, which
+# mac_publish.py never reads (it lists the artifacts by their exact names): a dry run's build is
+# never published, whatever Apple answers. A client run on another branch than the default one
+# (every such run is a dry run) does not start this workflow either (workflow_run below).
 name: client-mac-publish
 
 on:
@@ -41,7 +46,9 @@ concurrency:
 jobs:
   wait-for-apple:
     # Only asks Apple and GitHub; changes nothing, and always succeeds.
-    if: ${{ vars.DISABLE_MACOS != 'true' }}
+    if: >-
+      ${{ vars.DISABLE_MACOS != 'true' && (github.event_name != 'workflow_run' ||
+      github.event.workflow_run.head_branch == github.event.repository.default_branch) }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -59,8 +66,11 @@ jobs:
 
   publish-mac:
     needs: wait-for-apple
-    # Even when waiting failed or timed out: it publishes whatever Apple has accepted.
-    if: ${{ !cancelled() && vars.DISABLE_MACOS != 'true' }}
+    # Even when waiting failed or timed out: it publishes whatever Apple has accepted. Not for a
+    # client run on another branch (wait-for-apple's condition).
+    if: >-
+      ${{ !cancelled() && vars.DISABLE_MACOS != 'true' && (github.event_name != 'workflow_run' ||
+      github.event.workflow_run.head_branch == github.event.repository.default_branch) }}
     runs-on: [self-hosted, linux, x64, sarahvps2, brawlonline]
     timeout-minutes: 30
     steps:
