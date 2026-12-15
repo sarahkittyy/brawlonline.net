@@ -15,10 +15,11 @@
 //!
 //! The arithmetic, the choice of the keyring and what is done with its password are here for
 //! every system, and tested. The keyring itself ([`Keyring`]):
-//! - the Secret Service ([`secret_service`]): NOT VERIFIED, written from Chromium's source and
-//!   never compiled or run (the port is made on Windows). To check on a Linux desktop beside the
-//!   launcher's Electron in a scratch profile: that each reads the other's tokens, and who stores
-//!   the password when the Rust launcher runs first.
+//! - the Secret Service ([`secret_service`]): written from Chromium's source, checked both ways on
+//!   2026-12-15 (UNIX_BUILD.md, "Linux, round four") on scratch gnome-keyrings: Electron 0.2.48
+//!   signed in first (its item "Chromium Safe Storage", application "Brawl Online") and the Rust
+//!   launcher on the same profile restored the session; and the Rust launcher signed in first,
+//!   stored the same item, and Electron restored the session.
 //! - KWallet: not ported. On KDE the Rust launcher has no key: it keeps `plain:` tokens (which
 //!   Electron reads) and cannot read the "v11" ones Electron stored (a new login once).
 

@@ -291,6 +291,102 @@ macOS parts (`#[cfg(target_os = "macos")]`); the shared files only call into it.
 Found: `shell::golden::path_exists_is_false_for_any_value_that_is_not_a_path_there` fails on macOS
 at its last line (`remove_dir_all` of its scratch folder: not found); not touched here.
 
+## Linux, round four (2026-12-15)
+
+The packaged AppImage (`packaging/linux/`) run in test mode with scratch profiles, every server at
+port 39 except where LAN staging's accounts server is named. x64: Ubuntu 24.04 in its own WSL2
+distro on Windows 11, WSLg's X server (Mesa's llvmpipe, no DRM render node for the user), system
+WebKitGTK 2.52.6, each run in its own `dbus-run-session`. arm64: Ubuntu 24.04 in Docker on the Mac
+for the builds and unit tests, other systems in containers under Xvfb. `src/linux/` holds the Linux
+parts (`#[cfg(target_os = "linux")]`); the shared files only call into it. A page probe
+(`PPO_TEST_PAGE_PROBE`, test mode: a script run in the page once loaded, its answer on stderr) and,
+for Electron 0.2.48, its DevTools port read the pages. Per item above:
+
+1. **Web view settings.** Done (`linux/webview.rs`): no context menu (development keeps "Inspect
+   Element"), every permission granted without a prompt, downloads asked for with a save dialog and
+   cancelled with it, no pinch zoom, the interface zoom keys (Ctrl = - 0) kept from the page, the
+   user agent as Electron's; GTK drawn through X11 first (Electron 34 uses XWayland too).
+   `WEBKIT_DISABLE_DMABUF_RENDERER=1` with NVIDIA's driver; Skia's CPU painting where no render
+   node can be opened (below). Seen in runs: the page loads, WAV "maybe", Web Audio decodes (4405
+   frames at 44100 Hz), TLS, WebGL. Not seen: the menu, the zoom keys, a download (no input in WSLg
+   from here).
+2. **Profile storage.** Done: the page's data in the profile's `webview/`. The localStorage
+   carry-over checked: a mark set in Electron 0.2.48's page read back in the Tauri page on the same
+   profile; the update from Electron left `webview/electron-local-storage-moved`.
+3. **Dragging files out, dropped files' paths.** Written (`linux/drag.rs`: a GTK drag with the
+   `text/uri-list` files, started with the press the page's drag began with; `linux/webview.rs`:
+   the drop's file list kept for `getPathForFile`). Compiled; not run (needs a mouse).
+4. **The hand-over window.** Written: placed in DIPs, shown without focus. Compiled; not run (needs
+   a game).
+5. **Dialogs and downloads.** Message boxes are GtkMessageDialogs as message_box_gtk.cc (the
+   buttons' labels, GTK's own for the common ones), file dialogs GtkFileChooserNative (the portal's
+   chooser where one runs, GTK_USE_PORTAL=1), downloads ask where to save. Compiled, label mapping
+   unit-tested; not shown in a run.
+6. **Notifications.** libnotify's `Notify` call over D-Bus (the app's name, the
+   `brawl-online-launcher` desktop entry, `append` when the server has it), else the portal's
+   `AddNotification`. Not seen in a run: the only caller is the "update downloaded" notification of
+   `checkForUpdatesAndNotify`, and in the update runs the install came first.
+7. **system.txt values.** /proc/stat and /proc/cpuinfo (the model; "CPU part" on arm64),
+   /proc/meminfo, the zone's English long name from CLDR's names, GDK's monitors, the WebKitGTK
+   version. Unit tests; not read from a bug report zip in a run.
+8. **showItemInFolder.** `FileManager1.ShowItems`, else the portal's `OpenDirectory`, else the
+   folder opened (xdg-open, with the AppImage's variables removed: `linux::host_command`). Checked
+   against a stand-in FileManager1 on the session bus: `ShowItems(['file:///home/builder/t/sf/replays/game%201.brep'], '')`.
+10. **Links and opened files.** The AppImage's desktop entry has `MimeType=x-scheme-handler/brawlonline;`
+    once and `StartupWMClass=Brawl Online`. Registering the scheme at start is skipped in test mode,
+    so it was not run. Second starts checked (below).
+11. **Single instance.** Checked: a second start with `brawlonline://watch/TESTCODE` and one with a
+    `.brep` path ended, and the running launcher logged "Second instance detected..." with each
+    command line, then "Ignoring link brawlonline://watch/TESTCODE" (no session) and the replay's
+    path. Found and fixed (47ec7cb01): the update's restart starts the new AppImage
+    while the old launcher quits; the new one handed its command line to the quitting one and ended.
+    A quitting launcher now answers as Chromium's does on Linux ("shutting down") and the new one
+    takes the profile.
+13. **Credentials.** Checked both ways on scratch gnome-keyrings (`XDG_CURRENT_DESKTOP=GNOME`, as on
+    a GNOME desktop; Chromium uses no keyring elsewhere): Electron 0.2.48 signed in to LAN staging
+    (the item "Chromium Safe Storage", application "Brawl Online"), and the Tauri launcher on the same
+    profile logged "Session restored for account"; then the Tauri launcher signed in first on a new
+    keyring and profile, stored the same item, and Electron restored the session. KWallet is not
+    ported (KDE: `plain:` tokens).
+15. **Linux start.** Done: the page in about 1.1 s from the test-mode line in a D-Bus session.
+    Without a session bus (WSL has none by default) the start waits 14 s on GTK's accessibility bus;
+    a desktop always has one.
+
+**Rendering.** Settings scrolled by 12 px a frame for 4 s, frames a second (WSLg, llvmpipe):
+
+| | Settings | 3000-row list |
+| --- | --- | --- |
+| Electron 0.2.48 (SwiftShader) | 60 | 60 |
+| Tauri, WebKit's defaults | 13.5 | 40 |
+| no DMA-BUF / no compositing / LIBGL_ALWAYS_SOFTWARE | 14.8 / 14.8 / 15 | 55.5 / 56.3 / 56.3 |
+| the AppImage's copy, defaults | 23.3 | 57.3 |
+| Wayland (WSLg's) | 16.5 | 32 |
+| Skia CPU painting (now the default without a render node), system / copy | 46.7 / 46.3 | |
+
+The cost is the page's 24 box-shadows (MUI switches' thumbs) and 2 `drop-shadow` filters painted
+by Skia on the GPU path through llvmpipe: without them 59 to 61. With a real GPU this is untested.
+The page's DOMContentLoaded: 130 to 200 ms in WebKit, about 500 ms in Electron.
+
+**Systems** (the arm64 AppImage, page probe as above): Ubuntu 24.04 with WebKitGTK (the system's)
+and without WebKitGTK or GTK (the copy), Debian 13 without, Fedora 42 with and without: the page
+loaded in all. Ubuntu 22.04: the wrapper's glibc message, exit 127. Containers had to be given
+libraries every desktop has (libGLESv2, libgpg-error, libcom_err, CA certificates).
+
+**Updates.** With a local feed (`PPO_UPDATES_URL`), x64: Electron 0.2.48 downloaded Tauri 0.2.49,
+installed it over its own file (the name kept: `Brawl-Online-0.2.48-x86_64.AppImage`, its content
+the feed's) and the Tauri launcher logged "Auto-update succeeded: version 0.2.49" 5 s later on the
+Electron profile. Tauri 0.2.51 to 0.2.52: the same, the new launcher up 0.15 s after "Installing
+the update" (with the fix of item 11; 0.2.49 to 0.2.50 without it left nothing running).
+
+Found, not changed here:
+- With no CA certificates on the system the launcher panics at start (`crates/http/src/conn.rs`:
+  "No CA certificates were loaded from the system"); Electron starts and fails its requests.
+- Under `--appimage-extract-and-run` (containers without FUSE) Tauri logs "APPDIR or APPIMAGE env
+  found but not detected as AppImage"; nothing else differed.
+- The release build on Linux warns about ten Windows-only helpers in shared files (dead code).
+- Dolphin inherits the copy's `GIO_MODULE_DIR`, `GDK_PIXBUF_MODULE_FILE` and GStreamer variables
+  (app_image_env removes only the `LD_LIBRARY_PATH` entries); harmless for Dolphin.
+
 ## Found on Windows
 
 - Round three: nothing wrong in the Windows port. The Windows goldens, test paths and outputs of the

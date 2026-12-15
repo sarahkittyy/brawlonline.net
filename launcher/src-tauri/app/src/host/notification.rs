@@ -7,7 +7,8 @@
 //! the notifier of the process's AppUserModelID (`app.setAppUserModelId(APP_ID)`, which
 //! `ppo_platform::startup` sets). As with Electron, Windows shows it only when a Start menu
 //! shortcut carries that id (the installer's). Not compared with Electron's toast on screen: the
-//! XML is written from Electron's source. macOS and Linux: not written (logged).
+//! XML is written from Electron's source. Linux: libnotify's D-Bus call (linux/desktop.rs);
+//! macOS: Notification Center (mac/notify.rs).
 
 /// The toast's XML.
 pub fn toast_xml(title: &str, body: &str) -> String {
