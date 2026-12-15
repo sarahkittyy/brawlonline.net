@@ -187,17 +187,7 @@ async fn all(parts: Vec<BoxFuture<'static, DolphinResult<()>>>) -> DolphinResult
 
 /// `String(value)` of a value that is no text, for an option Dolphin.ini takes as text.
 fn js_string(value: &JsValue) -> String {
-    match value {
-        JsValue::Undefined => "undefined".into(),
-        JsValue::Null => "null".into(),
-        JsValue::Bool(flag) => flag.to_string(),
-        JsValue::Number(number) => ppo_common::js::number_to_string(*number),
-        JsValue::String(text) => text.clone(),
-        JsValue::Array(items) => {
-            items.iter().map(|item| if item.is_nullish() { String::new() } else { js_string(item) }).collect::<Vec<_>>().join(",")
-        }
-        _ => "[object Object]".into(),
-    }
+    string_of(value)
 }
 
 /// A changed setting's value as a text option (`{ replayPath }`): `None` when it is `undefined`
@@ -312,10 +302,8 @@ pub fn handle_update_settings(registry: &mut Registry, settings: SettingsManager
         async move {
             let (updates, sent) = updates_of(&payload, &settings)?;
             settings.update_settings_from_page(updates, sent).await?;
-            if has_bigint(&payload) {
-                return Err(IpcError::named("TypeError", "Do not know how to serialize a BigInt"));
-            }
-            Ok(Success::OK)
+            // utils/ipc.ts's hash: JSON.stringify of the payload throws for a BigInt and for a cycle.
+            ppo_common::js_payload::hashed(&JsValue::from_wire(&payload), Success::OK)
         }
     });
 }
@@ -342,6 +330,8 @@ fn iterated(updates: &JsValue) -> Option<Vec<JsValue>> {
         JsValue::Other(tagged) => {
             let v = tagged.get("v");
             match tag(tagged)? {
+                // (A String object as its text.)
+                "stringObject" => iterated(&JsValue::from_wire(v?)),
                 "map" => Some(v?.as_array()?.iter().map(|pair| JsValue::Array(pair.as_array().map(|kv| kv.iter().map(JsValue::from_wire).collect()).unwrap_or_default())).collect()),
                 "set" => Some(v?.as_array()?.iter().map(JsValue::from_wire).collect()),
                 "bytes" => typed_array_items(tagged.get("t").and_then(Value::as_str).unwrap_or("Uint8Array"), &ppo_ipc::js::base64_decode(v?.as_str()?)?),
@@ -373,33 +363,17 @@ fn typed_array_items(t: &str, bytes: &[u8]) -> Option<Vec<JsValue>> {
     }
 }
 
-/// `String(v)`, for a key.
+/// `String(v)`, for a key and for an option Dolphin.ini takes as text: ppo-common's `js_payload::string_of` (a RegExp
+/// "/source/flags", a wrapper object its primitive's text, a Date its text), with a typed array's text (its elements
+/// joined, which ppo-common's does not have) also inside lists.
 fn string_of(v: &JsValue) -> String {
     match v {
-        JsValue::Undefined => "undefined".into(),
-        JsValue::Null => "null".into(),
-        JsValue::Bool(b) => b.to_string(),
-        JsValue::Number(n) => ppo_common::js::number_to_string(*n),
-        JsValue::String(s) => s.clone(),
         JsValue::Array(items) => items.iter().map(|item| if item.is_nullish() { String::new() } else { string_of(item) }).collect::<Vec<_>>().join(","),
-        JsValue::Object(_) => "[object Object]".into(),
-        // (A Date's text: no page sends one as a key.)
-        JsValue::Date(_) => "[a Date]".into(),
-        JsValue::Other(tagged) => match tag(tagged) {
-            Some("bigint") => tagged.get("v").and_then(Value::as_str).unwrap_or_default().to_owned(),
-            Some("map") => "[object Map]".into(),
-            Some("set") => "[object Set]".into(),
-            Some("error") => {
-                let field = |k: &str| tagged.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
-                let (name, message) = (field("name"), field("message"));
-                if message.is_empty() { name } else { format!("{name}: {message}") }
-            }
-            Some("bytes") => match iterated(v) {
-                Some(items) => items.iter().map(string_of).collect::<Vec<_>>().join(","),
-                None => format!("[object {}]", tagged.get("t").and_then(Value::as_str).unwrap_or("ArrayBuffer")),
-            },
-            _ => String::new(),
+        JsValue::Other(tagged) if tag(tagged) == Some("bytes") => match iterated(v) {
+            Some(items) => items.iter().map(string_of).collect::<Vec<_>>().join(","),
+            None => format!("[object {}]", tagged.get("t").and_then(Value::as_str).unwrap_or("ArrayBuffer")),
         },
+        other => ppo_common::js_payload::string_of(other),
     }
 }
 
@@ -448,25 +422,19 @@ fn updates_of(payload: &Value, settings: &SettingsManager) -> Result<(Vec<PageUp
             return Err(type_error(&format!("Cannot read properties of {nothing} (reading 'key')")));
         }
         let key = prop(item, "key");
-        out.push(PageUpdate { key: string_of(&key), path: path_of(&key), value: prop(item, "value").to_wire() });
+        // (The value's "ref"s counted from the value: in a list or a Set of updates it is inside the payload, the list
+        // and the update. A "ref" to one of those three is not modelled: it is taken as the value itself.)
+        let inside = if matches!(updates, JsValue::Array(_)) || tag_of(&updates) == Some("set") { 3 } else { 0 };
+        let value = crate::settings_manager::shift_refs(&prop(item, "value").to_wire(), -inside);
+        out.push(PageUpdate { key: string_of(&key), path: path_of(&key), value });
     }
     Ok((out, updates.to_wire()))
 }
 
-/// A BigInt anywhere in the payload (JSON.stringify throws for one), as the bridge tags it.
-fn has_bigint(value: &Value) -> bool {
-    match value {
-        Value::Array(items) => items.iter().any(has_bigint),
-        Value::Object(map) => match tag(value) {
-            Some("bigint") => true,
-            Some("bytes") => {
-                matches!(value.get("t").and_then(Value::as_str), Some("BigInt64Array" | "BigUint64Array"))
-                    && value.get("v").and_then(Value::as_str).is_some_and(|v| !v.is_empty())
-            }
-            Some(_) => false,
-            None => map.values().any(has_bigint),
-        },
-        _ => false,
+fn tag_of(v: &JsValue) -> Option<&str> {
+    match v {
+        JsValue::Other(tagged) => tag(tagged),
+        _ => None,
     }
 }
 

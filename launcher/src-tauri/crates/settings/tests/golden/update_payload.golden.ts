@@ -80,6 +80,19 @@ const CASES: { name: string; payload: unknown }[] = [
   { name: "an update that is a number", payload: { updates: [5] } },
   { name: "an update that is a text", payload: { updates: ["potatoMode"] } },
   { name: "an update that is a list", payload: { updates: [["potatoMode", true]] } },
+  // RegExps, wrapper objects and objects that contain themselves (`{ $ppo: "ref", v }` names the v-th object
+  // the value is inside of, from the outermost: the payload is 0, `updates` 1, an update 2, its value 3).
+  { name: "a key that is a RegExp", payload: { updates: [{ key: { $ppo: "regexp", source: "a.b", flags: "gi" }, value: 1 }] } },
+  { name: "a key that is a String object", payload: { updates: [{ key: { $ppo: "stringObject", v: "potatoMode" }, value: true }] } },
+  { name: "a key that is a Number object", payload: { updates: [{ key: { $ppo: "numberObject", v: 1 }, value: 1 }] } },
+  { name: "a key that is a BigInt object", payload: { updates: [{ key: { $ppo: "bigintObject", v: { $ppo: "bigint", v: "1" } }, value: 1 }] } },
+  { name: "a value that is a RegExp", payload: { updates: [{ key: "rootSlpPath", value: { $ppo: "regexp", source: "x", flags: "" } }] } },
+  { name: "a value that is a Boolean object", payload: { updates: [{ key: "potatoMode", value: { $ppo: "booleanObject", v: false } }] } },
+  { name: "a value that is a String object", payload: { updates: [{ key: "rootSlpPath", value: { $ppo: "stringObject", v: "x" } }] } },
+  { name: "a value that contains itself", payload: { updates: [{ key: "extra", value: { k: 1, self: { $ppo: "ref", v: 3 } } }] } },
+  { name: "an update that contains itself", payload: { updates: [{ key: "potatoMode", value: true, self: { $ppo: "ref", v: 2 } }] } },
+  { name: "updates a RegExp", payload: { updates: { $ppo: "regexp", source: "ab", flags: "" } } },
+  { name: "updates a String object", payload: { updates: { $ppo: "stringObject", v: "ab" } } },
 ];
 
 async function main() {
@@ -111,7 +124,7 @@ async function main() {
       answer,
       told: fake.sent.map((sent) => ({ channel: sent.channel, payload: encode(sent.payload) })),
       file: fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null,
-      get: enc(manager.get()),
+      get: encode(manager.get()),
     });
   }
   fs.rmSync(root, { recursive: true, force: true });

@@ -49,30 +49,6 @@ Nothing of `src/settings`. Not done, and not this crate's to do:
   "Needs from others".
 - On Linux and macOS nothing here was built or run (this PC is Windows). ppo-common's
   `write_file_atomic` has write-file-atomic's ownership and mode steps for them, written from its source.
-- `updateSettings` given a RegExp, a wrapper object or an object that contains itself (run 2026-12-14,
-  not fixed; nothing committed of it). update_payload.golden.ts was given 11 cases more at its end (in the
-  bridge's form: a key that is a RegExp, a String object "potatoMode", a Number object 1, a BigInt object
-  1n; a value that is a RegExp, a Boolean object false, a String object "x"; a value `{ k: 1, self }`
-  that contains itself; an update that contains itself; updates a RegExp; updates a String object "ab").
-  The script gave the same file twice (the diff only adds the cases) once its `get` record falls back to
-  codec.ts' `encode` for a value `enc` cannot write (a cycle). The original, and what the port did
-  (19 differences in 9 of the 11 cases):
-  - a key's text is `String(key)` then split at dots: a RegExp is "/a.b/gi" (stored as `"/a": { "b/gi": 1 }`),
-    a String object its text (it sets `potatoMode`), a Number or BigInt object "1". The port's
-    `setup.rs` `string_of` gives "" for all four: add the arm for "regexp" | "booleanObject" |
-    "numberObject" | "stringObject" | "bigintObject" | "ref" to ppo-common's `js_payload::string_of`
-    (and the same in `js_string`, the Dolphin.ini option's text).
-  - the hash after the handler: a BigInt object and a cycle (in the value or in the update itself)
-    reject with V8's errors; the port answers success: use ppo-common's `js_payload::json_failure`.
-  - a value that contains itself: the original keeps it in memory (`get` has it), the save's
-    JSON.stringify throws so the Settings file is not written (an unhandled rejection), and the call
-    rejects with the circle's error; the port writes the file with `"self": {}` and answers success.
-  - updates a String object "ab": the original iterates it (two updates "a" and "b", whose key and
-    value are undefined), tells the windows and answers success; the port refuses with `e is not iterable`.
-  - a stored RegExp or wrapper as a value: the file is as the original's; the test's `get` comparison
-    needs the golden's `enc` form for them (a RegExp and a Boolean/Number object are `{}`, a String
-    object its indexes `{ "0": "x" }`): compare through such a mapping, not the tags.
-  The extended script and its file are not in the repository: redo the 11 cases from this list.
 
 The save itself is ppo-common's `write_file_atomic` (the copy this crate had, moved there): its
 rename is libuv's `MoveFileExW` (`node_fs::rename_sync`) and the delete of its temporary file libuv's
@@ -236,7 +212,7 @@ Where the port knowingly does not do what the original does.
   which tells the page's updates as they came (their keys in their order, a missing `value`
   missing; one the page sent as `undefined` arrives missing too).
 - **`updateSettings`'s payload** (setup.rs `handle_update_settings`, tests/update_payload_golden.rs
-  against tests/golden/update_payload.json, 31 payloads): taken as the original takes it, the
+  against tests/golden/update_payload.json, 42 payloads): taken as the original takes it, the
   bridge's value (`Registry::handle_wire`, so no payload and null, and an `undefined` and a `null`
   in the list, are two things). No payload, null, `updates` that is not iterable (an ArrayBuffer
   too), a `null` or `undefined` in the list (the updates before it made in the launcher's copy
@@ -249,7 +225,15 @@ Where the port knowingly does not do what the original does.
   run from the source is "updates is not iterable": the Electron launcher's bundle
   (release/app/dist/main/app.js, esbuild's minifier) names `change`'s parameter `e`, and that build
   is what the port replaces (the name is the minifier's choice, so another build of other source
-  could name it otherwise). A key that is a Date is not taken by its text (no page sends one).
+  could name it otherwise). Also as the original (11 cases added 2026-12-14): a key that is a RegExp,
+  a wrapper object or a Date is its `String()` (ppo-common's `js_payload::string_of`; a RegExp
+  "/a.b/gi" is the path `"/a"` then `"b/gi"`), as is a Dolphin.ini text option's value; a String
+  object as the list is gone through by its characters; a value that contains itself is kept in the
+  launcher's copy (`get` has the cycle, its "ref" counted from the stored object) while the save's
+  JSON.stringify throws the circle's TypeError, so the file is not written and the call rejects
+  with it; the hash rejects for a BigInt object and for an update that contains itself
+  (`js_payload::hashed`). Not modelled: a value with a "ref" to the update, the list or the payload
+  around it (taken as a "ref" to the value itself).
 - **Threads.** Two changes made at the same moment from two threads are both made and saved in one
   order, but their messages and events may interleave; JavaScript had one thread. The saves run on
   a thread of the manager's own, one at a time in the order of the changes.

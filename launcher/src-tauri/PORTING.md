@@ -313,10 +313,9 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   (the original hands back what is stored; `get_value()`, the file and the messages are exact);
   two subscribers of one change may write Dolphin.ini in the other order; the atomic write's temp
   file name has another number than write-file-atomic's; an unhandled rejection's log line has no
-  stack; `updateSettings` given a text, Map, Set or bytes as its list, or an update whose key is
-  not text, is still refused with the registry's message (a payload that is not iterable, a null
-  in the list and a BigInt fail as the original, with the shipped bundle's text `e is not
-  iterable`: the name is the minifier's).
+  stack; `updateSettings` (42 odd payloads as the original, the not-iterable text the shipped
+  bundle's `e is not iterable`) does not model a value with a "ref" to the update or list around
+  it.
 - `ppo-game-assets`: the app's
   `protocols.rs` still gives its own `game-asset://` answer and `env.rs` its own cache root
   (no development case, `PPO_ASSET_CACHE` not trimmed): the switch-over calls

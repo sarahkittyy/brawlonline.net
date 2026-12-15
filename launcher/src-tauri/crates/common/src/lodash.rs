@@ -160,7 +160,7 @@ pub fn string_to_path(string: &str) -> Vec<String> {
 }
 
 /// `castPath(path, object)`.
-fn cast_path(path: &str, object: &JsValue) -> Vec<String> {
+pub fn cast_path(path: &str, object: &JsValue) -> Vec<String> {
     if is_key(path, object) {
         vec![path.to_owned()]
     } else {

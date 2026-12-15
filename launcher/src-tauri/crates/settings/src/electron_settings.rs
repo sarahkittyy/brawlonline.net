@@ -144,6 +144,11 @@ impl ElectronSettings {
 
     /// `saveSettings` / `saveSettingsSync`.
     fn save_settings(&self, obj: &JsValue, sync: bool) -> Result<(), SettingsError> {
+        // JSON.stringify throws for a BigInt and for an object that contains itself (a value the page
+        // sent): nothing is written.
+        if let Some(err) = ppo_common::js_payload::json_failure(obj) {
+            return Err(SettingsError { name: err.name, message: err.message, code: String::new() });
+        }
         let data = js_json::stringify_pretty(obj, NUM_SPACES);
         self.ensure_settings_dir(sync)?;
         write_file_atomic(&self.file(), data.as_deref(), sync)?;

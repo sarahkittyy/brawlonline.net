@@ -50,7 +50,7 @@ async fn update_payload_golden() {
     let defaults = default_app_settings_at(format!("{root_text}\\home\\Documents\\Brawl Online"));
     let mut wrong = Vec::new();
     let cases = golden["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 31);
+    assert_eq!(cases.len(), 42);
     for (index, case) in cases.iter().enumerate() {
         let name = case["name"].as_str().unwrap();
         let mut same = |what: &str, port: String, original: String| {

@@ -155,13 +155,31 @@ pub struct PageUpdate {
     /// The path lodash's `set` makes of `update.key` where the setting is not nested (`objectPath`
     /// hands it the key itself), written as a path text that `lodash::set` reads the same way.
     pub path: String,
+    /// The value in the bridge's form, a place where it contains itself (`{"$ppo":"ref","v":n}`)
+    /// counted from the value: 0 is the value itself.
     pub value: Value,
 }
 
 impl PageUpdate {
     fn placed(self) -> (String, String, JsValue) {
         let path = if is_nested_setting(&self.key) { format!("settings.{}", self.key) } else { self.path };
-        (self.key, path, JsValue::from_wire(&self.value))
+        // Where it is put, a value that contains itself is inside the objects of its path: its "ref"s
+        // count those too (the stored object is 0), as the page and JSON.stringify meet them there.
+        let depth = lodash::cast_path(&path, &JsValue::Object(JsObject::new())).len() as i64;
+        (self.key, path, JsValue::from_wire(&shift_refs(&self.value, depth)))
+    }
+}
+
+/// A value in the bridge's form with each "ref" index moved by `by` (not below 0).
+pub(crate) fn shift_refs(value: &Value, by: i64) -> Value {
+    match value {
+        Value::Array(items) => Value::Array(items.iter().map(|item| shift_refs(item, by)).collect()),
+        Value::Object(map) if map.get("$ppo").and_then(Value::as_str) == Some("ref") => {
+            let at = map.get("v").and_then(Value::as_i64).unwrap_or(0);
+            serde_json::json!({ "$ppo": "ref", "v": (at + by).max(0) })
+        }
+        Value::Object(map) => Value::Object(map.iter().map(|(key, item)| (key.clone(), shift_refs(item, by))).collect()),
+        other => other.clone(),
     }
 }
 
