@@ -32,3 +32,5 @@ icu_locid_transform = "~1.4.0"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
+# utils/ipc.ts' log line of a rejection (setup.rs' tests).
+ppo-platform = { path = "../platform" }

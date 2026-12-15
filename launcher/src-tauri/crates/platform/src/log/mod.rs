@@ -22,7 +22,7 @@ pub mod preload;
 pub mod renderer;
 pub mod time;
 
-pub use format::{format_text, Arg};
+pub use format::{format_text, ipc_rejection_line, Arg};
 pub use time::LocalTime;
 
 use ppo_core::log::{Level, Line, Sink};

@@ -95,8 +95,9 @@ impl From<ProviderError> for IpcError {
             ProviderError::Database(DatabaseError::Sqlite(e)) => IpcError::named("SqliteError", e.message),
             ProviderError::Database(DatabaseError::Error(message)) => IpcError::new(message),
             ProviderError::Database(DatabaseError::TypeError(message)) => IpcError::named("TypeError", message),
-            // (The worker's plain object: "[object Object]".)
-            ProviderError::Database(other) => IpcError::named("", other.to_string()),
+            // (The worker's plain object `{ code }`: "[object Object]" to the page, and utils/ipc.ts'
+            // log line prints the object.)
+            ProviderError::Database(DatabaseError::Worker(e)) => IpcError::thrown_value("[object Object]", serde_json::json!({ "code": e.code })),
         }
     }
 }

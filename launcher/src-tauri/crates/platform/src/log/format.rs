@@ -163,6 +163,20 @@ pub fn format_text(args: &[Arg]) -> String {
     format_with_options(InspectOptions { depth: 5, show_hidden: false }, &simplified)
 }
 
+/// utils/ipc.ts' `log.error(err)` of what an endpoint's handler threw (scope "ipc"): an Error as
+/// its stack (here its first line: a Rust error has no JavaScript stack), an object or an array
+/// as `util.inspect` writes it (`{ code: 'SQLITE_MISMATCH' }`), anything else as its text
+/// (tests/golden/ipc_rejection.json).
+pub fn ipc_rejection_line(err: &ppo_ipc::IpcError) -> String {
+    if let Some(value) = &err.thrown {
+        return format_text(&[Arg::Json(value.clone())]);
+    }
+    if err.name.is_empty() {
+        return err.message.clone();
+    }
+    format_text(&[Arg::Error(err.js_string())])
+}
+
 fn date_and_time(t: &LocalTime) -> (String, String) {
     (
         format!("{}-{:02}-{:02}", t.year, t.month, t.day),

@@ -27,6 +27,18 @@ electron-log 5.4.3 and os-name 5.1.0, as installed in `launcher/node_modules`.
 | electron-log 5.4.3, file, console and ipc transports, `__ELECTRON_LOG__` | `log/` | electron-log's own tests are not ported | `electron_log.json`, made by electron-log under the launcher's Electron, see below |
 | main.ts, the order of the first steps | `startup.rs` | none exist | 6 unit tests (a release, a development run, test mode, SteamOS, a staging file, the legacy folder) |
 
+### An endpoint's rejection
+
+utils/ipc.ts logs what a handler threw with `log.error(err)` on the scope "ipc".
+`log::ipc_rejection_line(&IpcError)` is that line's text: an object or an array the handler threw
+(`IpcError::thrown`, the database worker's `{ code }`) as electron-log's `util.inspect`, an Error as
+its stack's first line, anything else as its text. `tests/golden/ipc_rejection.golden.js` runs the
+real `makeEndpoint` and the handler ipcMain holds in the launcher's Electron for 20 rejections (plain,
+nested, deep, long and empty objects, arrays, strings, numbers, a boolean, null, undefined, Errors
+with and without extra fields, a TypeError, objects with a `message`); `tests/ipc_rejection.rs`
+compares all 20 (an Error's stack frames are counted, not compared). An Error's extra fields are
+not written by electron-log either.
+
 ### The log's golden file
 
 `tests/golden/electron_log.golden.js` runs in the main process of the launcher's Electron with the
@@ -227,6 +239,9 @@ When the sidecar is gone, `true`.
 
 ## Needs from others
 
+- **App** (`app/src/host.rs`, `endpoint_error_line`): write an endpoint's rejection with
+  `log::ipc_rejection_line(&err)`; until it does, a thrown object is logged as its `String()`,
+  "[object Object]" (2026-12-15).
 - **Settings manager**: implement `changelog_version::LaunchVersionSettings` (`last_run_version`,
   `fresh_install`, `set_changelog_pending`, `set_last_run_version`).
 - **Updater**: implement `appimage_name::AppImageInstaller`; give `get_app_bootstrap` the update

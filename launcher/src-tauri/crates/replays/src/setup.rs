@@ -142,7 +142,16 @@ impl Replays {
 }
 
 /// A rejection as the page's `invoke` has it: the thrown value's `String`.
-fn thrown(err: impl Display) -> IpcError {
+fn thrown<E: Display + 'static>(err: E) -> IpcError {
+    // The database worker's plain object `{ code }` keeps its value for utils/ipc.ts' log line.
+    let any: &dyn std::any::Any = &err;
+    let worker = match (any.downcast_ref::<ProviderError>(), any.downcast_ref::<DatabaseError>()) {
+        (Some(ProviderError::Database(DatabaseError::Worker(e))), _) | (_, Some(DatabaseError::Worker(e))) => Some(e),
+        _ => None,
+    };
+    if let Some(e) = worker {
+        return IpcError::thrown_value(err.to_string(), serde_json::json!({ "code": e.code }));
+    }
     let text = err.to_string();
     for name in ["Error", "TypeError", "RangeError", "SqliteError"] {
         if let Some(message) = text.strip_prefix(name).and_then(|rest| rest.strip_prefix(": ")) {
@@ -635,5 +644,27 @@ fn match_id_arg(v: &JsValue) -> MatchIdArg {
         JsValue::Number(n) => MatchIdArg::Bound { session: sqlite_real_text(*n), key: payload::string_of(v) },
         other if payload::is_bigint(other) => MatchIdArg::Bound { session: payload::string_of(other), key: payload::string_of(other) },
         _ => MatchIdArg::Unbindable,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ppo_database::SqliteError;
+
+    /// A SQLite failure in the launcher's database reaches the main thread as the worker's plain
+    /// object `{ code }`: the page gets "[object Object]" and utils/ipc.ts' log line the object as
+    /// electron-log prints it (`{ code: 'SQLITE_MISMATCH' }`, the Electron launcher's main.log in the
+    /// end-to-end run of 2026-12-15; ppo-platform's tests/golden/ipc_rejection.json).
+    #[test]
+    fn a_rejection_with_the_database_workers_object_is_logged_as_the_object() {
+        let worker = || DatabaseError::Worker(SqliteError { code: "SQLITE_MISMATCH".into(), message: "datatype mismatch".into() });
+        for err in [thrown(ProviderError::Database(worker())), thrown(worker()), IpcError::from(ProviderError::Database(worker()))] {
+            assert_eq!(err.js_string(), "[object Object]");
+            assert_eq!(ppo_platform::log::ipc_rejection_line(&err), "{ code: 'SQLITE_MISMATCH' }");
+        }
+        // An Error stays an Error.
+        let sqlite = thrown(ProviderError::Database(DatabaseError::Error("no".into())));
+        assert_eq!(ppo_platform::log::ipc_rejection_line(&sqlite), "Error: no");
     }
 }

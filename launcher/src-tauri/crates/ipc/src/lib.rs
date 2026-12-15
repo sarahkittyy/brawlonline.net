@@ -31,15 +31,25 @@ pub struct IpcError {
     /// The thrown error's `name`: "Error" unless the TypeScript class set its own.
     pub name: String,
     pub message: String,
+    /// The thrown value when it is no Error but an object or an array (the database worker's
+    /// `{ code }`), as JSON: utils/ipc.ts logs it with `log.error(err)`, which electron-log writes
+    /// with `util.inspect` (`ppo_platform::log::ipc_rejection_line`), where the page gets its
+    /// `String()` (`message`, "[object Object]").
+    pub thrown: Option<Value>,
 }
 
 impl IpcError {
     pub fn new(message: impl Into<String>) -> Self {
-        Self { name: "Error".into(), message: message.into() }
+        Self { name: "Error".into(), message: message.into(), thrown: None }
     }
 
     pub fn named(name: impl Into<String>, message: impl Into<String>) -> Self {
-        Self { name: name.into(), message: message.into() }
+        Self { name: name.into(), message: message.into(), thrown: None }
+    }
+
+    /// A thrown value that is no Error (see [`IpcError::thrown`]): its `String()` is `message`.
+    pub fn thrown_value(message: impl Into<String>, value: Value) -> Self {
+        Self { name: String::new(), message: message.into(), thrown: Some(value) }
     }
 
     /// `String(err)` of the JavaScript error this stands for.

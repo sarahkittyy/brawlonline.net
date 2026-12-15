@@ -1,0 +1,237 @@
+{
+ "labelLength": 3,
+ "cases": [
+  {
+   "name": "plain object (the database worker's)",
+   "rejected": true,
+   "given": {
+    "thrown": {
+     "code": "SQLITE_MISMATCH"
+    }
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) { code: 'SQLITE_MISMATCH' }\r\n",
+   "frames": 0
+  },
+  {
+   "name": "nested object",
+   "rejected": true,
+   "given": {
+    "thrown": {
+     "outer": {
+      "inner": [
+       1,
+       "two",
+       null
+      ],
+      "flag": true
+     },
+     "n": -0.5
+    }
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) { outer: { inner: [ 1, 'two', null ], flag: true }, n: -0.5 }\r\n",
+   "frames": 0
+  },
+  {
+   "name": "deep object",
+   "rejected": true,
+   "given": {
+    "thrown": {
+     "a": {
+      "b": {
+       "c": {
+        "d": {
+         "e": 1
+        }
+       }
+      }
+     }
+    }
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) {\n  a: {\n    b: { c: { d: { e: 1 } } }\n  }\n}\r\n",
+   "frames": 0
+  },
+  {
+   "name": "long object",
+   "rejected": true,
+   "given": {
+    "thrown": {
+     "code": "SQLITE_MISMATCH",
+     "message": "a message long enough to break the line",
+     "extra": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) {\n  code: 'SQLITE_MISMATCH',\n  message: 'a message long enough to break the line',\n  extra: [ 1, 2, 3 ]\n}\r\n",
+   "frames": 0
+  },
+  {
+   "name": "empty object",
+   "rejected": true,
+   "given": {
+    "thrown": {}
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) {}\r\n",
+   "frames": 0
+  },
+  {
+   "name": "array",
+   "rejected": true,
+   "given": {
+    "thrown": [
+     1,
+     "two",
+     {
+      "three": 3
+     }
+    ]
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) [ 1, 'two', { three: 3 } ]\r\n",
+   "frames": 0
+  },
+  {
+   "name": "empty array",
+   "rejected": true,
+   "given": {
+    "thrown": []
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) []\r\n",
+   "frames": 0
+  },
+  {
+   "name": "string",
+   "rejected": true,
+   "given": {
+    "thrown": "a string"
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) a string\r\n",
+   "frames": 0
+  },
+  {
+   "name": "string with a quote",
+   "rejected": true,
+   "given": {
+    "thrown": "it's \"quoted\""
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) it's \"quoted\"\r\n",
+   "frames": 0
+  },
+  {
+   "name": "number",
+   "rejected": true,
+   "given": {
+    "thrown": 42
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) 42\r\n",
+   "frames": 0
+  },
+  {
+   "name": "fraction",
+   "rejected": true,
+   "given": {
+    "thrown": 1.5
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) 1.5\r\n",
+   "frames": 0
+  },
+  {
+   "name": "true",
+   "rejected": true,
+   "given": {
+    "thrown": true
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) true\r\n",
+   "frames": 0
+  },
+  {
+   "name": "null",
+   "rejected": true,
+   "given": {
+    "thrown": null
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) null\r\n",
+   "frames": 0
+  },
+  {
+   "name": "undefined",
+   "rejected": true,
+   "given": {
+    "undefined": true
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) undefined\r\n",
+   "frames": 0
+  },
+  {
+   "name": "Error",
+   "rejected": true,
+   "given": {
+    "error": {
+     "name": "Error",
+     "message": "boom"
+    }
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) Error: boom\n",
+   "frames": 10
+  },
+  {
+   "name": "Error with extra fields",
+   "rejected": true,
+   "given": {
+    "error": {
+     "name": "Error",
+     "message": "with fields"
+    }
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) Error: with fields\n",
+   "frames": 10
+  },
+  {
+   "name": "TypeError",
+   "rejected": true,
+   "given": {
+    "error": {
+     "name": "TypeError",
+     "message": "e.map is not a function"
+    }
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) TypeError: e.map is not a function\n",
+   "frames": 10
+  },
+  {
+   "name": "object with a message",
+   "rejected": true,
+   "given": {
+    "thrown": {
+     "message": "looks like an error"
+    }
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) { message: 'looks like an error' }\r\n",
+   "frames": 0
+  },
+  {
+   "name": "object with a message and a code",
+   "rejected": true,
+   "given": {
+    "thrown": {
+     "message": "looks like an error",
+     "code": "E_LOOK"
+    }
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) { message: 'looks like an error', code: 'E_LOOK' }\r\n",
+   "frames": 0
+  },
+  {
+   "name": "object with a string that has a quote",
+   "rejected": true,
+   "given": {
+    "thrown": {
+     "text": "it's"
+    }
+   },
+   "file": "[2026-12-15 10:04:05.078] [error] (ipc) { text: \"it's\" }\r\n",
+   "frames": 0
+  }
+ ]
+}

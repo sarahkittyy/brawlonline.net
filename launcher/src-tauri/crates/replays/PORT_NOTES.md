@@ -169,7 +169,11 @@ Part 2 (the list):
   `tests/provider.rs` reads its lines as the launcher's). An error of the original's own in that
   line ("RangeError: Invalid time value") was written with its stack: here its first line. A
   rejection that reaches the page is "[object Object]" here too, as `ppo-database`'s `Database`
-  gives it.
+  gives it; its IpcError keeps the object (`IpcError::thrown_value`, `{ code }`), so utils/ipc.ts'
+  "(ipc)" line is `{ code: 'SQLITE_MISMATCH' }` as in the Electron launcher's main.log, not
+  "[object Object]" (the end-to-end run of 2026-12-15; `setup.rs`' test
+  `a_rejection_with_the_database_workers_object_is_logged_as_the_object`). The app writes that line
+  with `ppo_platform::log::ipc_rejection_line`.
 - `DatabaseReplayProvider::search_replays` takes the limit and the order (the defaults, 20 and
   newest first, are the endpoint's, as they were); `find_replays_for_matches` answers a list of
   pairs in the order of the original object's keys. `calculate_game_stats` is always its error.
