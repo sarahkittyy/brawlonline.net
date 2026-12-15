@@ -151,8 +151,10 @@ private:
   void SendMmMessage(const picojson::value& msg);
   // 0 = message, -1 = timeout, -2 = lost the server.
   int ReceiveMmMessage(picojson::value& msg, int timeout_ms);
-  void DisconnectFromServer();
-  void TerminateMmConnection();
+  // `wait`: for mm's answer to our disconnect (up to 3 s). A found match doesn't: mm ends that
+  // connection itself, and the wait held back our P2P connect by a round trip to mm.
+  void DisconnectFromServer(bool wait = true);
+  void TerminateMmConnection(bool wait = true);
 
   User* m_user;
   ConnectedCallback m_on_connected;

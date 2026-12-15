@@ -685,12 +685,19 @@ void Matchmaking::MatchmakeThread()
   m_probe6->Close();
 }
 
-void Matchmaking::DisconnectFromServer()
+void Matchmaking::DisconnectFromServer(bool wait)
 {
   m_is_mm_connected = false;
 
   if (!m_server)
     return;
+  if (!wait)
+  {
+    // Sends the disconnect at once and forgets the peer: mm's side times out if it is lost.
+    enet_peer_disconnect_now(m_server, 0);
+    m_server = nullptr;
+    return;
+  }
   enet_peer_disconnect(m_server, 0);
 
   ENetEvent net_event;
@@ -714,10 +721,10 @@ void Matchmaking::DisconnectFromServer()
   m_server = nullptr;
 }
 
-void Matchmaking::TerminateMmConnection()
+void Matchmaking::TerminateMmConnection(bool wait)
 {
   // Disconnect from server
-  DisconnectFromServer();
+  DisconnectFromServer(wait);
 
   // Destroy client
   if (m_client)
@@ -1487,11 +1494,10 @@ void Matchmaking::HandleMatchmaking()
   }
 
   // Not in Slippi: open our router toward every peer now, from the port the P2P connect uses, with
-  // a datagram that stops short of their router (Common::ENet::OpenOurRouter). The disconnect
-  // below waits a round trip to mm before either side's connect leaves, and the side whose round
-  // trip is shorter starts first: a router that shuts a pair of ports when the peer's packet comes
-  // in before its own went out lost 20 of one pair's 23 room games to that race (bug report
-  // #325). Not to this machine (the tests), where nothing is in the way.
+  // a datagram that stops short of their router (Common::ENet::OpenOurRouter). The side nearer to
+  // mm learns of the match first and its connect leaves first: a router that shuts a pair of ports
+  // when the peer's packet comes in before its own went out lost 20 of one pair's 23 room games to
+  // that race (bug report #325). Not to this machine (the tests), where nothing is in the way.
   if (m_client)
   {
     size_t opened = 0;
@@ -1514,8 +1520,13 @@ void Matchmaking::HandleMatchmaking()
     }
   }
 
-  // Disconnect and destroy enet client to mm server
-  TerminateMmConnection();
+  // Disconnect and destroy enet client to mm server, without waiting for mm's answer (mm ends a
+  // matched connection itself). The wait was a round trip to mm before our connect left, which
+  // let the peer's packets reach a carrier NAT ahead of ours, where the opener above doesn't reach
+  // (bug reports #734/#735: Tajikistan carrier NAT 190 ms from mm vs a German DS-Lite line 100 ms
+  // from it, every Direct and room try "Heard: nothing" both ways, while Slippi, whose new
+  // matchmaking connects at once, played them).
+  TerminateMmConnection(false);
 
   // Slippi reports "connecting" to its backend for ranked here (reportOnlineMatchStatus). Ranked
   // reporting is a later phase.
