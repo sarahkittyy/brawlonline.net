@@ -246,6 +246,12 @@ pub async fn rm(path: impl AsRef<Path>, options: RmOptions) -> Result<(), NodeEr
     }
 }
 
+/// [`rm`] (the steps of `fs.promises.rm`, not `fs.rmSync`'s) on the calling thread, for a port
+/// that runs the original's awaited calls on a blocking thread of its own.
+pub fn rm_blocking(path: &Path, options: RmOptions) -> Result<(), NodeError> {
+    libuv_delete::rm(path, options)
+}
+
 /// `fs.promises.unlink(path)` as libuv 1.46 does it (see [`rm`]): a folder that is no link is
 /// EPERM, a link or junction is removed itself, a read-only file is deleted, a file another
 /// program holds open with FILE_SHARE_DELETE is left delete-pending.
