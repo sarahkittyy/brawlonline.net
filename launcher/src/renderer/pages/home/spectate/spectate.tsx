@@ -27,6 +27,8 @@ const AUTO_PLAY_STORAGE_KEY = "SPECTATE_AUTO_PLAY";
 const SORT_STORAGE_KEY = "SPECTATE_SORT";
 /** The Twitch row collapsed to its heading, remembered on this computer (expanded by default). */
 const TWITCH_COLLAPSED_STORAGE_KEY = "SPECTATE_TWITCH_COLLAPSED";
+/** The games filter's picked games, remembered on this computer as Play's game chips are (none: every game). */
+const PICKED_GAMES_STORAGE_KEY = "SPECTATE_PICKED_GAMES";
 
 /** Home > Spectate (docs/design/spectating.md §6.1): the live games, polled every 3 s while the tab is open. */
 export const Spectate = React.memo(function Spectate() {
@@ -38,6 +40,9 @@ export const Spectate = React.memo(function Spectate() {
   const [autoPlay, setAutoPlay] = useLocalStorage(AUTO_PLAY_STORAGE_KEY, false);
   const [sort, setSort] = useLocalStorage<LiveSort>(SORT_STORAGE_KEY, "newest");
   const [twitchCollapsed, setTwitchCollapsed] = useLocalStorage(TWITCH_COLLAPSED_STORAGE_KEY, false);
+  const [storedPickedGames, setStoredPickedGames] = useLocalStorage<string[]>(PICKED_GAMES_STORAGE_KEY, []);
+  // Read once, as the page opens: the filter keeps its own state after that and tells us each change.
+  const [initialPickedGames] = useState(() => pickedGamesOf(storedPickedGames));
   const [startingId, setStartingId] = useState<string | undefined>();
   const freshIds = useFreshIds(query.data?.games);
   const streams = useTwitchStreams();
@@ -57,11 +62,14 @@ export const Spectate = React.memo(function Spectate() {
   useEffect(() => {
     void window.electron.spectate.setAutoPlay(autoPlay);
   }, [autoPlay]);
-  // And the games the games filter picked, the only ones Auto play picks from (as the filter, every game again when the
-  // tab opens).
-  const onPickedGamesChange = useCallback((games: readonly string[]) => {
-    void window.electron.spectate.setAutoPlayGames(games);
-  }, []);
+  // And the games the games filter picked, the only ones Auto play picks from; kept for the next time the tab opens.
+  const onPickedGamesChange = useCallback(
+    (games: readonly string[]) => {
+      void window.electron.spectate.setAutoPlayGames(games);
+      setStoredPickedGames([...games]);
+    },
+    [setStoredPickedGames],
+  );
 
   const watch = async (game: LiveGameEntry) => {
     if (!uid) {
@@ -112,6 +120,7 @@ export const Spectate = React.memo(function Spectate() {
         startingId={startingId}
         autoPlay={autoPlay}
         onAutoPlayChange={setAutoPlay}
+        initialPickedGames={initialPickedGames}
         onPickedGamesChange={onPickedGamesChange}
         onWatch={onWatch}
         onRetry={() => void query.refetch()}
@@ -132,6 +141,11 @@ export const Spectate = React.memo(function Spectate() {
     </div>
   );
 });
+
+/** The stored picked games, or none (every game) when what's stored isn't a list of games' ids. */
+function pickedGamesOf(stored: unknown): readonly string[] {
+  return Array.isArray(stored) && stored.every((g) => typeof g === "string") ? stored : [];
+}
 
 /** The games that appeared after the first list this tab got. */
 function useFreshIds(games: readonly LiveGameEntry[] | undefined): ReadonlySet<string> {
