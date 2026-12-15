@@ -125,11 +125,10 @@ pub fn set_app(app: &AppHandle, host: &Arc<Host>) {
 async fn clear_temp_folder_at_start(host: &Host) {
     let tmp_dir = host.env.user_data_dir.join("temp");
     let cleared = async {
-        // `rm(tmpDir, { recursive: true, force: true })`: a folder that is not there is fine.
-        match tokio::fs::remove_dir_all(&tmp_dir).await {
-            Err(err) if err.kind() != std::io::ErrorKind::NotFound => return Err(ppo_platform::node_error::message(&err, "rm", &tmp_dir, None)),
-            _ => {}
-        }
+        // `rm(tmpDir, { recursive: true, force: true })`: a folder that is not there is fine. libuv's
+        // calls (ppo-common's `node_fs::rm`): a file another program holds open is left pending or EBUSY.
+        let options = ppo_common::node_fs::RmOptions { recursive: true, force: true, ..Default::default() };
+        ppo_common::node_fs::rm(&tmp_dir, options).await.map_err(|err| err.message)?;
         tokio::fs::create_dir_all(&tmp_dir).await.map_err(|err| ppo_platform::node_error::message(&err, "mkdir", &tmp_dir, None))
     };
     if let Err(message) = cleared.await {

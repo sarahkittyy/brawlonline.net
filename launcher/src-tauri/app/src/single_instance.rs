@@ -126,7 +126,7 @@ pub fn request(
         }
         // Nobody answers: a socket file left by a launcher that is gone is in the way (not on Windows).
         #[cfg(unix)]
-        let _ = std::fs::remove_file(&name);
+        let _ = ppo_common::node_fs::unlink_sync(std::path::Path::new(&name));
         match ListenerOptions::new().name(name.as_str().to_fs_name::<GenericFilePath>()?).create_sync() {
             Ok(listener) => {
                 let thread = std::thread::Builder::new().name("single-instance".into()).spawn(move || {
