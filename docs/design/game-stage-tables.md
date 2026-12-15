@@ -41,8 +41,12 @@ for it (not P+'s). `game_stages.test.ts` checks that every stage of every list i
   Samus). The fighter behind a cosmetic can be another (REX's Cloud runs on Ike's fighter, 0x22), so the name and
   not the fighter decides. Cobalt 1.34's cosmetics are 1.35's; vBrawl V4 has no BrawlEx fighters; P+ Ex is not read
   (none past 0x40). The cards were read with 7-Zip (`pf/BrawlEx/CosmeticConfig` and `SlotConfig` out of `sd.raw`).
-  Replays show the same pictures (Replays by game, below). Names elsewhere (replays, Discord) are still P+'s, and a
-  mod's own fighter has none.
+  Replays show the same pictures (Replays by game, below). Discord's names are still P+'s, and a mod's own fighter
+  has none there. In the game (the character step's "picked" line, a .brep's file name and INFO, the replay
+  overlay) the core names a mod's own fighter from the card it runs (bug report #723, `GameBuild::CharacterName`):
+  the same CosmeticConfig names, and below 0x40 the CosmeticXX that the kind's CSS slot names
+  (`CSSSlotConfig/CSSSlotXX.dat`, kind at 0x10, cosmetic at 0x13: REX's 0x34 Lyn, 0x36-0x3A Dr. Mario, Mega Man X,
+  Ridley, Waluigi, Isaac), else its own number's (REX's L-load 0x3F Young Link).
 
 ## Replays by game
 
