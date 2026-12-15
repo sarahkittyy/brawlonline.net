@@ -12156,10 +12156,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -12376,10 +12376,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -12813,10 +12813,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -13031,10 +13031,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":null,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":null,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -13249,10 +13249,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":5,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":5,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -13467,10 +13467,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":-1.5,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":-1.5,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -13688,10 +13688,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":null,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":null,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -13906,10 +13906,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":\"x\",\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":\"x\",\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -14124,10 +14124,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":\"\",\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":\"\",\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -14342,10 +14342,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":\"5\",\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":\"5\",\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -14560,10 +14560,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -14778,10 +14778,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":false,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":false,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -14996,10 +14996,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":[],\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":[],\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -15216,10 +15216,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":[\"x\"],\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":[\"x\"],\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -15434,10 +15434,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":{},\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":{},\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -15654,10 +15654,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":{\"a\":1},\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":{\"a\":1},\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -15675,7 +15675,7 @@
    "events": [],
    "calls": [],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -15893,10 +15893,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":\"<date>\",\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":\"<date>\",\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -16542,10 +16542,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -16760,10 +16760,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -17197,10 +17197,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -17631,10 +17631,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -17849,10 +17849,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -18283,10 +18283,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -18503,10 +18503,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -18721,10 +18721,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -18941,10 +18941,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -19160,10 +19160,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -19381,10 +19381,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -47147,10 +47147,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -47365,10 +47365,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":0,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":0,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -47386,7 +47386,7 @@
    "events": [],
    "calls": [],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -47605,10 +47605,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":{},\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":{},\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -47826,10 +47826,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":1,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":1,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -48047,10 +48047,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":false,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":false,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -48268,10 +48268,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":\"x\",\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":\"x\",\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -48292,7 +48292,7 @@
    "events": [],
    "calls": [],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -48313,7 +48313,7 @@
    "events": [],
    "calls": [],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -49183,10 +49183,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -49404,10 +49404,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -49625,10 +49625,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -49846,10 +49846,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -50068,10 +50068,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {
@@ -50290,10 +50290,10 @@
     ]
    ],
    "calls": [
-    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true} null"
+    "launchModsDolphin <uuid> {\"host\":true,\"build\":{\"hash\":\"07a0dd5aa3dea7e6b5fdcf87ad4409830ff791b7698a5ed81849c88558c0810f\",\"name\":\"REX Launcher\",\"disc\":\"a56ffa9437ddf80f4e4fa9c9bfddc7094d216483\",\"discLabel\":\"RSBE01\",\"sd\":\"\"},\"public\":true,\"controller\":\"gc\",\"lobby\":true,\"start_save_is_store\":true} null"
    ],
    "log": [
-    "info (dolphin/mods): REX Launcher's room starts with no save (none yet)"
+    "info (dolphin/mods): REX Launcher's room starts with no save (none yet): the host's game keeps what it writes"
    ]
   },
   {

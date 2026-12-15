@@ -631,7 +631,25 @@ mod lobby_saves_of_every_game {
         let l = lobby_of(&r, build, &many, |hash| title_data_dir(&save_store_dir(&user, hash), TVC).unwrap()).await;
         assert!(!has(&l.host, "start_save"));
         assert!(!has(&l.host["build"], "save"));
+        // The store's save is not kept over: the game played none of it.
+        assert!(!has(&l.host, "start_save_is_store"));
         assert!(!has(&l.starter, "start_save"));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn keep_a_gamecube_hosts_first_save_when_its_card_has_none_yet() {
+        // Bug report #725 (MAGI#806, launcher 0.2.48: Kirby Air Ride hosted with 3 others kept no save): with
+        // no save in the store the host started like every starter, from an empty card that was never written back, so
+        // the store never got a first save. The empty store is the host's start: its game keeps what it writes.
+        let r = Rig::new();
+        let user = r.user();
+        let build = r.old_build("kar", json!({ "platform": "gamecube", "gameId": "GKYE01" })).await;
+        let l = lobby_of(&r, build, &[], |hash| node_path::join(&[&save_store_dir(&user, hash), "GC"])).await;
+        assert_match(&l.host, json!({ "lobby": true, "start_save_is_store": true }));
+        assert!(!has(&l.host, "start_save"));
+        assert!(!has(&l.host["build"], "save"));
+        assert!(!has(&l.starter, "start_save"));
+        assert!(!has(&l.starter, "start_save_is_store"));
     }
 }
 

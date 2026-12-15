@@ -37,7 +37,9 @@ pub struct ModsHostArg {
     /// The folder of the save files the lobby's game starts from (room_save.rs; `build.save` is their key).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_save: Option<String>,
-    /// `start_save` is the host's store as it is: a host who starts the lobby alone plays the store itself.
+    /// `start_save` is the host's store as it is: a host who starts the lobby alone plays the store itself (its
+    /// Mii data and Brawl's collect.vff too). Without `start_save`: the store has no save, and the host's game keeps
+    /// what it writes in it, with other players too (bug report #725).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_save_is_store: Option<bool>,
 }

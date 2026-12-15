@@ -44,9 +44,11 @@ fn join_arg(code: &str, build: ModRoomBuild, controller: ModsController) -> Mods
     ModsJoinArg { join: code.to_owned(), build, controller, sd_sync: None, sd_listing: None, starter: None, codes: None, start_save: None }
 }
 
+/// `hostSave`'s answer: `key` and `dir` are None (the original's nulls) when no save was found anywhere, with `store`
+/// true (bug report #725).
 struct HostSave {
-    key: String,
-    dir: String,
+    key: Option<String>,
+    dir: Option<String>,
     store: bool,
 }
 
@@ -251,8 +253,8 @@ impl ModsManager {
             }
         };
         let mut room = room_build(&build);
-        if let Some(save) = &save {
-            room.save = Some(save.key.clone());
+        if let Some(key) = save.as_ref().and_then(|s| s.key.as_ref()).filter(|k| !k.is_empty()) {
+            room.save = Some(key.clone());
         }
         let controller = self.launch_controller().await;
         // (Dolphin's argument is the object's JSON: a BigInt cannot be written.)
@@ -267,7 +269,7 @@ impl ModsManager {
                 codes.iter().map(|c| code_key_of(&ModCode { name: c.name.clone(), kind: c.kind, lines: c.lines.clone(), author: None, notes: None })).collect()
             }),
             codes: (!codes.is_empty()).then(|| codes.clone()),
-            start_save: save.as_ref().map(|s| s.dir.clone()),
+            start_save: save.as_ref().and_then(|s| s.dir.clone()).filter(|d| !d.is_empty()),
             start_save_is_store: save.as_ref().filter(|s| s.store).map(|_| true),
         };
         self.launch(&build, Some(ModsRoomArg::Host(arg)), None).await?;
@@ -567,7 +569,9 @@ impl ModsManager {
     /// for none (the game makes its own). The host's own save of the game: its store (a Wii game's title folder, a
     /// GameCube game's memory card), which a catalog game's makers' save starts once; for a Brawl game with none yet, the
     /// catalog's, else for the built-in P+ P+'s own (`NetplaySave`), without collect.vff, for which every machine adds
-    /// P+'s empty one. `store`: the save is the store's as it is (a host who starts alone plays the store itself).
+    /// P+'s empty one. `store`: the save is the store's as it is (a host who starts alone plays the store itself). With
+    /// no save anywhere, `key` and `dir` are None and `store` true: the store is empty, so the host's game keeps what it
+    /// writes there (bug report #725: a GameCube game hosted with others never saved, its card thrown away at the end).
     async fn host_save(&self, build: &Obj, uid: Option<&str>) -> ModsResult<Option<HostSave>> {
         let (Some(uid), true) = (uid, truthy(build.get("hash"))) else {
             return Ok(None);
@@ -625,10 +629,10 @@ impl ModsManager {
                 });
             }
             LOG.info(format!("{name}'s room starts from the save in {source} ({} bytes packed)", packed.pack.len()));
-            return Ok(Some(HostSave { key: packed.key, dir, store: source == own }));
+            return Ok(Some(HostSave { key: Some(packed.key), dir: Some(dir), store: source == own }));
         }
-        LOG.info(format!("{name}'s room starts with no save (none yet)"));
-        Ok(None)
+        LOG.info(format!("{name}'s room starts with no save (none yet): the host's game keeps what it writes"));
+        Ok(Some(HostSave { key: None, dir: None, store: true }))
     }
 
     /// "Play offline" (Other Games' right-click menu, on any game): the game alone in the netplay Dolphin, no room,
