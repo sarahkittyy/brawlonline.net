@@ -545,12 +545,38 @@ until the owner decides to switch.
   after start against 2.8 s; launcher processes' private memory about 165 MB after 45-105 s against
   about 320 MB; installer 43 MB against 105 MB, installed 158 MB against 387 MB (87 MB of each is
   Dolphin). The first close (WM_CLOSE) of the Tauri launcher was once ignored and the second
-  closed it in 215 ms: not yet explained. Not measured on macOS or Linux, where the engine choice
-  (WebKit or CEF, "Open questions") decides most of it.
+  closed it in 215 ms: most likely a close delayed, not lost, while the main thread waited on
+  main.log's synchronous write during a disk stall (`crates/platform/src/log/file.rs`; 5 of 6
+  later runs closed at once, the sixth after a 69 s stretch with no log line from any thread;
+  scripts in `E:\brawl-online-testing\tauri-release\ci\wmclose`). A log writer thread of its own
+  would take the disk off every thread that logs: left for the optimizing work. The page engine
+  is the system's on every platform (WebView2, WKWebView, WebKitGTK; no CEF). On Linux without a
+  GPU it may use (VMs, WSL) WebKitGTK paints with Skia's CPU path: the Settings page scrolls at
+  about 47 fps there against Electron's 60 (13.5 with WebKit's defaults), the page's box-shadows
+  and drop-shadow filters being the cost; real GPUs not measured.
 - **CI builds every package the Electron launcher ships**: Windows x64 (NSIS), Linux x64 and arm64
   (AppImage, Steam wrapper), macOS arm64 (DMG and zip, Developer ID signed and notarized), with
   the same feeds. Run it first as a dry run that builds, signs and submits to Apple's notary but
   publishes nothing, on this branch, before any release depends on it.
+  Status 2026-12-15: `client.yml` on this branch packages the Tauri launcher in every job
+  (`packaging/win/package.mjs`, `packaging/linux/package.mjs`, `packaging/mac/package.sh`, checked
+  by `.github/scripts/check-package-tauri.sh`), and any run on a ref other than main is a dry run
+  (no publish job, no sarahvps2 job, artifacts `<name>-dry-run` kept 7 days; it uses up a run
+  number, so the next release skips one version). Only pushes to main start the workflow, so the
+  dry run is started by hand once the branch is on GitHub:
+  `gh workflow run client.yml --ref tauri-launcher`. Never run on a GitHub runner yet: the
+  Windows signing of the Tauri folder, cold cargo times and caches, Linux packaging on the x64
+  image and the real Developer ID + notarization are unproved until that run.
+- **Taking over from the installed launcher** (each tested with a local feed, 2026-12-15):
+  Windows, the same NSIS installer and feed (`packaging/win/RELEASE_TESTS.md`: the five checks on
+  a second PC, not yet done); macOS, the Electron launcher's Squirrel.Mac installs the Tauri zip
+  and restarts into it, and the Tauri launcher updates itself (`crates/main` update engine, macOS
+  install step); Linux, the Electron AppImage replaces itself with the Tauri one and the Tauri one
+  updates itself (the AppImage uses the system's WebKitGTK 4.1 when present, else its bundled copy;
+  glibc 2.39: Ubuntu 24.04+, Debian 13, Fedora 40+, current SteamOS/Arch). Details: `UNIX_BUILD.md`
+  "macOS, round four" and "Linux, round four", `packaging/{mac,linux}/README.md`. Not yet tried:
+  Steam Deck, real Linux GPUs, Wayland/KDE desktops, and what needs a person at the screen (drag
+  out, the hand-over window, dialogs, notifications) on macOS and Linux.
 - **At the switch, every trace of the Electron launcher goes**: its main process and the sidecar,
   electron-builder's config and CI steps, Electron-named stand-ins, and the docs and notes that
   describe the launcher by comparison with Electron (this file and the `PORT_NOTES.md` files
