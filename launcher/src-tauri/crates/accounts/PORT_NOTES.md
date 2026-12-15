@@ -63,7 +63,7 @@ endpoints, 3 beside the real Electron, 1 prefetch order, 1 session race).
   same way: 40 runs of 40 in that order. The stand-in server runs on a thread of its own with a
   one-thread runtime (as the probe's Node server on its one loop), so it records requests in the order
   their bytes came; on the test's 4-thread runtime it recorded the second connection's request first
-  in about 1 round of 60 (20 of 40 runs failed), with the first's bytes written before the second
+  in about 1 round of 30 (28 of 800; 20 of 40 runs failed), with the first's bytes written before the second
   connection was made. The two requests run as one task taking each up in the order of what it waited
   for (the event loop's order), `me` first with the session's `await` as a turn (`SessionStore::get`),
   and a pipe connection is taken up through the driver (libuv reports it as a pending request): with
