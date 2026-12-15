@@ -160,6 +160,12 @@ pub trait UpdateEngine: Send + Sync {
     /// `checkForUpdatesAndNotify()`: with the system notification once downloaded.
     fn check_for_updates_and_notify(&self) -> BoxFuture<'static, MainResult<Option<EngineCheck>>>;
     fn quit_and_install(&self, is_silent: bool, is_force_run_after: bool);
+    /// Called by the watcher of download `download_id` once it has reacted to the download's end
+    /// (watchDownload's `.then`/`.catch`): the engine then logs the rejections of that download that
+    /// nobody handles (`checkForUpdatesAndNotify`'s `void downloadPromise.then(...)`), as Node reports
+    /// an unhandled rejection after the reactions queued with it and electron-log's
+    /// `errorHandler.startCatching()` (main.ts) logs it.
+    fn report_unhandled_rejections(&self, _download_id: u64) {}
     /// `session.fromPartition("electron-updater", { cache: false }).closeAllConnections()`.
     fn close_connections(&self) -> BoxFuture<'static, Result<(), String>>;
 }
@@ -401,6 +407,7 @@ impl AppUpdater {
         }));
         self.0.state.lock().unwrap().download = Some(download.clone());
         let this = self.clone();
+        let id = engine_download.id;
         tokio::spawn(async move {
             let outcome = engine_download.promise.await;
             {
@@ -418,6 +425,7 @@ impl AppUpdater {
             if let Err(message) = outcome {
                 this.on_download_error(&download, &message);
             }
+            this.0.engine.report_unhandled_rejections(id);
         });
     }
 

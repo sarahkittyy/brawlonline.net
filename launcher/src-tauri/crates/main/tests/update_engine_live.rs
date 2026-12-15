@@ -898,3 +898,93 @@ fn the_engine_once() {
     let _ = std::fs::remove_dir_all(&scratch);
     assert!(differ.is_empty(), "{} differ:\n{}", differ.len(), differ.join("\n"));
 }
+
+// ---------------------------------------------------------------------------------------------
+// A download that fails after the launcher's check with the notification.
+
+struct Settings;
+impl ppo_main::app_updater::UpdaterSettings for Settings {
+    fn auto_update_launcher(&self) -> bool {
+        true
+    }
+    fn pending_update_version(&self) -> Option<String> {
+        None
+    }
+    fn clear_pending_update_version(&self) -> futures::future::BoxFuture<'static, ppo_main::MainResult<()>> {
+        async { Ok(()) }.boxed()
+    }
+}
+
+/// app_updater.ts' `checkForUpdates(true)` (the start's and the header button's check) through the
+/// engine, whose download fails: dev-app-update.yml is missing, as in the end-to-end run of both
+/// launchers on 2026-12-15, whose Electron main.log has, after "Downloading update from ...",
+/// electron-updater's "Error: Error: ENOENT: ..." line, app_updater.ts' retry line and then
+/// `[error] Unhandled rejection Error: ENOENT: ...` (unscoped): `checkForUpdatesAndNotify` leaves
+/// `void it.downloadPromise.then(...)` unhandled, Node reports it once the reactions queued with
+/// the rejection (watchDownload's `.catch`) have run, and electron-log's
+/// `errorHandler.startCatching()` (main.ts) logs it with `log.error("Unhandled rejection", error)`.
+#[cfg(windows)]
+#[test]
+fn a_download_that_fails_after_a_check_with_the_notification_is_an_unhandled_rejection() {
+    ppo_common::testing::loopback::again_when_held_up_blocking(
+        "a_download_that_fails_after_a_check_with_the_notification_is_an_unhandled_rejection",
+        a_failed_notified_download_once,
+    );
+}
+
+#[cfg(windows)]
+fn a_failed_notified_download_once() {
+    let scratch = std::env::temp_dir().join(format!("ppo-update-unhandled-{}", std::process::id()));
+    let dir = scratch.to_string_lossy().trim_end_matches('\\').to_string();
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(format!("{dir}\\userData")).unwrap();
+    let server = Server::start();
+    let pay = payload("default", "");
+    let feed_text = fill(&feed("0.2.41", ""), &pay);
+    server.routes.lock().unwrap().insert("/s/notify-fails/latest.yml".into(), route(200, &[("Content-Type", "application/x-yaml")], feed_text.as_bytes()));
+    let feed_url = format!("http://127.0.0.1:{}/s/notify-fails", server.port);
+    let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    let rec = Arc::new(Record::default());
+    let lines = rt.block_on(async {
+        let engine = new_updater(&dir, &format!("{dir}\\cache"), &dir, &rec, feed_url.clone(), true);
+        let failed = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let failed_event = failed.clone();
+        let env = ppo_main::app_updater::UpdaterEnv {
+            platform: "win32".into(),
+            is_packaged: false,
+            version: "0.2.40".into(),
+            exec_path: format!("{dir}\\Brawl Online.exe"),
+            state_dir: format!("{dir}\\userData"),
+            temp_dir: dir.clone(),
+            updates_url: feed_url.clone(),
+            updates_url_overridden: true,
+            now: Arc::new(now_ms),
+            log: logger(&rec),
+            failed_event: Arc::new(move || {
+                failed_event.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            }),
+        };
+        let app = ppo_main::app_updater::AppUpdater::new(Arc::new(engine.clone()), Arc::new(Settings), env);
+        assert!(app.check_for_updates(true).await.unwrap());
+        // The retry is 5 s away; the lines come at once.
+        let began = Instant::now();
+        while began.elapsed() < Duration::from_secs(3) && !rec.logs.lock().unwrap().iter().any(|(_, m)| m.starts_with("Unhandled rejection")) {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        app.stop();
+        let _ = engine.close_connections().await;
+        rec.logs.lock().unwrap().clone()
+    });
+    drop(rt);
+    let _ = std::fs::remove_dir_all(&dir);
+    let from = lines.iter().position(|(_, m)| m.starts_with("Downloading update from")).expect("the download starts");
+    let enoent = format!("ENOENT: no such file or directory, open '{dir}\\dev-app-update.yml'");
+    let expected = vec![
+        ("info".to_string(), "Downloading update from Brawl-Online-Setup-0.2.41.exe".to_string()),
+        ("error".to_string(), format!("Error: Error: {enoent}")),
+        ("warn".to_string(), format!("Launcher update download failed ({enoent}): trying again in 5 s")),
+        ("error".to_string(), format!("Unhandled rejection Error: {enoent}")),
+    ];
+    assert_eq!(lines[from..].to_vec(), expected);
+}

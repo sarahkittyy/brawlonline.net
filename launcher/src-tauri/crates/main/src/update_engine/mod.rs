@@ -164,6 +164,9 @@ struct Inner {
     install_hook: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
     current_version: Result<SemVer, String>,
     state: Mutex<State>,
+    /// `checkForUpdatesAndNotify`'s `void it.downloadPromise.then(...)`: a promise nobody handles
+    /// per call, rejected when the download fails ([`AutoUpdater::report_unhandled`]).
+    unhandled: Mutex<Vec<(u64, DownloadFuture)>>,
 }
 
 /// electron-updater's `autoUpdater` (NsisUpdater on Windows, AppImageUpdater on Linux,
@@ -278,6 +281,7 @@ impl AutoUpdater {
             install_hook: Mutex::new(None),
             current_version,
             state: Mutex::new(State { auto_install_on_app_quit: true, ..State::default() }),
+            unhandled: Mutex::new(Vec::new()),
         }))
     }
 
@@ -1049,8 +1053,13 @@ impl UpdateEngine for AutoUpdater {
             let result = check.await.map_err(|e| main_error(&e))?;
             match result.as_ref().and_then(|r| r.download.clone()) {
                 None => this.debug("checkForUpdatesAndNotify called, downloadPromise is null"),
-                Some((_, download)) => {
+                Some((id, download)) => {
                     let version = result.as_ref().map(|r| r.update_info.get("version").to_js_string()).unwrap_or_default();
+                    // `void it.downloadPromise.then(notify)`: a rejection of the download rejects a
+                    // promise nobody handles, which electron-log logs once the download's watcher
+                    // has reacted (`report_unhandled_rejections`, called by app_updater.rs' watcher
+                    // of this download, which every download the launcher's checks get has).
+                    this.0.unhandled.lock().unwrap().push((id, download.clone()));
                     let this = this.clone();
                     tokio::spawn(async move {
                         if download.await.is_ok() {
@@ -1086,9 +1095,40 @@ impl UpdateEngine for AutoUpdater {
         }
     }
 
+    fn report_unhandled_rejections(&self, download_id: u64) {
+        self.report_unhandled(download_id);
+    }
+
     fn close_connections(&self) -> BoxFuture<'static, Result<(), String>> {
         self.0.http.close_all_connections();
         async { Ok(()) }.boxed()
+    }
+}
+
+impl AutoUpdater {
+    /// The unhandled rejections of download `id` that have come (its `.then`s of
+    /// `checkForUpdatesAndNotify` once it failed): electron-log's errorHandler (main.ts'
+    /// `log.errorHandler.startCatching()`) writes `logFn("Unhandled rejection", error)` with the
+    /// default logger's `error`, unscoped, the Error as its stack. Those of a download that ended well
+    /// are dropped, those of one still running kept.
+    fn report_unhandled(&self, id: u64) {
+        let mut due: Vec<CodedError> = Vec::new();
+        self.0.unhandled.lock().unwrap().retain(|(of, download)| {
+            if *of != id {
+                return true;
+            }
+            match download.peek() {
+                None => true,
+                Some(Ok(_)) => false,
+                Some(Err(e)) => {
+                    due.push(e.clone());
+                    false
+                }
+            }
+        });
+        for e in due {
+            self.log_error(&format!("Unhandled rejection {}", e.stack()));
+        }
     }
 }
 

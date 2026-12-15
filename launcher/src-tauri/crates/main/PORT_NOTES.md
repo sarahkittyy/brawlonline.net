@@ -115,7 +115,18 @@ The check (`AppUpdater.js`, `providers/GenericProvider.js`, `providers/Provider.
   in the check's answer; a check during a download gets the same promise.
 - `checkForUpdatesAndNotify`: once the download's promise resolves, a system notification with
   the title "A new update is ready to install" and the body "<app name> version <version> has
-  been downloaded and will be automatically installed on exit".
+  been downloaded and will be automatically installed on exit". Its `void it.downloadPromise.then(...)`
+  has no handler for a rejection: when the download fails, each such call is an unhandled
+  rejection, which electron-log's `errorHandler.startCatching()` (main.ts) logs unscoped at error as
+  `Unhandled rejection <the error's stack>`, after the reactions queued with the rejection
+  (app_updater.ts' watchDownload `.catch`, so after its "Launcher update download failed ..." line).
+  The engine keeps each such call's download and logs the line when app_updater.rs' watcher of that
+  download has reacted (`UpdateEngine::report_unhandled_rejections`). Until 2026-12-15 the port
+  dropped the error, though this file said the line was kept (Electron logged it 5 times in the
+  end-to-end run, the Tauri launcher never). Test: `update_engine_live.rs`'
+  `a_download_that_fails_after_a_check_with_the_notification_is_an_unhandled_rejection` (the lines
+  of that run's Electron main.log; fails without the report). Left: a check that joins a download
+  in the moment between the download's end and its watcher's reaction logs nothing for it.
 
 The download (`AppUpdater.executeDownload`, `DownloadedUpdateHelper.js`):
 
@@ -468,6 +479,7 @@ it for the Electron launcher; a Tauri build must make the same):
     type is used as a file name.
   - A file URL starting with `/` is taken relative to the feed's host, dropping its path.
   - `checkForUpdatesAndNotify` leaves the download's promise without a handler for its
-    rejection (an unhandled rejection when the download fails).
+    rejection (an unhandled rejection when the download fails; logged as the original logs it
+    since 2026-12-15, see "checkForUpdatesAndNotify" above).
   - After a missing installer is opened with `shell.openPath`, Electron quit (exit code 0 in its
     "quit" event) but its process did not end in the test run; it had to be stopped.
