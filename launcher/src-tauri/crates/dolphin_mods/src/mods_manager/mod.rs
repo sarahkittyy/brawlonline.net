@@ -878,7 +878,10 @@ impl ModsManager {
     }
 
     pub(crate) fn emit_state(&self) {
-        let state = self.get_state();
+        let mut state = self.get_state();
+        // (The event is `{ type, state }`: a stored controller that contains itself is one object
+        // deeper there than in the state alone.)
+        state.controller = ppo_common::js_payload::shift_refs(&state.controller, 1);
         self.emit(ModsEvent::State { state: Box::new(state) });
     }
 

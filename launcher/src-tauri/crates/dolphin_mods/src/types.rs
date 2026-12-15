@@ -626,12 +626,20 @@ pub struct ModSaveImportResult {
     pub backup: Option<String>,
 }
 
+/// A uid in JSON: an empty text is falsy, so none.
+fn truthy_uid<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    Ok(Option::<String>::deserialize(deserializer)?.filter(|uid| !uid.is_empty()))
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModsHostOptions {
     pub build_id: String,
     pub public: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// The signed-in player: `None` where the original's `uid` is falsy, else its `String()`, which
+    /// is empty for a truthy value with no text (`[]`) as setup.rs reads the page's. An empty text
+    /// in JSON is none.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "truthy_uid")]
     pub uid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub search: Option<bool>,
@@ -657,19 +665,43 @@ pub enum ModSdCardCheck {
 }
 
 /// The player's answer to the SD card question.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModsSdChoice {
     Yes,
     Overwrite,
+    /// Another truthy value the page sent as `sdSync` (in the bridge's form): the original passes it
+    /// on as it is, into the room's file (`JSON.stringify`, which throws there for a BigInt or a
+    /// value that contains itself).
+    Other(Value),
 }
 
 impl ModsSdChoice {
-    pub fn as_str(self) -> &'static str {
+    /// The answer's text (`Other`: none).
+    pub fn as_str(&self) -> &'static str {
         match self {
             ModsSdChoice::Yes => "yes",
             ModsSdChoice::Overwrite => "overwrite",
+            ModsSdChoice::Other(_) => "",
         }
+    }
+}
+
+impl Serialize for ModsSdChoice {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self {
+            ModsSdChoice::Other(value) => value.serialize(serializer),
+            answer => serializer.serialize_str(answer.as_str()),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for ModsSdChoice {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(match Value::deserialize(deserializer)? {
+            Value::String(s) if s == "yes" => ModsSdChoice::Yes,
+            Value::String(s) if s == "overwrite" => ModsSdChoice::Overwrite,
+            other => ModsSdChoice::Other(other),
+        })
     }
 }
 
@@ -678,7 +710,8 @@ impl ModsSdChoice {
 pub struct ModsJoinOptions {
     pub build_id: String,
     pub code: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// As [`ModsHostOptions::uid`].
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "truthy_uid")]
     pub uid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sd_sync: Option<ModsSdChoice>,

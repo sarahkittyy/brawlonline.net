@@ -57,7 +57,7 @@ runs it. Not to be ported.
 | `mods_args.ts` | `src/mods_args.rs` | 10 / 10 | `mods_args.json.gz`: 600 command lines: discs, launchers and SD cards (absolute, relative, UNC, `..`, non-ASCII, empty, with `=`), textures, card codes and their config (null, empty, with `=`), host and join rooms with every optional key (names with quotes, control characters, U+2028, codes), offline NAND or GameCube card, test mode on or off with and without a harness port (0 too); the arguments or the error (265 refusals); each room's JSON checked to be the original's text |
 | `mods_manager.ts` | `src/mods_manager/` (`mod.rs`: state, events, controllers, the code database, `normalizeRoomCode`; `builds.rs`: the built-in P+ and Brawl, catalog and own games, hashing, the hash again at start, the plugin game check, the files check, `withCardCodes`; `rooms.rs`: join by code, Joins with cards, host, join, lobbies and their saves, offline play, launching, closing, Play's search room; `codes_saves.rs`: codes and saves) | 55 / 55, and the 2 `withCardCodes` cases of `card_codes.test.ts` and the `normalizeRoomCode` case of `room_files.test.ts` | `manager.json` (`tests/golden_manager.rs`, a binary of its own: it captures the log): 45 steps of the real class with stand-ins (settings, Dolphin manager, no DolphinTool, disc checks, room lookup, SD card root, the accounts stores, the code database): a folder looked into, added, hashed; a missing disc, a GameCube game, a second copy, rename, an unknown id; the built-in P+ and Brawl; the files check; codes listed, from the database, set; host and a second host refused; a request; join by code (no code, no room, a room of the mod, a room with another card answered and joined); offline play; saves; Joins with cards; the room game; the controller; removals. Each step's answer or error, events in order, log lines and Dolphins launched (the two built-in games hashed at once: lines compared game by game) |
 | `ipc.ts`, `setup.ts` | `src/ipc.rs`, `src/setup.rs` | none in the original | `endpoints.json` (`tests/golden_endpoints.rs`, a binary of its own): 59 steps of the real `setup.ts` through all 29 channels with stand-ins for Electron, the settings, the Dolphin manager, the accounts manager and the disc checks: the answers as the bridge sends them, the events, the managers' calls and the log lines |
-| `setup.ts` and the manager's methods with payloads of any shape | `src/payload.rs`, `src/setup.rs` and the `_js` methods of `src/mods_manager/` | none in the original | `payload.json` (`tests/golden_payload.rs`, a binary of its own): 1105 steps, every one of the 29 channels given no payload, null, a number, a text, a list, a boolean, a BigInt, a Date, `{}`, an extra field and an extra BigInt, then each field (39 of them) missing, null, a number, -1.5, NaN, texts, booleans, lists, objects, a BigInt or a Date, and a list's elements of 9 kinds (`buildIds`, `codes.on`), on two games and a room, a Dolphin started closed and the settings put back after each: the answer as the bridge sends it or the rejection's text, the events, the managers' calls and the log lines. Two steps are not compared (`NOT_PORTED`, below) |
+| `setup.ts` and the manager's methods with payloads of any shape | `src/payload.rs`, `src/setup.rs` and the `_js` methods of `src/mods_manager/` | none in the original | `payload.json` (`tests/golden_payload.rs`, a binary of its own): 1105 steps, every one of the 29 channels given no payload, null, a number, a text, a list, a boolean, a BigInt, a Date, `{}`, an extra field and an extra BigInt, then each field (39 of them) missing, null, a number, -1.5, NaN, texts, booleans, lists, objects, a BigInt or a Date, and a list's elements of 9 kinds (`buildIds`, `codes.on`), on two games and a room, a Dolphin started closed and the settings put back after each: the answer as the bridge sends it or the rejection's text, the events, the managers' calls and the log lines. Then (steps 1105 on) tools/golden/payload_cases.ts' kinds the script's lists lack, for every channel: the whole payload NaN, 0n, a Map, a RegExp, the wrapper objects and an object that contains itself, each field undefined, 0, 0n and those odd ones; and `mods_join`'s `sdSync` of every kind: 1,796 steps, all compared (10 of the 664 added by payload_cases.ts differed before: a String object's text for a name, a room code and `buildIds`; a wrapper, a BigInt object and a cycle as a room's `public`; a stored controller that contains itself in the state event) |
 
 Helpers: `src/hash.rs` (hex digests), `src/serde_js.rs` (`x?: T | null` as `Option<Option<T>>`).
 
@@ -244,14 +244,12 @@ and `shell.openPath`; and hand the returned `ModsManager` to dolphin/games' setu
   `undefined` in a list undefined, as in the original; tests/golden_payload.rs compares those steps with the
   original's own, 26 differed before) and reads it as setup.ts and the manager do (payload.rs), with V8's and
   Node's texts; what still differs:
-  - a uid that is truthy but whose text is empty (`[]`, `[""]`) is none: the original looks the room up with it,
-    starts the room's save and sends the card's listing (`NOT_PORTED` in tests/golden_payload.rs); any other uid
-    that is no text goes to the accounts manager as its text, and `mods_joinByCode`'s always does ("undefined"
-    for none), where the original hands the value itself on;
+  - a uid that is no text goes to the accounts manager as its text (`[]` as "", which is truthy as the
+    original's `[]`: `ModsHostOptions::uid` and `ModsJoinOptions::uid` are `None` only for a falsy uid), and
+    `mods_joinByCode`'s always does ("undefined" for none), where the original hands the value itself on;
   - a disc path that is no text reaches DolphinTool as its text (`readDiscInfo`, after `assertFile` let a falsy
     one through), and a falsy one of another type than text and null (0, false, NaN) is not kept in the new build
     (JSON leaves an undefined out; the original keeps 0 and false);
-  - `mods_join`'s `sdSync` that is no answer ("yes", "overwrite") is none; the original passes a truthy one on;
   - `mods_request` to a running room with a request of another shape than `ModRoomRequest` is refused with the
     old registry text; with no room open it fails as the original does;
   - `mods_setCodes`: past the reads that throw (`n.yours.map`, `n.on.map`, `Array.from(c.name)`, `a.lines.map`), a
@@ -282,17 +280,9 @@ and `shell.openPath`; and hand the returned `ModsManager` to dolphin/games' setu
 - `mods_setCodes`: same as above for a code's `lines` and `source`: keep the page's values in the stored
   codes (`ModBuildCodes` with `JsValue` fields, written with `js_json::stringify`), so the store holds
   what the original's holds.
-- `mods_join`'s `sdSync`: carry `js::prop(p, "sdSync")` as a `JsValue` to the manager; where the
-  original tests it (`if (options.sdSync)`, `=== "overwrite"`) test the truthiness and the text.
-- a truthy uid with no text (`[]`, `[""]`): `uid_arg` should keep the value and the room look-up take
-  `String(uid)` as JavaScript writes it (`js::string_of`), so `[]` looks up "" and goes on as the
-  original; the NOT_PORTED steps of tests/golden_payload.rs then compare.
 - a stored build field or room status field of the wrong type: read the stored JSON as `JsValue` and
   keep the value where the original carries it on; needs a manager golden whose store has such a
   build (none of the page's calls can write one, so only a hand-edited store shows it).
 
 - (2026-12-14) `payload::string_of` and `received` of a RegExp, a wrapper object or a cycle's place are ppo-common's
-  (`js_payload`), where they were a plain object's (`[object Object]`, `Received an instance of Object`), as
-  ppo-replays' were made. Proved only by the crate's payload golden still passing: its generator (its own, not
-  tools/golden/payload_cases.ts) has none of those values yet. Left: give it payload_cases.ts' `ODD_KINDS` for each field
-  at the end of its steps, run it twice (the diff only adds steps) and compare.
+  (`js_payload`); the payload golden now gives every field payload_cases.ts' `ODD_KINDS` (above).

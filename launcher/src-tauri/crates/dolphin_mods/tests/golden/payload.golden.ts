@@ -4,7 +4,10 @@
 // with its launcher, and Melee, a disc alone) and a room of REX's on the server. Each step invokes
 // a channel through utils/ipc.ts's handler with one payload: none, null, a value that is no object,
 // {}, an extra field, then each field missing, null, a number, a text, a boolean, a list, an
-// object, a BigInt or a Date (and a list's element of each kind). It has the answer as the bridge
+// object, a BigInt or a Date (and a list's element of each kind); after all channels' steps,
+// tools/golden/payload_cases.ts' kinds these lists lack (a RegExp, wrapper objects, an object that
+// contains itself, undefined, 0, 0n; NaN, 0n and a Map whole) and mods_join's sdSync of every kind.
+// It has the answer as the bridge
 // sends it (or the rejection's text), the events sent to the page, the calls made of the managers
 // and the log's lines. After each step a Dolphin it started is closed and the settings are put back
 // as they were, so every step starts from the same games.
@@ -34,6 +37,11 @@ const handlers = new Map<string, (event: unknown, payload: unknown) => Promise<{
 const sent: [string, unknown][] = [];
 const logged: string[] = [];
 const calls: string[] = [];
+// (Nothing reaches the network: the code database's fetch fails as offline, and says so.)
+globalThis.fetch = (async (url: unknown) => {
+  calls.push(`fetch ${url}`);
+  throw new TypeError("fetch failed");
+}) as typeof fetch;
 let encodeForBridge: (value: unknown) => unknown = (v) => v;
 
 const logOf = (scope: string) => {
@@ -250,6 +258,8 @@ const WHOLE: [string, () => unknown][] = [
 
 type Step = { channel: string; name: string; payload: () => unknown };
 const steps: Step[] = [];
+/** Each channel's matrix, for the shared cases added after all of them. */
+const matrices: { channel: string; base: () => any; fields: string[][] }[] = [];
 
 /** `base` with `key` (a path of keys) set to the value `make` makes. */
 const withField = (base: () => any, keys: string[], make: () => unknown) => () => {
@@ -268,6 +278,7 @@ const withField = (base: () => any, keys: string[], make: () => unknown) => () =
 };
 
 function matrix(channel: string, base: () => any, fields: string[][], lists: string[][] = []) {
+  matrices.push({ channel, base, fields });
   for (const [name, make] of WHOLE) {
     steps.push({ channel, name: `payload ${name}`, payload: make });
   }
@@ -342,6 +353,40 @@ matrix("mods_databaseCodes", () => ({ id: MELEE }), [["id"]]);
 matrix("mods_importSave", () => ({ id: MELEE, source: `${D}/no save` }), [["id"], ["source"]]);
 matrix("mods_openSaveFolder", () => ({ id: MELEE }), [["id"]]);
 
+// Then, for every channel, what tools/golden/payload_cases.ts has and the lists above lack: the whole
+// payload NaN, 0n, a Map and each of ODD_KINDS (a RegExp, the wrapper objects, an object that contains
+// itself), and each field undefined, 0, 0n and each of ODD_KINDS. (After the steps above, so that the
+// golden file only gains steps.)
+{
+  const shared = require("../../../../tools/golden/payload_cases");
+  const has = new Set([...WHOLE.map(([name]) => name), ...KINDS.map(([name]) => name)]);
+  const wholeMore = (shared.WHOLE as [string, () => unknown][]).filter(([name]) => !has.has(name));
+  const kindsMore = (shared.KINDS as [string, () => unknown][]).filter(([name]) => !has.has(name));
+  const odd = shared.ODD_KINDS as [string, () => unknown][];
+  for (const { channel, base, fields } of matrices) {
+    for (const [name, make] of [...wholeMore, ...odd]) {
+      steps.push({ channel, name: `payload ${name}`, payload: make });
+    }
+    for (const keys of fields) {
+      for (const [name, make] of [...kindsMore, ...odd]) {
+        steps.push({ channel, name: `${keys.join(".")} ${name}`, payload: withField(base, keys, make) });
+      }
+    }
+  }
+  // mods_join's answer to the SD card question (passed on into the room's file as it is), every kind and the two answers.
+  const answers: [string, () => unknown][] = [
+    ['"yes"', () => "yes"],
+    ['"overwrite"', () => "overwrite"],
+  ];
+  for (const [name, make] of [...KINDS, ...kindsMore, ...odd, ...answers]) {
+    steps.push({
+      channel: "mods_join",
+      name: `sdSync ${name}`,
+      payload: withField(() => ({ buildId: REX, code: "BKSD", uid: "u" }), ["sdSync"], make),
+    });
+  }
+}
+
 (async () => {
   mods = setupModsIpc({ settingsManager: settingsManager as any, dolphinManager: dolphin as any, accountsManager: accountsManager as any });
   await settle(300);
@@ -369,18 +414,32 @@ matrix("mods_openSaveFolder", () => ({ id: MELEE }), [["id"]]);
 
   // (A text of a payload: "<dir>" is the folder, with "/" for the separator after it; "<rex>" and
   // "<melee>" the games' ids.)
-  const given = (value: unknown): unknown => {
+  // (An object that contains itself is given as one too.)
+  const given = (value: unknown, seen = new Map<unknown, unknown>()): unknown => {
     if (typeof value === "string" && value.startsWith(D)) {
       return path.join(dir, ...value.slice(D.length).split("/").filter(Boolean));
     }
     if (typeof value === "string" && ids[value]) {
       return ids[value];
     }
+    if (seen.has(value)) {
+      return seen.get(value);
+    }
     if (Array.isArray(value)) {
-      return value.map(given);
+      const copy: unknown[] = [];
+      seen.set(value, copy);
+      for (const item of value) {
+        copy.push(given(item, seen));
+      }
+      return copy;
     }
     if (value && Object.getPrototypeOf(value) === Object.prototype) {
-      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, given(v)]));
+      const copy: Record<string, unknown> = {};
+      seen.set(value, copy);
+      for (const [k, v] of Object.entries(value)) {
+        copy[k] = given(v, seen);
+      }
+      return copy;
     }
     return value;
   };

@@ -291,7 +291,7 @@ impl ModsManager {
             self.emit_state();
         }
         // While Dolphin boots and opens the room: the card's listing, for joiners whose card differs.
-        if let (Some(uid), Some(_)) = (options.uid.clone().filter(|u| !u.is_empty()), truthy_text(&build, "sdPath")) {
+        if let (Some(uid), Some(_)) = (options.uid.clone(), truthy_text(&build, "sdPath")) {
             let this = self.clone();
             let build = build.clone();
             tokio::spawn(async move {
@@ -342,7 +342,7 @@ impl ModsManager {
     /// What joining room `code` with `build` would download of the room's SD card, and the room's
     /// game's name.
     async fn check_card(&self, build: &Obj, code: &str, uid: Option<&str>) -> ModsResult<(ModSdCardCheck, Option<String>)> {
-        let (Some(sd_path), Some(uid)) = (truthy_text(build, "sdPath").map(str::to_owned), uid.filter(|u| !u.is_empty())) else {
+        let (Some(sd_path), Some(uid)) = (truthy_text(build, "sdPath").map(str::to_owned), uid) else {
             return Ok((ModSdCardCheck::Same, None));
         };
         let Some(room) = self.lookup_room(uid, code).await? else {
@@ -386,7 +386,7 @@ impl ModsManager {
     /// netplay User folder, one file for every join. Dolphin checks it against the room's card root,
     /// and asks the players as before when there is none or it does not match. None: none.
     async fn write_room_listing(&self, build: &Obj, code: &str, uid: Option<&str>) -> Option<String> {
-        let (Some(_), Some(uid)) = (truthy_text(build, "sdPath"), uid.filter(|u| !u.is_empty())) else {
+        let (Some(_), Some(uid)) = (truthy_text(build, "sdPath"), uid) else {
             return None;
         };
         let attempt = async {
@@ -440,11 +440,11 @@ impl ModsManager {
             }
         }
         // Brawl Online's own P+ card is never written over: a room's card is for that room only.
-        let sd_sync = if options.sd_sync == Some(ModsSdChoice::Overwrite) && truthy(build.get("builtIn")) { Some(ModsSdChoice::Yes) } else { options.sd_sync };
+        let sd_sync = if options.sd_sync == Some(ModsSdChoice::Overwrite) && truthy(build.get("builtIn")) { Some(ModsSdChoice::Yes) } else { options.sd_sync.clone() };
         // A lobby this player can boot with the others: nothing of the host's comes to its machine. Anything else loads
         // the host's game (docs/design/room-lobby.md): the player is asked first, unless they just said yes to the
         // host's SD card, whose question says as much.
-        let room_value = match uid.filter(|u| !u.is_empty()) {
+        let room_value = match uid {
             Some(uid) => self.lookup_room(uid, &code).await.ok().flatten(),
             None => None,
         };
@@ -482,7 +482,7 @@ impl ModsManager {
             starter_args(&mut arg, start);
         }
         self.launch(&build, Some(ModsRoomArg::Join(arg)), None).await?;
-        if let (Some(true), Some(uid)) = (options.search, uid.filter(|u| !u.is_empty())) {
+        if let (Some(true), Some(uid)) = (options.search, uid) {
             let at = self.now();
             self.state().move_back = Some(MoveBack { build_id: id_of(&build), uid: uid.to_owned(), at });
         }
@@ -540,7 +540,7 @@ impl ModsManager {
             return Some(LobbyStart { codes, save: None });
         };
         let attempt = async {
-            let Some(uid) = uid.filter(|u| !u.is_empty()) else {
+            let Some(uid) = uid else {
                 return Err(ModsError::new("not signed in"));
             };
             let user = self.user();
@@ -569,7 +569,7 @@ impl ModsManager {
     /// catalog's, else for the built-in P+ P+'s own (`NetplaySave`), without collect.vff, for which every machine adds
     /// P+'s empty one. `store`: the save is the store's as it is (a host who starts alone plays the store itself).
     async fn host_save(&self, build: &Obj, uid: Option<&str>) -> ModsResult<Option<HostSave>> {
-        let (Some(uid), true) = (uid.filter(|u| !u.is_empty()), truthy(build.get("hash"))) else {
+        let (Some(uid), true) = (uid, truthy(build.get("hash"))) else {
             return Ok(None);
         };
         let id = id_of(build);
@@ -734,6 +734,18 @@ impl ModsManager {
             None => None,
         };
         clear_start_saves(&self.user(), keep).await;
+        // The room's file is the arg's JSON.stringify: a value the page sent as sdSync is written as
+        // JSON writes it, or throws (a BigInt, a value that contains itself).
+        let room = match room {
+            Some(ModsRoomArg::Join(mut join)) => {
+                if let Some(ModsSdChoice::Other(value)) = &join.sd_sync {
+                    let written = crate::payload::json_of(&ppo_common::js_value::JsValue::from_wire(value))?;
+                    join.sd_sync = Some(ModsSdChoice::Other(written.unwrap_or(Value::Null)));
+                }
+                Some(ModsRoomArg::Join(join))
+            }
+            other => other,
+        };
         let this = self.clone();
         let on_close: OnClose = Arc::new(move || this.on_dolphin_closed());
         let has_room = room.is_some();
@@ -880,7 +892,7 @@ impl ModsManager {
         let Some(search) = st.search.as_ref() else {
             return;
         };
-        if search.closing || search.moving || search.listing || search.uid.as_deref().is_none_or(str::is_empty) || list_rooms.is_none() {
+        if search.closing || search.moving || search.listing || search.uid.is_none() || list_rooms.is_none() {
             return;
         }
         let (Some(room), Some(build)) = (room, build) else {

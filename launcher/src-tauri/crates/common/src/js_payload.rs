@@ -278,6 +278,21 @@ fn circular(stack: &[(JsonKey, &JsValue)], start: usize, closing: JsonKey) -> Ip
     type_error(text)
 }
 
+/// A value of the bridge's moved `by` containers deeper (or shallower, for a negative `by`) in the
+/// value it is sent in: its cycles' "ref"s name their place among the containers from the outermost
+/// (src/tauri/codec.ts), so each is moved by as much.
+pub fn shift_refs(value: &Value, by: i64) -> Value {
+    match value {
+        Value::Array(items) => Value::Array(items.iter().map(|item| shift_refs(item, by)).collect()),
+        Value::Object(map) if map.get("$ppo").and_then(Value::as_str) == Some("ref") => {
+            let at = map.get("v").and_then(Value::as_i64).unwrap_or(0);
+            serde_json::json!({ "$ppo": "ref", "v": (at + by).max(0) })
+        }
+        Value::Object(map) => Value::Object(map.iter().map(|(key, item)| (key.clone(), shift_refs(item, by))).collect()),
+        other => other.clone(),
+    }
+}
+
 /// `String(v)` for the values the bridge carries (a Date's text is ppo-common's `js_date`'s, with
 /// the zone's IANA name where V8 writes ICU's long name).
 pub fn string_of(v: &JsValue) -> String {

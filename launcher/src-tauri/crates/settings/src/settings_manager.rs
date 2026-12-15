@@ -170,18 +170,8 @@ impl PageUpdate {
     }
 }
 
-/// A value in the bridge's form with each "ref" index moved by `by` (not below 0).
-pub(crate) fn shift_refs(value: &Value, by: i64) -> Value {
-    match value {
-        Value::Array(items) => Value::Array(items.iter().map(|item| shift_refs(item, by)).collect()),
-        Value::Object(map) if map.get("$ppo").and_then(Value::as_str) == Some("ref") => {
-            let at = map.get("v").and_then(Value::as_i64).unwrap_or(0);
-            serde_json::json!({ "$ppo": "ref", "v": (at + by).max(0) })
-        }
-        Value::Object(map) => Value::Object(map.iter().map(|(key, item)| (key.clone(), shift_refs(item, by))).collect()),
-        other => other.clone(),
-    }
-}
+// A value in the bridge's form with each "ref" index moved by `by` (not below 0).
+pub(crate) use ppo_common::js_payload::shift_refs;
 
 fn value_of<'a>(settings: &'a JsValue, key: &str) -> Option<&'a JsValue> {
     if is_nested_setting(key) {

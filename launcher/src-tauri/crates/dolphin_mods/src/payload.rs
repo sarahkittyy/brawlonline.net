@@ -250,6 +250,8 @@ pub fn printable_chars(v: &JsValue) -> ModsResult<String> {
         JsValue::Undefined => Err(type_error("undefined is not iterable (cannot read property Symbol(Symbol.iterator))")),
         JsValue::Null => Err(type_error("object null is not iterable (cannot read property Symbol(Symbol.iterator))")),
         JsValue::String(s) => Ok(s.chars().filter(|&c| c >= ' ' && c != '\u{7f}').collect()),
+        // (A String object is iterated as its text.)
+        JsValue::Other(_) if tag(v) == Some("stringObject") => printable_chars(&ppo_common::js_payload::wrapped(v).unwrap_or(JsValue::Undefined)),
         JsValue::Array(items) => Ok(items
             .iter()
             .filter_map(|item| {
@@ -268,32 +270,14 @@ pub fn printable_chars(v: &JsValue) -> ModsResult<String> {
     }
 }
 
-/// What `JSON.stringify` writes of the value (None: it leaves it out, as an undefined), or its
-/// TypeError for a BigInt.
+/// What `JSON.stringify` writes of the value (None: it leaves it out, as an undefined), read back
+/// as JSON, or its TypeError for a BigInt (a BigInt object too) or a value that contains itself. A
+/// wrapper object is its primitive.
 pub fn json_of(v: &JsValue) -> ModsResult<Option<Value>> {
-    Ok(Some(match v {
-        JsValue::Undefined => return Ok(None),
-        JsValue::Null => Value::Null,
-        JsValue::Bool(b) => Value::Bool(*b),
-        JsValue::Number(n) if n.is_finite() => serde_json::Number::from_f64(if *n == 0.0 { 0.0 } else { *n })
-            .map(|n| if n.as_f64().is_some_and(|f| f.fract() == 0.0 && f.abs() < 9.0e15) { Value::from(n.as_f64().unwrap_or(0.0) as i64) } else { Value::Number(n) })
-            .unwrap_or(Value::Null),
-        JsValue::Number(_) => Value::Null,
-        JsValue::String(s) => Value::String(s.clone()),
-        JsValue::Date(ms) => js_date::to_iso_string(*ms).map_or(Value::Null, Value::String),
-        JsValue::Array(items) => Value::Array(items.iter().map(|item| json_of(item).map(|v| v.unwrap_or(Value::Null))).collect::<ModsResult<_>>()?),
-        JsValue::Object(object) => {
-            let mut out = serde_json::Map::new();
-            for (key, item) in object.iter() {
-                if let Some(item) = json_of(item)? {
-                    out.insert(key.clone(), item);
-                }
-            }
-            Value::Object(out)
-        }
-        JsValue::Other(_) if is_bigint(v) => return Err(type_error("Do not know how to serialize a BigInt")),
-        JsValue::Other(_) => Value::Object(serde_json::Map::new()),
-    }))
+    if let Some(err) = ppo_common::js_payload::stringify_failure(v) {
+        return Err(type_error(err.message));
+    }
+    Ok(ppo_common::js_json::stringify(v).map(|text| serde_json::from_str(&text).expect("JSON.stringify's text is JSON")))
 }
 
 /// Node's fs errors on Windows name a relative path made absolute ("open 'C:\\work\\x'"); ppo-common's

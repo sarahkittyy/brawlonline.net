@@ -10,8 +10,6 @@
 //! - texts that name a variable are the launcher's bundle's (`n.trim is not a function`), where the
 //!   golden script ran the TypeScript (`code.trim is not a function`);
 //! - a Date's text names its zone by the IANA name (V8: ICU's long name).
-//!
-//! The steps in `NOT_PORTED` are not compared: what they do is listed in PORT_NOTES.md.
 #![cfg(windows)]
 
 #[path = "common/mod.rs"]
@@ -42,9 +40,6 @@ const BUNDLE_NAMES: [(&str, &str); 4] = [
     ("codes.yours.map is not a function", "n.yours.map is not a function"),
 ];
 
-/// A uid that is truthy but whose text is empty (`[]`): the original looks the room up with it
-/// and sends its card's listing; the port's uid is its text, and an empty one is none.
-const NOT_PORTED: [(&str, &str); 2] = [("mods_host", "uid []"), ("mods_join", "uid []")];
 
 type Calls = Arc<Mutex<Vec<String>>>;
 
@@ -361,7 +356,7 @@ async fn the_endpoints_take_any_payload_as_the_original_did() {
         let expected = without_zone_names(&text);
         let got = without_zone_names(&serde_json::to_string(&got).unwrap());
         // As text: a parsed comparison could take `1.0` for `1`.
-        if got != expected && !NOT_PORTED.contains(&(channel, name)) {
+        if got != expected {
             wrong.push(format!("step {i} {channel} {name}:\n  got  {got}\n  want {expected}"));
         }
     }

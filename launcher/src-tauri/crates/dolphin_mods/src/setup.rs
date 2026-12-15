@@ -13,6 +13,7 @@ use serde_json::{json, Value};
 
 use crate::ipc::*;
 use crate::payload as js;
+use ppo_common::js_payload;
 use ppo_common::js_value::JsValue;
 use crate::mods_manager::{ModsDolphin, ModsError, ModsManager, ModsManagerOptions, ModsResult, ModsSettings, Obj};
 use crate::online_release::{catalog_games_first, on_newest_release, CatalogNewest};
@@ -129,6 +130,21 @@ fn uid_arg(v: &JsValue) -> Option<String> {
     (!js::falsy(v)).then(|| js::string_of(v))
 }
 
+/// `options.sdSync`: falsy is none; "yes" and "overwrite" are the answers; anything else is kept.
+fn sd_sync_arg(v: &JsValue) -> Option<ModsSdChoice> {
+    match v {
+        _ if js::falsy(v) => None,
+        JsValue::String(s) if s == "yes" => Some(ModsSdChoice::Yes),
+        JsValue::String(s) if s == "overwrite" => Some(ModsSdChoice::Overwrite),
+        other => Some(ModsSdChoice::Other(other.to_wire())),
+    }
+}
+
+/// A String object's text.
+fn string_of_wrapped(v: &JsValue) -> String {
+    js::string_of(&js_payload::wrapped(v).unwrap_or(JsValue::Undefined))
+}
+
 /// A flag the page sent, read for its truth.
 fn flag_arg(v: &JsValue) -> Option<bool> {
     (!js::falsy(v)).then_some(true)
@@ -138,20 +154,22 @@ fn flag_arg(v: &JsValue) -> Option<bool> {
 fn code_arg(v: &JsValue) -> ModsResult<String> {
     match v {
         JsValue::String(s) => Ok(s.clone()),
+        // (A String object has trim, which gives its text.)
+        JsValue::Other(_) if js_payload::tag(v) == Some("stringObject") => code_arg(&js_payload::wrapped(v).unwrap_or(JsValue::Undefined)),
         JsValue::Undefined | JsValue::Null => Err(js::type_error(format!("Cannot read properties of {} (reading 'trim')", js::string_of(v)))),
         _ => Err(js::type_error("n.trim is not a function")),
     }
 }
 
-/// `join(options)`'s reads: the code first, then the rest as the manager takes them (an
-/// `sdSync` that is no answer of ModsSdChoice's is none: PORT_NOTES.md).
+/// `join(options)`'s reads: the code first, then the rest as the manager takes them (a falsy
+/// `sdSync` is none, another that is no answer is passed on as it is).
 fn join_options(p: &JsValue) -> ModsResult<ModsJoinOptions> {
     let code = code_arg(&js::read(p, "code")?)?;
     Ok(ModsJoinOptions {
         build_id: js::id_arg(&js::prop(p, "buildId")),
         code,
         uid: uid_arg(&js::prop(p, "uid")),
-        sd_sync: serde_json::from_value(js::prop(p, "sdSync").to_plain()).ok(),
+        sd_sync: sd_sync_arg(&js::prop(p, "sdSync")),
         disc_only: flag_arg(&js::prop(p, "discOnly")),
         search: flag_arg(&js::prop(p, "search")),
         trust_host: flag_arg(&js::prop(p, "trustHost")),
@@ -480,6 +498,9 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
             let build_ids = js::read(&p, "buildIds").and_then(|ids| match ids {
                 JsValue::Array(items) => Ok(items.iter().map(js::id_arg).collect()),
                 JsValue::String(s) => Ok(s.chars().map(String::from).collect()),
+                ref other if js_payload::tag(other) == Some("stringObject") => {
+                    Ok(string_of_wrapped(other).chars().map(String::from).collect())
+                }
                 _ => Err(js::type_error("e.buildIds is not iterable")),
             });
             let (uid, root) = (js::string_of(&js::prop(&p, "uid")), js::string_of(&js::prop(&p, "roomRoot")));
