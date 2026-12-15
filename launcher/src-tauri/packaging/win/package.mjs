@@ -16,7 +16,10 @@
 //                         else release\app\dist
 //   --dolphin <dir>       the bundled Dolphin; default release\dolphin (electron-builder.json)
 //   --plugins <dir>       default release\plugins
-//   --version <v>         the version (default release\app\package.json's, as electron-builder reads it)
+//   --version <v>         the version; default release\app\package.json's (as electron-builder reads it),
+//                         or the bundled Dolphin's when that file's is another (below)
+//   --any-dolphin         package a bundled Dolphin of another version than the launcher's (a test of
+//                         the installer or the update feed only: such a launcher refuses its Dolphin)
 //   --webview2 <file>     the WebView2 Evergreen bootstrapper; default: downloaded from Microsoft into
 //                         <out>\cache once
 //
@@ -25,6 +28,15 @@
 // uninstaller and elevate.exe, and app-update.yml names the publisher. The programs of the folder
 // (Brawl Online.exe, resources\**\*.exe) are not signed by electron-builder for a prepackaged folder:
 // sign them between --folder and --installer.
+//
+// The version: the launcher refuses a bundled Dolphin of another release (bundled_dolphin.rs, "The
+// bundled Dolphin (...) is X, not the launcher's Y"). CI stamps the same version into
+// release\app\package.json and the Dolphin it builds (stamp-version.sh, dolphin.json). A local
+// build usually carries a released Dolphin (--dolphin) and an unstamped package.json (0.1.0), so
+// without --version the package takes the bundled Dolphin's version (dolphin.json) for the page, the
+// program and the installer; --version of another release than the Dolphin's is refused unless
+// --any-dolphin. The checkout's files are not changed: the page gets the version through
+// webpack.versioned.ts, the program through TAURI_CONFIG.
 //
 // Run from launcher\ with node (npm run tauri:package:win).
 
@@ -42,12 +54,12 @@ const WEBVIEW2_BOOTSTRAPPER_URL = "https://go.microsoft.com/fwlink/p/?LinkId=212
 const WEBVIEW2_FILE = "MicrosoftEdgeWebview2Setup.exe";
 
 function parseArgs(argv) {
-  const flags = new Set(["--build", "--folder", "--installer"]);
+  const flags = new Set(["--build", "--folder", "--installer", "--any-dolphin"]);
   const args = {};
   for (let i = 0; i < argv.length; i++) {
     const name = argv[i];
     if (flags.has(name)) {
-      args[name.slice(2)] = true;
+      args[name.slice(2).replace(/-(.)/g, (_, c) => c.toUpperCase())] = true;
     } else if (name.startsWith("--") && i + 1 < argv.length) {
       args[name.slice(2)] = argv[++i];
     } else {
@@ -62,7 +74,8 @@ const out = path.resolve(launcherDir, args.out ?? path.join("release", "build", 
 const unpacked = path.join(out, "win-unpacked");
 const baseConfig = JSON.parse(fs.readFileSync(path.join(launcherDir, "electron-builder.json"), "utf8"));
 const appPackage = JSON.parse(fs.readFileSync(path.join(launcherDir, baseConfig.directories.app, "package.json"), "utf8"));
-const version = args.version ?? appPackage.version;
+const dolphinDir = path.resolve(launcherDir, args.dolphin ?? path.join("release", "dolphin"));
+const version = packageVersion();
 const targetDir = process.env.CARGO_TARGET_DIR || path.join(launcherDir, "src-tauri", "target");
 const exe = path.resolve(args.exe ?? path.join(targetDir, "release", "brawl-online.exe"));
 const dist = path.resolve(launcherDir, args.dist ?? (args.build ? path.join(out, "dist") : path.join("release", "app", "dist")));
@@ -79,6 +92,40 @@ function log(text) {
   console.log(`[package] ${text}`);
 }
 
+// The release part of a version, as bundled_dolphin.rs `release_of` compares them.
+function releaseOf(v) {
+  return String(v).trim().split(/[-+]/)[0];
+}
+
+// The package's version (the header above): --version, else release\app\package.json's, else (when
+// that is another release than the bundled Dolphin's) the Dolphin's. Only --installer of an existing
+// folder skips the Dolphin's check (the folder was checked when it was made).
+function packageVersion() {
+  const manifest = path.join(dolphinDir, "dolphin.json");
+  const installerOnly = args.installer && !args.folder && !args.build;
+  let dolphin = null;
+  if (fs.existsSync(manifest)) {
+    dolphin = JSON.parse(fs.readFileSync(manifest, "utf8")).version ?? null;
+  }
+  if (args.version) {
+    if (dolphin && releaseOf(dolphin) !== releaseOf(args.version) && !args.anyDolphin && !installerOnly) {
+      throw new Error(
+        `--version ${args.version}, but the bundled Dolphin (${dolphinDir}) is ${dolphin}: the launcher would refuse it. ` +
+          `Pass --version ${dolphin}, a Dolphin built as ${args.version} (build-dolphin-windows.ps1 -Version), or --any-dolphin for a package whose Dolphin does not matter`,
+      );
+    }
+    return args.version;
+  }
+  if (dolphin && releaseOf(dolphin) !== releaseOf(appPackage.version) && !args.anyDolphin) {
+    console.log(`[package] version ${dolphin}: the bundled Dolphin's (release\\app\\package.json says ${appPackage.version})`);
+    return dolphin;
+  }
+  if (!dolphin && !installerOnly) {
+    console.log(`[package] ${manifest} is missing: version ${appPackage.version} (release\\app\\package.json)`);
+  }
+  return appPackage.version;
+}
+
 function run(program, programArgs, env = {}) {
   log(`${program} ${programArgs.join(" ")}`);
   execFileSync(program, programArgs, { cwd: launcherDir, stdio: "inherit", env: { ...process.env, ...env } });
@@ -89,14 +136,35 @@ function run(program, programArgs, env = {}) {
 function build() {
   const webpack = path.join(launcherDir, "node_modules", "webpack", "bin", "webpack.js");
   const env = { NODE_ENV: "production", TS_NODE_TRANSPILE_ONLY: "true" };
-  run(process.execPath, [webpack, "--config", "./.erb/configs/webpack.config.tauri.bridge.ts", "--output-path", path.join(dist, "tauri")], env);
-  run(process.execPath, [webpack, "--config", "./.erb/configs/webpack.config.renderer.prod.ts", "--output-path", path.join(dist, "renderer")], env);
+  // The page's __VERSION__ is release\app\package.json's unless the package has another version.
+  const stamped = version === appPackage.version;
+  const packageJson = path.join(out, "cache", "package.json");
+  if (!stamped) {
+    fs.mkdirSync(path.dirname(packageJson), { recursive: true });
+    fs.writeFileSync(packageJson, JSON.stringify({ ...appPackage, version }, null, 2) + "\n");
+  }
+  const webpackConfig = (name) => {
+    const file = path.join(launcherDir, ".erb", "configs", name);
+    return stamped
+      ? { config: file, env }
+      : {
+          config: path.join(here, "webpack.versioned.ts"),
+          env: { ...env, PPO_WEBPACK_CONFIG: file, PPO_PACKAGE_VERSION: version, PPO_PACKAGE_JSON: packageJson },
+        };
+  };
+  for (const [name, output] of [
+    ["webpack.config.tauri.bridge.ts", path.join(dist, "tauri")],
+    ["webpack.config.renderer.prod.ts", path.join(dist, "renderer")],
+  ]) {
+    const which = webpackConfig(name);
+    run(process.execPath, [webpack, "--config", which.config, "--output-path", output], which.env);
+  }
   const autoKeys = path.join(launcherDir, "node_modules", "i18next-auto-keys", "package.json");
   const bin = JSON.parse(fs.readFileSync(autoKeys, "utf8")).bin;
   const cli = path.join(path.dirname(autoKeys), typeof bin === "string" ? bin : bin["i18next-auto-keys"]);
   run(process.execPath, [cli, "convert", "--batch", "--output", path.join(dist, "renderer", "i18n")]);
-  // The version the program reports (tauri.conf.json reads release\app\package.json) follows --version.
-  const tauriConfig = args.version ? { TAURI_CONFIG: JSON.stringify({ version }) } : {};
+  // The version the program reports (tauri.conf.json reads release\app\package.json) is the package's.
+  const tauriConfig = version !== appPackage.version ? { TAURI_CONFIG: JSON.stringify({ version }) } : {};
   run("cargo", ["build", "--release", "-p", "brawl-online-launcher", "--manifest-path", path.join("src-tauri", "Cargo.toml")], {
     PPO_PACKAGED: "1",
     NODE_ENV: "production",
@@ -132,7 +200,7 @@ function emptyFolder(dir) {
 // electron-builder.json's extraResources, as electron-builder copies them: "LICENSE", "NOTICE" and
 // {from, to, filter} with the two kinds of filter it has ("**/*" with "!**/*.md", or file names).
 function copyExtraResources(resources) {
-  const sources = { dolphin: args.dolphin, plugins: args.plugins };
+  const sources = { dolphin: dolphinDir, plugins: args.plugins };
   for (const item of baseConfig.extraResources) {
     const { from, to, filter } = typeof item === "string" ? { from: item, to: item } : item;
     const source = path.resolve(launcherDir, sources[to] ?? from);
