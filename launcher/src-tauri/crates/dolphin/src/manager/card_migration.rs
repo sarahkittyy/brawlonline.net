@@ -21,9 +21,14 @@ fn gb(bytes: u64) -> String {
     format!("{} GB", to_fixed(bytes as f64 / 1024f64.powi(3), 1))
 }
 
-/// `fs.promises.rm(file, { force: true })`, with Node's error.
+/// `fs.promises.rm(file, { force: true })`, libuv's calls with Node's error (ppo-common's `node_fs::rm`).
 async fn rm_force(file: &str) -> Result<(), NodeError> {
-    ppo_common::node_fs::rm_recursive_force(file).await
+    ppo_common::node_fs::rm(file, ppo_common::node_fs::RmOptions { force: true, ..Default::default() }).await
+}
+
+/// `fs.promises.rm(dir, { recursive: true, force: true })`, as [`rm_force`].
+async fn node_rm_rf(dir: &str) -> Result<(), NodeError> {
+    ppo_common::node_fs::rm(dir, ppo_common::node_fs::RmOptions { recursive: true, force: true, ..Default::default() }).await
 }
 
 /// `fs.promises.stat(file)`'s size and `mtimeMs`, or `None`.
@@ -118,7 +123,7 @@ impl DolphinManager {
                     // The card's own files first (from the card as it came), then the copy in the card's place.
                     let written = takes.written.iter().map(written_hash).collect::<ManagerResult<Vec<_>>>()?;
                     record_card_in_place(&takes.card, &takes.original, &written).await?;
-                    ppo_common::move_tree::rename(copy.image.as_ref(), takes.card.as_ref()).await.map_err(InstallError::from)?;
+                    ppo_common::node_fs::rename(&copy.image, &takes.card).await.map_err(InstallError::from)?;
                     if let Some(own) = &takes.own {
                         let log = say.clone();
                         adopt_own_game(own.clone(), move |m: &str| log(m)).await.map_err(InstallError::from)?;
@@ -147,7 +152,7 @@ impl DolphinManager {
                 }
                 say(&format!("Deleted the SD card copy {} ({gb}): {}", copy.dir, copy.why));
             }
-            let _ = ppo_common::node_fs::rm_recursive_force(&copy.dir).await;
+            let _ = node_rm_rf(&copy.dir).await;
         }
         self.one_pplus_card(&links, say.clone()).await?;
         let log = say.clone();
@@ -172,7 +177,7 @@ impl DolphinManager {
         let dir = patched_sd_card_folder(&self.netplay_folder());
         let image = node_path::join(&[&dir, "sd.raw"]);
         let Some((copy_size, _)) = stat_size_mtime(&image).await else {
-            let _ = ppo_common::node_fs::rm_recursive_force(&dir).await;
+            let _ = node_rm_rf(&dir).await;
             return Ok(());
         };
         let card = self.get_installation(DolphinLaunchType::Netplay).sd_card_image();
@@ -215,7 +220,7 @@ impl DolphinManager {
                     unreachable!("checked above");
                 };
                 record_card_in_place(&card, &card, &[SdFileHash { sd_path: sd_path.clone(), sha256: sha256.clone() }]).await?;
-                ppo_common::move_tree::rename(image.as_ref(), card.as_ref()).await.map_err(InstallError::from)?;
+                ppo_common::node_fs::rename(&image, &card).await.map_err(InstallError::from)?;
                 say(&format!("P+'s SD card copy {image} is now {card} ({gb} freed)"));
                 Ok(())
             }
@@ -239,7 +244,7 @@ impl DolphinManager {
             }
             say(&format!("Deleted P+'s SD card copy {image} ({gb}): not made from P+'s card as it is now"));
         }
-        let _ = ppo_common::node_fs::rm_recursive_force(&dir).await;
+        let _ = node_rm_rf(&dir).await;
         Ok(())
     }
 }

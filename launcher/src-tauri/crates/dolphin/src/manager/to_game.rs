@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 pub(crate) async fn write_by_rename(file: &str, text: String) -> ManagerResult<()> {
     let tmp = format!("{file}.{}.tmp", uuid::Uuid::new_v4());
     tokio::fs::write(&tmp, text).await.map_err(|err| InstallError::io(&err, "open", &tmp))?;
-    tokio::fs::rename(&tmp, file).await.map_err(|err| InstallError::io_dest(&err, "rename", &tmp, file))
+    ppo_common::node_fs::rename(&tmp, file).await.map_err(InstallError::from)
 }
 
 /// `String(x ?? "unchanged")` of a number.

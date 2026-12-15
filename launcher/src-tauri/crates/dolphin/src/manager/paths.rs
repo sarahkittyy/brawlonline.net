@@ -381,7 +381,7 @@ impl DolphinManager {
             ));
         }
         let manifest = node_path::join(&[&self.netplay_folder(), DOLPHIN_MANIFEST_NAME]);
-        if let Err(err) = ppo_common::node_fs::rm_recursive_force(&manifest).await {
+        if let Err(err) = ppo_common::node_fs::rm(&manifest, ppo_common::node_fs::RmOptions { recursive: true, force: true, ..Default::default() }).await {
             LOG.warn(format!("Could not remove the installed Dolphin's {DOLPHIN_MANIFEST_NAME}: Error: {}", err.message));
         }
         Some(other_release_dolphin_message(&source, version, &launcher_version))

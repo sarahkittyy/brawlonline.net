@@ -593,8 +593,8 @@ impl PlaybackDolphinInstance {
                     this.overlay_path(),
                 ] {
                     if ppo_common::file_exists::file_exists(&file).await {
-                        if let Err(err) = tokio::fs::remove_file(&file).await {
-                            LOG.warn(ppo_common::node_error::NodeError::from_io(&err, "unlink", &file).to_string());
+                        if let Err(err) = ppo_common::node_fs::unlink_path(&file).await {
+                            LOG.warn(err.to_string());
                         }
                     }
                 }
@@ -867,7 +867,7 @@ impl PlaybackDolphinInstance {
 /// Writes `data` as JSON to `file` (a temporary file renamed over it), or deletes it for `None`.
 async fn write_json(file: &str, data: Option<&Value>) -> Result<(), InstallError> {
     let Some(data) = data else {
-        let _ = tokio::fs::remove_file(file).await;
+        let _ = ppo_common::node_fs::unlink_path(file).await;
         return Ok(());
     };
     let tmp = format!("{file}.launcher.tmp");
@@ -877,12 +877,12 @@ async fn write_json(file: &str, data: Option<&Value>) -> Result<(), InstallError
     // On Windows a rename fails while Dolphin has the file open for reading: try again.
     let mut attempt = 0;
     loop {
-        match tokio::fs::rename(&tmp, file).await {
+        match ppo_common::node_fs::rename(&tmp, file).await {
             Ok(()) => return Ok(()),
             Err(err) => {
                 if attempt >= 10 {
-                    let _ = tokio::fs::remove_file(&tmp).await;
-                    return Err(InstallError::io_dest(&err, "rename", &tmp, file));
+                    let _ = ppo_common::node_fs::unlink_path(&tmp).await;
+                    return Err(InstallError::from(err));
                 }
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }

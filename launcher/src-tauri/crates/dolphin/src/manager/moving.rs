@@ -6,7 +6,7 @@ use ppo_common::file_exists::file_exists;
 use ppo_common::is_subdirectory::is_subdirectory;
 use ppo_common::node_path;
 use ppo_common::product::PRODUCT_NAME;
-use ppo_common::remove_tree::remove_tree;
+use ppo_common::remove_tree::remove_tree_node as remove_tree;
 use ppo_dolphin_base::types::{DolphinLaunchType, DolphinSetupPhase};
 use ppo_dolphin_install::main_folder::{
     choose_main_folder, is_own_replay_folder, same_path, try_rebase_settings, FolderMove, RebaseSettingsInput, MAIN_FOLDER_GAME_FILES,
@@ -176,7 +176,7 @@ async fn read_names(dir: &str) -> Vec<String> {
 
 /// `rmdir(dir).catch(() => undefined)`.
 async fn rmdir_quietly(dir: &str) {
-    let _ = tokio::fs::remove_dir(dir).await;
+    let _ = ppo_common::node_fs::rmdir_path(dir).await;
 }
 
 /// Moving back to `<userData>/netplay`: files left there (the launcher's own) are replaced.

@@ -73,6 +73,17 @@ it (then all its command line is the launcher's).
   `bundled_dolphin_ready` and `install_dolphin`, used by every caller, the manager's own included.
 - **Electron** is `AppInfo` (app's values: paths, isPackaged, version, platform) and the
   `DolphinHost` trait the app implements (`process.env`, `dialog.showMessageBox`).
+- **File deletes, renames and copies** are libuv's (ppo-common's `node_fs`: `rm`, `unlink_path`,
+  `rmdir_path`, `rename`, `copy_file`, `copy_file_sync`; removeTree is `remove_tree_node`): the
+  instance's hand-off files, the card migration, Remove of Project+ and of a release, the snapshot
+  makers' folders and settings, the moves' clean-up, search-games.json and the to-game files. Rust's
+  delete freed at once the name of a file another program holds open shared for delete, where libuv
+  leaves it pending; Rust's rename replaced a held or read-only file, where MoveFileExW fails with
+  EPERM. A rename's error is Node's (`rename 'tmp' -> 'file'`; search-games.json's named only the
+  temporary file). `_keepCrashLog` and the EmissaryRecomp log copy call dolphin_base's
+  `try_keep_crash_log` / `try_keep_emissary_log` and log the original's "Could not keep the crashed
+  run's log." / "Could not keep the EmissaryRecomp run's core log." error. Tested by
+  `remove_project_plus.rs`'s read-only and held card (the held one failed with Rust's delete).
 
 ## manager.ts methods
 

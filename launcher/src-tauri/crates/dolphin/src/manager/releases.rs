@@ -64,11 +64,7 @@ struct ReplayTarget {
 
 /// `fs.promises.rm(file, { force: true })` of a file.
 async fn rm_file_force(file: &str) -> ManagerResult<()> {
-    match tokio::fs::remove_file(file).await {
-        Ok(()) => Ok(()),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(err) => Err(InstallError::io(&err, "rm", file)),
-    }
+    Ok(ppo_common::node_fs::rm(file, ppo_common::node_fs::RmOptions { force: true, ..Default::default() }).await.map_err(InstallError::from)?)
 }
 
 /// `new Date().toISOString()`.
@@ -132,7 +128,7 @@ impl DolphinManager {
                     LOG.info(format!("Removed EmissaryRecomp's link to Project+'s card: {link}"));
                 }
             }
-            ppo_common::node_fs::rm_recursive_force(&copy).await.map_err(InstallError::from)?;
+            ppo_common::node_fs::rm(&copy, ppo_common::node_fs::RmOptions { recursive: true, force: true, ..Default::default() }).await.map_err(InstallError::from)?;
             rm_file_force(&card).await?;
             forget_card_in_place(&card).await?;
             LOG.info(format!("Removed Project+ {}: {card} and {copy}", self.pplus_release()?.version));

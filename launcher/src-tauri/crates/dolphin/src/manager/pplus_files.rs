@@ -12,7 +12,7 @@ use std::sync::Weak;
 use ppo_common::node_path;
 use ppo_common::online_games::{online_game, PPLUS_ONLINE_GAME};
 use ppo_common::test_mode::{read_test_mode, TestModeOptions};
-use ppo_dolphin_base::crash_log::{is_abnormal_exit, keep_crash_log};
+use ppo_dolphin_base::crash_log::{is_abnormal_exit, try_keep_crash_log};
 use ppo_dolphin_base::types::{DolphinLaunchType, DolphinSetupPhase};
 use ppo_dolphin_install::local_installation::LocalDolphinInstallation;
 use ppo_dolphin_install::paths::project_plus_store_folder;
@@ -244,8 +244,10 @@ impl DolphinManager {
         if !is_abnormal_exit(exit_code, signal) {
             return;
         }
-        if let Some(kept) = keep_crash_log(&node_path::join(&[user_folder, "Logs"]), None).await {
-            LOG.warn(format!("Kept the crashed run's log as {kept}"));
+        match try_keep_crash_log(&node_path::join(&[user_folder, "Logs"]), None).await {
+            Ok(Some(kept)) => LOG.warn(format!("Kept the crashed run's log as {kept}")),
+            Ok(None) => {}
+            Err(err) => LOG.error(format!("Could not keep the crashed run's log. {}", super::error_text(&InstallError::from(err)))),
         }
     }
 }

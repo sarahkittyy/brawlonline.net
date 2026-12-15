@@ -482,7 +482,7 @@ impl DolphinManager {
         let tmp = format!("{file}.tmp");
         let text = serde_json::json!({ "version": 1, "games": games, "onlyThis": false }).to_string();
         tokio::fs::write(&tmp, text).await.map_err(|err| InstallError::io(&err, "open", &tmp))?;
-        tokio::fs::rename(&tmp, &file).await.map_err(|err| InstallError::io(&err, "rename", &tmp))?;
+        ppo_common::node_fs::rename(&tmp, &file).await.map_err(InstallError::from)?;
         let list = names.join(", ");
         LOG.info(format!("Search of {}", if list.is_empty() { "this game only" } else { &list }));
         Ok(names)

@@ -139,4 +139,35 @@ mod remove_project_plus {
         assert!(!exists(&card));
         assert!(manager.project_plus_removed().await);
     }
+
+    /// Its `rm(card, { force: true })` is libuv's (ppo-common's `node_fs::rm`, proved against Node by
+    /// ppo-common's node_fs_calls golden): a read-only card is deleted, and a card another program
+    /// holds open shared for delete is left pending, its name taken until that program closes it
+    /// (Rust's delete freed the name at once).
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn deletes_a_read_only_card_and_leaves_a_held_one_pending_as_node_does() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let Case { _tmp, netplay, manager } = case();
+        let card = join(&[&netplay, "User", "Wii", "sd.raw"]);
+        write(&card, "the player's card");
+        let mut permissions = std::fs::metadata(&card).unwrap().permissions();
+        permissions.set_readonly(true);
+        std::fs::set_permissions(&card, permissions).unwrap();
+        manager.remove_project_plus().await.unwrap();
+        assert!(!exists(&card));
+
+        let Case { _tmp, netplay, manager } = case();
+        let card = join(&[&netplay, "User", "Wii", "sd.raw"]);
+        write(&card, "the player's card");
+        // FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE.
+        let held = std::fs::OpenOptions::new().read(true).share_mode(1 | 2 | 4).open(&card).unwrap();
+        manager.remove_project_plus().await.unwrap();
+        assert!(manager.project_plus_removed().await);
+        // Pending: a new file of that name can't be made while the other program has it open.
+        assert!(std::fs::write(&card, "new").is_err());
+        drop(held);
+        assert!(!exists(&card));
+        std::fs::write(&card, "new").unwrap();
+    }
 }

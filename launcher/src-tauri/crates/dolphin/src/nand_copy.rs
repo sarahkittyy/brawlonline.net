@@ -76,7 +76,7 @@ fn copy_item(src: &Path, dest: &Path) -> Result<(), NodeError> {
         return set_dest_mode(dest, &src_stat);
     }
     // _copyFile: copyFile, then the mode.
-    fs::copy(src, dest).map_err(|err| NodeError::from_io_dest(&err, "copyfile", src, dest))?;
+    ppo_common::node_fs::copy_file_sync(src, dest, 0)?;
     set_dest_mode(dest, &src_stat)
 }
 

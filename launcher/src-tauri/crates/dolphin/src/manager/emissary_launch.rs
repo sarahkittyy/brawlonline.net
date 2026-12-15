@@ -8,7 +8,7 @@ use futures::FutureExt;
 use ppo_common::node_path;
 use ppo_dolphin_base::config::config::PartialSyncedDolphinSettings;
 use ppo_dolphin_base::config::ini_file::IniFile;
-use ppo_dolphin_base::crash_log::keep_emissary_log;
+use ppo_dolphin_base::crash_log::try_keep_emissary_log;
 use ppo_dolphin_base::js::JsNumber;
 use ppo_dolphin_base::netplay_args::LOGGING_CONFIG_ARGS;
 use ppo_dolphin_base::repeat_play::NetplayStart;
@@ -312,8 +312,13 @@ impl DolphinManager {
             // Its core's log, out of the rotation the next Dolphin starts (crash_log.ts).
             let logs = logs.clone();
             start_now(async move {
-                if let Some(kept) = keep_emissary_log(&logs, None).await {
-                    LOG.info(format!("Kept the EmissaryRecomp run's core log as {kept}"));
+                match try_keep_emissary_log(&logs, None).await {
+                    Ok(Some(kept)) => LOG.info(format!("Kept the EmissaryRecomp run's core log as {kept}")),
+                    Ok(None) => {}
+                    Err(err) => LOG.error(format!(
+                        "Could not keep the EmissaryRecomp run's core log. {}",
+                        super::error_text(&ppo_dolphin_install::InstallError::from(err))
+                    )),
                 }
             });
             let on_close = on_close.clone();

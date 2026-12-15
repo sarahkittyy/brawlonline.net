@@ -52,15 +52,18 @@ async fn mkdir_p(dir: &str) -> ManagerResult<()> {
     tokio::fs::create_dir_all(dir).await.map_err(|err| InstallError::io(&err, "mkdir", dir))
 }
 
+/// `{ recursive: true, force: true }` of `fs.promises.rm`.
+const RM_RF: ppo_common::node_fs::RmOptions = ppo_common::node_fs::RmOptions { recursive: true, force: true, max_retries: 0, retry_delay: 100 };
+
 /// `rename(from, to)`.
 async fn rename(from: &str, to: &str) -> ManagerResult<()> {
-    ppo_common::move_tree::rename(from.as_ref(), to.as_ref()).await.map_err(InstallError::from)
+    ppo_common::node_fs::rename(from, to).await.map_err(InstallError::from)
 }
 
 /// The player's Dolphin.ini, GFX.ini and Logger.ini copied into `user`'s Config (a missing one skipped).
 async fn copy_settings(from_user: &str, to_user: &str) {
     for name in ["Dolphin.ini", "GFX.ini", "Logger.ini"] {
-        let _ = tokio::fs::copy(node_path::join(&[from_user, "Config", name]), node_path::join(&[to_user, "Config", name])).await;
+        let _ = ppo_common::node_fs::copy_file(node_path::join(&[from_user, "Config", name]), node_path::join(&[to_user, "Config", name]), 0).await;
     }
 }
 
@@ -400,7 +403,7 @@ impl DolphinManager {
         let exe = installation.find_dolphin_executable().await?;
         let nand = installation.nand_root().await;
         let user = node_path::join(&[&self.netplay_folder(), "snapshot-maker", "User"]);
-        ppo_common::node_fs::rm_recursive_force(&user).await.map_err(InstallError::from)?;
+        ppo_common::node_fs::rm(&user, RM_RF).await.map_err(InstallError::from)?;
         mkdir_p(&node_path::join(&[&user, "Config"])).await?;
         copy_settings(installation.user_folder(), &user).await;
         let settings = node_path::join(&[installation.user_folder(), "GameSettings"]);
@@ -512,7 +515,7 @@ impl DolphinManager {
         let installation = self.get_installation(DolphinLaunchType::Netplay);
         let nand = installation.nand_root().await;
         let core = node_path::join(&[&self.netplay_folder(), "snapshot-maker", "EmissaryCore"]);
-        ppo_common::node_fs::rm_recursive_force(&core).await.map_err(InstallError::from)?;
+        ppo_common::node_fs::rm(&core, RM_RF).await.map_err(InstallError::from)?;
         mkdir_p(&node_path::join(&[&core, "Config"])).await?;
         copy_settings(installation.user_folder(), &core).await;
         let user_data = emissary.maker_user_data();
@@ -538,7 +541,7 @@ impl DolphinManager {
         let maker_nand = node_path::join(&[&user_data, "NAND"]);
         unlink_brawl_save(&maker_nand).await.map_err(from_emissary)?;
         if exists_sync(&brawl_save_dir(&nand)) {
-            ppo_common::remove_tree::remove_tree(brawl_save_dir(&maker_nand)).await.map_err(InstallError::from)?;
+            ppo_common::remove_tree::remove_tree_node(brawl_save_dir(&maker_nand)).await.map_err(InstallError::from)?;
             ppo_common::node_fs::cp_recursive(brawl_save_dir(&nand), brawl_save_dir(&maker_nand)).await.map_err(InstallError::from)?;
         }
         let config_file = node_path::join(&[&user_data, "Config.toml"]);
