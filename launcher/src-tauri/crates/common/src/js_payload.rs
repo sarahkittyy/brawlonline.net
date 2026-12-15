@@ -4,6 +4,14 @@
 //! utils/ipc.ts's wrapper does after it, with V8's texts. For handlers registered with
 //! `Registry::handle_wire` (the bridge's value, where no payload and null are two things).
 //!
+//! The bridge carries tagged (`JsValue::Other`), besides a BigInt, Map, Set, Error and bytes: a
+//! RegExp ("regexp", its `source` and `flags`), the wrapper objects ("booleanObject",
+//! "numberObject", "stringObject", "bigintObject", the primitive as `v`) and the place where an
+//! object is met again inside itself ("ref", `v` the index of that object among the lists, objects,
+//! Maps and Sets the value is inside of, from the outermost). An object reached twice without a
+//! cycle arrives as two copies (a handler could tell only by `===`, which none uses on a payload).
+//! Reading a property through a "ref" gives undefined here (in JavaScript, the object it names).
+//!
 //! (ppo-replays, ppo-dolphin-mods, ppo-dolphin-games and ppo-project-punch have their own copies of
 //! some of these, written before this module.)
 
@@ -40,6 +48,63 @@ fn tag_field<'a>(v: &'a JsValue, key: &str) -> Option<&'a Value> {
 
 pub fn is_bigint(v: &JsValue) -> bool {
     tag(v) == Some("bigint")
+}
+
+/// The primitive inside a wrapper object (`new Boolean(false)`, `new String("s")`, `new Number(1)`,
+/// `Object(1n)`), which the bridge sends as "booleanObject", "stringObject", "numberObject" and
+/// "bigintObject" with the primitive as `v`.
+pub fn wrapped(v: &JsValue) -> Option<JsValue> {
+    match tag(v)? {
+        "booleanObject" | "numberObject" | "stringObject" | "bigintObject" => Some(JsValue::from_wire(tag_field(v, "v").unwrap_or(&Value::Null))),
+        _ => None,
+    }
+}
+
+/// A RegExp's `source` and `flags` (the bridge's "regexp").
+pub fn regexp(v: &JsValue) -> Option<(&str, &str)> {
+    if tag(v) != Some("regexp") {
+        return None;
+    }
+    Some((tag_field(v, "source").and_then(Value::as_str).unwrap_or(""), tag_field(v, "flags").and_then(Value::as_str).unwrap_or("")))
+}
+
+/// `typeof v`.
+pub fn type_of(v: &JsValue) -> &'static str {
+    match v {
+        JsValue::Undefined => "undefined",
+        JsValue::Bool(_) => "boolean",
+        JsValue::Number(_) => "number",
+        JsValue::String(_) => "string",
+        _ if is_bigint(v) => "bigint",
+        _ => "object",
+    }
+}
+
+/// The name of an object's class (`v.constructor.name`, `instanceof`): "Object" for a plain object
+/// (a class instance arrives as one), "Array", "Date", "Map", "Set", "RegExp", "Boolean", "Number",
+/// "String", "BigInt", an Error's name ("TypeError", or "Error" through contextBridge), a typed
+/// array's or "ArrayBuffer" / "DataView". None for a primitive. A cycle's place ("ref") is the
+/// object it names, which this value alone does not know: "Object".
+pub fn class_of(v: &JsValue) -> Option<String> {
+    Some(match v {
+        JsValue::Undefined | JsValue::Null | JsValue::Bool(_) | JsValue::Number(_) | JsValue::String(_) => return None,
+        JsValue::Date(_) => "Date".into(),
+        JsValue::Array(_) => "Array".into(),
+        JsValue::Object(_) => "Object".into(),
+        JsValue::Other(_) => match tag(v) {
+            Some("bigint") => return None,
+            Some("map") => "Map".into(),
+            Some("set") => "Set".into(),
+            Some("regexp") => "RegExp".into(),
+            Some("booleanObject") => "Boolean".into(),
+            Some("numberObject") => "Number".into(),
+            Some("stringObject") => "String".into(),
+            Some("bigintObject") => "BigInt".into(),
+            Some("error") => tag_field(v, "name").and_then(Value::as_str).unwrap_or("Error").to_string(),
+            Some("bytes") => tag_field(v, "t").and_then(Value::as_str).unwrap_or("Uint8Array").to_string(),
+            _ => "Object".into(),
+        },
+    })
 }
 
 /// `v.key` for a value that is not undefined or null: a plain object's own property; anything
@@ -95,6 +160,7 @@ pub fn has_bigint(v: &JsValue) -> bool {
         JsValue::Object(object) => object.iter().any(|(_, item)| has_bigint(item)),
         JsValue::Other(_) => {
             is_bigint(v)
+                || tag(v) == Some("bigintObject")
                 || (tag(v) == Some("bytes")
                     && matches!(tag_field(v, "t").and_then(Value::as_str), Some("BigInt64Array" | "BigUint64Array"))
                     && tag_field(v, "v").and_then(Value::as_str).is_some_and(|bytes| !bytes.is_empty()))
@@ -104,13 +170,106 @@ pub fn has_bigint(v: &JsValue) -> bool {
 }
 
 /// utils/ipc.ts's wrapper: after the handler answered, the payload is written with
-/// `JSON.stringify(payload || {})` for its hash, which throws for a BigInt anywhere in it; the
-/// endpoint then rejects with that, after what the handler did. A falsy payload (0n) is `{}`.
+/// `JSON.stringify(payload || {})` for its hash, which throws for a BigInt anywhere in it and for
+/// an object that contains itself, whichever it meets first; the endpoint then rejects with that,
+/// after what the handler did. A falsy payload (0n) is `{}`.
 pub fn hashed<T>(payload: &JsValue, answer: T) -> Result<T, IpcError> {
-    if truthy(payload) && has_bigint(payload) {
-        return Err(type_error("Do not know how to serialize a BigInt"));
+    match json_failure(payload) {
+        Some(err) => Err(err),
+        None => Ok(answer),
     }
-    Ok(answer)
+}
+
+/// What `JSON.stringify(payload || {})` throws, if anything: V8's BigInt TypeError, or its
+/// "Converting circular structure to JSON" with the lines that name the circle's path.
+pub fn json_failure(payload: &JsValue) -> Option<IpcError> {
+    if !truthy(payload) {
+        return None;
+    }
+    let mut stack = Vec::new();
+    json_walk(payload, JsonKey::Name(""), &mut stack).err()
+}
+
+/// The key a value was reached by, as V8 names it in a circle's lines.
+#[derive(Clone, Copy)]
+enum JsonKey<'a> {
+    Name(&'a str),
+    Index(usize),
+}
+
+impl JsonKey<'_> {
+    fn text(self) -> String {
+        match self {
+            JsonKey::Index(i) => format!("index {i}"),
+            JsonKey::Name("") => "<anonymous>".into(),
+            JsonKey::Name(name) => format!("property '{name}'"),
+        }
+    }
+}
+
+/// JSON.stringify's walk, in its order: a list's items and an object's own properties are written,
+/// a Map, Set, Error, RegExp or ArrayBuffer is `{}`, a typed array its elements, a Date its text, a
+/// wrapper its primitive. `stack` holds the lists and objects being written, as V8's does: a cycle's
+/// "ref" names its index there, because the bridge counts the same lists and objects on the way.
+fn json_walk<'a>(v: &'a JsValue, key: JsonKey<'a>, stack: &mut Vec<(JsonKey<'a>, &'a JsValue)>) -> Result<(), IpcError> {
+    let bigint = || type_error("Do not know how to serialize a BigInt");
+    match v {
+        JsValue::Array(items) => {
+            stack.push((key, v));
+            for (i, item) in items.iter().enumerate() {
+                json_walk(item, JsonKey::Index(i), stack)?;
+            }
+            stack.pop();
+        }
+        JsValue::Object(object) => {
+            stack.push((key, v));
+            for (name, item) in object.iter() {
+                json_walk(item, JsonKey::Name(name), stack)?;
+            }
+            stack.pop();
+        }
+        JsValue::Other(_) => match tag(v) {
+            Some("bigint" | "bigintObject") => return Err(bigint()),
+            Some("bytes") if has_bigint(v) => return Err(bigint()),
+            Some("ref") => {
+                let start = tag_field(v, "v").and_then(Value::as_u64).unwrap_or(0) as usize;
+                return Err(circular(stack, start.min(stack.len().saturating_sub(1)), key));
+            }
+            _ => {}
+        },
+        _ => {}
+    }
+    Ok(())
+}
+
+/// V8's JsonStringifier::ConstructCircularStructureErrorMessage: the object met again, at most two
+/// lines after it, "..." for the ones left out, the last line, and the key that closes the circle.
+fn circular(stack: &[(JsonKey, &JsValue)], start: usize, closing: JsonKey) -> IpcError {
+    let constructor = |v: &JsValue| if matches!(v, JsValue::Array(_)) { "Array" } else { "Object" };
+    let mut text = String::from("Converting circular structure to JSON");
+    let Some((_, first)) = stack.get(start) else {
+        return type_error(text);
+    };
+    text.push_str(&format!("\n    --> starting at object with constructor '{}'", constructor(first)));
+    let line = |text: &mut String, (key, object): (JsonKey, &JsValue)| {
+        text.push_str(&format!("\n    |     {} -> object with constructor '{}'", key.text(), constructor(object)));
+    };
+    let mut index = start + 1;
+    let prefix_end = stack.len().min(index + 2);
+    while index < prefix_end {
+        line(&mut text, stack[index]);
+        index += 1;
+    }
+    if stack.len() > index + 1 {
+        text.push_str("\n    |     ...");
+    }
+    index = index.max(stack.len() - 1);
+    while index < stack.len() {
+        line(&mut text, stack[index]);
+        index += 1;
+    }
+    text.push_str(&format!("\n    --- {} closes the circle", closing.text()));
+    type_error(text)
 }
 
 /// `String(v)` for the values the bridge carries (a Date's text is ppo-common's `js_date`'s, with
@@ -136,6 +295,14 @@ pub fn string_of(v: &JsValue) -> String {
                     message => format!("{name}: {message}"),
                 }
             }
+            Some("regexp") => {
+                let (source, flags) = regexp(v).unwrap_or_default();
+                format!("/{source}/{flags}")
+            }
+            Some("booleanObject" | "numberObject" | "stringObject" | "bigintObject") => wrapped(v).map(|inner| string_of(&inner)).unwrap_or_default(),
+            // A cycle's place is reached by String() only through lists inside lists (an object's text
+            // does not look inside it), and Array.prototype.join writes a list it is already in as "".
+            Some("ref") => String::new(),
             _ => "[object Object]".into(),
         },
     }
@@ -168,6 +335,11 @@ pub fn received(v: &JsValue) -> String {
             Some("set") => "Received an instance of Set".into(),
             Some("error") => "Received an instance of Error".into(),
             Some("bytes") => format!("Received an instance of {}", tag_field(v, "t").and_then(Value::as_str).unwrap_or("Uint8Array")),
+            Some("regexp") => "Received an instance of RegExp".into(),
+            Some("booleanObject") => "Received an instance of Boolean".into(),
+            Some("numberObject") => "Received an instance of Number".into(),
+            Some("stringObject") => "Received an instance of String".into(),
+            Some("bigintObject") => "Received an instance of BigInt".into(),
             _ => "Received an instance of Object".into(),
         },
     }
@@ -237,6 +409,56 @@ mod tests {
         assert!(hashed(&wire(json!({"a": {"$ppo": "bigint", "v": "0"}})), ()).is_err());
         assert!(hashed(&wire(json!([{"$ppo": "bytes", "t": "BigInt64Array", "v": ""}])), ()).is_ok());
         assert!(hashed(&wire(json!({"$ppo": "map", "v": [[{"$ppo": "bigint", "v": "1"}, 1]]})), ()).is_ok());
+    }
+
+    /// The texts are V8's (Node's) for the same values (`JSON.stringify(v, (_, x) => x)`).
+    #[test]
+    fn a_cycle_fails_the_hash_with_v8s_lines() {
+        let fails = |v: Value| hashed(&wire(v), ()).unwrap_err().message;
+        let head = "Converting circular structure to JSON\n    --> starting at object with constructor ";
+        assert_eq!(fails(json!({"k": 1, "self": {"$ppo": "ref", "v": 0}})), format!("{head}'Object'\n    --- property 'self' closes the circle"));
+        assert_eq!(
+            fails(json!({"a": {"b": [{"c": {"d": {"$ppo": "ref", "v": 1}}}]}})),
+            format!("{head}'Object'\n    |     property 'b' -> object with constructor 'Array'\n    |     index 0 -> object with constructor 'Object'\n    |     property 'c' -> object with constructor 'Object'\n    --- property 'd' closes the circle")
+        );
+        assert_eq!(
+            fails(json!({"a": {"b": {"c": {"d": {"e": {"f": {"g": {"$ppo": "ref", "v": 0}}}}}}}})),
+            format!("{head}'Object'\n    |     property 'a' -> object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Object'\n    |     ...\n    |     property 'f' -> object with constructor 'Object'\n    --- property 'g' closes the circle")
+        );
+        assert_eq!(
+            fails(json!([1, {"": {"$ppo": "ref", "v": 0}}])),
+            format!("{head}'Array'\n    |     index 1 -> object with constructor 'Object'\n    --- <anonymous> closes the circle")
+        );
+        assert_eq!(
+            fails(json!({"a": {"b": {"c": {"d": {"$ppo": "ref", "v": 0}}}}})),
+            format!("{head}'Object'\n    |     property 'a' -> object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Object'\n    |     property 'c' -> object with constructor 'Object'\n    --- property 'd' closes the circle")
+        );
+        assert_eq!(
+            fails(json!({"a": {"b": {"c": {"d": {"z": {"$ppo": "ref", "v": 0}}}}}})),
+            format!("{head}'Object'\n    |     property 'a' -> object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Object'\n    |     ...\n    |     property 'd' -> object with constructor 'Object'\n    --- property 'z' closes the circle")
+        );
+        // Whichever JSON.stringify meets first; a cycle through a Map is not looked into.
+        assert_eq!(fails(json!({"b": {"$ppo": "bigint", "v": "1"}, "self": {"$ppo": "ref", "v": 0}})), "Do not know how to serialize a BigInt");
+        assert!(fails(json!({"self": {"$ppo": "ref", "v": 0}, "b": {"$ppo": "bigint", "v": "1"}})).starts_with("Converting circular"));
+        assert!(hashed(&wire(json!({"m": {"$ppo": "map", "v": [["k", {"$ppo": "ref", "v": 1}]]}})), ()).is_ok());
+        assert_eq!(fails(json!({"o": {"$ppo": "bigintObject", "v": {"$ppo": "bigint", "v": "0"}}})), "Do not know how to serialize a BigInt");
+    }
+
+    #[test]
+    fn wrappers_and_regexps_read_as_javascript_reads_them() {
+        let regexp = wire(json!({"$ppo": "regexp", "source": "a\\/b", "flags": "gi"}));
+        assert_eq!(string_of(&regexp), "/a\\/b/gi");
+        assert_eq!(received(&regexp), "Received an instance of RegExp");
+        assert_eq!(type_of(&regexp), "object");
+        assert_eq!(class_of(&regexp).as_deref(), Some("RegExp"));
+        let falsy = wire(json!({"$ppo": "booleanObject", "v": false}));
+        assert!(truthy(&falsy));
+        assert_eq!(string_of(&falsy), "false");
+        assert_eq!(string_of(&wire(json!({"$ppo": "numberObject", "v": {"$ppo": "number", "v": "-0"}}))), "0");
+        assert_eq!(string_of(&wire(json!({"$ppo": "stringObject", "v": "s"}))), "s");
+        assert_eq!(received(&wire(json!({"$ppo": "stringObject", "v": "s"}))), "Received an instance of String");
+        assert_eq!(string_of(&wire(json!([1, {"$ppo": "ref", "v": 0}]))), "1,");
+        assert!(hashed(&wire(json!([falsy.to_wire(), regexp.to_wire()])), ()).is_ok());
     }
 
     #[test]

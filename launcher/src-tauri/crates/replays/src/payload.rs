@@ -234,10 +234,11 @@ pub fn has_bigint(v: &JsValue) -> bool {
 /// `JSON.stringify` for its hash, which throws for a BigInt anywhere in it; the endpoint then
 /// rejects with that. It writes `payload || {}`: a falsy payload (0n) is written as `{}`, no error.
 pub fn hashed<T>(payload: &JsValue, answer: T) -> Result<T, IpcError> {
-    if !falsy(payload) && has_bigint(payload) {
-        return Err(thrown("TypeError: Do not know how to serialize a BigInt"));
+    // (A BigInt, or an object that contains itself, whichever JSON.stringify meets first.)
+    match ppo_common::js_payload::json_failure(payload) {
+        Some(err) => Err(thrown(err.js_string())),
+        None => Ok(answer),
     }
-    Ok(answer)
 }
 
 /// `!v`.

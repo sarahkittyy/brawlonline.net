@@ -257,14 +257,14 @@
      "$ppo": "bigint",
      "v": "12345678901234567890"
     },
-    "rejected": "Error: Do not know how to serialize a BigInt"
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
    },
    "preloadWire": {
     "payload": {
      "$ppo": "bigint",
      "v": "12345678901234567890"
     },
-    "rejected": "TypeError: Do not know how to serialize a BigInt"
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
    }
   },
   {
@@ -334,7 +334,7 @@
       "v": "-2"
      }
     ],
-    "rejected": "Error: Do not know how to serialize a BigInt"
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
    },
    "preloadWire": {
     "payload": [
@@ -344,7 +344,7 @@
       "v": "-2"
      }
     ],
-    "rejected": "TypeError: Do not know how to serialize a BigInt"
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
    }
   },
   {
@@ -916,7 +916,7 @@
      "t": "BigInt64Array",
      "v": "AQAAAAAAAAD//////////w=="
     },
-    "rejected": "Error: Do not know how to serialize a BigInt"
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
    },
    "preloadWire": {
     "payload": {
@@ -924,7 +924,7 @@
      "t": "BigInt64Array",
      "v": "AQAAAAAAAAD//////////w=="
     },
-    "rejected": "TypeError: Do not know how to serialize a BigInt"
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
    }
   },
   {
@@ -1315,7 +1315,7 @@
       "v": "1"
      }
     },
-    "rejected": "Error: Do not know how to serialize a BigInt"
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
    },
    "preloadWire": {
     "payload": {
@@ -1324,7 +1324,7 @@
       "v": "1"
      }
     },
-    "rejected": "TypeError: Do not know how to serialize a BigInt"
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
    }
   },
   {
@@ -1916,10 +1916,18 @@
     }
    },
    "wire": {
-    "payload": {}
+    "payload": {
+     "$ppo": "regexp",
+     "source": "a",
+     "flags": "g"
+    }
    },
    "preloadWire": {
-    "payload": {}
+    "payload": {
+     "$ppo": "regexp",
+     "source": "a",
+     "flags": "g"
+    }
    }
   },
   {
@@ -1940,10 +1948,16 @@
     }
    },
    "wire": {
-    "payload": {}
+    "payload": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
    },
    "preloadWire": {
-    "payload": {}
+    "payload": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
    }
   },
   {
@@ -1979,12 +1993,14 @@
    },
    "wire": {
     "payload": {
-     "0": "s"
+     "$ppo": "stringObject",
+     "v": "s"
     }
    },
    "preloadWire": {
     "payload": {
-     "0": "s"
+     "$ppo": "stringObject",
+     "v": "s"
     }
    }
   },
@@ -2254,10 +2270,788 @@
     "hash": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle"
    },
    "wire": {
-    "rejected": "Error: The launcher's IPC does not carry an object that contains itself"
+    "payload": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 0
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle"
    },
    "preloadWire": {
-    "rejected": "Error: The launcher's IPC does not carry an object that contains itself"
+    "payload": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 0
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle"
+   }
+  },
+  {
+   "name": "Number object",
+   "source": "new Number(-0)",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [],
+     "proto": "Number"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [],
+     "proto": "Number"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "numberObject",
+     "v": {
+      "$ppo": "number",
+      "v": "-0"
+     }
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "numberObject",
+     "v": {
+      "$ppo": "number",
+      "v": "-0"
+     }
+    }
+   }
+  },
+  {
+   "name": "BigInt object",
+   "source": "Object(5n)",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [],
+     "proto": "BigInt"
+    },
+    "hash": "TypeError: Do not know how to serialize a BigInt"
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [],
+     "proto": "BigInt"
+    },
+    "hash": "TypeError: Do not know how to serialize a BigInt"
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "5"
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "5"
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
+   }
+  },
+  {
+   "name": "wrapper with a field",
+   "source": "({ s: Object.assign(new String('ab'), { x: 1 }), r: Object.assign(/b/y, { lastIndex: 3 }) })",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "s",
+       {
+        "object": [
+         [
+          "0",
+          {
+           "string": "a"
+          }
+         ],
+         [
+          "1",
+          {
+           "string": "b"
+          }
+         ]
+        ],
+        "proto": "String"
+       }
+      ],
+      [
+       "r",
+       {
+        "object": [],
+        "proto": "RegExp"
+       }
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "s",
+       {
+        "object": [
+         [
+          "0",
+          {
+           "string": "a"
+          }
+         ],
+         [
+          "1",
+          {
+           "string": "b"
+          }
+         ]
+        ],
+        "proto": "String"
+       }
+      ],
+      [
+       "r",
+       {
+        "object": [],
+        "proto": "RegExp"
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "s": {
+      "$ppo": "stringObject",
+      "v": "ab"
+     },
+     "r": {
+      "$ppo": "regexp",
+      "source": "b",
+      "flags": "y"
+     }
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "s": {
+      "$ppo": "stringObject",
+      "v": "ab"
+     },
+     "r": {
+      "$ppo": "regexp",
+      "source": "b",
+      "flags": "y"
+     }
+    }
+   }
+  },
+  {
+   "name": "cycle in a list",
+   "source": "(() => { const a = [1]; a.push(a); return a; })()",
+   "page": {
+    "rejected": "TypeError: Electron contextBridge recursion depth exceeded.  Nested objects deeper than 1000 are not supported."
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "array": [
+      {
+       "number": "1"
+      },
+      "seen"
+     ]
+    },
+    "hash": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Array'\n    --- index 1 closes the circle"
+   },
+   "wire": {
+    "rejected": "TypeError: Electron contextBridge recursion depth exceeded.  Nested objects deeper than 1000 are not supported."
+   },
+   "preloadWire": {
+    "payload": [
+     1,
+     {
+      "$ppo": "ref",
+      "v": 0
+     }
+    ],
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Array'\n    --- index 1 closes the circle"
+   }
+  },
+  {
+   "name": "cycle through a Map",
+   "source": "(() => { const o = { k: 1 }; o.m = new Map([['o', o]]); return o; })()",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "k",
+       {
+        "number": "1"
+       }
+      ],
+      [
+       "m",
+       {
+        "map": [
+         [
+          {
+           "string": "o"
+          },
+          {
+           "object": [
+            [
+             "k",
+             {
+              "number": "1"
+             }
+            ],
+            [
+             "m",
+             "seen"
+            ]
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "k",
+       {
+        "number": "1"
+       }
+      ],
+      [
+       "m",
+       {
+        "map": [
+         [
+          {
+           "string": "o"
+          },
+          "seen"
+         ]
+        ]
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "k": 1,
+     "m": {
+      "$ppo": "map",
+      "v": [
+       [
+        "o",
+        {
+         "k": 1,
+         "m": {
+          "$ppo": "ref",
+          "v": 1
+         }
+        }
+       ]
+      ]
+     }
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "k": 1,
+     "m": {
+      "$ppo": "map",
+      "v": [
+       [
+        "o",
+        {
+         "$ppo": "ref",
+         "v": 0
+        }
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "deep cycle",
+   "source": "(() => { const o = { a: { b: [{ c: {} }] } }; o.a.b[0].c.d = o.a; return o; })()",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "a",
+       {
+        "object": [
+         [
+          "b",
+          {
+           "array": [
+            {
+             "object": [
+              [
+               "c",
+               {
+                "object": [
+                 [
+                  "d",
+                  "seen"
+                 ]
+                ]
+               }
+              ]
+             ]
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    "hash": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Array'\n    |     index 0 -> object with constructor 'Object'\n    |     property 'c' -> object with constructor 'Object'\n    --- property 'd' closes the circle"
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "a",
+       {
+        "object": [
+         [
+          "b",
+          {
+           "array": [
+            {
+             "object": [
+              [
+               "c",
+               {
+                "object": [
+                 [
+                  "d",
+                  "seen"
+                 ]
+                ]
+               }
+              ]
+             ]
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    "hash": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Array'\n    |     index 0 -> object with constructor 'Object'\n    |     property 'c' -> object with constructor 'Object'\n    --- property 'd' closes the circle"
+   },
+   "wire": {
+    "payload": {
+     "a": {
+      "b": [
+       {
+        "c": {
+         "d": {
+          "$ppo": "ref",
+          "v": 1
+         }
+        }
+       }
+      ]
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Array'\n    |     index 0 -> object with constructor 'Object'\n    |     property 'c' -> object with constructor 'Object'\n    --- property 'd' closes the circle"
+   },
+   "preloadWire": {
+    "payload": {
+     "a": {
+      "b": [
+       {
+        "c": {
+         "d": {
+          "$ppo": "ref",
+          "v": 1
+         }
+        }
+       }
+      ]
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Array'\n    |     index 0 -> object with constructor 'Object'\n    |     property 'c' -> object with constructor 'Object'\n    --- property 'd' closes the circle"
+   }
+  },
+  {
+   "name": "long cycle",
+   "source": "(() => { const o = { a: { b: { c: { d: { e: {} } } } } }; o.a.b.c.d.e.f = o; return o; })()",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "a",
+       {
+        "object": [
+         [
+          "b",
+          {
+           "object": [
+            [
+             "c",
+             {
+              "object": [
+               [
+                "d",
+                {
+                 "object": [
+                  [
+                   "e",
+                   {
+                    "object": [
+                     [
+                      "f",
+                      "seen"
+                     ]
+                    ]
+                   }
+                  ]
+                 ]
+                }
+               ]
+              ]
+             }
+            ]
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    "hash": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    |     property 'a' -> object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Object'\n    |     ...\n    |     property 'e' -> object with constructor 'Object'\n    --- property 'f' closes the circle"
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "a",
+       {
+        "object": [
+         [
+          "b",
+          {
+           "object": [
+            [
+             "c",
+             {
+              "object": [
+               [
+                "d",
+                {
+                 "object": [
+                  [
+                   "e",
+                   {
+                    "object": [
+                     [
+                      "f",
+                      "seen"
+                     ]
+                    ]
+                   }
+                  ]
+                 ]
+                }
+               ]
+              ]
+             }
+            ]
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    "hash": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    |     property 'a' -> object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Object'\n    |     ...\n    |     property 'e' -> object with constructor 'Object'\n    --- property 'f' closes the circle"
+   },
+   "wire": {
+    "payload": {
+     "a": {
+      "b": {
+       "c": {
+        "d": {
+         "e": {
+          "f": {
+           "$ppo": "ref",
+           "v": 0
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    |     property 'a' -> object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Object'\n    |     ...\n    |     property 'e' -> object with constructor 'Object'\n    --- property 'f' closes the circle"
+   },
+   "preloadWire": {
+    "payload": {
+     "a": {
+      "b": {
+       "c": {
+        "d": {
+         "e": {
+          "f": {
+           "$ppo": "ref",
+           "v": 0
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    |     property 'a' -> object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Object'\n    |     ...\n    |     property 'e' -> object with constructor 'Object'\n    --- property 'f' closes the circle"
+   }
+  },
+  {
+   "name": "cycle after a BigInt",
+   "source": "(() => { const o = { b: 1n }; o.self = o; return o; })()",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "b",
+       {
+        "bigint": "1"
+       }
+      ],
+      [
+       "self",
+       "seen"
+      ]
+     ]
+    },
+    "hash": "TypeError: Do not know how to serialize a BigInt"
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "b",
+       {
+        "bigint": "1"
+       }
+      ],
+      [
+       "self",
+       "seen"
+      ]
+     ]
+    },
+    "hash": "TypeError: Do not know how to serialize a BigInt"
+   },
+   "wire": {
+    "payload": {
+     "b": {
+      "$ppo": "bigint",
+      "v": "1"
+     },
+     "self": {
+      "$ppo": "ref",
+      "v": 0
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
+   },
+   "preloadWire": {
+    "payload": {
+     "b": {
+      "$ppo": "bigint",
+      "v": "1"
+     },
+     "self": {
+      "$ppo": "ref",
+      "v": 0
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
+   }
+  },
+  {
+   "name": "shared cycle",
+   "source": "(() => { const s = { k: 1 }; s.up = s; return { a: s, b: [s] }; })()",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "a",
+       {
+        "object": [
+         [
+          "k",
+          {
+           "number": "1"
+          }
+         ],
+         [
+          "up",
+          "seen"
+         ]
+        ]
+       }
+      ],
+      [
+       "b",
+       {
+        "array": [
+         {
+          "object": [
+           [
+            "k",
+            {
+             "number": "1"
+            }
+           ],
+           [
+            "up",
+            "seen"
+           ]
+          ]
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    "hash": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'up' closes the circle"
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "a",
+       {
+        "object": [
+         [
+          "k",
+          {
+           "number": "1"
+          }
+         ],
+         [
+          "up",
+          "seen"
+         ]
+        ]
+       }
+      ],
+      [
+       "b",
+       {
+        "array": [
+         {
+          "object": [
+           [
+            "k",
+            {
+             "number": "1"
+            }
+           ],
+           [
+            "up",
+            "seen"
+           ]
+          ]
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    "hash": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'up' closes the circle"
+   },
+   "wire": {
+    "payload": {
+     "a": {
+      "k": 1,
+      "up": {
+       "$ppo": "ref",
+       "v": 1
+      }
+     },
+     "b": [
+      {
+       "k": 1,
+       "up": {
+        "$ppo": "ref",
+        "v": 2
+       }
+      }
+     ]
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'up' closes the circle"
+   },
+   "preloadWire": {
+    "payload": {
+     "a": {
+      "k": 1,
+      "up": {
+       "$ppo": "ref",
+       "v": 1
+      }
+     },
+     "b": [
+      {
+       "k": 1,
+       "up": {
+        "$ppo": "ref",
+        "v": 2
+       }
+      }
+     ]
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'up' closes the circle"
    }
   }
  ]

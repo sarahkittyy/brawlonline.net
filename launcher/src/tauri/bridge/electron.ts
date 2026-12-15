@@ -88,7 +88,14 @@ export const webUtils = {
  * (no class, no extra fields). The preload here runs in the page's own world, so the copying that
  * Electron did between the two worlds is done by hand.
  */
-function toPage(value: unknown, seen: Map<object, unknown>, api = false): unknown {
+/** Electron's contextBridge gives up past this many lists and objects inside each other (kMaxRecursion). */
+const MAX_DEPTH = 1000;
+const TOO_DEEP = "Electron contextBridge recursion depth exceeded.  Nested objects deeper than 1000 are not supported.";
+
+function toPage(value: unknown, seen: Map<object, unknown>, api = false, depth = 0): unknown {
+  if (depth >= MAX_DEPTH) {
+    throw new TypeError(TOO_DEEP);
+  }
   if (typeof value === "function") {
     const fn = value as (...args: unknown[]) => unknown;
     const known = seen.get(fn);
@@ -96,9 +103,11 @@ function toPage(value: unknown, seen: Map<object, unknown>, api = false): unknow
       return known;
     }
     const call = (...args: unknown[]) => {
+      // (A value Electron cannot copy throws its own TypeError at the page, not as the function's failure.)
+      const copied = args.map((arg) => toPage(arg, new Map()));
       let result: unknown;
       try {
-        result = fn(...args.map((arg) => toPage(arg, new Map())));
+        result = fn(...copied);
       } catch (err) {
         throw thrownError(err, call);
       }
@@ -132,22 +141,23 @@ function toPage(value: unknown, seen: Map<object, unknown>, api = false): unknow
     }
     return value;
   }
+  if (Array.isArray(value)) {
+    // Electron copies a list item by item each time it meets it (only objects are kept to be met
+    // again), so a list inside itself goes on until the depth limit.
+    const copy: unknown[] = [];
+    for (const item of value) {
+      copy.push(toPage(item, seen, api, depth + 1));
+    }
+    return api ? Object.freeze(copy) : copy;
+  }
   const known = seen.get(value);
   if (known) {
     return known;
   }
-  if (Array.isArray(value)) {
-    const copy: unknown[] = [];
-    seen.set(value, copy);
-    for (const item of value) {
-      copy.push(toPage(item, seen, api));
-    }
-    return api ? Object.freeze(copy) : copy;
-  }
   const copy: Record<string, unknown> = {};
   seen.set(value, copy);
   for (const key of Object.keys(value)) {
-    copy[key] = toPage((value as Record<string, unknown>)[key], seen, api);
+    copy[key] = toPage((value as Record<string, unknown>)[key], seen, api, depth + 1);
   }
   // The API object itself is frozen all the way down; what its functions return is not.
   return api ? Object.freeze(copy) : copy;

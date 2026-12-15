@@ -4,15 +4,17 @@
 //! that JSON is read as a handler registered with `Registry::handle_wire` reads it
 //! (`JsValue::from_wire`), described as the script describes a value, and compared.
 //!
+//! Each case's hash (what utils/ipc.ts's `JSON.stringify` of the payload throws after the handler:
+//! a BigInt's error, a cycle's lines) is compared with `js_payload::json_failure` of the same value.
+//!
 //! What the port cannot give, each checked as named below (and listed in crates/ipc/PORT_NOTES.md):
 //! a hole in a list made in the preload (Electron keeps it; the bridge sends `undefined`, what
-//! reading it gives), a list's own non-index key made in the preload, a RegExp and the Boolean
-//! and String wrapper objects (they arrive as plain objects), an object that contains itself (the
-//! bridge refuses it), and text with a lone surrogate: Electron gives it as it is (the golden file
-//! has it as well-formed text marked "(not well formed)"), the bridge sends U+FFFD in its place, as
-//! a Rust string cannot hold it.
+//! reading it gives), a list's own non-index key made in the preload, and text with a lone
+//! surrogate: Electron gives it as it is (the golden file has it as well-formed text marked "(not
+//! well formed)"), the bridge sends U+FFFD in its place, as a Rust string cannot hold it.
 
 use ppo_common::js::number_to_string;
+use ppo_common::js_payload;
 use ppo_common::js_value::JsValue;
 use ppo_ipc::js::{base64_decode, TAG};
 use serde_json::{json, Value};
@@ -44,6 +46,19 @@ fn describe(v: &JsValue) -> Value {
                     json!({ "bytes": field("t"), "hex": bytes.iter().map(|b| format!("{b:02x}")).collect::<String>() })
                 }
                 Some("error") => json!({ "error": field("name"), "message": field("message") }),
+                Some("regexp") => json!({ "object": [], "proto": "RegExp" }),
+                Some("booleanObject") => json!({ "object": [], "proto": "Boolean" }),
+                Some("numberObject") => json!({ "object": [], "proto": "Number" }),
+                Some("bigintObject") => json!({ "object": [], "proto": "BigInt" }),
+                Some("stringObject") => {
+                    // A String object's own keys are its UTF-16 units' indexes.
+                    let text = field("v").as_str().unwrap().to_string();
+                    let units: Vec<u16> = text.encode_utf16().collect();
+                    let keys: Vec<Value> = units.iter().enumerate().map(|(i, unit)| json!([i.to_string(), { "string": String::from_utf16_lossy(&[*unit]) }])).collect();
+                    json!({ "object": keys, "proto": "String" })
+                }
+                // The object the value is inside of, met again: the script's "seen".
+                Some("ref") => json!("seen"),
                 other => panic!("a wire tag {other:?}"),
             }
         }
@@ -81,10 +96,6 @@ fn a_handler_reads_every_kind_of_payload_as_electrons_handler_has_it() {
                 compared += 1;
                 continue;
             }
-            if name == "cycle" {
-                assert!(wire["rejected"].as_str().unwrap().contains("contains itself"), "{what}: {wire}");
-                continue;
-            }
             let Some(payload) = wire.get("payload") else {
                 wrong.push(format!("{what}: Electron delivers {electron}, the bridge sent nothing ({wire})"));
                 continue;
@@ -100,17 +111,19 @@ fn a_handler_reads_every_kind_of_payload_as_electrons_handler_has_it() {
             if side == "preload" && name == "list with a key" {
                 want.as_object_mut().unwrap().shift_remove("extra");
             }
-            if let Some(proto) = want.get("proto").and_then(Value::as_str) {
-                assert!(["RegExp", "Boolean", "String"].contains(&proto), "{what}: a prototype {proto}");
-                want.as_object_mut().unwrap().shift_remove("proto");
-            }
             if name.starts_with("lone surrogate") {
                 assert!(!payload.to_string().contains("(not well formed)"), "{what}: {payload}");
                 want = serde_json::from_str(&want.to_string().replace(" (not well formed)", "")).unwrap();
             }
-            let got = describe(&JsValue::from_wire(payload));
+            let value = JsValue::from_wire(payload);
+            let got = describe(&value);
             if got.to_string() != want.to_string() {
                 wrong.push(format!("{what}:\n   got: {got}\n  want: {want}"));
+            }
+            // utils/ipc.ts's hash after the handler: what it throws, as js_payload::hashed throws it.
+            let hash = js_payload::json_failure(&value).map(|err| err.js_string());
+            if hash.as_deref() != electron.get("hash").and_then(Value::as_str) {
+                wrong.push(format!("{what}: the hash throws {hash:?}, Electron's {:?}", electron.get("hash")));
             }
             compared += 1;
         }

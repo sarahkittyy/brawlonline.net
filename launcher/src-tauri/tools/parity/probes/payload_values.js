@@ -34,6 +34,32 @@
       o.self = o;
       return o;
     },
+    cycleLimit: () => {
+      const o = { limit: 1 };
+      o.self = o;
+      return o;
+    },
+    cycleList: () => {
+      const a = [1];
+      a.push(a);
+      return { limit: 1, a };
+    },
+    deepCycle: () => {
+      const o = { limit: 1, a: { b: [{ c: {} }] } };
+      o.a.b[0].c.d = o.a;
+      return o;
+    },
+    cycleAfterBigint: () => {
+      const o = { limit: 1, b: 1n };
+      o.self = o;
+      return o;
+    },
+    regexp: () => /a/g,
+    booleanObject: () => new Boolean(false),
+    stringObject: () => new String("s"),
+    wrapperLimit: () => ({ limit: new Number(1) }),
+    regexpLimit: () => ({ limit: /1/ }),
+    bigintObjectField: () => ({ limit: 1, b: Object(1n) }),
     bigintField: () => ({ limit: 1n }),
     loneSurrogate: () => "a\ud800",
     loneSurrogateFolder: () => ({ folder: "C:\\no-such\ud800", limit: 1 }),

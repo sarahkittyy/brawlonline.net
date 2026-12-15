@@ -75,6 +75,77 @@ describe("the Tauri launcher's IPC values", () => {
     expect(JSON.stringify(encode([null]))).toBe("[null]");
   });
 
+  it("keeps a RegExp and the primitive wrappers what they are, without their own properties", () => {
+    const sent = encode([
+      /a\/b/gi,
+      new Boolean(false),
+      Object.assign(new String("s"), { x: 1 }),
+      new Number(-0),
+      Object(5n),
+    ]);
+    expect(JSON.parse(JSON.stringify(sent))).toEqual([
+      { $ppo: "regexp", source: "a\\/b", flags: "gi" },
+      { $ppo: "booleanObject", v: false },
+      { $ppo: "stringObject", v: "s" },
+      { $ppo: "numberObject", v: { $ppo: "number", v: "-0" } },
+      { $ppo: "bigintObject", v: { $ppo: "bigint", v: "5" } },
+    ]);
+    const [regexp, bool, text, number, big] = roundTrip([
+      /a/g,
+      new Boolean(false),
+      new String("s"),
+      new Number(-0),
+      Object(5n),
+    ]) as object[];
+    expect(regexp).toBeInstanceOf(RegExp);
+    expect(String(regexp)).toBe("/a/g");
+    expect(bool).toBeInstanceOf(Boolean);
+    expect(bool.valueOf()).toBe(false);
+    expect(text).toBeInstanceOf(String);
+    expect(Object.keys(text)).toEqual(["0"]);
+    expect(Object.is(number.valueOf(), -0)).toBe(true);
+    expect(typeof big).toBe("object");
+    expect(big.valueOf()).toBe(5n);
+  });
+
+  it("does not take an object for a wrapper by its prototype or tag", () => {
+    expect(encode(Object.create(Boolean.prototype))).toEqual({});
+    expect(encode({ [Symbol.toStringTag]: "Boolean", k: 1 })).toEqual({ k: 1 });
+    expect(encode(Object.setPrototypeOf(new String("ab"), Object.prototype))).toEqual({
+      $ppo: "stringObject",
+      v: "ab",
+    });
+  });
+
+  it("keeps a cycle, and sends an object reached twice twice", () => {
+    const o: Record<string, unknown> = { k: 1 };
+    o.self = o;
+    o.list = [o, new Map([["m", o]])];
+    expect(JSON.parse(JSON.stringify(encode(o)))).toEqual({
+      k: 1,
+      self: { $ppo: "ref", v: 0 },
+      list: [
+        { $ppo: "ref", v: 0 },
+        { $ppo: "map", v: [["m", { $ppo: "ref", v: 0 }]] },
+      ],
+    });
+    const back = roundTrip(o) as { self: unknown; list: [unknown, Map<string, unknown>] };
+    expect(back.self).toBe(back);
+    expect(back.list[0]).toBe(back);
+    expect(back.list[1].get("m")).toBe(back);
+    const inner: Record<string, unknown> = {};
+    inner.up = inner;
+    const shared = { a: inner, b: inner };
+    expect(JSON.parse(JSON.stringify(encode(shared)))).toEqual({
+      a: { up: { $ppo: "ref", v: 1 } },
+      b: { up: { $ppo: "ref", v: 1 } },
+    });
+    const sharedBack = roundTrip(shared) as { a: { up: unknown }; b: { up: unknown } };
+    expect(sharedBack.a.up).toBe(sharedBack.a);
+    expect(sharedBack.b.up).toBe(sharedBack.b);
+    expect(() => JSON.stringify(roundTrip(o))).toThrow("Converting circular structure to JSON");
+  });
+
   it("gives the Rust side a lone surrogate as U+FFFD, in texts and keys, and keeps pairs", () => {
     const sent = wellFormed(encode({ a: "x\ud800y", "\udc00": ["\ud83d\ude00", "\ud83d"], n: 1 }));
     expect(sent).toEqual({ a: "x\ufffdy", "\ufffd": ["\ud83d\ude00", "\ufffd"], n: 1 });

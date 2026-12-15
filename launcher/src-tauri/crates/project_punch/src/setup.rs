@@ -107,30 +107,15 @@ fn tag(v: &JsValue) -> Option<&str> {
     }
 }
 
-fn has_bigint(v: &JsValue) -> bool {
-    match v {
-        JsValue::Array(items) => items.iter().any(has_bigint),
-        JsValue::Object(object) => object.iter().any(|(_, item)| has_bigint(item)),
-        JsValue::Other(Value::Object(map)) => {
-            tag(v) == Some("bigint")
-                || (tag(v) == Some("bytes")
-                    && matches!(map.get("t").and_then(Value::as_str), Some("BigInt64Array" | "BigUint64Array"))
-                    && map.get("v").and_then(Value::as_str).is_some_and(|bytes| !bytes.is_empty()))
-        }
-        _ => false,
-    }
-}
-
 /// utils/ipc.ts's wrapper: after the handler answered, the payload is written with
-/// `JSON.stringify` for its hash, which throws for a BigInt anywhere in it; the endpoint then
-/// rejects with that, after what the handler did. It writes `payload || {}`: a payload of 0n is
-/// written as `{}`, no error.
+/// `JSON.stringify` for its hash, which throws for a BigInt anywhere in it or an object that
+/// contains itself (whichever it meets first); the endpoint then rejects with that, after what the
+/// handler did. It writes `payload || {}`: a payload of 0n is written as `{}`, no error.
 fn hashed<T>(payload: &JsValue, answer: T) -> Result<T, IpcError> {
-    let zero = matches!(payload, JsValue::Other(Value::Object(map)) if tag(payload) == Some("bigint") && map.get("v").and_then(Value::as_str) == Some("0"));
-    if !zero && has_bigint(payload) {
-        return Err(type_error("Do not know how to serialize a BigInt"));
+    match ppo_common::js_payload::json_failure(payload) {
+        Some(err) => Err(err),
+        None => Ok(answer),
     }
-    Ok(answer)
 }
 
 /// getState's `async ({ refresh })`: undefined and null cannot be destructured; any other value's

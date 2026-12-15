@@ -101,8 +101,15 @@ export async function invoke(channel: string, payload: unknown): Promise<unknown
     // The old main process answered: its answer is already what Electron's handler returned.
     return value;
   }
-  // utils/ipc.ts wraps every handler's answer like this.
-  return { result: value, payloadHash: await payloadHash(decode(encode(payload))) };
+  // utils/ipc.ts wraps every handler's answer like this. Its hash throws for a BigInt or a cycle in the
+  // payload, in the main process after the handler: the call rejects as for the handler's own failure.
+  let hash: string;
+  try {
+    hash = await payloadHash(decode(encode(payload)));
+  } catch (err) {
+    throw new Error(`Error invoking remote method '${channel}': ${err}`);
+  }
+  return { result: value, payloadHash: hash };
 }
 
 export function send(channel: string, args: unknown[]): void {

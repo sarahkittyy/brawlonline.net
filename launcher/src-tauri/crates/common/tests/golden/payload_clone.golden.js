@@ -97,6 +97,15 @@ const CASES = [
   ["symbol in a list", "[Symbol('s')]"],
   ["shared object", "(() => { const s = { k: 1 }; return { a: s, b: s }; })()"],
   ["cycle", "(() => { const o = { k: 1 }; o.self = o; return o; })()"],
+  ["Number object", "new Number(-0)"],
+  ["BigInt object", "Object(5n)"],
+  ["wrapper with a field", "({ s: Object.assign(new String('ab'), { x: 1 }), r: Object.assign(/b/y, { lastIndex: 3 }) })"],
+  ["cycle in a list", "(() => { const a = [1]; a.push(a); return a; })()"],
+  ["cycle through a Map", "(() => { const o = { k: 1 }; o.m = new Map([['o', o]]); return o; })()"],
+  ["deep cycle", "(() => { const o = { a: { b: [{ c: {} }] } }; o.a.b[0].c.d = o.a; return o; })()"],
+  ["long cycle", "(() => { const o = { a: { b: { c: { d: { e: {} } } } } }; o.a.b.c.d.e.f = o; return o; })()"],
+  ["cycle after a BigInt", "(() => { const o = { b: 1n }; o.self = o; return o; })()"],
+  ["shared cycle", "(() => { const s = { k: 1 }; s.up = s; return { a: s, b: [s] }; })()"],
 ];
 
 /** A value as a handler sees it, in JSON (see tests/payload_clone.rs for the same in Rust). */

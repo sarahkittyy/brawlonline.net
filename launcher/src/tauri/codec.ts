@@ -1,6 +1,7 @@
 /**
  * What Electron's IPC carries between the page and the main process is a structured clone: `undefined`,
- * Date, Map, Set, typed arrays, NaN and Error objects arrive as themselves. The Tauri launcher's IPC
+ * Date, Map, Set, typed arrays, NaN, Error objects, RegExp, the primitive wrappers (`new Boolean`) and objects that
+ * contain themselves arrive as themselves. The Tauri launcher's IPC
  * is JSON, so both ends put those values in tagged objects (`{ $ppo: "date", v: 1734048000000 }`) and
  * take them out again: a payload reads the same on the other side as it did under Electron.
  *
@@ -9,7 +10,16 @@
 
 const TAG = "$ppo";
 
-type Tagged = { [TAG]: string; v?: unknown; t?: string; name?: string; message?: string; stack?: string };
+type Tagged = {
+  [TAG]: string;
+  v?: unknown;
+  t?: string;
+  name?: string;
+  message?: string;
+  stack?: string;
+  source?: string;
+  flags?: string;
+};
 
 const TYPED_ARRAYS: Record<string, (buffer: ArrayBuffer) => unknown> = {
   Uint8Array: (b) => new Uint8Array(b),
@@ -53,10 +63,63 @@ export class CloneError extends Error {
 }
 
 export function encode(value: unknown): unknown {
-  return encodeValue(value, new Set());
+  return encodeValue(value, []);
 }
 
-function encodeValue(value: unknown, seen: Set<object>): unknown {
+const NONE = Symbol("none");
+
+/** `read()`, or NONE where it throws: a wrapper object's value through its own `valueOf`, which only an object of that kind has. */
+function slot(read: () => unknown): unknown {
+  try {
+    return read();
+  } catch {
+    return NONE;
+  }
+}
+
+/**
+ * The primitive wrappers and RegExp (as a structured clone tells them: by what the object is, not by its prototype)
+ * as their tags: `new Boolean(false)` is `{ $ppo: "booleanObject", v: false }`, `/a/g` is
+ * `{ $ppo: "regexp", source: "a", flags: "g" }`. Their own properties are not carried, as in a structured clone.
+ */
+function wrapperOf(object: object, path: object[]): unknown {
+  if ((object as { [Symbol.toStringTag]?: unknown })[Symbol.toStringTag] === undefined) {
+    // With no tag of its own, Object.prototype.toString names what the object is (its internal slots): a plain
+    // object or a list, the most of what is sent, is none of these, without a thrown error per object.
+    const builtin = Object.prototype.toString.call(object);
+    if (!["[object Boolean]", "[object Number]", "[object String]", "[object RegExp]"].includes(builtin)) {
+      return NONE;
+    }
+  }
+  const sourceOf = Object.getOwnPropertyDescriptor(RegExp.prototype, "source")?.get;
+  const flagsOf = Object.getOwnPropertyDescriptor(RegExp.prototype, "flags")?.get;
+  if (object !== RegExp.prototype && sourceOf && flagsOf) {
+    const source = slot(() => sourceOf.call(object));
+    if (source !== NONE) {
+      return { [TAG]: "regexp", source, flags: flagsOf.call(object) };
+    }
+  }
+  const kinds: [string, (o: object) => unknown][] = [
+    ["booleanObject", (o) => Boolean.prototype.valueOf.call(o)],
+    ["numberObject", (o) => Number.prototype.valueOf.call(o)],
+    ["stringObject", (o) => String.prototype.valueOf.call(o)],
+    ["bigintObject", (o) => BigInt.prototype.valueOf.call(o)],
+  ];
+  for (const [kind, read] of kinds) {
+    const primitive = slot(() => read(object));
+    if (primitive !== NONE) {
+      return { [TAG]: kind, v: encodeValue(primitive, path) };
+    }
+  }
+  return NONE;
+}
+
+/**
+ * `path` holds the objects the value is inside of, from the outermost: an object met again inside itself (a cycle)
+ * is `{ $ppo: "ref", v: <its index in path> }`, as a structured clone keeps the cycle. An object reached twice
+ * otherwise (shared, not a cycle) is sent twice: a handler cannot tell the two apart but by `===`.
+ */
+function encodeValue(value: unknown, path: object[]): unknown {
   switch (typeof value) {
     case "undefined":
       return { [TAG]: "undefined" };
@@ -82,9 +145,13 @@ function encodeValue(value: unknown, seen: Set<object>): unknown {
     return null;
   }
   const object = value as object;
-  if (seen.has(object)) {
-    // A structured clone keeps cycles and shared references; no payload of the launcher's has one.
-    throw new Error("The launcher's IPC does not carry an object that contains itself");
+  const at = path.indexOf(object);
+  if (at >= 0) {
+    return { [TAG]: "ref", v: at };
+  }
+  const wrapper = wrapperOf(object, path);
+  if (wrapper !== NONE) {
+    return wrapper;
   }
   if (object instanceof Date) {
     return { [TAG]: "date", v: object.getTime() };
@@ -104,29 +171,29 @@ function encodeValue(value: unknown, seen: Set<object>): unknown {
       v: toBase64(new Uint8Array(object.buffer, object.byteOffset, object.byteLength)),
     };
   }
-  seen.add(object);
+  path.push(object);
   try {
     if (Array.isArray(object)) {
       // A hole is sent as undefined (what reading it gives), not as JSON's null.
-      return Array.from(object, (item) => encodeValue(item, seen));
+      return Array.from(object, (item) => encodeValue(item, path));
     }
     if (object instanceof Map) {
       return {
         [TAG]: "map",
-        v: [...object.entries()].map(([k, v]) => [encodeValue(k, seen), encodeValue(v, seen)]),
+        v: [...object.entries()].map(([k, v]) => [encodeValue(k, path), encodeValue(v, path)]),
       };
     }
     if (object instanceof Set) {
-      return { [TAG]: "set", v: [...object.values()].map((item) => encodeValue(item, seen)) };
+      return { [TAG]: "set", v: [...object.values()].map((item) => encodeValue(item, path)) };
     }
     const out: Record<string, unknown> = {};
     for (const key of Object.keys(object)) {
-      setOwn(out, key, encodeValue((object as Record<string, unknown>)[key], seen));
+      setOwn(out, key, encodeValue((object as Record<string, unknown>)[key], path));
     }
     // An object of the page's own with the tag's key (none has one) is kept apart from a tag.
     return TAG in out ? { [TAG]: "object", v: out } : out;
   } finally {
-    seen.delete(object);
+    path.pop();
   }
 }
 
@@ -159,11 +226,20 @@ export function wellFormed(encoded: unknown): unknown {
 }
 
 export function decode(value: unknown): unknown {
+  return decodeValue(value, []);
+}
+
+/** `path`: the objects made so far that the value is inside of, from the outermost (a "ref" names one). */
+function decodeValue(value: unknown, path: object[]): unknown {
   if (value === null || typeof value !== "object") {
     return value;
   }
   if (Array.isArray(value)) {
-    return value.map(decode);
+    return inside(path, [] as unknown[], (out) => {
+      for (const item of value) {
+        out.push(decodeValue(item, path));
+      }
+    });
   }
   const record = value as Record<string, unknown>;
   if (typeof record[TAG] === "string") {
@@ -175,6 +251,23 @@ export function decode(value: unknown): unknown {
         return tagged.v === "-0" ? -0 : Number(tagged.v);
       case "bigint":
         return BigInt(tagged.v as string);
+      case "regexp":
+        return new RegExp(tagged.source as string, tagged.flags as string);
+      case "booleanObject":
+        return Object(decodeValue(tagged.v, path) as boolean);
+      case "numberObject":
+        return Object(decodeValue(tagged.v, path) as number);
+      case "stringObject":
+        return Object(decodeValue(tagged.v, path) as string);
+      case "bigintObject":
+        return Object(decodeValue(tagged.v, path) as bigint);
+      case "ref": {
+        const target = path[tagged.v as number];
+        if (target === undefined) {
+          throw new Error(`An IPC value refers to an object it is not inside of (${String(tagged.v)})`);
+        }
+        return target;
+      }
       case "date":
         // An invalid Date's time is NaN, which JSON writes as null (and `new Date(null)` is 1970).
         return new Date(tagged.v === null || tagged.v === undefined ? NaN : (tagged.v as number));
@@ -190,24 +283,43 @@ export function decode(value: unknown): unknown {
         return (TYPED_ARRAYS[tagged.t ?? "Uint8Array"] ?? TYPED_ARRAYS.Uint8Array)(buffer);
       }
       case "map":
-        return new Map((tagged.v as [unknown, unknown][]).map(([k, v]) => [decode(k), decode(v)]));
+        return inside(path, new Map(), (out) => {
+          for (const [k, v] of tagged.v as [unknown, unknown][]) {
+            out.set(decodeValue(k, path), decodeValue(v, path));
+          }
+        });
       case "set":
-        return new Set((tagged.v as unknown[]).map(decode));
+        return inside(path, new Set(), (out) => {
+          for (const item of tagged.v as unknown[]) {
+            out.add(decodeValue(item, path));
+          }
+        });
       case "object":
-        return decodeRecord(tagged.v as Record<string, unknown>);
+        return decodeRecord(tagged.v as Record<string, unknown>, path);
       default:
         throw new Error(`Unknown IPC value tag ${tagged[TAG]}`);
     }
   }
-  return decodeRecord(record);
+  return decodeRecord(record, path);
 }
 
-function decodeRecord(record: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const key of Object.keys(record)) {
-    setOwn(out, key, decode(record[key]));
+/** `fill(out)` with `out` in `path`, so that a "ref" inside it can name it; then `out`. */
+function inside<T extends object>(path: object[], out: T, fill: (out: T) => void): T {
+  path.push(out);
+  try {
+    fill(out);
+  } finally {
+    path.pop();
   }
   return out;
+}
+
+function decodeRecord(record: Record<string, unknown>, path: object[]): Record<string, unknown> {
+  return inside(path, {} as Record<string, unknown>, (out) => {
+    for (const key of Object.keys(record)) {
+      setOwn(out, key, decodeValue(record[key], path));
+    }
+  });
 }
 
 /** An own "__proto__" key stays a key, as in a structured clone: assigning it would set the prototype. */

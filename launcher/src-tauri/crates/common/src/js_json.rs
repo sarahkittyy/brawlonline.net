@@ -442,7 +442,11 @@ fn write(out: &mut String, value: &JsValue, indent: usize, depth: usize) {
                 out.push_str("{}");
             }
         }
-        // A Map, a Set or an Error has no properties of its own to write.
+        // A Boolean, Number or String object is written as its primitive.
+        JsValue::Other(_) if crate::js_payload::wrapped(value).is_some_and(|inner| !crate::js_payload::is_bigint(&inner)) => {
+            write(out, &crate::js_payload::wrapped(value).expect("a wrapper"), indent, depth)
+        }
+        // A Map, a Set, an Error or a RegExp has no properties of its own to write.
         JsValue::Other(_) => out.push_str("{}"),
     }
 }
