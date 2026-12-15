@@ -513,6 +513,16 @@ cd .. && node src-tauri/tools/golden/run.js src-tauri/crates/dolphin/tests/golde
 
 ## Deviations
 
+- Decided (PORTING.md, "Differences that are decided"): the snapshot makers get a fingerprint,
+  `snapshot_fingerprint` (the app's version, the launcher's settings, the Settings disc's and the
+  netplay Dolphin's stamps, Project+'s card and Netplay Launcher, the plugin file and its manifest,
+  the games folder and whether it is shared, each Brawl Mods build and its card's and launcher's
+  stamps, EmissaryRecomp's program, current.json and game.json, the held settings of Dolphin.ini
+  and GFX.ini, the Brawl save's file list with sizes and times), and set the games up again only
+  when it changes (dolphin_base's notes). It is None (a whole look) after a look whose
+  `snapshot_targets` could not set up a game, broke off because a game opened, or found
+  EmissaryRecomp's maker refused while Play plays with it, since some of those pass by themselves.
+  `tests/snapshot_fingerprint.rs`.
 - instance.rs: stdout is read and dropped (Node buffers it). (A status file that is an array or has
   fields of other types is a status since 12-14, as the original's parsed object: dolphin_base's
   `ReplayPlaybackStatus::from_raw` keeps the value and the fields of their type, play anyway's

@@ -187,6 +187,17 @@ replay folder for `get_online_settings`.
   inside `kick`, before it returns); dropping the makers stops the timer. What a pass reads,
   writes and logs is the same; only whether `kick` has read the targets when it returns differs,
   which no caller looks at.
+- `snapshot_makers`, decided (PORTING.md, "Differences that are decided"): with
+  `SnapshotMakersOptions::fingerprint` set (the manager sets it), a look first takes the
+  fingerprint and what it sees of the last whole look's targets (card and boot file stamps, whether
+  the .sav and .json are there) and of the record; when all of it is as at the start of the last
+  whole look that ended with every target up to date or waiting on a timer, and that look's
+  `until` has not come (the earliest of a failed maker's RETRY_AFTER_FAILURE_MS, a recent maker's
+  SNAPSHOT_REMAKE_MS and SNAPSHOT_FULL_CHECK_MS, 10 minutes), `targets()` and `inputs()` are not
+  called. A look a game stops, an error or a fingerprint of None settles on nothing. What is seen
+  is taken before the look acts, so its own writes (the record, a new snapshot) make one more
+  whole look, never one less. `tests/snapshot_fingerprint.rs`. Without a fingerprint every look
+  is whole, as the original's.
 - `repeat_play`, `room_handoff`: a shared start only goes on while one of its
   callers waits for it (a dropped future stops it; a JavaScript promise runs on). The launcher's
   callers always wait, so nothing outside shows it.

@@ -325,6 +325,9 @@ pub(crate) struct State {
     pub card_migration: Option<Promise<()>>,
     pub snapshot_request_at: Option<String>,
     pub snapshot_request_running: bool,
+    /// The last look for snapshots to make could not set up a game (an error, or EmissaryRecomp's maker refused): the
+    /// next look is a whole one whatever its fingerprint (snapshot_fingerprint).
+    pub snapshot_setup_trouble: bool,
     /// Each downloaded game's card being made ready or checked now (by its path), and who shows its progress: one at a
     /// time per card.
     pub plus_family_sd_card_jobs: HashMap<String, CardJob>,
@@ -372,6 +375,7 @@ impl State {
             card_migration: None,
             snapshot_request_at: None,
             snapshot_request_running: false,
+            snapshot_setup_trouble: false,
             plus_family_sd_card_jobs: HashMap::new(),
         }
     }

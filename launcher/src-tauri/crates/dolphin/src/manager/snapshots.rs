@@ -19,8 +19,8 @@ use ppo_dolphin_base::error::DolphinError;
 use ppo_dolphin_base::netplay_args::{build_netplay_dolphin_args, NetplayArgsInput, NetplayTestMode};
 use ppo_dolphin_base::room_handoff::{read_game_status, StatusRead};
 use ppo_dolphin_base::snapshot_makers::{
-    file_stamp, folder_stamp, order_snapshot_targets, save_stamp, settings_stamp, snapshot_key_file, SettingsFile, SnapshotEngine, SnapshotMakers,
-    SnapshotMakersOptions, SnapshotTarget, SNAPSHOT_MAKER_TIMEOUT_MS,
+    file_stamp, folder_stamp, listing_stamp, order_snapshot_targets, save_stamp, settings_stamp, snapshot_key_file, SettingsFile, SnapshotEngine,
+    SnapshotMakers, SnapshotMakersOptions, SnapshotTarget, SNAPSHOT_MAKER_TIMEOUT_MS,
 };
 use ppo_dolphin_base::types::DolphinLaunchType;
 use ppo_dolphin_install::brawl_save::brawl_save_dir;
@@ -122,7 +122,7 @@ impl DolphinManager {
         }
         let weak = self.weak();
         let of = move || weak.clone();
-        let (w1, w2, w3, w4, w5, w6) = (of(), of(), of(), of(), of(), of());
+        let (w1, w2, w3, w4, w5, w6, w7) = (of(), of(), of(), of(), of(), of(), of());
         fn dir(manager: &DolphinManager) -> String {
             node_path::join(&[&manager.netplay_user_folder(), "Online", "game-switch"])
         }
@@ -176,6 +176,12 @@ impl DolphinManager {
             // In the log a bug report sends (warnings): when makers ran and how they ended.
             log: Box::new(|message| LOG.warn(message)),
             interval_ms: None,
+            // Each look only stats files until one changes (board card, 2026-12-15: setting up every game's card every
+            // 30 s was the idle launcher's largest cost).
+            fingerprint: Some(Box::new(move || {
+                let manager = DolphinManager::from_weak(&w7);
+                async move { manager?.snapshot_fingerprint().await }.boxed()
+            })),
             idle_ms: None,
             now: None,
         }));
@@ -325,6 +331,9 @@ impl DolphinManager {
     /// Project+ and each installed mod that plays online, set up as Play would (their cards with the plugin).
     #[doc(hidden)]
     pub async fn snapshot_targets(&self) -> ManagerResult<Vec<SnapshotTarget>> {
+        // Cleared once every game is set up (or rightly has none): a look that fails part way stays a whole look.
+        self.state().snapshot_setup_trouble = true;
+        let mut trouble = false;
         let installation = self.get_installation(DolphinLaunchType::Netplay);
         let mut ids = vec![PPLUS_ONLINE_GAME.to_owned()];
         let builds = self.state().mod_builds.clone().map(|f| f()).unwrap_or_default();
@@ -346,11 +355,16 @@ impl DolphinManager {
             if self.0.settings.get().settings.play_project_plus_with == PlayProjectPlusWith::Emissary {
                 let prepared = emissary.prepare_for_snapshot_maker().await;
                 recomp = matches!(prepared, Ok(Prepared::Exe { .. }));
+                // (Some of its reasons pass by themselves: a link refused while a file is in use, an engine not
+                // downloaded yet.)
+                trouble |= !recomp;
             }
         }
         let mut targets = Vec::new();
         for id in ids {
             if self.state().netplay_dolphin_instance.is_some() {
+                // (A partial list: never one to settle on.)
+                trouble = true;
                 break;
             }
             match self.online_game_setup(&id, false).await {
@@ -369,11 +383,73 @@ impl DolphinManager {
                     }
                 }
                 Ok(None) => {}
-                Err(err) => LOG.info(format!("No game switch snapshot of {id}: {}", err.message)),
+                Err(err) => {
+                    trouble = true;
+                    LOG.info(format!("No game switch snapshot of {id}: {}", err.message))
+                }
             }
         }
         let searched = self.last_search_keys().await;
+        self.state().snapshot_setup_trouble = trouble;
         Ok(order_snapshot_targets(targets, &searched, if recomp { SnapshotEngine::Emissary } else { SnapshotEngine::Dolphin }))
+    }
+
+    /// A cheap stamp of everything snapshot_targets and snapshot_inputs are made from (SnapshotMakersOptions::fingerprint):
+    /// the launcher's settings, the installed games and their cards' and boot files' sizes and times, Project+'s card and
+    /// boot file, the plugin, the engines, Dolphin.ini and GFX.ini as a snapshot holds them, and the Brawl save's files.
+    /// None after a look that could not set up a game: that look is made whole again.
+    #[doc(hidden)]
+    pub async fn snapshot_fingerprint(&self) -> Option<String> {
+        if self.state().snapshot_setup_trouble {
+            return None;
+        }
+        let installation = self.get_installation(DolphinLaunchType::Netplay);
+        let mut parts: Vec<String> = Vec::new();
+        parts.push(self.0.app.version.clone());
+        let settings = self.0.settings.get().settings;
+        parts.push(serde_json::to_string(&settings).unwrap_or_default());
+        parts.push(file_stamp(&settings.iso_path.clone().unwrap_or_default()).await);
+        parts.push(installation.user_folder().to_owned());
+        match installation.find_dolphin_executable().await {
+            Ok(exe) => {
+                let stamp = file_stamp(&exe).await;
+                parts.push(format!("{exe} {stamp}"));
+            }
+            Err(err) => parts.push(err.message),
+        }
+        for file in [installation.sd_card_image(), installation.netplay_launcher_dol()] {
+            parts.push(file_stamp(&file).await);
+        }
+        if self.hooks().load_plugin.is_some() {
+            parts.push("plugin hook".to_owned());
+        } else {
+            let resources = self.0.app.paths.resources.to_string_lossy().into_owned();
+            let location = self.with_path_env(|env| ppo_dolphin_install::paths::default_plugin_location(env, &resources));
+            parts.push(format!("{} {}", location.binary, file_stamp(&location.binary).await));
+            if let Some(manifest) = &location.manifest {
+                parts.push(file_stamp(manifest).await);
+            }
+        }
+        parts.push(format!("{} {}", self.games_folder(), self.games_shared().await));
+        let builds = self.state().mod_builds.clone().map(|f| f()).unwrap_or_default();
+        for build in &builds {
+            parts.push(format!("{build:?}"));
+            parts.push(file_stamp(build.sd_path.as_deref().unwrap_or("")).await);
+            parts.push(file_stamp(build.launcher_path.as_deref().unwrap_or("")).await);
+        }
+        if let Some(emissary) = self.emissary() {
+            let exe = emissary.engine().await.unwrap_or_default();
+            parts.push(format!("emissary {exe} {}", file_stamp(&exe).await));
+            for name in ["current.json", "game.json"] {
+                parts.push(file_stamp(&node_path::join(&[emissary.root(), name])).await);
+            }
+        }
+        let config = node_path::join(&[installation.user_folder(), "Config"]);
+        parts.push(settings_stamp(SettingsFile::DolphinIni, &node_path::join(&[&config, "Dolphin.ini"])).await);
+        parts.push(settings_stamp(SettingsFile::GfxIni, &node_path::join(&[&config, "GFX.ini"])).await);
+        let save = brawl_save_dir(&installation.nand_root().await);
+        parts.push(format!("{save} {}", listing_stamp(&save).await));
+        Some(parts.join("\n"))
     }
 
     /// The build keys of the last search of several games (search-games.json): the games likeliest to be switched to.

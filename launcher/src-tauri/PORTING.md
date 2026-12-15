@@ -297,7 +297,15 @@ Several agents work in this worktree at the same time.
 
 ## Differences that are decided
 
-None yet. Candidates found so far are in [Open questions](#open-questions).
+- Game switch snapshots made ahead (owner's decision, 2026-12-15): the 30 s look first takes a
+  cheap fingerprint (file sizes and times, the launcher's settings, the held Dolphin.ini and
+  GFX.ini settings, the Brawl save's files) and sets the games' cards up again only when it, a
+  target's card, boot file or snapshot files, or the record changed, a maker's wait ended, a look
+  failed or 10 minutes have passed; the Electron launcher sets every card up on every look. A
+  snapshot is made exactly when the Electron launcher would make it. `ppo-dolphin-base`'s and
+  `ppo-dolphin`'s `PORT_NOTES.md` have the detail.
+
+Other candidates found so far are in [Open questions](#open-questions).
 
 ## Deviations to remove
 

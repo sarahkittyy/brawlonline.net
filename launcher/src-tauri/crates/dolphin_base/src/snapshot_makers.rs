@@ -38,6 +38,11 @@ pub const SNAPSHOT_REMAKE_MS: i64 = 10 * 60 * 1000;
 /// A maker that has not kept its snapshot by then is ended.
 pub const SNAPSHOT_MAKER_TIMEOUT_MS: u64 = 120_000;
 
+/// With a fingerprint (`SnapshotMakersOptions::fingerprint`), a whole look (each game's card set up as Play would, what
+/// went into each snapshot) runs at least this often even when the fingerprint stays the same: whatever it might miss
+/// is looked at again by then (board card, 2026-12-15: the 30 s look was the idle launcher's largest cost).
+pub const SNAPSHOT_FULL_CHECK_MS: i64 = 10 * 60 * 1000;
+
 /// A snapshot's file name for build `key`, as core GameSwitchKept::Path makes it (letters, digits, + and - kept).
 pub fn snapshot_key_file(key: &str) -> String {
     // key.replace(/[^A-Za-z0-9+-]/g, "_"): every UTF-16 unit that is not one of them.
@@ -93,6 +98,13 @@ pub struct SnapshotMakersOptions {
     pub log: Box<dyn Fn(&str) + Send + Sync>,
     /// How often to look (ms).
     pub interval_ms: Option<u64>,
+    /// A cheap stamp (file sizes and times, settings) of everything `targets` and `inputs` are made from, or None
+    /// when it can't be trusted now (the last setup of a game failed). Each look first takes it with what was seen of
+    /// the last whole look's targets (their card, boot file and snapshot files) and the record: when all of it is as
+    /// at the start of a whole look that found every snapshot up to date or waiting on a timer, nothing is set up
+    /// again until one of them changes, a timer is due or SNAPSHOT_FULL_CHECK_MS has passed. None (the original):
+    /// every look is a whole one.
+    pub fingerprint: Option<Box<dyn Fn() -> BoxFuture<'static, Option<String>> + Send + Sync>>,
     /// How long no game must have run before a maker starts (ms; SNAPSHOT_IDLE_MS).
     pub idle_ms: Option<i64>,
     /// The clock (tests).
@@ -342,6 +354,19 @@ pub async fn save_stamp(dir: &str) -> String {
     hex(&hash.finalize())[..16].to_string()
 }
 
+/// A folder's files by name, size and time ("none" without it): any file added, removed or written changes it.
+pub async fn listing_stamp(dir: &str) -> String {
+    let Ok(mut names) = readdir(dir).await else {
+        return "none".to_string();
+    };
+    names.sort_by(|a, b| cmp_utf16(a, b));
+    let mut parts = Vec::with_capacity(names.len());
+    for name in names {
+        parts.push(format!("{name}={}", file_stamp(&node_path::join(&[dir, &name])).await));
+    }
+    hex(&Sha256::digest(parts.join("/").as_bytes()))
+}
+
 /// The order the makers go in: the games of the last search of several games first (a match there switches to one of
 /// them), and among those as among the rest the engine Play plays with first; otherwise as given. A new engine release
 /// makes every snapshot of it again, and a search started meanwhile stops the makers: the snapshot a switch needs should
@@ -406,6 +431,27 @@ struct Failure {
     at: i64,
 }
 
+/// What a whole look that left nothing to do saw (SnapshotMakersOptions::fingerprint).
+struct Settled {
+    /// The options' fingerprint at its start.
+    fingerprint: String,
+    /// Its targets, and what was seen of their files and the record before each was looked at.
+    targets: Vec<SnapshotTarget>,
+    seen: String,
+    /// When a whole look is due anyway (a failed or recent maker's wait ends, SNAPSHOT_FULL_CHECK_MS).
+    until: i64,
+}
+
+/// What a look sees of a target's files besides its inputs: its card and boot file, and whether its snapshot is there.
+async fn target_files_seen(target: &SnapshotTarget, sav: &str) -> String {
+    let json = match sav.strip_suffix(".sav") {
+        Some(stem) => format!("{stem}.json"),
+        None => sav.to_string(),
+    };
+    let have = file_stamp(sav).await != "none" && file_stamp(&json).await != "none";
+    format!("{}|{}|{}|{}|{have}", target.engine.as_str(), target.key, file_stamp(&target.card).await, file_stamp(&target.boot).await)
+}
+
 #[derive(Default)]
 struct State {
     timer: Option<tokio::task::JoinHandle<()>>,
@@ -417,6 +463,8 @@ struct State {
     last_run: HashMap<String, i64>,
     /// When a game was last seen running (or about to): makers wait SNAPSHOT_IDLE_MS after it.
     last_busy: i64,
+    /// The last whole look, when it left nothing to do (SnapshotMakersOptions::fingerprint).
+    settled: Option<Settled>,
 }
 
 struct Inner {
@@ -502,12 +550,54 @@ impl Inner {
         Ok(())
     }
 
+    /// What is seen now of `targets`' files and the record (Settled::seen).
+    async fn files_seen(&self, targets: &[SnapshotTarget]) -> String {
+        let mut parts = vec![file_stamp(&(self.opts.record_file)()).await];
+        for target in targets {
+            parts.push(target_files_seen(target, &(self.opts.snapshot_path)(target)).await);
+        }
+        parts.join("\n")
+    }
+
+    /// The fingerprint of this look, and whether the last whole look still holds (nothing to set up or make).
+    async fn look(&self) -> (Option<String>, bool) {
+        let Some(fingerprint) = &self.opts.fingerprint else {
+            return (None, false);
+        };
+        let Some(fingerprint) = fingerprint().await else {
+            return (None, false);
+        };
+        let settled = {
+            let state = self.state.lock().unwrap();
+            state.settled.as_ref().map(|s| (s.fingerprint.clone(), s.targets.clone(), s.seen.clone(), s.until))
+        };
+        let Some((was, targets, seen, until)) = settled else {
+            return (Some(fingerprint), false);
+        };
+        let holds = was == fingerprint && self.now() < until && self.files_seen(&targets).await == seen;
+        (Some(fingerprint), holds)
+    }
+
     async fn run(&self) -> DolphinResult<()> {
+        let (fingerprint, holds) = self.look().await;
+        if holds {
+            return Ok(());
+        }
+        self.state.lock().unwrap().settled = None;
+        let start = self.now();
+        let mut until = start + SNAPSHOT_FULL_CHECK_MS;
+        // (The record as it was before this look wrote it: its own write makes one more whole look, never one less.)
+        let record_seen = file_stamp(&(self.opts.record_file)()).await;
+        let mut seen = vec![record_seen];
         let targets = (self.opts.targets)().await?;
         let mut record = self.read_record().await;
-        for target in targets {
+        for target in targets.iter().cloned() {
             if !self.idle() {
                 return Ok(());
+            }
+            // Seen before its stamp is taken: a change from here on is a change to the next look.
+            if fingerprint.is_some() {
+                seen.push(target_files_seen(&target, &(self.opts.snapshot_path)(&target)).await);
             }
             let id = format!("{}/{}", target.engine.as_str(), target.key);
             let stamp = target_stamp(&target, &(self.opts.inputs)(target.clone()).await?).await;
@@ -525,11 +615,13 @@ impl Inner {
                 let state = self.state.lock().unwrap();
                 if let Some(failure) = state.failed.get(&id) {
                     if failure.stamp == stamp && self.now() - failure.at < RETRY_AFTER_FAILURE_MS {
+                        until = until.min(failure.at + RETRY_AFTER_FAILURE_MS);
                         continue;
                     }
                 }
                 if let Some(ran) = state.last_run.get(&id) {
                     if self.now() - ran < SNAPSHOT_REMAKE_MS {
+                        until = until.min(ran + SNAPSHOT_REMAKE_MS);
                         continue;
                     }
                 }
@@ -556,6 +648,7 @@ impl Inner {
             if !made {
                 (self.opts.log)(&format!("Game switch snapshot of {} ({}) was not made", target.name, target.engine.as_str()));
                 let at = self.now();
+                until = until.min(at + RETRY_AFTER_FAILURE_MS);
                 self.state.lock().unwrap().failed.insert(id, Failure { stamp, at });
                 continue;
             }
@@ -568,6 +661,10 @@ impl Inner {
             ));
             record.set(&id, &stamp);
             self.write_record(&record).await?;
+        }
+        // Every target up to date or waiting on a timer: the next looks only check the fingerprint until it changes.
+        if let Some(fingerprint) = fingerprint {
+            self.state.lock().unwrap().settled = Some(Settled { fingerprint, targets, seen: seen.join("\n"), until });
         }
         Ok(())
     }

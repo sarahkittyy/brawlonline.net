@@ -178,6 +178,7 @@ async fn run(call: &str, dir: &str, logged: &Arc<Mutex<Vec<String>>>) -> Result<
                     Box::new(move |message| logged.lock().unwrap().push(format!("maker {message}")))
                 },
                 interval_ms: None,
+                fingerprint: None,
                 idle_ms: Some(0),
                 now: Some(Arc::new(|| 0)),
             });

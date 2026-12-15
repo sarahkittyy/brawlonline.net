@@ -92,6 +92,7 @@ fn makers(dir: &str, state: &Shared) -> SnapshotMakers {
         },
         log: Box::new(|_| {}),
         interval_ms: None,
+        fingerprint: None,
         idle_ms: Some(idle_ms.unwrap_or(0)),
         now: Some({
             let state = state.clone();
