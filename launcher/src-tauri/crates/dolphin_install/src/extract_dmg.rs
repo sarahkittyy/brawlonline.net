@@ -43,23 +43,22 @@ pub fn exec_failure_message(command: &str, stderr: &str) -> String {
     format!("Command failed: {command}\n{stderr}")
 }
 
-/// `exec(command)` (`/bin/sh -c`): its stdout, or the error of a command that failed.
-#[cfg(target_os = "macos")]
-async fn exec(command: &str) -> InstallResult<String> {
-    let out = tokio::process::Command::new("/bin/sh")
-        .args(["-c", command])
-        .output()
-        .await
-        .map_err(|err| InstallError::io(&err, "spawn /bin/sh", "/bin/sh"))?;
-    if !out.status.success() {
-        return Err(InstallError::new(exec_failure_message(command, &String::from_utf8_lossy(&out.stderr))));
+/// `child_process.exec(command, callback)` as the `dmg` package calls it: `/bin/sh -c <command>`
+/// through Node's execFile (its pipes, the environment, a maxBuffer of 1 MiB, the error's text:
+/// "Command failed: <command>\n<stderr>" for an exit other than 0); its stdout, or `err.message`.
+#[cfg(unix)]
+pub async fn exec(command: &str) -> InstallResult<String> {
+    let options = ppo_common::node_exec::ExecOptions { max_buffer: 1024 * 1024, ..Default::default() };
+    let outcome = ppo_common::node_exec::exec_shell(command, options).await;
+    match outcome.error {
+        Some(message) => Err(InstallError::new(message)),
+        None => Ok(outcome.stdout),
     }
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-#[cfg(not(target_os = "macos"))]
-async fn exec(command: &str) -> InstallResult<String> {
-    // (hdiutil is macOS's: elsewhere the shell does not find it.)
+#[cfg(not(unix))]
+pub async fn exec(command: &str) -> InstallResult<String> {
+    // (hdiutil is macOS's: the macOS installer is never run on Windows.)
     Err(InstallError::new(exec_failure_message(command, "hdiutil: not found\n")))
 }
 
@@ -83,4 +82,23 @@ pub async fn mount_dmg(filename: &str) -> InstallResult<String> {
 
 pub async fn unmount_dmg(mount_path: &str) -> InstallResult<()> {
     exec(&unmount_command(mount_path)?).await.map(|_| ())
+}
+
+/// The shell run as the `dmg` package runs it, with stand-in commands for hdiutil's (hdiutil itself
+/// is never run here).
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn runs_the_command_in_the_shell_as_nodes_exec() {
+        let out = exec("printf 'expected   CRC32 $1234\\n/dev/disk4s1\\tApple_HFS\\t/Volumes/Dolphin 1\\n'").await.unwrap();
+        assert_eq!(mount_result(&out).unwrap(), "/Volumes/Dolphin 1");
+        let err = exec("echo 'hdiutil: mount failed - no such file' >&2; exit 1").await.unwrap_err();
+        assert_eq!(err.message, "Command failed: echo 'hdiutil: mount failed - no such file' >&2; exit 1\nhdiutil: mount failed - no such file\n");
+        // What a system without hdiutil answers: the shell's own words, not a made-up line.
+        let err = exec(&mount_command("/nowhere/a.dmg").replacen("hdiutil", "ppo-no-such-hdiutil", 1)).await.unwrap_err();
+        assert!(err.message.starts_with("Command failed: ppo-no-such-hdiutil mount -nobrowse \"/nowhere/a.dmg\"\n"), "{}", err.message);
+        assert!(err.message.contains("not found"), "{}", err.message);
+    }
 }
