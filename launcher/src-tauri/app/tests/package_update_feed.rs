@@ -1,5 +1,6 @@
 //! Work package 23 (PORT_NOTES.md, "Packaging (23)"): the update engine (electron-updater's, ported in
-//! ppo-main) against the feed and installer that packaging/win/package.mjs made, served from 127.0.0.1.
+//! ppo-main) against the feed and installer that packaging/win/package.mjs made, served from 127.0.0.1 (run
+//! again only when connections of this computer to itself did not get through: ppo_common::testing::loopback).
 //! It runs as a launcher of the version before (0.2.48, the Electron launcher's last) would: the check,
 //! the download into the pending folder with its SHA-512, and the installer's signature check, once
 //! with the package's own app-update.yml and once with the installed signed launcher's (a publisher
@@ -142,6 +143,8 @@ struct Outcome {
 /// checking the feed at `feed` and downloading what it offers (electron-updater's autoDownload).
 async fn update_once(scratch: &Path, name: &str, app_update_yml: &str, resources: &Path, feed: String) -> Outcome {
     let dir = scratch.join(name);
+    // (what a run that failed left)
+    let _ = std::fs::remove_dir_all(&dir);
     let user_data = dir.join("userData");
     let cache = dir.join("cache");
     std::fs::create_dir_all(&user_data).unwrap();
@@ -202,6 +205,12 @@ fn show(name: &str, o: &Outcome) {
 #[test]
 #[ignore = "needs a package made by packaging/win/package.mjs (PPO_PACKAGE_OUT) and PPO_PACKAGE_SCRATCH"]
 fn the_electron_launchers_updater_takes_the_tauri_installer_from_the_feed() {
+    // The engine reaches the feed over TCP (Electron's net, which has no socketPath): run again only when
+    // connections of this computer to itself did not get through while it ran (ppo_common::testing::loopback).
+    ppo_common::testing::loopback::again_when_held_up_blocking("the_electron_launchers_updater_takes_the_tauri_installer_from_the_feed", the_updater_takes_it_once);
+}
+
+fn the_updater_takes_it_once() {
     let out = PathBuf::from(std::env::var("PPO_PACKAGE_OUT").expect("PPO_PACKAGE_OUT"));
     let scratch = PathBuf::from(std::env::var("PPO_PACKAGE_SCRATCH").expect("PPO_PACKAGE_SCRATCH"));
     let latest = std::fs::read(out.join("latest.yml")).expect("latest.yml");

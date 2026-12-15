@@ -1288,7 +1288,12 @@ comes from its own build (`release\app\package.json`, not stamped here). Closed 
 
 `tests/package_update_feed.rs` (ignored by default; how to run it is in its header): a raw server on
 127.0.0.1 serves `latest.yml` and the installer as `.../updates/launcher/`; the ported engine runs as
-a packaged launcher of 0.2.48 (the Electron launcher's version) with autoDownload. Result:
+a packaged launcher of 0.2.48 (the Electron launcher's version) with autoDownload. It stays on TCP
+(the engine's requests are Electron's `net`, which has no `socketPath`); as connections of the PC it
+was made on to itself stop getting through for minutes at a time, it runs whole again (its scratch
+folders emptied) only when `ppo_common::testing::loopback`'s watcher saw a connection not get through
+while it ran, at most 3 times, printed (since 2026-12-14; compiled, not run since, as it needs a
+package). Result:
 - With the package's `app-update.yml` (unsigned: no publisherName): update-available 0.2.49, the
   installer downloaded into `<cache>\brawl-online-launcher-updater\pending\` with
   `update-info.json`, its SHA-512 checked as it came in, byte for byte the served file; the
