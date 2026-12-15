@@ -361,6 +361,11 @@ struct PeerLink
   int attempts = 0;
   int unkept_hellos = 0;
   int no_link_logs = 0;
+  // This side being the lower slot: the IPv4 address a hello on the member's own connection came
+  // from, when it is not `host`:`port` (its router gives each destination its own port, so the
+  // server saw another). This side's attempts go there (ConnectWhereItCameFrom).
+  std::string from_host;
+  u16 from_port = 0;
   // A joiner: a member already in the room when it came (a player, or an earlier joiner), whose
   // link it waits for (JoinNoLinkStep), and whether it told its player.
   bool no_link_watch = false;
@@ -1672,6 +1677,45 @@ void LoseLink(PeerLink& p)
 // (the connect loop), so none connects this late.
 constexpr auto RELINK_AFTER = std::chrono::seconds(3);
 
+// Where this side's attempts to reach `p` go: the address its own connection came from, if that
+// is not the one the server gave (ConnectWhereItCameFrom), else the server's.
+std::pair<const std::string&, u16> ConnectTarget(const PeerLink& p)
+{
+  if (!p.from_host.empty())
+    return {p.from_host, p.from_port};
+  return {p.host, p.port};
+}
+
+// Net thread: the lower slot got a hello on the upper slot's own connection, from `from`, and has
+// no link yet. Both keep the lower slot's connection, and the lower slot connects to the endpoint
+// the server saw. A router that gives each destination its own port showed the server one port
+// and sends to this player from another, which takes nothing in from anyone but this player: the
+// lower slot's attempts were never answered, the upper slot's connection was never kept, and the
+// two never linked, though each could reach the other (bug report #724: EDEN#357's router gave mm
+// a new port every time, and never linked with MAGI#806, the host of a REX room, while their P+
+// rooms played, Matchmaking.cpp taking a connection from whatever port it comes). The lower slot
+// connects to that address instead: the upper slot's router lets this player in there.
+void ConnectWhereItCameFrom(PeerLink& p, const ENetAddress& from)
+{
+  char ip[64] = {};
+  if (enet_address_get_host_ip(&from, ip, sizeof(ip)) != 0)
+    return;
+  if (ip == p.host && from.port == p.port)
+  {
+    p.from_host.clear();
+    p.from_port = 0;
+    return;
+  }
+  if (ip == p.from_host && from.port == p.from_port)
+    return;
+  p.from_host = ip;
+  p.from_port = from.port;
+  p.last_connect = {};
+  AddLog(fmt::format("player {}'s own connection comes from {}:{}, not {}:{} (its router gives "
+                     "each destination its own port): connecting there",
+                     p.slot + 1, p.from_host, p.from_port, p.host, p.port));
+}
+
 // Both sides connect to each other (needed through NATs); of two connections for the same pair,
 // both keep the one the lower slot started, so they agree without another round trip.
 void OnHello(ENetPeer* peer, const picojson::object& msg)
@@ -1728,6 +1772,8 @@ void OnHello(ENetPeer* peer, const picojson::object& msg)
       p.last_connect = {};
       AddLog(fmt::format("player {} lost the link on its side: linking again", slot + 1));
     }
+    if (lower_is_me && !p.hello && peer->host == s.host)
+      ConnectWhereItCameFrom(p, peer->address);
     return;  // the other connection is the one both keep; this one idles until it drops
   }
   // IPv6 (Online/Ipv6.h): the lower slot's connection over IPv6 is kept only once that slot says
@@ -2907,6 +2953,20 @@ bool TestBlocked(const ENetAddress& from)
   return false;
 }
 
+// Tests (the harness): PPR_TEST_ROOM_WRONG_PORT=<connect code>[,...]: this player takes those room
+// members' ports as one more than the server gave, as when a member's router gives the server one
+// port and this player another (bug report #724). Their own connections still come in.
+u16 TestWrongPort(const std::string& code, u16 port)
+{
+  static const std::string wrong = [] {
+    const char* e = std::getenv("PPR_TEST_ROOM_WRONG_PORT");
+    return e && *e ? fmt::format(",{},", e) : std::string();
+  }();
+  if (port == 0 || wrong.empty() || wrong.find(fmt::format(",{},", code)) == std::string::npos)
+    return port;
+  return static_cast<u16>(port + 1);
+}
+
 // Net thread, ENet's intercept: each datagram the session's host receives, before ENet reads it.
 // It reads the acknowledgements in it (OnAck) and leaves the datagram to ENet as ever.
 int ENET_CALLBACK InterceptAcks(ENetHost* host, ENetEvent*)
@@ -3446,17 +3506,18 @@ constexpr auto MEMBER_CONNECT_AFTER = std::chrono::milliseconds(750);
 // endpoint), and whether this side may connect to it yet.
 bool MayConnect(PeerLink& p, Clock::time_point now)
 {
-  const std::string to = fmt::format("{}:{}", p.host, p.port);
+  const auto [host, port] = ConnectTarget(p);
+  const std::string to = fmt::format("{}:{}", host, port);
   if (p.opened_to != to)
   {
     p.opened_to = to;
     p.opened_at = now;
     ENetAddress addr{};
     // Not to a LAN or chosen-network address, nor to this machine (the tests).
-    if (p.internet && enet_address_set_host(&addr, p.host.c_str()) == 0 &&
+    if (p.internet && enet_address_set_host(&addr, host.c_str()) == 0 &&
         reinterpret_cast<const u8*>(&addr.host)[0] != 127)
     {
-      addr.port = p.port;
+      addr.port = port;
       Common::ENet::OpenOurRouter(s.host->socket, addr);
       AddLog(fmt::format("opened our router toward player {} before connecting", p.slot + 1));
     }
@@ -3491,10 +3552,11 @@ void LogNoLink(PeerLink& p, Clock::time_point now)
           "" :
           fmt::format("; this player's endpoint probe to the server: {} (attempt {})",
                       s.probe.state, s.probe.attempts);
+  const auto [host, port] = ConnectTarget(p);
   AddLog(fmt::format("no link to player {} ({}) at {}:{} after {} s: {} attempts from here "
                      "(latest: {}), {} hellos on the other connection (only the lower slot's is "
                      "kept){}",
-                     p.slot + 1, p.code, p.host, p.port, after.count(), p.attempts, latest,
+                     p.slot + 1, p.code, host, port, after.count(), p.attempts, latest,
                      p.unkept_hellos, probe));
 }
 
@@ -3676,9 +3738,10 @@ void NetThread()
       }
       p.connecting = nullptr;
       ENetAddress addr{};
-      if (enet_address_set_host(&addr, p.host.c_str()) != 0)
+      const auto [host, port] = ConnectTarget(p);
+      if (enet_address_set_host(&addr, host.c_str()) != 0)
         continue;
-      addr.port = p.port;
+      addr.port = port;
       ENetPeer* peer = enet_host_connect(s.host, &addr, CHANNEL_COUNT, 0);
       if (peer)
       {
@@ -10242,7 +10305,7 @@ std::string BlankStartSave()
 
 bool KeepsStartSave()
 {
-  return !BlankStartSave().empty() && s.opts.keep_save;
+  return StartsBlank() && s.opts.keep_save;
 }
 
 bool IsArmed()
@@ -10463,6 +10526,8 @@ void SetRoom(int local_slot, const std::vector<RoomMember>& members)
         p.cand6 = nullptr;
         p.kept6 = false;
         p.hello = false;
+        p.from_host.clear();
+        p.from_port = 0;
         p.join_asked = false;
         p.epoch_at = -1;
         p.epoch_digest.clear();
@@ -10497,7 +10562,7 @@ void SetRoom(int local_slot, const std::vector<RoomMember>& members)
     const bool on_chosen = s.room_network.Contains(m->lan_host);
     const bool same_net = same_public || on_chosen;
     const std::string& host = same_net ? m->lan_host : m->host;
-    const u16 port = same_net ? m->lan_port : m->port;
+    const u16 port = TestWrongPort(m->code, same_net ? m->lan_port : m->port);
     if (host != p.host || port != p.port)
     {
       AddLog(fmt::format("room: player {} ({}) is reached at {}:{} ({})", slot + 1, m->code, host,
@@ -10507,6 +10572,8 @@ void SetRoom(int local_slot, const std::vector<RoomMember>& members)
                                        "internet"));
       p.host = host;
       p.port = port;
+      p.from_host.clear();
+      p.from_port = 0;
       p.last_connect = {};
     }
     p.internet = !same_net;

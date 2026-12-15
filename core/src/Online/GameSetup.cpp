@@ -124,8 +124,9 @@ struct PingCheck
 };
 PingCheck s_ping;
 
-// gmCharacterKind -> the name the game shows (P+ v3.2's roster).
-const char* CharName(u8 kind)
+// gmCharacterKind -> the name the game shows (P+ v3.2's roster), else the running build's own
+// (a BrawlEx mod's, read from its card: GameBuild::CharacterName), else "a character".
+std::string CharName(u8 kind)
 {
   switch (kind)
   {
@@ -172,8 +173,10 @@ const char* CharName(u8 kind)
   case 0x32: return "Roy";
   case 0x33: return "Mewtwo";
   case 0x35: return "Knuckles";
-  default: return "a character";
+  default: break;
   }
+  std::string name = GameBuild::CharacterName(kind);
+  return name.empty() ? "a character" : name;
 }
 
 using Extras = std::array<picojson::object, MAX_PORTS>;
@@ -1539,7 +1542,7 @@ picojson::object Status()
   return o;
 }
 
-const char* CharacterName(u8 kind)
+std::string CharacterName(u8 kind)
 {
   return CharName(kind);
 }

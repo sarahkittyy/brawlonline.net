@@ -430,7 +430,9 @@ inline JobTaskThread* JobSysCtx::initialize_worker(int64_t seed, void* data)
   void* m = JOB_ALIGNED_ALLOC(64, sizeof(JobTaskThread));
   JobTaskThread* thr = new (m) JobTaskThread(*this, count, seed, data);
   this->task[count] = thr;
-  this->task_count.store(count + 1, std::memory_order_relaxed);
+  /* release: a thread that sees the new count also sees task[count] (get_valid_job's acquire
+   * load). Relaxed let an ARM core see the count first and read task[count] as null. */
+  this->task_count.store(count + 1, std::memory_order_release);
   return thr;
 }
 
@@ -490,14 +492,16 @@ inline Job* JobTaskThread::get_valid_job(void)
     return j;
   Job* jar[64];
   uint16_t n = this->queue.multi_push_avail(63);
-  uint32_t count = this->ctx.task_count.load(std::memory_order_relaxed),
+  /* acquire: pairs with initialize_worker's release, so task[0..count) are all set */
+  uint32_t count = this->ctx.task_count.load(std::memory_order_acquire),
            next = this->rand.next() % count;
   for (uint32_t k = 0; k < count; k++)
   {
-    /* don't try to steal from myself */
-    if (this->ctx.task[next] != this)
+    JobTaskThread* victim = this->ctx.task[next];
+    /* don't try to steal from myself; a null slot is a worker not yet added */
+    if (victim != nullptr && victim != this)
     {
-      n = this->ctx.task[next]->queue.steal(n + 1, jar);
+      n = victim->queue.steal(n + 1, jar);
       if (n > 0)
       {
         if (n > 1)

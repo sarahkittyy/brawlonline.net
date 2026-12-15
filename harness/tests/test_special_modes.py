@@ -65,9 +65,10 @@ def match_special(g: Game) -> dict[str, Any]:
 
 
 def special_room(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str,
-                 test: str, ruleset: dict[str, Any]) -> tuple[Game, Game, str]:
+                 test: str, ruleset: dict[str, Any],
+                 before_pick: Callable[[Game], None] | None = None) -> tuple[Game, Game, str]:
     """A and B in a room playing `ruleset` (published by A, the room created from the launcher's
-    box): A, B and the room code."""
+    box): A, B and the room code. `before_pick` runs on A's room CSS before A picks a character."""
     ua, ub = backend.create_user(f"{test[:4]}ah", "SPAH"), backend.create_user(f"{test[:4]}bj", "SPBJ")
     a = _boot(dolphin, "sp-a", backend, ua, gpu_backend, test, "gameplay", artifacts=SPECIAL_ART)
     b = _boot(dolphin, "sp-b", backend, ub, gpu_backend, test, "gameplay", artifacts=SPECIAL_ART)
@@ -81,6 +82,8 @@ def special_room(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance]
     v = until_view(a, lambda v: v["flags"] & ppom.RF_IN, "A in its room", timeout=60)
     code = v["code"]
     to_join_room(b)
+    if before_pick:
+        before_pick(a)
     pick(a)
     pick(b, right=2)
     type_room_code(b, code)
@@ -513,6 +516,60 @@ def test_stamina_hp(backend: OnlineBackend, dolphin: Callable[..., DolphinInstan
     rep = online_set.play_game(players, 1)
     assert setups[0] == setups[1], setups
     assert [p["hp"] for p in setups[0]["players"]] == [200, 120], setups[0]
+    assert rep["checksums"]["mismatches"] == 0, rep
+
+
+def match_names(g: Game) -> list[str]:
+    """The match players' names (gmGlobalModeMelee player +0x0C, 5 UTF-16 characters and a 0)."""
+    mm = u32(g, u32(g, GG) + MODE_MELEE)
+    raw = [g.c.read_mem(mm + MM_PLAYERS + PLAYER_SIZE * i + 0x0C, 12) for i in range(4)]
+    return [r.decode("utf-16-be").split("\0")[0] for r in raw]
+
+
+BOSS = "ＢＯＳＳ"   # P+'s Boss.asm: a tag with this name (or ｂｏｓｓ, Ｂｏｓｓ, ボス) is the boss
+
+
+def name_first_tag(g: Game, name: str) -> None:
+    """The save's first tag record (the CSS list's first tag, run/template-user's NoTap) renamed in
+    memory: g_GameGlobal+0x28 the save's name records, +0xE0 the first, 5 UTF-16 characters and a 0."""
+    rec = u32(g, u32(g, GG) + 0x28) + 0xE0
+    g.c.write_mem(rec, (name + "\0" * (6 - len(name))).encode("utf-16-be"))
+
+
+def test_boss_tag(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """Bug report #699: P+'s BOSS Characters in Special Modes (Project+/Boss.asm, a hook in Brawl's
+    Special setup that reads the match players' names). In a room with Mega size on, A plays with a
+    tag named ＢＯＳＳ: on both machines A is mega and B (no tag) plays plain, and the game ends with no
+    mismatch. Before, the names went into the match only after the setup, so its BOSS check saw
+    none and both were mega (scale 1.8)."""
+    def boss_tag(a: Game) -> None:
+        name_first_tag(a, BOSS)
+        # The panel's tag (muSelCharPlayerArea+0x1C8, the save's tag index), which the lock-in reads:
+        # the first record. (Brawl's tag list from the plate drops the first A here.)
+        a.c.write_mem(css_area(a) + 0x1C8, struct.pack(">I", 0))
+        a.steps("wait 10")
+        assert a.tag() == 0, a.tag()
+
+    a, b, _code = special_room(backend, dolphin, gpu_backend, "sp-boss",
+                               ruleset_with("Boss", special={"size": "mega"}), before_pick=boss_tag)
+    players = [a, b]
+    a.steps("tap START 8", "wait 40")
+    _wait(lambda: ppom.read_room(b.c, ppom.find_block(b.c))["slots"][0]["bits"] & ppom.SLOT_READY, 20, "B sees A ready")
+    b.steps("tap START 8", "wait 10")
+    online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running" for g in players), 240,
+                    "both in the match")
+    a.steps("wait 200")
+    setups = [match_special(g) for g in players]
+    names = [match_names(g) for g in players]
+    for g in players:
+        g.shot("match")
+    print("boss setups", setups, names)
+    rep = online_set.play_game(players, 1)
+    assert names == [[BOSS, "", "", ""]] * 2, names
+    assert setups[0] == setups[1], setups
+    boss, other = setups[0]["players"]
+    assert boss["scale"] > 1.0, setups[0]
+    assert other["scale"] == 1.0 and other["gravity"] == 1.0, setups[0]
     assert rep["checksums"]["mismatches"] == 0, rep
 
 

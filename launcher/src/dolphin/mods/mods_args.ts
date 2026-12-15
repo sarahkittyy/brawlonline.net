@@ -23,7 +23,8 @@ export type ModsRoomArg =
       /** The folder of the save files the lobby's game starts from (room_save.ts; `build.save` is their key). */
       start_save?: string;
       /** `start_save` is the host's store as it is: a host who starts the lobby alone plays the store itself (its
-       * Mii data and Brawl's collect.vff too). */
+       * Mii data and Brawl's collect.vff too). Without `start_save`: the store has no save, and the host's game keeps
+       * what it writes in it, with other players too (bug report #725). */
       start_save_is_store?: boolean;
     }
   /** `sd_sync`: the player's answer to the SD card question, asked before Dolphin started (Dolphin

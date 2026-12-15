@@ -300,7 +300,26 @@ describe("lobby saves of every game", () => {
     );
     expect(host).not.toHaveProperty("start_save");
     expect(host.build).not.toHaveProperty("save");
+    // The store's save is not kept over: the game played none of it.
+    expect(host).not.toHaveProperty("start_save_is_store");
     expect(starter).not.toHaveProperty("start_save");
+  });
+
+  it("keep a GameCube host's first save when its card has none yet", async () => {
+    // Bug report #725 (MAGI#806, launcher 0.2.48: Kirby Air Ride hosted with 3 others kept no save): with
+    // no save in the store the host started like every starter, from an empty card that was never written back, so
+    // the store never got a first save. The empty store is the host's start: its game keeps what it writes.
+    const user = path.join(tmp, "netplay", "User");
+    const { host, starter } = await lobbyOf(
+      await oldBuild("kar", { platform: "gamecube", gameId: "GKYE01" }),
+      {},
+      (hash) => path.join(saveStoreDir(user, hash), "GC"),
+    );
+    expect(host).toMatchObject({ lobby: true, start_save_is_store: true });
+    expect(host).not.toHaveProperty("start_save");
+    expect(host.build).not.toHaveProperty("save");
+    expect(starter).not.toHaveProperty("start_save");
+    expect(starter).not.toHaveProperty("start_save_is_store");
   });
 });
 

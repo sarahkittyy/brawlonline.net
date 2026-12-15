@@ -613,7 +613,10 @@ std::optional<Machine::Options> FromEnvironment(std::string* error)
   if (host || starter)
   {
     opts.start_save = Str(o, "start_save", 4096);
-    opts.keep_save = host && !opts.start_save.empty();
+    // The host keeps its game's save: one it started from, or a store with none yet (the
+    // launcher's start_save_is_store without a start_save), whose first save would otherwise be
+    // thrown away at every start with others (bug report #725: Kirby Air Ride never saved).
+    opts.keep_save = host && (!opts.start_save.empty() || Flag(o, "start_save_is_store", false));
     build_save = build ? Str(*build, "save", BUILD_HASH_LEN + 1) : "";
     if (!ValidHash(build_save) || opts.start_save.empty())
       build_save.clear();

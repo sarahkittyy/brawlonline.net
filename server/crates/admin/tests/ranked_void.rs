@@ -195,6 +195,33 @@ async fn voiding_a_set_rerates_every_later_set() {
     e2e::drop_db(&name).await;
 }
 
+/// Voiding a player's latest set leaves their evidence where their previous set did, not lowered
+/// for the time away before the voided set: the next settle counts that time from the previous set
+/// again (2026-12-15, bug report #717's two voids: the first left it lowered, and the second was
+/// refused because `ratings` no longer replayed).
+#[tokio::test]
+async fn voiding_a_latest_set_keeps_the_time_away_for_the_next_set() {
+    let (pool, name) = e2e::fresh_db().await.expect("postgres (see server/README.md)");
+    let url = e2e::db_url(&name).await.unwrap();
+    let a = store::create_user(&pool, "zz-void-l@example.test", "x", "ann").await.unwrap().uid;
+    let b = store::create_user(&pool, "zz-void-m@example.test", "x", "bo").await.unwrap().uid;
+    let sets = [won("l-1", a, b), won("l-2", b, a), won("l-3", a, b)];
+    play(Some(&pool), &sets, &sets).await;
+    let (ok, text) = run(&url, &["ranked", "void", "l-3", "--reason", "test"]).await;
+    assert!(ok, "{text}");
+    let expected = play(None, &sets[..2], &sets).await;
+    for p in [a, b] {
+        let settled: f64 =
+            sqlx::query_scalar("SELECT settled FROM ratings WHERE uid = $1").bind(p).fetch_one(&pool).await.unwrap();
+        assert!((settled - expected[&p].settled).abs() < 1e-9, "{p}: {settled} {:?}", expected[&p]);
+    }
+    // So the history replays, and an earlier set can be voided after it.
+    let (ok, text) = run(&url, &["ranked", "void", "l-1", "--reason", "test"]).await;
+    assert!(ok, "{text}");
+    pool.close().await;
+    e2e::drop_db(&name).await;
+}
+
 #[tokio::test]
 async fn a_history_that_does_not_replay_is_refused() {
     let (pool, name) = e2e::fresh_db().await.expect("postgres (see server/README.md)");

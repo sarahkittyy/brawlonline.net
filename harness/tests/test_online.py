@@ -425,7 +425,7 @@ def test_search_expires(dolphin: Callable[..., DolphinInstance]) -> None:
 
 def test_mm_server_unreachable(backend: OnlineBackend,
                                dolphin: Callable[..., DolphinInstance]) -> None:
-    """Nobody on the configured port: Slippi's 20 x 500 ms connect, then its message."""
+    """Nobody on the configured port: Slippi's 20 x 500 ms connect, then our line (#697)."""
     from ppharness.instance import find_free_port
     import socket
     me = backend.create_user("lou", "LOU")
@@ -434,5 +434,6 @@ def test_mm_server_unreachable(backend: OnlineBackend,
     _logged_in(inst, me)
     t0 = time.monotonic()
     st = _search_error(inst, timeout=30, code="ZZ#1")
-    assert st["error"] == "Failed to connect to mm server" and st["error_source"] == "client"
+    assert st["error"] == "Can't reach the server.\nA VPN or firewall can block it."
+    assert st["error_source"] == "client"
     assert 9 <= time.monotonic() - t0 <= 20

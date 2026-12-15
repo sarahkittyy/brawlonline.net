@@ -8,6 +8,7 @@
 #pragma once
 
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -51,4 +52,17 @@ std::optional<OpenedFat> OpenFat(File::IOFile& image, u64 image_size);
 // box's models come from P+'s own menu archive on the player's card).
 std::optional<std::vector<u8>> ReadCardFile(File::IOFile& image, u64 image_size,
                                             std::string_view path, u64 max_size);
+
+struct CardFile
+{
+  std::string name;  // the long name, else the short one
+  std::vector<u8> bytes;
+};
+// The files of one folder (not its folders), by its path from the root as ReadCardFile's ("" the
+// root), in the folder's order: at most `max_files`, and none larger than `max_size` (skipped, as
+// one whose cluster chain is broken). Nullopt when there is no such folder (Online/GameBuild.h:
+// the BrawlEx configs that name a mod's characters).
+std::optional<std::vector<CardFile>> ReadCardFolder(File::IOFile& image, u64 image_size,
+                                                    std::string_view path, u64 max_size,
+                                                    size_t max_files);
 }  // namespace Machine::SDCard

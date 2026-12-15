@@ -137,88 +137,85 @@ std::optional<OpenedFat> OpenFat(File::IOFile& image, u64 image_size)
   return opened;
 }
 
-std::optional<std::vector<u8>> ReadCardFile(File::IOFile& image, u64 image_size,
-                                            std::string_view path, u64 max_size)
+namespace
 {
-  const std::optional<OpenedFat> opened = OpenFat(image, image_size);
-  if (!opened)
-    return std::nullopt;
-  const FatVolume& v = opened->volume;
-  const u64 cluster_bytes = v.ClusterBytes();
-  const u64 last_cluster = v.cluster_count + 1;
-  auto cluster_offset = [&](u32 c) { return v.data_offset + u64{c - 2} * cluster_bytes; };
-  // A chain's clusters, at most `limit` (a loop or a crafted chain ends there).
-  auto chain = [&](u32 first, u64 limit) {
-    std::vector<u32> out;
-    u32 c = first;
-    while (c >= 2 && c <= last_cluster && out.size() < limit)
-    {
-      out.push_back(c);
-      const u32 e = opened->Entry(c);
-      if (opened->EndOfChain(e))
-        break;
-      c = e;
-    }
-    return out;
-  };
-  auto read_clusters = [&](const std::vector<u32>& clusters, u64 bytes) -> std::optional<std::vector<u8>> {
-    std::vector<u8> out(static_cast<size_t>(bytes));
-    u64 done = 0;
-    for (const u32 c : clusters)
-    {
-      if (done >= bytes)
-        break;
-      const u64 n = std::min(cluster_bytes, bytes - done);
-      if (!image.Seek(static_cast<s64>(cluster_offset(c)), File::SeekOrigin::Begin) ||
-          !image.ReadBytes(out.data() + done, static_cast<size_t>(n)))
-      {
-        return std::nullopt;
-      }
-      done += n;
-    }
-    if (done < bytes)
-      return std::nullopt;
-    return out;
-  };
-  const auto lower = [](std::string s) {
-    for (char& c : s)
-      c = static_cast<char>(c >= 'A' && c <= 'Z' ? c + 32 : c);
-    return s;
-  };
+// One directory entry: a file or a folder.
+struct DirEntry
+{
+  std::string name;        // the long name, else the short one
+  std::string short_name;  // 8.3
+  u32 first = 0;           // its first cluster
+  u64 size = 0;
+  bool dir = false;
+};
 
-  // The directory being searched: FAT16's fixed root (cluster 0) or a cluster chain.
-  u32 dir_cluster = v.fat32 ? v.root_cluster : 0;
-  std::string_view rest = path;
-  while (!rest.empty())
+std::string Lower(std::string s)
+{
+  for (char& c : s)
+    c = static_cast<char>(c >= 'A' && c <= 'Z' ? c + 32 : c);
+  return s;
+}
+
+// An opened volume's folders and files.
+class CardReader
+{
+public:
+  CardReader(File::IOFile& image, const OpenedFat& opened) : m_image(image), m_opened(opened) {}
+
+  // The entry at `path` from the root ("Project+/pf", any case, long or short names), or
+  // nullopt; a folder on the way that is a file, or a broken chain, is none.
+  std::optional<DirEntry> Find(std::string_view path) const
   {
-    const size_t slash = rest.find('/');
-    const std::string want = lower(std::string(rest.substr(0, slash)));
-    rest = slash == std::string_view::npos ? std::string_view{} : rest.substr(slash + 1);
-    const bool last = rest.empty();
+    u32 dir_cluster = Root();
+    std::string_view rest = path;
+    while (true)
+    {
+      const size_t slash = rest.find('/');
+      const std::string want = Lower(std::string(rest.substr(0, slash)));
+      rest = slash == std::string_view::npos ? std::string_view{} : rest.substr(slash + 1);
+      const auto entries = ReadDir(dir_cluster);
+      if (!entries)
+        return std::nullopt;
+      const auto found = std::find_if(entries->begin(), entries->end(), [&](const DirEntry& e) {
+        return Lower(e.name) == want || Lower(e.short_name) == want;
+      });
+      if (found == entries->end())
+        return std::nullopt;
+      if (rest.empty())
+        return *found;
+      if (!found->dir || found->first < 2)
+        return std::nullopt;
+      dir_cluster = found->first;
+    }
+  }
+
+  // The entries of the folder at `cluster` (0: FAT16's fixed root), at most 2 MiB of them.
+  std::optional<std::vector<DirEntry>> ReadDir(u32 cluster) const
+  {
+    const FatVolume& v = m_opened.volume;
     std::vector<u8> dir;
-    if (dir_cluster == 0)
+    if (cluster == 0)
     {
       if (v.fat32 || v.root_dir_bytes == 0 || v.root_dir_bytes > (2ull << 20))
         return std::nullopt;
       dir.resize(static_cast<size_t>(v.root_dir_bytes));
-      if (!image.Seek(static_cast<s64>(v.root_dir_offset), File::SeekOrigin::Begin) ||
-          !image.ReadBytes(dir.data(), dir.size()))
+      if (!m_image.Seek(static_cast<s64>(v.root_dir_offset), File::SeekOrigin::Begin) ||
+          !m_image.ReadBytes(dir.data(), dir.size()))
       {
         return std::nullopt;
       }
     }
     else
     {
-      const auto clusters = chain(dir_cluster, (2ull << 20) / cluster_bytes + 1);
-      auto bytes = read_clusters(clusters, clusters.size() * cluster_bytes);
+      const auto clusters = Chain(cluster, (2ull << 20) / v.ClusterBytes() + 1);
+      auto bytes = ReadClusters(clusters, clusters.size() * v.ClusterBytes());
       if (!bytes)
         return std::nullopt;
       dir = std::move(*bytes);
     }
-    std::optional<std::pair<u32, u64>> found;  // first cluster, size
-    bool found_dir = false;
+    std::vector<DirEntry> out;
     std::u16string long_name;
-    for (size_t pos = 0; pos + 32 <= dir.size() && !found; pos += 32)
+    for (size_t pos = 0; pos + 32 <= dir.size(); pos += 32)
     {
       const u8* e = &dir[pos];
       if (e[0] == 0x00)
@@ -256,29 +253,119 @@ std::optional<std::vector<u8>> ReadCardFile(File::IOFile& image, u64 image_size,
       std::string ext(reinterpret_cast<const char*>(e + 8), 3);
       base.erase(base.find_last_not_of(' ') + 1);
       ext.erase(ext.find_last_not_of(' ') + 1);
-      const std::string short_name = ext.empty() ? base : base + "." + ext;
-      const std::string name = long_name.empty() ? short_name : UTF16ToUTF8(long_name);
+      DirEntry entry;
+      entry.short_name = ext.empty() ? base : base + "." + ext;
+      entry.name = long_name.empty() ? entry.short_name : UTF16ToUTF8(long_name);
       long_name.clear();
-      if (lower(name) != want && lower(short_name) != want)
-        continue;
-      const u32 first = (v.fat32 ? (u32{LE16(e + 20)} << 16) : 0) | LE16(e + 26);
-      found = std::pair{first, u64{LE32(e + 28)}};
-      found_dir = (attr & 0x10) != 0;
+      entry.first = (v.fat32 ? (u32{LE16(e + 20)} << 16) : 0) | LE16(e + 26);
+      entry.size = LE32(e + 28);
+      entry.dir = (attr & 0x10) != 0;
+      out.push_back(std::move(entry));
     }
-    if (!found || found_dir == last)
-      return std::nullopt;
-    if (!last)
-    {
-      dir_cluster = found->first;
-      if (dir_cluster < 2)
-        return std::nullopt;
-      continue;
-    }
-    const u64 size = found->second;
-    if (size > max_size)
-      return std::nullopt;
-    return read_clusters(chain(found->first, size / cluster_bytes + 1), size);
+    return out;
   }
-  return std::nullopt;
+
+  // A file's bytes, or nullopt when it is larger than `max_size` or its chain is broken.
+  std::optional<std::vector<u8>> ReadFile(const DirEntry& file, u64 max_size) const
+  {
+    if (file.dir || file.size > max_size)
+      return std::nullopt;
+    return ReadClusters(Chain(file.first, file.size / m_opened.volume.ClusterBytes() + 1),
+                        file.size);
+  }
+
+  // The root folder: FAT16's fixed one (0) or FAT32's first cluster.
+  u32 Root() const { return m_opened.volume.fat32 ? m_opened.volume.root_cluster : 0; }
+
+private:
+  // A chain's clusters, at most `limit` (a loop or a crafted chain ends there).
+  std::vector<u32> Chain(u32 first, u64 limit) const
+  {
+    const u64 last_cluster = m_opened.volume.cluster_count + 1;
+    std::vector<u32> out;
+    u32 c = first;
+    while (c >= 2 && c <= last_cluster && out.size() < limit)
+    {
+      out.push_back(c);
+      const u32 e = m_opened.Entry(c);
+      if (m_opened.EndOfChain(e))
+        break;
+      c = e;
+    }
+    return out;
+  }
+
+  std::optional<std::vector<u8>> ReadClusters(const std::vector<u32>& clusters, u64 bytes) const
+  {
+    const FatVolume& v = m_opened.volume;
+    const u64 cluster_bytes = v.ClusterBytes();
+    std::vector<u8> out(static_cast<size_t>(bytes));
+    u64 done = 0;
+    for (const u32 c : clusters)
+    {
+      if (done >= bytes)
+        break;
+      const u64 n = std::min(cluster_bytes, bytes - done);
+      if (!m_image.Seek(static_cast<s64>(v.data_offset + u64{c - 2} * cluster_bytes),
+                        File::SeekOrigin::Begin) ||
+          !m_image.ReadBytes(out.data() + done, static_cast<size_t>(n)))
+      {
+        return std::nullopt;
+      }
+      done += n;
+    }
+    if (done < bytes)
+      return std::nullopt;
+    return out;
+  }
+
+  File::IOFile& m_image;
+  const OpenedFat& m_opened;
+};
+}  // namespace
+
+std::optional<std::vector<u8>> ReadCardFile(File::IOFile& image, u64 image_size,
+                                            std::string_view path, u64 max_size)
+{
+  const std::optional<OpenedFat> opened = OpenFat(image, image_size);
+  if (!opened || path.empty())
+    return std::nullopt;
+  const CardReader reader(image, *opened);
+  const std::optional<DirEntry> file = reader.Find(path);
+  if (!file || file->dir)
+    return std::nullopt;
+  return reader.ReadFile(*file, max_size);
+}
+
+std::optional<std::vector<CardFile>> ReadCardFolder(File::IOFile& image, u64 image_size,
+                                                    std::string_view path, u64 max_size,
+                                                    size_t max_files)
+{
+  const std::optional<OpenedFat> opened = OpenFat(image, image_size);
+  if (!opened)
+    return std::nullopt;
+  const CardReader reader(image, *opened);
+  u32 cluster = reader.Root();
+  if (!path.empty())
+  {
+    const std::optional<DirEntry> folder = reader.Find(path);
+    if (!folder || !folder->dir || folder->first < 2)
+      return std::nullopt;
+    cluster = folder->first;
+  }
+  const auto entries = reader.ReadDir(cluster);
+  if (!entries)
+    return std::nullopt;
+  std::vector<CardFile> out;
+  for (const DirEntry& e : *entries)
+  {
+    if (out.size() >= max_files)
+      break;
+    if (e.dir)
+      continue;
+    if (auto bytes = reader.ReadFile(e, max_size))
+      out.push_back(CardFile{e.name, std::move(*bytes)});
+  }
+  return out;
 }
 }  // namespace Machine::SDCard

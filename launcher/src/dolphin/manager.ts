@@ -130,10 +130,14 @@ import {
   recordCardInPlace,
 } from "./install/sd_card_in_place";
 import { DolphinInstance, MacOsRosettaRequiredError, PlaybackDolphinInstance } from "./instance";
+import { deleteOversizedLogs, endLeftoverMakers } from "./leftover_makers";
+import { endMaker, trackMaker } from "./maker_process";
 import { activeCardCodes, extractCardCodes } from "./mods/card_codes";
+import { fighterRelocFix } from "./mods/fighter_relocs";
 import { findModTextures } from "./mods/mod_textures";
 import type { ModsOfflineSaves, ModsRoomArg } from "./mods/mods_args";
 import { buildModsDolphinArgs } from "./mods/mods_args";
+import type { CardFile } from "./mods/netplay_menu";
 import { netplayMenuFix } from "./mods/netplay_menu";
 import { netplayStageSwitchFix } from "./mods/netplay_stages";
 import { adoptOwnGame, MOD_CARD_COPY_PREFIX, planCardCopies, releaseOwnGames } from "./mods/one_card";
@@ -1644,8 +1648,10 @@ export class DolphinManager {
     Preconditions.checkState(this.netplayDolphinInstance == null, this.netplayOpenMessage());
     this._assertNoBrawlbackMatch();
     await this.launchGate();
-    // A downloaded game's card plays here as it came: our online files come off it first.
-    await this._plainDownloadedCard(build.sdPath);
+    // A downloaded game's card plays here as it came: our online files come off it first. Played alone, a mod of
+    // P+ keeps one: its netplay Code Menu's activation as its offline menu has it (bug report #705: vBrawl and Combo
+    // Mode have it OFF there, and their Netplay Launcher is the only one the store has). A room keeps the card's own.
+    await this._plainDownloadedCard(build.sdPath, room ? [] : await this._offlineCodeMenuFix(build));
     const installation = this.getInstallation(DolphinLaunchType.NETPLAY);
     await this._repairBundledDolphin();
     const dolphinPath = await installation.findDolphinExecutable();
@@ -1966,9 +1972,37 @@ export class DolphinManager {
       log: (message) => log.warn(message),
     });
     const makers = this.snapshotMakers;
-    // A maker plays a game's card: after the start's move to one card per game.
-    void this.cardMigration.finally(() => makers.start());
+    // A maker plays a game's card: after the start's move to one card per game, and after what an earlier launcher's
+    // makers left behind is cleared (a maker still running, an oversized log).
+    void this.cardMigration
+      .finally(() => this._clearLeftoverMakers().catch((err) => log.warn(`Leftover snapshot makers: ${err}`)))
+      .finally(() => makers.start());
     setInterval(() => void this._snapshotRequest().catch((err) => log.error(err)), 500);
+  }
+
+  /**
+   * Once at the start (dolphin/leftover_makers.ts): kills the snapshot makers an earlier launcher left running (one
+   * that quit while its maker ran), then deletes the logs far past their size in the makers' and EmissaryRecomp's
+   * Logs folders (board card, 2026-12-15: a Linux maker left running wrote a 56 GiB console.log).
+   */
+  private async _clearLeftoverMakers(): Promise<void> {
+    const emissary = this.emissary?.();
+    const dolphinMaker = path.join(this.netplayFolder(), "snapshot-maker");
+    const folders = [dolphinMaker, ...(emissary ? [emissary.makerRoot] : [])];
+    const say = (message: string) => log.warn(message);
+    await endLeftoverMakers(folders, say);
+    const roots = [{ folder: path.join(dolphinMaker, "User", "Logs"), own: false }];
+    if (emissary) {
+      roots.push(
+        { folder: path.join(emissary.makerUserData, "Logs"), own: false },
+        { folder: path.join(emissary.userData, "Logs"), own: true },
+        { folder: path.join(emissary.playbackUserData, "Logs"), own: true },
+      );
+    }
+    const freed = await deleteOversizedLogs(roots, say);
+    if (freed > 0) {
+      say(`Oversized logs deleted: ${(freed / 1024 ** 3).toFixed(1)} GB freed`);
+    }
   }
 
   /** The start's move to one card per game (`startCardMigration`): a game's card waits for it. */
@@ -2317,6 +2351,7 @@ export class DolphinManager {
       stdio: "ignore",
       windowsHide: true,
     });
+    trackMaker(child);
     try {
       if (child.pid) {
         os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
@@ -2331,12 +2366,12 @@ export class DolphinManager {
         resolve(ok);
       };
       const onAbort = () => {
-        child.kill();
+        endMaker(child, (m) => log.warn(m));
         done(false);
       };
       const timer = setTimeout(() => {
         log.warn(`The game switch snapshot maker of ${target.name} took too long: ended`);
-        child.kill();
+        endMaker(child, (m) => log.warn(m));
         done(false);
       }, SNAPSHOT_MAKER_TIMEOUT_MS);
       signal.addEventListener("abort", onAbort);
@@ -2447,6 +2482,7 @@ export class DolphinManager {
         stdio: "ignore",
         windowsHide: true,
       });
+      trackMaker(child);
       try {
         if (child.pid && !waiting) {
           os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
@@ -2461,12 +2497,12 @@ export class DolphinManager {
           resolve(ok);
         };
         const onAbort = () => {
-          child.kill();
+          endMaker(child, (m) => log.warn(m));
           done(false);
         };
         const timer = setTimeout(() => {
           log.warn(`EmissaryRecomp's game switch snapshot maker of ${target.name} took too long: ended`);
-          child.kill();
+          endMaker(child, (m) => log.warn(m));
           done(false);
         }, SNAPSHOT_MAKER_TIMEOUT_MS);
         if (signal.aborted) {
@@ -3855,12 +3891,14 @@ export class DolphinManager {
       // And a card whose waiting room stage has no files (Raturdays): the room plays on another stage.
       // And a mod's netplay random stage switch (Cobalt ships P+'s): the mod's own casual list on.
       // And a random stage variant whose file the card lacks (Cobalt X's Shadow Moses): a stand-in.
+      // And a fighter whose moveset relocates a hitbox's number (REX's Master Chief): the entry off its table.
       // Made from the card's own files once per launcher, and kept beside the card (cardOnlineFiles).
       const makeFiles = async () => [
         ...(await netplayMenuFix(sourceImage, card.build.folder, logInfo)),
         ...(await roomStageFix(sourceImage, card.build.folder, logInfo)),
         ...(await netplayStageSwitchFix(sourceImage, card.build.folder, card.build.id, logInfo)),
         ...(await substageFix(sourceImage, card.build.folder, logInfo)),
+        ...(await fighterRelocFix(sourceImage, card.build.folder, logInfo)),
       ];
       const filesKey = `${card.build.id}|${app.getVersion()}${app.isPackaged ? "" : `|dev ${process.pid}`}`;
       if (await this._gamesShared()) {
@@ -3947,11 +3985,22 @@ export class DolphinManager {
     return result.image;
   }
 
+  /** A mod of P+'s netplay Code Menu fix for playing it alone (netplayMenuFix's activation): none for another game. */
+  private async _offlineCodeMenuFix(build: ModBuild): Promise<CardFile[]> {
+    if (!build.sdPath) {
+      return [];
+    }
+    const boot = this.getInstallation(DolphinLaunchType.NETPLAY).netplayLauncherDol;
+    const card = await identifyPlusFamilyCard(build, boot).catch(() => null);
+    return card ? await netplayMenuFix(build.sdPath, card.build.folder, (message) => log.info(message), true) : [];
+  }
+
   /**
    * A downloaded game's card as it came, before Other Games plays it (Play offline, a lobby): our plugin and online
-   * files off it again (a few small files). A card the player added is never written; nor one with nothing of ours.
+   * files off it again (a few small files), but `files`. A card the player added is never written; nor one with
+   * nothing of ours.
    */
-  private async _plainDownloadedCard(sdPath: string | null | undefined): Promise<void> {
+  private async _plainDownloadedCard(sdPath: string | null | undefined, files: CardFile[] = []): Promise<void> {
     const pplusCard = this.getInstallation(DolphinLaunchType.NETPLAY).sdCardImage;
     const ours = this.isDownloadedCard(sdPath)
       ? !(await this._gamesShared())
@@ -3961,14 +4010,15 @@ export class DolphinManager {
     }
     await this.cardMigration;
     const state = await readInPlaceState(sdPath);
-    if (!state || state.written.length === 0) {
+    if ((!state || state.written.length === 0) && files.length === 0) {
       return;
     }
     try {
       await this._cardJob(sdPath, () =>
         prepareCardInPlace({
           image: sdPath,
-          files: [],
+          files,
+          prune: false,
           inUse: this.playbackDolphinInstances.size > 0,
           log: (message) => log.info(message),
         }),

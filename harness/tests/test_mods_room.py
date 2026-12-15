@@ -155,6 +155,29 @@ def test_joiner_with_a_link_joins(backend: OnlineBackend, dolphin: Callable[...,
     assert f"machine: the session's clock: {host_rtc} (player 1's)" in _log(joiner), _log(joiner)[-3000:]
 
 
+def test_a_joiner_whose_router_shows_the_server_another_port_joins(
+        backend: OnlineBackend, dolphin: Callable[..., DolphinInstance]) -> None:
+    """Bug report #724: a player whose router gives each destination its own port never linked
+    with a REX room's host, though their P+ rooms played. The server saw one port, the player sent
+    to the host from another; both keep the lower slot's (the host's) connection, so the host's
+    attempts to the server's port went unanswered and the player's own connection, which came in,
+    was never kept. Here the host takes the joiner's port as one more than the server gave
+    (PPR_TEST_ROOM_WRONG_PORT). The host connects to where the joiner's connection came from, and
+    the joiner joins and plays."""
+    host_user = backend.create_user("hostw", "HSTW")
+    join_user = backend.create_user("joinw", "JNYW")
+    host, code = _host(dolphin, backend, "mods-wrongport-host", host_user,
+                       env={"PPR_TEST_ROOM_WRONG_PORT": join_user.connect_code})
+    joiner = _boot(dolphin, backend, "mods-wrongport-join", join_user,
+                   {"join": code, "build": BUILD, "controller": "gc", "sd_sync": "yes"})
+    _wait(lambda: "machine: running" in _log(joiner), 90, "the joiner's session running", interval=1)
+    log = _log(host)
+    m = re.search(r"player 2's own connection comes from \S+:(\d+), not \S+:(\d+) .*: connecting there", log)
+    assert m, log[-3000:]
+    assert int(m.group(2)) == int(m.group(1)) + 1, m.group(0)
+    assert not (joiner.client.call("mods_status").get("error")), joiner.client.call("mods_status")
+
+
 def test_joiners_stop_when_nobody_in_the_room_plays(backend: OnlineBackend,
                                                    dolphin: Callable[..., DolphinInstance]) -> None:
     """Bug report #203: DRAC#759 was joining DAN#707's REX room when DAN#707 closed their game;
@@ -1146,6 +1169,44 @@ def test_a_lobby_starts_a_gamecube_game_from_the_hosts_card(backend: OnlineBacke
     # Whatever the game wrote went back under the save's own name: never a second copy of it.
     kept = sorted(p.name for p in (host.user_dir / store).glob("*.gci"))
     assert kept in ([], [GC_SAVE.name]), kept
+    assert not list((joiner.user_dir / store).glob("*.gci"))
+
+
+def test_a_gamecube_hosts_card_with_no_save_yet_is_kept(backend: OnlineBackend,
+                                                        dolphin: Callable[..., DolphinInstance]) -> None:
+    """Bug report #725 (Kirby Air Ride hosted with 3 others kept no save): a host whose store has no
+    save yet (the launcher's start_save_is_store with no start_save) starts from an empty card like
+    every starter, and its card still goes back to its build's store at the end; a starter's not."""
+    if not GC_SAVE_DISC.is_file():
+        pytest.skip(f"no GameCube disc at {GC_SAVE_DISC}")
+    config = [*GC_CONFIG, "Logger.Logs.EXI=True"]
+    host_user = backend.create_user("lobbyge", "LBGE")
+    join_user = backend.create_user("lobbygf", "LBGF")
+    host = _boot(dolphin, backend, "mods-lobbygcnew-host", host_user,
+                 {"host": True, "lobby": True, "build": BUILD, "public": False, "controller": "gc",
+                  "start_save_is_store": True}, boot=GC_SAVE_DISC, config_args=config)
+    code = _wait(lambda: (host.client.call("mods_status").get("room") or {}).get("code"), 60, "the lobby's code")
+    joiner = _boot(dolphin, backend, "mods-lobbygcnew-join", join_user,
+                   {"join": code, "build": BUILD, "controller": "gc", "sd_sync": "yes", "starter": True},
+                   boot=GC_SAVE_DISC, config_args=config)
+    _wait(lambda: ((host.client.call("mods_status").get("room") or {}).get("slots") or [{}, {}])[1].get("starter"), 60,
+          "the starter in the lobby")
+    host.client.call("mods_request", op="start")
+    for inst in (host, joiner):
+        _wait(lambda: "machine: running" in _log(inst), 120, f"{inst.name}'s session running", interval=1)
+    time.sleep(10)
+    assert "the lobby started: booting with 1 other player(s), no save" in _room_log(host), _room_log(host)
+
+    def card_line(inst: DolphinInstance) -> str:
+        return next(line for line in _log(inst).splitlines() if ": a lobby's start, 0 save file(s)" in line)
+
+    assert "kept in" in card_line(host), card_line(host)
+    assert "kept in" not in card_line(joiner), card_line(joiner)
+    for inst in (host, joiner):
+        assert inst.client.call("machine_status").get("desyncs") == 0
+    for inst in (joiner, host):
+        inst.stop(timeout=60)
+    store = Path("Saves") / BUILD["hash"][:16] / "GC"
     assert not list((joiner.user_dir / store).glob("*.gci"))
 
 

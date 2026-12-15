@@ -5,7 +5,7 @@ import os from "os";
 import path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { addonTable, codeMenuEntries, lineMap, netplayMenuFix, remapIndex } from "./netplay_menu";
+import { activationAsOffline, addonTable, codeMenuEntries, lineMap, netplayMenuFix, remapIndex } from "./netplay_menu";
 
 const BASE = 0x804e0000;
 
@@ -100,6 +100,44 @@ describe("the Code Menu's lines", () => {
   });
 });
 
+/** `m` with the line `text`'s value (+8) and default (+0x10) set. */
+function withValue(m: ReturnType<typeof menu>, text: string, value: number): Buffer {
+  const out = Buffer.from(m.file);
+  out.writeUInt32BE(value, m.at[text] + 8);
+  out.writeUInt32BE(value, m.at[text] + 0x10);
+  return out;
+}
+
+// vBrawl's and Combo Mode's: the netplay menu's Code Menu Activation OFF (2), the offline one's Default (0).
+const offlineMenu = menu([
+  ["Autoskip Results Screen", 0x3c],
+  ["Code Menu Activation", 0x58],
+  ["Debug Mode", 0x2c],
+]);
+const netplayOff = withValue(offlineMenu, "Code Menu Activation", 2);
+netplayOff.writeUInt32BE(1, offlineMenu.at["Autoskip Results Screen"] + 8);
+netplayOff.writeUInt32BE(1, offlineMenu.at["Autoskip Results Screen"] + 0x10);
+
+describe("the netplay Code Menu's activation", () => {
+  it("takes the offline menu's activation, value and default, and nothing else (#705)", () => {
+    const fixed = activationAsOffline(netplayOff, offlineMenu.file)!;
+    const line = offlineMenu.at["Code Menu Activation"];
+    expect(fixed.readUInt32BE(line + 8)).toBe(0);
+    expect(fixed.readUInt32BE(line + 0x10)).toBe(0);
+    // Autoskip Results Screen keys the session by its default: still the netplay menu's.
+    expect(fixed.readUInt32BE(offlineMenu.at["Autoskip Results Screen"] + 0x10)).toBe(1);
+    const differ = [...fixed.keys()].filter((i) => fixed[i] !== netplayOff[i]);
+    expect(differ).toEqual([line + 11, line + 0x13]);
+  });
+
+  it("leaves a menu alone that has it already, or has no such line", () => {
+    expect(activationAsOffline(offlineMenu.file, offlineMenu.file)).toBeNull();
+    expect(activationAsOffline(withValue(offlineMenu, "Code Menu Activation", 1), netplayOff)).not.toBeNull();
+    expect(activationAsOffline(data.file, dnet.file)).toBeNull();
+    expect(activationAsOffline(netplayOff, data.file)).toBeNull();
+  });
+});
+
 describe("netplayMenuFix", () => {
   let root: string;
   let n = 0;
@@ -164,5 +202,29 @@ describe("netplayMenuFix", () => {
     expect(await netplayMenuFix(noIndex, "Project+")).toEqual([]);
     expect(await netplayMenuFix(noIndex, "Cobalt")).toEqual([]);
     expect(await netplayMenuFix(path.join(root, "missing.raw"), "Cobalt")).toEqual([]);
+  });
+
+  it("gives a netplay menu with its activation off the offline menu's, online and played alone (#705)", async () => {
+    const image = await card({
+      "/ComboMode+/rsbe/pf/menu3/data.cmnu": offlineMenu.file,
+      "/ComboMode+/rsbe/pf/menu3/dnet.cmnu": netplayOff,
+      "/ComboMode+/Source/CM_Addons/RAYDEBUG/Source.asm": Buffer.from("no index"),
+    });
+    const logs: string[] = [];
+    for (const alone of [false, true]) {
+      const fix = await netplayMenuFix(image, "ComboMode+/rsbe", (m) => logs.push(m), alone);
+      expect(fix.map((f) => f.sdPath)).toEqual(["/ComboMode+/rsbe/pf/menu3/dnet.cmnu"]);
+      expect(fix[0].data.equals(activationAsOffline(netplayOff, offlineMenu.file)!)).toBe(true);
+    }
+    expect(logs.join("\n")).toContain("activation off");
+  });
+
+  it("played alone, leaves a card's add-ons as they are", async () => {
+    const image = await card({
+      "/Cobalt/pf/menu3/data.cmnu": data.file,
+      "/Cobalt/pf/menu3/dnet.cmnu": dnet.file,
+      "/Cobalt/Source/CM_Addons/MECH_HUB/idx.dat": hub,
+    });
+    expect(await netplayMenuFix(image, "Cobalt", undefined, true)).toEqual([]);
   });
 });

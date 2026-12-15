@@ -15,6 +15,7 @@ import { delay } from "@common/delay";
 import { Preconditions } from "@common/preconditions";
 import { APP_ID, LEGACY_PRODUCT_NAMES, PRODUCT_NAME } from "@common/product";
 import { readTestMode } from "@common/test_mode";
+import { killMakersNow } from "@dolphin/maker_process";
 import { DolphinLaunchType } from "@dolphin/types";
 import { ipc_statsPageRequestedEvent } from "@replays/ipc";
 import { ipc_openSettingsModalEvent } from "@settings/ipc";
@@ -356,6 +357,11 @@ app.on("will-quit", (event) => {
   settingsSavedForQuit = true;
   void Promise.race([settingsManager.whenSaved(), delay(SETTINGS_SAVE_WAIT_MS)]).finally(() => app.quit());
 });
+
+// The hidden game switch snapshot makers end with the launcher: unseen, one left running would run until the PC shuts
+// down (dolphin/maker_process.ts). 'exit' too, for a quit that never gets to 'quit'.
+app.on("quit", () => killMakersNow());
+process.on("exit", () => killMakersNow());
 
 const waitForMainWindow = async () => {
   let retryIdx = 0;

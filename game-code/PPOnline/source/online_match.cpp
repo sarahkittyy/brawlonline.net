@@ -33,6 +33,7 @@
 #include "online.h"
 #include "online_menu.h"
 #include "ppom.h"
+#include "final_smash.h"
 #include "red_flash.h"
 #include "stage_legal.h"
 #include "training_room.h"
@@ -435,6 +436,44 @@ namespace OnlineMatch {
         OnlineMenu::setSlotColours(colour);
     }
 
+    // Each present player's name tag from their lock-in's port values into the player records at
+    // `players` (gmPlayerInitData +0x0C, 5 UTF-16 characters and a 0; zeros without a tag). The name
+    // is another machine's bytes and the HUD prints it as a format string, so '%' and control
+    // characters become spaces.
+    static void putNames(const PPOM::Session& se, u8* players)
+    {
+        for (int i = 0; i < se.numPlayers && i < 4; i++) {
+            if (!se.players[i].present) continue;
+            u16* name = (u16*)(players + i * PLAYER_SIZE + MM_NAME);
+            const PPOM::PortValues& pv = se.players[i].pv;
+            int n = 0;
+            for (; (pv.flags & PPOM::PV_TAG) && n < PPOM::TAG_CHARS && pv.tag[n]; n++) {
+                u16 c = pv.tag[n];
+                name[n] = (c < 0x20 || c == '%') ? (u16)' ' : c;
+            }
+            for (; n <= PPOM::TAG_CHARS; n++) name[n] = 0;
+        }
+    }
+
+    // The names are in the match players while the setup runs, too (bug report #699). P+'s "BOSS
+    // Characters in Special Modes" (Project+/Boss.asm, a hook at 0x806DF2D4 at the end of the Special
+    // setup's per-player loop) reads every match player's name: when one is ＢＯＳＳ, ｂｏｓｓ, Ｂｏｓｓ
+    // or ボス, only that player keeps the special rows (size, gravity, stamina, ...) and the others
+    // are set back to plain. Written only after the setup, every name was empty there: nobody was the
+    // boss and every player got the special rows. Both setups (Versus 0x806DCE94, Special 0x806DEE98)
+    // first make the match players from the CSS's records with fn_8005033C, which starts each one
+    // empty and takes its name only from this machine's save, through the record's tag index (0x78,
+    // none, online); a name in the CSS's record is not read. So the names go in right after it,
+    // while setupMatch runs a setup (s_namesFor), the same on every machine.
+    typedef void (*MatchPlayersFn)(u8* mm);
+    static MatchPlayersFn s_origMatchPlayers = NULL;
+    static const PPOM::Session* s_namesFor = NULL;
+    static void hkMatchPlayers(u8* mm)
+    {
+        s_origMatchPlayers(mm);
+        if (s_namesFor && mm && mm == gg(0x08)) putNames(*s_namesFor, mm + MM_PLAYERS);
+    }
+
     // Fill gmSelCharData from SESSION and run the Versus setup.
     static bool setupMatch(u8* seq)
     {
@@ -603,7 +642,9 @@ namespace OnlineMatch {
         u32* unlocks = record ? (u32*)(record + RECORD_UNLOCKS) : NULL;
         const u32 savedUnlocks = unlocks ? *unlocks : 0;
         if (unlocks) *unlocks = savedUnlocks | ASSIST_UNLOCKS;
+        s_namesFor = &se;   // hkMatchPlayers: the names go in as the setup makes the players
         ((VsSetupFn)(special ? SP_SETUP : VS_SETUP))(seq, se.stageKind);
+        s_namesFor = NULL;
         if (unlocks) *unlocks = savedUnlocks;
         // The match's controller numbers follow the in-game ports on both machines: the pad + 1
         // (gmPlayerInitData +0x07: GameCube 1-4, Wii Remotes 5-8).
@@ -615,19 +656,9 @@ namespace OnlineMatch {
         // (gmPlayerInitData +0x0C, 5 UTF-16 characters and a 0), which the HUD renders into the
         // tag over the fighter (fn_800E10B0; match_hud.cpp makes sure it is drawn). The tag index
         // (+0x18) stays 0x78: nothing reads this machine's save for another player's tag, and no
-        // tag records are written. The name is another machine's bytes and the HUD prints it as a
-        // format string, so '%' and control characters become spaces.
-        for (int i = 0; i < se.numPlayers && i < 4; i++) {
-            if (!se.players[i].present) continue;
-            u16* name = (u16*)(mm + MM_PLAYERS + i * PLAYER_SIZE + MM_NAME);
-            const PPOM::PortValues& pv = se.players[i].pv;
-            int n = 0;
-            for (; (pv.flags & PPOM::PV_TAG) && n < PPOM::TAG_CHARS && pv.tag[n]; n++) {
-                u16 c = pv.tag[n];
-                name[n] = (c < 0x20 || c == '%') ? (u16)' ' : c;
-            }
-            for (; n <= PPOM::TAG_CHARS; n++) name[n] = 0;
-        }
+        // tag records are written. They went in as the setup made the players (hkMatchPlayers, for
+        // P+'s BOSS tags) and are written again here, as the setup leaves them.
+        putNames(se, mm + MM_PLAYERS);
         // Stock control (the rules' stockControl, in a stock match or with regen as FRAME CONTROL:
         // set rule +5 = 2, applyRules):
         // each player's count, picked on their panel's STOCKS box and carried by their lock-in's
@@ -1928,6 +1959,7 @@ namespace OnlineMatch {
         api->syReplaceFuncRel(0x002466C0, reinterpret_cast<void*>(hkReadyGoProcess),
                               (void**)&s_readyGoProcess, 27 /* SORA_MELEE */);
         RedFlash::install(api);
+        FinalSmash::install(api);
         MatchHud::install(api);
         TrainingRoom::install(api);
         api->sySimpleHookRel(0x00036F64, reinterpret_cast<void*>(hookState3), 1 /* SORA_SCENE */);
@@ -1936,6 +1968,7 @@ namespace OnlineMatch {
         api->sySimpleHookRel(0x00037580, reinterpret_cast<void*>(hookState10), 1);
         api->sySimpleHook(0x80110550, reinterpret_cast<void*>(hookPadConfigSet));
         api->syReplaceFunc(0x80110368, reinterpret_cast<void*>(hkPlayerRumble), (void**)&s_origPlayerRumble);
+        api->syReplaceFunc(0x8005033C, reinterpret_cast<void*>(hkMatchPlayers), (void**)&s_origMatchPlayers);
         api->sySimpleHook(0x800F16DC, reinterpret_cast<void*>(hookSnapshot));
         api->sySimpleHookRel(0x00256EF0, reinterpret_cast<void*>(hookPauseResult), 27 /* SORA_MELEE */);
     }

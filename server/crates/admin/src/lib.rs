@@ -312,7 +312,9 @@ pub async fn void_ranked_set(
         let s = last[uid];
         let replayed = same_finals[uid].settled;
         anyhow::ensure!(
-            *rating == s.rating_after && *n == s.sets_before as i32 + 1 && *settled == replayed,
+            common::ranked::same_value(*rating, s.rating_after)
+                && *n == s.sets_before as i32 + 1
+                && common::ranked::same_value(*settled, replayed),
             "ratings row of {uid} ({rating}, {n} sets, settled {settled}) is not where its last rating change \
              left it ({}, {} sets, settled {replayed}); nothing was changed",
             s.rating_after,
@@ -347,7 +349,24 @@ pub async fn void_ranked_set(
     let score: HashMap<Uuid, f64> = own.iter().map(|s| (s.uid, s.score)).collect();
     let mut moved = vec![];
     for uid in &uids {
-        let (before, after) = (last[uid].rating_after, finals[uid]);
+        let (before, mut after) = (last[uid].rating_after, finals[uid]);
+        // A player whose only changes in the window were the set's own is left at the set's start,
+        // its evidence already lowered for the time away before it; but the next settle counts time
+        // away from their previous set again, so that time comes back off.
+        if let Some(gone) = own.iter().find(|s| s.uid == *uid && last[uid].id == s.id && s.settled_before.is_some()) {
+            let previous: Option<chrono::DateTime<chrono::Utc>> = sqlx::query_scalar(
+                "SELECT max(created_at) FROM rating_events WHERE uid = $1 AND game = $2 AND match_id <> $3
+                    AND created_at <= $4",
+            )
+            .bind(uid)
+            .bind(&game)
+            .bind(match_id)
+            .bind(gone.at)
+            .fetch_one(&mut *tx)
+            .await?;
+            after.settled =
+                common::ranked::unidle(after.settled, previous.map(|p| gone.at.timestamp() - p.timestamp()));
+        }
         let s = score.get(uid);
         sqlx::query(
             "UPDATE ratings SET rating = $2, sets_played = $3, wins = wins - $4, losses = losses - $5, settled = $7

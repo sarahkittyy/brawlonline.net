@@ -105,4 +105,28 @@ std::string MakeKey(std::string_view folder, std::string_view boot_sha256,
 std::vector<std::string> CodeFolders(std::string_view folder);
 // SHA-256 as lowercase hex.
 std::string Sha256Hex(const unsigned char* data, size_t size);
+
+// ---- A mod's own characters' names (bug report #723) ----
+// A BrawlEx build (REX, Raturdays, Cobalt, Combo Mode) has characters P+'s roster has not, and
+// the character select names them from the build's card: pf/BrawlEx/CosmeticConfig/CosmeticXX.dat
+// ("COSC", the name at 0x20, NUL-ended, at most 0x20 bytes). From kind 0x40 a gmCharacterKind is
+// its cosmetic's id (REX's 0x4F Cloud); below it a mod's own kind (REX's 0x34 Lyn, 0x36 Dr. Mario,
+// 0x37-0x3A Mega Man X, Ridley, Waluigi, Isaac) has the cosmetic its CSS slot names:
+// pf/BrawlEx/CSSSlotConfig/CSSSlotXX.dat ("CSSC", the kind at 0x10, the cosmetic at 0x13), for a
+// CSS slot below 0x40 (one from 0x40 is the kind itself, and its 0x10 is the records' character).
+// REX's card has no CSSSlot36/38/39/3A, and prod's REX games have those kinds: 0x10 is the kind.
+// A kind from 0x32 that no CSS slot plays (an L-load: REX's 0x3F Young Link) is its cosmetic's.
+using CharacterNames = std::array<std::string, 256>;
+struct ConfigFile
+{
+  std::string name;  // "Cosmetic4F.dat", "CSSSlot2A.dat" (any case)
+  std::vector<u8> bytes;
+};
+// The names of a build's characters from its two folders' files (pure): "" for a kind with none.
+// A name keeps only printable ASCII (what the character select's text draws).
+CharacterNames MakeCharacterNames(const std::vector<ConfigFile>& css_slots,
+                                  const std::vector<ConfigFile>& cosmetics);
+// The running build's name for a character (read from its card by Resolve), "" when it names none
+// (P+, vBrawl: no BrawlEx; a kind of P+'s roster is P+'s, GameSetup::CharacterName).
+std::string CharacterName(u8 kind);
 }  // namespace Online::GameBuild

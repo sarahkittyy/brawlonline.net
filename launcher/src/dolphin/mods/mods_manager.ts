@@ -1183,12 +1183,13 @@ export class ModsManager {
     });
     await this.launch(build, {
       host: true,
-      build: { ...roomBuild(build), ...(save ? { save: save.key } : {}) },
+      build: { ...roomBuild(build), ...(save?.key ? { save: save.key } : {}) },
       public: options.public,
       controller: await this.launchController(),
       lobby: true,
       ...(codes.length > 0 ? { codes, codeKeys: codes.map(codeKey) } : {}),
-      ...(save ? { start_save: save.dir, ...(save.store ? { start_save_is_store: true } : {}) } : {}),
+      ...(save?.dir ? { start_save: save.dir } : {}),
+      ...(save?.store ? { start_save_is_store: true } : {}),
     });
     if (options.search) {
       this.search = {
@@ -1445,12 +1446,14 @@ export class ModsManager {
    * for none (the game makes its own). The host's own save of the game: its store (a Wii game's title folder, a
    * GameCube game's memory card), which a catalog game's makers' save starts once; for a Brawl game with none yet, the
    * catalog's, else for the built-in P+ P+'s own (`NetplaySave`), without collect.vff, for which every machine adds
-   * P+'s empty one. `store`: the save is the store's as it is (a host who starts alone plays the store itself).
+   * P+'s empty one. `store`: the save is the store's as it is (a host who starts alone plays the store itself). With
+   * no save anywhere, `key` and `dir` are null and `store` true: the store is empty, so the host's game keeps what it
+   * writes there (bug report #725: a GameCube game hosted with others never saved, its card thrown away at the end).
    */
   private async hostSave(
     build: ModBuild,
     uid: string | null,
-  ): Promise<{ key: string; dir: string; store: boolean } | null> {
+  ): Promise<{ key: string; dir: string; store: boolean } | { key: null; dir: null; store: true } | null> {
     if (!uid || !build.hash) {
       return null;
     }
@@ -1495,8 +1498,8 @@ export class ModsManager {
       log.info(`${build.name}'s room starts from the save in ${source} (${packed.pack.length} bytes packed)`);
       return { key: packed.key, dir, store: source === own };
     }
-    log.info(`${build.name}'s room starts with no save (none yet)`);
-    return null;
+    log.info(`${build.name}'s room starts with no save (none yet): the host's game keeps what it writes`);
+    return { key: null, dir: null, store: true };
   }
 
   /**

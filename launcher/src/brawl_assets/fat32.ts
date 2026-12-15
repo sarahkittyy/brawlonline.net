@@ -313,6 +313,16 @@ export class FatImage {
     return out;
   }
 
+  /** A file's first `length` bytes (all of it when it is shorter), without reading the rest. */
+  async readFileHead(path: string, length: number): Promise<Buffer> {
+    const e = await this.stat(path);
+    if (!e || e.isDirectory) {
+      throw new Error(`FAT: no such file: ${path}`);
+    }
+    const n = Math.min(length, e.size);
+    return n === 0 ? Buffer.alloc(0) : (await this.readChain(e.firstCluster, n)).subarray(0, n);
+  }
+
   async readFile(path: string): Promise<Buffer> {
     const e = await this.stat(path);
     if (!e) {

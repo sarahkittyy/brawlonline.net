@@ -1,0 +1,116 @@
+"""A fighter goes into its Final Smash only while it has one (final_smash.cpp).
+
+Combo Mode 1.2.1's Marth goes from up taunt to his Final Smash (status 0x116) on a B press, its
+moveset's own term, Smash Ball or not. The plugin refuses a fighter's request for 0x116 while its
+Final work flag is off.
+
+Offline Versus on Combo Mode's template with the built plugin on the card (P+ has no such term;
+other builds are skipped), P1 Marth against P2 Mario on Final Destination. P1 taunts up and
+presses B during the taunt; the fighter's statuses are read every frame:
+
+- ``none``: no Final Smash: P1 taunts and is never in 0x116.
+- ``given``: P1 is given its Final Smash at the last countdown frame (PPR_GPRB_FORCE_FINAL=1:
+  ftManager::setFinal, as a broken Smash Ball does) under a gprb sync test: the same taunt and B
+  start it (0x116), so a fighter with one is not stopped, and no checksum differs.
+
+    PPHARNESS_TEMPLATE=run/scratch/combo/template PPHARNESS_DOLPHIN_DIR=run/bin/combo \
+    PPHARNESS_MOD_FOLDER=ComboMode+/rsbe python -m pytest harness/tests/test_final_smash_needs_one.py
+
+``PPHARNESS_PLUGIN=card`` keeps the card's own plugin (the check of a plugin without this).
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+from typing import Any, Callable, List
+
+import pytest
+
+from ppharness import brawl as B
+from ppharness import paths
+from ppharness.instance import DolphinInstance, InstanceConfig
+
+ROOT = paths.workspace_root()
+sys.path.insert(0, str(ROOT / "tools" / "sdcard"))
+import patch_sd  # noqa: E402
+
+pytestmark = [pytest.mark.dolphin, pytest.mark.gpu]
+
+PLUGIN_ENV = os.environ.get("PPHARNESS_PLUGIN") or ""
+PLUGIN = Path(PLUGIN_ENV or ROOT / "game-code" / "PPOnline" / "PPOnline.rel")
+STATUS_FINAL = 0x116
+STATUS_APPEAL = 0x10C
+# Per build: the menu route from the ONLINE page to the Versus CSS, the CSS ids of Marth and Mario.
+BUILDS = {
+    "ComboMode+/rsbe": (("B", "DUP", "DLEFT", "DLEFT", "A", "A"), (0x11, 0x00)),
+}
+
+
+def p1_status(c: Any) -> int:
+    for p in B.read_players(c.read_mem):
+        if p.port == 0 and p.action is not None:
+            return int(p.action)
+    return -1
+
+
+@pytest.mark.parametrize("final", ["none", "given"])
+def test_final_smash_needs_one(dolphin: Callable[..., DolphinInstance], gpu_backend: str, final: str) -> None:
+    keep_card_plugin = PLUGIN_ENV == "card"
+    if not keep_card_plugin and not PLUGIN.exists():
+        pytest.skip(f"{PLUGIN} not built (game-code/build.sh)")
+    folder = os.environ.get("PPHARNESS_MOD_FOLDER") or "Project+"
+    if folder not in BUILDS:
+        pytest.skip(f"no Final Smash taunt known for {folder}")
+    route, (marth, mario) = BUILDS[folder]
+    env = {"PPR_GPRB_FORCE_FINAL": "1"} if final == "given" else {}
+    inst = dolphin(f"fs-{final}", config=InstanceConfig(cpu_thread=True, video_backend=gpu_backend),
+                   client_timeout=60.0, env=env)
+    d = inst.create()
+    if not keep_card_plugin:
+        patch_sd.patch_image(d / "Wii" / "sd.raw", [(PLUGIN.read_bytes(), patch_sd.plugin_sd_path(PLUGIN))])
+    inst.launch()
+    inst.connect()
+    c = inst.client
+    c.wait_state("running", timeout=120)
+    B.wait_scene(c, [B.Scene.MAIN_MENU], 60 * 60)
+    B.step(c, 120)
+    for button in route:
+        B.tap(c, 0, [button], hold=4, release=4)
+        B.step(c, 60)
+    B.wait_scene(c, [B.Scene.CSS], 60 * 20)
+    B.step(c, 60)
+    B.write_rules(c, 1, 1)
+    B.wait_css_ready(c, [0, 1])
+    B.css_pick_character(c, 0, marth, timeout_frames=5400)
+    B.css_pick_character(c, 1, mario, timeout_frames=5400)
+    B.css_start(c, 0)
+    B.sss_pick_stage(c, B.STAGE_KIND["final_destination"], 0)
+    if final == "given":
+        c.call("gprb_synctest", distance=2, hash_regions=False, ports=3)
+    B.wait_match_start(c)
+    B.step(c, 120)
+    if final == "given":
+        assert c.call("gprb_status")["phase"] == "running"
+    assert p1_status(c) not in (-1, STATUS_FINAL), hex(p1_status(c))
+
+    # Up taunt, then B during it (Combo's AppealHi term: 0x116 on a B press).
+    B.tap(c, 0, ["DUP"], hold=3, release=1)
+    seen: List[int] = []
+    for _ in range(12):
+        B.step(c, 1)
+        seen.append(p1_status(c))
+    B.tap(c, 0, ["B"], hold=3, release=1)
+    for _ in range(90):
+        B.step(c, 1)
+        seen.append(p1_status(c))
+    print("P1 statuses:", " ".join(f"{s:#x}" for s in seen))
+    assert STATUS_APPEAL in seen, "P1 did not taunt"
+    if final == "none":
+        assert STATUS_FINAL not in seen, "a Final Smash without one"
+    else:
+        assert STATUS_FINAL in seen, "the Final Smash P1 had did not start"
+        st = c.call("gprb_status")
+        print("gprb_status:", st)
+        assert st.get("phase") == "running" and not st.get("desyncs_detected"), st.get("desync_log")
