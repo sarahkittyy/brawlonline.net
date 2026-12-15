@@ -35,18 +35,10 @@ pub async fn is_symlink(p: impl AsRef<Path>) -> bool {
     tokio::fs::symlink_metadata(p).await.is_ok_and(|m| m.file_type().is_symlink())
 }
 
-/// `fs.promises.unlink(p)` of a link (to a file or a folder: libuv removes a folder's link too).
+/// `fs.promises.unlink(p)` of a link (to a file or a folder: libuv removes a folder's link too), as
+/// libuv 1.46 does it (ppo-common's `node_fs::unlink_path`).
 pub async fn unlink(p: &str) -> Result<(), NodeError> {
-    match tokio::fs::remove_file(p).await {
-        Ok(()) => Ok(()),
-        Err(err) => {
-            #[cfg(windows)]
-            if tokio::fs::symlink_metadata(p).await.is_ok_and(|m| m.file_type().is_symlink()) {
-                return tokio::fs::remove_dir(p).await.map_err(|e| NodeError::from_io(&e, "unlink", p));
-            }
-            Err(NodeError::from_io(&err, "unlink", p))
-        }
-    }
+    ppo_common::node_fs::unlink_path(p).await
 }
 
 /// `fs.promises.symlink(target, path, "junction")`: a junction on Windows (to the absolute target),

@@ -96,4 +96,12 @@ so the real one ran in place of the one PATH names (in the test against PID 4242
 - `prepare_for_play` returns `Err` where the TypeScript's promise rejects (only when the staged version can't be
   switched to).
 - The bug-540 test (current.json held open as the game closes) holds the file without FILE_SHARE_DELETE: Rust's
-  rename (`ppo_common::move_tree`) replaces a file open with it (POSIX rename), which Node's MoveFileEx does not.
+  rename (`ppo_common::move_tree`) replaced a file open with it (POSIX rename), which Node's MoveFileEx does not.
+  (No longer a deviation: see below.)
+- File deletes, renames and copies are libuv's (ppo-common's `node_fs`): removeTree and moveTree are
+  `remove_tree_node(_with)` and `move_tree_node`, the program link's and the download's renames `node_fs::rename`
+  (MoveFileExW: EPERM on a held or read-only target), copies `node_fs::copy_file`, `fsx::unlink`, the card link's
+  unlink and Config.toml's temporary file `node_fs::unlink_path`, `rm(file, { force: true })` `node_fs::rm`. Rust's
+  delete freed at once the name of a file another program holds open shared for delete, where libuv leaves it
+  pending. `tests/ported/launch.rs`'s `cannot_link_the_card_over_an_old_one_another_program_holds_open` failed
+  with Rust's delete (the link was made).

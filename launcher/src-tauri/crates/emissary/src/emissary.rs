@@ -34,10 +34,10 @@ use std::sync::{Arc, Mutex, OnceLock};
 use futures::future::{BoxFuture, FutureExt, Shared};
 use ppo_common::fetch_error::{fetch_retrying, NO_ANSWER_RETRY_MS};
 use ppo_common::js;
-use ppo_common::move_tree::{move_tree, MoveTreeOptions};
+use ppo_common::move_tree::{move_tree_node as move_tree, MoveTreeOptions};
 use ppo_common::node_path::{self, basename, dirname, join};
 use ppo_common::node_spawn::{self, NodeChild, NodeChildOutput, NodeSpawnOptions, NodeStdio};
-use ppo_common::remove_tree::{remove_tree, remove_tree_with, RemoveTreeOptions};
+use ppo_common::remove_tree::{remove_tree_node as remove_tree, remove_tree_node_with as remove_tree_with, RemoveTreeOptions};
 use regex::Regex;
 use serde_json::{Map, Value};
 use sha2::Digest;
@@ -700,11 +700,7 @@ async fn write_file(file: &str, data: impl AsRef<[u8]>) -> EmissaryResult<()> {
 
 /// `fs.promises.rm(file, { force: true })` of a file.
 async fn rm_force(file: &str) -> EmissaryResult<()> {
-    match tokio::fs::remove_file(file).await {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(_) => ppo_common::node_fs::rm_recursive_force(file).await.map_err(Into::into),
-    }
+    ppo_common::node_fs::rm(file, ppo_common::node_fs::RmOptions { force: true, ..Default::default() }).await.map_err(Into::into)
 }
 
 /// `err` as the player should read it (disk_space.ts asDiskSpaceError): a disk-full error becomes
@@ -1551,9 +1547,9 @@ impl EmissaryRecomp {
         write_file(&join(&[&next, MIRROR_DONE]), done).await?;
         let swapped = async {
             if fsx::exists(dest).await {
-                tokio::fs::rename(dest, &old).await.map_err(|e| EmissaryError::io_dest(&e, "rename", dest, &old))?;
+                ppo_common::node_fs::rename(dest, &old).await.map_err(EmissaryError::from)?;
             }
-            tokio::fs::rename(&next, dest).await.map_err(|e| EmissaryError::io_dest(&e, "rename", &next, dest))
+            ppo_common::node_fs::rename(&next, dest).await.map_err(EmissaryError::from)
         };
         if let Err(err) = swapped.await {
             self.log(&format!("EmissaryRecomp: could not link {version_dir} into {dest} ({})", err.message()));
@@ -2001,8 +1997,8 @@ impl EmissaryRecomp {
                 return Err(EmissaryError::emissary(format!("Emissary {}'s download has no {name}.", release.version)));
             };
             let part = format!("{dest}.partial");
-            tokio::fs::copy(&found, &part).await.map_err(|e| EmissaryError::io_dest(&e, "copyfile", &found, &part))?;
-            tokio::fs::rename(&part, &dest).await.map_err(|e| EmissaryError::io_dest(&e, "rename", &part, &dest))?;
+            ppo_common::node_fs::copy_file(&found, &part, 0).await.map_err(EmissaryError::from)?;
+            ppo_common::node_fs::rename(&part, &dest).await.map_err(EmissaryError::from)?;
             Ok(())
         }
         .await;
@@ -2326,7 +2322,7 @@ pub fn link_tree<'a>(src: &'a str, dest: &'a str) -> BoxFuture<'a, EmissaryResul
                 let target = tokio::fs::read_link(&from).await.map_err(|e| EmissaryError::io(&e, "readlink", &from))?;
                 fsx::symlink(&target, Path::new(&to)).await?;
             } else if tokio::fs::hard_link(&from, &to).await.is_err() {
-                tokio::fs::copy(&from, &to).await.map_err(|e| EmissaryError::io_dest(&e, "copyfile", &from, &to))?;
+                ppo_common::node_fs::copy_file(&from, &to, 0).await.map_err(EmissaryError::from)?;
             }
         }
         Ok(())

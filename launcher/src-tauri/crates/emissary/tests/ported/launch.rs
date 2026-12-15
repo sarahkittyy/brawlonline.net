@@ -215,6 +215,45 @@ mod prepare_emissary_launch {
         assert_eq!(get(&env, "BRAWL_SD_VOLATILE_WRITES"), None);
         assert_eq!(get(&env, "BRAWL_EARLY_PRESENT"), Some("0"));
     }
+
+    /// The card link's `unlink` is libuv's (ppo-common's `node_fs::unlink_path`): an old sd.raw
+    /// another program holds open shared for delete stays pending, its name taken, so the new link
+    /// fails as in the original until that program closes it (Rust's delete freed the name at once
+    /// and the link was made).
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn cannot_link_the_card_over_an_old_one_another_program_holds_open() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let root = Scratch::new("launch-held-card");
+        let dir = root.path().join("held");
+        std::fs::create_dir_all(dir.join("NetplaySave").join("title")).unwrap();
+        std::fs::create_dir_all(dir.join("Wii")).unwrap();
+        let sd = card(root.path(), "held.raw", &[("/Project+/NETPLAY.GCT", "netplay codes"), ("/Project+/gc.txt", GC_TXT)]);
+        let user_data = dir.join("UserData");
+        std::fs::create_dir_all(&user_data).unwrap();
+        std::fs::write(user_data.join("sd.raw"), "an old card").unwrap();
+        let s = |p: &Path| p.to_string_lossy().into_owned();
+        let input = EmissaryLaunchInput {
+            user_data: s(&user_data),
+            game_folder: s(&dir.join("game")),
+            sd_card_image: sd,
+            netplay_save: s(&dir.join("NetplaySave")),
+            netplay_nand: s(&dir.join("Wii")),
+            online_user_folder: s(&dir.join("User")),
+            folder: None,
+            boot_file: None,
+            codeset: None,
+            card_writes: false,
+            present_at_copy: false,
+        };
+        // FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE.
+        let held = std::fs::OpenOptions::new().read(true).share_mode(1 | 2 | 4).open(user_data.join("sd.raw")).unwrap();
+        let err = prepare_emissary_launch(&input, &code_folders(), None).await.unwrap_err();
+        assert!(err.message().contains("Could not link the SD card into EmissaryRecomp's folder"), "{}", err.message());
+        drop(held);
+        prepare_emissary_launch(&input, &code_folders(), None).await.unwrap();
+        assert_eq!(std::fs::read(user_data.join("sd.raw")).unwrap(), std::fs::read(&input.sd_card_image).unwrap());
+    }
 }
 
 // emissary.test.ts "launch config"

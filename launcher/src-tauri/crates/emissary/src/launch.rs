@@ -46,7 +46,7 @@ use std::sync::{Arc, OnceLock};
 use ppo_brawl_assets::fat32::FatImage;
 use ppo_common::js::{is_white_space, trim};
 use ppo_common::node_path;
-use ppo_common::remove_tree::remove_tree;
+use ppo_common::remove_tree::remove_tree_node as remove_tree;
 use ppo_dolphin_install::brawl_save::{brawl_save_dir, is_usable_brawl_save, list_brawl_save_files};
 use regex::Regex;
 
@@ -345,7 +345,7 @@ pub fn emissary_config(existing: &str, game_folder: &str) -> String {
 }
 
 async fn link_or_replace(target: &str, link: &str) -> EmissaryResult<()> {
-    let _ = tokio::fs::remove_file(link).await;
+    let _ = ppo_common::node_fs::unlink_path(link).await;
     if let Err(err) = tokio::fs::hard_link(target, link).await {
         let node = ppo_common::node_error::NodeError::from_io_dest(&err, "link", target, link);
         return Err(EmissaryError::plain(format!(
@@ -427,7 +427,7 @@ pub async fn seed_playback_user_data(play_user_data: &str, user_data: &str) -> E
             if b.as_ref().is_none_or(|b| fsx::mtime_ms(&a) > fsx::mtime_ms(b)) {
                 let parent = node_path::dirname(&to);
                 tokio::fs::create_dir_all(&parent).await.map_err(|e| EmissaryError::io(&e, "mkdir", &parent))?;
-                let _ = tokio::fs::copy(&from, &to).await;
+                let _ = ppo_common::node_fs::copy_file(&from, &to, 0).await;
             }
         }
     }
@@ -458,11 +458,11 @@ pub async fn prepare_emissary_launch(
     let text = emissary_config(&existing, &input.game_folder);
     let tmp = format!("{config}.tmp");
     let written = match tokio::fs::write(&tmp, &text).await {
-        Ok(()) => tokio::fs::rename(&tmp, &config).await,
-        Err(e) => Err(e),
+        Ok(()) => ppo_common::node_fs::rename(&tmp, &config).await.is_ok(),
+        Err(_) => false,
     };
-    if written.is_err() {
-        let _ = tokio::fs::remove_file(&tmp).await;
+    if !written {
+        let _ = ppo_common::node_fs::unlink_path(&tmp).await;
         tokio::fs::write(&config, &text).await.map_err(|e| EmissaryError::io(&e, "open", &config))?;
     }
 
