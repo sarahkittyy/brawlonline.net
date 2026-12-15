@@ -34,8 +34,10 @@ pub const AGAIN: usize = 3;
 /// How long a run again waits at most for connections to get through (the stretches seen lasted up to
 /// about eight minutes).
 pub const WAIT: Duration = Duration::from_secs(600);
-/// How long connections must have got through before a case is run again.
-const SETTLED: Duration = Duration::from_secs(2);
+/// How long connections must have got through before a case is run again. A stretch is not one block:
+/// on 2026-12-14 from 23:13 to 23:17 tries failed with gaps of a few seconds between, and a golden
+/// script run again after 2 s without a failure was held up again in each of its 3 runs.
+const SETTLED: Duration = Duration::from_secs(30);
 
 struct Watch {
     address: SocketAddr,

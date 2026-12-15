@@ -282,11 +282,13 @@ help. A test's stand-in server is best behind a named pipe (ppo-http's `socketPa
 spectate, dolphin-install and accounts tests). Where the code under test must connect over TCP,
 `testing::loopback` runs a watcher in the test process (a connect to its own listener every 200 ms)
 and `again_when_held_up` / `checked_again_when_held_up` / `again_when_held_up_blocking` run a failed
-case again only if the watcher saw a connection not get through while it ran, after connections get
-through again (at most 3 times, each wait at most 10 minutes); each run again is printed on stderr
+case again only if the watcher saw a connection not get through while it ran, after connections have
+got through for 30 s (a stretch has gaps of a few seconds in it: with 2 s a golden script was held
+up again in each of its runs from 23:13 to 23:17), at most 3 times, each wait at most 10 minutes; each run again is printed on stderr
 past the harness' capture with the failure it follows. A case that fails while connections get
 through fails at once. Its own tests: `testing::loopback::tests` (the rule, with the watcher's
-answers given).
+answers given). `tools/golden/run.js` does the same for a golden script that names 127.0.0.1: it
+runs the whole script again, its standard output kept back until a run is trusted.
 
 ## Building while other crates are being made
 
