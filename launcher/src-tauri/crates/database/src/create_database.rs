@@ -1,5 +1,4 @@
 use std::fmt;
-use std::io;
 use std::path::Path;
 
 use ppo_common::node_error::NodeError;
@@ -213,8 +212,8 @@ fn backup_and_recreate_database(database_path: &str, first_await: &mut FirstAwai
         rm_force(&backup_database_path)?;
 
         // Rename the current database
-        std::fs::rename(database_path, &backup_database_path)
-            .map_err(|err| NodeFsError::of(&err, "rename", database_path, Some(&backup_database_path)))
+        // (libuv's rename: MoveFileExW, EPERM or EBUSY while SQLite or another program has it open)
+        ppo_common::node_fs::rename_sync(Path::new(database_path), Path::new(&backup_database_path)).map_err(NodeFsError::node)
     };
     if let Err(err) = backup() {
         LOG.warn(format!("Failed to backup database: {err}. Attempting to delete and recreate without backup."));
@@ -246,18 +245,12 @@ fn backup_and_recreate_database(database_path: &str, first_await: &mut FirstAwai
     Ok(())
 }
 
-/// `rm(path, { force: true })` of a file: one that is not there is no error.
+/// `rm(path, { force: true })` of a file: one that is not there is no error. libuv's calls (ppo-common's
+/// `node_fs::rm`): a read-only file is deleted, one another program holds open shared for delete is
+/// left pending, one held without it is EBUSY.
 fn rm_force(path: &str) -> Result<(), NodeFsError> {
-    if Path::new(path).is_dir() {
-        return Err(NodeFsError(format!(
-            "SystemError [ERR_FS_EISDIR]: Path is a directory: rm returned EISDIR (is a directory) {path}"
-        )));
-    }
-    match std::fs::remove_file(path) {
-        Ok(()) => Ok(()),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(err) => Err(NodeFsError::of(&err, "unlink", path, None)),
-    }
+    ppo_common::node_fs::rm_blocking(Path::new(path), ppo_common::node_fs::RmOptions { force: true, ..Default::default() })
+        .map_err(NodeFsError::node)
 }
 
 /// A failed file operation as it reads in the original's log line (`${err}` of Node's error):
@@ -266,11 +259,11 @@ fn rm_force(path: &str) -> Result<(), NodeFsError> {
 struct NodeFsError(String);
 
 impl NodeFsError {
-    fn of(err: &io::Error, syscall: &str, path: &str, dest: Option<&str>) -> Self {
-        let error = match dest {
-            Some(dest) => NodeError::from_io_dest(err, syscall, path, dest),
-            None => NodeError::from_io(err, syscall, path),
-        };
+    /// `${err}` of Node's error: "Error: <message>", or "SystemError [ERR_FS_EISDIR]: <message>".
+    fn node(error: NodeError) -> Self {
+        if error.code == "ERR_FS_EISDIR" {
+            return NodeFsError(format!("SystemError [ERR_FS_EISDIR]: {error}"));
+        }
         NodeFsError(format!("Error: {error}"))
     }
 }

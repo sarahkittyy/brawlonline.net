@@ -224,7 +224,14 @@ go to `E:\brawl-online-testing\tauri-launcher\database` (or `PPO_DATABASE_SCRATC
   (nothing in the launcher runs a migration down).
 - A text column that holds something other than text or NULL is an error here; better-sqlite3
   would give the number or the buffer. No statement of the launcher writes such a value.
-- Deleting the old database when it is a folder: the error text is not Node's.
+- (No longer a difference: the backup's `rm(file, { force: true })` and `rename` are ppo-common's
+  `node_fs::rm_blocking` and `node_fs::rename_sync`, libuv's calls, so a folder in the old database's place gives
+  Node's ERR_FS_EISDIR, and an old backup another program holds open shared for delete is left pending, its name
+  taken, so the backup's rename fails and the database is made again without one, as in the original; Rust's
+  delete freed the name and the backup was made. `tests/backup_held.rs`, not in the original's tests, failed
+  with Rust's delete.) The tests' scratch folders are written with the system's separators: Node's file errors
+  name a path made absolute and normalized, which `node_fs::rm` does too but `node_fs::rename` does not yet
+  (it names the paths as given), so a `/` in CARGO_TARGET_DIR made the two disagree in schema.json's log.
 
 ## Needs from others
 

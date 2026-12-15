@@ -84,7 +84,9 @@ pub fn golden_json(name: &str) -> serde_json::Value {
 
 /// An empty folder for a test's files, under the build's own folder.
 pub fn scratch(name: &str) -> PathBuf {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("ppo-database").join(name);
+    // (With the system's separators: Node's file errors name a path made absolute and normalized, so
+    // a CARGO_TARGET_DIR written with `/` on Windows would read differently in them.)
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR").replace('/', std::path::MAIN_SEPARATOR_STR)).join("ppo-database").join(name);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
