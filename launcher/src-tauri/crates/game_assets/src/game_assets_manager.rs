@@ -263,7 +263,9 @@ impl GameAssetsManager {
     /// The `try` of the original's `_refresh`.
     async fn extract_now(self: &Arc<Self>, sources: &Sources, stamp: &SourceStamp, started: f64) -> IpcResult<()> {
         // Start from an empty cache so assets from another disc never linger.
-        ppo_common::node_fs::rm_recursive_force(&self.cache_dir).await.map_err(js::node)?;
+        ppo_common::node_fs::rm(&self.cache_dir, ppo_common::node_fs::RmOptions { recursive: true, force: true, ..Default::default() })
+            .await
+            .map_err(js::node)?;
         {
             let cache_dir = self.cache_dir.clone();
             js::blocking(move || js::mkdir_recursive_sync(&cache_dir).map_err(js::node)).await?;
