@@ -197,7 +197,8 @@ jobs:
         run: |
           # Dolphin's Linux build dependencies (dolphin/Tools/docker/linux-build.Dockerfile) and
           # qmake6 for linuxdeploy's Qt plugin; the Tauri launcher's (WebKitGTK 4.1, GTK 3, libsoup 3,
-          # src-tauri/UNIX_BUILD.md); the libraries Electron loads even as node (npm test and the Rust
+          # src-tauri/UNIX_BUILD.md) and what packaging/linux copies into the AppImage for a system without
+          # WebKitGTK (its README.md, "Building"); the libraries Electron loads even as node (npm test and the Rust
           # tests that run it). Our own self-hosted runners have them in their image.
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends \
@@ -209,6 +210,8 @@ jobs:
             libusb-1.0-0-dev libgl-dev libegl-dev file patchelf \
             libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev \
             libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev \
+            glib-networking gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-alsa \
+            librsvg2-common dconf-gsettings-backend libglib2.0-bin squashfs-tools libfuse2t64 \
             libnss3 libnspr4
           echo "JOBS=$(nproc)" >> "$GITHUB_ENV"
           echo "CCACHE_MAXSIZE=2G" >> "$GITHUB_ENV"
@@ -360,7 +363,8 @@ jobs:
         run: |
           # Dolphin's Linux build dependencies (dolphin/Tools/docker/linux-build.Dockerfile) and
           # qmake6 for linuxdeploy's Qt plugin; the Tauri launcher's (WebKitGTK 4.1, GTK 3, libsoup 3,
-          # src-tauri/UNIX_BUILD.md); the libraries Electron loads even as node (npm test and the Rust
+          # src-tauri/UNIX_BUILD.md) and what packaging/linux copies into the AppImage for a system without
+          # WebKitGTK (its README.md, "Building"); the libraries Electron loads even as node (npm test and the Rust
           # tests that run it). Our own self-hosted runners have them in their image.
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends \
@@ -372,6 +376,8 @@ jobs:
             libusb-1.0-0-dev libgl-dev libegl-dev file patchelf \
             libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev \
             libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev \
+            glib-networking gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-alsa \
+            librsvg2-common dconf-gsettings-backend libglib2.0-bin squashfs-tools libfuse2t64 \
             libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libgtk-3-0t64 libxcomposite1 libxdamage1 libatspi2.0-0t64
           echo "JOBS=$(nproc)" >> "$GITHUB_ENV"
           echo "CCACHE_MAXSIZE=2G" >> "$GITHUB_ENV"
@@ -1026,7 +1032,7 @@ jobs:
             { echo "::error::the app is not Developer ID signed"; exit 1; }
           "$GITHUB_WORKSPACE/client/.github/scripts/check-package-tauri.sh" "$x" "Brawl Online.app/Contents/Info.plist"
           rm -rf "$x"
-          # Only what is published (package.sh also leaves the app folder and the page's build here).
+          # Only what is published (package.sh leaves nothing else here today; kept as a guard).
           find . -mindepth 1 -maxdepth 1 ! -name latest-mac.yml ! -name '*.dmg' ! -name '*.zip' ! -name '*.blockmap' -exec rm -rf {} +
           ls -l
       - name: Remove the signing keychain
