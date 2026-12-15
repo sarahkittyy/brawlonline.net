@@ -585,11 +585,18 @@ void RollbackManager::Init(Core::System& system)
     m_job_ctx.activate();
     // Worker 0 is "owned" by the rollback thread — used for job creation/dispatch.
     // All initialize_worker calls must be sequential (no thread safety in ctx setup).
+    // Every worker goes into task[] before any helper thread starts: a running helper steals from
+    // task[0..task_count), and one started while later workers were still being added could read
+    // a slot as null on ARM (EmissaryRecomp's port crashed so on Apple silicon, GitHub PR #46).
     m_dispatch_thread = m_job_ctx.initialize_worker(0, nullptr);
+    std::array<job::JobTaskThread*, ROLLBACK_NUM_HELPER_THREADS> helpers{};
     for (int i = 1; i <= ROLLBACK_NUM_HELPER_THREADS; ++i)
     {
-      job::JobTaskThread* thr =
+      helpers[i - 1] =
           m_job_ctx.initialize_worker(static_cast<int64_t>(i) * 0x9e3779b97f4a7c15LL, nullptr);
+    }
+    for (job::JobTaskThread* thr : helpers)
+    {
       m_worker_threads.emplace_back([thr]() {
         ROLLBACK_THREAD_NAME("Rollback Job Pool");
         thr->wait_for_termination();

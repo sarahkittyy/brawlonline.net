@@ -5,6 +5,7 @@
 // and Shutdown do it, many times in one process (GitHub issue #3: each stop left its workers in
 // task[], so the tenth start wrote past task[MAX_TASKS - 1]).
 
+#include <array>
 #include <atomic>
 #include <thread>
 #include <vector>
@@ -27,12 +28,12 @@ struct Pool
   {
     ctx.activate();
     dispatch = ctx.initialize_worker(0, nullptr);
+    std::array<job::JobTaskThread*, NUM_HELPERS> helpers{};
     for (int i = 1; i <= NUM_HELPERS; ++i)
-    {
-      job::JobTaskThread* thr =
+      helpers[i - 1] =
           ctx.initialize_worker(static_cast<int64_t>(i) * 0x9e3779b97f4a7c15LL, nullptr);
+    for (job::JobTaskThread* thr : helpers)
       threads.emplace_back([thr] { thr->wait_for_termination(); });
-    }
   }
 
   void Stop()
@@ -76,6 +77,21 @@ TEST(JobPool, RestartReusesTheSameSlots)
     EXPECT_EQ(pool.ctx.wait_count.load(), 0u);
     for (int k = 0; k <= NUM_HELPERS; ++k)
       EXPECT_EQ(pool.ctx.task[k], nullptr);
+  }
+}
+
+// A helper steals as soon as it runs. Started while later workers were still being added, one on
+// ARM could see task_count raised before the task[] entry and read it as null (EmissaryRecomp's
+// port of this pool crashed so at 0x80000 on Apple silicon, its GitHub PR #46). Many starts, each
+// working at once, give that window many chances.
+TEST(JobPool, StartupUnderLoad)
+{
+  Pool pool;
+  for (int cycle = 0; cycle < 2000; ++cycle)
+  {
+    pool.Start();
+    ASSERT_EQ(pool.RunJobs(10), 10);
+    pool.Stop();
   }
 }
 
