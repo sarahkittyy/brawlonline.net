@@ -581,6 +581,15 @@ describe("SpectateView", () => {
     expect(onPickedGamesChange).toHaveBeenLastCalledWith([]);
   });
 
+  it("opens with the games the page remembered picked", () => {
+    const rex = game("dddddddddddd", "2026-10-14T02:07:00Z", { build: "rex-0.5" });
+    const onPickedGamesChange = vi.fn();
+    const v = view({ kind: "ready", games: [...games, rex] }, { initialPickedGames: ["rex-0.5"], onPickedGamesChange });
+    expect(v.getByTestId("live-game-filter-rex-0.5").getAttribute("aria-pressed")).toBe("true");
+    expect(v.getAllByRole("listitem")).toHaveLength(1);
+    expect(onPickedGamesChange).toHaveBeenLastCalledWith(["rex-0.5"]);
+  });
+
   it("has no game filter while every live game is one game's", () => {
     expect(view({ kind: "ready", games }).queryByTestId("live-game-filter")).toBeNull();
   });

@@ -62,8 +62,10 @@ export type SpectateViewProps = {
   startingId?: string;
   autoPlay: boolean;
   onAutoPlayChange: (on: boolean) => void;
-  /** The games the games filter picked, as it opens (none: every game) and each time it changes: Auto play picks
-   * only their games. */
+  /** The games the games filter has picked as it opens (none, the default: every game). The Spectate page passes the
+   * ones it last had, so the filter stays as the player left it. */
+  initialPickedGames?: readonly string[];
+  /** The games the games filter picked, as it opens and each time it changes: Auto play picks only their games. */
   onPickedGamesChange?: (games: readonly string[]) => void;
   onWatch: (game: LiveGameEntry) => void;
   onRetry: () => void;
@@ -227,6 +229,7 @@ export const SpectateView = ({
   startingId,
   autoPlay,
   onAutoPlayChange,
+  initialPickedGames,
   onPickedGamesChange,
   onWatch,
   onRetry,
@@ -245,9 +248,10 @@ export const SpectateView = ({
   const status = watchingStatus(watching);
   const streamOf = useMemo(() => new Map(streams.map((s) => [s.uid, s])), [streams]);
   const [search, setSearch] = useState("");
-  // The games the filter picked (its icons right of the heading), for this visit of the page as the search (board
-  // card, 2026-12-09): none picked, as it opens, lists every game's live games; picking games lists only theirs.
-  const [pickedGames, setPickedGames] = useState<readonly string[]>([]);
+  // The games the filter picked (its icons right of the heading): none picked lists every game's live games; picking
+  // games lists only theirs. It opens with initialPickedGames: the Spectate page remembers the filter on this computer
+  // as Play's game chips are (the user 2026-12-14), where the search is still for this visit only.
+  const [pickedGames, setPickedGames] = useState<readonly string[]>(() => initialPickedGames ?? []);
   // Auto play picks from the same games: the picked ones, also once none of theirs is live (the list is then empty),
   // so it waits for a picked game's live game.
   useEffect(() => {
