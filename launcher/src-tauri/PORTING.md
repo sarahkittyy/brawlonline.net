@@ -489,21 +489,30 @@ For the owner to decide. The window's are detailed, with choices and costs, in `
 ## Work packages
 
 "Windows" in a status means the crate was written and proved on Windows. `UNIX_BUILD.md` has what
-each crate does on macOS (arm64) and Linux (arm64, Docker). In the second round (2026-12-14)
-every crate and the app compiled on both, and their tests gave 2,037 passed and 18 failed on
-macOS, 2,038 and 18 on Linux. Of the 18, the same on both, 17 are golden files made on Windows
-where the original itself answers by platform (path separators, D3D against Vulkan, a crash
-code, the quoted program, listing order, error codes, case-sensitive names): they need the
-golden scripts run on each platform, which has not been done; one is `ppo-brawlback`'s endpoints
-golden timing out, cause not found. The app started once on the Mac and its page loaded; on
-Linux it was built and unit-tested only. What the app still lacks to run there as on Windows is
-listed in `UNIX_BUILD.md` (fifteen items: web view settings, per-profile web storage, drag and
-drop, the hand-over window, dialogs and downloads, notifications, system values, links and
-file types, single instance, packaging and updates, the Keychain and Secret Service never run,
-golden files per platform); the first of them waits for the owner's choice of page engine
-(open questions). Some golden tests pass only in the time zone the
-golden files were made in (America/New_York): `ppo-dolphin-base`'s date parse and
-`ppo-dolphin-install`'s FAT card bytes; they are to set the zone themselves.
+each crate does on macOS (arm64) and Linux (arm64, Docker). In the third round (2026-12-14)
+every crate and the app compiled on both and no test failed: 2,073 passed on macOS and 2,075 on
+Linux, one ignored on each (round two: 18 failed on each). Where the original itself answers by
+platform (path separators, D3D against Vulkan, a crash code, the quoted program, listing order,
+error codes, case-sensitive names) the golden scripts were run on each system and the tests read
+that system's file (`*.darwin.json`, `*.linux.json`). The app started once on the Mac and its
+page loaded; on Linux it was built and unit-tested only. What the app still lacks to run there as
+on Windows is listed in `UNIX_BUILD.md` (fifteen items: web view settings, per-profile web
+storage, drag and drop, the hand-over window, dialogs and downloads, notifications, system
+values, links and file types, single instance, packaging and updates, the Keychain and Secret
+Service never run); the first of them waits for the owner's choice of page engine (open
+questions). Also left there: `ppo-brawlback`'s endpoints golden runs only its start on arm64
+Linux (no package for it), and two golden tests pass only in the time zone the golden files
+were made in (America/New_York): `ppo-dolphin-base`'s date parse and `ppo-dolphin-install`'s FAT
+card bytes; they are to set the zone themselves.
+
+Windows, 2026-12-14, the whole workspace one package at a time on an idle PC: 2,171 tests
+passed, none failed, 5 ignored. Six of them (in `ppo-brawlback`: three sign-in listener tests,
+the manager golden, the stand-in server's own test, the WebSocket golden) failed in some runs
+and passed when run again: each waits for a TCP connection to 127.0.0.1, and this PC at times
+drops the first connection to a listener just opened (plain Python: 2 of 40 new listeners timed
+out after 21 s, one took 2 s; minutes later 0 of 750). Tests still on TCP loopback are to move
+to a named pipe, or, where the product itself listens on TCP, to try again only for that
+failure.
 
 | # | Package | TypeScript | Crate | Status |
 |---|---------|------------|-------|--------|
