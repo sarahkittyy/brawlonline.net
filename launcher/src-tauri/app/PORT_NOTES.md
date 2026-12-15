@@ -1642,6 +1642,28 @@ probe but webview.js (which compares the windows' places). Also: `chrome.app` wa
 starts after the bridge deleted it (Edge adds it once the document exists); the bridge deletes it
 again at DOMContentLoaded and load (four starts checked: `chrome` has `webview` only).
 
+### 6. Real flows end to end, default backend (2026-12-15)
+
+Debug build of 73c7192ca against the Electron launcher, scratch profiles, local staging (results
+in `E:\brawl-online-testing\tauri-launcher\final\results\results.md`). The same: the 22b probes
+(settings' `notAnArray` included), signed-in social, global chat read, sign-in and sign-out through
+the page, P+ install from the kept zip (3163 of 3186 profile files identical, the rest per-run),
+settings that write Dolphin.ini, play offline, Unranked to game set Tauri against Electron and
+Tauri against Tauri (0 desyncs), the Spectate list, a replay listed and played (the CLOSED event's
+keys now in order), quit with a game open, the update check's requests to a stand-in feed, and
+`brawlonline://` links into a running launcher. New differences: (1) `check_for_updates_and_notify`
+drops the download's error (`crates/main/src/update_engine/mod.rs` about line 1055), so Electron's
+`Unhandled rejection Error: ...` line is never logged, though crates/main/PORT_NOTES.md says it is
+kept; (2) a refused connection to 127.0.0.1 fails after about 2 s in Rust, after a few ms in Node
+(libuv's loopback fast fail), so every fetch to a closed local port is 2 s slower; (3) the ISO
+check of a folder logs `EISDIR ... open '<folder>'` where Node says `... read`; (4) the `(ipc)` line
+of a rejection with a plain object says `[object Object]` where electron-log prints the object;
+(5) a second start on a profile with an ISO and a Dolphin logs more lines (a cached ISO check,
+"Bundled Dolphin ...: unchanged") before it ends; (6) the WebView2 network service connects to
+Microsoft (150.171.27.11/28.11:443) at start. After close the WebView2 processes outlive the
+launcher in 11 of 12 closes, usually by 0.1-0.6 s, three times by 1.9-4.4 s, never left after
+60 s; Electron's children end with its main process every time.
+
 ### Next step
 
 The owner decides on the differences left ("Differences that remain") and on the second
