@@ -60,6 +60,32 @@ describe("the social state from the main process", () => {
   });
 });
 
+describe("the parts of the social state that changed (social_stateChanged)", () => {
+  it("go over the state shown, which keeps the objects of the parts that did not come", () => {
+    sent(state([player("a")], []));
+    const before = useSocial.getState().state;
+    useSocial.getState().applyChanges(structuredClone({ online: [player("a"), player("b")] }));
+    const after = useSocial.getState().state;
+    expect(after.online.map((p) => p.uid)).toEqual(["a", "b"]);
+    expect(after.online[0]).toBe(before.online[0]);
+    expect(after.friends).toBe(before.friends);
+    expect(after.conversations).toBe(before.conversations);
+  });
+
+  it("while the online list is held, go over the latest list, which shows once it is let go", () => {
+    sent(state([player("a")]));
+    holdOnlineList(true);
+    useSocial.getState().applyChanges(structuredClone({ online: [player("a"), player("b")] }));
+    expect(useSocial.getState().state.online.map((p) => p.uid)).toEqual(["a"]);
+    // A change of another part keeps the held list, and the latest one under it.
+    useSocial.getState().applyChanges(structuredClone({ ignored: ["x"] }));
+    expect(useSocial.getState().state.ignored).toEqual(["x"]);
+    expect(useSocial.getState().state.online.map((p) => p.uid)).toEqual(["a"]);
+    holdOnlineList(false);
+    expect(useSocial.getState().state.online.map((p) => p.uid)).toEqual(["a", "b"]);
+  });
+});
+
 describe("the launcher's quiet", () => {
   it("is quiet with a game open and the window not focused, or the window hidden", () => {
     expect(quietNow(true, false, false)).toBe(true);

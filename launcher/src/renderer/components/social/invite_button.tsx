@@ -5,7 +5,7 @@ import type { SendResult, SocialPlayer } from "@social/types";
 import { clsx } from "clsx";
 
 import { UserName } from "@/components/user_name/user_name";
-import { inviteBlocked, modsRoomInvite, useSocial, waitsForRoom } from "@/lib/social/use_social";
+import { inviteBlocked, isOnline, modsRoomInvite, useSocial, waitsForRoom } from "@/lib/social/use_social";
 import { useSocialActions } from "@/lib/social/use_social_actions";
 
 import { SocialMessages as Messages } from "./social.messages";
@@ -20,7 +20,7 @@ export const InviteButton = ({ player, className }: { player: SocialPlayer; clas
   const room = useSocial((s) => s.state.room);
   const modsRoom = useSocial((s) => modsRoomInvite(s.state));
   const waiting = useSocial((s) => waitsForRoom(s.pendingRoom, s.state.room));
-  const online = useSocial((s) => s.state.online.some((p) => p.uid === player.uid));
+  const online = useSocial((s) => isOnline(s.state, player.uid));
   const { invite } = useSocialActions();
   // While a room the player asked for is opening, an invite is to that room.
   const full = !waiting && inviteBlocked(room, modsRoom) != null;

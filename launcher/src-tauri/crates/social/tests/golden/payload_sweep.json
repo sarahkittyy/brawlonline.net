@@ -24,7 +24,7 @@
     [
      "social_stateChanged",
      {
-      "state": {
+      "changes": {
        "status": "off",
        "online": [],
        "room": null,
@@ -65,30 +65,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": []
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -110,30 +87,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": []
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -158,30 +112,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": []
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -203,30 +134,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": []
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -248,30 +156,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": []
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -293,30 +178,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": []
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -341,30 +203,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": []
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -389,30 +228,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": []
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -437,30 +253,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": []
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -490,30 +283,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": []
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -535,30 +305,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": []
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -577,66 +324,16 @@
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": []
+      "changes": {
+       "status": "connecting"
       }
      }
     ],
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "connecting",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": []
-      }
-     }
-    ],
-    [
-     "social_stateChanged",
-     {
-      "state": {
+      "changes": {
        "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
        "message": "Log in to see who's online.",
        "feeds": {
         "$ppo": "undefined"
@@ -663,34 +360,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -710,78 +380,16 @@
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+      "changes": {
+       "status": "connecting"
       }
      }
     ],
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "connecting",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ],
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+      "changes": {
+       "status": "off"
       }
      }
     ]
@@ -804,34 +412,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -853,34 +434,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -906,34 +460,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -957,34 +484,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -1008,34 +508,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -1059,34 +532,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -1110,34 +556,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -1164,34 +583,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -1215,34 +607,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -1266,34 +631,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -1317,34 +655,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -1368,34 +679,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -1419,34 +703,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -1470,34 +727,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -1523,34 +753,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -1574,34 +777,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -1627,34 +803,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -1681,34 +830,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -1735,34 +857,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -1789,34 +884,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -1834,78 +902,16 @@
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+      "changes": {
+       "status": "connecting"
       }
      }
     ],
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "connecting",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ],
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+      "changes": {
+       "status": "off"
       }
      }
     ]
@@ -1928,34 +934,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -1981,34 +960,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -2022,34 +974,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -2061,34 +986,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -2100,34 +998,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -2142,34 +1013,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -2181,34 +1025,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -2220,34 +1037,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -2259,34 +1049,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -2299,34 +1062,7 @@
     "v": "1"
    },
    "error": "TypeError: Do not know how to serialize a BigInt",
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -2341,34 +1077,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -2383,34 +1092,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -2430,34 +1112,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -2469,34 +1124,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -2510,34 +1138,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -2552,34 +1153,7 @@
     }
    },
    "error": "TypeError: Do not know how to serialize a BigInt",
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -5550,34 +4124,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -5592,34 +4139,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -5631,34 +4151,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -5670,34 +4163,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -5709,34 +4175,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -5749,34 +4188,7 @@
     "v": "1"
    },
    "error": "TypeError: Do not know how to serialize a BigInt",
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -5791,34 +4203,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -5833,34 +4218,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -5880,34 +4238,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -5919,34 +4250,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -5961,34 +4265,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6004,34 +4281,7 @@
     }
    },
    "error": "TypeError: Do not know how to serialize a BigInt",
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6043,34 +4293,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6086,34 +4309,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6127,34 +4323,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6168,34 +4337,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6209,34 +4351,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6250,34 +4365,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6294,34 +4382,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6335,34 +4396,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6376,34 +4410,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6417,34 +4424,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6458,34 +4438,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6499,34 +4452,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6540,34 +4466,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6583,34 +4482,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6624,34 +4496,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6667,34 +4512,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6709,34 +4527,7 @@
     }
    },
    "error": "TypeError: Do not know how to serialize a BigInt",
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6751,34 +4542,7 @@
     }
    },
    "error": "TypeError: Do not know how to serialize a BigInt",
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -6795,34 +4559,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": null,
    "log": []
@@ -7002,28 +4739,10 @@
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
+      "changes": {
        "ignored": [
         "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+       ]
       }
      }
     ]
@@ -7044,36 +4763,7 @@
     }
    },
    "error": "TypeError: Do not know how to serialize a BigInt",
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [
-        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -7386,36 +5076,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [
-        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -7450,26 +5111,8 @@
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+      "changes": {
+       "ignored": []
       }
      }
     ]
@@ -7490,34 +5133,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": []\n}",
    "log": []
@@ -7532,34 +5148,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": []\n}",
    "log": []
@@ -7578,28 +5167,10 @@
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
+      "changes": {
        "ignored": [
         "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+       ]
       }
      }
     ]
@@ -7622,26 +5193,8 @@
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+      "changes": {
+       "ignored": []
       }
      }
     ]
@@ -7664,28 +5217,10 @@
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
+      "changes": {
        "ignored": [
         "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+       ]
       }
      }
     ]
@@ -7711,26 +5246,8 @@
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+      "changes": {
+       "ignored": []
       }
      }
     ]
@@ -7753,28 +5270,10 @@
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
+      "changes": {
        "ignored": [
         "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+       ]
       }
      }
     ]
@@ -7797,26 +5296,8 @@
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+      "changes": {
+       "ignored": []
       }
      }
     ]
@@ -7839,28 +5320,10 @@
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
+      "changes": {
        "ignored": [
         "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+       ]
       }
      }
     ]
@@ -7879,36 +5342,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [
-        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -7927,26 +5361,8 @@
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+      "changes": {
+       "ignored": []
       }
      }
     ]
@@ -7969,28 +5385,10 @@
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
+      "changes": {
        "ignored": [
         "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+       ]
       }
      }
     ]
@@ -8011,36 +5409,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [
-        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -8055,36 +5424,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [
-        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -8101,36 +5441,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [
-        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -8146,36 +5457,7 @@
     }
    },
    "error": "TypeError: Do not know how to serialize a BigInt",
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [
-        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -8195,26 +5477,8 @@
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+      "changes": {
+       "ignored": []
       }
      }
     ]
@@ -8240,28 +5504,10 @@
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
+      "changes": {
        "ignored": [
         "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+       ]
       }
      }
     ]
@@ -8280,36 +5526,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [
-        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -8326,36 +5543,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [
-        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -16402,26 +13590,8 @@
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+      "changes": {
+       "ignored": []
       }
      }
     ]
@@ -16450,34 +13620,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -16502,34 +13645,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -16554,34 +13670,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -16609,34 +13698,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -16664,34 +13726,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -16719,34 +13754,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -16773,34 +13781,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -16827,34 +13808,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -16881,34 +13835,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -16938,34 +13865,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -16995,34 +13895,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -17962,34 +14835,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -18004,34 +14850,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -18046,34 +14865,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -18088,34 +14880,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -18131,34 +14896,7 @@
     }
    },
    "error": "TypeError: Do not know how to serialize a BigInt",
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -18174,34 +14912,7 @@
     }
    },
    "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -18219,34 +14930,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -18263,34 +14947,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -18307,34 +14964,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -18351,34 +14981,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -18396,34 +14999,7 @@
     }
    },
    "error": "TypeError: Do not know how to serialize a BigInt",
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -18441,34 +15017,7 @@
     }
    },
    "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -18695,28 +15244,10 @@
     [
      "social_stateChanged",
      {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
+      "changes": {
        "ignored": [
         "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
+       ]
       }
      }
     ]
@@ -18738,36 +15269,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [
-        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -18785,36 +15287,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [
-        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -18832,36 +15305,7 @@
    "result": {
     "success": true
    },
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [
-        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -18880,36 +15324,7 @@
     }
    },
    "error": "TypeError: Do not know how to serialize a BigInt",
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [
-        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
@@ -18928,36 +15343,7 @@
     }
    },
    "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
-   "events": [
-    [
-     "social_stateChanged",
-     {
-      "state": {
-       "status": "off",
-       "online": [],
-       "room": null,
-       "modsRoom": null,
-       "queue": null,
-       "ignored": [
-        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-       ],
-       "conversations": {},
-       "invites": [],
-       "friends": {
-        "loaded": false,
-        "friends": [],
-        "incoming": [],
-        "outgoing": []
-       },
-       "requestPopups": [],
-       "message": "Log in to see who's online.",
-       "feeds": {
-        "$ppo": "undefined"
-       }
-      }
-     }
-    ]
-   ],
+   "events": [],
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []

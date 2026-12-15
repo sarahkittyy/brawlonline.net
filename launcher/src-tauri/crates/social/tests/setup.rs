@@ -120,7 +120,7 @@ async fn the_endpoints_answer_in_the_typescripts_shapes() {
         "kx": to_hex(&bob_kx),
         "kxSig": to_hex(&sign_kx(&bob_seed, &session_group(BOB), &bob_kx)),
     });
-    recorded.take();
+    let earlier = recorded.take();
     // The requests of the welcome are done before the endpoints below make theirs.
     server.welcome(json!({ "type": "welcome", "you": ME, "online": [bob], "room": null })).await;
     until(|| client.with_state(|s| s.status == ppo_social::types::SocialStatus::Online)).await;
@@ -128,12 +128,22 @@ async fn the_endpoints_answer_in_the_typescripts_shapes() {
     let told = recorded.take();
     let (channel, payload) = &told[0];
     assert_eq!(channel, "social_stateChanged");
-    assert_eq!(payload.as_object().unwrap().keys().collect::<Vec<_>>(), ["state"]);
-    assert_eq!(payload["state"]["status"], "online");
-    ppo_common::assert_json_eq!(payload["state"]["online"], json!([{ "uid": BOB, "displayName": "bob", "connectCode": "BO#7" }]));
-    // What the page is told is what it reads.
+    // Only the parts that changed (state_changes.rs): not the conversations, friends or invites.
+    assert_eq!(payload.as_object().unwrap().keys().collect::<Vec<_>>(), ["changes"]);
+    assert_eq!(payload["changes"]["status"], "online");
+    ppo_common::assert_json_eq!(payload["changes"]["online"], json!([{ "uid": BOB, "displayName": "bob", "connectCode": "BO#7" }]));
+    for unchanged in ["conversations", "invites", "friends", "requestPopups", "ignored"] {
+        assert!(payload["changes"].get(unchanged).is_none(), "{unchanged} in {payload}");
+    }
+    // What the page puts together from the changes, the first ones whole, is what it reads.
+    let mut put_together = serde_json::Map::new();
+    for (channel, payload) in earlier.iter().chain(told.iter()) {
+        if channel == "social_stateChanged" {
+            put_together.extend(payload["changes"].as_object().unwrap().clone());
+        }
+    }
     let state: Value = serde_json::from_str(&page.ok("social_getState", json!({})).await).unwrap();
-    ppo_common::assert_json_eq!(told.last().unwrap().1, state);
+    ppo_common::assert_json_eq!(Value::Object(put_together), state["state"]);
 
     assert_eq!(page.ok("social_sendMessage", json!({ "to": BOB, "text": "  hello  bob " })).await, OK);
     assert_eq!(page.ok("social_sendMessage", json!({ "to": 5, "text": "x" })).await, refused("That player is offline."));

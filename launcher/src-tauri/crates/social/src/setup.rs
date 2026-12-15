@@ -93,7 +93,19 @@ pub fn setup_with_http(registry: &mut Registry, events: Events, deps: SocialSetu
     });
     // The listeners live as long as the client: nothing takes them off.
     let to_page = events.clone();
-    let _ = client.on_state(move |state| to_page.emit(SOCIAL_STATE_CHANGED, json!({ "state": state })));
+    // Only the parts that changed go to the page, which keeps the whole (state_changes.rs). The
+    // state sent is kept, and the changes are sent, under one lock: two changes reach the page in
+    // the order they were made.
+    let sent: std::sync::Mutex<Option<serde_json::Map<String, Value>>> = std::sync::Mutex::new(None);
+    let _ = client.on_state(move |state| {
+        let Value::Object(now) = serde_json::to_value(state).expect("the social state serializes") else { return };
+        let mut sent = sent.lock().unwrap();
+        let changes = crate::state_changes::state_changes(sent.as_ref(), &now);
+        *sent = Some(now);
+        if !changes.is_empty() {
+            to_page.emit(SOCIAL_STATE_CHANGED, json!({ "changes": changes }));
+        }
+    });
     let _ = client.on_event(move |event| events.emit(SOCIAL_EVENT, json!({ "event": event })));
 
     let c = client.clone();

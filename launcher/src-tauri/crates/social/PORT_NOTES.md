@@ -98,7 +98,9 @@ let client: SocialClient = ppo_social::setup(&mut registry, events, SocialSetup 
 });
 ```
 
-It registers the 21 endpoints of `ipc.ts` and sends `social_stateChanged` `{ state }` and `social_event` `{ event }`.
+It registers the 21 endpoints of `ipc.ts` and sends `social_stateChanged` `{ changes }` (the state's top-level fields
+whose value differs from the state sent before, every field at the first send, a field that is gone as `undefined`:
+`state_changes.rs`, social/state_changes.ts) and `social_event` `{ event }`.
 The client it returns is what `setupBrawlbackIpc` takes (`get_state()`, `on_state(...)`). Listeners are called with no
 lock held, one at a time, in the order things happened: a listener may call the client.
 (`setup_with_http(registry, events, deps, Some(fetch))` is `setup` with the `ppo_http::undici::Fetch` given: for

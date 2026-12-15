@@ -89,7 +89,11 @@ export const ipc_socialIgnoredPlayers = makeEndpoint.main(
   <{ players: SocialPlayer[] }>_,
 );
 
-export const ipc_socialStateChangedEvent = makeEndpoint.renderer("social_stateChanged", <{ state: SocialState }>_);
+/** The parts of the social state that changed (state_changes.ts), which the page puts over the state it has. */
+export const ipc_socialStateChangedEvent = makeEndpoint.renderer(
+  "social_stateChanged",
+  <{ changes: Partial<SocialState> }>_,
+);
 
 export const ipc_socialEvent = makeEndpoint.renderer("social_event", <{ event: SocialEvent }>_);
 

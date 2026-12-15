@@ -14,6 +14,7 @@ pub mod feeds;
 pub mod search_found;
 pub mod ipc;
 pub mod setup;
+pub mod state_changes;
 pub mod social_client;
 
 pub use setup::{setup, setup_with_http, SocialSetup};

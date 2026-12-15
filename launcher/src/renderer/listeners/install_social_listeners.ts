@@ -1,3 +1,5 @@
+import type { SocialState } from "@social/types";
+
 import { useAccount } from "@/lib/hooks/use_account";
 import { installSavedTabs } from "@/lib/social/saved_tabs";
 import { playSound } from "@/lib/social/sounds";
@@ -12,8 +14,21 @@ import { useSocial } from "@/lib/social/use_social";
 export function installSocialListeners() {
   const social = window.electron.social;
   installSavedTabs();
-  social.onStateChange((state) => useSocial.getState().setState(state));
-  void social.getState().then((state) => useSocial.getState().setState(state));
+  // The main process sends the parts of the state that changed: those that come before the whole state wait for it
+  // and go over it (they may be newer than it: the two come by different ways in the Tauri launcher).
+  let early: Partial<SocialState> | null = {};
+  social.onStateChange((changes) => {
+    if (early) {
+      early = { ...early, ...changes };
+    } else {
+      useSocial.getState().applyChanges(changes);
+    }
+  });
+  void social.getState().then((state) => {
+    const changes = early ?? {};
+    early = null;
+    useSocial.getState().setState({ ...state, ...changes });
+  });
 
   let connected: string | undefined;
   const follow = () => {

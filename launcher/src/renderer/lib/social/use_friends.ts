@@ -32,10 +32,18 @@ export function relationOf(state: SocialState, uid: string): FriendRelation {
 export const useFriendRelation = (uid: string | undefined): FriendRelation =>
   useSocial((s) => (uid ? relationOf(s.state, uid) : "none"));
 
-/** The uids of the player's friends (online or not). */
+const friendUidSets = new WeakMap<readonly { uid: string }[], Set<string>>();
+
+/** The uids of the player's friends (online or not): the same Set until the list changes, so what is memoized on it
+ * (the online list's rows) is not made again on every draw. */
 export const useFriendUids = (): Set<string> => {
   const friends = useSocial((s) => s.state.friends.friends);
-  return new Set(friends.map((f) => f.uid));
+  let uids = friendUidSets.get(friends);
+  if (!uids) {
+    uids = new Set(friends.map((f) => f.uid));
+    friendUidSets.set(friends, uids);
+  }
+  return uids;
 };
 
 /** What the friend buttons, menus and boxes do; each says how it went in a toast. */

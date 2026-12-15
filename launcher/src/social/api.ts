@@ -116,8 +116,8 @@ const socialApi: SocialApi = {
     return result.result;
   },
   onStateChange(handle) {
-    const { destroy } = ipc_socialStateChangedEvent.renderer!.handle(async ({ state }) => {
-      handle(state);
+    const { destroy } = ipc_socialStateChangedEvent.renderer!.handle(async ({ changes }) => {
+      handle(changes);
     });
     return destroy;
   },
