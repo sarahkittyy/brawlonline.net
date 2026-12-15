@@ -199,16 +199,35 @@ function copyPage(resources) {
   fs.copyFileSync(bridge, path.join(resources, "dist", "tauri", "bridge.js"));
 }
 
-// What comes before the Steam wrapper's last line (the one that starts the program): which WebKitGTK the
-// program loads. The system's when ldconfig lists one for this architecture; else the AppImage's copy
-// (bundleWebKit), with the environment that copy needs; PPO_WEBKIT=system or =bundled decides instead.
-// Neither: a message (a dialog where there is a program for one), since the loader would stop the
-// program before it could say anything and a player starting it from a menu or Steam would see nothing.
-const WEBKIT_SELECT = `# Brawl Online: the launcher's window is WebKitGTK 4.1 (packaging/linux/README.md, "WebKitGTK").
+// What comes before the Steam wrapper's last line (the one that starts the program), since the loader
+// would stop the program before it could say anything and a player starting it from a menu or Steam
+// would see nothing:
+// - glibc: older than the program's or the bundled Dolphin's newest symbol version (`glibcMinor`,
+//   from objdump), a message instead (a dialog where there is a program for one).
+// - which WebKitGTK the program loads: the system's when ldconfig lists one for this architecture;
+//   else the AppImage's copy (bundleWebKit), with the environment that copy needs; PPO_WEBKIT=system or
+//   =bundled decides instead. Neither: a message.
+function wrapperSelect(glibcMinor) {
+  return `# Brawl Online: what the program needs of the system (packaging/linux/README.md, "WebKitGTK").
 case $ppo_dir in
 /*) ;;
 *) ppo_dir=$PWD/$ppo_dir ;;
 esac
+ppo_fail() {
+  echo "$1" >&2
+  if [ -x /usr/bin/zenity ]; then
+    LD_LIBRARY_PATH= zenity --error --title="Brawl Online" --text="$1" 2>/dev/null
+  elif [ -x /usr/bin/kdialog ]; then
+    LD_LIBRARY_PATH= kdialog --title "Brawl Online" --error "$1" 2>/dev/null
+  elif [ -x /usr/bin/notify-send ]; then
+    LD_LIBRARY_PATH= notify-send "Brawl Online" "$1" 2>/dev/null
+  fi
+  exit 127
+}
+ppo_glibc=$(getconf GNU_LIBC_VERSION 2>/dev/null | sed -n 's/^glibc 2\\.\\([0-9][0-9]*\\).*/\\1/p')
+if [ -n "$ppo_glibc" ] && [ "$ppo_glibc" -lt ${glibcMinor} ]; then
+  ppo_fail "Brawl Online needs glibc 2.${glibcMinor} or later (Ubuntu 24.04, Fedora 40, SteamOS 3.6 or later). This system has glibc 2.$ppo_glibc."
+fi
 ppo_webkit=libwebkit2gtk-4.1.so.0
 ppo_bundle=$ppo_dir/usr/lib/${TRIPLET}
 case \${PPO_WEBKIT-} in
@@ -234,25 +253,48 @@ if [ -n "$ppo_use_bundle" ] && [ -e "$ppo_bundle/$ppo_webkit" ]; then
   # The copy starts its helper programs from ./lib/${TRIPLET}/webkit2gtk-4.1 (bundleWebKit): from here.
   cd "$ppo_dir/usr" || exit 1
 elif [ -n "$ppo_use_bundle" ]; then
-  ppo_text="Brawl Online needs WebKitGTK 4.1 ($ppo_webkit), which this system does not have. Install it with your system's package manager: libwebkit2gtk-4.1-0 (Ubuntu, Debian), webkit2gtk4.1 (Fedora), webkit2gtk-4.1 (Arch)."
-  echo "$ppo_text" >&2
-  if [ -x /usr/bin/zenity ]; then
-    LD_LIBRARY_PATH= zenity --error --title="Brawl Online" --text="$ppo_text" 2>/dev/null
-  elif [ -x /usr/bin/kdialog ]; then
-    LD_LIBRARY_PATH= kdialog --title "Brawl Online" --error "$ppo_text" 2>/dev/null
-  elif [ -x /usr/bin/notify-send ]; then
-    LD_LIBRARY_PATH= notify-send "Brawl Online" "$ppo_text" 2>/dev/null
-  fi
-  exit 127
+  ppo_fail "Brawl Online needs WebKitGTK 4.1 ($ppo_webkit), which this system does not have. Install it with your system's package manager: libwebkit2gtk-4.1-0 (Ubuntu, Debian), webkit2gtk4.1 (Fedora), webkit2gtk-4.1 (Arch)."
 fi
-unset ppo_webkit ppo_bundle ppo_use_bundle ppo_text
+unset ppo_glibc ppo_webkit ppo_bundle ppo_use_bundle
 `;
+}
+
+// The newest glibc symbol version (its minor number) the program and the bundled Dolphin's programs
+// need: the oldest glibc they start on.
+function glibcMinor() {
+  const files = [exe];
+  const dolphinBin = path.join(dolphinDir, "usr", "bin");
+  if (fs.existsSync(dolphinBin)) {
+    const isProgram = (file) => {
+      if (!fs.statSync(file).isFile()) {
+        return false;
+      }
+      const head = Buffer.alloc(4);
+      const fd = fs.openSync(file, "r");
+      fs.readSync(fd, head, 0, 4, 0);
+      fs.closeSync(fd);
+      return head.equals(Buffer.from([0x7f, 0x45, 0x4c, 0x46]));
+    };
+    files.push(...fs.readdirSync(dolphinBin).map((name) => path.join(dolphinBin, name)).filter(isProgram));
+  }
+  let newest = 17;
+  for (const file of files) {
+    const symbols = execFileSync("objdump", ["-T", file], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+    for (const match of symbols.matchAll(/GLIBC_2\.(\d+)/g)) {
+      newest = Math.max(newest, Number(match[1]));
+    }
+  }
+  log(`glibc 2.${newest} or later`);
+  return newest;
+}
 
 // The system libraries the copy of WebKitGTK leaves to the system: the AppImage project's excludelist
 // (glibc, the GL and X11 and Wayland client libraries, ALSA, fontconfig, freetype, harfbuzz, libstdc++
 // and the rest every system has and that must match its drivers), and the libraries the system's Mesa
-// or NVIDIA driver loads with them (LLVM, the xcb and Wayland families, zstd, elf, the DRM helpers),
-// which an older copy would break, and libudev, libsystemd and libdbus-1 (the system's daemons).
+// or NVIDIA driver loads with them (LLVM, xcb's DRI, GLX, Present, Sync, XFixes and RandR libraries, zstd,
+// elf, the DRM helpers), which an older copy would break, and libudev, libsystemd and libdbus-1 (the system's
+// daemons). Cairo's xcb-render and xcb-shm and Wayland's server library (WebKit's own) are copied: a system
+// without GTK may lack them (Ubuntu 24.04 and Debian 13 containers did); Wayland's libraries keep their ABI.
 const EXCLUDED = new Set(
   `ld-linux.so.2 ld-linux-x86-64.so.2 ld-linux-aarch64.so.1 libanl.so.1 libBrokenLocale.so.1 libcidn.so.1 libc.so.6
   libdl.so.2 libm.so.6 libmvec.so.1 libnss_compat.so.2 libnss_dns.so.2 libnss_files.so.2 libnss_hesiod.so.2
@@ -262,9 +304,9 @@ const EXCLUDED = new Set(
   libfreetype.so.6 libharfbuzz.so.0 libcom_err.so.2 libexpat.so.1 libgcc_s.so.1 libgpg-error.so.0 libICE.so.6
   libSM.so.6 libusb-1.0.so.0 libuuid.so.1 libz.so.1 libjack.so.0 libpipewire-0.3.so.0 libfribidi.so.0
   libgmp.so.10 libzstd.so.1 libelf.so.1 libxshmfence.so.1 libsensors.so.5 libvulkan.so.1 libudev.so.1
-  libsystemd.so.0 libdbus-1.so.3 libwayland-cursor.so.0 libwayland-egl.so.1 libwayland-server.so.0`.split(/\s+/),
+  libsystemd.so.0 libdbus-1.so.3`.split(/\s+/),
 );
-const EXCLUDED_PATTERNS = [/^libxcb-/, /^libLLVM/, /^libdrm_/, /^libnvidia/, /^libgallium/, /^libEGL_/, /^libGLX_/];
+const EXCLUDED_PATTERNS = [/^libxcb-(dri2|dri3|glx|present|sync|xfixes|randr)\.so/, /^libLLVM/, /^libdrm_/, /^libnvidia/, /^libgallium/, /^libEGL_/, /^libGLX_/];
 
 // The GStreamer plugins WebKit plays the page's sounds with (the chat and invite sounds are WAV files,
 // played by <audio>, and Web Audio): playbin and its decoders, the audio sinks (PulseAudio, which
@@ -415,7 +457,7 @@ function bundleWebKit() {
 }
 
 // The program behind electron-builder's executable name: the Steam wrapper of the Electron build
-// (linux-steam-wrapper.js's own text, unchanged) with WEBKIT_SELECT before its last line.
+// (linux-steam-wrapper.js's own text, unchanged) with wrapperSelect's lines before its last line.
 function writeProgram() {
   const realName = EXECUTABLE + REAL_SUFFIX;
   const { wrapperScript } = require(path.join(launcherDir, ".erb", "scripts", "linux-steam-wrapper.js"));
@@ -424,7 +466,7 @@ function writeProgram() {
   if (!steam.endsWith(execLine)) {
     throw new Error("linux-steam-wrapper.js's script no longer ends with its exec line: update package.mjs");
   }
-  const wrapper = steam.slice(0, -execLine.length) + WEBKIT_SELECT + execLine;
+  const wrapper = steam.slice(0, -execLine.length) + wrapperSelect(glibcMinor()) + execLine;
   fs.copyFileSync(exe, path.join(unpacked, realName));
   fs.chmodSync(path.join(unpacked, realName), 0o755);
   fs.writeFileSync(path.join(unpacked, EXECUTABLE), wrapper, { mode: 0o755 });
