@@ -89,6 +89,12 @@ let store: Record<string, unknown> = {};
 
 const originalLoad = (Module as any)._load;
 (Module as any)._load = function load(request: string, ...rest: unknown[]) {
+  // On a Mac the real installRosettaElevated runs osascript, which asks for an administrator's
+  // password and then runs softwareupdate: a golden run must never do that. There this answers 0,
+  // an install that went through; elsewhere the real function answers 0 without running anything.
+  if (process.platform === "darwin" && request.endsWith("rosetta/install_rosetta")) {
+    return { __esModule: true, installRosettaElevated: async () => 0 };
+  }
   if (request === "electron-log") {
     return { __esModule: true, default: fakeLog };
   }
