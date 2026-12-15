@@ -184,6 +184,12 @@
   align-self: start;
 }
 
+/* After the rows drawn, while more are left out (useRowsShown): scrolled near, it adds the next ones. */
+.more {
+  height: 1px;
+  flex: none;
+}
+
 /* Hover and press as a public room's row (public_rooms.module.css). */
 .row {
   box-sizing: border-box;

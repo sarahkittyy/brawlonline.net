@@ -9,7 +9,7 @@ import Tooltip from "@mui/material/Tooltip";
 import type { Friend, SocialPlayer } from "@social/types";
 import type { LiveGameEntry } from "@spectate/types";
 import { clsx } from "clsx";
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 
 import { Flag } from "@/components/flag/flag";
 import { RoomNameMessages } from "@/components/room_name/room_name.messages";
@@ -19,6 +19,7 @@ import type { PlayerMenuTarget } from "@/components/social/player_menu";
 import { SocialMessages as Messages } from "@/components/social/social.messages";
 import { TwitchLiveMark } from "@/components/twitch/twitch";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
+import { useRowsShown } from "@/lib/hooks/use_rows_shown";
 import { useToasts } from "@/lib/hooks/use_toasts";
 import type { FriendActivity } from "@/lib/social/friend_activity";
 import { activityOf } from "@/lib/social/friend_activity";
@@ -81,7 +82,7 @@ export const FriendsList = ({
   const [sending, setSending] = useState(false);
 
   // An online friend as the online list has them (their name and main as of now).
-  const onlineByUid = new Map(online.map((p) => [p.uid, p]));
+  const onlineByUid = useMemo(() => new Map(online.map((p) => [p.uid, p])), [online]);
   const friendsOnline: SocialPlayer[] = [];
   const friendsOffline: Friend[] = [];
   for (const f of lists.friends) {
@@ -96,6 +97,23 @@ export const FriendsList = ({
   const shownOffline = friendsOffline.filter((p) => matches(p, needle));
   const incoming = needle === "" ? lists.incoming.filter((p) => !ignored.includes(p.uid)) : [];
   const outgoing = needle === "" ? lists.outgoing : [];
+  const offlineListed = offlineOpen || needle !== "" ? shownOffline : [];
+  // The rows drawn, a step at a time as the list is scrolled down, in the sections' order (requests, online, offline,
+  // sent); from the top again for another search.
+  const total = incoming.length + shownOnline.length + offlineListed.length + outgoing.length;
+  const rows = useRowsShown(total, { reset: needle });
+  let left = rows.shown;
+  const upTo = <T,>(list: T[]): T[] => {
+    const part = list.slice(0, left);
+    left -= part.length;
+    return part;
+  };
+  const incomingRows = upTo(incoming);
+  const onlineRows = upTo(shownOnline);
+  const offlineRows = upTo(offlineListed);
+  const outgoingRows = upTo(outgoing);
+  // The offline friends' fold, once every row before it is drawn.
+  const offlineReached = incomingRows.length + onlineRows.length === incoming.length + shownOnline.length;
 
   if (!lists.loaded) {
     return <p className={styles.notice}>{Messages.connecting()}</p>;
@@ -152,7 +170,7 @@ export const FriendsList = ({
           {Messages.requestsSection()} <span>· {incoming.length}</span>
         </li>
       )}
-      {incoming.map((player) => (
+      {incomingRows.map((player) => (
         <li key={player.uid}>
           <div
             className={clsx(styles.row, styles.request)}
@@ -193,12 +211,12 @@ export const FriendsList = ({
           </div>
         </li>
       ))}
-      {shownOnline.length > 0 && (
+      {onlineRows.length > 0 && (
         <li className={styles.section}>
           {Messages.onlineSection()} <span className={styles.sectionCount}>· {shownOnline.length}</span>
         </li>
       )}
-      {shownOnline.map((player) => (
+      {onlineRows.map((player) => (
         <li key={player.uid}>
           <div
             className={clsx(styles.row, ignored.includes(player.uid) && styles.ignored)}
@@ -224,7 +242,7 @@ export const FriendsList = ({
           </div>
         </li>
       ))}
-      {shownOffline.length > 0 && (
+      {offlineReached && shownOffline.length > 0 && (
         <li className={styles.section}>
           <button
             type="button"
@@ -242,30 +260,29 @@ export const FriendsList = ({
           </button>
         </li>
       )}
-      {(offlineOpen || needle !== "") &&
-        shownOffline.map((player) => (
-          <li key={player.uid}>
-            <div
-              className={clsx(styles.row, styles.offline)}
-              data-testid={`friend-offline-${player.uid}`}
-              {...rowProps(player)}
-            >
-              {hasStockIcons && <MainSlot main={player.main} icon={player.mainIcon} iconLabel={player.mainIconLabel} />}
-              <PlayerName player={player} badgePlace="online" />
-              {player.country && (
-                <span className={styles.flag}>
-                  <Flag code={player.country} height={12} title={countryName(player.country)} />
-                </span>
-              )}
-            </div>
-          </li>
-        ))}
-      {outgoing.length > 0 && (
+      {offlineRows.map((player) => (
+        <li key={player.uid}>
+          <div
+            className={clsx(styles.row, styles.offline)}
+            data-testid={`friend-offline-${player.uid}`}
+            {...rowProps(player)}
+          >
+            {hasStockIcons && <MainSlot main={player.main} icon={player.mainIcon} iconLabel={player.mainIconLabel} />}
+            <PlayerName player={player} badgePlace="online" />
+            {player.country && (
+              <span className={styles.flag}>
+                <Flag code={player.country} height={12} title={countryName(player.country)} />
+              </span>
+            )}
+          </div>
+        </li>
+      ))}
+      {outgoingRows.length > 0 && (
         <li className={styles.section}>
           {Messages.sentSection()} <span className={styles.sectionCount}>· {outgoing.length}</span>
         </li>
       )}
-      {outgoing.map((player) => (
+      {outgoingRows.map((player) => (
         <li key={player.uid}>
           <div
             className={clsx(styles.row, styles.offline)}
@@ -287,6 +304,8 @@ export const FriendsList = ({
           </div>
         </li>
       ))}
+      {/* The rows left out come as this marker nears the view (useRowsShown). */}
+      {rows.shown < total && <li ref={rows.marker} className={styles.more} aria-hidden={true} />}
     </ul>
   );
 };

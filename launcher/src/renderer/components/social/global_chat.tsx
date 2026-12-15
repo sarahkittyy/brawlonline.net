@@ -41,6 +41,28 @@ const LOAD_OLDER_PX = 800;
 const nearTop = (el: HTMLElement) => el.scrollTop < Math.max(LOAD_OLDER_PX, 2 * el.clientHeight);
 /** A view this close to the bottom follows new lines. */
 const STICK_PX = 24;
+/**
+ * Lines drawn at the bottom, and drawn more each time the view nears the top of those drawn (before older ones are read
+ * from the server): the chat keeps up to 1000 lines, and drew every one of them.
+ */
+export const CHAT_STEP = 60;
+
+/** The first line drawn: a line's key, or (when that line is gone) the first line from its time on. */
+type DrawnFrom = { key: string; at: number };
+
+/** Where the lines drawn start: `from`'s line, else the newest CHAT_STEP. */
+const drawnStart = (lines: GlobalChatLine[], from: DrawnFrom | null) => {
+  const newest = Math.max(0, lines.length - CHAT_STEP);
+  if (!from) {
+    return newest;
+  }
+  const at = lines.findIndex((l) => l.key === from.key);
+  if (at >= 0) {
+    return at;
+  }
+  const later = lines.findIndex((l) => l.at >= from.at);
+  return later >= 0 ? later : newest;
+};
 
 /**
  * The lines to show (ignored players' left out), each the same object as at the last update while it is unchanged, and
@@ -196,7 +218,12 @@ const ChatBody = () => {
   const lastScroll = useRef(0);
   const newest = useNewestGlobalId();
 
-  const lines = useSteadyLines(chat?.lines, ignored);
+  const allLines = useSteadyLines(chat?.lines, ignored);
+  // The lines drawn: the newest CHAT_STEP while the view is at the bottom; scrolled up, from the first line drawn then
+  // (new lines add below it), a step further up each time the view nears the top.
+  const [from, setFrom] = useState<DrawnFrom | null>(null);
+  const start = drawnStart(allLines, from);
+  const lines = useMemo(() => (start === 0 ? allLines : allLines.slice(start)), [allLines, start]);
 
   // In view: everything up to the newest line is seen.
   useEffect(() => {
@@ -207,11 +234,21 @@ const ChatBody = () => {
 
   const more = chat?.more === true;
   const loadingOlder = chat?.loadingOlder === true;
-  const loadOlder = useCallback(() => {
-    if (more && !loadingOlder) {
-      void window.electron.social.loadOlderGlobal();
-    }
-  }, [more, loadingOlder]);
+  // Near the top: older lines drawn, else read from the server. A full view at the bottom only reads ahead from the
+  // server: lines drawn there would go again at its next scroll (the bottom draws the newest CHAT_STEP), over and over.
+  const loadOlder = useCallback(
+    (atBottom: boolean) => {
+      if (start > 0) {
+        if (!atBottom) {
+          const first = allLines[Math.max(0, start - CHAT_STEP)];
+          setFrom({ key: first.key, at: first.at });
+        }
+      } else if (more && !loadingOlder) {
+        void window.electron.social.loadOlderGlobal();
+      }
+    },
+    [start, allLines, more, loadingOlder],
+  );
 
   // New lines: the view follows them at the bottom; older ones put in above keep what was in view where it was.
   useLayoutEffect(() => {
@@ -237,7 +274,7 @@ const ChatBody = () => {
     lastScroll.current = el.scrollTop;
     // A view not yet full reads more.
     if (nearTop(el)) {
-      loadOlder();
+      loadOlder(stuck.current && el.scrollHeight > el.clientHeight);
     }
   }, [lines, loadOlder]);
 
@@ -246,9 +283,15 @@ const ChatBody = () => {
     const bottom = el.scrollHeight - el.scrollTop - el.clientHeight <= STICK_PX;
     stuck.current = bottom;
     setAtBottom(bottom);
+    // Back at the bottom, only the newest lines stay drawn; scrolled up, the first line drawn stays where it is.
+    if (bottom) {
+      setFrom(null);
+    } else if (from === null && lines.length > 0) {
+      setFrom({ key: lines[0].key, at: lines[0].at });
+    }
     lastScroll.current = el.scrollTop;
     if (nearTop(el)) {
-      loadOlder();
+      loadOlder(bottom);
     }
   };
 

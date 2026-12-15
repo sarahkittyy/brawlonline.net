@@ -20,6 +20,7 @@ import { SocialMessages as Messages } from "@/components/social/social.messages"
 import { TwitchLiveMark } from "@/components/twitch/twitch";
 import { useAccount, useIsAdmin } from "@/lib/hooks/use_account";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
+import { useRowsShown } from "@/lib/hooks/use_rows_shown";
 import { useAdminRefresh } from "@/lib/social/admin_refresh";
 import { useFriendsLiveGames } from "@/lib/social/friend_activity";
 import { useFriendUids } from "@/lib/social/use_friends";
@@ -161,6 +162,10 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
   }, [online, needle, friendUids]);
   const offline = useOfflinePlayers(ready && !friendsTab, needle, online, user?.uid);
   const friendsOnline = online.filter((p) => friendUids.has(p.uid)).length;
+  // The rows drawn: a step at a time as the list is scrolled down (with hundreds online, every row was drawn on every
+  // page), from the top again for another search or tab.
+  const rows = useRowsShown(shown.length + offline.length, { reset: `${tab}:${needle}` });
+  const offlineShown = Math.max(0, rows.shown - shown.length);
 
   const closeSearch = () => {
     setSearching(false);
@@ -331,7 +336,7 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
     }
     return (
       <ul className={styles.list} data-testid="online-players">
-        {shown.map((player) => (
+        {shown.slice(0, rows.shown).map((player) => (
           <li key={player.uid}>
             <OnlineRow
               player={player}
@@ -344,12 +349,12 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
             />
           </li>
         ))}
-        {offline.length > 0 && (
+        {offlineShown > 0 && (
           <li className={styles.offlineHeader} data-testid="online-offline-header">
             {AdminMessages.offline()}
           </li>
         )}
-        {offline.map(({ player, banned }) => (
+        {offline.slice(0, offlineShown).map(({ player, banned }) => (
           <li key={player.uid}>
             <div
               role="button"
@@ -378,6 +383,10 @@ export const OnlinePlayers = React.memo(function OnlinePlayers({
             </div>
           </li>
         ))}
+        {/* The rows left out come as this marker nears the view (useRowsShown). */}
+        {rows.shown < shown.length + offline.length && (
+          <li ref={rows.marker} className={styles.more} aria-hidden={true} />
+        )}
       </ul>
     );
   }

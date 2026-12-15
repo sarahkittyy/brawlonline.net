@@ -10,7 +10,7 @@ import type * as MainSlotModule from "@/pages/home/overview/online_players/main_
 import { createServiceProvider } from "@/services";
 import type { Services } from "@/services/types";
 
-import { GlobalChat, timeOf } from "./global_chat";
+import { CHAT_STEP, GlobalChat, timeOf } from "./global_chat";
 
 // Each line's main: drawn by the real one, counted.
 const mainDraws = vi.hoisted(() => ({ n: 0 }));
@@ -278,6 +278,48 @@ describe("GlobalChat", () => {
     act(() => setChat([line(4, BOB, "four"), line(5, BOB, "five"), line(6, BOB, "six (edited)")]));
     expect(mainDraws.n).toBe(2);
     expect(texts()[2]).toContain("six (edited)");
+  });
+
+  it("draws the newest lines, more as the view nears their top, and only the newest again back at the bottom", () => {
+    // A full view, 3000 px of lines in 200, each line 40 px down from the one before it (jsdom lays nothing out).
+    const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(3000);
+    const client = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(200);
+    const tops = vi.spyOn(HTMLElement.prototype, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+      return Array.from(this.parentElement?.children ?? []).indexOf(this) * 40;
+    });
+    try {
+      const many = Array.from({ length: CHAT_STEP * 2 + 30 }, (_, i) => line(i + 1, BOB, `l${i + 1}`));
+      setChat(many);
+      renderChat();
+      const view = screen.getByTestId("global-chat-lines");
+      expect(texts()).toHaveLength(CHAT_STEP);
+      expect(texts().at(-1)).toContain(`l${many.length}`);
+      // Scrolled up, not yet near the top: the same lines; a new line goes in under them.
+      view.scrollTop = 1500;
+      fireEvent.scroll(view);
+      expect(texts()).toHaveLength(CHAT_STEP);
+      const more = [...many, line(many.length + 1, BOB, "new")];
+      act(() => setChat(more));
+      expect(texts()).toHaveLength(CHAT_STEP + 1);
+      // Near the top: the lines before them are drawn (before any is read from the server), the view moved down by them.
+      view.scrollTop = 500;
+      fireEvent.scroll(view);
+      expect(texts()).toHaveLength(CHAT_STEP * 2 + 1);
+      expect(view.scrollTop).toBe(500 + CHAT_STEP * 40);
+      view.scrollTop = 400;
+      fireEvent.scroll(view);
+      expect(texts()).toHaveLength(more.length);
+      expect(social.loadOlderGlobal).not.toHaveBeenCalled();
+      // Back at the bottom: the newest lines only.
+      view.scrollTop = 2800;
+      fireEvent.scroll(view);
+      expect(texts()).toHaveLength(CHAT_STEP);
+      expect(texts().at(-1)).toContain("new");
+    } finally {
+      height.mockRestore();
+      client.mockRestore();
+      tops.mockRestore();
+    }
   });
 
   it("follows new lines at the bottom", () => {
