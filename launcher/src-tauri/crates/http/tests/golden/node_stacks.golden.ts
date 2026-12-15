@@ -508,6 +508,32 @@ fetchCase(
     { raw: kept("two"), then: "keep" },
   ],
 );
+// undici takes 2 s off the server's timeout (keepAliveTimeoutThreshold), keeps none when nothing is left, and reads
+// the first "timeout=<digits>" anywhere in the header (/timeout=(\d+)/).
+fetchCase(
+  "kept alive: Keep-Alive timeout=3, the second asked 1.5 s later",
+  [{ path: "/1" }, { path: "/2", waitMs: 1500 }],
+  [
+    { raw: "HTTP/1.1 200 OK\r\nKeep-Alive: timeout=3\r\nContent-Length: 3\r\n\r\none", then: "keep" },
+    { raw: kept("two"), then: "keep" },
+  ],
+);
+fetchCase(
+  "kept alive: Keep-Alive timeout=2, the second asked 100 ms later",
+  [{ path: "/1" }, { path: "/2", waitMs: 100 }],
+  [
+    { raw: "HTTP/1.1 200 OK\r\nKeep-Alive: timeout=2\r\nContent-Length: 3\r\n\r\none", then: "keep" },
+    { raw: kept("two"), then: "keep" },
+  ],
+);
+fetchCase(
+  "kept alive: Keep-Alive max=5, timeout=4s, the second asked 2.5 s later",
+  [{ path: "/1" }, { path: "/2", waitMs: 2500 }],
+  [
+    { raw: "HTTP/1.1 200 OK\r\nKeep-Alive: max=5, timeout=4s\r\nContent-Length: 3\r\n\r\none", then: "keep" },
+    { raw: kept("two"), then: "keep" },
+  ],
+);
 
 // --- TLS.
 fetchCase("https GET", [{ path: "/tls", headers: [["User-Agent", "BrawlOnline-Launcher"]] }], one(ok()), true);

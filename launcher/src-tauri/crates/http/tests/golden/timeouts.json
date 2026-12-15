@@ -1,0 +1,321 @@
+{
+ "node": "20.19.1",
+ "electron": "34.5.8",
+ "run": 640,
+ "cases": [
+  {
+   "name": "fetch: accepted, no answer",
+   "stack": "fetch",
+   "behaviour": "silent",
+   "port": 0,
+   "scheme": "http",
+   "result": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "HeadersTimeoutError",
+      "message": "Headers Timeout Error",
+      "code": "UND_ERR_HEADERS_TIMEOUT"
+     }
+    },
+    "seconds": 304
+   },
+   "requests": [
+    {
+     "conn": 0,
+     "step": "1"
+    }
+   ]
+  },
+  {
+   "name": "fetch: https, no answer after the handshake",
+   "stack": "fetch",
+   "behaviour": "silent",
+   "port": 1,
+   "scheme": "https",
+   "result": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "HeadersTimeoutError",
+      "message": "Headers Timeout Error",
+      "code": "UND_ERR_HEADERS_TIMEOUT"
+     }
+    },
+    "seconds": 304
+   },
+   "requests": [
+    {
+     "conn": 0,
+     "step": "1"
+    }
+   ]
+  },
+  {
+   "name": "fetch: a head that stops after its status line (a header line at 120 s)",
+   "stack": "fetch",
+   "behaviour": "partial-head",
+   "port": 0,
+   "scheme": "http",
+   "result": {
+    "error": {
+     "name": "TypeError",
+     "message": "fetch failed",
+     "cause": {
+      "name": "HeadersTimeoutError",
+      "message": "Headers Timeout Error",
+      "code": "UND_ERR_HEADERS_TIMEOUT"
+     }
+    },
+    "seconds": 304
+   },
+   "requests": [
+    {
+     "conn": 0,
+     "step": "1"
+    }
+   ]
+  },
+  {
+   "name": "fetch: the head and half the body",
+   "stack": "fetch",
+   "behaviour": "half",
+   "port": 0,
+   "scheme": "http",
+   "result": {
+    "status": 200,
+    "url": "1",
+    "bodyError": {
+     "name": "TypeError",
+     "message": "terminated",
+     "cause": {
+      "name": "BodyTimeoutError",
+      "message": "Body Timeout Error",
+      "code": "UND_ERR_BODY_TIMEOUT"
+     }
+    },
+    "seconds": 304
+   },
+   "requests": [
+    {
+     "conn": 0,
+     "step": "1"
+    }
+   ]
+  },
+  {
+   "name": "fetch: the head, half the body, a piece at 120 s",
+   "stack": "fetch",
+   "behaviour": "trickle",
+   "port": 0,
+   "scheme": "http",
+   "result": {
+    "status": 200,
+    "url": "1",
+    "bodyError": {
+     "name": "TypeError",
+     "message": "terminated",
+     "cause": {
+      "name": "BodyTimeoutError",
+      "message": "Body Timeout Error",
+      "code": "UND_ERR_BODY_TIMEOUT"
+     }
+    },
+    "seconds": 424
+   },
+   "requests": [
+    {
+     "conn": 0,
+     "step": "1"
+    }
+   ]
+  },
+  {
+   "name": "fetch: a redirect whose body stops",
+   "stack": "fetch",
+   "behaviour": "redirect-stall",
+   "port": 0,
+   "scheme": "http",
+   "result": {
+    "status": 200,
+    "url": "to",
+    "body": "ok",
+    "seconds": 0
+   },
+   "requests": [
+    {
+     "conn": 0,
+     "step": "from"
+    },
+    {
+     "conn": 1,
+     "step": "to"
+    }
+   ],
+   "closed": [
+    304,
+    0
+   ]
+  },
+  {
+   "name": "fetch: Keep-Alive timeout=3600, the second asked at 580 s",
+   "stack": "fetch",
+   "behaviour": "cap-before",
+   "port": 2,
+   "scheme": "http",
+   "result": {
+    "first": {
+     "status": 200,
+     "url": "1",
+     "body": "one",
+     "seconds": 0
+    },
+    "second": {
+     "status": 200,
+     "url": "2",
+     "body": "two",
+     "seconds": 580
+    }
+   },
+   "requests": [
+    {
+     "conn": 0,
+     "step": "1"
+    },
+    {
+     "conn": 0,
+     "step": "2"
+    }
+   ]
+  },
+  {
+   "name": "fetch: Keep-Alive timeout=3600, the second asked at 620 s",
+   "stack": "fetch",
+   "behaviour": "cap-after",
+   "port": 3,
+   "scheme": "http",
+   "result": {
+    "first": {
+     "status": 200,
+     "url": "1",
+     "body": "one",
+     "seconds": 0
+    },
+    "second": {
+     "status": 200,
+     "url": "2",
+     "body": "two",
+     "seconds": 620
+    }
+   },
+   "requests": [
+    {
+     "conn": 0,
+     "step": "1"
+    },
+    {
+     "conn": 1,
+     "step": "2"
+    }
+   ]
+  },
+  {
+   "name": "http.get: accepted, no answer (no agent)",
+   "stack": "http",
+   "behaviour": "silent",
+   "port": 0,
+   "scheme": "http",
+   "result": {
+    "pending": true
+   },
+   "requests": [
+    {
+     "conn": 0,
+     "step": "1"
+    }
+   ]
+  },
+  {
+   "name": "http.get: the head and half the body (no agent)",
+   "stack": "http",
+   "behaviour": "half",
+   "port": 0,
+   "scheme": "http",
+   "result": {
+    "pending": true
+   },
+   "requests": [
+    {
+     "conn": 0,
+     "step": "1"
+    }
+   ]
+  },
+  {
+   "name": "net.fetch: accepted, no answer",
+   "stack": "net.fetch",
+   "behaviour": "silent",
+   "port": 0,
+   "scheme": "http",
+   "result": {
+    "pending": true
+   },
+   "requests": [
+    {
+     "conn": 0,
+     "step": "1"
+    }
+   ]
+  },
+  {
+   "name": "net.fetch: the head and half the body",
+   "stack": "net.fetch",
+   "behaviour": "half",
+   "port": 0,
+   "scheme": "http",
+   "result": {
+    "pending": true
+   },
+   "requests": [
+    {
+     "conn": 0,
+     "step": "1"
+    }
+   ]
+  },
+  {
+   "name": "net.request: accepted, no answer",
+   "stack": "net.request",
+   "behaviour": "silent",
+   "port": 0,
+   "scheme": "http",
+   "result": {
+    "pending": true
+   },
+   "requests": [
+    {
+     "conn": 0,
+     "step": "1"
+    }
+   ]
+  },
+  {
+   "name": "net.request: the head and half the body",
+   "stack": "net.request",
+   "behaviour": "half",
+   "port": 0,
+   "scheme": "http",
+   "result": {
+    "pending": true
+   },
+   "requests": [
+    {
+     "conn": 0,
+     "step": "1"
+    }
+   ]
+  }
+ ]
+}

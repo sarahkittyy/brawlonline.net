@@ -13,7 +13,7 @@
 use crate::conn::{tls_config, ConnectError, Pool, Trust};
 use crate::decode::{Codings, Decoders};
 use crate::error::HttpError;
-use crate::exchange::{send, Dialer, Origin, RawBody, SendError, Wire};
+use crate::exchange::{open, send_on, Dialer, Origin, RawBody, SendError, Wire};
 use crate::parse::{BodyError, Head, ReadError, Reader};
 use crate::signal::{aborted, Signal};
 use std::sync::Arc;
@@ -22,9 +22,65 @@ use url::Url;
 
 /// undici's connect timeout.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
-/// undici's `keepAliveTimeout` (when the answer names none) and the threshold taken off a server's.
+/// undici's `keepAliveTimeout` (when the answer names none) and the threshold taken off a server's
+/// (`keepAliveTimeoutThreshold`, 2 s in undici 6.21.2).
 const KEEP_ALIVE: Duration = Duration::from_secs(4);
-const KEEP_ALIVE_THRESHOLD: Duration = Duration::from_secs(1);
+const KEEP_ALIVE_THRESHOLD: Duration = Duration::from_secs(2);
+
+/// undici's time limits that a caller can meet (its Client's defaults, which the global dispatcher keeps):
+/// `headersTimeout` (from the request's sending to the answer's whole head), `bodyTimeout` (between two pieces of
+/// the body, from the head on) and `keepAliveMaxTimeout` (the most a server's `Keep-Alive: timeout` keeps a
+/// connection). The first two are undici's fast timers, which run on a clock that ticks every `fast_tick`
+/// ([`fast_timer`]); `None` makes them plain timers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Limits {
+    pub headers: Duration,
+    pub body: Duration,
+    pub keep_alive_max: Duration,
+    pub fast_tick: Option<Duration>,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Limits { headers: Duration::from_secs(300), body: Duration::from_secs(300), keep_alive_max: Duration::from_secs(600), fast_tick: Some(FAST_TICK) }
+    }
+}
+
+/// undici 6.21.2's fast timer clock (lib/util/timers.js): `TICK_MS = (1000 >> 1) - 1`.
+const FAST_TICK: Duration = Duration::from_millis(499);
+
+/// Ends when an undici fast timer of `delay`, (re)started at `since`, fires. Its clock (lib/util/timers.js) adds
+/// 499 to `fastNow` at each tick, a native 499 ms timer armed again after each tick has run; a timer started
+/// between two ticks is taken up at the next one, and fires at the tick where `fastNow` has passed what it was then
+/// less 499 plus `delay`: `ceil(delay / 499)` ticks after its start, the first of them partial. A tick that wakes
+/// late (on Windows the system's timer tick is 15.6 ms) makes every later one late too, so the 300 s limits end
+/// at about 304 s on Windows (tests/golden/timeouts.json). Here the ticks are counted the same way, each armed when
+/// the one before has woken; the first is taken as half a tick (undici's clock is shared, so its phase is that of
+/// the process's other timers).
+pub async fn fast_timer(since: tokio::time::Instant, delay: Duration, tick: Option<Duration>) {
+    let Some(tick) = tick else {
+        tokio::time::sleep_until(since + delay).await;
+        return;
+    };
+    let ticks = (delay.as_secs_f64() / tick.as_secs_f64()).ceil().max(1.0) as u64;
+    let now = tokio::time::Instant::now();
+    let mut wake = since + tick / 2;
+    let mut done = 0;
+    // (ticks that went by before this wait began: a body read late)
+    while wake <= now && done < ticks {
+        done += 1;
+        wake += tick;
+    }
+    if done == ticks {
+        return;
+    }
+    tokio::time::sleep_until(wake).await;
+    done += 1;
+    while done < ticks {
+        tokio::time::sleep(tick).await;
+        done += 1;
+    }
+}
 const MAX_REDIRECTS: usize = 20;
 /// The Fetch standard's bad ports, as undici 6 in Node 20.19.1 has them (`badPorts`): a request to one fails
 /// with `TypeError: fetch failed`, cause `Error: bad port`, before it connects (tests/golden/node_stacks.json).
@@ -192,6 +248,10 @@ struct ResponseBody {
     decoders: Option<Decoders>,
     signal: Option<Signal>,
     ended: bool,
+    /// undici's `bodyTimeout`, counted from the head and then from each piece that came.
+    idle: Duration,
+    tick: Option<Duration>,
+    last: tokio::time::Instant,
 }
 
 impl Response {
@@ -223,11 +283,28 @@ impl Response {
             if let Some(reason) = body.signal.as_ref().and_then(Signal::reason) {
                 return Err(reason.error());
             }
+            // (what is there already is read even when the time is up)
+            let read = async {
+                tokio::select! {
+                    biased;
+                    piece = body.raw.next() => Some(piece),
+                    _ = fast_timer(body.last, body.idle, body.tick) => None,
+                }
+            };
             let piece = tokio::select! {
-                piece = body.raw.next() => piece,
+                piece = read => piece,
                 reason = aborted(&mut body.signal) => return Err(reason.error()),
             };
+            let Some(piece) = piece else {
+                // undici destroys the socket with a BodyTimeoutError; the body's stream ends with `terminated`.
+                body.raw.abandon();
+                body.ended = true;
+                return Err(HttpError::terminated(body_timeout_error()));
+            };
             let piece = piece.map_err(body_error)?;
+            if piece.as_ref().is_some_and(|p| !p.is_empty()) {
+                body.last = tokio::time::Instant::now();
+            }
             let out = match (piece, body.decoders.as_mut()) {
                 (Some(piece), None) => piece,
                 (Some(piece), Some(decoders)) => decoders.push(&piece).map_err(zlib_terminated)?,
@@ -268,6 +345,14 @@ fn zlib_terminated(err: crate::decode::DecodeError) -> HttpError {
 
 fn parser_error(r: crate::parse::Refused) -> HttpError {
     HttpError::new("HTTPParserError", format!("Response does not match the HTTP/1.1 protocol ({})", r.reason)).with_code(r.code)
+}
+
+fn headers_timeout_error() -> HttpError {
+    HttpError::new("HeadersTimeoutError", "Headers Timeout Error").with_code("UND_ERR_HEADERS_TIMEOUT")
+}
+
+fn body_timeout_error() -> HttpError {
+    HttpError::new("BodyTimeoutError", "Body Timeout Error").with_code("UND_ERR_BODY_TIMEOUT")
 }
 
 fn socket_closed() -> HttpError {
@@ -318,6 +403,7 @@ fn send_error(err: SendError, origin: &Origin) -> HttpError {
 /// Node's global fetch: one per process (its connection pool is the global dispatcher's).
 pub struct Fetch {
     dialer: Dialer,
+    limits: Limits,
 }
 
 impl Default for Fetch {
@@ -410,18 +496,40 @@ fn wire_of(body: &Option<Body>) -> Wire {
     }
 }
 
-/// How long undici keeps a connection after this answer.
-fn keep_for(head: &Head, reset: bool) -> Duration {
+/// undici's `parseKeepAliveTimeout`: the first `timeout=<digits>` anywhere in the text (`/timeout=(\d+)/`), in ms.
+fn keep_alive_timeout_ms(text: &str) -> Option<f64> {
+    let mut rest = text;
+    while let Some(at) = rest.find("timeout=") {
+        let after = &rest[at + "timeout=".len()..];
+        let digits = after.bytes().take_while(u8::is_ascii_digit).count();
+        if digits > 0 {
+            // parseInt of the digits (a number too large for a double is Infinity), times 1000.
+            return Some(after[..digits].parse::<f64>().unwrap_or(f64::INFINITY) * 1000.0);
+        }
+        rest = &rest[at + 1..];
+    }
+    None
+}
+
+/// How long undici keeps a connection after this answer: none when either side closes it, else the server's
+/// `Keep-Alive: timeout` (the header's values as one text, as undici gathers them) less the 2 s threshold and at
+/// most `max` (`keepAliveMaxTimeout`), none when that leaves nothing, or 4 s when the server names no timeout.
+fn keep_for(head: &Head, reset: bool, max: Duration) -> Duration {
     if reset || !head.keep_alive() {
         return Duration::ZERO;
     }
-    for value in head.values("keep-alive") {
-        let text = latin1(value);
-        if let Some(seconds) = text.split(',').find_map(|part| part.trim().strip_prefix("timeout=").and_then(|s| s.trim().parse::<u64>().ok())) {
-            return Duration::from_secs(seconds).saturating_sub(KEEP_ALIVE_THRESHOLD);
+    let text: String = head.values("keep-alive").map(latin1).collect();
+    match (!text.is_empty()).then(|| keep_alive_timeout_ms(&text)).flatten() {
+        Some(ms) => {
+            let keep = (ms - KEEP_ALIVE_THRESHOLD.as_millis() as f64).min(max.as_millis() as f64);
+            if keep <= 0.0 {
+                Duration::ZERO
+            } else {
+                Duration::from_millis(keep as u64)
+            }
         }
+        None => KEEP_ALIVE,
     }
-    KEEP_ALIVE
 }
 
 fn same_origin(a: &Url, b: &Url) -> bool {
@@ -444,7 +552,16 @@ impl Fetch {
                 tls_in_connect_timeout: true,
                 socket_path: None,
             },
+            limits: Limits::default(),
         }
+    }
+
+    /// The same fetch with other time limits than undici's defaults: for tests only (the `testing` feature), so
+    /// that a test of the 5- and 10-minute limits need not wait them out.
+    #[cfg(feature = "testing")]
+    pub fn with_limits_for_tests(mut self, limits: Limits) -> Self {
+        self.limits = limits;
+        self
     }
 
     /// `fetch` on an undici `Agent({ connect: { socketPath } })` (the dispatcher a script gives fetch to reach a
@@ -531,7 +648,16 @@ impl Fetch {
             }
             let hop = write_hop(&method, &current, &hop_list, &body)?;
             let origin = Origin::of(&current);
-            let (conn, head) = send(&self.dialer, &origin, &hop.head, &wire_of(&body), true).await.map_err(|e| send_error(e, &origin))?;
+            let conn = open(&self.dialer, &origin, true).await.map_err(|e| send_error(e, &origin))?;
+            // undici's headersTimeout: from the request's sending (once connected) to the whole head; its socket is
+            // then destroyed with a HeadersTimeoutError.
+            let wire = wire_of(&body);
+            let sending = tokio::time::Instant::now();
+            let (conn, head) = tokio::select! {
+                biased;
+                sent = send_on(conn, &hop.head, &wire) => sent.map_err(|e| send_error(e, &origin))?,
+                _ = fast_timer(sending, self.limits.headers, self.limits.fast_tick) => return Err(HttpError::fetch_failed(headers_timeout_error())),
+            };
             if head.status < 100 {
                 return Err(HttpError::fetch_failed(HttpError::new("AssertionError", "false == true").with_code("ERR_ASSERTION")));
             }
@@ -539,14 +665,20 @@ impl Fetch {
                 return Err(HttpError::fetch_failed(HttpError::new("SocketError", "bad response").with_code("UND_ERR_SOCKET")));
             }
             let framing = Reader::<crate::conn::Stream>::framing(&head, &method).map_err(|e| send_error(SendError::Read(e), &origin))?;
-            let mut raw = RawBody::new(conn, framing, self.dialer.pool.clone(), &origin, keep_for(&head, hop.reset));
+            let mut raw = RawBody::new(conn, framing, self.dialer.pool.clone(), &origin, keep_for(&head, hop.reset, self.limits.keep_alive_max));
+            let head_at = tokio::time::Instant::now();
             let redirect = matches!(head.status, 301 | 302 | 303 | 307 | 308);
             let location = head.values("location").next().map(latin1);
             if redirect && location.is_some() && init.redirect != Redirect::Manual {
                 if init.redirect == Redirect::Error {
                     return Err(HttpError::fetch_failed(HttpError::error("unexpected redirect")));
                 }
-                raw.drain().await;
+                // undici follows at once: what of the body came with the head has been read by then (the
+                // connection is free again); the rest is read meanwhile, in the background, under the body limit.
+                if raw.drain_ready().await {
+                    let (idle, tick) = (self.limits.body, self.limits.fast_tick);
+                    tokio::spawn(drain_within(raw, idle, tick));
+                }
                 let location = location.unwrap_or_default();
                 let next = match current.join(&location) {
                     Ok(next) => next,
@@ -605,8 +737,28 @@ impl Fetch {
                 kind: if tainted { "cors" } else { "basic" },
                 headers: fetch_headers(&head),
                 raw_headers: head.headers.iter().map(|(n, v)| (latin1(n), latin1(v))).collect(),
-                body: (!null_body).then_some(ResponseBody { raw, decoders, signal: init.signal.clone(), ended: false }),
+                body: (!null_body).then_some(ResponseBody { raw, decoders, signal: init.signal.clone(), ended: false, idle: self.limits.body, tick: self.limits.fast_tick, last: head_at }),
             });
+        }
+    }
+}
+
+/// The rest of a body nobody reads (a redirect's that was followed): read to its end (the connection is then free
+/// again), or cut off when undici's body limit passes between two pieces.
+async fn drain_within(mut raw: RawBody, idle: Duration, tick: Option<Duration>) {
+    let mut last = tokio::time::Instant::now();
+    loop {
+        tokio::select! {
+            biased;
+            piece = raw.next() => match piece {
+                Ok(Some(piece)) if !piece.is_empty() => last = tokio::time::Instant::now(),
+                Ok(Some(_)) => {}
+                _ => return,
+            },
+            _ = fast_timer(last, idle, tick) => {
+                raw.abandon();
+                return;
+            }
         }
     }
 }
@@ -633,4 +785,35 @@ pub fn fetch_headers(head: &Head) -> Vec<(String, String)> {
     list.extend(cookies.into_iter().map(|c| ("set-cookie".to_owned(), c)));
     list.sort_by(|a, b| a.0.cmp(&b.0));
     list
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn head(lines: &[(&str, &str)]) -> Head {
+        Head { major: 1, minor: 1, status: 200, reason: b"OK".to_vec(), headers: lines.iter().map(|(n, v)| (n.as_bytes().to_vec(), v.as_bytes().to_vec())).collect() }
+    }
+
+    /// undici 6.21.2's onHeadersComplete and parseKeepAliveTimeout (read from its source; the 2 s threshold and the
+    /// regex's reading are also in node_stacks.json, the 600 s cap in timeouts.json): the Keep-Alive values joined
+    /// with nothing between them, the first `timeout=<digits>`, less 2 s, at most the cap.
+    #[test]
+    fn keep_alive_timeouts_as_undici_reads_them() {
+        let max = Duration::from_secs(600);
+        let keep = |lines: &[(&str, &str)]| keep_for(&head(lines), false, max);
+        assert_eq!(keep(&[]), Duration::from_secs(4));
+        assert_eq!(keep(&[("Keep-Alive", "max=5")]), Duration::from_secs(4));
+        assert_eq!(keep(&[("Keep-Alive", "Timeout=10")]), Duration::from_secs(4));
+        assert_eq!(keep(&[("Keep-Alive", "timeout=5")]), Duration::from_secs(3));
+        assert_eq!(keep(&[("Keep-Alive", "max=5, timeout=4s")]), Duration::from_secs(2));
+        assert_eq!(keep(&[("Keep-Alive", "max=5"), ("keep-alive", "timeout=7")]), Duration::from_secs(5));
+        assert_eq!(keep(&[("Keep-Alive", "timeout=x, timeout=9")]), Duration::from_secs(7));
+        assert_eq!(keep(&[("Keep-Alive", "timeout=2")]), Duration::ZERO);
+        assert_eq!(keep(&[("Keep-Alive", "timeout=0")]), Duration::ZERO);
+        assert_eq!(keep(&[("Keep-Alive", "timeout=3600")]), max);
+        assert_eq!(keep(&[("Keep-Alive", &format!("timeout={}", "9".repeat(400)))]), max);
+        assert_eq!(keep(&[("Keep-Alive", "timeout=3600"), ("Connection", "close")]), Duration::ZERO);
+        assert_eq!(keep_for(&head(&[("Keep-Alive", "timeout=10")]), true, max), Duration::ZERO);
+    }
 }

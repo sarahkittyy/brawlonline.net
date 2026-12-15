@@ -48,7 +48,7 @@ server, not a client (ppo-brawlback's own).
 
 ## What each stack writes (all from the golden runs)
 
-**undici fetch** (`node_stacks.json`, 143 fetch cases): request line; `host` (the URL's: a caller's
+**undici fetch** (`node_stacks.json`, 146 fetch cases): request line; `host` (the URL's: a caller's
 `Host` is dropped); `connection: keep-alive` (`close` for HEAD or a caller's `Connection: close`); the
 caller's headers in insertion order, the case of the first of each name, repeats joined with ", " (a
 `Headers` object is taken as its list: the same); `content-type: text/plain;charset=UTF-8` for a text body
@@ -71,23 +71,35 @@ true, `type` becomes "cors" after another origin. `manual` hands the 3xx on with
 unpacked in reverse order, an unknown coding leaves the body as it came, a cut gzip ends without an error,
 a damaged one is `terminated` with zlib's text and `Z_DATA_ERROR`. The Fetch standard's bad ports (undici's
 `badPorts`: 1, 7, 9, ..., 4190, ..., 6679, 6697, 10080; `undici::BAD_PORTS`) are refused before connecting,
-also as a redirect's target: `fetch failed`, cause `Error: bad port` ("bad port" cases). A connection is kept 4 s (or the
-server's `Keep-Alive: timeout` less 1 s) and is not free for a request made at once after the answer.
+also as a redirect's target: `fetch failed`, cause `Error: bad port` ("bad port" cases). A connection is kept 4 s, or
+the server's `Keep-Alive: timeout` less 2 s (the first `timeout=<digits>` anywhere in the header's values, as undici's
+`/timeout=(\d+)/` reads them; none kept when that leaves nothing; at most 600 s, `keepAliveMaxTimeout`), and is not
+free for a request made at once after the answer. A redirect that is followed does not wait for its body: what came
+with the head is read (the connection is then free again), the rest is read in the background under the body limit.
 ALPN over TLS: `http/1.1`. The 10 s connect timeout covers the TCP connection and the TLS handshake (undici
 clears it at `secureConnect`): `fetch failed`, cause `ConnectTimeoutError: Connect Timeout Error (attempted
 address: <host>:<port>, timeout: 10000ms)`, `UND_ERR_CONNECT_TIMEOUT` (`stalls.json`; a name with more than
 one address says `attempted addresses: <ip>:<port>, ...` in Node, see Deviations). A caller's
 `AbortSignal.timeout` that ends first gives its `TimeoutError` (code 23), before the answer or while the
-body comes.
+body comes. undici's own limits (`timeouts.json`): no whole head 300 s after the request was sent (over TLS: after
+the handshake) is `fetch failed`, cause `HeadersTimeoutError: Headers Timeout Error`, `UND_ERR_HEADERS_TIMEOUT`
+(head bytes that come meanwhile do not start it again); 300 s without a piece of the body is `terminated` on the
+body's read, cause `BodyTimeoutError: Body Timeout Error`, `UND_ERR_BODY_TIMEOUT` (each piece starts it again). Both
+are undici's fast timers, on a clock that ticks every 499 ms, each tick armed when the one before has run: a tick
+that wakes late makes every later one late, so on Windows (15.6 ms system timer tick) they end at 304 s, not 300
+(`undici::fast_timer` counts the ticks the same way).
 
-**Node http/https** (`node_stacks.json`, 15 cases): the caller's headers in order and case (an array is a
+**Node http/https** (`node_stacks.json`, 15 cases; no time limit of its own: a request without `timeout` against a
+server that stops answering was still waiting after 640 s, `timeouts.json`): the caller's headers in order and case (an array is a
 line per value), `Host` (port only when not the scheme's) unless given, `Connection: close` (no agent) or
 `keep-alive` (global agent, socket reused, free 5 s) unless given, `Content-Length` for a body and `0` for
 methods other than GET, HEAD, DELETE, OPTIONS, TRACE, CONNECT. No ALPN. A 101 hands the socket and the bytes
 after the head on (`upgrade`); answers are not unpacked, redirects not followed. Errors: `socket hang up`
 (ECONNRESET), `Parse Error: <reason>` with llhttp's code, `connect ECONNREFUSED <ip>:<port>`.
 
-**Electron net** (`electron_net.json`, 109 cases): Chromium 132's restricted ports (the Fetch standard's list
+**Electron net** (`electron_net.json`, 109 cases; no time limit for a head or a body that does not come: `net.fetch`
+and `net.request` against a server that accepts and never answers, or sends the head and half the body, were still
+waiting after 640 s, `timeouts.json`, and so is the port): Chromium 132's restricted ports (the Fetch standard's list
 without 4190 and 6679, `electron_net::RESTRICTED_PORTS`) are `net::ERR_UNSAFE_PORT` before connecting, over
 http and https, for both APIs, and for a redirect's target (`net.request` emits the `redirect` event first);
 port 0 is `net::ERR_ADDRESS_INVALID` ("restricted port" cases; the check is before the connection, so the same
@@ -190,9 +202,25 @@ with its default policy; `huffman.rs` is RFC 7541's code table (taken from the `
   same. Before this, the port's connect timeout ended at the TCP connection, so a handshake that never ended
   gave the caller's TimeoutError at 15 s where Node gives `fetch failed` at 10 s (the games catalog's log
   line), and the cause's text had no address and timeout.
-- `cargo test -p ppo-http`: 2 unit tests (errno names, an HPACK round trip), `golden_electron_net` (109 cases,
-  also comparing the ALPN offered: `h2, http/1.1`), `golden_electron_h2` (131 cases), `golden_node_stacks`
-  (166 cases), `only_a_held_up_connection_is_run_again`, `golden_stalls` (6 cases, about 55 s).
+- `tests/golden/timeouts.golden.ts` (Node and Electron 34, as electron_net: the runner makes the Node calls and starts
+  Electron for the `net` ones): 14 cases at once against stand-in servers on 127.0.0.1 that stall (`/<behaviour>/<case>/
+  <step>`: accepted and no answer, over http and over https; a status line and then one header line at 120 s; the
+  head and half the body; the same with a piece at 120 s; a 302 whose body stops; `Keep-Alive: timeout=3600` with the
+  second request at 580 s and at 620 s), for 640 s (one wait of 11 minutes): each result with the seconds it took,
+  `pending` for a call still waiting at the end, the requests by connection, and when the stalled redirect's
+  connection closed. Node: the three heads that never come end at 304 s with the HeadersTimeoutError, the half body
+  at 304 s and the one with a piece at 120 s at 424 s with the BodyTimeoutError, the redirect is followed at once on a
+  new connection and the first is closed at 304 s, the connection is reused at 580 s and not at 620 s; Node's http
+  and both `net` APIs, every case still waiting. `tests/golden_timeouts.rs` runs the same cases through `Fetch`,
+  `NodeHttp` and `NetSession` against the same servers in Rust: `timeouts_scaled` with every limit and time 50 times
+  shorter (`Fetch::with_limits_for_tests`, behind the crate's `testing` feature, which only its tests turn on; fast
+  timers as plain timers; seconds compared after scaling back within 6), `timeouts_real` (`#[ignore]`, 11 minutes)
+  with the real limits and fast timer, seconds within 1. Before the port the scaled test failed 7 of 14 cases (every
+  undici case waited to the end, and the 620 s request reused the connection).
+- `cargo test -p ppo-http`: 4 unit tests (errno names, an HPACK round trip, `keep_alive_timeouts_as_undici_reads_them`,
+  `testing`'s warm-up), `golden_electron_net` (109 cases, also comparing the ALPN offered: `h2, http/1.1`),
+  `golden_electron_h2` (131 cases), `golden_node_stacks` (169 cases), `only_a_held_up_connection_is_run_again`,
+  `golden_stalls` (6 cases, about 55 s), `timeouts_scaled` (14 cases, 13 s; `timeouts_real` ignored).
 - **Five runs of each golden test while other builds ran** (2026-12-14, under six rustc compile loops of this
   package and other agents' cargo processes; the probe below recorded stalls during it): `golden_node_stacks`
   5/5 passed, no case run again; `golden_electron_net` 5/5 passed, runs again: 2 (one case twice), 1, 1, 0, 1 (each a
@@ -219,12 +247,31 @@ with its default policy; `huffman.rs` is RFC 7541's code table (taken from the `
   failed` with ETIMEDOUT or ECONNRESET within 2 s; Node's script got exactly that in 3 of its 5 runs on
   2026-12-14 (`connect ETIMEDOUT` in under a second, on both of its ports), and those files were not kept.
   The kept file is the one the first and fifth runs gave alike.
+- **A listener's first connection** (2026-12-14: plain Python on this PC, 2 of 40 new listeners took no first
+  connection for 21 s, one took 2 s; minutes later 0 of 750). Every stand-in listener of this crate's tests and golden
+  scripts is warmed before a case uses it: a connection is made and closed, a try that is not through in 2 s is given
+  up and made again after 1 s (at most 30), each such try printed with its reason and counted; a connection that was
+  made is waited for on the listener's side up to 30 s (it was seen to reach the listener seconds after the client had
+  it) and closed there, so that it is never a server's first connection (the scripts' RawServer leaves it out by its
+  port) (`ppo_http::testing::warm` for tokio listeners,
+  `warm_std` for std ones, `warm_retries()` the count, which the golden tests' last line gives; `warm` in
+  `_raw_server.ts` for the scripts, which say their count on stderr). Seen on 2026-12-14 evening: the real
+  `timeouts_real` run's four listeners needed 9, 1, 2 and 0 tries again (each "not connected in 2 s"), a
+  `cargo test -p ppo-http` 28 for the warm-up's own test and 19 in `golden_electron_h2`, and once
+  `stalls.golden.ts`'s first listener 30 quick tries in a row (Node's `connect ETIMEDOUT` in about 300 ms each, before
+  the pause between tries was added): the stretches hit any connection, not only a listener's first. The rules above
+  for running a case again stay for connections held up later: the 620 s request of `timeouts.golden.ts` got `connect ETIMEDOUT` to a listener that
+  had taken connections for ten minutes (that run's file was not kept; the script writes no file when a result shows
+  a held-up connection, and `golden_timeouts.rs` runs every case again, at most three times, only when every
+  difference is a call whose connection never reached the servers). The other crates' tests can use the same helper:
+  `ppo_http::testing` is compiled always (it is small), only `with_limits_for_tests` needs the `testing` feature.
 
 Making the files again: `node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/node_stacks.golden.ts > src-tauri/crates/http/tests/golden/node_stacks.json`
 (about 2 minutes) and `node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/electron_net.golden.ts <empty scratch folder> > src-tauri/crates/http/tests/golden/electron_net.json`
 (about 3 minutes), and `node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/electron_h2.golden.ts <empty scratch folder> > src-tauri/crates/http/tests/golden/electron_h2.json`
 (about 4 minutes), and `node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/stalls.golden.ts > src-tauri/crates/http/tests/golden/stalls.json`
-(about 1 minute), from `launcher/`. Never run a golden script and `cargo test -p ppo-http` at once: they
+(about 1 minute), and `node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/timeouts.golden.ts <empty scratch folder> > src-tauri/crates/http/tests/golden/timeouts.json`
+(about 11 minutes), from `launcher/`. Never run a golden script and `cargo test -p ppo-http` at once: they
 listen on the same ports.
 
 ## How each existing client switches
@@ -336,10 +383,18 @@ times on this PC); no launcher call uses it.
   several addresses undici's connect timeout text lists only the first (`attempted addresses: <ip>:<port>,`;
   Node lists each it tried, checked with `net.connect` and a lookup giving two addresses; a name with one
   address gives `attempted address: <name>:<port>` in both).
-- **undici's `headersTimeout` and `bodyTimeout`** (300 s each: `UND_ERR_HEADERS_TIMEOUT`, `UND_ERR_BODY_TIMEOUT`)
-  are not ported: a server that answers nothing for 5 minutes, with no caller's signal, is waited on for ever
-  here. Every launcher call that can meet a stalled server has its own signal or stall timer under 5 minutes,
-  except downloads without a signal (`utils/download.ts`'s callers that give none).
+- **undici's `headersTimeout` and `bodyTimeout`** (ported, above). What is not the same: undici's fast timer clock
+  is one per process, so where in its first tick a timer starts depends on the process's other timers; here each
+  timer takes half a tick (up to 0.25 s either way). The body timer runs from the last piece read here, where undici
+  counts from the last piece that arrived (a caller that reads late is given what is there before the time is checked,
+  as undici's stream holds it, but a piece that arrived after undici's limit would have passed is still handed on);
+  undici's timer does not fire while its parser is paused (the caller's stream full, 16 KiB unread), here a caller
+  that reads nothing lets nothing be read either and the limit applies at its next read. A request body still being
+  written as a stream holds undici's headers timer back unless the socket is full; here the timer covers the writing
+  (the launcher's stream bodies are in memory). A followed redirect's body is read to its end in the background
+  (undici stops reading it at 16 KiB and so never ends that connection). The accounts client's 5-minute signal starts
+  before the connection and ends before either limit (on Windows they end at about 304 s; on a system with a finer
+  timer tick undici's would end at about 300.5 s, not run), here as in Node.
 - **Keep-alive timing.** undici makes a connection free again a tick after the answer; here 2 ms after
   (`Pool::settle`), which gives the golden file's connections; a request made between the two could take
   another connection than in Node. Node http's socket `timeout` is an idle timeout; here it covers the
@@ -387,8 +442,11 @@ times on this PC); no launcher call uses it.
    requests at once) and for answers large enough to need this side's WINDOW_UPDATEs (over 3 MB), each a case
    in `electron_h2.golden.ts` and the same in `tests/common/h2_server.rs`. Also an h2 case for a restricted
    port (the check is before the connection, so it is the HTTP/1.1 one's).
-5. undici's `headersTimeout`/`bodyTimeout` (300 s) in `undici::Fetch` (Deviations), with a golden case that
-   waits them out (over 5 minutes per case).
+5. (done) undici's `headersTimeout`/`bodyTimeout` (300 s), the keep-alive threshold (2 s, it was 1 s here) and cap
+   (600 s): `timeouts.json`, `node_stacks.json`'s three Keep-Alive cases.
+6. Found while reading undici 6.21.2's source, not run: a 1xx other than 100 (103 Early Hints, 102) is skipped by
+   undici and the final answer read after it; here every 1xx is `bad response` (`node_stacks.json` has only a 100,
+   which is `bad response` in both). A 205 answer's body is drained before the answer is handed on here.
 
 ## Needs from others
 

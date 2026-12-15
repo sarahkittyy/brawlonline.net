@@ -60,8 +60,14 @@ pub struct Dialer {
 
 /// Sends `head` (and the body) and reads the answer's head. `reuse`: whether an idle connection may carry it.
 pub async fn send(dialer: &Dialer, origin: &Origin, head: &[u8], body: &Wire, reuse: bool) -> Result<(Conn, Head), SendError> {
+    let conn = open(dialer, origin, reuse).await?;
+    send_on(conn, head, body).await
+}
+
+/// An idle connection of the pool (when `reuse`), or a new one.
+pub async fn open(dialer: &Dialer, origin: &Origin, reuse: bool) -> Result<Conn, SendError> {
     let pooled = if reuse { dialer.pool.take(&origin.key()) } else { None };
-    let conn = match pooled {
+    Ok(match pooled {
         Some(conn) => conn,
         None if dialer.socket_path.is_some() && !origin.secure => {
             let path = dialer.socket_path.as_deref().unwrap_or_default();
@@ -71,8 +77,7 @@ pub async fn send(dialer: &Dialer, origin: &Origin, head: &[u8], body: &Wire, re
             let tls = origin.secure.then_some(&dialer.tls);
             Reader::new(connect(&origin.host, origin.port, tls, dialer.connect_timeout, dialer.tls_in_connect_timeout).await.map_err(SendError::Connect)?)
         }
-    };
-    send_on(conn, head, body).await
+    })
 }
 
 /// Sends `head` (and the body) on `conn` and reads the answer's head.
@@ -162,5 +167,23 @@ impl RawBody {
     /// Reads the rest and drops it (an answer the stack does not hand on, a redirect's).
     pub async fn drain(&mut self) {
         while let Ok(Some(_)) = self.next().await {}
+    }
+
+    /// Reads what of the rest is there already, without waiting: true when more is to come (the connection is
+    /// then still the body's).
+    pub async fn drain_ready(&mut self) -> bool {
+        loop {
+            match tokio::time::timeout(Duration::ZERO, self.next()).await {
+                Ok(Ok(Some(_))) => {}
+                Ok(_) => return false,
+                Err(_) => return true,
+            }
+        }
+    }
+
+    /// Closes the connection where it is (the body cannot be read on: the next piece is the end).
+    pub fn abandon(&mut self) {
+        self.conn = None;
+        self.state.done = true;
     }
 }
