@@ -104,6 +104,8 @@ pub struct Case {
     pub dir: TempDir,
     pub server: Server,
     pub target: PPlusTarget,
+    /// The downloads' way to the server (`Server::download`).
+    download: Box<Downloader<'static>>,
 }
 
 impl Case {
@@ -115,7 +117,8 @@ impl Case {
             dir.join(&["netplay", "pplus"]),
             dir.join(&["netplay", "pplus", "downloads"]),
         );
-        Some(Case { dir, server, target })
+        let download = server.download();
+        Some(Case { dir, server, target, download })
     }
 
     /// The tests' `serve(zip, name)`.
@@ -128,12 +131,17 @@ impl Case {
         self.serve_as(zip, "p.zip")
     }
 
+    /// `installProjectPlusFiles`' options with the case's target and its downloads to the case's server.
+    pub fn files(&self) -> InstallProjectPlusFiles<'_> {
+        InstallProjectPlusFiles { download_file: Some(&*self.download), ..InstallProjectPlusFiles::new(&self.target) }
+    }
+
     pub async fn install(&self, release: &PPlusRelease) -> InstallResult<PPlusInstallResult> {
-        install_project_plus_files(InstallProjectPlusFiles { release: Some(release), ..InstallProjectPlusFiles::new(&self.target) }).await
+        install_project_plus_files(InstallProjectPlusFiles { release: Some(release), ..self.files() }).await
     }
 
     async fn install_with(&self, release: &PPlusRelease, download_options: PPlusDownloadOptions) -> InstallResult<PPlusInstallResult> {
-        install_project_plus_files(InstallProjectPlusFiles { release: Some(release), download_options, ..InstallProjectPlusFiles::new(&self.target) }).await
+        install_project_plus_files(InstallProjectPlusFiles { release: Some(release), download_options, ..self.files() }).await
     }
 
     fn sd(&self) -> String {
@@ -179,7 +187,7 @@ async fn downloads_verifies_and_extracts_only_the_files_we_use() {
         release: Some(&release),
         on_progress: Some(&mut on_progress),
         log: Some(&log),
-        ..InstallProjectPlusFiles::new(&c.target)
+        ..c.files()
     })
     .await
     .unwrap();
@@ -374,7 +382,7 @@ async fn reuses_a_verified_download_left_by_an_interrupted_extraction() {
             seen.push(p.phase.as_str());
         }
     };
-    install_project_plus_files(InstallProjectPlusFiles { release: Some(&release), on_progress: Some(&mut on_progress), ..InstallProjectPlusFiles::new(&c.target) })
+    install_project_plus_files(InstallProjectPlusFiles { release: Some(&release), on_progress: Some(&mut on_progress), ..c.files() })
         .await
         .unwrap();
     assert_eq!(c.server.requests(), Vec::<String>::new());
@@ -403,7 +411,7 @@ async fn refuses_before_downloading_when_the_disk_lacks_room_for_the_download_an
         seen.lock().unwrap().push(dir.to_owned());
         Box::pin(async { Some(3e9) })
     };
-    let err = install_project_plus_files(InstallProjectPlusFiles { release: Some(&release), free_bytes: Some(&free_bytes), ..InstallProjectPlusFiles::new(&c.target) })
+    let err = install_project_plus_files(InstallProjectPlusFiles { release: Some(&release), free_bytes: Some(&free_bytes), ..c.files() })
         .await
         .unwrap_err();
     assert!(err.is_disk_space_error());
@@ -421,7 +429,7 @@ async fn checks_the_unpacked_files_exact_size_before_extracting_a_kept_download(
     let release = c.serve(&zip);
     write(&c.zip_path(&release), &zip);
     let free_bytes = |_dir: &str| -> BoxFuture<'static, Option<f64>> { Box::pin(async { Some(1000.0) }) };
-    let err = install_project_plus_files(InstallProjectPlusFiles { release: Some(&release), free_bytes: Some(&free_bytes), ..InstallProjectPlusFiles::new(&c.target) })
+    let err = install_project_plus_files(InstallProjectPlusFiles { release: Some(&release), free_bytes: Some(&free_bytes), ..c.files() })
         .await
         .unwrap_err();
     assert!(err.is_disk_space_error());
@@ -459,7 +467,7 @@ async fn continues_the_part_a_crashed_launcher_left() {
         download_options: FAST,
         on_progress: Some(&mut on_progress),
         log: Some(&log),
-        ..InstallProjectPlusFiles::new(&c.target)
+        ..c.files()
     })
     .await
     .unwrap();
@@ -498,7 +506,7 @@ async fn goes_on_where_the_connection_broke_off() {
     let logs = Logs::default();
     let log = logs.sink();
 
-    install_project_plus_files(InstallProjectPlusFiles { release: Some(&release), download_options: FAST, log: Some(&log), ..InstallProjectPlusFiles::new(&c.target) })
+    install_project_plus_files(InstallProjectPlusFiles { release: Some(&release), download_options: FAST, log: Some(&log), ..c.files() })
         .await
         .unwrap();
 

@@ -31,7 +31,7 @@ One Rust module per TypeScript file, with the file's name. Kept current with eve
 | `sd_card_in_place.ts` | `src/sd_card_in_place.rs` | 9 / 9 | `sd_cards.json`: 28 steps |
 | `brawlback/remote_zip.ts` | `src/remote_zip.rs` | 7 / 7 | `remote_zip.json.gz`: 26 steps (see below) |
 | (the `fetch` the files are given; `brawlback/local_fetch.ts`) | `src/fetch.rs` | with remote_zip's | with remote_zip's |
-| `pplus_release.ts` | `src/pplus_release.rs` | 27 / 27 (against a local server on 127.0.0.1, `tests/ported/http.rs`) | `pplus_release.json.gz`: 18 installs and 26 calls |
+| `pplus_release.ts` | `src/pplus_release.rs` | 27 / 27 (against a local server, `tests/ported/http.rs`: on Windows behind a named pipe reached by Node's fetch with `socketPath`, as connections of this PC to itself stop getting through for minutes at a time; elsewhere on 127.0.0.1) | `pplus_release.json.gz`: 18 installs and 26 calls |
 | (node-stream-zip, as `pplus_release.ts` uses it) | `src/stream_zip.rs` | with pplus_release's | none yet |
 | `pplus_boot_files.ts` | `src/pplus_boot_files.rs` | 4 / 4 (local server, as pplus_release's) | none yet |
 | `pplus_versions.ts` | `src/pplus_versions.rs` | 9 / 9 (with `replayPPlusRelease` of `common/pplus_releases.ts`, tested here as in the original) | `pplus_versions.json`: 43 steps and 10 searches |
