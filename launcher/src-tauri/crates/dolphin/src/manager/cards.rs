@@ -17,9 +17,9 @@ use ppo_dolphin_install::paths::{default_plugin_location, default_user_template,
 use ppo_dolphin_install::pplus_release::{netplay_save_store, NETPLAY_SAVE_DIR};
 use ppo_dolphin_install::pplus_versions::CardOptions;
 use ppo_dolphin_install::sd_card::{assert_not_protected, install_plugin_on_sd_card, load_plugin, PluginBinary, SdFile, SdInstallOptions};
-use ppo_dolphin_install::sd_card_in_place::{card_online_files, prepare_card_in_place, read_in_place_state, CardOnlineFiles, InPlaceOptions, InPlaceResult};
+use ppo_dolphin_install::sd_card_in_place::{card_online_files, prepare_card_in_place, read_in_place_state, CardOnlineFiles, InPlaceOptions, InPlacePrune, InPlaceResult};
 use ppo_dolphin_install::InstallError;
-use ppo_dolphin_mods::netplay_menu::{netplay_menu_fix, CardFile};
+use ppo_dolphin_mods::netplay_menu::{netplay_menu_fix, netplay_menu_fix_with, CardFile};
 use ppo_dolphin_mods::netplay_stages::netplay_stage_switch_fix;
 use ppo_dolphin_mods::one_card::MOD_CARD_COPY_PREFIX;
 use ppo_dolphin_mods::plus_family::{identify_plus_family_card, plus_family_build, plus_family_plugin_path, PlusFamilyCard, PlusFamilyGame};
@@ -445,9 +445,24 @@ impl DolphinManager {
         Ok(result.image)
     }
 
+    /// A mod of P+'s netplay Code Menu fix for playing it alone (netplayMenuFix's activation): none for another game.
+    pub(crate) async fn offline_code_menu_fix(&self, build: &ModBuild) -> Vec<CardFile> {
+        let Some(sd_path) = build.sd_path.as_deref().filter(|s| !s.is_empty()) else {
+            return Vec::new();
+        };
+        let boot = self.get_installation(DolphinLaunchType::Netplay).netplay_launcher_dol();
+        let game = PlusFamilyGame { sd_path: build.sd_path.clone(), launcher_path: build.launcher_path.clone() };
+        let Some(card) = identify_plus_family_card(&game, &boot).await else {
+            return Vec::new();
+        };
+        let log: Arc<dyn Fn(&str) + Send + Sync> = Arc::new(|message: &str| LOG.info(message));
+        netplay_menu_fix_with(sd_path, &card.build.folder, Some(log), true).await
+    }
+
     /// A downloaded game's card as it came, before Other Games plays it (Play offline, a lobby): our plugin and online
-    /// files off it again (a few small files). A card the player added is never written; nor one with nothing of ours.
-    pub(crate) async fn plain_downloaded_card(&self, sd_path: Option<&str>) -> ManagerResult<()> {
+    /// files off it again (a few small files), but `files`. A card the player added is never written; nor one with
+    /// nothing of ours.
+    pub(crate) async fn plain_downloaded_card(&self, sd_path: Option<&str>, files: Vec<CardFile>) -> ManagerResult<()> {
         let pplus_card = self.get_installation(DolphinLaunchType::Netplay).sd_card_image();
         let ours = if self.is_downloaded_card(sd_path) {
             !self.games_shared().await
@@ -462,9 +477,10 @@ impl DolphinManager {
         }
         self.wait_card_migration().await;
         let state = read_in_place_state(sd_path).await;
-        if state.is_none_or(|s| s.written.is_empty()) {
+        if state.is_none_or(|s| s.written.is_empty()) && files.is_empty() {
             return Ok(());
         }
+        let files = sd_files(files);
         let weak = self.weak();
         let hooks = self.hooks();
         let image = sd_path.to_owned();
@@ -477,7 +493,7 @@ impl DolphinManager {
                         return hook(image.clone()).await;
                     }
                     let log = info_log();
-                    prepare_card_in_place(InPlaceOptions { in_use, log: Some(&log), ..InPlaceOptions::new(&image, &[]) }).await
+                    prepare_card_in_place(InPlaceOptions { in_use, log: Some(&log), prune: InPlacePrune::Off, ..InPlaceOptions::new(&image, &files) }).await
                 },
                 None,
             )

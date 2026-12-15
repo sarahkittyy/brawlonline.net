@@ -98,8 +98,11 @@ impl DolphinManager {
         Preconditions::check_state(closed, self.netplay_open_message())?;
         self.assert_no_brawlback_match()?;
         self.launch_gate().await?;
-        // A downloaded game's card plays here as it came: our online files come off it first.
-        self.plain_downloaded_card(build.sd_path.as_deref()).await?;
+        // A downloaded game's card plays here as it came: our online files come off it first. Played alone, a mod of
+        // P+ keeps one: its netplay Code Menu's activation as its offline menu has it (bug report #705: vBrawl and Combo
+        // Mode have it OFF there, and their Netplay Launcher is the only one the store has). A room keeps the card's own.
+        let files = if room.is_some() { Vec::new() } else { self.offline_code_menu_fix(build).await };
+        self.plain_downloaded_card(build.sd_path.as_deref(), files).await?;
         let installation = self.get_installation(DolphinLaunchType::Netplay);
         self.repair_bundled_dolphin().await?;
         let dolphin_path = installation.find_dolphin_executable().await?;
