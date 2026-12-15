@@ -352,11 +352,6 @@ pub(crate) fn set_below_normal_priority(child: &NodeChild) {
     }
 }
 
-/// Node's `(code, signal)` of a child's exit (`killed`: ended by `child.kill()`).
-pub(crate) fn exit_code_and_signal(status: &std::process::ExitStatus, killed: bool) -> (Option<i64>, Option<String>) {
-    exit_of(status, killed)
-}
-
 /// `{ ...base, ...extra }`: a variable named again keeps its place and takes the new value
 /// (Windows: names are compared without case, as Node's env object for the child is built).
 fn merge_env(mut base: Env, extra: &[(String, String)]) -> Env {

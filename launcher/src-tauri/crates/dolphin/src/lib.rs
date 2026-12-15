@@ -6,6 +6,8 @@
 pub mod for_others;
 pub mod instance;
 pub mod ipc;
+pub mod leftover_makers;
+pub mod maker_process;
 pub mod manager;
 pub mod nand_copy;
 pub mod setup;

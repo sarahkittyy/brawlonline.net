@@ -5,8 +5,10 @@
 use super::emissary_launch::{code_folders, from_emissary};
 use super::netplay::now_ms;
 use super::{error_text, DolphinManager, ManagerResult, LOG};
-use crate::instance::{exit_code_and_signal, set_below_normal_priority, spawn_hidden, start_now};
-use ppo_dolphin_base::node_spawn::NodeChild;
+use crate::instance::{set_below_normal_priority, spawn_hidden, start_now};
+use crate::leftover_makers::{delete_oversized_logs, end_leftover_makers, list_processes, process_platform, LogRoot, LEFTOVER_LOG_BYTES};
+use crate::maker_process::{end_maker, track_maker, SpawnedMaker, MAKER_END_GRACE_MS};
+use ppo_dolphin_base::node_spawn::{NodeChild, NodeExit};
 use futures::FutureExt;
 use ppo_common::js_value::JsValue;
 use ppo_common::node_error::code_of;
@@ -69,31 +71,41 @@ async fn copy_settings(from_user: &str, to_user: &str) {
 
 /// How a maker's wait ended.
 enum Waited {
-    Exited(std::io::Result<std::process::ExitStatus>),
+    Exited(Result<NodeExit, String>),
     TimedOut,
     Aborted,
 }
 
-/// Waits for a maker's exit, its timeout or the abort; on the last two the child is ended (`child.kill()`), and its
-/// exit is then waited for on its own, `after` getting it (the original's exit listener still runs).
+/// A maker just started (`spawn` then `trackMaker(child)`): its exit waited for from now, and it is killed with the
+/// launcher (maker_process.rs) unless it has ended by then.
+fn start_maker(child: NodeChild) -> Arc<SpawnedMaker> {
+    let maker = SpawnedMaker::start(child);
+    track_maker(maker.clone());
+    maker
+}
+
+/// `endMaker(child, (m) => log.warn(m))`: SIGTERM, then SIGKILL with a warning if it still runs 5 s later.
+fn end(maker: &Arc<SpawnedMaker>) {
+    end_maker(maker.clone(), |m| LOG.warn(m), MAKER_END_GRACE_MS);
+}
+
+/// Waits for a maker's exit, its timeout or the abort. On the last two the caller ends it ([`end`]); its exit is
+/// then waited for on its own, `after` getting it (the original's exit listener still runs).
 async fn wait_maker(
-    child: NodeChild,
+    maker: &Arc<SpawnedMaker>,
     signal: &AbortSignal,
     after: impl FnOnce(Option<i64>, Option<String>) + Send + 'static,
 ) -> Waited {
-    let killer = child.killer();
-    let mut exit = Box::pin(child.wait());
     let waited = tokio::select! {
-        status = &mut exit => Waited::Exited(status),
+        exit = maker.wait() => Waited::Exited(exit),
         _ = tokio::time::sleep(Duration::from_millis(SNAPSHOT_MAKER_TIMEOUT_MS)) => Waited::TimedOut,
         _ = signal.cancelled() => Waited::Aborted,
     };
     if !matches!(waited, Waited::Exited(_)) {
-        killer.kill();
+        let maker = maker.clone();
         tokio::spawn(async move {
-            if let Ok(status) = exit.await {
-                let (code, signal) = exit_code_and_signal(&status, true);
-                after(code, signal);
+            if let Ok(exit) = maker.wait().await {
+                after(exit.code, exit.signal);
             }
         });
     }
@@ -168,12 +180,19 @@ impl DolphinManager {
             now: None,
         }));
         state.snapshot_makers = Some(makers.clone());
-        // A maker plays a game's card: after the start's move to one card per game.
+        // A maker plays a game's card: after the start's move to one card per game, and after what an earlier launcher's
+        // makers left behind is cleared (a maker still running, an oversized log).
         let migration = state.card_migration.clone();
         drop(state);
+        let clearing = self.weak();
         tokio::spawn(async move {
             if let Some(migration) = migration {
                 migration.await;
+            }
+            if let Some(manager) = DolphinManager::from_weak(&clearing) {
+                if let Err(err) = manager.clear_leftover_makers().await {
+                    LOG.warn(format!("Leftover snapshot makers: {err}"));
+                }
             }
             makers.start();
         });
@@ -191,6 +210,33 @@ impl DolphinManager {
                 });
             }
         });
+    }
+
+    /// Once at the start (leftover_makers.rs): kills the snapshot makers an earlier launcher left running (one that
+    /// quit while its maker ran), then deletes the logs far past their size in the makers' and EmissaryRecomp's Logs
+    /// folders (board card, 2026-12-15: a Linux maker left running wrote a 56 GiB console.log). The error: a failed
+    /// start of macOS' `ps` that execFile throws, as `${err}` writes it.
+    #[doc(hidden)]
+    pub async fn clear_leftover_makers(&self) -> Result<(), String> {
+        let emissary = self.emissary();
+        let dolphin_maker = node_path::join(&[&self.netplay_folder(), "snapshot-maker"]);
+        let mut folders = vec![dolphin_maker.clone()];
+        if let Some(emissary) = &emissary {
+            folders.push(emissary.maker_root());
+        }
+        let say = |message: &str| LOG.warn(message);
+        end_leftover_makers(&folders, &say, list_processes(process_platform())).await?;
+        let mut roots = vec![LogRoot { folder: node_path::join(&[&dolphin_maker, "User", "Logs"]), own: false }];
+        if let Some(emissary) = &emissary {
+            roots.push(LogRoot { folder: node_path::join(&[&emissary.maker_user_data(), "Logs"]), own: false });
+            roots.push(LogRoot { folder: node_path::join(&[&emissary.user_data(), "Logs"]), own: true });
+            roots.push(LogRoot { folder: node_path::join(&[&emissary.playback_user_data(), "Logs"]), own: true });
+        }
+        let freed = delete_oversized_logs(&roots, &say, LEFTOVER_LOG_BYTES, ppo_common::js::date_now()).await;
+        if freed > 0 {
+            say(&format!("Oversized logs deleted: {} GB freed", ppo_common::js::to_fixed(freed as f64 / 1024f64.powi(3), 1)));
+        }
+        Ok(())
     }
 
     /// An open EmissaryRecomp asks for the snapshot of the game mm paired the player in (game-status `makeSnapshot`,
@@ -445,8 +491,9 @@ impl DolphinManager {
             }
             Ok(child) => {
                 set_below_normal_priority(&child);
+                let maker = start_maker(child);
                 let (name_after, signal_after) = (name.clone(), signal.clone());
-                let waited = wait_maker(child, signal, move |code, sig| {
+                let waited = wait_maker(&maker, signal, move |code, sig| {
                     if code != Some(0) && !signal_after.aborted() {
                         let why = code.map(|c| c.to_string()).or(sig).unwrap_or_else(|| "null".into());
                         LOG.warn(format!("The game switch snapshot maker of {name_after} quit with {why}"));
@@ -454,8 +501,7 @@ impl DolphinManager {
                 })
                 .await;
                 match waited {
-                    Waited::Exited(Ok(status)) => {
-                        let (code, sig) = exit_code_and_signal(&status, false);
+                    Waited::Exited(Ok(NodeExit { code, signal: sig })) => {
                         if code != Some(0) && !signal.aborted() {
                             let why = code.map(|c| c.to_string()).or(sig).unwrap_or_else(|| "null".into());
                             LOG.warn(format!("The game switch snapshot maker of {name} quit with {why}"));
@@ -468,9 +514,13 @@ impl DolphinManager {
                     }
                     Waited::TimedOut => {
                         LOG.warn(format!("The game switch snapshot maker of {name} took too long: ended"));
+                        end(&maker);
                         false
                     }
-                    Waited::Aborted => false,
+                    Waited::Aborted => {
+                        end(&maker);
+                        false
+                    }
                 }
             }
         };
@@ -568,22 +618,24 @@ impl DolphinManager {
             if !waiting {
                 set_below_normal_priority(&child);
             }
+            let maker = start_maker(child);
             if signal.aborted() {
-                child.killer().kill();
-                tokio::spawn(async move {
-                    let _ = child.wait().await;
-                });
+                end(&maker);
                 return false;
             }
             let name = target.name.clone();
-            match wait_maker(child, signal, |_, _| {}).await {
+            match wait_maker(&maker, signal, |_, _| {}).await {
                 Waited::Exited(Ok(_)) => true,
                 Waited::Exited(Err(_)) => false,
                 Waited::TimedOut => {
                     LOG.warn(format!("EmissaryRecomp's game switch snapshot maker of {name} took too long: ended"));
+                    end(&maker);
                     false
                 }
-                Waited::Aborted => false,
+                Waited::Aborted => {
+                    end(&maker);
+                    false
+                }
             }
         }
         .await;

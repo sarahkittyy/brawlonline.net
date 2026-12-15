@@ -17,6 +17,8 @@ setup/ipc and the traits other crates wait for). Kept current with every commit.
 | the launch paths (manager.ts 960-1630, 2676-2770, 2810-2910, 3097-3350, 3440-3580, 4170-4310) | `src/manager/` | | 57 steps (`launch.golden.ts`) |
 | the other modules' traits of the manager | `src/for_others.rs` | none in TypeScript; 5 of the port's own (`tests/for_others.rs`) | |
 | `snapshot_makers.ts` | dolphin_base `src/snapshot_makers.rs` (done there, with its 19 tests and golden) | | |
+| `maker_process.ts` (main 62e1ff958) | `src/maker_process.rs`, used by `src/manager/snapshots.rs` | 4 / 4 (`tests/maker_process.rs`; 2 of the port's own with the stand-in as a real maker) | none (no input to output) |
+| `leftover_makers.ts` (main 96f76e1c7), manager.ts `_clearLeftoverMakers` | `src/leftover_makers.rs`, `snapshots.rs` `clear_leftover_makers` | 3 / 3 (`tests/leftover_makers.rs`; 1 of the port's own: a stand-in killed as a leftover) | `leftover_makers.json`: 331 parsePs inputs, 39 leftoverMakers cases (Windows paths), one deleteOversizedLogs tree |
 
 The stand-in program for Dolphin is the crate's bin `ppo-dolphin-stand-in` (`stand_in/main.rs`):
 tests and golden scripts start it, never the real Dolphin. Its own arguments come before `--`:
@@ -378,6 +380,15 @@ Every method, setup.ts, ipc.ts and the traits are ported, and the launch paths h
   the shutdown (`is_netplay_running`, `close_netplay_for_quit`, its failure logged "Could not close
   the netplay Dolphin on quit:"), `start_snapshot_makers` 60 s after ready, and
   `dolphin::setup::setup` with a `DolphinIpcHost`.
+- **The app: no snapshot maker outlives the launcher** (main.ts since 62e1ff958:
+  `app.on("quit", () => killMakersNow())` and `process.on("exit", () => killMakersNow())`): the app
+  calls `ppo_dolphin::maker_process::kill_makers_now()` (`pub fn kill_makers_now()`, synchronous,
+  needs no runtime) when the launcher quits (after Electron's `will-quit` work, where `quit` comes)
+  and once more as the process ends. Not wired yet: app/ is not this crate's. Until it is, a maker
+  running when the launcher quits is ended on Windows by libuv's global job object (every
+  node_spawn child is in it), and on Linux and macOS runs on, its 2-minute timer gone with the
+  launcher (a recomp maker since 1ebfbf2 ends itself after 150 s; the next start's
+  `clear_leftover_makers` kills what is left).
 - **project_punch**: `PunchDolphin::pplus_release_version` answers a `String`; the original's
   `pplusReleaseVersion()` would throw `readTestMode`'s TestModeError for a malformed
   `PPO_PPLUS_RELEASE` (or `PPO_DOLPHIN_EXTRA_ARGS`, `PPO_*_PORT`) in test mode, and the impl
@@ -587,6 +598,41 @@ cd .. && node src-tauri/tools/golden/run.js src-tauri/crates/dolphin/tests/golde
   the unprivileged flag, then without it) and gives the same error, but this machine has Developer
   Mode on, so a link is always made here and the failure could not be run beside Node's. An
   outsider sees it only on a Windows PC without that right and with a link inside its Wii folder.
+- maker_process.rs (62e1ff958): the module's `running` Set is a process-wide list keyed by the
+  maker's `Arc` address; `MakerChild` is a trait (pid, exitCode, signalCode, kill, once exit/error)
+  that `SpawnedMaker` implements for a node_spawn child, whose exit is waited for on a task from its
+  start (`exitCode`/`signalCode` set then, as libuv's exit callback sets them). `end_maker` takes
+  the grace in ms (the original's default `MAKER_END_GRACE_MS` is what the manager passes); its
+  timer is a tokio task (needs the runtime; keeps nothing running, as the `unref()`ed one), its
+  time counted from the call. Differences nobody outside can see: a listener added to a
+  `SpawnedMaker` after its exit is called at once (an EventEmitter would never call it; the
+  module's listeners only forget the maker or clear its timer); off Windows a kill is sent by pid
+  (node_spawn's killer), so between the exit's reaping and the task setting `exitCode` (no wait in
+  between) a kill could in theory reach a reused pid, where libuv closes the handle in the same
+  callback. snapshots.rs: a maker that times out or is aborted is ended with `end_maker` (SIGTERM,
+  then SIGKILL and the warning "A game switch snapshot maker (pid N) did not end 5000 ms after it
+  was asked to: killed" 5 s later), the Dolphin maker's later exit still logs "quit with ..." with
+  Node's code or signal (now the killer's record: SIGTERM, or SIGKILL after the grace). Proved: the
+  4 ported cases on fake makers with tokio's paused clock, and with the stand-in as a real maker
+  (killed by `kill_makers_now` with SIGKILL and forgotten; ended by SIGTERM with no grace kill and
+  nothing sent after its exit). Run on Windows only: Linux and macOS' SIGTERM-then-SIGKILL is
+  node_spawn's `kill_with` there, not run here.
+- leftover_makers.rs (96f76e1c7): `ProcessInfo.pid` is an `f64` (JavaScript's `Number` of the
+  digits: `99999999999999999999` is 1e20 in both); `process.kill`'s pid check (a 32-bit whole
+  number, else a throw that the original catches) is `pid_of`. `/^\s*(\d+)\s+(.*)$/` is written out
+  with JavaScript's `\s` and `.` (a line with `\r`, U+2028 or U+2029 in its command is none; the
+  golden has 331 inputs, 300 of them random from a fixed seed). `process.kill(pid, 0 | "SIGKILL")`
+  is `kill(2)` off Windows and libuv's `uv_kill` (OpenProcess, GetExitCodeProcess /
+  TerminateProcess) on Windows, where `list_processes` answers none anyway. The `ps` start error
+  that execFile throws (not ENOENT and the like, which reach its callback and give "") is the
+  `Err` of `list_processes`, as `${err}` writes it ("Error: ..."), logged by the manager as the
+  original's catch does ("Leftover snapshot makers: ..."). `listProcesses`' `platform` default and
+  `leftoverMakers`' `self` default are passed by the caller (`process_platform()`, `own_pid()`).
+  The manager clears the leftovers between the card migration and `makers.start()`, as the
+  original's two `.finally`s. Not run: the Linux /proc and macOS ps branches (the unit cases and
+  golden are their pure parts; the TS commit's own check was on WSL and the Mac). The
+  leftoverMakers golden is Windows paths (`#[cfg(windows)]`); the deleteOversizedLogs golden's
+  lines are compared by count off Windows (`\` in them).
 - for_others.rs: a mod build given as JSON (`ModsDolphin::launch_mods_dolphin`,
   `ModsDolphinSetup::launch_plus_family_dolphin`) that does not read as dolphin_mods' `ModBuild`
   fails with a TypeError "Not a mod build: ..." (the original reads its fields as they are), and
