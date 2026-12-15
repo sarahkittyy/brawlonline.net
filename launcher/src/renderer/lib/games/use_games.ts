@@ -22,10 +22,16 @@ export function watchGames() {
   void refreshGames(false);
 }
 
-/** Reads the state again; `refresh` reads the catalog again too. */
+/**
+ * Reads the state again; `refresh` reads the catalog again too. The same state as shown keeps its object, so Home's
+ * every-5-minutes read of an unchanged catalog draws nothing again.
+ */
 export async function refreshGames(refresh = true): Promise<void> {
   try {
-    useGames.setState({ state: await window.electron.games.getState(refresh) });
+    const state = await window.electron.games.getState(refresh);
+    if (JSON.stringify(state) !== JSON.stringify(useGames.getState().state)) {
+      useGames.setState({ state });
+    }
   } catch (err) {
     log.warn(err);
   }

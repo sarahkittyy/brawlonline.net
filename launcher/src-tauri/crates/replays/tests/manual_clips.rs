@@ -225,6 +225,57 @@ mod manual_clips_cases {
         assert_eq!(f.stored.lock().unwrap().iter().map(|c| c.path.clone()).collect::<Vec<_>>(), [dest.clone(), dest]);
     }
 
+    // (Not in the TypeScript: the Rust launcher adds what came instead of writing the whole file again, board card
+    // 2026-12-15.)
+    #[tokio::test]
+    async fn adds_only_the_whole_chunks_that_came_to_a_spectated_games_copy_and_copies_another_game_in_its_place_whole() {
+        let f = folders();
+        let clips = new_clips(&f, true);
+        let (start, end) = replay_parts();
+        let source = node_path::join(&[&f.spectate, "s1", "1.brep"]);
+        std::fs::write(&source, &start).unwrap();
+        clips.on_status(&[clip(&source, 100.0, 400.0)]);
+        clips.idle().await;
+        let folder = node_path::join(&[&f.replays, SPECTATED_FOLDER]);
+        let dest = node_path::join(&[&folder, &names_in(&folder)[0]]);
+        assert_eq!(std::fs::read(&dest).unwrap(), start);
+        // (A mark in the copy that only a write of the whole file would take away.)
+        let mut marked = start.clone();
+        marked[40] ^= 0xff;
+        std::fs::write(&dest, &marked).unwrap();
+
+        let more = chunk("FRMS", &[2u8; 200], false);
+        let grown = concat(&concat(&start, &more), &more[..50]);
+        std::fs::write(&source, &grown).unwrap();
+        clips.on_status(&[clip(&source, 500.0, 600.0)]);
+        clips.idle().await;
+        assert_eq!(std::fs::read(&dest).unwrap(), concat(&marked, &more));
+        std::fs::write(&dest, concat(&start, &more)).unwrap();
+
+        let ended = concat(&concat(&start, &more), &end);
+        std::fs::write(&source, &ended).unwrap();
+        clips.on_status(&[clip(&source, 700.0, 800.0)]);
+        clips.idle().await;
+        assert_eq!(std::fs::read(&dest).unwrap(), ended);
+
+        // Another game written in its place (another id in its header) is copied whole, not added to the first.
+        let f2 = folders();
+        let clips = new_clips(&f2, true);
+        let source = node_path::join(&[&f2.spectate, "s1", "1.brep"]);
+        std::fs::write(&source, &start).unwrap();
+        clips.on_status(&[clip(&source, 100.0, 400.0)]);
+        clips.idle().await;
+        let folder = node_path::join(&[&f2.replays, SPECTATED_FOLDER]);
+        let dest = node_path::join(&[&folder, &names_in(&folder)[0]]);
+        let mut other = header(0xcd);
+        other.extend(chunk("INFO", info().to_string().as_bytes(), false));
+        other.extend(chunk("FRMS", &[4u8; 600], false));
+        std::fs::write(&source, &other).unwrap();
+        clips.on_status(&[clip(&source, 500.0, 600.0)]);
+        clips.idle().await;
+        assert_eq!(std::fs::read(&dest).unwrap(), other);
+    }
+
     #[tokio::test]
     async fn keeps_a_room_game_watched_while_sitting_out_as_a_spectated_game_once_also_for_a_later_launcher_run() {
         let f = folders();

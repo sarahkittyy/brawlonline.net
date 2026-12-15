@@ -306,17 +306,63 @@ pub async fn clear_room_request(online_dir: &str, id: Option<&str>) -> bool {
     ppo_common::node_fs::unlink_path(&file).await.is_ok()
 }
 
+/// A file written this long before it was read is not written again with the same modified time: the file clock's
+/// tick (about 16 ms on NTFS, a few ms on Linux) is well under it.
+const STATUS_SETTLED: Duration = Duration::from_millis(200);
+
+/// One read of a `game-status.json`: the file's size and modified time then, and what it held (`None`: not a status).
+struct CachedStatus {
+    len: u64,
+    modified: std::time::SystemTime,
+    status: Option<Map<String, Value>>,
+}
+
+/// The last read of each `game-status.json`, by path. Several loops read the file while a game runs (the game switch
+/// request, the snapshot request, Discord's activity, the last online delay, EmissaryRecomp's update watch); the game
+/// writes it at most every 5 s or when it changes (Rooms.cpp, a new file each time), so most of their reads find it as
+/// it was and are answered from here without reading and parsing it again (board card, 2026-12-15).
+static STATUS_CACHE: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, CachedStatus>>> = std::sync::LazyLock::new(Default::default);
+
+/// `game-status.json`'s object when it is a status (its `state` idle or busy), read again only when its size or
+/// modified time moved since a read made once the file had settled ([`STATUS_SETTLED`]).
+async fn status_object(path: String) -> Option<Map<String, Value>> {
+    let meta = tokio::fs::metadata(&path).await.ok();
+    let stat_at = std::time::SystemTime::now();
+    let stamp = meta.as_ref().and_then(|m| Some((m.len(), m.modified().ok()?)));
+    if let Some((len, modified)) = stamp {
+        let cache = STATUS_CACHE.lock().unwrap();
+        if let Some(c) = cache.get(&path).filter(|c| c.len == len && c.modified == modified) {
+            return c.status.clone();
+        }
+    } else {
+        STATUS_CACHE.lock().unwrap().remove(&path);
+        if meta.is_none() {
+            return None;
+        }
+    }
+    let bytes = tokio::fs::read(&path).await.ok()?;
+    let status = match serde_json::from_str::<Value>(&String::from_utf8_lossy(&bytes)) {
+        Ok(Value::Object(status)) if matches!(status.get("state").and_then(Value::as_str), Some("idle") | Some("busy")) => Some(status),
+        _ => None,
+    };
+    // Kept only when the file was older than a file clock tick at the stat: a later write then has a later time.
+    if let Some((len, modified)) = stamp {
+        let settled = stat_at.duration_since(modified).is_ok_and(|age| age >= STATUS_SETTLED);
+        let mut cache = STATUS_CACHE.lock().unwrap();
+        if settled {
+            cache.insert(path, CachedStatus { len, modified, status: status.clone() });
+        } else {
+            cache.remove(&path);
+        }
+    }
+    status
+}
+
 /// Reads `game-status.json`. Anything unreadable counts as missing. `now`: `Date.now()`.
 pub async fn read_game_status(online_dir: &str, now: i64) -> StatusRead {
-    let Ok(bytes) = tokio::fs::read(status_path(online_dir)).await else {
+    let Some(status) = status_object(status_path(online_dir)).await else {
         return StatusRead::Missing;
     };
-    let Ok(Value::Object(status)) = serde_json::from_str::<Value>(&String::from_utf8_lossy(&bytes)) else {
-        return StatusRead::Missing;
-    };
-    if !matches!(status.get("state").and_then(Value::as_str), Some("idle") | Some("busy")) {
-        return StatusRead::Missing;
-    }
     let status = GameStatus(status);
     let at = status.updated_at().map(date_parse).unwrap_or(f64::NAN);
     if !at.is_finite() || now as f64 - at > STATUS_FRESH_MS as f64 {

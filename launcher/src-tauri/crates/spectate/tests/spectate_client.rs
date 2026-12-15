@@ -343,6 +343,24 @@ async fn reconnects_from_the_chunk_after_the_newest_one() {
     t.finish().await;
 }
 
+// (Not in the TypeScript: the Rust launcher looks the game up in the live games feed first, board card 2026-12-15.)
+#[tokio::test(flavor = "multi_thread")]
+async fn looks_the_game_up_in_the_live_games_feeds_list_and_fetches_the_list_only_for_a_game_it_has_not() {
+    let server = Server::start().await;
+    let t = make(&server, None, None);
+    let list = server.list();
+    t.client.set_live_list(Arc::new(move |uid| (uid == ME).then(|| list.clone())));
+    let list_reads = |server: &Server| server.requests().iter().filter(|r| r.line.starts_with("GET /v1/live?")).count();
+    let watching = t.watch(ME, STREAM);
+    connected(&server, 1).await;
+    server.send(welcome(&server, 0));
+    assert_eq!(watching.await.unwrap(), WatchResult::Ok);
+    assert_eq!(list_reads(&server), 0);
+    assert_eq!(t.client.watch(ME, "000000000000").await.unwrap(), WatchResult::refused("This game has ended."));
+    assert_eq!(list_reads(&server), 1);
+    t.finish().await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn refuses_a_game_the_player_plays_in_and_one_that_has_ended() {
     let server = Server::start().await;

@@ -317,7 +317,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     // setupDiscordIpc({ dolphinManager });
     let discord = ppo_social::discord::setup::setup(registry, discord_setup(&dolphin, netplay_online_dir));
     // setupSpectateIpc({ accountsManager, accountsApi: serviceUrls.accountsApi, dolphinManager, settingsManager });
-    if let Err(err) = ppo_spectate::setup::setup(
+    match ppo_spectate::setup::setup(
         registry,
         events.clone(),
         ppo_spectate::setup::SpectateSetup {
@@ -327,8 +327,13 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             settings: Arc::new(SpectateSettingsOf(settings.clone())),
         },
     ) {
+        // A game to watch is looked up in the social stream's live games feed before the list is fetched.
+        Ok(spectate) => {
+            let social = social.clone();
+            spectate.set_live_list(Arc::new(move |uid: &str| social.live_feed_list(uid)));
+        }
         // (The original's setup threw out of installModules: an uncaught exception of the main process.)
-        LOG.error(format!("Uncaught Exception: {}", err.js_string()));
+        Err(err) => LOG.error(format!("Uncaught Exception: {}", err.js_string())),
     }
     // setupReplaysIpc({ settingsManager, dolphinManager });
     // Its `createDatabase(...)` took its first steps before it returned (the database's lines, up

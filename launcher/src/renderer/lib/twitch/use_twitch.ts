@@ -6,6 +6,7 @@ import { combine } from "zustand/middleware";
 
 import { useAccount } from "@/lib/hooks/use_account";
 import { useToasts } from "@/lib/hooks/use_toasts";
+import { useSharedPoll } from "@/lib/shared_poll";
 import { useServices } from "@/services";
 
 /**
@@ -28,7 +29,8 @@ const CONNECT_WAIT_MS = 5 * 60_000;
 const NO_STREAMS: TwitchStream[] = [];
 
 /**
- * The live streams, most viewers first (none while logged out). Shared by every place that shows them. Read again as
+ * The live streams, most viewers first (none while logged out). Shared by every place that shows them, with one poll
+ * however many show them (shared_poll.ts: each friend's picture in the rail had a timer of its own). Read again as
  * soon as the window shows (the interval doesn't run while it is hidden); a list too old to trust shows as none.
  */
 export const useTwitchStreams = (): TwitchStream[] => {
@@ -36,11 +38,12 @@ export const useTwitchStreams = (): TwitchStream[] => {
   const uid = useAccount((s) => s.user?.uid);
   // isFetching is read so a read starting (the window showing again) renders, and the age check below hides an old
   // list at once rather than when the answer comes.
+  const refetchInterval = useSharedPoll(`twitchStreams:${uid}`, uid == null ? false : TWITCH_POLL_MS);
   const { data, dataUpdatedAt, isFetching } = useQuery({
     queryKey: ["twitchStreams", uid],
     queryFn: () => backendService.fetchTwitchStreams(),
     enabled: uid != null,
-    refetchInterval: TWITCH_POLL_MS,
+    refetchInterval,
     staleTime: TWITCH_POLL_MS / 2,
     refetchOnWindowFocus: true,
     refetchOnMount: true,

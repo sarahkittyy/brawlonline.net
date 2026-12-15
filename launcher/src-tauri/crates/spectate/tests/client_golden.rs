@@ -250,6 +250,10 @@ fn wanted(step: &Value) -> Value {
         .iter()
         .map(|r| json!({ "line": r["line"], "headers": headers(strings(&r["headers"]).into_iter(), None), "body": r["body"] }))
         .collect();
+    // A decided difference (PORTING.md, board card 2026-12-15): auto play watches the game it picked from the list it
+    // read, where the TypeScript's watch() reads the whole list again at once to find it.
+    let mut requests = requests;
+    requests.dedup_by(|next, list| list["line"].as_str().is_some_and(|l| l.starts_with("GET /v1/live?")) && next == list);
     json!({
         "fired": step.get("fired"),
         // (The script runs the source, where V8 names `games`; the launcher's bundle names it `e`.)

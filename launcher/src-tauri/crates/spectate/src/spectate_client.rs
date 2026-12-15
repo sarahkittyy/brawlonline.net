@@ -295,9 +295,14 @@ struct Inner {
     auto_play_games: Vec<Value>,
 }
 
+/// The live games list another part of the launcher keeps for a uid (the social stream's live games feed), when it has one.
+pub type LiveList = Arc<dyn Fn(&str) -> Option<Value> + Send + Sync>;
+
 struct Shared {
     deps: SpectateClientDeps,
     http: Option<Arc<Fetch>>,
+    /// Where a game to watch is looked up before the list is fetched (set_live_list).
+    live_list: Mutex<Option<LiveList>>,
     inner: Mutex<Inner>,
     listeners: Mutex<Listeners>,
     outbox: Mutex<Outbox>,
@@ -798,7 +803,14 @@ impl SpectateClient {
             auto_play_games: Vec::new(),
         };
         let (listeners, outbox) = Default::default();
-        Self { shared: Arc::new(Shared { deps, http, inner: Mutex::new(inner), listeners, outbox }) }
+        Self { shared: Arc::new(Shared { deps, http, live_list: Mutex::new(None), inner: Mutex::new(inner), listeners, outbox }) }
+    }
+
+    /// A list of the live games kept up to date elsewhere (the social stream's feed while Spectate shows): a game to
+    /// watch is looked up in it first, and the whole list is fetched only when it has not that game (board card,
+    /// 2026-12-15: every watch fetched all of `/v1/live`, about 120 KB at 500 online, to find one game).
+    pub fn set_live_list(&self, list: LiveList) {
+        *self.shared.live_list.lock().unwrap() = Some(list);
     }
 
     fn section(&self) -> Section<'_> {
@@ -899,29 +911,44 @@ impl SpectateClient {
     /// watch() with what the page sent for the stream (`None`: `undefined`). It goes on to its end
     /// whether or not the caller waits for it, as a promise does.
     pub async fn watch_value(&self, uid: impl Into<Uid>, stream: Option<&Value>) -> Result<WatchResult, JsError> {
+        self.watch_known(uid, stream, None).await
+    }
+
+    /// watch_value() of a game whose list entry is `known` already.
+    async fn watch_known(&self, uid: impl Into<Uid>, stream: Option<&Value>, known: Option<Value>) -> Result<WatchResult, JsError> {
         let (this, uid, stream) = (self.clone(), uid.into(), stream.cloned());
         let (tx, rx) = oneshot::channel();
         detach(async move {
-            let _ = tx.send(this.watch_now(uid, stream).await);
+            let _ = tx.send(this.watch_now(uid, stream, known).await);
         });
         rx.await.unwrap_or_else(|_| Ok(WatchResult::refused("Stopped.")))
     }
 
-    async fn watch_now(&self, uid: Uid, stream: Option<Value>) -> Result<WatchResult, JsError> {
+    /// `known`: the game's entry as a list just read has it (auto play's pick), so it is not looked up again.
+    async fn watch_now(&self, uid: Uid, stream: Option<Value>, known: Option<Value>) -> Result<WatchResult, JsError> {
         // /^[0-9a-f]{12}$/.test(stream)
         let said = string_of_maybe(stream.as_ref());
         if !(said.len() == 12 && said.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))) {
             return Ok(WatchResult::refused("That isn't a live game."));
         }
         let stream = stream.expect("it has a text");
-        let found = self.list(&uid).await.and_then(|list| {
-            for g in array_for(member(&list, "games")?, "find", "(intermediate value).games.find")? {
+        let find = |list: &Value| -> Result<Option<Value>, JsError> {
+            for g in array_for(member(list, "games")?, "find", "(intermediate value).games.find")? {
                 if member(g, "id")?.is_some_and(|id| strict_equals(id, &stream)) {
                     return Ok(Some(g.clone()));
                 }
             }
             Ok(None)
+        };
+        // The entry auto play just picked, else the feed's copy; the list is fetched when neither has the game.
+        let kept = known.or_else(|| {
+            let live_list = self.shared.live_list.lock().unwrap().clone()?;
+            find(&live_list(&uid.key())?).ok().flatten()
         });
+        let found = match kept {
+            Some(entry) => Ok(Some(entry)),
+            None => self.list(&uid).await.and_then(|list| find(&list)),
+        };
         let entry = match found {
             Ok(Some(entry)) => entry,
             Ok(None) => return Ok(WatchResult::refused("This game has ended.")),
@@ -1295,7 +1322,12 @@ impl SpectateClient {
 
     /// Auto play at the stream's end: the newest live game at once, or wait for one.
     async fn auto_play(&self, w: &Arc<Watch>) {
-        let picked = self.list(&w.uid).await.and_then(|list| {
+        let kept = self.shared.live_list.lock().unwrap().clone().and_then(|live_list| live_list(&w.uid.key()));
+        let list = match kept {
+            Some(list) => Ok(list),
+            None => self.list(&w.uid).await,
+        };
+        let picked = list.and_then(|list| {
             let games = self.shared.inner.lock().unwrap().auto_play_games.clone();
             pick_auto_play(&list, Some(&w.stream), &w.uid, &games)
         });
@@ -1308,7 +1340,7 @@ impl SpectateClient {
         };
         if let Some(next) = next {
             LOG.info(format!("spectate: auto play: {}", string_of_maybe(next.get("id"))));
-            match self.watch_value(&w.uid, next.get("id")).await {
+            match self.watch_known(&w.uid, next.get("id"), Some(next.clone())).await {
                 Ok(r) if r.ok() => return,
                 Ok(_) => {}
                 // (The TypeScript's promise is rejected here, and nobody hears of it.)

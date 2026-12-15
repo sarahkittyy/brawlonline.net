@@ -75,16 +75,6 @@ export async function hostCall<T>(name: string, payload: unknown = {}): Promise<
   return decode(answer.value) as T;
 }
 
-/** utils/ipc.ts `toJSONPreservingUndefined` + `hash`, which Electron's main process ran on each call's payload. */
-async function payloadHash(payload: unknown): Promise<string> {
-  const snapshot = JSON.stringify(payload || {}, (_, v) => (v === undefined ? "__undefined" : v)).replace(
-    /"__undefined"/g,
-    "undefined",
-  );
-  const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(snapshot));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
 /** `ipcRenderer.invoke`: rejects with the text Electron gives a handler's failure. */
 export async function invoke(channel: string, payload: unknown): Promise<unknown> {
   // Before the call, as Electron clones it: a value it cannot clone (a function, a symbol) rejects
@@ -101,15 +91,10 @@ export async function invoke(channel: string, payload: unknown): Promise<unknown
     // The old main process answered: its answer is already what Electron's handler returned.
     return value;
   }
-  // utils/ipc.ts wraps every handler's answer like this. Its hash throws for a BigInt or a cycle in the
-  // payload, in the main process after the handler: the call rejects as for the handler's own failure.
-  let hash: string;
-  try {
-    hash = await payloadHash(decode(encode(payload)));
-  } catch (err) {
-    throw new Error(`Error invoking remote method '${channel}': ${err}`);
-  }
-  return { result: value, payloadHash: hash };
+  // utils/ipc.ts wraps every handler's answer like this, with a SHA-1 of the payload that nothing in the page reads:
+  // it is left empty here rather than made on every call (board card, 2026-12-15: a copy of the payload, its JSON and
+  // its hash per call, every second for the game switch's question alone).
+  return { result: value, payloadHash: "" };
 }
 
 export function send(channel: string, args: unknown[]): void {

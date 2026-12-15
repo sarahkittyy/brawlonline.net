@@ -84,10 +84,8 @@ export const useSocialFeeds = () => {
       }
     };
     const putRooms = (list: RoomList) => queryClient.setQueryData(["publicRooms", uid], list);
-    const putLive = (list: LiveList) => {
-      queryClient.setQueryData(["liveGames", uid], list);
-      queryClient.setQueryData(["liveGames", uid, "friends"], list);
-    };
+    // (The Friends tab reads Spectate's query: friend_activity.ts.)
+    const putLive = (list: LiveList) => queryClient.setQueryData(["liveGames", uid], list);
     const offEvents = window.electron.social.onEvent((event) => {
       if (event.type !== "feed") {
         return;

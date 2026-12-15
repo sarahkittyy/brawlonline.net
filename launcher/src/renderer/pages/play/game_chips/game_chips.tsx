@@ -32,7 +32,8 @@ import { GameChipsView } from "./game_chips_view";
 
 /**
  * How often Home reads the catalog again while it is open, so a change of the catalog's `home` (the featured games)
- * reaches launchers without a restart. The catalog is a small file, served uncached.
+ * reaches launchers without a restart. The catalog is a small file; the Rust launcher asks for it only if it changed (an
+ * ETag) and the page draws nothing again when it didn't.
  */
 const HOME_CATALOG_REFRESH_MS = 5 * 60_000;
 

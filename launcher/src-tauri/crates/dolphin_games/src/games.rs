@@ -137,6 +137,8 @@ struct St {
     home: Option<CatalogHome>,
     catalog_at: f64,
     catalog_ok: bool,
+    /// The last catalog answer's `ETag` and `Last-Modified`, asked with again: an unchanged catalog answers 304.
+    catalog_validators: Vec<(&'static str, String)>,
     job: Option<GameJob>,
     abort: Option<Controller>,
     queued: Vec<Queued>,
@@ -482,17 +484,30 @@ impl Games {
             };
             // `{ signal: AbortSignal.timeout(15 s), cache: "no-store" }`: a stand-in fetch is given the cache mode as
             // the two headers undici asks with; Node's (NoStoreFetch) is given the mode itself.
-            let headers: [(&'static str, String); 2] = [("pragma", "no-cache".into()), ("cache-control", "no-cache".into())];
+            let mut headers: Vec<(&'static str, String)> = vec![("pragma", "no-cache".into()), ("cache-control", "no-cache".into())];
+            // The catalog this run already read is asked for only if it changed (board card, 2026-12-15: it was
+            // downloaded whole every 5 min while Home shows); the site answers 304 with nothing when it didn't.
+            headers.extend(self.st().catalog_validators.iter().cloned());
             let read = async {
                 let response = fetch.fetch(Request { url: &o.catalog_url, headers: &headers, signal: None }).await?;
+                if response.status == 304 {
+                    return Ok(None);
+                }
                 if !response.ok() {
                     return Err(GamesError::error(format!("HTTP {}", response.status)));
                 }
-                Ok(response.text().await?)
+                let validators: Vec<(&'static str, String)> =
+                    [("if-none-match", "etag"), ("if-modified-since", "last-modified")].into_iter().filter_map(|(ask, said)| Some((ask, response.header(said)?))).collect();
+                Ok(Some((response.text().await?, validators)))
             };
-            let text = match tokio::time::timeout(Duration::from_millis(CATALOG_TIMEOUT_MS), read).await {
-                Ok(text) => text?,
+            let answer = match tokio::time::timeout(Duration::from_millis(CATALOG_TIMEOUT_MS), read).await {
+                Ok(answer) => answer?,
                 Err(_) => return Err(GamesError::named("TimeoutError", "The operation was aborted due to timeout")),
+            };
+            let Some((text, validators)) = answer else {
+                // Not modified: the catalog read before stands (only asked so once one was read).
+                self.st().catalog_ok = true;
+                return Ok(());
             };
             let catalog = parse_catalog(&text, &o.catalog_url)?;
             {
@@ -501,9 +516,14 @@ impl Games {
                 st.icons = parse_catalog_icons(&text, &o.catalog_url);
                 st.home = parse_catalog_home(&text);
                 st.catalog_ok = true;
+                st.catalog_validators = validators;
             }
-            mkdir_p(&self.root()).await?;
-            write_file(&cache, format!("{{\"url\":{},\"text\":{}}}", js::json_string(&o.catalog_url), js::json_string(&text))).await?;
+            let kept = format!("{{\"url\":{},\"text\":{}}}", js::json_string(&o.catalog_url), js::json_string(&text));
+            // Written only when it holds something else (the same catalog served without validators).
+            if read_text(&cache).await.as_deref() != Some(kept.as_str()) {
+                mkdir_p(&self.root()).await?;
+                write_file(&cache, kept).await?;
+            }
             Ok(())
         }
         .await;

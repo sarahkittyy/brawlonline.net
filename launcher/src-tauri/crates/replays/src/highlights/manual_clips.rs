@@ -394,6 +394,106 @@ struct Copied {
     copied: i64,
     complete: bool,
     changed_at: Instant,
+    /// The source's size at the last look (a look that finds it the same reads nothing).
+    seen: Option<u64>,
+    /// The source's first bytes (its header, with the game's id) as copied: a source that still starts with them is
+    /// the same game, and only what came after the copy is read and appended.
+    head: Vec<u8>,
+}
+
+/// One look at a spectated game's file: how much of it is whole, its size then, and its first bytes.
+struct Look {
+    whole: WholeLength,
+    size: u64,
+    head: Vec<u8>,
+}
+
+/// How many of a source's first bytes tell it is still the game copied (the replay header's fixed part).
+const HEAD_BYTES: usize = 32;
+
+/// Copies what is new of `source` (a spectated game's replay, which only grows at its end) into `dest` (the copy, whole
+/// up to `copied` bytes): nothing when its size is `seen`; the whole chunks after `copied` appended when `dest` is that
+/// long and `source` still starts with `head`; otherwise its whole part written over `dest` as at first. `None`: the
+/// source is gone. Every 5 s while a game is followed, this read and wrote the whole file before (board card,
+/// 2026-12-15: the bytes written grew with the square of the game's length).
+fn copy_more(source: &str, dest: &str, copied: i64, seen: Option<u64>, head: &[u8]) -> Result<Option<Look>, String> {
+    let write_error = |err: std::io::Error| format!("Error: {}", NodeError::from_io(&err, "open", dest).message);
+    let Ok(size) = std::fs::metadata(source).map(|m| m.len()) else {
+        return Ok(None);
+    };
+    if copied > 0 && seen == Some(size) {
+        return Ok(Some(Look { whole: WholeLength { length: copied as usize, complete: false }, size, head: head.to_vec() }));
+    }
+    if copied > 0 && size >= copied as u64 && std::fs::metadata(dest).is_ok_and(|m| m.len() == copied as u64) {
+        if let Some((tail, from)) = read_after(source, copied as u64, head) {
+            let whole = whole_after(&tail, from, copied as u64);
+            if whole.length as i64 > copied {
+                use std::io::Write;
+                let more = &tail[(copied as u64 - from) as usize..(whole.length as u64 - from) as usize];
+                let mut file = std::fs::OpenOptions::new().append(true).open(dest).map_err(write_error)?;
+                file.write_all(more).map_err(write_error)?;
+            }
+            return Ok(Some(Look { whole, size: from + tail.len() as u64, head: head.to_vec() }));
+        }
+    }
+    let Ok(data) = std::fs::read(source) else {
+        // (Gone: the launcher cleared it. The copy is what came.)
+        return Ok(None);
+    };
+    let whole = whole_length(&data);
+    // The copy's own first bytes: the source's when it is written now, else what was copied before.
+    let mut head = head.to_vec();
+    if whole.length as i64 > copied {
+        std::fs::write(dest, &data[..whole.length]).map_err(write_error)?;
+        head = data[..whole.length.min(HEAD_BYTES)].to_vec();
+    }
+    Ok(Some(Look { whole, size: data.len() as u64, head }))
+}
+
+/// `source` from `copied` on (from its trailer's place when that is earlier), and where that read starts; `None` when
+/// it can't be read so, or no longer starts with `head` (another game in its place).
+fn read_after(source: &str, copied: u64, head: &[u8]) -> Option<(Vec<u8>, u64)> {
+    use std::io::{Read, Seek, SeekFrom};
+    if head.len() < HEAD_BYTES {
+        return None;
+    }
+    let mut file = std::fs::File::open(source).ok()?;
+    let mut now = vec![0u8; head.len()];
+    file.read_exact(&mut now).ok()?;
+    if now != head {
+        return None;
+    }
+    let size = file.metadata().ok()?.len();
+    if size < copied {
+        return None;
+    }
+    let from = copied.min(size.saturating_sub(TRAILER_SIZE as u64));
+    file.seek(SeekFrom::Start(from)).ok()?;
+    let mut tail = Vec::new();
+    file.take(size - from).read_to_end(&mut tail).ok()?;
+    (from + tail.len() as u64 >= copied).then_some((tail, from))
+}
+
+/// [`whole_length`] of a file whose bytes from `from` on are `tail` and whose first `copied` bytes were whole (a chunk's
+/// end): all of it with its trailer, else up to its last whole chunk.
+fn whole_after(tail: &[u8], from: u64, copied: u64) -> WholeLength {
+    let len = from + tail.len() as u64;
+    if tail.len() >= TRAILER_SIZE {
+        let t = &tail[tail.len() - TRAILER_SIZE..];
+        if &t[..4] == b"BRPT" && u32::from_le_bytes([t[12], t[13], t[14], t[15]]) == crc32(&t[..12]) {
+            return WholeLength { length: len as usize, complete: true };
+        }
+    }
+    let mut at = copied;
+    while at + CHUNK_HEADER_SIZE <= len {
+        let i = (at - from + 8) as usize;
+        let next = at + CHUNK_HEADER_SIZE + u32::from_le_bytes([tail[i], tail[i + 1], tail[i + 2], tail[i + 3]]) as u64;
+        if next > len {
+            break;
+        }
+        at = next;
+    }
+    WholeLength { length: at as usize, complete: false }
 }
 
 /// A spectated game's copy, taken again while its file grows.
@@ -411,7 +511,7 @@ impl KeptGame {
         KeptGame {
             source,
             dest,
-            state: tokio::sync::Mutex::new(Copied { copied: -1, complete: false, changed_at: Instant::now() }),
+            state: tokio::sync::Mutex::new(Copied { copied: -1, complete: false, changed_at: Instant::now(), seen: None, head: Vec::new() }),
             timer: AtomicU64::new(0),
             timers: AtomicU64::new(0),
         }
@@ -423,23 +523,14 @@ impl KeptGame {
         if state.complete {
             return Ok(());
         }
-        let (source, dest, copied) = (self.source.clone(), self.dest.clone(), state.copied);
-        let done = off_thread(move || {
-            let Ok(data) = std::fs::read(&source) else {
-                // (Gone: the launcher cleared it. The copy is what came.)
-                return Ok(None);
-            };
-            let whole = whole_length(&data);
-            if whole.length as i64 > copied {
-                std::fs::write(&dest, &data[..whole.length]).map_err(|err| format!("Error: {}", NodeError::from_io(&err, "open", &dest).message))?;
-            }
-            Ok(Some(whole))
-        })
-        .await?;
-        let Some(whole) = done else {
+        let (source, dest, copied, seen, head) = (self.source.clone(), self.dest.clone(), state.copied, state.seen, state.head.clone());
+        let done = off_thread(move || copy_more(&source, &dest, copied, seen, &head)).await?;
+        let Some(Look { whole, size, head }) = done else {
             self.stop();
             return Ok(());
         };
+        state.seen = Some(size);
+        state.head = head;
         if whole.length as i64 > state.copied {
             state.copied = whole.length as i64;
             state.changed_at = Instant::now();

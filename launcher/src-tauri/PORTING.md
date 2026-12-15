@@ -304,6 +304,22 @@ Several agents work in this worktree at the same time.
   failed or 10 minutes have passed; the Electron launcher sets every card up on every look. A
   snapshot is made exactly when the Electron launcher would make it. `ppo-dolphin-base`'s and
   `ppo-dolphin`'s `PORT_NOTES.md` have the detail.
+- Polls and fetches done once, or only when something changed (board card, 2026-12-15). Rust side:
+  `game-status.json` is read again only when its size or modified time moved
+  (`room_handoff::read_game_status`, which every loop that reads it goes through); the games
+  catalog is asked for with the last answer's ETag and Last-Modified (a 304 keeps it) and
+  `catalog.json` is written only when it holds something else; Spectate's watch looks the game up in
+  the social stream's live games feed and auto play reads that feed, fetching `/v1/live` only
+  without it or for a game it has not, and auto play's pick is not looked up a second time; a kept
+  spectated game's copy (`manual_clips`) gets what came appended instead of the whole file written
+  again every 5 s. The bridge answers a native call with an empty `payloadHash` (nothing reads it;
+  the Electron launcher's is a SHA-1 of the payload). The page (shared with the Electron launcher on
+  this branch): one poll per list however many parts read it (`lib/shared_poll.ts`: the room list,
+  the live games, which the Friends tab now reads under Spectate's key, and Twitch's streams); the
+  game switch question (`gameSwitchRequest`) only around a search and while the social stream is
+  down; Rulesets and Match history read their first page again on focus, not every page loaded,
+  and Match history looks replays up a page of matches at a time; an unchanged games state is not
+  stored again.
 
 Other candidates found so far are in [Open questions](#open-questions).
 
