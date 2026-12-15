@@ -841,7 +841,8 @@ impl DolphinTypeValue {
         match self {
             DolphinTypeValue::Known(t) => t.as_str().to_owned(),
             DolphinTypeValue::Other(None) => "undefined".to_owned(),
-            DolphinTypeValue::Other(Some(v)) => js_string_of(v),
+            // (The value in the bridge's form: a NaN, a BigInt, a Date, a RegExp or a wrapper object is its String().)
+            DolphinTypeValue::Other(Some(v)) => ppo_common::js_payload::string_of(&ppo_common::js_value::JsValue::from_wire(v)),
         }
     }
 }

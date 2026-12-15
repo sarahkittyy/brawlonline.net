@@ -36,16 +36,22 @@ impl DolphinManager {
     /// when `boot_game` says so: a hand-off (an invite, a room, Create room) leaves a request only a
     /// booted game reads, and closing a Dolphin that never booted takes it back.
     pub async fn launch_netplay_dolphin(&self, boot_game: Option<bool>) -> ManagerResult<NetplayLaunchResult> {
+        self.launch_netplay_dolphin_value(boot_game == Some(true), boot_game == Some(true)).await
+    }
+
+    /// `launchNetplayDolphin({ bootGame })` given any value: `exactly_true` is `bootGame === true` (the start Play
+    /// again waits for), `truthy` its truthiness (`opts.bootGame || launchGameOnPlay`).
+    pub async fn launch_netplay_dolphin_value(&self, exactly_true: bool, truthy: bool) -> ManagerResult<NetplayLaunchResult> {
         let manager = self.clone();
         let on_join = || LOG.warn("Play again while the game is starting: waiting for that start");
         let result = self
             .0
             .netplay_starts
             .run(
-                boot_game == Some(true),
+                exactly_true,
                 move || async move {
                     let _turn = manager.0.sd_card_starts.lock().await;
-                    manager.launch_netplay_dolphin_inner(boot_game).await
+                    manager.launch_netplay_dolphin_inner(truthy).await
                 },
                 Some(&on_join),
             )
@@ -75,8 +81,8 @@ impl DolphinManager {
         result
     }
 
-    async fn launch_netplay_dolphin_inner(&self, boot_game: Option<bool>) -> ManagerResult<NetplayLaunchResult> {
-        let launch_game_on_play = boot_game == Some(true) || self.0.settings.get().settings.launch_game_on_play;
+    async fn launch_netplay_dolphin_inner(&self, boot_game: bool) -> ManagerResult<NetplayLaunchResult> {
+        let launch_game_on_play = boot_game || self.0.settings.get().settings.launch_game_on_play;
         if self.state().netplay_dolphin_instance.is_some() {
             // The one Play started moments ago has no game yet either: it stays (bug report #209).
             let start = self.state().netplay_start;

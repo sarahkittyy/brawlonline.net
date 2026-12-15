@@ -13,7 +13,7 @@ setup/ipc and the traits other crates wait for). Kept current with every commit.
 | `manager.ts` part A (see the table below) | `src/manager/` | 6 / 6 (`move_main_folder.test.ts`) | 41 steps (`manager.golden.ts`) |
 | `manager.ts` part B (see the table below) | `src/manager/` | 5 / 5 (`plus_family_sd_card_jobs.test.ts` 3, `remove_project_plus.test.ts` 2) | 19 steps (`manager.golden.ts`) |
 | `manager.ts` part C (card migration, snapshot makers: 1946-2497 but prepareSearchGames) | `src/manager/card_migration.rs`, `src/manager/snapshots.rs` | 5 / 5 (`one_card_migration.test.ts`) | 14 steps (`manager.golden.ts`) |
-| `setup.ts`, `ipc.ts` | `src/setup.rs` (`setup`, `DolphinIpcHost`), `src/ipc.rs` (the 34 channel names, `DOLPHIN_EVENT`) | none in TypeScript | 77 steps (`endpoints.golden.ts`) |
+| `setup.ts`, `ipc.ts` | `src/setup.rs` (`setup`, `DolphinIpcHost`), `src/ipc.rs` (the 34 channel names, `DOLPHIN_EVENT`) | none in TypeScript | 77 steps (`endpoints.golden.ts`); 1,492 payloads (`payload.golden.ts`) |
 | the launch paths (manager.ts 960-1630, 2676-2770, 2810-2910, 3097-3350, 3440-3580, 4170-4310) | `src/manager/` | | 57 steps (`launch.golden.ts`) |
 | the other modules' traits of the manager | `src/for_others.rs` | none in TypeScript; 5 of the port's own (`tests/for_others.rs`) | |
 | `snapshot_makers.ts` | dolphin_base `src/snapshot_makers.rs` (done there, with its 19 tests and golden) | | |
@@ -472,6 +472,27 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
   shared `modCache`: two replays of the same mod both miss the cache and look for its card twice.
   Ported as it is.
 
+## Payload golden
+
+`tests/golden/payload.golden.ts` gives the 31 channels that get no Project+ files (all but preparePPlusRelease,
+getProjectPlus and replaceProjectPlusCard) the payloads of tools/golden/payload_cases.ts: the whole payload as each of
+KINDS and ODD_KINDS (none, null, numbers, texts, lists, a BigInt, a Date, a Map, a RegExp, wrapper objects, a cycle),
+{}, the channel's own with an extra field and an extra BigInt, then each field the handler reads as each kind
+(moveMainFolder's `folder` without texts: a relative folder is the working folder's). 1,492 steps on the stand-ins of
+endpoints.golden.ts (`fetch` offline, Node's sockets throwing), each with the answer or the rejection's text, the
+events, the folders opened, the log's lines and the scratch folder's files where they changed. `tests/golden_payload.rs`
+replays them on setup.rs; texts that name a variable are the launcher's bundle's (`e.map is not a function`; the
+test maps the source's names). Before the switch to `handle_wire` 962 of the 1,492 differed (the registry's refusal,
+no destructuring errors, no hash errors, `String()` of a tagged value, a cancel of a truthy id that is no text
+taking any room request back, `bootGame` read as a boolean only). Made again with
+
+```
+cd launcher/src-tauri && cargo build -p ppo-dolphin --bin ppo-dolphin-stand-in
+cd .. && node src-tauri/tools/golden/run.js src-tauri/crates/dolphin/tests/golden/payload.golden.ts | gzip -9 -n > src-tauri/crates/dolphin/tests/golden/payload.json.gz
+```
+
+(`PPO_STAND_IN` and `PPO_DOLPHIN_SCRATCH` pick another stand-in and scratch folder.)
+
 ## Deviations
 
 - instance.rs: stdout is read and dropped (Node buffers it). (A status file that is an array or has
@@ -521,10 +542,17 @@ Their final traits also have brawlback's `BrawlbackDolphin` and dolphin_mods' `M
   answers, and then only in whether the answer still reaches it.
 - `pplus_versions()` takes `TestHooks.pplus_versions_fetch` as the store's fetch when set (tests only;
   nothing outside shows it).
-- setup.rs: a payload that is not what ipc.ts types is refused by the registry with its own text
-  ("<channel>: the payload is not what the endpoint takes: ..."), where setup.ts goes on with it. A
-  `reason` of preparePPlusRelease other than "replay"/"download" is none. Seen only by a page that
-  sends such a payload (the launcher's page does not): another error text, or none. (A `dolphinType` of any
+- setup.rs: every handler takes its payload as setup.ts takes it since 12-14 (`handle_wire`, ppo-common's
+  `js_payload`: destructuring, property reads of any value, Node's path TypeErrors, `String()` in texts, lodash's
+  `isEqual` for the play key, the hash's BigInt and circle errors; the payload golden below). Left: preparePPlusRelease
+  (not swept: it gets Project+'s files) refuses a `release` or `importFrom` that is no text with the port's own text,
+  and a `reason` other than "replay"/"download" is none; a value the sweep does not give and the port reads by an
+  approximation: a list, Set or Map of `ids` items that are no text (each taken by its `String()`), a `code` that is
+  a list (only its text as a room code passes; JavaScript also tests a list's length and text as a connect code), a
+  `press` object whose `code` or `key` is no text (no key), `looks` of null with a game that is set up (the original
+  throws reading its id), a render request whose fields inside are of other types (the port's own text), a
+  `release` of null for removePPlusRelease while a playback Dolphin plays the launcher's own release (the original
+  stops it before the path error). (A `dolphinType` of any
   value is passed on by every channel since 12-14: downloadDolphin, softResetDolphin and
   hardResetDolphin give it to `install_dolphin_of` / `reinstall_dolphin_of`, which set up the
   playback folder with the default executable as `getInstallation`'s other branch does, and the

@@ -190,6 +190,12 @@ pub fn json_failure(payload: &JsValue) -> Option<IpcError> {
     json_walk(payload, JsonKey::Name(""), &mut stack).err()
 }
 
+/// What `JSON.stringify(value)` throws, if anything (the value itself, not `value || {}`: a 0n throws too).
+pub fn stringify_failure(value: &JsValue) -> Option<IpcError> {
+    let mut stack = Vec::new();
+    json_walk(value, JsonKey::Name(""), &mut stack).err()
+}
+
 /// The key a value was reached by, as V8 names it in a circle's lines.
 #[derive(Clone, Copy)]
 enum JsonKey<'a> {

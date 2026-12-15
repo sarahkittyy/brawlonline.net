@@ -52,6 +52,8 @@ tempfile = "3"
 regex = "1"
 # Real FAT cards for the card migration's tests (one_card_migration.test.ts makes them so).
 ppo-brawl-assets = { path = "../brawl_assets" }
+# The payload golden is gzipped.
+flate2 = "1"
 
 # The stand-in for Dolphin the tests start: it writes how it was started and exits, crashes, lingers
 # or answers the quit-if-idle request as told (never the real Dolphin in a test).

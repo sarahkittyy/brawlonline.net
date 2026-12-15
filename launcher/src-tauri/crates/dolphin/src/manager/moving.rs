@@ -366,11 +366,17 @@ impl DolphinManager {
     /// remembers the folder. Everything is checked before anything moves. When the replays fail to
     /// move after the game files did, they stay where they were (`replays_error`).
     pub async fn move_main_folder(&self, picked: &str) -> ManagerResult<Option<MainFolderMoveResult>> {
+        self.move_main_folder_value(Ok(picked.to_owned())).await
+    }
+
+    /// `moveMainFolder(picked)` given whatever the page sent: `Err` is what Node's path functions throw for a value
+    /// that is no text, thrown where chooseMainFolder meets it (after the checks that come before).
+    pub async fn move_main_folder_value(&self, picked: ManagerResult<String>) -> ManagerResult<Option<MainFolderMoveResult>> {
         let _moving = self.start_moving()?;
         self.move_main_folder_now(picked).await
     }
 
-    async fn move_main_folder_now(&self, picked: &str) -> ManagerResult<Option<MainFolderMoveResult>> {
+    async fn move_main_folder_now(&self, picked: ManagerResult<String>) -> ManagerResult<Option<MainFolderMoveResult>> {
         self.assert_can_move_game_files()?;
         if self.state().rendering() {
             return Err(game_files_move_error("Wait for the videos being rendered to finish first."));
@@ -378,7 +384,7 @@ impl DolphinManager {
         let settings = self.0.settings.get().settings;
         let old_main_folder = settings.main_folder.clone();
         let install_folder = self.launcher_install_folder();
-        let root = choose_main_folder(picked, PRODUCT_NAME).await?;
+        let root = choose_main_folder(&picked?, PRODUCT_NAME).await?;
         if is_in_install_folder(&root, install_folder.as_deref()) {
             return Err(game_files_move_error(format!(
                 "{root} is inside the launcher's install folder ({}), which every launcher update deletes. Choose a folder outside it.",
