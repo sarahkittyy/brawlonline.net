@@ -316,10 +316,9 @@ pub async fn carry_over_controls(
         async move {
             if contents.is_empty() {
                 // Ours has none: Dolphin's own defaults there too, not what an earlier match left.
-                match tokio::fs::remove_file(&file).await {
-                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
-                    _ => Ok(()),
-                }
+                // (`rm(file, { force: true })`: libuv's calls, ppo-common's `node_fs::rm`; Node's error text)
+                let options = ppo_common::node_fs::RmOptions { force: true, ..Default::default() };
+                ppo_common::node_fs::rm(&file, options).await.map_err(|e| std::io::Error::other(e.message))
             } else {
                 tokio::fs::write(&file, contents).await
             }

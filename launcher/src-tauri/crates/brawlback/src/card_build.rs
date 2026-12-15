@@ -122,7 +122,7 @@ pub async fn build_card_from_local(
     // (`target.close()`: what was written is on disk before the answer)
     let _ = target.into_inner().flush().await;
     if !matches!(answer, Ok(Some(_))) {
-        let _ = tokio::fs::remove_file(out).await;
+        let _ = ppo_common::node_fs::unlink_path(out).await;
     }
     answer
 }

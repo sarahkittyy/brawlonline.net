@@ -467,7 +467,7 @@ pub async fn validate_ticket(files: &BrawlbackFiles, ticket: &JsValue, exec: &dy
     tokio::fs::write(&file, jsv::stringify(ticket).unwrap_or_default()).await.map_err(|e| InstallError::io(&e, "open", &file))?;
     let args = vec!["--user".to_string(), files.user(), "--validate-brawlback-ticket".into(), file.clone()];
     let result = exec.exec_file(&files.dolphin(), &args, &dolphin_env(this_platform()), Some(60_000), None).await;
-    let _ = tokio::fs::remove_file(&file).await;
+    let _ = ppo_common::node_fs::unlink_path(&file).await;
     Ok(match result.error {
         None => (true, String::new()),
         Some((message, _)) => {
@@ -567,7 +567,7 @@ impl BrawlbackFiles {
         let partial = format!("{}.tmp", self.state_file());
         let text = js_json::stringify_pretty(&state.to_js(), 2).unwrap_or_default();
         tokio::fs::write(&partial, text).await.map_err(|e| InstallError::io(&e, "open", &partial))?;
-        tokio::fs::rename(&partial, self.state_file()).await.map_err(|e| InstallError::from(NodeError::from_io_dest(&e, "rename", &partial, self.state_file())))?;
+        ppo_common::node_fs::rename(&partial, self.state_file()).await.map_err(InstallError::from)?;
         Ok(())
     }
 
@@ -1009,7 +1009,7 @@ pub async fn ensure_card(files: &BrawlbackFiles, local_card: Option<&str>, opts:
             }
             if let Some(fetched) = fetched {
                 if is_release(partial.clone()).await? {
-                    tokio::fs::rename(&partial, files.card()).await.map_err(|e| InstallError::from(NodeError::from_io_dest(&e, "rename", &partial, files.card())))?;
+                    ppo_common::node_fs::rename(&partial, files.card()).await.map_err(InstallError::from)?;
                     log(&format!("Brawlback's SD card was built from the one here: {} MB fetched", js::number_to_string(js::math_round(fetched as f64 / 1e6))));
                     return Ok(true);
                 }
@@ -1017,7 +1017,7 @@ pub async fn ensure_card(files: &BrawlbackFiles, local_card: Option<&str>, opts:
             Ok(false)
         }
         .await;
-        let _ = tokio::fs::remove_file(&partial).await;
+        let _ = ppo_common::node_fs::unlink_path(&partial).await;
         match built {
             Ok(true) => return accept().await,
             Ok(false) => {}
@@ -1047,13 +1047,13 @@ pub async fn ensure_card(files: &BrawlbackFiles, local_card: Option<&str>, opts:
                 ppo_common::copy_file::copy_file_with_progress(local, &partial, options).await?;
                 // The copy is checked too: the source may have changed under it.
                 if is_release(partial.clone()).await? {
-                    tokio::fs::rename(&partial, files.card()).await.map_err(|e| InstallError::from(NodeError::from_io_dest(&e, "rename", &partial, files.card())))?;
+                    ppo_common::node_fs::rename(&partial, files.card()).await.map_err(InstallError::from)?;
                     return Ok(true);
                 }
                 Ok(false)
             }
             .await;
-            let _ = tokio::fs::remove_file(&partial).await;
+            let _ = ppo_common::node_fs::unlink_path(&partial).await;
             if copied? {
                 return accept().await;
             }
@@ -1081,7 +1081,7 @@ pub async fn ensure_card(files: &BrawlbackFiles, local_card: Option<&str>, opts:
             if is_release(files.card()).await? {
                 return accept().await;
             }
-            let _ = tokio::fs::remove_file(files.card()).await;
+            let _ = ppo_common::node_fs::unlink_path(files.card()).await;
         }
     }
     // Brawlback has moved to a Project+ release this launcher does not install from yet: Project+'s
@@ -1090,10 +1090,10 @@ pub async fn ensure_card(files: &BrawlbackFiles, local_card: Option<&str>, opts:
     let download = report("download");
     download_resumable(opts.latest_card_url.as_deref().unwrap_or(PPLUS_LATEST_CARD_URL), &whole, fetch, signal, &download).await?;
     if !is_release(whole.clone()).await? {
-        let _ = tokio::fs::remove_file(&whole).await;
+        let _ = ppo_common::node_fs::unlink_path(&whole).await;
         return Err(InstallError::new("Project+'s SD card download is not the one Brawlback's players use"));
     }
-    tokio::fs::rename(&whole, files.card()).await.map_err(|e| InstallError::from(NodeError::from_io_dest(&e, "rename", &whole, files.card())))?;
+    ppo_common::node_fs::rename(&whole, files.card()).await.map_err(InstallError::from)?;
     accept().await
 }
 
@@ -1156,11 +1156,11 @@ pub async fn disc_md5(files: &BrawlbackFiles, disc: &str, signal: Option<&AbortS
         }))
     }
     .await;
-    let _ = tokio::fs::remove_file(&output).await;
+    let _ = ppo_common::node_fs::unlink_path(&output).await;
     result
 }
 
 /// Deletes everything under the root.
 pub async fn remove_all(files: &BrawlbackFiles) -> InstallResult<()> {
-    ppo_common::remove_tree::remove_tree(&files.root).await.map_err(InstallError::from)
+    ppo_common::remove_tree::remove_tree_node(&files.root).await.map_err(InstallError::from)
 }

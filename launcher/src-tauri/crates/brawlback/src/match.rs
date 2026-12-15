@@ -231,7 +231,7 @@ async fn keep_match_log(their_user: &str) -> InstallResult<()> {
     write_text(&logger_ini, &text).await?;
     let folder = join(&[their_user, "Logs"]);
     tokio::fs::create_dir_all(&folder).await.map_err(|e| InstallError::io(&e, "mkdir", &folder))?;
-    let _ = tokio::fs::rename(join(&[&folder, "dolphin.log"]), join(&[&folder, "dolphin.prev.log"])).await;
+    let _ = ppo_common::node_fs::rename(join(&[&folder, "dolphin.log"]), join(&[&folder, "dolphin.prev.log"])).await;
     Ok(())
 }
 
@@ -348,7 +348,7 @@ pub async fn run_match(opts: RunMatch) -> InstallResult<MatchRun> {
         delay: opts.delay,
         game: Some(&game.ticket),
     });
-    let _ = tokio::fs::remove_file(&status_file).await;
+    let _ = ppo_common::node_fs::unlink_path(&status_file).await;
     write_private(&ticket_file, &jsv::stringify(&ticket.to_js()).unwrap_or_default()).await?;
 
     let mut args = vec!["--user".to_string(), files.user()];
@@ -416,8 +416,8 @@ pub async fn run_match(opts: RunMatch) -> InstallResult<MatchRun> {
             }
             // Dolphin can write its last word and exit between two polls.
             read_status().await;
-            let _ = tokio::fs::remove_file(&ticket_file).await;
-            let _ = tokio::fs::remove_file(&status_file).await;
+            let _ = ppo_common::node_fs::unlink_path(&ticket_file).await;
+            let _ = ppo_common::node_fs::unlink_path(&status_file).await;
             let status = last.lock().unwrap().clone();
             let started = status.as_ref().is_some_and(|s| s.state_is("started") || s.state_is("stopped"));
             let end = if stopped.load(Ordering::SeqCst) {

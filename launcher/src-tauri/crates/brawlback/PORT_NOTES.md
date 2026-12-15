@@ -49,6 +49,14 @@ depends on `ppo-dolphin-install`, so it cannot live in this crate without a cycl
 | `ipc.ts` | `src/ipc.rs` (the channel names) | - | through `endpoints.json` |
 | `setup.ts` | `src/setup.rs`: `setup(registry, events, BrawlbackSetup) -> BrawlbackHandle` (`brawlback()` is the returned function, `quit()` the `will-quit` listener). The Dolphin manager, the settings manager and the social client are the traits `BrawlbackDolphin`, `BrawlbackSettings` (implemented for `ppo_settings::SettingsManager`) and `BrawlbackSocial` (implemented for `ppo_social::social_client::SocialClient`); Electron's parts are fields | no test file | `endpoints.json`: the real setup.ts in 22 steps against the stand-in server as a test set-up has it (env with a padded server address, a test player and name, a release zip that is not a zip, bad DOLPHIN_ARGS/INI), a stored session the server does not know ended by the 5 s start, every channel (getState, connect with and without a mode, cancelConnect, disconnect, setUp, cancelJob, remove, watchRooms on and off, joinRoom refused, leaveRoom), the disc and crossplay settings changing, our game opening, our Unranked search, our game closing, the match hook, the netplay folder moving, quitting: each answer, the states, the calls made of the stand-ins, the log, what the server saw, userData's session and account files, the netplay folder |
 
+File deletes and renames are libuv's (ppo-common's `node_fs`): the ignored unlinks (a failed card build's output,
+the install's `.partial`, `.download` and old card, the match's ticket and status files) `node_fs::unlink_path`,
+the logout's and the controls' `rm(file, { force: true })` `node_fs::rm` (Node's error text), the install's
+renames and the match's dolphin.prev.log `node_fs::rename` (MoveFileExW), removeAll's removeTree
+`remove_tree::remove_tree_node`. Rust's delete freed at once the name of a file another program holds open shared
+for delete, where libuv leaves it pending: `tests/remove_all_held.rs` (not in the original's tests) failed with it.
+`carry_over_controls` keeps its `io::Error`, made from Node's error's message.
+
 ## What is left
 
 Nothing of the TypeScript folder. `brawlback.e2e.test.ts` is not part of the normal test run (it needs

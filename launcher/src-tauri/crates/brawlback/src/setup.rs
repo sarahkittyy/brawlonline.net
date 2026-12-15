@@ -285,12 +285,9 @@ pub fn setup(registry: &mut Registry, events: Events, deps: BrawlbackSetup) -> B
             Box::pin(async move {
                 let Some(session) = session else {
                     tokens.delete(SESSION_KEY).await?;
-                    return match tokio::fs::remove_file(&account_file).await {
-                        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-                            Err(ppo_dolphin_install::error::InstallError::io(&e, "rm", &account_file).message)
-                        }
-                        _ => Ok(()),
-                    };
+                    // (`rm(file, { force: true })`: libuv's calls, ppo-common's `node_fs::rm`)
+                    let options = ppo_common::node_fs::RmOptions { force: true, ..Default::default() };
+                    return ppo_common::node_fs::rm(&account_file, options).await.map_err(|e| e.message);
                 };
                 tokens.set(SESSION_KEY, &session.token).await?;
                 let a = &session.account;
