@@ -529,7 +529,11 @@ fn limit_arg(v: &JsValue) -> LimitArg {
         JsValue::Bool(b) => LimitArg::Number(f64::from(u8::from(*b))),
         JsValue::Number(n) => LimitArg::Number(*n),
         other if payload::is_bigint(other) => LimitArg::BigInt,
-        other => LimitArg::Text(payload::string_of(other)),
+        // `limit + 1` takes a Boolean, Number, String or BigInt object's primitive.
+        other => match ppo_common::js_payload::wrapped(other) {
+            Some(primitive) => limit_arg(&primitive),
+            None => LimitArg::Text(payload::string_of(other)),
+        },
     }
 }
 

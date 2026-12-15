@@ -146,6 +146,8 @@ pub fn string_of(v: &JsValue) -> String {
                     message => format!("{name}: {message}"),
                 }
             }
+            // A RegExp, a wrapper object, a cycle's place: as ppo-common reads them.
+            Some("regexp" | "booleanObject" | "numberObject" | "stringObject" | "bigintObject" | "ref") => ppo_common::js_payload::string_of(v),
             _ => "[object Object]".into(),
         },
     }
@@ -163,6 +165,8 @@ pub fn to_number(v: &JsValue) -> Result<f64, IpcError> {
         JsValue::Array(_) => string_to_number(&string_of(v)),
         JsValue::Object(_) => f64::NAN,
         JsValue::Other(_) if is_bigint(v) => return Err(thrown("TypeError: Cannot convert a BigInt value to a number")),
+        // A wrapper object is its primitive's number (a BigInt object's the same TypeError).
+        JsValue::Other(_) if ppo_common::js_payload::wrapped(v).is_some() => return to_number(&ppo_common::js_payload::wrapped(v).expect("a wrapper")),
         JsValue::Other(_) => match byte_elements(v) {
             Some(_) => string_to_number(&string_of(v)),
             None => f64::NAN,
