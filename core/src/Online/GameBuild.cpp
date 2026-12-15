@@ -84,7 +84,7 @@ CharacterNames ReadCharacterNames(File::IOFile& image, const std::string& folder
     const auto files = Machine::SDCard::ReadCardFolder(
         image, image.GetSize(), fmt::format("{}/pf/BrawlEx/{}", folder, sub), MAX_CONFIG_FILE,
         MAX_CONFIG_FILES);
-    for (const auto& file : files.value_or(std::vector<Machine::SDCard::CardFile>{}))
+    for (const auto& file : files.value_or(std::vector<Machine::SDCard::FolderFile>{}))
       out.push_back(ConfigFile{file.name, file.bytes});
     return out;
   };

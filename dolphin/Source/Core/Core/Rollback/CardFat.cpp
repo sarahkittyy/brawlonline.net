@@ -337,7 +337,7 @@ std::optional<std::vector<u8>> ReadCardFile(File::IOFile& image, u64 image_size,
   return reader.ReadFile(*file, max_size);
 }
 
-std::optional<std::vector<CardFile>> ReadCardFolder(File::IOFile& image, u64 image_size,
+std::optional<std::vector<FolderFile>> ReadCardFolder(File::IOFile& image, u64 image_size,
                                                     std::string_view path, u64 max_size,
                                                     size_t max_files)
 {
@@ -356,7 +356,7 @@ std::optional<std::vector<CardFile>> ReadCardFolder(File::IOFile& image, u64 ima
   const auto entries = reader.ReadDir(cluster);
   if (!entries)
     return std::nullopt;
-  std::vector<CardFile> out;
+  std::vector<FolderFile> out;
   for (const DirEntry& e : *entries)
   {
     if (out.size() >= max_files)
@@ -364,7 +364,7 @@ std::optional<std::vector<CardFile>> ReadCardFolder(File::IOFile& image, u64 ima
     if (e.dir)
       continue;
     if (auto bytes = reader.ReadFile(e, max_size))
-      out.push_back(CardFile{e.name, std::move(*bytes)});
+      out.push_back(FolderFile{e.name, std::move(*bytes)});
   }
   return out;
 }
