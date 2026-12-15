@@ -203,6 +203,64 @@ fn spawn_error(e: &std::io::Error, cmd: &str) -> CodedError {
     CodedError { name: "Error".into(), message: format!("spawn {cmd} {code}"), code: Some(code.to_string()) }
 }
 
+/// `child_process.execFileSync(cmd, args, { env })`: spawnSync with three pipes, the child started
+/// as libuv starts it (ppo-common's node_spawn: the environment in its order, no input), waited
+/// for; its stderr is written on to this process's (execFileSync's default). A start that fails
+/// throws spawnSync's error ("spawnSync <cmd> <CODE>"); an exit other than 0, or a signal, throws
+/// "Command failed: <cmd> <args>" with the child's stderr after a line end when it wrote any
+/// (checkExecSyncError). spawnSync's 1 MiB maxBuffer is not kept: mv and an AppImage's silent
+/// install write next to nothing.
+pub fn exec_file_sync(cmd: &str, args: &[String], env: Option<Vec<(String, String)>>) -> Result<(), CodedError> {
+    use ppo_common::node_spawn::{self, NodeSpawnOptions, NodeStdio};
+    use tokio::io::AsyncReadExt;
+    let options = NodeSpawnOptions { env: env.map(electron_child_env), stdio: [NodeStdio::Pipe; 3], ..Default::default() };
+    let (file, argv) = (cmd.to_owned(), args.to_vec());
+    // execFileSync blocks its caller: the child is run on a thread of its own with a runtime of its own.
+    let ran = std::thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+        runtime.block_on(async move {
+            let mut child = node_spawn::spawn(&file, &argv, &options)?;
+            drop(child.stdin.take());
+            let read = |pipe: Option<ppo_common::node_spawn::NodeChildOutput>| async move {
+                let mut bytes = Vec::new();
+                if let Some(mut pipe) = pipe {
+                    let _ = pipe.read_to_end(&mut bytes).await;
+                }
+                bytes
+            };
+            let (_stdout, stderr) = tokio::join!(read(child.stdout.take()), read(child.stderr.take()));
+            let exit = child.wait_exit().await?;
+            Ok::<_, std::io::Error>((exit, stderr))
+        })
+    })
+    .join()
+    .expect("execFileSync's thread");
+    let (exit, stderr) = match ran {
+        Ok(ran) => ran,
+        Err(e) => {
+            let code = match e.raw_os_error() {
+                Some(raw) => ppo_common::node_error::code_of_os_error(raw),
+                None => ppo_common::node_error::code_of(&e),
+            };
+            return Err(CodedError { name: "Error".into(), message: format!("spawnSync {cmd} {code}"), code: Some(code.to_string()) });
+        }
+    };
+    if !stderr.is_empty() {
+        use std::io::Write;
+        let _ = std::io::stderr().write_all(&stderr);
+    }
+    if exit.code == Some(0) {
+        return Ok(());
+    }
+    let mut message = format!("Command failed: {}", std::iter::once(cmd.to_string()).chain(args.iter().cloned()).collect::<Vec<_>>().join(" "));
+    let stderr = String::from_utf8_lossy(&stderr);
+    if !stderr.is_empty() {
+        message.push('\n');
+        message.push_str(&stderr);
+    }
+    Err(CodedError { name: "Error".into(), message, code: None })
+}
+
 /// The environment of a child of the Electron launcher: Electron's main process sets
 /// ORIGINAL_XDG_CURRENT_DESKTOP (to "undefined" where there is none) in its own environment.
 pub fn electron_child_env(mut env: Vec<(String, String)>) -> Vec<(String, String)> {
@@ -247,22 +305,7 @@ impl InstallOps for SystemOps {
     }
 
     fn exec_file_sync(&self, cmd: &str, args: &[String], env: Option<Vec<(String, String)>>) -> Result<(), CodedError> {
-        let mut command = std::process::Command::new(cmd);
-        command.args(args);
-        if let Some(env) = env {
-            command.env_clear().envs(electron_child_env(env));
-        }
-        let output = command.output().map_err(|e| spawn_error(&e, cmd))?;
-        if output.status.success() {
-            return Ok(());
-        }
-        let mut message = format!("Command failed: {cmd} {}", args.join(" "));
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        if !stderr.is_empty() {
-            message.push('\n');
-            message.push_str(&stderr);
-        }
-        Err(CodedError { name: "Error".into(), message, code: None })
+        exec_file_sync(cmd, args, env)
     }
 
     fn open_path(&self, path: &str) {
@@ -277,5 +320,42 @@ impl InstallOps for SystemOps {
     fn env(&self) -> Vec<(String, String)> {
         // process.env: without Windows' hidden `=C:`-like names.
         ppo_common::node_spawn::process_env()
+    }
+}
+
+/// execFileSync with stand-ins (shell scripts) for mv and an AppImage.
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn exec_file_sync_runs_as_nodes() {
+        let dir = std::env::temp_dir().join(format!("ppo-exec-file-sync-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let program = |name: &str, body: &str| {
+            let file = dir.join(name);
+            std::fs::write(&file, format!("#!/bin/sh\n{body}\n")).unwrap();
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+            file.to_string_lossy().into_owned()
+        };
+        let seen = dir.join("seen");
+        let ok = program("ok", &format!("printf '%s|%s|%s' \"$1\" \"$APPIMAGE_SILENT_INSTALL\" \"$ORIGINAL_XDG_CURRENT_DESKTOP\" > '{}'", seen.display()));
+        let env = vec![("PATH".to_string(), "/usr/bin:/bin".to_string()), ("APPIMAGE_SILENT_INSTALL".to_string(), "true".to_string())];
+        exec_file_sync(&ok, &["a b".to_string()], Some(env)).unwrap();
+        assert_eq!(std::fs::read_to_string(&seen).unwrap(), "a b|true|undefined");
+        let failed = program("failed", "echo 'mv: cannot move' >&2; exit 1");
+        let err = exec_file_sync(&failed, &["-f".to_string(), "x".to_string()], None).unwrap_err();
+        assert_eq!(err.message, format!("Command failed: {failed} -f x\nmv: cannot move\n"));
+        assert_eq!(err.code, None);
+        // No arguments: no space after the program; no stderr: no line end.
+        let quiet = program("quiet", "exit 2");
+        assert_eq!(exec_file_sync(&quiet, &[], None).unwrap_err().message, format!("Command failed: {quiet}"));
+        let killed = program("killed", "kill -9 $$");
+        assert_eq!(exec_file_sync(&killed, &[], None).unwrap_err().message, format!("Command failed: {killed}"));
+        let missing = dir.join("missing").to_string_lossy().into_owned();
+        let err = exec_file_sync(&missing, &[], None).unwrap_err();
+        assert_eq!((err.message, err.code), (format!("spawnSync {missing} ENOENT"), Some("ENOENT".to_string())));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
