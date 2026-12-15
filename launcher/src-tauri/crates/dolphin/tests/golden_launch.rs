@@ -867,12 +867,24 @@ async fn emissary_plays(r: &mut Run) {
 }
 
 /// A server for the test mode's Project+ release: each request is told in `calls` as `fetch <url>`, held until
-/// `go` is there, and answered 404 Not Found.
-fn hold_then_refuse(port: u16, url: String, go: String, calls: Arc<Mutex<Vec<String>>>) {
+/// `go` is there, and answered 404 Not Found. It stops listening when the guard it answers is dropped (also when
+/// the run fails, so that a run again can listen on the same port).
+fn hold_then_refuse(port: u16, url: String, go: String, calls: Arc<Mutex<Vec<String>>>) -> StopListening {
     let listener = std::net::TcpListener::bind(("127.0.0.1", port)).unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let stop = StopListening(Arc::new(std::sync::atomic::AtomicBool::new(false)));
+    let stopped = stop.0.clone();
     std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(mut stream) = stream else { return };
+        while !stopped.load(std::sync::atomic::Ordering::SeqCst) {
+            let mut stream = match listener.accept() {
+                Ok((stream, _)) => stream,
+                Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(25));
+                    continue;
+                }
+                Err(_) => return,
+            };
+            let _ = stream.set_nonblocking(false);
             use std::io::{Read, Write};
             let mut buf = [0u8; 4096];
             let _ = stream.read(&mut buf);
@@ -885,6 +897,18 @@ fn hold_then_refuse(port: u16, url: String, go: String, calls: Arc<Mutex<Vec<Str
             return;
         }
     });
+    stop
+}
+
+/// Stops `hold_then_refuse`'s listener when dropped.
+struct StopListening(Arc<std::sync::atomic::AtomicBool>);
+
+impl Drop for StopListening {
+    fn drop(&mut self) {
+        self.0.store(true, std::sync::atomic::Ordering::SeqCst);
+        // (its thread sees it within 25 ms and lets the port go)
+        std::thread::sleep(Duration::from_millis(60));
+    }
 }
 
 /// The moves refused while a render waits to start and while Project+'s files come down.
@@ -944,7 +968,7 @@ async fn refusals(r: &mut Run) {
     let release = json!({ "version": "v3.2.1", "url": url, "size": 4, "sha256": "0".repeat(64) });
     r.host.env.lock().unwrap().insert("PPO_PPLUS_RELEASE".into(), release.to_string());
     let go = r.at(&["bin", "go-download"]);
-    hold_then_refuse(20818, url, go.clone(), r.calls.clone());
+    let _listening = hold_then_refuse(20818, url, go.clone(), r.calls.clone());
     let m = r.manager.clone();
     let playing = tokio::spawn(async move { m.launch_netplay_dolphin(Some(true)).await });
     let calls = r.calls.clone();
@@ -1040,6 +1064,13 @@ fn val<T: serde::Serialize>(r: Result<T, ppo_dolphin_install::InstallError>) -> 
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_launch_paths_do_what_the_typescript_did() {
+    // One step's Project+ download reaches its server over TCP (the release's URL comes from the
+    // environment and goes to the crate's own fetch, which has no socketPath): run again only when
+    // connections of this computer to itself did not get through (ppo_common::testing::loopback).
+    ppo_common::testing::loopback::again_when_held_up("the_launch_paths_do_what_the_typescript_did", the_launch_paths_once).await;
+}
+
+async fn the_launch_paths_once() {
     let golden: Value = serde_json::from_str(&std::fs::read_to_string(format!("{}/tests/golden/{}", env!("CARGO_MANIFEST_DIR"), ppo_common::testing::platform_golden("launch.json"))).unwrap()).unwrap();
     let tmp = tempfile::Builder::new().prefix("launch-").tempdir().unwrap();
     let dir = tmp.path().to_string_lossy().into_owned();

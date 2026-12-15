@@ -304,8 +304,13 @@ throws. Nothing is downloaded.
   (`wrongPPlusBuild` with `cardRelease` "v3.0", the warning, nothing started); the same with "3.2"
   (a player's own codes on the right release: the game starts) and its close.
 
-The download step reaches its server over 127.0.0.1; one full `cargo test -p ppo-dolphin` run had
-it fail (every field of that step differed), while it passed alone and in every later run. A slow loopback under load is the likely cause.
+The download step reaches its server over 127.0.0.1 (the release's URL comes from the environment
+and goes to the crate's own fetch, which has no `socketPath`); one full `cargo test -p ppo-dolphin`
+run had it fail (every field of that step differed), while it passed alone and in every later run.
+Connections of the PC this is developed on to itself stop getting through for minutes at a time, so
+`tests/golden_launch.rs` runs the whole golden again only when `ppo_common::testing::loopback`'s
+watcher saw a connection not get through while it ran (at most 3 times, each printed with the
+failure); its server stops listening when its run ends, so a run again can take the same port.
 
 Not covered by a golden run: a card that is another release's by its NETPLAY.GCT (the sha256 of
 that release's real file, pplus_build_fingerprints.json: a made-up card cannot carry it, and the
