@@ -43,10 +43,19 @@ export const useDiscordPresence = () => {
       return;
     }
     let stopped = false;
+    // The same state as last time keeps its object: the activity is not built again, nor this hook's page drawn
+    // again, every few seconds for nothing.
+    let last = "";
     const poll = () => {
       window.electron.discord
         .gameState()
-        .then((state) => !stopped && setGame(state))
+        .then((state) => {
+          const text = JSON.stringify(state);
+          if (!stopped && text !== last) {
+            last = text;
+            setGame(state);
+          }
+        })
         .catch(log.warn);
     };
     poll();

@@ -32,6 +32,8 @@ import {
   ipc_socialStateChangedEvent,
 } from "./ipc";
 import { SocialClient } from "./social_client";
+import { stateChanges } from "./state_changes";
+import type { SocialState } from "./types";
 
 export default function setupSocialIpc({
   accountsManager,
@@ -49,7 +51,15 @@ export default function setupSocialIpc({
     onlineDir: () => dolphinManager.netplayOnlineDir(),
     history: new ChatHistory(path.join(app.getPath("userData"), "chat-history")),
   });
-  client.onState((state) => void ipc_socialStateChangedEvent.main!.trigger({ state }));
+  // Only the parts that changed go to the page, which keeps the whole (state_changes.ts).
+  let sent: SocialState | null = null;
+  client.onState((state) => {
+    const changes = stateChanges(sent, state);
+    sent = state;
+    if (Object.keys(changes).length > 0) {
+      void ipc_socialStateChangedEvent.main!.trigger({ changes });
+    }
+  });
   client.onEvent((event) => void ipc_socialEvent.main!.trigger({ event }));
 
   ipc_socialConnect.main!.handle(async ({ uid }) => {

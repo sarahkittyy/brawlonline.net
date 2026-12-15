@@ -61,9 +61,9 @@ let onlineHeld = false;
 let heldOnline: SocialPlayer[] | null = null;
 
 export const useSocial = create(
-  combine({ state: emptyState, tabs: [] as ChatTab[], pendingRoom: null as PendingRoom | null }, (set, get) => ({
-    setState: (incoming: SocialState) => {
-      // Every change comes from the main process whole and all new (IPC): what is the same as before keeps its
+  combine({ state: emptyState, tabs: [] as ChatTab[], pendingRoom: null as PendingRoom | null }, (set, get) => {
+    const setState = (incoming: SocialState) => {
+      // Every change comes from the main process all new (IPC): what is the same as before keeps its
       // object, so the lists drawn from it (the online list's rows, memoized) draw again only what changed. With
       // hundreds of players online every player's change drew the whole list again, 90-230 ms a frame, and the page
       // beside it stuttered as it scrolled (bug reports #629 and #632, launcher 0.2.45).
@@ -78,44 +78,56 @@ export const useSocial = create(
       }
       heldOnline = null;
       set({ state });
-    },
-    startPendingRoom: () =>
-      set({ pendingRoom: { since: Date.now(), fromCode: get().state.room?.code ?? null, invites: [] } }),
-    /** Ends the wait and hands back the invites that waited for the room. */
-    endPendingRoom: (): SocialPlayer[] => {
-      const invites = get().pendingRoom?.invites ?? [];
-      set({ pendingRoom: null });
-      return invites;
-    },
-    queueInvite: (player: SocialPlayer) => {
-      const pending = get().pendingRoom;
-      if (pending && !pending.invites.some((p) => p.uid === player.uid)) {
-        set({ pendingRoom: { ...pending, invites: [...pending.invites, player] } });
-      }
-    },
-    /** Opens (and expands, unless `expand` is false) the player's tab, adding it if needed. */
-    openTab: (uid: string, expand = true, player?: SocialPlayer) => {
-      const tabs = get().tabs;
-      const existing = tabs.find((t) => t.uid === uid);
-      if (existing) {
-        if (expand && (!existing.open || frontTab(tabs) !== uid)) {
-          set({ tabs: tabs.map((t) => (t.uid === uid ? { ...t, open: true, z: topZ(tabs) } : t)) });
+    };
+    return {
+      setState,
+      /**
+       * The parts of the state that changed (social_stateChanged), over the state shown (the online list as it really
+       * is while held): what did not change keeps its objects, so it is not compared again.
+       */
+      applyChanges: (changes: Partial<SocialState>) => {
+        const shown = get().state;
+        const latest = onlineHeld && heldOnline ? { ...shown, online: heldOnline } : shown;
+        setState({ ...latest, ...changes });
+      },
+      startPendingRoom: () =>
+        set({ pendingRoom: { since: Date.now(), fromCode: get().state.room?.code ?? null, invites: [] } }),
+      /** Ends the wait and hands back the invites that waited for the room. */
+      endPendingRoom: (): SocialPlayer[] => {
+        const invites = get().pendingRoom?.invites ?? [];
+        set({ pendingRoom: null });
+        return invites;
+      },
+      queueInvite: (player: SocialPlayer) => {
+        const pending = get().pendingRoom;
+        if (pending && !pending.invites.some((p) => p.uid === player.uid)) {
+          set({ pendingRoom: { ...pending, invites: [...pending.invites, player] } });
         }
-        return;
-      }
-      set({ tabs: [...tabs, { uid, open: expand, z: topZ(tabs), ...(player && { player }) }] });
-    },
-    toggleTab: (uid: string) => set({ tabs: toggled(get().tabs, uid) }),
-    /** Draws an open window over the others. */
-    raiseTab: (uid: string) => set({ tabs: raised(get().tabs, uid) }),
-    /** A tab's header: brings its window to the front if another covers it, else opens or minimizes it. */
-    clickTab: (uid: string) => {
-      const tabs = get().tabs;
-      const covered = tabs.some((t) => t.uid === uid && t.open) && frontTab(tabs) !== uid;
-      set({ tabs: covered ? raised(tabs, uid) : toggled(tabs, uid) });
-    },
-    closeTab: (uid: string) => set({ tabs: get().tabs.filter((t) => t.uid !== uid) }),
-  })),
+      },
+      /** Opens (and expands, unless `expand` is false) the player's tab, adding it if needed. */
+      openTab: (uid: string, expand = true, player?: SocialPlayer) => {
+        const tabs = get().tabs;
+        const existing = tabs.find((t) => t.uid === uid);
+        if (existing) {
+          if (expand && (!existing.open || frontTab(tabs) !== uid)) {
+            set({ tabs: tabs.map((t) => (t.uid === uid ? { ...t, open: true, z: topZ(tabs) } : t)) });
+          }
+          return;
+        }
+        set({ tabs: [...tabs, { uid, open: expand, z: topZ(tabs), ...(player && { player }) }] });
+      },
+      toggleTab: (uid: string) => set({ tabs: toggled(get().tabs, uid) }),
+      /** Draws an open window over the others. */
+      raiseTab: (uid: string) => set({ tabs: raised(get().tabs, uid) }),
+      /** A tab's header: brings its window to the front if another covers it, else opens or minimizes it. */
+      clickTab: (uid: string) => {
+        const tabs = get().tabs;
+        const covered = tabs.some((t) => t.uid === uid && t.open) && frontTab(tabs) !== uid;
+        set({ tabs: covered ? raised(tabs, uid) : toggled(tabs, uid) });
+      },
+      closeTab: (uid: string) => set({ tabs: get().tabs.filter((t) => t.uid !== uid) }),
+    };
+  }),
 );
 
 /** The new room, once the room the player asked for has shown up. */
@@ -140,9 +152,35 @@ export function modsRoomInvite(state: SocialState): SocialModsRoom | null {
   return state.room ? null : state.modsRoom ?? null;
 }
 
+const onlineIndexes = new WeakMap<SocialPlayer[], Map<string, SocialPlayer>>();
+
+/**
+ * The online list by uid, made once per list (a change brings a new list): the rows that ask whether their player is
+ * online look it up, where each scanned the whole list, hundreds of rows over hundreds of players on every change of
+ * the social state.
+ */
+export function onlineByUid(online: SocialPlayer[]): Map<string, SocialPlayer> {
+  let index = onlineIndexes.get(online);
+  if (!index) {
+    index = new Map();
+    for (const p of online) {
+      if (!index.has(p.uid)) {
+        index.set(p.uid, p);
+      }
+    }
+    onlineIndexes.set(online, index);
+  }
+  return index;
+}
+
+/** Whether the player is in the online list. */
+export function isOnline(state: SocialState, uid: string): boolean {
+  return onlineByUid(state.online).has(uid);
+}
+
 /** A player by uid: the online list first, then the conversations (players who left). */
 export function findPlayer(state: SocialState, uid: string): SocialPlayer | undefined {
-  return state.online.find((p) => p.uid === uid) ?? state.conversations[uid]?.player;
+  return onlineByUid(state.online).get(uid) ?? state.conversations[uid]?.player;
 }
 
 /**

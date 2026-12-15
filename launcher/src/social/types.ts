@@ -320,6 +320,7 @@ export interface SocialApi {
   reportGlobal(id: number): Promise<SendResult>;
   /** Reports `uid`'s DMs: the newest signed lines they sent among `lines` (up to the reported one), at most 20. */
   reportDm(uid: string, lines: ChatLine[]): Promise<SendResult>;
-  onStateChange(handle: (state: SocialState) => void): () => void;
+  /** The parts of the state that changed since the last call (every part at the first), to put over `getState`'s. */
+  onStateChange(handle: (changes: Partial<SocialState>) => void): () => void;
   onEvent(handle: (event: SocialEvent) => void): () => void;
 }

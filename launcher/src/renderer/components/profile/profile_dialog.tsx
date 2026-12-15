@@ -21,7 +21,7 @@ import { useAccountDialogs } from "@/lib/hooks/use_account_dialogs";
 import { useOwnProfileHint } from "@/lib/hooks/use_own_profile_hint";
 import { useProfileView } from "@/lib/hooks/use_profile_view";
 import { useToasts } from "@/lib/hooks/use_toasts";
-import { inviteBlocked, modsRoomInvite, useSocial, waitsForRoom } from "@/lib/social/use_social";
+import { inviteBlocked, isOnline, modsRoomInvite, useSocial, waitsForRoom } from "@/lib/social/use_social";
 import { useSocialActions } from "@/lib/social/use_social_actions";
 import { useTwitchHint, useTwitchHintDone, useTwitchStream } from "@/lib/twitch/use_twitch";
 import { useServices } from "@/services";
@@ -330,7 +330,7 @@ const ProfileActions = ({ profile, onDone }: { profile: PlayerProfile; onDone: (
   const myUid = useAccount((s) => s.user?.uid);
   const canChat = useAccount((s) => s.userData?.playKey != null);
   const ignored = useSocial((s) => s.state.ignored.includes(profile.uid));
-  const online = useSocial((s) => s.state.online.some((p) => p.uid === profile.uid));
+  const online = useSocial((s) => isOnline(s.state, profile.uid));
   const room = useSocial((s) => s.state.room);
   const modsRoom = useSocial((s) => modsRoomInvite(s.state));
   const waiting = useSocial((s) => waitsForRoom(s.pendingRoom, s.state.room));

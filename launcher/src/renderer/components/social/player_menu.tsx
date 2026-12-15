@@ -34,7 +34,7 @@ import { activityOf } from "@/lib/social/friend_activity";
 import { joinPublicRoom } from "@/lib/social/join_room";
 import { useFriendActions, useFriendRelation } from "@/lib/social/use_friends";
 import { usePlayerMenu } from "@/lib/social/use_player_menu";
-import { inviteBlocked, modsRoomInvite, useSocial, waitsForRoom } from "@/lib/social/use_social";
+import { inviteBlocked, isOnline, modsRoomInvite, useSocial, waitsForRoom } from "@/lib/social/use_social";
 import { useSocialActions } from "@/lib/social/use_social_actions";
 import { useServices } from "@/services";
 import type { AdminUser } from "@/services/backend/types";
@@ -131,7 +131,7 @@ export const PlayerMenu = ({
   const modsRoom = useSocial((s) => modsRoomInvite(s.state));
   const waiting = useSocial((s) => waitsForRoom(s.pendingRoom, s.state.room));
   const ignored = useSocial((s) => (target ? s.state.ignored.includes(target.player.uid) : false));
-  const online = useSocial((s) => (target ? s.state.online.some((p) => p.uid === target.player.uid) : false));
+  const online = useSocial((s) => (target ? isOnline(s.state, target.player.uid) : false));
   const { invite, setIgnored, message } = useSocialActions();
   const friendsLoaded = useSocial((s) => s.state.friends.loaded);
   const relation = useFriendRelation(target?.player.uid);
