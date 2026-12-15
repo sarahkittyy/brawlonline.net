@@ -7,7 +7,7 @@
 //! copy of P+'s plain card with the release's `Project+/` files written on it, booted with P+'s
 //! Offline Launcher. Its BootToCSS code is changed on that card only to boot to Training
 //! (patch_boot_to_training), and Gecko codes there give Training to the first port with a
-//! controller (MENU_PAD_CODES). The release comes from GitHub (the repo's latest release, its zip,
+//! controller, and to any port that presses a button on its character select (MENU_PAD_CODES). The release comes from GitHub (the repo's latest release, its zip,
 //! checked against GitHub's sha256 digest). An update rewrites only Project Punch's files on the
 //! kept card; a new P+ release makes the card again. Removing it deletes the folder.
 
@@ -86,7 +86,7 @@ pub fn patch_boot_to_training(data: &[u8]) -> Option<Vec<u8>> {
 // controller). See project_punch.ts for the codes, word by word.
 const PAD_ERROR: u32 = 0x805bad38;
 
-fn menu_pad_codes() -> Vec<u8> {
+fn first_port_codes() -> Vec<u32> {
     let mut words: Vec<u32> = Vec::new();
     let at = |port: u32| (PAD_ERROR + 0x40 * port) & 0x01ff_ffff;
     for d in 0..4u32 {
@@ -99,23 +99,80 @@ fn menu_pad_codes() -> Vec<u8> {
         }
         words.extend([0xe0000000, 0x80008000]);
     }
+    words
+}
+
+// Any port takes Training's character select by pressing a button there (bug report #727, GEMZ#93,
+// launcher 0.2.48: a Steam Controller on port 1 kept Training, and the GameCube controller in the
+// adapter's port 4 never moved the hand). The codes above leave the select to port 1 while port 1
+// has a controller, idle or not. The select's player (muSelCharPlayerArea 0, scSelctCharacter +0x400
+// -> muSelCharTask, +0x44) reads the port in its +0x1DC, which it takes from the decision pad when
+// it opens and which goes on to the match (gmPlayerInitData's controller); written there, the hand
+// follows the new port from the next frame. So, on the character select of sqTraining only (the
+// scene manager's sequence and scene names), the first GameCube port holding a button (gfPadStatus
+// +0x2: what the system pads keep of the buttons, 0xE080 not buttons) gets area 0 and the decision
+// pad, which a later visit opens with. See project_punch.ts for the codes, word by word.
+const PAD_BUTTONS: u32 = 0x805bad02;
+const IS_POINTER: [u32; 2] = [0xde000000, 0x80009400];
+
+fn take_over_codes() -> Vec<u32> {
+    // A pointer check is an if of its own: in a port's branch, which one endif closes, the pointers
+    // checked before are loaded again without one.
+    let load = |offset: u32, check: bool| {
+        let mut w = vec![0x58010000, offset];
+        if check {
+            w.extend(IS_POINTER);
+        }
+        w
+    };
+    let scene_manager = |check: bool| {
+        let mut w = vec![0x48000000, 0x805a0060];
+        if check {
+            w.extend(IS_POINTER);
+        }
+        w
+    };
+    let area = |check: bool| [scene_manager(check), load(0x4, check), load(0x400, check), load(0x44, check)].concat();
+    let mut words = [scene_manager(true), load(0x10, true), load(0, true), vec![0x30000000, 0x73715472, 0x30000004, 0x61696e69]].concat();
+    words.extend([scene_manager(true), load(0x4, true), load(0, true), vec![0x30000000, 0x73635365, 0x30000004, 0x6c637443]].concat());
+    words.extend(area(true));
+    for n in (0..4u32).rev() {
+        let at = (PAD_BUTTONS + 0x40 * n) & 0x01ff_ffff;
+        words.extend([0x2a000000 | at, 0xe0800000, 0x140001dc, n]);
+        words.extend([vec![0x48000000, 0x805a00e0], load(0x1c, false), vec![0x14000024, n], area(false), vec![0xe2000001, 0]].concat());
+    }
+    words.extend([0xe0000000, 0x80008000]);
+    words
+}
+
+fn to_bytes(words: &[u32]) -> Vec<u8> {
     words.iter().flat_map(|w| w.to_be_bytes()).collect()
 }
 
-/// The Training controller codes.
+/// The Training controller codes (MENU_PAD_CODES).
 pub fn menu_pad_codes_bytes() -> &'static [u8] {
     static CODES: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
-    CODES.get_or_init(menu_pad_codes)
+    CODES.get_or_init(|| to_bytes(&[first_port_codes(), take_over_codes()].concat()))
+}
+
+/// What older launchers put before the codeset's end (since bug report #613 until #727: the first
+/// port only): OLDER_MENU_PAD_CODES.
+pub fn older_menu_pad_codes() -> &'static [Vec<u8>] {
+    static CODES: std::sync::OnceLock<Vec<Vec<u8>>> = std::sync::OnceLock::new();
+    CODES.get_or_init(|| vec![to_bytes(&first_port_codes())])
 }
 
 const GCT_END: [u8; 8] = [0xf0, 0, 0, 0, 0, 0, 0, 0];
+/// The Offline Launcher reads BOOST.GCT to 0x80550010; P+'s codesets end below 0x80560000.
+pub const MAX_BOOST_CODESET: usize = 0x80560000 - 0x80550010;
 
 fn includes(hay: &[u8], needle: &[u8]) -> bool {
     needle.is_empty() || hay.windows(needle.len()).any(|w| w == needle)
 }
 
-/// `data` (a codeset) with MENU_PAD_CODES before its end, the same `data` when they are there
-/// already, or None when it does not end as a codeset does.
+/// `data` (a codeset) with MENU_PAD_CODES before its end, in place of an older launcher's codes
+/// there; the same `data` when they are there already; None when it does not end as a codeset does
+/// or would grow past MAX_BOOST_CODESET.
 pub fn add_menu_pad_codes(data: &[u8]) -> Option<Vec<u8>> {
     let codes = menu_pad_codes_bytes();
     if includes(data, codes) {
@@ -124,7 +181,14 @@ pub fn add_menu_pad_codes(data: &[u8]) -> Option<Vec<u8>> {
     if data.len() < 16 || data.len() % 8 != 0 || data[data.len() - 8..] != GCT_END {
         return None;
     }
-    let mut out = data[..data.len() - 8].to_vec();
+    let mut body = &data[..data.len() - 8];
+    if let Some(older) = older_menu_pad_codes().iter().find(|c| body.len() >= c.len() && body[body.len() - c.len()..] == c[..]) {
+        body = &body[..body.len() - older.len()];
+    }
+    if body.len() + codes.len() + GCT_END.len() > MAX_BOOST_CODESET {
+        return None;
+    }
+    let mut out = body.to_vec();
     out.extend_from_slice(codes);
     out.extend_from_slice(&GCT_END);
     Some(out)
@@ -888,7 +952,7 @@ fn patch_codesets(vol: &mut Fat32Volume) -> PpResult<(Written, Vec<String>, Vec<
         let data = match add_menu_pad_codes(&training) {
             Some(d) => d,
             None => {
-                logs.push(format!("Project Punch: {codeset} does not end as a codeset does; Training plays on port 1 only"));
+                logs.push(format!("Project Punch: {codeset} took no Training controller codes (no codeset end, or no room); Training plays on port 1 only"));
                 training
             }
         };

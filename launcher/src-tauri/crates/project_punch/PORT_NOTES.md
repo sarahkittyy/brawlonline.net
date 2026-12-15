@@ -12,7 +12,7 @@ comes from below, with `String(err)`. `api.ts` is the page's half: not ported.
 | TypeScript | Rust | Tests ported / total | Golden cases |
 | --- | --- | --- | --- |
 | `types.ts` | `src/types.rs` | (no tests) | - |
-| `project_punch.ts` | `src/project_punch.rs` | 12 / 12 (`tests/project_punch.rs`: "helpers" 4, "ProjectPunch" 8) | `tests/golden/project_punch.json.gz`: `parseRelease` of 45 GitHub answers (every field wrong in turn), `cardPathOf` of 27 names, `patchBootToTraining` and `addMenuPadCodes` of 23 codesets, MENU_PAD_CODES; and the steps below through the real setup.ts |
+| `project_punch.ts` | `src/project_punch.rs` | 15 / 15 (`tests/project_punch.rs`: "helpers" 6, "ProjectPunch" 9) | `tests/golden/project_punch.json.gz`: `parseRelease` of 45 GitHub answers (every field wrong in turn), `cardPathOf` of 27 names, `patchBootToTraining` and `addMenuPadCodes` of 23 codesets, MENU_PAD_CODES; and the steps below through the real setup.ts |
 | `ipc.ts` | `src/ipc.rs` | (channel names) | - |
 | `setup.ts` | `src/setup.rs` | no TS tests | `tests/golden/project_punch.json.gz`: the real setup.ts with Electron, the Dolphin manager and GitHub (`fetch`) stood in for, 118 steps on P+'s cards made by makeEmptyFat32Image and fat32_writer: every channel; GitHub answering 404, HTML, nothing, no release, an error, a BOM; a fresh card, a reinstall, an update keeping what the game wrote, Play (with EmissaryRecomp's fallback, failing, closed), installs refused while it plays, 19 zips (damaged in every way node-stream-zip reports, duplicates, index names, too many or too large files, stored), a wrong sha256 or size, the download failing or cancelled, a new P+ release, P+'s card missing or with codesets it cannot change, a move of the netplay folder, the tag in test mode and where it does not apply; answers as the bridge sends them, states sent, calls of the Dolphin manager, requests to GitHub, log lines, the folder (manifest.json as text) and every file on the card |
 | `setup.ts` (payloads) | `src/setup.rs` | - | `tests/golden/payload.json` (`tests/golden_payload.rs`, a binary of its own): the real setup.ts on 72 payloads, GitHub answering 404 and no P+ card: every channel given no payload, null, a number, a text, a list, a boolean, a BigInt, a Date, `{}`, an extra field and an extra BigInt, and getState's `refresh` as each of 17 values; answers as the bridge sends them or the rejection's text, states sent, calls of the Dolphin manager, requests to GitHub, log lines |
@@ -23,6 +23,14 @@ Rust's POSIX rename replaced it). Rust's delete freed at once the name of a file
 for delete, where libuv leaves it pending: `tests/project_punch.rs`'s
 `does_not_remove_project_punch_while_another_program_holds_its_card_open` (not in the original's tests) failed with
 it.
+
+Main's 81f10c987 (bug report #727), ported after the port: MENU_PAD_CODES gained the button take-over on Training's
+character select (`take_over_codes`, after #613's `first_port_codes`), `older_menu_pad_codes` (OLDER_MENU_PAD_CODES)
+and `MAX_BOOST_CODESET`; `add_menu_pad_codes` replaces an older launcher's codes at the codeset's end and refuses a
+codeset the codes would push past it; Play's warning has the new text. Its three new cases are ported, and both
+goldens made again from the merged TypeScript: `project_punch.json.gz` differs from before only in the codes, the
+cards' codesets that hold them and that warning; `payload.json` came out the same (no P+ card there), so the
+`.darwin` / `.linux` copies stand.
 
 ## Needs from others
 

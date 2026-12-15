@@ -190,8 +190,47 @@ mod helpers {
         let words: Vec<u32> = (0..codes.len() / 4).map(|i| word(codes, i * 4)).collect();
         assert_eq!(words[..12], [0x48000000, 0x805a00e0, 0xde000000, 0x80009400, 0x58010000, 0x1c, 0xde000000, 0x80009400, 0x30000024, 0, 0x285bad38, 0x00ffff00]);
         assert_eq!(words[24..30], [0x2a5bad78, 0x00ffff00, 0x14000024, 1, 0xe2000001, 0]);
-        assert_eq!(words.iter().filter(|w| **w == 0xe0000000).count(), 4);
+        assert_eq!(words.iter().filter(|w| **w == 0xe0000000).count(), 5);
         assert_eq!(words[words.len() - 2..], [0xe0000000, 0x80008000]);
+    }
+
+    #[test]
+    fn lets_a_port_that_presses_a_button_take_training_s_character_select_bug_report_727() {
+        let codes = menu_pad_codes_bytes();
+        let older = &older_menu_pad_codes()[0];
+        assert_eq!(codes[..older.len()], older[..]);
+        let words: Vec<u32> = (0..(codes.len() - older.len()) / 4).map(|i| word(codes, older.len() + i * 4)).collect();
+        // Only on sqTraining's scSelctCharacter, names compared as text.
+        assert_eq!(words[12..16], [0x30000000, 0x73715472, 0x30000004, 0x61696e69]);
+        assert_eq!(words[28..32], [0x30000000, 0x73635365, 0x30000004, 0x6c637443]);
+        // Port 4 first (the first port holding a button wins): area 0's port, then the decision pad,
+        // then area 0 again, with no pointer check in the branch, which one endif closes.
+        let port4 = words.iter().position(|w| *w == 0x2a5badc2).unwrap();
+        assert_eq!(
+            words[port4..port4 + 20],
+            [
+                0x2a5badc2, 0xe0800000, 0x140001dc, 3, 0x48000000, 0x805a00e0, 0x58010000, 0x1c, 0x14000024, 3, 0x48000000, 0x805a0060, 0x58010000, 4, 0x58010000, 0x400,
+                0x58010000, 0x44, 0xe2000001, 0,
+            ]
+        );
+        let branches = &words[port4..];
+        assert_eq!(branches.iter().filter(|w| **w == 0xde000000).count(), 0);
+        assert_eq!(branches.iter().filter(|w| **w == 0xe2000001).count(), 4);
+        assert_eq!(words[words.len() - 2..], [0xe0000000, 0x80008000]);
+    }
+
+    #[test]
+    fn replaces_an_older_launcher_s_training_controller_codes_and_keeps_boost_gct_in_its_memory() {
+        let codes = menu_pad_codes_bytes();
+        let data = codeset(1);
+        let body = &data[..data.len() - 8];
+        let old = [body, &older_menu_pad_codes()[0], &GCT_END].concat();
+        assert_eq!(add_menu_pad_codes(&old), Some([body, codes, &GCT_END].concat()));
+        // A codeset the codes would push past 0x80560000 is left as it is.
+        let big = [pattern(MAX_BOOST_CODESET - codes.len(), 5), GCT_END.to_vec()].concat();
+        assert_eq!(add_menu_pad_codes(&big), None);
+        let fits = [pattern(MAX_BOOST_CODESET - codes.len() - 8, 5), GCT_END.to_vec()].concat();
+        assert_eq!(add_menu_pad_codes(&fits).unwrap().len(), MAX_BOOST_CODESET);
     }
 
     #[test]
@@ -405,6 +444,20 @@ mod project_punch {
         // Up to date: the next Play leaves it as it is.
         pp.card_for_play().await.unwrap();
         assert_eq!(read_on_card(&card, "/Project+/BOOST.GCT"), Some(boost));
+    }
+
+    #[tokio::test]
+    async fn gives_a_card_with_613_s_codes_the_button_take_over_at_play_bug_report_727() {
+        let c = ctx();
+        let pp = c.make();
+        pp.install().await.unwrap();
+        let card = pp.card_image();
+        let training = patch_boot_to_training(&codeset(3)).unwrap();
+        let body = &training[..training.len() - 8];
+        write_on_card(&card, &[("/Project+/BOOST.GCT", [body, &older_menu_pad_codes()[0], &GCT_END].concat())]);
+
+        pp.card_for_play().await.unwrap();
+        assert_eq!(read_on_card(&card, "/Project+/BOOST.GCT"), Some([body, menu_pad_codes_bytes(), &GCT_END].concat()));
     }
 
     #[tokio::test]
