@@ -28,9 +28,9 @@ use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, SetFocus, ToUnicode, VK_CONTROL, VK_MENU, VK_SHIFT};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SHCreateMemStream, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    DefWindowProcW, EndMenu, IsIconic, LoadImageW, PostMessageW, SendMessageW, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_LOADFROMFILE,
-    MINMAXINFO, SC_CLOSE, SC_KEYMENU, WM_CLOSE, SM_CXICON, SM_CXSMICON, SM_CYICON, SM_CYSMICON, SWP_NOSIZE, WINDOWPOS, WM_APP, WM_EXITSIZEMOVE, WM_GETMINMAXINFO,
-    WM_MOVING, WM_NCDESTROY, WM_SETFOCUS, WM_SETICON, WM_SYSCOMMAND, WM_WINDOWPOSCHANGING,
+    DefWindowProcW, EndMenu, IsIconic, IsWindowVisible, LoadImageW, PostMessageW, SendMessageW, ICON_BIG, ICON_SMALL, IMAGE_ICON, LR_LOADFROMFILE,
+    MINMAXINFO, SC_CLOSE, SC_KEYMENU, SIZE_MAXIMIZED, SIZE_MINIMIZED, SIZE_RESTORED, WM_CLOSE, SM_CXICON, SM_CXSMICON, SM_CYICON, SM_CYSMICON, SWP_NOSIZE, WINDOWPOS, WM_APP,
+    WM_EXITSIZEMOVE, WM_GETMINMAXINFO, WM_MOVING, WM_NCDESTROY, WM_SETFOCUS, WM_SETICON, WM_SHOWWINDOW, WM_SIZE, WM_SYSCOMMAND, WM_WINDOWPOSCHANGING,
 };
 
 type EventRegistrationToken = i64;
@@ -550,6 +550,26 @@ unsafe extern "system" fn chrome_proc(hwnd: HWND, message: u32, wparam: WPARAM, 
                 SendMessageW(hwnd, WM_GETMINMAXINFO, Some(WPARAM(0)), Some(LPARAM(&mut sizes as *mut MINMAXINFO as isize)));
                 place.cx = place.cx.max(sizes.ptMinTrackSize.x);
                 place.cy = place.cy.max(sizes.ptMinTrackSize.y);
+            }
+        }
+        // A minimized or hidden window's page is hidden, as Electron's is (`backgroundThrottling`):
+        // `document.hidden`, no frames drawn, timers slowed, react-query's polls and the launcher's
+        // quiet (launcher_quiet.ts) stopped. WebView2 does not do it by itself (Microsoft's samples
+        // set IsVisible on minimize); without it, a minimized launcher drew its page at the screen's
+        // rate behind the game (requestAnimationFrame ran as often minimized as shown, and the page
+        // stayed "visible").
+        WM_SIZE => {
+            if wparam.0 == SIZE_MINIMIZED as usize {
+                let _ = chrome.controller.SetIsVisible(false);
+            } else if (wparam.0 == SIZE_RESTORED as usize || wparam.0 == SIZE_MAXIMIZED as usize) && IsWindowVisible(hwnd).as_bool() {
+                let _ = chrome.controller.SetIsVisible(true);
+            }
+        }
+        WM_SHOWWINDOW => {
+            if wparam.0 == 0 {
+                let _ = chrome.controller.SetIsVisible(false);
+            } else if !IsIconic(hwnd).as_bool() {
+                let _ = chrome.controller.SetIsVisible(true);
             }
         }
         WM_MOVING => chrome.moving.set(true),
