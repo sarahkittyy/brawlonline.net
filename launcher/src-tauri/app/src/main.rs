@@ -270,6 +270,8 @@ fn main() {
                 life::write_log_preload(&for_setup.env.user_data_dir);
             }
             host::hand_over::note_main_thread();
+            #[cfg(target_os = "linux")]
+            linux::after_gtk_start();
             window::set_app(app.handle(), &for_setup);
             for_setup.start(app.handle().clone(), &app_log);
             // menu.ts: macOS has one menu, the app's; Windows and Linux have the window's (window.rs).

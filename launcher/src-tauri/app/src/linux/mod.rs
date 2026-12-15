@@ -1,8 +1,9 @@
 //! The launcher on Linux: what Electron's Chromium did there that Tauri's GTK window and WebKitGTK
 //! web view do not do by themselves (UNIX_BUILD.md, "What is missing for macOS and Linux").
 //!
-//! - `prepare`: what has to be in place before GTK and WebKit start (the window's class, the
-//!   renderer's switches, the portal for file dialogs, a test run's page debugging).
+//! - `prepare`: what has to be in place before GTK and WebKit start (the program's name, the
+//!   renderer's switches, the portal for file dialogs, a test run's page debugging);
+//!   `after_gtk_start`: the windows' class.
 //! - webview.rs: the web view's settings and events (webview_windows.rs on Windows).
 //! - dialogs.rs, desktop.rs, drag.rs, system.rs: dialogs, notifications and the file manager,
 //!   files dragged out, system.txt's values.
@@ -27,9 +28,13 @@ pub const PROGRAM_NAME: &str = "brawl-online-launcher";
 /// The renderer: WebKitGTK draws through DMA-BUF buffers shared with the GPU process since 2.42,
 /// which leaves the window blank or crashes it on NVIDIA's own driver (Tauri's and WebKit's bug
 /// trackers; Electron's Chromium is not affected): `WEBKIT_DISABLE_DMABUF_RENDERER=1` there. A
-/// value the player set is kept. `PPO_WEBKIT_RENDERER` can force a choice for a test:
-/// "default" (nothing set), "no-dmabuf", "no-compositing" (WEBKIT_DISABLE_COMPOSITING_MODE=1),
-/// "software" (both, and LIBGL_ALWAYS_SOFTWARE=1).
+/// value the player set is kept. Without a GPU the program may use (no DRM render node it can open:
+/// a virtual machine, a container, WSL), Mesa's llvmpipe draws, and WebKit's Skia painting through
+/// it takes 40 to 70 ms a frame for the page's shadows (Settings scrolled at 14 to 24 frames a
+/// second in WSLg, UNIX_BUILD.md); Skia's CPU painting (`WEBKIT_SKIA_ENABLE_CPU_RENDERING=1`) keeps
+/// it near 60, as Electron's software path does. `PPO_WEBKIT_RENDERER` can force a choice for a
+/// test: "default" (nothing set), "no-dmabuf", "no-compositing" (WEBKIT_DISABLE_COMPOSITING_MODE=1),
+/// "software" (both, and LIBGL_ALWAYS_SOFTWARE=1), "cpu" (Skia's CPU painting).
 pub fn prepare(test_mode: bool, remote_debugging_port: Option<u16>) {
     let set_if_unset = |name: &str, value: &str| {
         if std::env::var_os(name).is_none() {
@@ -49,9 +54,13 @@ pub fn prepare(test_mode: bool, remote_debugging_port: Option<u16>) {
             set_if_unset("WEBKIT_DISABLE_COMPOSITING_MODE", "1");
             set_if_unset("LIBGL_ALWAYS_SOFTWARE", "1");
         }
+        Some("cpu") => set_if_unset("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1"),
         _ => {
             if nvidia_driver() {
                 set_if_unset("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+            }
+            if !usable_render_node() || std::env::var_os("LIBGL_ALWAYS_SOFTWARE").is_some_and(|v| v != "0") {
+                set_if_unset("WEBKIT_SKIA_ENABLE_CPU_RENDERING", "1");
             }
         }
     }
@@ -72,8 +81,29 @@ pub fn prepare(test_mode: bool, remote_debugging_port: Option<u16>) {
     }
     glib::set_prgname(Some(PROGRAM_NAME));
     glib::set_application_name(WINDOW_CLASS);
-    // SAFETY: as above; GDK keeps a copy of the class.
+}
+
+/// Once GTK has started (Tauri's `setup`, before any window): the windows' class. GDK's start sets
+/// the class to the program's name with a capital ("Brawl-online-launcher", seen in WSLg with a
+/// class set before it), so the desktop entry's `StartupWMClass` would not match.
+pub fn after_gtk_start() {
+    // SAFETY: a NUL-terminated string GDK copies, on the main thread (Tauri's setup runs there).
     unsafe { gtk::gdk::ffi::gdk_set_program_class(c"Brawl Online".as_ptr()) };
+}
+
+/// A DRM render node (/dev/dri/renderD*) this user may open for reading and writing: a GPU Mesa or
+/// NVIDIA's driver can draw with.
+pub fn usable_render_node() -> bool {
+    let Ok(entries) = std::fs::read_dir("/dev/dri") else { return false };
+    entries.flatten().any(|entry| {
+        let name = entry.file_name();
+        if !name.to_string_lossy().starts_with("renderD") {
+            return false;
+        }
+        let Ok(path) = std::ffi::CString::new(entry.path().as_os_str().as_encoded_bytes()) else { return false };
+        // SAFETY: a NUL-terminated path; access only reads it.
+        unsafe { libc::access(path.as_ptr(), libc::R_OK | libc::W_OK) == 0 }
+    })
 }
 
 /// NVIDIA's own kernel driver is loaded (not nouveau).
