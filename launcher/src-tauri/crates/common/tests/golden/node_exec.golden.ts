@@ -14,6 +14,12 @@ import os from "os";
 import path from "path";
 import { install, maskText, normalize, parentEnv, takeSeen, waitSeen } from "./_probe";
 
+// cmd.exe gives its children PROMPT=$P$G when its own environment has none; a shell's child then has a
+// name its parent lacks. Have it here, so that the file is the same from any shell (the test does too).
+if (process.platform === "win32" && process.env.PROMPT === undefined) {
+  process.env.PROMPT = "$P$G";
+}
+
 const scratch = fs.mkdtempSync(path.join(process.env.PPO_SPAWN_SCRATCH ?? os.tmpdir(), "exec-"));
 const masks: [string, string][] = [
   [scratch, "<dir>"],

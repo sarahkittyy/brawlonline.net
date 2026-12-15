@@ -112,6 +112,13 @@ fn stdio_of(v: &Value) -> [NodeStdio; 3] {
 #[tokio::test(flavor = "multi_thread")]
 async fn golden_starts_and_collects_as_node() {
     let g = golden();
+    // cmd.exe gives its children PROMPT=$P$G when its own environment has none. The script was run
+    // from a shell that had it (npm's cmd.exe), so in the golden file a shell's child has no name
+    // its parent lacks. Started from a shell without PROMPT, the test would see one more: have it
+    // here too, with the value cmd.exe gives it.
+    if cfg!(windows) && std::env::var_os("PROMPT").is_none() {
+        std::env::set_var("PROMPT", "$P$G");
+    }
     let base = std::env::var("PPO_SPAWN_SCRATCH").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir());
     let scratch = base.join(format!("exec-rs-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).unwrap();
