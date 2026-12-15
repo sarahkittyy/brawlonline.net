@@ -5,6 +5,7 @@
 mod common;
 
 use futures::future::BoxFuture;
+use ppo_common::testing::loopback;
 use ppo_common::types::{NatType, PortMapping, Presence};
 use ppo_core::Platform;
 use ppo_main::net::default_gateway::{v4_default_gateway, GatewayError, Spawner};
@@ -175,25 +176,31 @@ fn golden_nat_pmp() {
     }
 }
 
-/// Waits until this program can connect to itself. (A test program is a new file after each
-/// build, and on a PC whose firewall or scanner looks at new programs its first connections are
-/// dropped for a moment; the golden script's own first connections timed out the same way.)
-fn tcp_ready() {
-    static READY: std::sync::Once = std::sync::Once::new();
-    READY.call_once(|| {
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = listener.local_addr().unwrap();
-        let started = std::time::Instant::now();
-        while std::net::TcpStream::connect_timeout(&address, Duration::from_millis(300)).is_err() {
-            assert!(started.elapsed() < Duration::from_secs(60), "this PC cannot connect to itself");
-        }
-    });
+/// Whether a router case's run that did not get its answer is run again: when a connection of this
+/// computer to itself did not get through while it ran (ppo_common::testing::loopback's watcher), or
+/// fewer requests reached the router than the case's record has. Connections of the PC these tests are
+/// developed on to itself stop getting through for minutes at a time (the golden script's own
+/// connections met the same). Says why, and waits until connections get through.
+async fn again(what: &str, began: std::time::Instant, arrived: usize, want: usize, again: usize) -> bool {
+    if again >= loopback::AGAIN {
+        return false;
+    }
+    let held = tokio::task::spawn_blocking(move || loopback::held_up_since(began)).await.unwrap();
+    let reason = if held {
+        format!("a connection of this computer to itself did not get through while it ran ({arrived} of {want} requests arrived)")
+    } else if arrived < want {
+        format!("{arrived} of {want} requests reached the router (a connection that was not made)")
+    } else {
+        return false;
+    };
+    loopback::say(&format!("{what}: no answer from the router, {reason}; running it again once connections get through ({} of {})", again + 1, loopback::AGAIN));
+    tokio::task::spawn_blocking(|| loopback::wait_until_through(loopback::WAIT)).await.unwrap();
+    true
 }
 
 /// A router on 127.0.0.1 that answers the description and the SOAP call with the case's texts,
 /// and writes down what it was asked.
 async fn router(get: Option<String>, post: Option<String>) -> (u16, Arc<Mutex<Vec<String>>>) {
-    tokio::task::spawn_blocking(tcp_ready).await.unwrap();
     let listener = loop {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         // (The texts have a placeholder as long as a port of five digits.)
@@ -279,11 +286,10 @@ async fn golden_upnp() {
             let name = case["name"].as_str().unwrap();
             let expected = case["outcome"].as_str().unwrap();
             let text = |key: &str| case[key].as_str().map(String::from);
-            // (A connection of this PC to itself is at times left unanswered for seconds, as the
-            // golden script's were: an answer that did not come is asked for again.)
-            let mut attempt = 0;
+            // (An answer that did not come is asked for again when a connection did not get through: see `again`.)
+            let mut tries = 0;
             let (outcome, requests) = loop {
-                attempt += 1;
+                let began = loopback::start();
                 let (port, requests) = router(text("get"), text("post")).await;
                 let answers = case["ssdp"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().replace("%PRT%", &port.to_string())).collect();
                 let (ssdp_address, searched) = ssdp(answers).await;
@@ -297,7 +303,10 @@ async fn golden_upnp() {
                     Ok(Err(err)) => format!("rejected: {}", err.0),
                 };
                 assert_eq!(searched.await.unwrap(), nat_api::search_query(ssdp_address, nat_api::GATEWAY_DEVICE));
-                if outcome == "pending" && expected != "pending" && attempt < 5 {
+                let arrived = requests.lock().unwrap().len();
+                let want = case["requests"].as_array().map_or(0, Vec::len);
+                if outcome.split(':').next() != expected.split(':').next() && again(name, began, arrived, want, tries).await {
+                    tries += 1;
                     continue;
                 }
                 break (outcome, requests);
@@ -378,10 +387,10 @@ impl Spawner for NoGateway {
 async fn the_check_finds_a_normal_nat_a_router_with_upnp_and_nat_pmp_and_no_nat_above_it() {
     let golden = common::golden("network");
     let case = &golden["upnp"][0];
-    // (Asked again when the router's answer did not come: see golden_upnp.)
-    let mut attempt = 0;
+    // (Asked again when the router's answer did not come and a connection did not get through: see `again`.)
+    let mut tries = 0;
     let (result, expected, found, traced, requests) = loop {
-        attempt += 1;
+        let began = loopback::start();
         let seen = (Ipv4Addr::new(109, 55, 79, 131), 12113);
         // Two servers at two addresses (macOS has only 127.0.0.1: there the names stand for the two).
         let second = if cfg!(target_os = "macos") { "127.0.0.1" } else { "127.0.0.2" };
@@ -420,7 +429,10 @@ async fn the_check_finds_a_normal_nat_a_router_with_upnp_and_nat_pmp_and_no_nat_
             nat_type: if cfg!(target_os = "macos") { NatType::Unknown } else { NatType::Normal },
             port_mapping: PortMapping { upnp: Presence::Present, natpmp: Presence::Present },
         };
-        if result.port_mapping.upnp != Presence::Present && attempt < 5 {
+        let arrived = requests.lock().unwrap().len();
+        let want = case["requests"].as_array().map_or(0, Vec::len);
+        if result.port_mapping.upnp != Presence::Present && again("the check's router", began, arrived, want, tries).await {
+            tries += 1;
             continue;
         }
         break (result, expected, found, traced, requests);

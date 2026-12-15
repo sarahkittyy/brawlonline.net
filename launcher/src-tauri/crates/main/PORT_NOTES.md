@@ -38,6 +38,16 @@ Rust's delete freed at once the name of a file another program holds open shared
 it pending: `tests/clear_temp_held.rs` (not in the original's tests) failed with it. electron-updater's fs-extra
 `emptyDir` is read as its entries' `rm`; no golden of it.
 
+Tests on TCP to 127.0.0.1, and why: `tests/network.rs`' router (the UPnP client connects to the address the
+search answer names) and `tests/update_engine_live.rs`' feed (Electron's `net`, which has no `socketPath`).
+Connections of the PC these are developed on to itself stop getting through for minutes at a time. A router case
+whose answer did not come is asked again only when `ppo_common::testing::loopback`'s watcher saw a connection
+not get through while it ran, or fewer requests reached the router than its record has (until 2026-12-14 any
+pending case was asked again, up to 5 times, without a word; the warm-up before each router is gone: it did not
+help, as the stretches hit old listeners too). The update engine's golden runs whole again only on the watcher's
+word. Each at most 3 times, printed with the reason. One run met such a stretch: the live golden's first run
+failed with `net::ERR_CONNECTION_RESET` while the watcher saw connections not get through, and passed run again.
+
 ## What is left
 
 - The update engine on macOS: the check and the decision are ported (`latest-mac.yml`), but

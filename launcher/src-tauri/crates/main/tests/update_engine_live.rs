@@ -868,8 +868,17 @@ async fn an_install(scratch: &str, run_name: &str, differ: &mut Vec<String>) {
 #[cfg(windows)]
 #[test]
 fn the_engine_does_what_electron_updater_did_in_electron() {
+    // The engine reaches the feed over TCP (Electron's net, which has no socketPath): run again only when
+    // connections of this computer to itself did not get through while it ran (ppo_common::testing::loopback).
+    ppo_common::testing::loopback::again_when_held_up_blocking("the_engine_does_what_electron_updater_did_in_electron", the_engine_once);
+}
+
+#[cfg(windows)]
+fn the_engine_once() {
     let scratch = std::env::temp_dir().join(format!("ppo-update-live-{}", std::process::id()));
     let scratch = scratch.to_string_lossy().trim_end_matches('\\').to_string();
+    // (what a run that failed left)
+    let _ = std::fs::remove_dir_all(&scratch);
     std::fs::create_dir_all(&scratch).unwrap();
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
     let mut differ = Vec::new();
