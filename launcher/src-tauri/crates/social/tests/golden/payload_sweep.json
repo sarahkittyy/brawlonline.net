@@ -16376,6 +16376,5118 @@
    "calls": [],
    "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
    "log": []
+  },
+  {
+   "channel": "social_connect",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "error": "Error: Not a uid",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_disconnect",
+   "name": "after payload RegExp",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_connect",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "error": "Error: Not a uid",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_disconnect",
+   "name": "after payload new Number(1)",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_connect",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "error": "Error: Not a uid",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_disconnect",
+   "name": "after payload new Boolean(false)",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_connect",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "error": "Error: Not a uid",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_disconnect",
+   "name": "after payload new String(\"x\")",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_connect",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "Error: Not a uid",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_disconnect",
+   "name": "after payload Object(1n)",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_connect",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "Error: Not a uid",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_disconnect",
+   "name": "after payload cycle",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_connect",
+   "name": "uid RegExp",
+   "payload": {
+    "uid": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "error": "Error: Not a uid",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_disconnect",
+   "name": "after uid RegExp",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_connect",
+   "name": "uid new Number(1)",
+   "payload": {
+    "uid": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "error": "Error: Not a uid",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_disconnect",
+   "name": "after uid new Number(1)",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_connect",
+   "name": "uid new Boolean(false)",
+   "payload": {
+    "uid": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "error": "Error: Not a uid",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_disconnect",
+   "name": "after uid new Boolean(false)",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_connect",
+   "name": "uid new String(\"x\")",
+   "payload": {
+    "uid": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "error": "Error: Not a uid",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_disconnect",
+   "name": "after uid new String(\"x\")",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_connect",
+   "name": "uid Object(1n)",
+   "payload": {
+    "uid": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "Error: Not a uid",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_disconnect",
+   "name": "after uid Object(1n)",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_connect",
+   "name": "uid cycle",
+   "payload": {
+    "uid": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "Error: Not a uid",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_disconnect",
+   "name": "after uid cycle",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendMessage",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendMessage",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendMessage",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendMessage",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendMessage",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendMessage",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendMessage",
+   "name": "to RegExp",
+   "payload": {
+    "to": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    },
+    "text": "hi"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendMessage",
+   "name": "to new Number(1)",
+   "payload": {
+    "to": {
+     "$ppo": "numberObject",
+     "v": 1
+    },
+    "text": "hi"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendMessage",
+   "name": "to new Boolean(false)",
+   "payload": {
+    "to": {
+     "$ppo": "booleanObject",
+     "v": false
+    },
+    "text": "hi"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendMessage",
+   "name": "to new String(\"x\")",
+   "payload": {
+    "to": {
+     "$ppo": "stringObject",
+     "v": "x"
+    },
+    "text": "hi"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendMessage",
+   "name": "to Object(1n)",
+   "payload": {
+    "to": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    },
+    "text": "hi"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendMessage",
+   "name": "to cycle",
+   "payload": {
+    "to": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    },
+    "text": "hi"
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendMessage",
+   "name": "text RegExp",
+   "payload": {
+    "to": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "text": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendMessage",
+   "name": "text new Number(1)",
+   "payload": {
+    "to": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "text": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendMessage",
+   "name": "text new Boolean(false)",
+   "payload": {
+    "to": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "text": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendMessage",
+   "name": "text new String(\"x\")",
+   "payload": {
+    "to": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "text": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendMessage",
+   "name": "text Object(1n)",
+   "payload": {
+    "to": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "text": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendMessage",
+   "name": "text cycle",
+   "payload": {
+    "to": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "text": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_invite",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That player is offline."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_invite",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That player is offline."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_invite",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That player is offline."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_invite",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That player is offline."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_invite",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_invite",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_invite",
+   "name": "to RegExp",
+   "payload": {
+    "to": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That player is offline."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_invite",
+   "name": "to new Number(1)",
+   "payload": {
+    "to": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That player is offline."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_invite",
+   "name": "to new Boolean(false)",
+   "payload": {
+    "to": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That player is offline."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_invite",
+   "name": "to new String(\"x\")",
+   "payload": {
+    "to": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That player is offline."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_invite",
+   "name": "to Object(1n)",
+   "payload": {
+    "to": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_invite",
+   "name": "to cycle",
+   "payload": {
+    "to": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_answerInvite",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That invite has expired."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_answerInvite",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That invite has expired."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_answerInvite",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That invite has expired."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_answerInvite",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That invite has expired."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_answerInvite",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_answerInvite",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_answerInvite",
+   "name": "id RegExp",
+   "payload": {
+    "id": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    },
+    "accept": true
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That invite has expired."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_answerInvite",
+   "name": "id new Number(1)",
+   "payload": {
+    "id": {
+     "$ppo": "numberObject",
+     "v": 1
+    },
+    "accept": true
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That invite has expired."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_answerInvite",
+   "name": "id new Boolean(false)",
+   "payload": {
+    "id": {
+     "$ppo": "booleanObject",
+     "v": false
+    },
+    "accept": true
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That invite has expired."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_answerInvite",
+   "name": "id new String(\"x\")",
+   "payload": {
+    "id": {
+     "$ppo": "stringObject",
+     "v": "x"
+    },
+    "accept": true
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That invite has expired."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_answerInvite",
+   "name": "id Object(1n)",
+   "payload": {
+    "id": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    },
+    "accept": true
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_answerInvite",
+   "name": "id cycle",
+   "payload": {
+    "id": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    },
+    "accept": true
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_answerInvite",
+   "name": "accept RegExp",
+   "payload": {
+    "id": "inv1",
+    "accept": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That invite has expired."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_answerInvite",
+   "name": "accept new Number(1)",
+   "payload": {
+    "id": "inv1",
+    "accept": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That invite has expired."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_answerInvite",
+   "name": "accept new Boolean(false)",
+   "payload": {
+    "id": "inv1",
+    "accept": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That invite has expired."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_answerInvite",
+   "name": "accept new String(\"x\")",
+   "payload": {
+    "id": "inv1",
+    "accept": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "That invite has expired."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_answerInvite",
+   "name": "accept Object(1n)",
+   "payload": {
+    "id": "inv1",
+    "accept": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_answerInvite",
+   "name": "accept cycle",
+   "payload": {
+    "id": "inv1",
+    "accept": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissInvite",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissInvite",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissInvite",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissInvite",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissInvite",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissInvite",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissInvite",
+   "name": "id RegExp",
+   "payload": {
+    "id": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissInvite",
+   "name": "id new Number(1)",
+   "payload": {
+    "id": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissInvite",
+   "name": "id new Boolean(false)",
+   "payload": {
+    "id": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissInvite",
+   "name": "id new String(\"x\")",
+   "payload": {
+    "id": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissInvite",
+   "name": "id Object(1n)",
+   "payload": {
+    "id": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissInvite",
+   "name": "id cycle",
+   "payload": {
+    "id": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setIgnored",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setIgnored",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setIgnored",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setIgnored",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setIgnored",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setIgnored",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setIgnored",
+   "name": "uid RegExp",
+   "payload": {
+    "uid": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    },
+    "ignored": true
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setIgnored",
+   "name": "uid new Number(1)",
+   "payload": {
+    "uid": {
+     "$ppo": "numberObject",
+     "v": 1
+    },
+    "ignored": true
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setIgnored",
+   "name": "uid new Boolean(false)",
+   "payload": {
+    "uid": {
+     "$ppo": "booleanObject",
+     "v": false
+    },
+    "ignored": true
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setIgnored",
+   "name": "uid new String(\"x\")",
+   "payload": {
+    "uid": {
+     "$ppo": "stringObject",
+     "v": "x"
+    },
+    "ignored": true
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setIgnored",
+   "name": "uid Object(1n)",
+   "payload": {
+    "uid": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    },
+    "ignored": true
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setIgnored",
+   "name": "uid cycle",
+   "payload": {
+    "uid": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    },
+    "ignored": true
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setIgnored",
+   "name": "ignored RegExp",
+   "payload": {
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "ignored": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [
+        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+       ],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setIgnored",
+   "name": "ignored new Number(1)",
+   "payload": {
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "ignored": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [
+        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+       ],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setIgnored",
+   "name": "ignored new Boolean(false)",
+   "payload": {
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "ignored": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [
+        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+       ],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setIgnored",
+   "name": "ignored new String(\"x\")",
+   "payload": {
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "ignored": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [
+        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+       ],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setIgnored",
+   "name": "ignored Object(1n)",
+   "payload": {
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "ignored": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [
+        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+       ],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setIgnored",
+   "name": "ignored cycle",
+   "payload": {
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "ignored": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [
+    [
+     "social_stateChanged",
+     {
+      "state": {
+       "status": "off",
+       "online": [],
+       "room": null,
+       "modsRoom": null,
+       "queue": null,
+       "ignored": [
+        "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+       ],
+       "conversations": {},
+       "invites": [],
+       "friends": {
+        "loaded": false,
+        "friends": [],
+        "incoming": [],
+        "outgoing": []
+       },
+       "requestPopups": [],
+       "message": "Log in to see who's online.",
+       "feeds": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendFriendRequest",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Type a player's code."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendFriendRequest",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Type a player's code."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendFriendRequest",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Type a player's code."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendFriendRequest",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Type a player's code."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendFriendRequest",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendFriendRequest",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendFriendRequest",
+   "name": "to RegExp",
+   "payload": {
+    "to": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Type a player's code."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendFriendRequest",
+   "name": "to new Number(1)",
+   "payload": {
+    "to": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Type a player's code."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendFriendRequest",
+   "name": "to new Boolean(false)",
+   "payload": {
+    "to": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Type a player's code."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendFriendRequest",
+   "name": "to new String(\"x\")",
+   "payload": {
+    "to": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Type a player's code."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendFriendRequest",
+   "name": "to Object(1n)",
+   "payload": {
+    "to": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendFriendRequest",
+   "name": "to cycle",
+   "payload": {
+    "to": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_friendAction",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Unknown action."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_friendAction",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Unknown action."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_friendAction",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Unknown action."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_friendAction",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Unknown action."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_friendAction",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_friendAction",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_friendAction",
+   "name": "action RegExp",
+   "payload": {
+    "action": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    },
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Unknown action."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_friendAction",
+   "name": "action new Number(1)",
+   "payload": {
+    "action": {
+     "$ppo": "numberObject",
+     "v": 1
+    },
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Unknown action."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_friendAction",
+   "name": "action new Boolean(false)",
+   "payload": {
+    "action": {
+     "$ppo": "booleanObject",
+     "v": false
+    },
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Unknown action."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_friendAction",
+   "name": "action new String(\"x\")",
+   "payload": {
+    "action": {
+     "$ppo": "stringObject",
+     "v": "x"
+    },
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Unknown action."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_friendAction",
+   "name": "action Object(1n)",
+   "payload": {
+    "action": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    },
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_friendAction",
+   "name": "action cycle",
+   "payload": {
+    "action": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    },
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_friendAction",
+   "name": "uid RegExp",
+   "payload": {
+    "action": "accept",
+    "uid": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Not a player."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_friendAction",
+   "name": "uid new Number(1)",
+   "payload": {
+    "action": "accept",
+    "uid": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Not a player."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_friendAction",
+   "name": "uid new Boolean(false)",
+   "payload": {
+    "action": "accept",
+    "uid": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Not a player."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_friendAction",
+   "name": "uid new String(\"x\")",
+   "payload": {
+    "action": "accept",
+    "uid": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Not a player."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_friendAction",
+   "name": "uid Object(1n)",
+   "payload": {
+    "action": "accept",
+    "uid": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_friendAction",
+   "name": "uid cycle",
+   "payload": {
+    "action": "accept",
+    "uid": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissRequestPopup",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissRequestPopup",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissRequestPopup",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissRequestPopup",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissRequestPopup",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissRequestPopup",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissRequestPopup",
+   "name": "uid RegExp",
+   "payload": {
+    "uid": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissRequestPopup",
+   "name": "uid new Number(1)",
+   "payload": {
+    "uid": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissRequestPopup",
+   "name": "uid new Boolean(false)",
+   "payload": {
+    "uid": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissRequestPopup",
+   "name": "uid new String(\"x\")",
+   "payload": {
+    "uid": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissRequestPopup",
+   "name": "uid Object(1n)",
+   "payload": {
+    "uid": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_dismissRequestPopup",
+   "name": "uid cycle",
+   "payload": {
+    "uid": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_markRead",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_markRead",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_markRead",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_markRead",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_markRead",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_markRead",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_markRead",
+   "name": "uid RegExp",
+   "payload": {
+    "uid": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_markRead",
+   "name": "uid new Number(1)",
+   "payload": {
+    "uid": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_markRead",
+   "name": "uid new Boolean(false)",
+   "payload": {
+    "uid": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_markRead",
+   "name": "uid new String(\"x\")",
+   "payload": {
+    "uid": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_markRead",
+   "name": "uid Object(1n)",
+   "payload": {
+    "uid": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_markRead",
+   "name": "uid cycle",
+   "payload": {
+    "uid": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setFeeds",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "error": "TypeError: Cannot read properties of undefined (reading 'rooms')",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setFeeds",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "error": "TypeError: Cannot read properties of undefined (reading 'rooms')",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setFeeds",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "error": "TypeError: Cannot read properties of undefined (reading 'rooms')",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setFeeds",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "error": "TypeError: Cannot read properties of undefined (reading 'rooms')",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setFeeds",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Cannot read properties of undefined (reading 'rooms')",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setFeeds",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Cannot read properties of undefined (reading 'rooms')",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setFeeds",
+   "name": "want RegExp",
+   "payload": {
+    "want": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setFeeds",
+   "name": "want new Number(1)",
+   "payload": {
+    "want": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setFeeds",
+   "name": "want new Boolean(false)",
+   "payload": {
+    "want": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setFeeds",
+   "name": "want new String(\"x\")",
+   "payload": {
+    "want": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setFeeds",
+   "name": "want Object(1n)",
+   "payload": {
+    "want": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_setFeeds",
+   "name": "want cycle",
+   "payload": {
+    "want": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_history",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "page": {
+     "lines": [],
+     "before": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_history",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "page": {
+     "lines": [],
+     "before": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_history",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "page": {
+     "lines": [],
+     "before": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_history",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "page": {
+     "lines": [],
+     "before": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_history",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_history",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_history",
+   "name": "uid RegExp",
+   "payload": {
+    "uid": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    },
+    "before": null
+   },
+   "result": {
+    "page": {
+     "lines": [],
+     "before": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_history",
+   "name": "uid new Number(1)",
+   "payload": {
+    "uid": {
+     "$ppo": "numberObject",
+     "v": 1
+    },
+    "before": null
+   },
+   "result": {
+    "page": {
+     "lines": [],
+     "before": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_history",
+   "name": "uid new Boolean(false)",
+   "payload": {
+    "uid": {
+     "$ppo": "booleanObject",
+     "v": false
+    },
+    "before": null
+   },
+   "result": {
+    "page": {
+     "lines": [],
+     "before": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_history",
+   "name": "uid new String(\"x\")",
+   "payload": {
+    "uid": {
+     "$ppo": "stringObject",
+     "v": "x"
+    },
+    "before": null
+   },
+   "result": {
+    "page": {
+     "lines": [],
+     "before": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_history",
+   "name": "uid Object(1n)",
+   "payload": {
+    "uid": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    },
+    "before": null
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_history",
+   "name": "uid cycle",
+   "payload": {
+    "uid": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    },
+    "before": null
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_history",
+   "name": "before RegExp",
+   "payload": {
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "before": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "page": {
+     "lines": [],
+     "before": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_history",
+   "name": "before new Number(1)",
+   "payload": {
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "before": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "page": {
+     "lines": [],
+     "before": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_history",
+   "name": "before new Boolean(false)",
+   "payload": {
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "before": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "page": {
+     "lines": [],
+     "before": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_history",
+   "name": "before new String(\"x\")",
+   "payload": {
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "before": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "page": {
+     "lines": [],
+     "before": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_history",
+   "name": "before Object(1n)",
+   "payload": {
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "before": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_history",
+   "name": "before cycle",
+   "payload": {
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "before": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendGlobal",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendGlobal",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendGlobal",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendGlobal",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendGlobal",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendGlobal",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendGlobal",
+   "name": "text RegExp",
+   "payload": {
+    "text": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendGlobal",
+   "name": "text new Number(1)",
+   "payload": {
+    "text": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendGlobal",
+   "name": "text new Boolean(false)",
+   "payload": {
+    "text": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendGlobal",
+   "name": "text new String(\"x\")",
+   "payload": {
+    "text": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "You're not connected."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendGlobal",
+   "name": "text Object(1n)",
+   "payload": {
+    "text": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_sendGlobal",
+   "name": "text cycle",
+   "payload": {
+    "text": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_deleteGlobal",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_deleteGlobal",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_deleteGlobal",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_deleteGlobal",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_deleteGlobal",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_deleteGlobal",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_deleteGlobal",
+   "name": "id RegExp",
+   "payload": {
+    "id": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_deleteGlobal",
+   "name": "id new Number(1)",
+   "payload": {
+    "id": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_deleteGlobal",
+   "name": "id new Boolean(false)",
+   "payload": {
+    "id": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_deleteGlobal",
+   "name": "id new String(\"x\")",
+   "payload": {
+    "id": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_deleteGlobal",
+   "name": "id Object(1n)",
+   "payload": {
+    "id": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_deleteGlobal",
+   "name": "id cycle",
+   "payload": {
+    "id": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportGlobal",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportGlobal",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportGlobal",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportGlobal",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportGlobal",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportGlobal",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportGlobal",
+   "name": "id RegExp",
+   "payload": {
+    "id": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportGlobal",
+   "name": "id new Number(1)",
+   "payload": {
+    "id": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportGlobal",
+   "name": "id new Boolean(false)",
+   "payload": {
+    "id": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportGlobal",
+   "name": "id new String(\"x\")",
+   "payload": {
+    "id": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportGlobal",
+   "name": "id Object(1n)",
+   "payload": {
+    "id": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportGlobal",
+   "name": "id cycle",
+   "payload": {
+    "id": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportDm",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportDm",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportDm",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportDm",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportDm",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportDm",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportDm",
+   "name": "uid RegExp",
+   "payload": {
+    "uid": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    },
+    "lines": []
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportDm",
+   "name": "uid new Number(1)",
+   "payload": {
+    "uid": {
+     "$ppo": "numberObject",
+     "v": 1
+    },
+    "lines": []
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportDm",
+   "name": "uid new Boolean(false)",
+   "payload": {
+    "uid": {
+     "$ppo": "booleanObject",
+     "v": false
+    },
+    "lines": []
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportDm",
+   "name": "uid new String(\"x\")",
+   "payload": {
+    "uid": {
+     "$ppo": "stringObject",
+     "v": "x"
+    },
+    "lines": []
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportDm",
+   "name": "uid Object(1n)",
+   "payload": {
+    "uid": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    },
+    "lines": []
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportDm",
+   "name": "uid cycle",
+   "payload": {
+    "uid": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    },
+    "lines": []
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportDm",
+   "name": "lines RegExp",
+   "payload": {
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "lines": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportDm",
+   "name": "lines new Number(1)",
+   "payload": {
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "lines": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportDm",
+   "name": "lines new Boolean(false)",
+   "payload": {
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "lines": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportDm",
+   "name": "lines new String(\"x\")",
+   "payload": {
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "lines": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "result": {
+     "ok": false,
+     "message": "Invalid message."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportDm",
+   "name": "lines Object(1n)",
+   "payload": {
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "lines": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
+  },
+  {
+   "channel": "social_reportDm",
+   "name": "lines cycle",
+   "payload": {
+    "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    "lines": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "hidden": "{\n  \"hidden\": [\n    \"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"\n  ]\n}",
+   "log": []
   }
  ]
 }

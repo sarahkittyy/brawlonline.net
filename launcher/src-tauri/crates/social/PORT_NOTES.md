@@ -128,6 +128,13 @@ It registers `discord_setActivity` and `discord_gameState`.
 
 - The client against the real Discord app: the frames are the TypeScript's (`discord.json`, and the whole
   SET_ACTIVITY frames in `tests/discord.rs`), but only a stand-in on a pipe has answered them here.
+- Values the payload goldens lacked (tools/golden/payload_cases.ts `oddSteps`: a RegExp, the wrapper objects, an
+  object that contains itself), appended to payload_sweep.golden.ts for every field of the 16 channels that read one
+  (the same file twice; the diff only adds steps): 1,058 steps, all the same; 70 of the new ones differed before (the
+  hash of a payload with a BigInt object or a cycle: `payload_hash_error` is now ppo-common's `json_failure`, with V8's
+  circle lines). `payload::string_of` of a RegExp, a wrapper or a cycle's place is ppo-common's, and `to_json` writes a
+  wrapper as its primitive (a BigInt object throws). Not extended: the older payload.golden.ts (its own generator) and
+  `src/js.rs` `string_of` (log texts of values that come from the server, not the page).
 - `src/js.rs` (`Date.parse`, `Number(string)`, `String(value)`, `JSON.stringify`) has no golden file of its own; the
   cases of `stream.json`, `wire.json`, `discord.json` and `files.json` go through it.
 - The payload sweep (tests/golden_payload_sweep.rs, payload_sweep.golden.ts with tools/golden/payload_cases.ts)

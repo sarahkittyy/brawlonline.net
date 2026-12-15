@@ -17,7 +17,7 @@ import Module from "module";
 import path from "path";
 
 import type { PayloadStep } from "../../../../tools/golden/payload_cases";
-import { callHandler, KINDS, payloadMatrix } from "../../../../tools/golden/payload_cases";
+import { callHandler, KINDS, oddSteps, payloadMatrix } from "../../../../tools/golden/payload_cases";
 
 Object.defineProperty(process, "type", { value: "browser" });
 // (A Date's text is in this zone.)
@@ -121,6 +121,26 @@ async function main() {
     ...payloadMatrix("social_deleteGlobal", () => ({ id: 7 }), ["id"]),
     ...payloadMatrix("social_reportGlobal", () => ({ id: 7 }), ["id"]),
     ...payloadMatrix("social_reportDm", () => ({ uid: BOB, lines: [] }), ["uid", "lines"], [...withUid, ...lines]),
+    // (Added later: the values payload_cases.ts' KINDS lacked.)
+    ...oddSteps("social_connect", () => ({ uid: ME }), ["uid"]).flatMap((s) => [
+      s,
+      { channel: "social_disconnect", name: `after ${s.name}`, payload: () => ({}) },
+    ]),
+    ...oddSteps("social_sendMessage", () => ({ to: BOB, text: "hi" }), ["to", "text"]),
+    ...oddSteps("social_invite", () => ({ to: BOB }), ["to"]),
+    ...oddSteps("social_answerInvite", () => ({ id: "inv1", accept: true }), ["id", "accept"]),
+    ...oddSteps("social_dismissInvite", () => ({ id: "inv1" }), ["id"]),
+    ...oddSteps("social_setIgnored", () => ({ uid: BOB, ignored: true }), ["uid", "ignored"]),
+    ...oddSteps("social_sendFriendRequest", () => ({ to: "BOB#2" }), ["to"]),
+    ...oddSteps("social_friendAction", () => ({ action: "accept", uid: BOB }), ["action", "uid"]),
+    ...oddSteps("social_dismissRequestPopup", () => ({ uid: BOB }), ["uid"]),
+    ...oddSteps("social_markRead", () => ({ uid: BOB }), ["uid"]),
+    ...oddSteps("social_setFeeds", () => ({ want: { rooms: true, live: false } }), ["want"]),
+    ...oddSteps("social_history", () => ({ uid: BOB, before: null }), ["uid", "before"]),
+    ...oddSteps("social_sendGlobal", () => ({ text: "hi" }), ["text"]),
+    ...oddSteps("social_deleteGlobal", () => ({ id: 7 }), ["id"]),
+    ...oddSteps("social_reportGlobal", () => ({ id: 7 }), ["id"]),
+    ...oddSteps("social_reportDm", () => ({ uid: BOB, lines: [] }), ["uid", "lines"]),
   ];
   const hiddenFile = path.join(onlineDir, "chat-hidden.json");
   const out: unknown[] = [];

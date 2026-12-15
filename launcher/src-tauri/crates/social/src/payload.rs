@@ -175,6 +175,10 @@ pub fn string_of(v: &Value) -> Option<String> {
                     message => format!("{name}: {message}"),
                 }
             }
+            // A RegExp, a wrapper object, a cycle's place: as ppo-common reads them.
+            Some("regexp" | "booleanObject" | "numberObject" | "stringObject" | "bigintObject" | "ref") => {
+                ppo_common::js_payload::string_of(&ppo_common::js_value::JsValue::from_wire(v))
+            }
             Some(_) => "[object Object]".into(),
         },
     })
@@ -226,7 +230,13 @@ pub fn to_json(v: &Value) -> Result<Option<Value>, IpcError> {
                 Elements::BigInts(texts) if !texts.is_empty() => return Err(bigint()),
                 _ => Value::Object(Map::new()),
             },
-            // A Map, a Set, an Error: no enumerable properties of their own.
+            // A Boolean, Number or String object is its primitive; a BigInt object throws as a BigInt.
+            Some("booleanObject" | "numberObject" | "stringObject") => return to_json(v.get("v").unwrap_or(&Value::Null)),
+            Some("bigintObject") => return Err(bigint()),
+            // An object met again inside itself: V8's error, with the lines of its place in the whole
+            // value, which this part alone does not know.
+            Some("ref") => return Err(IpcError::named("TypeError", "Converting circular structure to JSON")),
+            // A Map, a Set, an Error, a RegExp: no enumerable properties of their own.
             Some(_) => Value::Object(Map::new()),
         },
         other => other.clone(),
@@ -236,9 +246,8 @@ pub fn to_json(v: &Value) -> Result<Option<Value>, IpcError> {
 /// utils/ipc.ts's wrapper: after the handler, the payload is written with `JSON.stringify` (for
 /// its hash), which throws for a BigInt anywhere in it; the endpoint then rejects with that. It
 /// writes `payload || {}`: a falsy payload (0n) is written as `{}`, no error.
+/// (ppo-common's `json_failure`: also a BigInt object's error and, for an object that contains
+/// itself, V8's "Converting circular structure to JSON" with its lines.)
 pub fn payload_hash_error(payload: &Value) -> Option<IpcError> {
-    if !truthy(payload) {
-        return None;
-    }
-    to_json(payload).err()
+    ppo_common::js_payload::json_failure(&ppo_common::js_value::JsValue::from_wire(payload))
 }
