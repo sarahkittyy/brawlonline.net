@@ -3,7 +3,9 @@
  * The games module's 8 endpoints given payloads of every wrong shape: setup.ts itself (`setupGamesIpc`) with the
  * stand-ins of endpoints.golden.ts, the store's catalog down (every fetch answers 500) and no game on disk. Each step
  * invokes a channel through utils/ipc.ts's handler with one payload: none, null, a value that is no object, {}, an
- * extra field, then each field missing, null, a number, a text, a boolean, a list, an object, a BigInt or a Date. It
+ * extra field, then each field missing, null, a number, a text, a boolean, a list, an object, a BigInt or a Date;
+ * after all channels' steps, tools/golden/payload_cases.ts' kinds these lists lack (a RegExp, the wrapper objects, an
+ * object that contains itself, undefined, 0, 0n; NaN, 0n and a Map whole). It
  * has the answer as the bridge sends it (or the rejection's text), the events, the calls made of the managers, the
  * URLs fetched, the folders opened and the log's lines.
  *
@@ -128,7 +130,10 @@ const withField = (base: () => any, key: string, make: () => unknown) => () => {
   }
   return payload;
 };
+/** Each channel's matrix, for the shared cases added after all of them. */
+const matrices: { channel: string; base: () => any; fields: string[] }[] = [];
 function matrix(channel: string, base: () => any, fields: string[]) {
+  matrices.push({ channel, base, fields });
   for (const [name, make] of WHOLE) {
     steps.push({ channel, name: `payload ${name}`, payload: make });
   }
@@ -153,6 +158,28 @@ matrix("games_remove", () => ({ id: "alpha" }), ["id"]);
 matrix("games_removeRelease", () => ({ id: "alpha", release: "1.0" }), ["id", "release"]);
 matrix("games_onDisk", () => ({}), []);
 matrix("games_openFolder", () => ({ id: "alpha" }), ["id"]);
+
+// Then, for every channel, what tools/golden/payload_cases.ts has and the lists above lack: the whole payload NaN,
+// 0n, a Map and each of ODD_KINDS (a RegExp, the wrapper objects, an object that contains itself), and each field
+// undefined, 0, 0n and each of ODD_KINDS. (After the steps above, so that the golden file only gains steps.)
+{
+  // eslint-disable-next-line @typescript-eslint/no-var-requires, global-require
+  const shared = require("../../../../tools/golden/payload_cases");
+  const has = new Set([...WHOLE.map(([name]) => name), ...KINDS.map(([name]) => name)]);
+  const wholeMore = (shared.WHOLE as [string, () => unknown][]).filter(([name]) => !has.has(name));
+  const kindsMore = (shared.KINDS as [string, () => unknown][]).filter(([name]) => !has.has(name));
+  const odd = shared.ODD_KINDS as [string, () => unknown][];
+  for (const { channel, base, fields } of matrices) {
+    for (const [name, make] of [...wholeMore, ...odd]) {
+      steps.push({ channel, name: `payload ${name}`, payload: make });
+    }
+    for (const key of fields) {
+      for (const [name, make] of [...kindsMore, ...odd]) {
+        steps.push({ channel, name: `${key} ${name}`, payload: withField(base, key, make) });
+      }
+    }
+  }
+}
 
 async function main() {
   const fetched: string[] = [];

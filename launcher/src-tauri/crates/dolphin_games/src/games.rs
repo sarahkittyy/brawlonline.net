@@ -196,6 +196,9 @@ struct Inner {
 #[derive(Debug, Clone)]
 struct Record(JsObject);
 
+/// A field of `installed.json` that is a text, else none. Not `String(v)` (ppo-common's
+/// `js_payload::string_of`), on purpose: games.ts takes a record only when its `release` is a text
+/// (its read of installed.json) and uses the fields as the texts the launcher wrote there.
 fn string_of(v: Option<&JsValue>) -> Option<String> {
     match v {
         Some(JsValue::String(s)) => Some(s.clone()),
@@ -647,7 +650,9 @@ impl Games {
                 kept.push(q);
             }
         }
-        let queued = kept.into_iter().filter(|q| !q.is_job(st.job.as_ref())).map(|q| q.id.to_wire()).collect();
+        // (An id that contains itself came at the payload's first level and is listed one level deeper,
+        // in `queued`: its cycle's "ref" is moved by one.)
+        let queued = kept.into_iter().filter(|q| !q.is_job(st.job.as_ref())).map(|q| ppo_common::js_payload::shift_refs(&q.id.to_wire(), 1)).collect();
         Ok(GamesState {
             catalog: if st.catalog_ok { CatalogStatus::Ready } else { CatalogStatus::Unreachable },
             covers_url,

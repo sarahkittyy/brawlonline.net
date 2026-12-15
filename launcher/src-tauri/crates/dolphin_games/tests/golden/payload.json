@@ -5170,6 +5170,3422 @@
    "fetched": [],
    "opened": [],
    "log": []
+  },
+  {
+   "channel": "games_getState",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "catalog": "unreachable",
+    "coversUrl": "https://store.test/downloads/games/covers/",
+    "icons": [],
+    "games": [],
+    "job": null,
+    "queued": [],
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_getState",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "catalog": "unreachable",
+    "coversUrl": "https://store.test/downloads/games/covers/",
+    "icons": [],
+    "games": [],
+    "job": null,
+    "queued": [],
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_getState",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "catalog": "unreachable",
+    "coversUrl": "https://store.test/downloads/games/covers/",
+    "icons": [],
+    "games": [],
+    "job": null,
+    "queued": [],
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_getState",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "catalog": "unreachable",
+    "coversUrl": "https://store.test/downloads/games/covers/",
+    "icons": [],
+    "games": [],
+    "job": null,
+    "queued": [],
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_getState",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "catalog": "unreachable",
+    "coversUrl": "https://store.test/downloads/games/covers/",
+    "icons": [],
+    "games": [],
+    "job": null,
+    "queued": [],
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_getState",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "catalog": "unreachable",
+    "coversUrl": "https://store.test/downloads/games/covers/",
+    "icons": [],
+    "games": [],
+    "job": null,
+    "queued": [],
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_getState",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_getState",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_getState",
+   "name": "refresh undefined",
+   "payload": {
+    "refresh": {
+     "$ppo": "undefined"
+    }
+   },
+   "result": {
+    "catalog": "unreachable",
+    "coversUrl": "https://store.test/downloads/games/covers/",
+    "icons": [],
+    "games": [],
+    "job": null,
+    "queued": [],
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_getState",
+   "name": "refresh 0",
+   "payload": {
+    "refresh": 0
+   },
+   "result": {
+    "catalog": "unreachable",
+    "coversUrl": "https://store.test/downloads/games/covers/",
+    "icons": [],
+    "games": [],
+    "job": null,
+    "queued": [],
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_getState",
+   "name": "refresh 0n",
+   "payload": {
+    "refresh": {
+     "$ppo": "bigint",
+     "v": "0"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_getState",
+   "name": "refresh RegExp",
+   "payload": {
+    "refresh": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "catalog": "unreachable",
+    "coversUrl": "https://store.test/downloads/games/covers/",
+    "icons": [],
+    "games": [],
+    "job": null,
+    "queued": [],
+    "error": null
+   },
+   "events": [],
+   "calls": [
+    [
+     "setCatalogGames",
+     []
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_getState",
+   "name": "refresh new Number(1)",
+   "payload": {
+    "refresh": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "catalog": "unreachable",
+    "coversUrl": "https://store.test/downloads/games/covers/",
+    "icons": [],
+    "games": [],
+    "job": null,
+    "queued": [],
+    "error": null
+   },
+   "events": [],
+   "calls": [
+    [
+     "setCatalogGames",
+     []
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_getState",
+   "name": "refresh new Boolean(false)",
+   "payload": {
+    "refresh": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "catalog": "unreachable",
+    "coversUrl": "https://store.test/downloads/games/covers/",
+    "icons": [],
+    "games": [],
+    "job": null,
+    "queued": [],
+    "error": null
+   },
+   "events": [],
+   "calls": [
+    [
+     "setCatalogGames",
+     []
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_getState",
+   "name": "refresh new String(\"x\")",
+   "payload": {
+    "refresh": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "catalog": "unreachable",
+    "coversUrl": "https://store.test/downloads/games/covers/",
+    "icons": [],
+    "games": [],
+    "job": null,
+    "queued": [],
+    "error": null
+   },
+   "events": [],
+   "calls": [
+    [
+     "setCatalogGames",
+     []
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_getState",
+   "name": "refresh Object(1n)",
+   "payload": {
+    "refresh": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [
+    [
+     "setCatalogGames",
+     []
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_getState",
+   "name": "refresh cycle",
+   "payload": {
+    "refresh": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [
+    [
+     "setCatalogGames",
+     []
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_install",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [
+    [
+     "games_state",
+     {
+      "catalog": "unreachable",
+      "coversUrl": "https://store.test/downloads/games/covers/",
+      "icons": [],
+      "games": [],
+      "job": null,
+      "queued": [],
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_install",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [
+    [
+     "games_state",
+     {
+      "catalog": "unreachable",
+      "coversUrl": "https://store.test/downloads/games/covers/",
+      "icons": [],
+      "games": [],
+      "job": null,
+      "queued": [],
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_install",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [
+    [
+     "games_state",
+     {
+      "catalog": "unreachable",
+      "coversUrl": "https://store.test/downloads/games/covers/",
+      "icons": [],
+      "games": [],
+      "job": null,
+      "queued": [],
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_install",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [
+    [
+     "games_state",
+     {
+      "catalog": "unreachable",
+      "coversUrl": "https://store.test/downloads/games/covers/",
+      "icons": [],
+      "games": [],
+      "job": null,
+      "queued": [],
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_install",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [
+    [
+     "games_state",
+     {
+      "catalog": "unreachable",
+      "coversUrl": "https://store.test/downloads/games/covers/",
+      "icons": [],
+      "games": [],
+      "job": null,
+      "queued": [],
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_install",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [
+    [
+     "games_state",
+     {
+      "catalog": "unreachable",
+      "coversUrl": "https://store.test/downloads/games/covers/",
+      "icons": [],
+      "games": [],
+      "job": null,
+      "queued": [],
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_install",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [
+    [
+     "games_state",
+     {
+      "catalog": "unreachable",
+      "coversUrl": "https://store.test/downloads/games/covers/",
+      "icons": [],
+      "games": [],
+      "job": null,
+      "queued": [],
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_install",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [
+    [
+     "games_state",
+     {
+      "catalog": "unreachable",
+      "coversUrl": "https://store.test/downloads/games/covers/",
+      "icons": [],
+      "games": [],
+      "job": null,
+      "queued": [],
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_install",
+   "name": "id undefined",
+   "payload": {
+    "id": {
+     "$ppo": "undefined"
+    }
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [
+    [
+     "games_state",
+     {
+      "catalog": "unreachable",
+      "coversUrl": "https://store.test/downloads/games/covers/",
+      "icons": [],
+      "games": [],
+      "job": null,
+      "queued": [],
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_install",
+   "name": "id 0",
+   "payload": {
+    "id": 0
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [
+    [
+     "games_state",
+     {
+      "catalog": "unreachable",
+      "coversUrl": "https://store.test/downloads/games/covers/",
+      "icons": [],
+      "games": [],
+      "job": null,
+      "queued": [
+       0
+      ],
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_install",
+   "name": "id 0n",
+   "payload": {
+    "id": {
+     "$ppo": "bigint",
+     "v": "0"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [
+    [
+     "games_state",
+     {
+      "catalog": "unreachable",
+      "coversUrl": "https://store.test/downloads/games/covers/",
+      "icons": [],
+      "games": [],
+      "job": null,
+      "queued": [
+       {
+        "$ppo": "bigint",
+        "v": "0"
+       }
+      ],
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_install",
+   "name": "id RegExp",
+   "payload": {
+    "id": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [
+    [
+     "games_state",
+     {
+      "catalog": "unreachable",
+      "coversUrl": "https://store.test/downloads/games/covers/",
+      "icons": [],
+      "games": [],
+      "job": null,
+      "queued": [
+       {
+        "$ppo": "regexp",
+        "source": "a.b",
+        "flags": "gi"
+       }
+      ],
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_install",
+   "name": "id new Number(1)",
+   "payload": {
+    "id": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [
+    [
+     "games_state",
+     {
+      "catalog": "unreachable",
+      "coversUrl": "https://store.test/downloads/games/covers/",
+      "icons": [],
+      "games": [],
+      "job": null,
+      "queued": [
+       {
+        "$ppo": "numberObject",
+        "v": 1
+       }
+      ],
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_install",
+   "name": "id new Boolean(false)",
+   "payload": {
+    "id": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [
+    [
+     "games_state",
+     {
+      "catalog": "unreachable",
+      "coversUrl": "https://store.test/downloads/games/covers/",
+      "icons": [],
+      "games": [],
+      "job": null,
+      "queued": [
+       {
+        "$ppo": "booleanObject",
+        "v": false
+       }
+      ],
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_install",
+   "name": "id new String(\"x\")",
+   "payload": {
+    "id": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [
+    [
+     "games_state",
+     {
+      "catalog": "unreachable",
+      "coversUrl": "https://store.test/downloads/games/covers/",
+      "icons": [],
+      "games": [],
+      "job": null,
+      "queued": [
+       {
+        "$ppo": "stringObject",
+        "v": "x"
+       }
+      ],
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_install",
+   "name": "id Object(1n)",
+   "payload": {
+    "id": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [
+    [
+     "games_state",
+     {
+      "catalog": "unreachable",
+      "coversUrl": "https://store.test/downloads/games/covers/",
+      "icons": [],
+      "games": [],
+      "job": null,
+      "queued": [
+       {
+        "$ppo": "bigintObject",
+        "v": {
+         "$ppo": "bigint",
+         "v": "1"
+        }
+       }
+      ],
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_install",
+   "name": "id cycle",
+   "payload": {
+    "id": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [
+    [
+     "games_state",
+     {
+      "catalog": "unreachable",
+      "coversUrl": "https://store.test/downloads/games/covers/",
+      "icons": [],
+      "games": [],
+      "job": null,
+      "queued": [
+       {
+        "k": 1,
+        "self": {
+         "$ppo": "ref",
+         "v": 2
+        }
+       }
+      ],
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "id undefined",
+   "payload": {
+    "id": {
+     "$ppo": "undefined"
+    },
+    "release": "1.0",
+    "reason": "download"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "id 0",
+   "payload": {
+    "id": 0,
+    "release": "1.0",
+    "reason": "download"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "id 0n",
+   "payload": {
+    "id": {
+     "$ppo": "bigint",
+     "v": "0"
+    },
+    "release": "1.0",
+    "reason": "download"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "id RegExp",
+   "payload": {
+    "id": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    },
+    "release": "1.0",
+    "reason": "download"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "id new Number(1)",
+   "payload": {
+    "id": {
+     "$ppo": "numberObject",
+     "v": 1
+    },
+    "release": "1.0",
+    "reason": "download"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "id new Boolean(false)",
+   "payload": {
+    "id": {
+     "$ppo": "booleanObject",
+     "v": false
+    },
+    "release": "1.0",
+    "reason": "download"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "id new String(\"x\")",
+   "payload": {
+    "id": {
+     "$ppo": "stringObject",
+     "v": "x"
+    },
+    "release": "1.0",
+    "reason": "download"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "id Object(1n)",
+   "payload": {
+    "id": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    },
+    "release": "1.0",
+    "reason": "download"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "id cycle",
+   "payload": {
+    "id": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    },
+    "release": "1.0",
+    "reason": "download"
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "release undefined",
+   "payload": {
+    "id": "alpha",
+    "release": {
+     "$ppo": "undefined"
+    },
+    "reason": "download"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "release 0",
+   "payload": {
+    "id": "alpha",
+    "release": 0,
+    "reason": "download"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "release 0n",
+   "payload": {
+    "id": "alpha",
+    "release": {
+     "$ppo": "bigint",
+     "v": "0"
+    },
+    "reason": "download"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "release RegExp",
+   "payload": {
+    "id": "alpha",
+    "release": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    },
+    "reason": "download"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "release new Number(1)",
+   "payload": {
+    "id": "alpha",
+    "release": {
+     "$ppo": "numberObject",
+     "v": 1
+    },
+    "reason": "download"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "release new Boolean(false)",
+   "payload": {
+    "id": "alpha",
+    "release": {
+     "$ppo": "booleanObject",
+     "v": false
+    },
+    "reason": "download"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "release new String(\"x\")",
+   "payload": {
+    "id": "alpha",
+    "release": {
+     "$ppo": "stringObject",
+     "v": "x"
+    },
+    "reason": "download"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "release Object(1n)",
+   "payload": {
+    "id": "alpha",
+    "release": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    },
+    "reason": "download"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "release cycle",
+   "payload": {
+    "id": "alpha",
+    "release": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    },
+    "reason": "download"
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "reason undefined",
+   "payload": {
+    "id": "alpha",
+    "release": "1.0",
+    "reason": {
+     "$ppo": "undefined"
+    }
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "reason 0",
+   "payload": {
+    "id": "alpha",
+    "release": "1.0",
+    "reason": 0
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "reason 0n",
+   "payload": {
+    "id": "alpha",
+    "release": "1.0",
+    "reason": {
+     "$ppo": "bigint",
+     "v": "0"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "reason RegExp",
+   "payload": {
+    "id": "alpha",
+    "release": "1.0",
+    "reason": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "reason new Number(1)",
+   "payload": {
+    "id": "alpha",
+    "release": "1.0",
+    "reason": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "reason new Boolean(false)",
+   "payload": {
+    "id": "alpha",
+    "release": "1.0",
+    "reason": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "reason new String(\"x\")",
+   "payload": {
+    "id": "alpha",
+    "release": "1.0",
+    "reason": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "This game is not in the list of games any more."
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "reason Object(1n)",
+   "payload": {
+    "id": "alpha",
+    "release": "1.0",
+    "reason": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_installRelease",
+   "name": "reason cycle",
+   "payload": {
+    "id": "alpha",
+    "release": "1.0",
+    "reason": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://store.test/downloads/games/catalog.json"
+   ],
+   "opened": [],
+   "log": [
+    "warn (dolphin/games): the list of games could not be read from https://store.test/downloads/games/catalog.json: Error: HTTP 500"
+   ]
+  },
+  {
+   "channel": "games_cancel",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_cancel",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_cancel",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_cancel",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_cancel",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_cancel",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_cancel",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_cancel",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_remove",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received undefined",
+   "events": [],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_remove",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received undefined",
+   "events": [],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_remove",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received undefined",
+   "events": [],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_remove",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received undefined",
+   "events": [],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_remove",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received undefined",
+   "events": [],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_remove",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received undefined",
+   "events": [],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_remove",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received undefined",
+   "events": [],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_remove",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received undefined",
+   "events": [],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_remove",
+   "name": "id undefined",
+   "payload": {
+    "id": {
+     "$ppo": "undefined"
+    }
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received undefined",
+   "events": [],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_remove",
+   "name": "id 0",
+   "payload": {
+    "id": 0
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received type number (0)",
+   "events": [],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_remove",
+   "name": "id 0n",
+   "payload": {
+    "id": {
+     "$ppo": "bigint",
+     "v": "0"
+    }
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received type bigint (0n)",
+   "events": [],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_remove",
+   "name": "id RegExp",
+   "payload": {
+    "id": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "error": "Error: Not a game.",
+   "events": [],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_remove",
+   "name": "id new Number(1)",
+   "payload": {
+    "id": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received an instance of Number",
+   "events": [],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_remove",
+   "name": "id new Boolean(false)",
+   "payload": {
+    "id": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received an instance of Boolean",
+   "events": [],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_remove",
+   "name": "id new String(\"x\")",
+   "payload": {
+    "id": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received an instance of String",
+   "events": [],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_remove",
+   "name": "id Object(1n)",
+   "payload": {
+    "id": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received an instance of BigInt",
+   "events": [],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_remove",
+   "name": "id cycle",
+   "payload": {
+    "id": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "Error: Not a game.",
+   "events": [],
+   "calls": [
+    [
+     "mods.runningCatalogId"
+    ],
+    [
+     "dolphin.runningCatalogId"
+    ]
+   ],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "error": "TypeError: Cannot read properties of null (reading 'release')",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "error": "TypeError: Cannot read properties of null (reading 'release')",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "error": "TypeError: Cannot read properties of null (reading 'release')",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "error": "TypeError: Cannot read properties of null (reading 'release')",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "error": "TypeError: Cannot read properties of null (reading 'release')",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "error": "TypeError: Cannot read properties of null (reading 'release')",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Cannot read properties of null (reading 'release')",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Cannot read properties of null (reading 'release')",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "id undefined",
+   "payload": {
+    "id": {
+     "$ppo": "undefined"
+    },
+    "release": "1.0"
+   },
+   "error": "TypeError: Cannot read properties of null (reading 'release')",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "id 0",
+   "payload": {
+    "id": 0,
+    "release": "1.0"
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received type number (0)",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "id 0n",
+   "payload": {
+    "id": {
+     "$ppo": "bigint",
+     "v": "0"
+    },
+    "release": "1.0"
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received type bigint (0n)",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "id RegExp",
+   "payload": {
+    "id": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    },
+    "release": "1.0"
+   },
+   "error": "Error: Not a game.",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "id new Number(1)",
+   "payload": {
+    "id": {
+     "$ppo": "numberObject",
+     "v": 1
+    },
+    "release": "1.0"
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received an instance of Number",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "id new Boolean(false)",
+   "payload": {
+    "id": {
+     "$ppo": "booleanObject",
+     "v": false
+    },
+    "release": "1.0"
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received an instance of Boolean",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "id new String(\"x\")",
+   "payload": {
+    "id": {
+     "$ppo": "stringObject",
+     "v": "x"
+    },
+    "release": "1.0"
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received an instance of String",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "id Object(1n)",
+   "payload": {
+    "id": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    },
+    "release": "1.0"
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received an instance of BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "id cycle",
+   "payload": {
+    "id": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    },
+    "release": "1.0"
+   },
+   "error": "Error: Not a game.",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "release undefined",
+   "payload": {
+    "id": "alpha",
+    "release": {
+     "$ppo": "undefined"
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "release 0",
+   "payload": {
+    "id": "alpha",
+    "release": 0
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "release 0n",
+   "payload": {
+    "id": "alpha",
+    "release": {
+     "$ppo": "bigint",
+     "v": "0"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "release RegExp",
+   "payload": {
+    "id": "alpha",
+    "release": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "release new Number(1)",
+   "payload": {
+    "id": "alpha",
+    "release": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "release new Boolean(false)",
+   "payload": {
+    "id": "alpha",
+    "release": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "release new String(\"x\")",
+   "payload": {
+    "id": "alpha",
+    "release": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "release Object(1n)",
+   "payload": {
+    "id": "alpha",
+    "release": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_removeRelease",
+   "name": "release cycle",
+   "payload": {
+    "id": "alpha",
+    "release": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_onDisk",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": [],
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_onDisk",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": [],
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_onDisk",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": [],
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_onDisk",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": [],
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_onDisk",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": [],
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_onDisk",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": [],
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_onDisk",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_onDisk",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_openFolder",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received undefined",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_openFolder",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received undefined",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_openFolder",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received undefined",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_openFolder",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received undefined",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_openFolder",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received undefined",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_openFolder",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received undefined",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_openFolder",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received undefined",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_openFolder",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received undefined",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_openFolder",
+   "name": "id undefined",
+   "payload": {
+    "id": {
+     "$ppo": "undefined"
+    }
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received undefined",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_openFolder",
+   "name": "id 0",
+   "payload": {
+    "id": 0
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received type number (0)",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_openFolder",
+   "name": "id 0n",
+   "payload": {
+    "id": {
+     "$ppo": "bigint",
+     "v": "0"
+    }
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received type bigint (0n)",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_openFolder",
+   "name": "id RegExp",
+   "payload": {
+    "id": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "error": "Error: Not a game.",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_openFolder",
+   "name": "id new Number(1)",
+   "payload": {
+    "id": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received an instance of Number",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_openFolder",
+   "name": "id new Boolean(false)",
+   "payload": {
+    "id": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received an instance of Boolean",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_openFolder",
+   "name": "id new String(\"x\")",
+   "payload": {
+    "id": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received an instance of String",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_openFolder",
+   "name": "id Object(1n)",
+   "payload": {
+    "id": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string. Received an instance of BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
+  },
+  {
+   "channel": "games_openFolder",
+   "name": "id cycle",
+   "payload": {
+    "id": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "Error: Not a game.",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "opened": [],
+   "log": []
   }
  ]
 }
