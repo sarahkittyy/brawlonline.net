@@ -33,3 +33,5 @@ url = "2"
 tokio = { workspace = true, features = ["test-util"] }
 # inflate64Sync of the test's Deflate64 fixture (brawlback/inflate64.ts).
 ppo-brawlback-inflate64 = { path = "../brawlback_inflate64" }
+# tests/pack.rs: Node's fetch (ppo-http's undici) to the stand-in server behind a named pipe (socketPath).
+ppo-http = { path = "../http" }
