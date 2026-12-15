@@ -60,6 +60,8 @@ mod search_game_art;
 mod node_spawn;
 #[path = "port/io_errors.rs"]
 mod io_errors;
+// Its one test is Windows' (a golden of Windows' answers; handles shared as Node opens them).
+#[cfg(windows)]
 #[path = "port/save_errors.rs"]
 mod save_errors;
 #[path = "port/page_objects.rs"]
