@@ -138,7 +138,7 @@ pub fn setup_with_http(
     // Spectated games are a cache, not replays: cleared at every start (docs/design/spectating.md §6.1).
     let old = dolphin.spectate_dir()?;
     detach(async move {
-        if let Err(err) = ppo_common::node_fs::rm_recursive_force(&old).await {
+        if let Err(err) = ppo_common::node_fs::rm(&old, ppo_common::node_fs::RmOptions { recursive: true, force: true, ..Default::default() }).await {
             LOG.warn(format!("spectate: could not clear the old games: Error: {}", err.message));
         }
     });
