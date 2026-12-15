@@ -30,6 +30,13 @@ downloads gigabytes; it is skipped in the normal run (no env) and not ported.
 | `setup.ts` | `src/setup.rs` | no TS tests; `tests/endpoints.rs` (every channel, the start, the event, the stand-ins' calls) | `tests/golden/endpoints.json.gz`: the real setup.ts with Electron, the two managers and `fetch` stood in for, 101 steps and 5 setups: every channel (`refresh` true, false and absent; installs refused while a room or a mod plays the game; installs, an update, unknown and bad ids; older releases with `reason` absent, "download", null, other texts, a number, an object, "", 0, true, an array; a kept release whose installed.json is null; `openPath` answering "" and an error; removals while the mods manager fails), both hooks given the managers, the start at `whenReady` (and its failure), a move of the game files' folder, the catalog down, test mode with `PPO_GAMES_CATALOG` and the cases where it does not apply; answers as the bridge sends them or the rejection's text, events, calls of the managers (arguments as the bridge would carry them), URLs fetched, folders opened, log lines and the tree on disk |
 | `setup.ts` with payloads of any shape | `src/payload.rs`, `src/setup.rs` | none in the original | `tests/golden/payload.json` (`tests/golden_payload.rs`, a binary of its own: it collects the log and sets TZ): 241 steps, every one of the 8 channels given no payload, null, a number, a text, a list, a boolean, a BigInt, a Date, `{}`, an extra field and an extra BigInt, then each field (`refresh`, `id`, `release`, `reason`) missing, null, numbers, NaN, texts, booleans, lists, objects, a BigInt or a Date, with the catalog down and no game on disk: answers as the bridge sends them or the rejection's text, events, calls of the managers, URLs fetched, folders opened and log lines. 17 `games_install` steps are not compared (below) |
 
+File deletes, renames and copies are libuv's (ppo-common's `node_fs`): `rm` (with force, and recursive) is
+`node_fs::rm`, the staging folder's and the card's renames `node_fs::rename` (MoveFileExW: EPERM on a held or
+read-only target, where Rust's POSIX rename replaced it; "could not be replaced ... Close the game" is then the
+original's), the own copy's card copy `node_fs::copy_file`. Rust's delete freed at once the name of a file another
+program holds open shared for delete, where libuv leaves it pending: `tests/games_local.rs`'s
+`does_not_remove_a_game_whose_card_another_program_holds_open` (not in the original's tests) failed with it.
+
 ## Needs from others
 
 - `ppo_common::js_json::parse` recurses: a catalog of some thousands of nested brackets (V8 reads

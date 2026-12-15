@@ -365,38 +365,16 @@ async fn mkdir_p(dir: &str) -> GamesResult<()> {
     tokio::fs::create_dir_all(dir).await.map_err(|e| crate::error::io(&e, "mkdir", dir))
 }
 
-/// `rm(path, { recursive: true, force: true })` (a file, or a folder and everything in it).
+/// `rm(path, { recursive: true, force: true })` (a file, or a folder and everything in it), libuv's
+/// calls (ppo-common's `node_fs::rm`): a file another program holds open shared for delete is left
+/// pending (its folder's rmdir then fails), one held without it is EBUSY.
 async fn rm_rf(path: &str) -> GamesResult<()> {
-    let p = path.to_owned();
-    crate::file::blocking(move || {
-        let meta = match std::fs::symlink_metadata(&p) {
-            Ok(m) => m,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-            Err(e) => return Err(crate::error::io(&e, "lstat", &p)),
-        };
-        let result = if meta.is_dir() { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) };
-        match result {
-            Ok(()) => Ok(()),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(crate::error::io(&e, "rm", &p)),
-        }
-    })
-    .await
+    Ok(ppo_common::node_fs::rm(path, ppo_common::node_fs::RmOptions { recursive: true, force: true, ..Default::default() }).await?)
 }
 
-/// `rm(file, { force: true })`: a file (a folder is refused, as Node's EISDIR).
+/// `rm(file, { force: true })`: a file (a folder is refused, as Node's ERR_FS_EISDIR), as [`rm_rf`].
 async fn rm_file(path: &str) -> GamesResult<()> {
-    match tokio::fs::symlink_metadata(path).await {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(e) => return Err(crate::error::io(&e, "lstat", path)),
-        Ok(m) if m.is_dir() => return Err(GamesError::named("SystemError", format!("Path is a directory: rm returned EISDIR (is a directory) {path}"))),
-        Ok(_) => {}
-    }
-    match tokio::fs::remove_file(path).await {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(crate::error::io(&e, "rm", path)),
-    }
+    Ok(ppo_common::node_fs::rm(path, ppo_common::node_fs::RmOptions { force: true, ..Default::default() }).await?)
 }
 
 fn resolve(p: &str) -> String {
@@ -1325,7 +1303,7 @@ impl Games {
                 at += file.bytes as usize;
             }
             rm_rf(&dir).await?;
-            tokio::fs::rename(&staging, &dir).await.map_err(|e| GamesError::from(ppo_common::node_error::NodeError::from_io_dest(&e, "rename", &staging, &dir)))?;
+            ppo_common::node_fs::rename(&staging, &dir).await.map_err(GamesError::from)?;
             let mut with_save = record.0.clone();
             with_save.set("save", JsValue::String(save.sha256.clone()));
             write_file(&node_path::join(&[&self.folder(&game.id), INSTALLED_NAME]), Record(with_save).to_json()).await?;
@@ -1359,8 +1337,8 @@ impl Games {
         self.ensure_space(&node_path::dirname(sd_path), bytes.max(game.card.bytes) as f64, game).await?;
         let part = format!("{sd_path}.part");
         let copy = async {
-            tokio::fs::copy(&own, &part).await.map_err(|e| GamesError::from(ppo_common::node_error::NodeError::from_io_dest(&e, "copyfile", &own, &part)))?;
-            tokio::fs::rename(&part, sd_path).await.map_err(|e| GamesError::from(ppo_common::node_error::NodeError::from_io_dest(&e, "rename", &part, sd_path)))?;
+            ppo_common::node_fs::copy_file(&own, &part, 0).await.map_err(GamesError::from)?;
+            ppo_common::node_fs::rename(&part, sd_path).await.map_err(GamesError::from)?;
             Ok::<(), GamesError>(())
         };
         match copy.await {
@@ -1461,8 +1439,7 @@ impl Games {
         let id = game.id.to_owned();
         let on = move |p: PackProgress| me.progress_to_job(&id, p);
         let result = assemble_from_files(AssembleFromFiles { file: &next, list, local: &sources, from: Some(from), fetch_range, signal: Some(signal), on_progress: Some(&on) }).await?;
-        if let Err(e) = tokio::fs::rename(&next, sd_path).await {
-            let err = ppo_common::node_error::NodeError::from_io_dest(&e, "rename", &next, sd_path);
+        if let Err(err) = ppo_common::node_fs::rename(&next, sd_path).await {
             return Err(GamesError::games(format!("{}'s SD card could not be replaced ({}). Close the game if it is open, then try again.", game.name, err.message)));
         }
         self.log(format!(

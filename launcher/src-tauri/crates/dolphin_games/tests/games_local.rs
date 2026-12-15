@@ -210,6 +210,28 @@ async fn installs_a_game_that_is_only_an_sd_card_its_card_no_launcher_file_and_i
     assert!(one.games.installed().await.is_empty());
 }
 
+/// Remove's `rm(folder, { recursive: true, force: true })` is libuv's (ppo-common's `node_fs::rm`):
+/// a card the game holds open shared for delete is left pending, so the folder's rmdir fails with
+/// ENOTEMPTY and Remove with it, as in the original (Rust's delete freed the card's name at once and
+/// the folder went). Closed, Remove deletes it.
+#[cfg(windows)]
+#[tokio::test]
+async fn does_not_remove_a_game_whose_card_another_program_holds_open() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let ctx = Ctx::new();
+    let card = make_card(16, 3, 0);
+    let one = ctx.set_up(&card, "1", None, true, None);
+    one.games.install("rex").await.unwrap();
+    let installed = one.games.installed().await.remove(0);
+    // FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE.
+    let held = std::fs::OpenOptions::new().read(true).share_mode(1 | 2 | 4).open(&installed.sd_path).unwrap();
+    let err = one.games.remove("rex").await.unwrap_err();
+    assert!(err.message.starts_with("ENOTEMPTY: directory not empty, rmdir '"), "{}", err.message);
+    drop(held);
+    one.games.remove("rex").await.unwrap();
+    assert!(one.games.installed().await.is_empty());
+}
+
 #[tokio::test]
 async fn gets_the_games_save_with_it_and_a_save_the_catalog_gained_after_the_game_was_installed() {
     let ctx = Ctx::new();
