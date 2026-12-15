@@ -7,6 +7,7 @@ mod common;
 mod codes;
 mod delete_errors;
 mod discs;
+mod fighter_relocs;
 mod folders;
 mod gc_saves;
 mod hashes;

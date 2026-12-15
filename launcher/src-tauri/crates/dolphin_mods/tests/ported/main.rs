@@ -10,6 +10,7 @@ mod code_keys;
 mod codes;
 mod controllers;
 mod disc_info;
+mod fighter_relocs;
 mod folder_import;
 mod gc_save;
 mod mod_textures;
