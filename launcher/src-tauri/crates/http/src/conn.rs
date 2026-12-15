@@ -43,14 +43,15 @@ fn provider_for(trust: &Trust) -> Arc<rustls::crypto::CryptoProvider> {
 pub fn tls_config(trust: &Trust, alpn: &[&[u8]]) -> Arc<ClientConfig> {
     let provider = || provider_for(trust);
     let builder = ClientConfig::builder_with_provider(provider()).with_safe_default_protocol_versions().expect("TLS versions");
-    let mut config = match trust {
-        Trust::Mozilla { extra } => {
-            let mut roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
-            for cert in extra {
-                let _ = roots.add(cert.clone());
-            }
-            builder.with_root_certificates(roots).with_no_client_auth()
+    let mozilla = |extra: &[CertificateDer<'static>]| {
+        let mut roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
+        for cert in extra {
+            let _ = roots.add(cert.clone());
         }
+        roots
+    };
+    let mut config = match trust {
+        Trust::Mozilla { extra } => builder.with_root_certificates(mozilla(extra)).with_no_client_auth(),
         Trust::System { extra } => {
             #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
             let verifier = if extra.is_empty() {
@@ -60,7 +61,13 @@ pub fn tls_config(trust: &Trust, alpn: &[&[u8]]) -> Arc<ClientConfig> {
             };
             #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
             let verifier = rustls_platform_verifier::Verifier::new(provider());
-            builder.dangerous().with_custom_certificate_verifier(Arc::new(verifier.expect("the system's certificate verifier"))).with_no_client_auth()
+            match verifier {
+                Ok(verifier) => builder.dangerous().with_custom_certificate_verifier(Arc::new(verifier)).with_no_client_auth(),
+                // A system without a certificate store (a Linux with no CA certificates installed): the
+                // Mozilla roots, as Chromium's own root store keeps Electron's requests working there,
+                // rather than failing every request (or, as before, panicking at the first).
+                Err(_) => builder.with_root_certificates(mozilla(extra)).with_no_client_auth(),
+            }
         }
     };
     config.alpn_protocols = alpn.iter().map(|p| p.to_vec()).collect();
