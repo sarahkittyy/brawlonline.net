@@ -95,7 +95,7 @@ CharacterNames ReadCharacterNames(File::IOFile& image, const std::string& folder
 CharacterNames MakeCharacterNames(const std::vector<ConfigFile>& css_slots,
                                   const std::vector<ConfigFile>& cosmetics)
 {
-  constexpr size_t NAME_AT = 0x20, NAME_MAX = 0x20;
+  constexpr size_t NAME_AT = 0x20, NAME_LEN = 0x20;
   std::array<std::string, 256> cosmetic_names;  // by cosmetic id
   for (const ConfigFile& file : cosmetics)
   {
@@ -103,7 +103,7 @@ CharacterNames MakeCharacterNames(const std::vector<ConfigFile>& css_slots,
     if (!id || !HasMagic(file.bytes, "COSC", NAME_AT + 1))
       continue;
     std::string name;
-    for (size_t i = NAME_AT; i < std::min(file.bytes.size(), NAME_AT + NAME_MAX); ++i)
+    for (size_t i = NAME_AT; i < std::min(file.bytes.size(), NAME_AT + NAME_LEN); ++i)
     {
       const u8 c = file.bytes[i];
       if (c == 0)
