@@ -12,7 +12,9 @@ import { PLUGIN_SD_PATH } from "../install/paths";
 import {
   addMenuPadCodes,
   cardPathOf,
+  MAX_BOOST_CODESET,
   MENU_PAD_CODES,
+  OLDER_MENU_PAD_CODES,
   parseRelease,
   patchBootToTraining,
   PROJECT_PUNCH_API,
@@ -130,8 +132,42 @@ describe("helpers", () => {
       0x285bad38, 0x00ffff00,
     ]);
     expect(words.slice(24, 30)).toEqual([0x2a5bad78, 0x00ffff00, 0x14000024, 1, 0xe2000001, 0]);
-    expect(words.filter((w) => w === 0xe0000000)).toHaveLength(4);
+    expect(words.filter((w) => w === 0xe0000000)).toHaveLength(5);
     expect(words.slice(-2)).toEqual([0xe0000000, 0x80008000]);
+  });
+
+  it("lets a port that presses a button take Training's character select (bug report #727)", () => {
+    const older = OLDER_MENU_PAD_CODES[0];
+    expect(MENU_PAD_CODES.subarray(0, older.length)).toEqual(older);
+    const words = Array.from({ length: (MENU_PAD_CODES.length - older.length) / 4 }, (_, i) =>
+      MENU_PAD_CODES.readUInt32BE(older.length + i * 4),
+    );
+    // Only on sqTraining's scSelctCharacter, names compared as text.
+    expect(words.slice(12, 16)).toEqual([0x30000000, 0x73715472, 0x30000004, 0x61696e69]);
+    expect(words.slice(28, 32)).toEqual([0x30000000, 0x73635365, 0x30000004, 0x6c637443]);
+    // Port 4 first (the first port holding a button wins): area 0's port, then the decision pad,
+    // then area 0 again, with no pointer check in the branch, which one endif closes.
+    const port4 = words.indexOf(0x2a5badc2);
+    expect(words.slice(port4, port4 + 20)).toEqual([
+      0x2a5badc2, 0xe0800000, 0x140001dc, 3, 0x48000000, 0x805a00e0, 0x58010000, 0x1c, 0x14000024, 3, 0x48000000,
+      0x805a0060, 0x58010000, 4, 0x58010000, 0x400, 0x58010000, 0x44, 0xe2000001, 0,
+    ]);
+    const branches = words.slice(port4);
+    expect(branches.filter((w) => w === 0xde000000)).toHaveLength(0);
+    expect(branches.filter((w) => w === 0xe2000001)).toHaveLength(4);
+    expect(words.slice(-2)).toEqual([0xe0000000, 0x80008000]);
+  });
+
+  it("replaces an older launcher's Training controller codes, and keeps BOOST.GCT in its memory", () => {
+    const data = codeset(1);
+    const body = data.subarray(0, data.length - 8);
+    const old = Buffer.concat([body, OLDER_MENU_PAD_CODES[0], GCT_END]);
+    expect(addMenuPadCodes(old)).toEqual(Buffer.concat([body, MENU_PAD_CODES, GCT_END]));
+    // A codeset the codes would push past 0x80560000 is left as it is.
+    const big = Buffer.concat([pattern(MAX_BOOST_CODESET - MENU_PAD_CODES.length, 5), GCT_END]);
+    expect(addMenuPadCodes(big)).toBeNull();
+    const fits = Buffer.concat([pattern(MAX_BOOST_CODESET - MENU_PAD_CODES.length - 8, 5), GCT_END]);
+    expect(addMenuPadCodes(fits)!.length).toBe(MAX_BOOST_CODESET);
   });
 
   it("maps zip entries under Project+/ to the card", () => {
@@ -289,6 +325,21 @@ describe("ProjectPunch", () => {
     // Up to date: the next Play leaves it as it is.
     await pp.cardForPlay();
     expect(await readOnCard(pp.cardImage, "/Project+/BOOST.GCT")).toEqual(boost);
+  });
+
+  it("gives a card with #613's codes the button take-over at Play (bug report #727)", async () => {
+    const { pp } = make();
+    await pp.install();
+    const training = patchBootToTraining(codeset(3))!;
+    const body = training.subarray(0, training.length - 8);
+    const vol = await Fat32Volume.open(pp.cardImage, { writable: true });
+    await vol.writeFile("/Project+/BOOST.GCT", Buffer.concat([body, OLDER_MENU_PAD_CODES[0], GCT_END]));
+    await vol.close();
+
+    await pp.cardForPlay();
+    expect(await readOnCard(pp.cardImage, "/Project+/BOOST.GCT")).toEqual(
+      Buffer.concat([body, MENU_PAD_CODES, GCT_END]),
+    );
   });
 
   it("makes the card again for a new Project+ release", async () => {

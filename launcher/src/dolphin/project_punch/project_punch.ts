@@ -9,7 +9,8 @@
 // PPOnline.rel) with the release's `Project+/` files written on it, booted by its own Play button
 // with P+'s Offline Launcher. Its BootToCSS code is changed on that card only to boot to Training
 // (its default case gets the Training string P+ boots to while L/R is held, see patchBootToTraining),
-// and Gecko codes there give Training to the first port with a controller (MENU_PAD_CODES).
+// and Gecko codes there give Training to the first port with a controller, and to any port that
+// presses a button on its character select (MENU_PAD_CODES).
 //
 // The release comes from GitHub (the repo's latest release, its zip, checked against GitHub's
 // sha256 digest). An update rewrites only Project Punch's files on the kept card; a new P+ release
@@ -120,7 +121,7 @@ export function patchBootToTraining(data: Buffer): Buffer | null {
 //       E2000001 00000000  endif
 //     E0000000 80008000  end of the conditions, ba and po back to 0x80000000
 const PAD_ERROR = 0x805bad38;
-function menuPadCodes(): Buffer {
+function firstPortCodes(): number[] {
   const words: number[] = [];
   const at = (port: number) => ((PAD_ERROR + 0x40 * port) & 0x01ffffff) >>> 0;
   for (let d = 0; d < 4; d++) {
@@ -133,16 +134,73 @@ function menuPadCodes(): Buffer {
     }
     words.push(0xe0000000, 0x80008000);
   }
+  return words;
+}
+
+// Any port takes Training's character select by pressing a button there (bug report #727, GEMZ#93,
+// launcher 0.2.48: a Steam Controller on port 1 kept Training, and the GameCube controller in the
+// adapter's port 4 never moved the hand). The codes above leave the select to port 1 while port 1
+// has a controller, idle or not. The select's player (muSelCharPlayerArea 0, scSelctCharacter +0x400
+// -> muSelCharTask, +0x44) reads the port in its +0x1DC, which it takes from the decision pad when
+// it opens and which goes on to the match (gmPlayerInitData's controller); written there, the hand
+// follows the new port from the next frame. So, on the character select of sqTraining only (the
+// scene manager's sequence and scene names), the first GameCube port holding a button (gfPadStatus
+// +0x2: what the system pads keep of the buttons, 0xE080 not buttons) gets area 0 and the decision
+// pad, which a later visit opens with.
+//   48000000 805A0060  po = gfSceneManager;  58010000 00000010  po = its sequence;
+//   58010000 00000000  po = the sequence's name;  30000000 73715472, 30000004 61696E69  "sqTraining"
+//   48000000 805A0060, 58010000 00000004 (scene), 58010000 00000000 (its name);
+//   30000000 73635365, 30000004 6C637443  "scSelctCharacter"
+//   48000000 805A0060, 58010000 00000004, 58010000 00000400 (the task), 58010000 00000044 (area 0)
+//   (each pointer load followed by DE000000 80009400: if po is a pointer; in the branches below,
+//   none, as each branch is one if that one endif closes)
+//   then for each port n, the last first (so the first port holding a button wins):
+//     2Axxxxxx E0800000  if port n holds a button;  140001DC 0000000n  area 0's port = n
+//     48000000 805A00E0, 58010000 0000001C (g_GameGlobal's gmSetRule);  14000024 0000000n  decision pad = n
+//     48000000 805A0060, 58010000 00000004, 58010000 00000400, 58010000 00000044  po = area 0 again
+//     E2000001 00000000  endif
+//   E0000000 80008000  end of the conditions, ba and po back to 0x80000000
+const PAD_BUTTONS = 0x805bad02;
+const IS_POINTER = [0xde000000, 0x80009400];
+function takeOverCodes(): number[] {
+  // A pointer check is an if of its own: in a port's branch, which one endif closes, the pointers
+  // checked before are loaded again without one.
+  const load = (offset: number, check = true) => [0x58010000, offset, ...(check ? IS_POINTER : [])];
+  const sceneManager = (check = true) => [0x48000000, 0x805a0060, ...(check ? IS_POINTER : [])];
+  const area = (check = true) => [
+    ...sceneManager(check),
+    ...load(0x4, check),
+    ...load(0x400, check),
+    ...load(0x44, check),
+  ];
+  const words = [...sceneManager(), ...load(0x10), ...load(0), 0x30000000, 0x73715472, 0x30000004, 0x61696e69];
+  words.push(...sceneManager(), ...load(0x4), ...load(0), 0x30000000, 0x73635365, 0x30000004, 0x6c637443);
+  words.push(...area());
+  for (let n = 3; n >= 0; n--) {
+    const at = ((PAD_BUTTONS + 0x40 * n) & 0x01ffffff) >>> 0;
+    words.push((0x2a000000 | at) >>> 0, 0xe0800000, 0x140001dc, n);
+    words.push(0x48000000, 0x805a00e0, ...load(0x1c, false), 0x14000024, n, ...area(false), 0xe2000001, 0);
+  }
+  words.push(0xe0000000, 0x80008000);
+  return words;
+}
+
+const toBuffer = (words: number[]) => {
   const out = Buffer.alloc(words.length * 4);
   words.forEach((w, i) => out.writeUInt32BE(w, i * 4));
   return out;
-}
-export const MENU_PAD_CODES = menuPadCodes();
+};
+export const MENU_PAD_CODES = toBuffer([...firstPortCodes(), ...takeOverCodes()]);
+/** What older launchers put before the codeset's end (since bug report #613 until #727: the first port only). */
+export const OLDER_MENU_PAD_CODES = [toBuffer(firstPortCodes())];
 const GCT_END = Buffer.from("f000000000000000", "hex");
+// The Offline Launcher reads BOOST.GCT to 0x80550010; P+'s codesets end below 0x80560000.
+export const MAX_BOOST_CODESET = 0x80560000 - 0x80550010;
 
 /**
- * `data` (a codeset) with MENU_PAD_CODES before its end, the same `data` when they are there
- * already, or null when it does not end as a codeset does.
+ * `data` (a codeset) with MENU_PAD_CODES before its end, in place of an older launcher's codes
+ * there; the same `data` when they are there already; null when it does not end as a codeset does
+ * or would grow past MAX_BOOST_CODESET.
  */
 export function addMenuPadCodes(data: Buffer): Buffer | null {
   if (data.includes(MENU_PAD_CODES)) {
@@ -151,7 +209,17 @@ export function addMenuPadCodes(data: Buffer): Buffer | null {
   if (data.length < 16 || data.length % 8 !== 0 || !data.subarray(data.length - 8).equals(GCT_END)) {
     return null;
   }
-  return Buffer.concat([data.subarray(0, data.length - 8), MENU_PAD_CODES, GCT_END]);
+  let body = data.subarray(0, data.length - 8);
+  const older = OLDER_MENU_PAD_CODES.find(
+    (c) => body.length >= c.length && body.subarray(body.length - c.length).equals(c),
+  );
+  if (older) {
+    body = body.subarray(0, body.length - older.length);
+  }
+  if (body.length + MENU_PAD_CODES.length + GCT_END.length > MAX_BOOST_CODESET) {
+    return null;
+  }
+  return Buffer.concat([body, MENU_PAD_CODES, GCT_END]);
 }
 
 /** A release as GitHub's API describes it (`/releases/latest`, `/releases/tags/<tag>`). */
@@ -658,7 +726,9 @@ export class ProjectPunch {
       boots.push(codeset);
       let data = addMenuPadCodes(training);
       if (!data) {
-        this.log(`Project Punch: ${codeset} does not end as a codeset does; Training plays on port 1 only`);
+        this.log(
+          `Project Punch: ${codeset} took no Training controller codes (no codeset end, or no room); Training plays on port 1 only`,
+        );
         data = training;
       }
       if (!data.equals(before)) {
