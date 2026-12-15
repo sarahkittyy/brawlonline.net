@@ -100,23 +100,8 @@ fn prop<'a>(value: &'a JsValue, key: &str) -> &'a JsValue {
     value.get(key).unwrap_or(UNDEFINED)
 }
 
-/// Node's ERR_INVALID_ARG_TYPE "Received ..." part for a value that is not a string.
-fn received(value: &JsValue) -> String {
-    match value {
-        JsValue::Undefined => "Received undefined".into(),
-        JsValue::Null => "Received null".into(),
-        JsValue::Bool(b) => format!("Received type boolean ({b})"),
-        JsValue::Number(n) => {
-            let text = if *n == 0.0 && n.is_sign_negative() { "-0".to_owned() } else { number_to_string(*n) };
-            format!("Received type number ({text})")
-        }
-        JsValue::Array(_) => "Received an instance of Array".into(),
-        _ => "Received an instance of Object".into(),
-    }
-}
-
 fn invalid_arg(name: &str, expected: &str, value: &JsValue) -> NodeError {
-    NodeError::with_code("ERR_INVALID_ARG_TYPE", format!("The \"{name}\" argument must be of type {expected}. {}", received(value)))
+    NodeError::with_code("ERR_INVALID_ARG_TYPE", format!("The \"{name}\" argument must be of type {expected}. {}", ppo_common::js_payload::received(value)))
 }
 
 fn inside(root: &str, file: &str) -> bool {

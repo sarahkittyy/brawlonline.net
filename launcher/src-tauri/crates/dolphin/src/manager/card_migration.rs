@@ -4,7 +4,7 @@
 use super::moving::{file_id, size_and_links};
 use super::{deferred, DolphinManager, ManagerResult, Promise, LOG};
 use futures::FutureExt;
-use ppo_common::js::{number_to_string, to_fixed};
+use ppo_common::js::to_fixed;
 use ppo_common::js_value::JsValue;
 use ppo_common::node_error::NodeError;
 use ppo_common::node_path;
@@ -43,19 +43,6 @@ fn written_hash(w: &WrittenFile) -> ManagerResult<SdFileHash> {
     match (&w.sd_path, &w.sha256) {
         (JsValue::String(sd_path), JsValue::String(sha256)) => Ok(SdFileHash { sd_path: sd_path.clone(), sha256: sha256.clone() }),
         _ => Err(InstallError::new("A file of the copy's manifest has no path or hash")),
-    }
-}
-
-/// Node's ERR_INVALID_ARG_TYPE "Received ..." part (`path.resolve` of a value that is not text).
-fn received(value: &JsValue) -> String {
-    match value {
-        JsValue::Bool(b) => format!("Received type boolean ({b})"),
-        JsValue::Number(n) => {
-            let text = if *n == 0.0 && n.is_sign_negative() { "-0".to_owned() } else { number_to_string(*n) };
-            format!("Received type number ({text})")
-        }
-        JsValue::Array(_) => "Received an instance of Array".into(),
-        _ => "Received an instance of Object".into(),
     }
 }
 
@@ -205,7 +192,7 @@ impl DolphinManager {
                 JsValue::Undefined | JsValue::Null => String::new(),
                 JsValue::String(p) => p.clone(),
                 other => {
-                    return Err(InstallError::new(format!("The \"paths[0]\" argument must be of type string. {}", received(other)))
+                    return Err(InstallError::new(format!("The \"paths[0]\" argument must be of type string. {}", ppo_common::js_payload::received(other)))
                         .with_code("ERR_INVALID_ARG_TYPE"))
                 }
             };
