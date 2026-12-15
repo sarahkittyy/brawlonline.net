@@ -377,27 +377,28 @@ async function makeInstaller() {
   }
   const bootstrapper = await webView2Bootstrapper();
   const { build: electronBuilder, Platform } = require("electron-builder");
+  // Only what differs from electron-builder.json: electron-builder loads that file from projectDir
+  // itself and deep-merges this object into it, concatenating arrays (so passing the whole file
+  // again listed every protocol and extraResources entry twice).
   const config = {
-    ...baseConfig,
-    extraMetadata: { ...baseConfig.extraMetadata, version },
+    extraMetadata: { version },
     // Hooks of the Electron build's packing step (Linux's Steam wrapper, macOS notarizing): a
-    // prepackaged folder is not packed.
-    afterPack: undefined,
-    afterSign: undefined,
-    directories: { ...baseConfig.directories, output: out },
+    // prepackaged folder is not packed. null, not undefined: the merge skips undefined values.
+    afterPack: null,
+    afterSign: null,
+    directories: { output: out },
     // The original installer.nsh, plus the WebView2 runtime check.
-    nsis: { ...baseConfig.nsis, include: path.relative(launcherDir, path.join(here, "installer.nsh")) },
-    win: signing
-      ? {
-          ...baseConfig.win,
-          azureSignOptions: {
-            codeSigningAccountName: signing.codeSigningAccountName,
-            endpoint: signing.endpoint,
-            certificateProfileName: signing.certificateProfileName,
-            publisherName: signing.publisherName,
-          },
-        }
-      : baseConfig.win,
+    nsis: { include: path.relative(launcherDir, path.join(here, "installer.nsh")) },
+    ...(signing && {
+      win: {
+        azureSignOptions: {
+          codeSigningAccountName: signing.codeSigningAccountName,
+          endpoint: signing.endpoint,
+          certificateProfileName: signing.certificateProfileName,
+          publisherName: signing.publisherName,
+        },
+      },
+    }),
   };
   // makensis reads the bootstrapper's path from its environment (installer.nsh).
   process.env.PPO_WEBVIEW2_BOOTSTRAPPER = bootstrapper;
