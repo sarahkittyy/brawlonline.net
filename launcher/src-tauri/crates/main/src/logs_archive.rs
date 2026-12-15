@@ -538,10 +538,10 @@ pub fn write_logs_archive_with(dest: &str, files: &[ArchiveFile], max_file_bytes
         write_zip(entries, env, &mut out)?;
         // The file is closed before it is renamed or removed (Windows keeps open files).
         out.into_inner().map_err(|err| write_error(err.into_error()))?;
-        std::fs::rename(&partial, dest).map_err(|err| MainError::from(NodeError::from_io_dest(&err, "rename", &partial, dest)))
+        ppo_common::node_fs::rename_sync(std::path::Path::new(&partial), std::path::Path::new(dest)).map_err(MainError::from)
     })();
     if result.is_err() {
-        let _ = std::fs::remove_file(&partial);
+        let _ = ppo_common::node_fs::unlink_sync(std::path::Path::new(&partial));
     }
     result
 }

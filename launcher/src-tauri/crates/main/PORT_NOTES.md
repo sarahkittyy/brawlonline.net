@@ -29,6 +29,15 @@ the app's life) and what `ppo-platform` has. Work in progress: see "What is left
 | `@xmcl/nat-api` 0.4.3 (package) | `net/nat_api.rs`, `net/xml.rs`, `net/http1.rs` | - | `network.json`, with the package's sockets replaced and a router on 127.0.0.1: the search datagram and where it goes; 82 routers (answers to the search, descriptions, SOAP answers) with the outcome (found, the package's error text, or never answered) and the bytes of the GET and POST requests; the NAT-PMP request, its socket's options and port, and 98 answers to it |
 | `network-default-gateway` 2.0.2 (package) | `net/default_gateway.rs` | - | `network.json`: 97 runs of the package's Windows, Linux and macOS classes with given program outputs: every program it starts with its arguments and input, and the gateway or that it failed |
 
+File deletes, renames and copies are libuv's (ppo-common's `node_fs`): the start's clearTempFolder
+(`rm_blocking`, recursive and force), the install-started file's rmSync (`rm_sync`, force), the logs archive's
+rename and `.partial` unlink, and the update engine's (electron-updater's) unlinks, renames (`rename_sync`,
+MoveFileExW: EPERM or EBUSY where Rust's POSIX rename replaced a held or read-only target), the cache folder's
+emptying (each entry `rm_blocking`, failures ignored as before) and current.blockmap's copy (`copy_file_sync`).
+Rust's delete freed at once the name of a file another program holds open shared for delete, where libuv leaves
+it pending: `tests/clear_temp_held.rs` (not in the original's tests) failed with it. electron-updater's fs-extra
+`emptyDir` is read as its entries' `rm`; no golden of it.
+
 ## What is left
 
 - The update engine on macOS: the check and the decision are ported (`latest-mac.yml`), but

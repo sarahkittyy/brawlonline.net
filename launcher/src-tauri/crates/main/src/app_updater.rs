@@ -647,12 +647,10 @@ impl AppUpdater {
         let bytes = std::fs::read(&self.0.install_started_file).ok()?;
         let text = String::from_utf8_lossy(&bytes);
         let version = js::trim(&text).to_string();
-        if let Err(err) = std::fs::remove_file(&self.0.install_started_file) {
-            // rmSync(..., { force: true }): a file that is gone is no error.
-            if err.kind() != std::io::ErrorKind::NotFound {
-                let err = ppo_common::node_error::NodeError::from_io(&err, "rm", &self.0.install_started_file);
-                (self.log().warn)(&format!("Could not remove {}: Error: {}", self.0.install_started_file, err));
-            }
+        // rmSync(..., { force: true }): a file that is gone is no error (libuv's calls, ppo-common's `node_fs::rm_sync`).
+        let options = ppo_common::node_fs::RmOptions { force: true, ..Default::default() };
+        if let Err(err) = ppo_common::node_fs::rm_sync(std::path::Path::new(&self.0.install_started_file), options) {
+            (self.log().warn)(&format!("Could not remove {}: Error: {}", self.0.install_started_file, err));
         }
         Some(version)
     }

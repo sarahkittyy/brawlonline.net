@@ -224,7 +224,9 @@ fn empty_dir(dir: &str) {
         Ok(entries) => {
             for entry in entries.flatten() {
                 let p = entry.path();
-                let _ = if p.is_dir() { std::fs::remove_dir_all(&p) } else { std::fs::remove_file(&p) };
+                // (libuv's calls, ppo-common's `node_fs::rm_blocking`; a failure is ignored as before)
+                let options = ppo_common::node_fs::RmOptions { recursive: true, force: true, ..Default::default() };
+                let _ = ppo_common::node_fs::rm_blocking(&p, options);
             }
         }
         Err(_) => {
@@ -757,11 +759,11 @@ impl AutoUpdater {
         let mut counter = 0;
         let mut result = node_path::join(&[dir, name]);
         for _ in 0..3 {
-            match std::fs::remove_file(&result) {
+            match ppo_common::node_fs::unlink_sync(std::path::Path::new(&result)) {
                 Ok(()) => return result,
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => return result,
+                Err(e) if e.code == "ENOENT" => return result,
                 Err(e) => {
-                    self.warn(&format!("Error on remove temp update file: Error: {}", NodeError::from_io(&e, "unlink", &result).message));
+                    self.warn(&format!("Error on remove temp update file: Error: {}", e.message));
                     result = node_path::join(&[dir, &format!("{counter}-{name}")]);
                     counter += 1;
                 }
@@ -821,16 +823,15 @@ impl AutoUpdater {
             h.file_info = None;
         });
         self.clean_pending();
-        let _ = std::fs::remove_file(update_file);
+        let _ = ppo_common::node_fs::unlink_sync(std::path::Path::new(update_file));
     }
 
     async fn rename_with_retry(&self, from: &str, to: &str) -> Result<(), CodedError> {
         let mut retries = 60;
         loop {
-            match std::fs::rename(from, to) {
+            match ppo_common::node_fs::rename_sync(std::path::Path::new(from), std::path::Path::new(to)) {
                 Ok(()) => return Ok(()),
                 Err(e) => {
-                    let e = NodeError::from_io_dest(&e, "rename", from, to);
                     if e.code == "EBUSY" && retries > 0 {
                         retries -= 1;
                         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
@@ -935,7 +936,8 @@ impl AutoUpdater {
         let cache_dir = self.with_helper(|h| h.cache_dir.clone());
         let current = node_path::join(&[&pending, "current.blockmap"]);
         if std::path::Path::new(&current).exists() {
-            let _ = std::fs::copy(&current, node_path::join(&[&cache_dir, "current.blockmap"]));
+            let blockmap = node_path::join(&[&cache_dir, "current.blockmap"]);
+            let _ = ppo_common::node_fs::copy_file_sync(std::path::Path::new(&current), std::path::Path::new(&blockmap), 0);
         }
         Ok(match package_file {
             Some(p) => vec![update_file.to_string(), p],

@@ -3,7 +3,6 @@
 //! step is Squirrel.Mac's and is not here (PORT_NOTES.md, "The install step").
 
 use super::rules::CodedError;
-use ppo_common::node_error::NodeError;
 
 /// How the engine starts and changes things for an install: the real system, or a test's record.
 pub trait InstallOps: Send + Sync {
@@ -297,11 +296,11 @@ impl InstallOps for SystemOps {
     }
 
     fn unlink_sync(&self, path: &str) -> Result<(), CodedError> {
-        std::fs::remove_file(path).map_err(|e| NodeError::from_io(&e, "unlink", path).into())
+        ppo_common::node_fs::unlink_sync(std::path::Path::new(path)).map_err(Into::into)
     }
 
     fn rename_sync(&self, from: &str, to: &str) -> Result<(), CodedError> {
-        std::fs::rename(from, to).map_err(|e| NodeError::from_io_dest(&e, "rename", from, to).into())
+        ppo_common::node_fs::rename_sync(std::path::Path::new(from), std::path::Path::new(to)).map_err(Into::into)
     }
 
     fn exec_file_sync(&self, cmd: &str, args: &[String], env: Option<Vec<(String, String)>>) -> Result<(), CodedError> {

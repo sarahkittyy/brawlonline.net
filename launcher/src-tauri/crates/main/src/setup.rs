@@ -437,13 +437,10 @@ pub fn clear_temp_folder(user_data: &str) -> MainResult<()> {
         let err = ppo_common::node_error::NodeError::from_io(&err, call, &tmp_dir);
         MainError { message: err.message, code: Some(err.code) }
     };
-    // rm(tmpDir, { recursive: true, force: true })
-    match std::fs::remove_dir_all(&tmp_dir) {
-        Err(err) if err.kind() != std::io::ErrorKind::NotFound => match std::fs::remove_file(&tmp_dir) {
-            Ok(()) => {}
-            Err(_) => return Err(node_error(err, "rm")),
-        },
-        _ => {}
+    // rm(tmpDir, { recursive: true, force: true }): libuv's calls (ppo-common's `node_fs::rm_blocking`)
+    let options = ppo_common::node_fs::RmOptions { recursive: true, force: true, ..Default::default() };
+    if let Err(err) = ppo_common::node_fs::rm_blocking(std::path::Path::new(&tmp_dir), options) {
+        return Err(MainError { message: err.message, code: Some(err.code) });
     }
     std::fs::create_dir_all(&tmp_dir).map_err(|err| node_error(err, "mkdir"))
 }
