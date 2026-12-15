@@ -276,6 +276,7 @@ because its module still lives there.
 | Path | Electron | Tauri | Proof |
 |---|---|---|---|
 | X button / WM_CLOSE | window closes, `window-all-closed` → `app.quit()`: before-quit, will-quit, quit; exit 0 | `ExitRequested` → `life::quit`: the same phases; exit 0 | run |
+| Every path's end | the children (GPU, renderers, network) end before the main process | `RunEvent::Exit` waits up to 5 s for WebView2's browser processes (the web views let go in `life::quit`), so they end first (Closing (22d) section 7) | run |
 | Ctrl+W (File > Close) | the same | the same | run |
 | Alt+F4, taskbar Close (SC_CLOSE) | the same | the same; with the menu bar shown by Alt, Windows' menu mode swallowed SC_CLOSE: now ended first | run |
 | File > Quit | none on Windows and Linux (menu.ts has no Quit there); macOS Cmd+Q | macOS item → `life::quit` | code |
@@ -1608,7 +1609,8 @@ against the later start's when both log at once (timing in both); and, on the fi
 here, not changed): the migrations folder's name in "Running migrations in" for a build that only
 pretends to be packaged (`resources\app.asar\dist\migrations`, Electron's copy here
 `resources\app\dist\migrations`), and after the first launcher's close two WebView2 processes
-of the Tauri launcher were still there 3 s later in two of five runs (stopped by their PIDs).
+of the Tauri launcher were still there 3 s later in two of five runs (stopped by their PIDs;
+since section 7 the launcher's process ends after them).
 
 ### 5. The final comparison, default backend (2026-12-14)
 
@@ -1695,6 +1697,33 @@ Tauri 10 of 10 the common case; main.log chunks the same in 8 of 10 (the differe
 missing EmissaryRecomp line, and its first launcher's own lines in the window). Settings not written
 by any second start (file times). Lifetimes: Electron 2.29-2.88 s, Tauri 0.17-0.46 s (open question
 in section 4, unchanged).
+
+**WebView2's processes after the launcher's close.** Electron's children end before its main
+process; WebView2's browser process ended 0.1 to 4.4 s after the Tauri launcher's in 11 of 12
+closes (section 6). Why: the browser process ends only once the app has closed every controller
+and released every reference to its objects, and the app's handlers held some in cycles (the
+AcceleratorKeyPressed handler holds the window's chrome and through it the controller, the
+WebResourceRequested handler the environment), and the launcher's environment was kept in a
+thread-local. Waiting at exit alone did not help (the 5 s limit was hit every time). Changed
+(`webview_windows.rs`, `life.rs`, `main.rs`): each handler's removal is kept, and
+`let_go_of_web_views` (in `life::quit`, right after the windows are destroyed, before the
+will-quit and quit phases run, so the quit's own order is unchanged) removes the handlers, closes
+every controller and drops the kept environments; at `RunEvent::Exit` (every quit's way) main.log
+is ended (Electron logs nothing after its quit) and `wait_for_browser_processes` waits for every
+browser process the app saw (opened by PID when its web view was made), pumping messages, at
+most 5 s, then logs "The web view's browser process <pid> had not ended 5 s after the launcher's
+quit" on stderr and ends. Measured (release build, scratch profiles, servers closed,
+`fix7b\results\linger`): 12 closes, every process of the tree ended at or before the main
+process 12 of 12 (main 321-496 ms after WM_CLOSE; Electron 106-122 ms, 12 of 12 the same); 6
+starts each right after the previous launcher's process ended, packaged-like, same profile: each
+page loaded (`location` and `readyState` through the debugging port), 6 of 6 ended with no
+process after the main one (Electron the same); 3 closes with the netplay Dolphin open (P+
+profile; Dolphin had booted, no match: the quit-if-idle request closed it in both launchers): main
+0.88-1.26 s, nothing after it (Electron 0.66-1.42 s). Of 30 closes of the Tauri launcher after the
+change (these, the network runs below and three net-log runs), one hit the limit: main ended at
+6.6 s, two web view processes 0.1 and 0.3 s after it (`fix7b\results\net\tauri-after-close-2.json`;
+cause not found); in one of the Electron launcher's network runs its main process took 3.8 s
+(`electron-close-3.json`, its children with it).
 
 **WebView2's connections to Microsoft.** What they were: a net-log of the web view
 (`PPO_WEBVIEW_ARGS=--log-net-log=...`, unpackaged, 100 s) had one host outside this PC,

@@ -140,6 +140,7 @@ pub fn attach_plain(window: &WebviewWindow, host: Arc<Host>) -> Result<()> {
         .with_webview(move |webview| {
             let result = (|| -> Result<()> {
                 let core = unsafe { webview.controller().CoreWebView2()? };
+                unsafe { note_browser_process(&core) };
                 unsafe { apply_settings(&core, &host, Kind::External) }
             })();
             if let Err(err) = result {
@@ -245,6 +246,8 @@ fn attach_as(kind: Kind, window: &WebviewWindow, host: Arc<Host>, page: String, 
                 let environment = webview.environment();
                 let hwnd = HWND(hwnd as *mut std::ffi::c_void);
                 unsafe {
+                    note_browser_process(&core);
+                    CONTROLLERS.with(|all| all.borrow_mut().push(controller.clone()));
                     apply_settings(&core, &host, kind)?;
                     allow_permissions(&core)?;
                     save_downloads(&core, &for_events)?;
@@ -587,6 +590,11 @@ unsafe fn follow_keys(controller: &ICoreWebView2Controller, chrome: Rc<Chrome>) 
         })),
         &mut token,
     )?;
+    // (The handler holds the controller through `chrome`: let go at the end.)
+    let controller = controller.clone();
+    AT_THE_END.with(|all| all.borrow_mut().push(Box::new(move || unsafe {
+        let _ = controller.remove_AcceleratorKeyPressed(token);
+    })));
     Ok(())
 }
 
@@ -778,6 +786,11 @@ unsafe fn serve_schemes(core: &ICoreWebView2, environment: &ICoreWebView2Environ
         })),
         &mut token,
     )?;
+    // (The handler holds the environment: let go at the end.)
+    let core = core.clone();
+    AT_THE_END.with(|all| all.borrow_mut().push(Box::new(move || unsafe {
+        let _ = core.remove_WebResourceRequested(token);
+    })));
     Ok(())
 }
 
@@ -1037,6 +1050,12 @@ unsafe fn watch_processes(core: &ICoreWebView2, window: &WebviewWindow) -> Resul
         })),
         &mut token,
     )?;
+    // Nothing is told of the web view's processes once the quit has let it go (they end then; the
+    // log is closed at the very end, main.rs).
+    let core = core.clone();
+    AT_THE_END.with(|all| all.borrow_mut().push(Box::new(move || unsafe {
+        let _ = core.remove_ProcessFailed(token);
+    })));
     Ok(())
 }
 
@@ -1064,6 +1083,100 @@ fn child_process_type(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> &'static str {
         COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED => "Browser",
         COREWEBVIEW2_PROCESS_FAILED_KIND_FRAME_RENDER_PROCESS_EXITED => "Frame renderer",
         _ => "Unknown",
+    }
+}
+
+/// The browser processes of the web views made (one per WebView2 environment), each held open
+/// from the moment its web view was set up, so a number reused later is never taken for it.
+/// Electron's browser process is the launcher's own, and its children (GPU, renderers, network
+/// service) end before it does; WebView2's browser process is a process of its own, which ends
+/// after its last web view has closed and its environment has been let go, and its children with
+/// it. [`wait_for_browser_processes`] makes the launcher end after them, as Electron's does.
+static BROWSER_PROCESSES: Mutex<Vec<(u32, isize)>> = Mutex::new(Vec::new());
+
+thread_local! {
+    /// The controllers of the web views made, closed again at the end (wry closes each when its
+    /// window goes; the handlers they hold keep a reference of their own).
+    static CONTROLLERS: RefCell<Vec<ICoreWebView2Controller>> = const { RefCell::new(Vec::new()) };
+    /// What lets go of a handler that holds a web view object of its own (a controller, an
+    /// environment), run at the end: such a handler and the object it is registered on hold each
+    /// other, and neither would be let go.
+    static AT_THE_END: RefCell<Vec<Box<dyn FnOnce()>>> = RefCell::new(Vec::new());
+}
+
+/// Notes the browser process of `core`'s environment (once per process).
+unsafe fn note_browser_process(core: &ICoreWebView2) {
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_SYNCHRONIZE};
+    let mut pid = 0u32;
+    if core.BrowserProcessId(&mut pid).is_err() || pid == 0 {
+        return;
+    }
+    let mut known = BROWSER_PROCESSES.lock().unwrap();
+    if known.iter().any(|(known_pid, _)| *known_pid == pid) {
+        return;
+    }
+    if let Ok(handle) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
+        known.push((pid, handle.0 as isize));
+    }
+}
+
+/// The quit has destroyed the windows (life.rs; on the main thread): every web view object this
+/// module holds is let go, so that the browser processes can end while the quit goes on (Electron
+/// closes its windows' web contents at the same point). Run again at the end: a window made after
+/// it (none is) is let go then.
+pub fn let_go_of_web_views() {
+    for let_go in AT_THE_END.with(|all| std::mem::take(&mut *all.borrow_mut())) {
+        let_go();
+    }
+    for controller in CONTROLLERS.with(|all| std::mem::take(&mut *all.borrow_mut())) {
+        // SAFETY: a controller of this thread; closing one already closed does nothing.
+        let _ = unsafe { controller.Close() };
+    }
+    LAUNCHER_ENVIRONMENT.with(|kept| kept.borrow_mut().take());
+    EXTERNAL.with(|all| all.borrow_mut().clear());
+}
+
+/// How long the end of the launcher waits for its web views' browser processes, at most.
+const BROWSER_PROCESS_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// The end of the launcher, after its quit has run and its windows are destroyed (main.rs,
+/// `RunEvent::Exit`; on the main thread): the environments this thread kept are let go, and the
+/// web views' browser processes (with their GPU, renderer and network service processes) are
+/// waited for, [`BROWSER_PROCESS_WAIT`] at most, while this thread's messages are handled (the web
+/// views' last calls come to it). A wait that reaches the limit is noted on stderr.
+pub fn wait_for_browser_processes() {
+    use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT};
+    use windows::Win32::System::Threading::WaitForSingleObject;
+    use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, MsgWaitForMultipleObjects, PeekMessageW, TranslateMessage, MSG, PM_REMOVE, QS_ALLINPUT};
+    let_go_of_web_views();
+    let processes = std::mem::take(&mut *BROWSER_PROCESSES.lock().unwrap());
+    let began = std::time::Instant::now();
+    for (pid, handle) in processes {
+        let handle = HANDLE(handle as *mut std::ffi::c_void);
+        // SAFETY: a process handle this module opened and nothing else closes; messages handled
+        // on the thread that owns the windows.
+        unsafe {
+            loop {
+                if WaitForSingleObject(handle, 0) == WAIT_OBJECT_0 {
+                    break;
+                }
+                let left = BROWSER_PROCESS_WAIT.saturating_sub(began.elapsed());
+                if left.is_zero() {
+                    log::warn!("The web view's browser process {pid} had not ended {} s after the launcher's quit", BROWSER_PROCESS_WAIT.as_secs());
+                    break;
+                }
+                let woke = MsgWaitForMultipleObjects(Some(&[handle]), false, left.as_millis() as u32, QS_ALLINPUT);
+                if woke == WAIT_OBJECT_0 || woke == WAIT_TIMEOUT {
+                    continue;
+                }
+                let mut msg = MSG::default();
+                while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                    let _ = TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+            }
+            let _ = CloseHandle(handle);
+        }
     }
 }
 

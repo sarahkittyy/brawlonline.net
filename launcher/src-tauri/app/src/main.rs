@@ -240,6 +240,7 @@ fn main() {
 
     let (for_app, for_assets, for_sync, for_setup, for_run) = (host.clone(), host.clone(), host.clone(), host.clone(), host.clone());
     let mut second_rx = Some(second_rx);
+    let for_exit_log = platform_log.clone();
     tauri::Builder::default()
         .manage(host)
         .register_asynchronous_uri_scheme_protocol("app", move |_, request, responder| {
@@ -295,6 +296,16 @@ fn main() {
                     return;
                 }
                 life::quit(app, &for_run, shutdown::QuitInfo { exit_code: code.unwrap_or(0), for_update: false });
+            }
+            // The last moment before the process ends, every quit's way (life::quit has run and
+            // destroyed the windows): Electron's children end before its main process does, so
+            // this one ends after its web views' browser processes (webview_windows.rs).
+            // main.log ends first: Electron's process logs nothing after its quit, and the timers
+            // of the modules still run meanwhile here.
+            #[cfg(windows)]
+            RunEvent::Exit => {
+                for_exit_log.end();
+                webview_windows::wait_for_browser_processes();
             }
             // main.ts `activate`: the Dock icon clicked with no window open.
             #[cfg(target_os = "macos")]

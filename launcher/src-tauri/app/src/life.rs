@@ -126,6 +126,8 @@ pub fn quit(app: &AppHandle, host: &Arc<Host>, info: QuitInfo) {
             for window in on_main.webview_windows().into_values() {
                 let _ = window.destroy();
             }
+            #[cfg(windows)]
+            crate::webview_windows::let_go_of_web_views();
         });
         host.shutdown.run(Phase::WillQuit, info).await;
         host.shutdown.run(Phase::Quit, info).await;
