@@ -118,6 +118,8 @@ export class RawServer {
   private sockets = new Set<net.Socket>();
   private servers: net.Server[] = [];
   private conns = 0;
+  /** The local ports of the warm-up connections: not a case's (one can reach the server late). */
+  private warmed = new Set<number>();
 
   /** Listens on each of `ports` (plain, or TLS with ALPN recorded). */
   async listen(ports: number[], secure: { key: string; cert: string } | null, noAlpn = false): Promise<void> {
@@ -142,6 +144,7 @@ export class RawServer {
         server.listen(port, "127.0.0.1", () => resolve());
       });
       this.servers.push(server);
+      this.warmed.add(await warm(port));
     }
   }
 
@@ -169,6 +172,10 @@ export class RawServer {
   }
 
   private serve(socket: net.Socket, port: number): void {
+    if (socket.remotePort !== undefined && this.warmed.has(socket.remotePort)) {
+      socket.destroy();
+      return;
+    }
     const conn = this.conns++;
     this.sockets.add(socket);
     socket.on("close", () => this.sockets.delete(socket));
@@ -220,6 +227,52 @@ export class RawServer {
       void next();
     });
   }
+}
+
+let warmFailures = 0;
+
+/** How many first connections `warm` made again in this run. */
+export function warmRetries(): number {
+  return warmFailures;
+}
+
+/**
+ * Makes a first connection to a listener on 127.0.0.1 that was just opened, and closes it, before a case uses the
+ * listener: this PC at times drops the first connection to a new listener (PORTING.md, the test gotchas). A try
+ * that is not through in 2 s is given up and made again after 1 s (at most 30 times); each is counted and said on
+ * stderr.
+ * The server sees a connection that sends nothing and closes; its local port is the answer (RawServer leaves it
+ * out of its connections, which it numbers).
+ */
+export async function warm(port: number): Promise<number> {
+  for (let tries = 0; tries < 30; tries++) {
+    let localPort = 0;
+    const why = await new Promise<string>((resolve) => {
+      const socket = net.connect({ port, host: "127.0.0.1" });
+      const timer = setTimeout(() => {
+        socket.destroy();
+        resolve("not connected in 2 s");
+      }, 2000);
+      socket.once("connect", () => {
+        clearTimeout(timer);
+        localPort = socket.localPort ?? 0;
+        socket.destroy();
+        resolve("");
+      });
+      socket.once("error", (err) => {
+        clearTimeout(timer);
+        socket.destroy();
+        resolve(`connect: ${err.message}`);
+      });
+    });
+    if (!why) {
+      return localPort;
+    }
+    warmFailures++;
+    process.stderr.write(`warm: a first connection to 127.0.0.1:${port} did not get through: ${why}; trying again\n`);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  throw new Error(`warm: no connection to 127.0.0.1:${port} got through in 30 tries`);
 }
 
 /** The first port from `from` at which `count` ports in a row can be listened on. */

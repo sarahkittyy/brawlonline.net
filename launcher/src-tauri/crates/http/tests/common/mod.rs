@@ -246,6 +246,7 @@ impl RawServer {
                 }
             }
             let listener = listener.expect("the test port");
+            ppo_http::testing::warm(&listener).await;
             let state = state.clone();
             let config = config.clone();
             listeners.push(tokio::spawn(async move {
@@ -442,9 +443,13 @@ impl Retried {
 
     /// The line the test prints: how many cases were run again, and which.
     pub fn report(&self, test: &str) -> String {
+        let warmed = match ppo_http::testing::warm_retries() {
+            0 => String::new(),
+            n => format!("; {n} first connections to a new listener did not get through and were made again"),
+        };
         match self.0.len() {
-            0 => format!("{test}: no case was run again"),
-            n => format!("{test}: {n} {} run again because connections to 127.0.0.1 were held up: {}", if n == 1 { "case was" } else { "cases were" }, self.0.join(", ")),
+            0 => format!("{test}: no case was run again{warmed}"),
+            n => format!("{test}: {n} {} run again because connections to 127.0.0.1 were held up: {}{warmed}", if n == 1 { "case was" } else { "cases were" }, self.0.join(", ")),
         }
     }
 }

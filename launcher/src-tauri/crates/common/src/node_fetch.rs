@@ -117,19 +117,13 @@ mod tests {
     use serde_json::{json, Value};
     use std::time::Duration;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    use tokio::net::{TcpListener, TcpStream};
+    use tokio::net::TcpListener;
 
-    /// A listener on 127.0.0.1, or None where this PC refuses connections to itself (then the test has nothing to run).
+    /// A listener on 127.0.0.1, warmed: its first connection made (again while this PC drops it, each time said) and
+    /// closed, so that the test's own connections find it taking them (ppo_http::testing::warm).
     async fn loopback() -> Option<TcpListener> {
-        let listener = TcpListener::bind("127.0.0.1:0").await.ok()?;
-        let address = listener.local_addr().ok()?;
-        let connect = tokio::time::timeout(Duration::from_secs(3), TcpStream::connect(address)).await;
-        if !matches!(connect, Ok(Ok(_))) {
-            eprintln!("node_fetch: SKIPPED, no connection to 127.0.0.1 can be made here");
-            return None;
-        }
-        // (the probe's connection is taken off the queue)
-        let _ = listener.accept().await;
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("a listener on 127.0.0.1");
+        ppo_http::testing::warm(&listener).await;
         Some(listener)
     }
 

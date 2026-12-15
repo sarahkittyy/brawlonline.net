@@ -6,12 +6,14 @@
  * answers), and one that writes the head and part of the body and then nothing. For each case: the error (of
  * fetch, or of reading the body) with its name, message and cause, and the seconds it took, rounded. A run during
  * one of this PC's loopback stalls (crates/http/PORT_NOTES.md) gets "connect ETIMEDOUT" at once; such a file is
- * not kept.
+ * not kept. Each listener is warmed first (a connection made and closed).
  *
  *   cd launcher
  *   node src-tauri/tools/golden/run.js src-tauri/crates/http/tests/golden/stalls.golden.ts > src-tauri/crates/http/tests/golden/stalls.json
  */
 import net from "net";
+
+import { warm, warmRetries } from "./_raw_server";
 
 net.setDefaultAutoSelectFamily(false);
 
@@ -79,6 +81,9 @@ async function main() {
   const halfBody = server((socket) => socket.write("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nhalf"));
   await new Promise<void>((resolve) => silent.listen(PORT, "127.0.0.1", resolve));
   await new Promise<void>((resolve) => halfBody.listen(PORT + 1, "127.0.0.1", resolve));
+  // (a first connection to each, made and closed: this PC at times drops the first connection to a new listener)
+  await warm(PORT);
+  await warm(PORT + 1);
   const out: unknown[] = [];
   for (const c of cases) {
     out.push({ ...c, result: await run(c) });
@@ -92,6 +97,9 @@ async function main() {
   for (const i of [0, 1]) {
     json = json.split(String(PORT + i)).join(`<p${i}>`);
   }
+  process.stderr.write(
+    `listeners warmed; ${warmRetries()} first connections did not get through and were made again\n`,
+  );
   process.stdout.write(`${json}\n`);
   process.exit(0);
 }

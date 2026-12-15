@@ -20,6 +20,7 @@ pub mod huffman;
 pub mod node_http;
 pub mod parse;
 pub mod signal;
+pub mod testing;
 pub mod undici;
 
 pub use conn::Trust;

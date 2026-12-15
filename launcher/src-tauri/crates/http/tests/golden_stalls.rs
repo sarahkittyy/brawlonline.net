@@ -46,6 +46,8 @@ fn describe(err: &HttpError) -> Value {
 /// connection open; the connections are kept in `held` until the case ends.
 fn serve(port: u16, answer: &'static [u8], held: Arc<Mutex<Vec<TcpStream>>>) {
     let listener = TcpListener::bind(("127.0.0.1", port)).unwrap();
+    // (a first connection made and closed: this PC at times drops the first connection to a new listener)
+    ppo_http::testing::warm_std(&listener);
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(mut stream) = stream else { continue };
@@ -124,7 +126,7 @@ async fn stalls_end_as_in_node() {
             failures.push(format!("{}\n   got: {got}\n  want: {}", case["name"].as_str().unwrap(), case["result"]));
         }
     }
-    println!("golden_stalls: {retried} runs again for a held-up connection");
+    println!("golden_stalls: {retried} runs again for a held-up connection; {} first connections to a new listener made again", ppo_http::testing::warm_retries());
     assert!(failures.is_empty(), "{} of {} differ:\n{}", failures.len(), golden["cases"].as_array().unwrap().len(), failures.join("\n"));
 }
 

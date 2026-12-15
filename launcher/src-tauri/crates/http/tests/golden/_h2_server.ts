@@ -9,7 +9,7 @@
 import tls from "tls";
 
 import { HUFFMAN } from "./_huffman";
-import { requestEnd } from "./_raw_server";
+import { requestEnd, warm } from "./_raw_server";
 
 /** What the server does with a request. */
 export type H2Answer = {
@@ -315,6 +315,7 @@ export class H2Server {
         server.listen(port, "127.0.0.1", () => resolve());
       });
       this.servers.push(server);
+      await warm(port);
     }
   }
 

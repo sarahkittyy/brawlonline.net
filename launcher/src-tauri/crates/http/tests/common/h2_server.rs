@@ -487,6 +487,7 @@ impl H2Server {
                 }
             }
             let listener = listener.expect("the test port");
+            ppo_http::testing::warm(&listener).await;
             let state = state.clone();
             let config = config.clone();
             listeners.push(tokio::spawn(async move {
