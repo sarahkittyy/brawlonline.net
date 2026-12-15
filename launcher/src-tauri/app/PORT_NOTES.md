@@ -244,7 +244,7 @@ macOS and Linux parts are `cfg`'d and never built (see "Not verified").
 | 15 | `enable-features=DocumentPolicyIncludeJSCallStacksInCrashReports` | web view browser argument (app) | run (on the web view's command line) |
 | 16 | `watchChildProcesses` (`child-process-gone`) | app: WebView2 `ProcessFailed` → `ppo_main::hang_watch` | run (GPU process killed: same line in both) |
 | 17 | development: `electron-debug`, ipc transport off | app opens developer tools on the development menu (section 4); electron-debug's extras **none** (WebView2 has no docked tools) | code |
-| 18 | `remote-debugging-port` (test mode, 9222 in development) | web view browser argument (app) | run |
+| 18 | `remote-debugging-port` (test mode, 9222 in development) | web view browser argument (app). Test mode's engine difference: Electron's Chromium writes `DevToolsActivePort` (the port and the browser's target path) into userData (and leaves it after quit); WebView2 writes none (none in the profile, `webview/` included, while a Tauri launcher ran with the port). Nothing in the repo reads that file (the tests and the parity tools are given the port), so left so | run |
 | 19 | `use-mock-keychain` (macOS, test mode) | **none** for the web view (WKWebView keeps no keys); `ppo-accounts` handles test mode's keys | code |
 | 20 | start lines: GTK, legacy folder, test mode | `prepared.log_start_lines()`, written by the sidecar at main.ts's place while it runs | run (same place) |
 | 21 | `installExtensions` (React DevTools, development) | **none**: WebView2 cannot load Chrome extensions this way | code |
@@ -1747,6 +1747,20 @@ webview.js differs only as before (section 5), bridge.js, log_ipc.js, payload_va
 replays.js the same, the landing shot 1655 of 898704 pixels different by at most 6 (as section 5).
 Not on Microsoft's list, so a WebView2 runtime may stop honouring the switch (PORTING.md, open
 questions); the runtime's own updates (Edge Update) are not the web view's and were not seen.
+
+**How each launcher stops its Dolphin (checked in the source, no change).** At quit:
+`closeNetplayForQuit` (manager.ts) and `ManagerHandle::close_netplay_for_quit` (crates/dolphin
+`manager/closing.rs`) are the same steps: the quit-if-idle request file in the Online folder
+(`quit_if_idle.ts` / `quit_if_idle.rs`: 4 s for Dolphin's answer, 15 s for it to close, a look every
+100 ms), then the process killed (Node `kill()`, Rust `TerminateProcess`), with the same lines. A
+close on purpose (`_closeNetplayOnPurpose`, leaving a search) gives 1.5 s before the kill in both.
+Both start Dolphin with three pipes and read its stderr (the Rust side drains stdout to the end,
+Node reads it as it comes), and both put it in a job that kills it when the launcher's process ends
+(libuv's global job with KILL_ON_JOB_CLOSE; `ppo_common::node_spawn`'s the same). In the run of
+section 6, the Dolphins that ended with StallTracer's code 70 (exit 46) while searching after a
+match were Dolphin's own stall report, and the windows were closed by the test script's WM_CLOSE
+("Stopping the game: the main window was closed" in Dolphin's log), not by either launcher; the
+launcher's quit with a game open took the same steps in both (section 6). Not repeated on staging.
 
 **The "(ipc)" line of a rejection with an object.** `host.rs` `endpoint_error_line` now is
 ppo-platform's `log::ipc_rejection_line` (bf8ce2636, proved there against utils/ipc.ts in
