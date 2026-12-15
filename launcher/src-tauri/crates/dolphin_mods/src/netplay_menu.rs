@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use ppo_brawl_assets::fat32::FatImage;
-use ppo_brawl_assets::js::Error;
+use ppo_brawl_assets::js::{self, Error};
 
 use crate::plus_family::code_folders;
 use crate::save_import::blocking;
@@ -182,23 +182,85 @@ pub fn addon_table(menu: &[u8], entries: &CodeMenuEntries) -> Result<Option<Addo
     Ok(None)
 }
 
-/// A file our copy of a card has in place of its own.
+/// A file our copy of a card has in place of its own (`CardFile`: `{ sdPath, data }`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CardFile {
     pub sd_path: String,
     pub data: Vec<u8>,
 }
 
-/// The files our copy of a mod's card needs in place of its own so that its add-ons find their lines in
-/// dnet.cmnu. Nothing for a card whose add-on indexes fit dnet.cmnu, that has none, or that cannot be read.
+/// A line's value and its default (fudgepop's layout: +8 and +0x10; online_menu.cpp).
+const LINE_VALUE: i64 = 8;
+const LINE_DEFAULT: i64 = 0x10;
+const ACTIVATION: &str = "Code Menu Activation:";
+
+/// The one value line whose text starts with `prefix` (None: none, or more than one).
+fn value_line(entries: &CodeMenuEntries, prefix: &str) -> Option<i64> {
+    let lines: Vec<i64> = entries.at.iter().filter(|(_, text)| text.starts_with(prefix)).map(|(at, _)| *at).collect();
+    (lines.len() == 1).then(|| lines[0])
+}
+
+/// dnet.cmnu with data.cmnu's "Code Menu Activation" (its value and default; Default / PM 3.6 / OFF), or None when
+/// it has it already or either menu lacks the line. vBrawl's and Combo Mode's netplay menus have it OFF, so the
+/// netplay boot, which every game of theirs plays (offline too: the store has only their Netplay Launcher), never
+/// opened the Code Menu: no Debug Mode, hitbox display or Special Modes offline (bug report #705). Online the plugin
+/// has it OFF whatever the file says (online_menu.cpp codeMenuOff) and gives back the player's own when they leave;
+/// the session's setup key has its value, OFF on every machine (PeerData).
+///
+/// `Err` is the RangeError Node's `readUInt32BE` / `writeUInt32BE` throws where the original reads or writes past a
+/// file's end (a line too near the end of its menu for its default).
+pub fn activation_as_offline(dnet: &[u8], data: &[u8]) -> Result<Option<Vec<u8>>, Error> {
+    let from = value_line(&code_menu_entries(data), ACTIVATION);
+    let to = value_line(&code_menu_entries(dnet), ACTIVATION);
+    let (Some(from), Some(to)) = (from, to) else {
+        return Ok(None);
+    };
+    if data[from as usize + 2] != 0 || dnet[to as usize + 2] != 0 {
+        return Ok(None);
+    }
+    let want = js::read_u32be(data, from + LINE_DEFAULT)?;
+    if js::read_u32be(dnet, to + LINE_VALUE)? == want && js::read_u32be(dnet, to + LINE_DEFAULT)? == want {
+        return Ok(None);
+    }
+    let mut out = dnet.to_vec();
+    write_u32be(&mut out, want, to + LINE_VALUE)?;
+    write_u32be(&mut out, want, to + LINE_DEFAULT)?;
+    Ok(Some(out))
+}
+
+/// `buf.writeUInt32BE(value, off)`: Node's RangeError past the end.
+fn write_u32be(buf: &mut [u8], value: u32, off: i64) -> Result<(), Error> {
+    if off < 0 || off + 4 > buf.len() as i64 {
+        return Err(js::bounds_error(buf.len(), 4, off));
+    }
+    buf[off as usize..off as usize + 4].copy_from_slice(&value.to_be_bytes());
+    Ok(())
+}
+
+/// The files our copy of a mod's card needs in place of its own so that its netplay boot's Code Menu works as its
+/// offline one does: each add-on index built for data.cmnu pointing at dnet.cmnu's same lines, and dnet.cmnu with
+/// data.cmnu's add-on table (its slots holding dnet.cmnu's lines; the file as long as data.cmnu when that is longer)
+/// and data.cmnu's Code Menu Activation (`activation_as_offline`). Nothing for a card whose netplay menu needs none of
+/// that. Reads the card (a few small files); a card it cannot read gets nothing. The original's `activationOnly`
+/// left out (false): `netplay_menu_fix_with` takes it.
 pub async fn netplay_menu_fix(image: &str, folder: &str, log: Option<Arc<dyn Fn(&str) + Send + Sync>>) -> Vec<CardFile> {
+    netplay_menu_fix_with(image, folder, log, false).await
+}
+
+/// `netplayMenuFix(image, folder, log, activationOnly)`. `activation_only`: just the activation (Other Games' Play
+/// offline, bug report #705).
+pub async fn netplay_menu_fix_with(image: &str, folder: &str, log: Option<Arc<dyn Fn(&str) + Send + Sync>>, activation_only: bool) -> Vec<CardFile> {
     let (image, folder) = (image.to_owned(), folder.to_owned());
-    blocking(move || netplay_menu_fix_sync(&image, &folder, log.as_deref().map(|l| l as &dyn Fn(&str)))).await
+    blocking(move || netplay_menu_fix_sync_with(&image, &folder, log.as_deref().map(|l| l as &dyn Fn(&str)), activation_only)).await
 }
 
 pub fn netplay_menu_fix_sync(image: &str, folder: &str, log: Option<&dyn Fn(&str)>) -> Vec<CardFile> {
+    netplay_menu_fix_sync_with(image, folder, log, false)
+}
+
+pub fn netplay_menu_fix_sync_with(image: &str, folder: &str, log: Option<&dyn Fn(&str)>, activation_only: bool) -> Vec<CardFile> {
     let mut fat: Option<FatImage> = None;
-    let result = fix_in(image, folder, &mut fat, log);
+    let result = fix_in(image, folder, &mut fat, log, activation_only);
     if let Some(mut f) = fat {
         let _ = f.close();
     }
@@ -213,19 +275,11 @@ pub fn netplay_menu_fix_sync(image: &str, folder: &str, log: Option<&dyn Fn(&str
     }
 }
 
-fn fix_in(image: &str, folder: &str, slot: &mut Option<FatImage>, log: Option<&dyn Fn(&str)>) -> Result<Vec<CardFile>, Error> {
+fn fix_in(image: &str, folder: &str, slot: &mut Option<FatImage>, log: Option<&dyn Fn(&str)>, activation_only: bool) -> Result<Vec<CardFile>, Error> {
     let fat = slot.insert(FatImage::open(image)?);
     let data_path = format!("/{folder}/pf/menu3/data.cmnu");
     let dnet_path = format!("/{folder}/pf/menu3/dnet.cmnu");
-    let mut addons = String::new();
-    for codes in code_folders(folder) {
-        let p = format!("/{codes}/Source/CM_Addons");
-        if fat.exists(&p)? {
-            addons = p;
-            break;
-        }
-    }
-    if !fat.exists(&data_path)? || !fat.exists(&dnet_path)? || addons.is_empty() {
+    if !fat.exists(&data_path)? || !fat.exists(&dnet_path)? {
         return Ok(Vec::new());
     }
     let data = fat.read_file(&data_path)?;
@@ -233,11 +287,21 @@ fn fix_in(image: &str, folder: &str, slot: &mut Option<FatImage>, log: Option<&d
     if data == dnet {
         return Ok(Vec::new());
     }
+    // The add-ons' sources are beside the codesets (Combo Mode: /ComboMode+/Source, its files in
+    // ComboMode+/rsbe): the first of the folder and those above it that has them.
+    let mut addons = String::new();
+    for codes in if activation_only { Vec::new() } else { code_folders(folder) } {
+        let p = format!("/{codes}/Source/CM_Addons");
+        if fat.exists(&p)? {
+            addons = p;
+            break;
+        }
+    }
     let data_entries = code_menu_entries(&data);
     let dnet_entries = code_menu_entries(&dnet);
     let map = line_map(&data_entries, &dnet_entries);
     let mut out = Vec::new();
-    for addon in fat.readdir(&addons)? {
+    for addon in if addons.is_empty() { Vec::new() } else { fat.readdir(&addons)? } {
         if !addon.is_directory || addon.name.starts_with('.') {
             continue;
         }
@@ -249,31 +313,41 @@ fn fix_in(image: &str, folder: &str, slot: &mut Option<FatImage>, log: Option<&d
             out.push(CardFile { sd_path: index_path, data: fixed });
         }
     }
-    if out.is_empty() {
-        return Ok(out);
-    }
-    // The codesets' add-on slots, as data.cmnu has them, holding dnet.cmnu's lines.
-    let table = addon_table(&data, &data_entries).map_err(|m| Error::new(m))?;
-    if let Some(table) = table {
-        if table.at >= dnet_entries.end && table.lines.iter().all(|l| map.contains_key(l)) {
-            let size = (dnet.len() as i64).max(table.at + 4 * table.lines.len() as i64) as usize;
-            let mut menu = vec![0u8; size];
-            menu[..dnet.len()].copy_from_slice(&dnet);
-            for (i, l) in table.lines.iter().enumerate() {
-                let at = (table.at + 4 * i as i64) as usize;
-                menu[at..at + 4].copy_from_slice(&((CODE_MENU + map[l]) as u32).to_be_bytes());
-            }
-            if menu != dnet {
-                out.push(CardFile { sd_path: dnet_path, data: menu });
+    let mut menu = dnet.clone();
+    if !out.is_empty() {
+        // The codesets' add-on slots, as data.cmnu has them, holding dnet.cmnu's lines. They are past
+        // dnet.cmnu's own lines (its table there is read by nothing: the slots are data.cmnu's).
+        let table = addon_table(&data, &data_entries).map_err(Error::range)?;
+        if let Some(table) = table {
+            if table.at >= dnet_entries.end && table.lines.iter().all(|l| map.contains_key(l)) {
+                let size = (dnet.len() as i64).max(table.at + 4 * table.lines.len() as i64) as usize;
+                menu = vec![0u8; size];
+                menu[..dnet.len()].copy_from_slice(&dnet);
+                for (i, l) in table.lines.iter().enumerate() {
+                    let at = (table.at + 4 * i as i64) as usize;
+                    menu[at..at + 4].copy_from_slice(&((CODE_MENU + map[l]) as u32).to_be_bytes());
+                }
             }
         }
+        if let Some(log) = log {
+            let mut paths: Vec<&str> = out.iter().map(|f| f.sd_path.as_str()).collect();
+            if menu != dnet {
+                paths.push(&dnet_path);
+            }
+            log(&format!(
+                "{folder}'s add-ons are built for data.cmnu: the online card points them at dnet.cmnu's lines ({})",
+                paths.join(", ")
+            ));
+        }
     }
-    if let Some(log) = log {
-        let paths: Vec<&str> = out.iter().map(|f| f.sd_path.as_str()).collect();
-        log(&format!(
-            "{folder}'s add-ons are built for data.cmnu: the online card points them at dnet.cmnu's lines ({})",
-            paths.join(", ")
-        ));
+    if let Some(opened) = activation_as_offline(&menu, &data)? {
+        menu = opened;
+        if let Some(log) = log {
+            log(&format!("{folder}'s netplay Code Menu had its activation off: {dnet_path} gets data.cmnu's"));
+        }
+    }
+    if menu != dnet {
+        out.push(CardFile { sd_path: dnet_path, data: menu });
     }
     Ok(out)
 }

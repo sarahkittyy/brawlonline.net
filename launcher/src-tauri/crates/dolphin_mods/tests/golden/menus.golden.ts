@@ -1,6 +1,8 @@
 /* eslint-disable */
 // netplay_menu.ts: Code Menu files walked, their add-on tables, line maps between two builds of a
-// menu, add-on indexes moved, and netplayMenuFix over cards.
+// menu, add-on indexes moved, and netplayMenuFix over cards. Since main's 269397231 (bug report #705):
+// activationAsOffline over pairs of menus with Code Menu Activation lines, cards with such menus, and each
+// card's netplayMenuFix played alone (activationOnly) too.
 import { emit, pick, rng } from "./_support";
 import { createHash } from "crypto";
 import fs from "fs";
@@ -8,7 +10,7 @@ import os from "os";
 import path from "path";
 
 import { buildFat } from "../../../../../src/brawl_assets/testing/fat_image";
-import { addonTable, codeMenuEntries, lineMap, netplayMenuFix, remapIndex } from "../../../../../src/dolphin/mods/netplay_menu";
+import { activationAsOffline, addonTable, codeMenuEntries, lineMap, netplayMenuFix, remapIndex } from "../../../../../src/dolphin/mods/netplay_menu";
 
 const random = rng(41);
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
@@ -18,7 +20,7 @@ const int = (n: number) => Math.floor(random() * n);
 
 const TEXTS = ["Raycast Display", "Volume Ratio", "Parries", "Hitfalling", "Tilt Cancels", "Comment", "", "Caf\xe9 \xff", "Melee Finish Freeze", "Parries"];
 
-type Line = { text: string; size: number; page?: boolean; type?: number; textAt?: number; noStop?: boolean };
+type Line = { text: string; size: number; page?: boolean; type?: number; textAt?: number; noStop?: boolean; value?: number; def?: number };
 
 /** A menu: the header, then each line (a page header before those marked page), then a table of named lines. */
 function menu(lines: Line[], table: number[] = [], tableGap = 0xc, first = 0x40): { file: Buffer; at: number[]; tableAt: number } {
@@ -43,6 +45,12 @@ function menu(lines: Line[], table: number[] = [], tableGap = 0xc, first = 0x40)
       line.write(`${l.text}:  %s`, textAt, "latin1");
       if (l.noStop) {
         line.fill(0x41, Math.min(line.length, textAt + l.text.length + 4));
+      }
+    }
+    // A value line's value (+8) and default (+0x10), where the line has room for them.
+    for (const [v, at] of [[l.value, 8], [l.def, 0x10]] as const) {
+      if (v !== undefined && at + 4 <= line.length) {
+        line.writeUInt32BE(v, at);
       }
     }
     parts.push(line);
@@ -276,6 +284,97 @@ for (let i = 0; i < 12; i++) {
   CARDS.push({ tree: mod([`Rand${i}`], d.file, n.file, addons), folders: [`Rand${i}`] });
 }
 
+// Code Menu Activation (bug report #705): pairs of menus to activationAsOffline, and cards with it.
+const ACT_TEXTS = ["Code Menu Activation", "Code Menu Activation", "Code Menu Activation", "Code Menu ActivationX", "code menu activation", "Debug Mode", "Autoskip Results Screen", "Caf\xe9 \xff"];
+function actLine(text: string): Line {
+  return {
+    text,
+    size: random() < 0.1 ? pick(random, [0x28, 0x2c, 0x30]) : 0x40 + 4 * int(8),
+    page: random() < 0.2,
+    type: random() < 0.15 ? 1 + int(7) : 0,
+    value: int(3),
+    def: int(3),
+    noStop: random() < 0.05,
+  };
+}
+function actLines(): Line[] {
+  const out = Array.from({ length: 1 + int(5) }, () => actLine(pick(random, ACT_TEXTS)));
+  if (random() < 0.7 && !out.some((l) => l.text === "Code Menu Activation")) {
+    out.splice(int(out.length + 1), 0, actLine("Code Menu Activation"));
+  }
+  return out;
+}
+function withActivation(lines: Line[], v: number): Line[] {
+  return lines.map((l) => (l.text === "Code Menu Activation" ? { ...l, value: v, def: v } : l));
+}
+function activation(n: Buffer, d: Buffer): unknown {
+  try {
+    const out = activationAsOffline(n, d);
+    return { data: d.toString("hex"), dnet: n.toString("hex"), out: out ? out.toString("hex") : null };
+  } catch (err) {
+    return { data: d.toString("hex"), dnet: n.toString("hex"), error: message(err) };
+  }
+}
+const activations: unknown[] = [];
+for (let i = 0; i < 400; i++) {
+  const lines = actLines();
+  const data = menu(lines).file;
+  const r = random();
+  let other: Line[];
+  if (r < 0.4) {
+    other = withActivation(lines, int(3));
+  } else if (r < 0.55) {
+    other = lines.map((l) => ({ ...l, value: int(3), def: int(3) }));
+  } else if (r < 0.7) {
+    other = withActivation([...lines].sort(() => random() - 0.5), int(3)).map((l) => ({ ...l, size: random() < 0.3 ? 0x40 + 4 * int(8) : l.size }));
+  } else {
+    other = actLines();
+  }
+  const dnet = menu(other, [], pick(random, [0, 4, 0xc])).file;
+  const q = random();
+  activations.push(activation(q >= 0.1 && q < 0.25 ? damage(dnet) : dnet, q < 0.1 ? damage(data) : data));
+}
+// The activation line last, after a page header, its menu cut short (the line is then no entry: a walked line always
+// holds its value and default).
+for (const [size, cut] of [[0x28, 0x10], [0x28, 0x14], [0x28, 0x18], [0x40, 0x10], [0x40, 0x0c]]) {
+  const lines: Line[] = [{ text: "Debug Mode", size: 0x40 }, { text: "Code Menu Activation", size, page: true, value: 0, def: 0 }];
+  const full = menu(lines).file;
+  const at = 0x40 + 0x40 + 0x14;
+  const short = full.subarray(0, at + cut);
+  const off = menu(withActivation(lines, 2)).file;
+  const offShort = off.subarray(0, at + cut);
+  const half = Buffer.from(offShort);
+  half.writeUInt32BE(0, at + 8);
+  for (const [n, d] of [[off, full], [offShort, full], [full, offShort], [offShort, short], [short, full], [half, full]]) {
+    activations.push(activation(n, d));
+  }
+}
+
+const actData = menu([...cobaltLines, { text: "Code Menu Activation", size: 0x58, value: 0, def: 0 }], [1, 0], 0x10);
+const actDnet = menu([...dnetLines, { text: "Code Menu Activation", size: 0x58, value: 2, def: 2 }], [0, 1]);
+const actOffline = menu([{ text: "Autoskip Results Screen", size: 0x3c }, { text: "Code Menu Activation", size: 0x58, value: 0, def: 0 }, { text: "Debug Mode", size: 0x2c }]);
+const actOff = menu([{ text: "Autoskip Results Screen", size: 0x3c, value: 1, def: 1 }, { text: "Code Menu Activation", size: 0x58, value: 2, def: 2 }, { text: "Debug Mode", size: 0x2c }]);
+const actHub = idx([2, 3], actData);
+CARDS.push(
+  { tree: mod(["ComboMode+", "rsbe"], actOffline.file, actOff.file, [dir("RAYDEBUG", [file("Source.asm", Buffer.from("no index"))])], 1), folders: ["ComboMode+/rsbe", "ComboMode+"] },
+  { tree: mod(["ActAddons"], actData.file, actDnet.file, [dir("MECH_HUB", [file("idx.dat", actHub)])]), folders: ["ActAddons"] },
+  { tree: mod(["ActOnly"], actOffline.file, actOff.file, null), folders: ["ActOnly"] },
+  { tree: mod(["ActSame"], actOffline.file, menu([{ text: "Autoskip Results Screen", size: 0x3c, value: 1, def: 1 }, { text: "Code Menu Activation", size: 0x58 }, { text: "Debug Mode", size: 0x2c }]).file, null), folders: ["ActSame"] },
+);
+for (let i = 0; i < 12; i++) {
+  const lines = actLines();
+  const d = menu(lines, [], 0x10);
+  const n = menu(random() < 0.5 ? withActivation(lines, int(3)) : actLines(), [], 0xc);
+  const addons = random() < 0.5 ? [dir("ADD0", [file("idx.dat", idx([int(lines.length)], d))])] : null;
+  CARDS.push({ tree: mod([`Act${i}`], d.file, n.file, addons), folders: [`Act${i}`] });
+}
+{
+  // Both menus' activation line cut short: no such line in either.
+  const lines: Line[] = [{ text: "Debug Mode", size: 0x40 }, { text: "Code Menu Activation", size: 0x28, page: true, value: 0, def: 0 }];
+  const cut = 0x40 + 0x40 + 0x14 + 0x10;
+  CARDS.push({ tree: mod(["ActShort"], menu(lines).file.subarray(0, cut), menu(withActivation(lines, 2)).file.subarray(0, cut), null), folders: ["ActShort"] });
+}
+
 async function main() {
   const cards: unknown[] = [];
   for (const [i, c] of CARDS.entries()) {
@@ -287,8 +386,15 @@ async function main() {
       const fix = await netplayMenuFix(image, folder, (m) => logs.push(mask(m)));
       runs.push({ folder, files: fix.map((f) => ({ sdPath: f.sdPath, data: f.data.toString("hex") })), logs });
     }
+    // Played alone (Other Games' Play offline): the activation only.
+    const aloneRuns: unknown[] = [];
+    for (const folder of c.folders) {
+      const logs: string[] = [];
+      const fix = await netplayMenuFix(image, folder, (m) => logs.push(mask(m)), true);
+      aloneRuns.push({ folder, files: fix.map((f) => ({ sdPath: f.sdPath, data: f.data.toString("hex") })), logs });
+    }
     fs.unlinkSync(image);
-    cards.push({ tree: c.tree.map(toJson), lowerCase: c.tree.some((t) => t.lowerCase), runs });
+    cards.push({ tree: c.tree.map(toJson), lowerCase: c.tree.some((t) => t.lowerCase), runs, aloneRuns });
   }
   const errors: unknown[] = [];
   const junk = path.join(root, "junk.raw");
@@ -299,8 +405,13 @@ async function main() {
     errors.push({ image: mask(image), files: fix.length, logs });
     errors.push({ image: mask(image), quiet: (await netplayMenuFix(image, "Cobalt")).length });
   }
+  for (const image of [path.join(root, "missing.raw"), junk]) {
+    const logs: string[] = [];
+    const fix = await netplayMenuFix(image, "Cobalt", (m) => logs.push(mask(m)), true);
+    errors.push({ image: mask(image), alone: true, files: fix.length, logs });
+  }
   fs.rmSync(root, { recursive: true, force: true });
-  emit({ menus, pairs, cards, errors });
+  emit({ menus, pairs, cards, errors, activations });
 }
 
 main();

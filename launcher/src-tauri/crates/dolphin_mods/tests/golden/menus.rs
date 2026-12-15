@@ -1,4 +1,4 @@
-//! menus.json: netplay_menu.
+//! menus.json: netplay_menu (since main's 269397231: activationAsOffline, and every card played alone too).
 
 use std::sync::{Arc, Mutex};
 
@@ -81,16 +81,18 @@ fn cards() {
         let tree: Vec<Node> = card["tree"].as_array().unwrap().iter().map(|t| node(t, lower)).collect();
         let image = root.join(&[&format!("card{i}.raw")]);
         std::fs::write(&image, build_fat(&BuildFat { fat: 32, partitioned: true, tree })).unwrap();
-        for run in card["runs"].as_array().unwrap() {
+        let runs = card["runs"].as_array().unwrap().iter().map(|r| (r, false));
+        let alone = card["aloneRuns"].as_array().unwrap().iter().map(|r| (r, true));
+        for (run, alone) in runs.chain(alone) {
             let folder = run["folder"].as_str().unwrap();
             let logs = Arc::new(Mutex::new(Vec::<String>::new()));
             let l = logs.clone();
             let push = move |m: &str| l.lock().unwrap().push(m.to_owned());
-            let fix = netplay_menu_fix_sync(&image, folder, Some(&push));
+            let fix = netplay_menu_fix_sync_with(&image, folder, Some(&push), alone);
             let files: Vec<Value> = fix.iter().map(|f| json!({ "sdPath": f.sd_path, "data": to_hex(&f.data) })).collect();
-            ppo_common::assert_json_eq!(json!(files), run["files"], "{folder}");
+            ppo_common::assert_json_eq!(json!(files), run["files"], "{folder} alone {alone}");
             let logs: Vec<String> = logs.lock().unwrap().iter().map(|m| mask(m)).collect();
-            ppo_common::assert_json_eq!(json!(logs), run["logs"], "{folder}");
+            ppo_common::assert_json_eq!(json!(logs), run["logs"], "{folder} alone {alone}");
         }
         std::fs::remove_file(&image).unwrap();
     }
@@ -106,5 +108,29 @@ fn cards() {
         let logs: Vec<String> = logs.lock().unwrap().iter().map(|m| mask(m)).collect();
         ppo_common::assert_json_eq!(json!({ "image": mask(image), "files": fix.len(), "logs": logs }), errors[2 * k]);
         ppo_common::assert_json_eq!(json!({ "image": mask(image), "quiet": netplay_menu_fix_sync(image, "Cobalt", None).len() }), errors[2 * k + 1]);
+    }
+    for (k, image) in images[..2].iter().enumerate() {
+        let logs = Arc::new(Mutex::new(Vec::<String>::new()));
+        let l = logs.clone();
+        let push = move |m: &str| l.lock().unwrap().push(m.to_owned());
+        let fix = netplay_menu_fix_sync_with(image, "Cobalt", Some(&push), true);
+        let logs: Vec<String> = logs.lock().unwrap().iter().map(|m| mask(m)).collect();
+        ppo_common::assert_json_eq!(json!({ "image": mask(image), "alone": true, "files": fix.len(), "logs": logs }), errors[6 + k]);
+    }
+    assert_eq!(errors.len(), 8);
+}
+
+#[test]
+fn activations() {
+    let g = golden("menus.json");
+    let cases = g["activations"].as_array().unwrap();
+    assert_eq!(cases.len(), 430);
+    for case in cases {
+        let (data, dnet) = (hex(&case["data"]), hex(&case["dnet"]));
+        let got = match activation_as_offline(&dnet, &data) {
+            Ok(out) => json!({ "data": case["data"], "dnet": case["dnet"], "out": out.map(|o| to_hex(&o)) }),
+            Err(e) => json!({ "data": case["data"], "dnet": case["dnet"], "error": e.message }),
+        };
+        ppo_common::assert_json_eq!(got, *case);
     }
 }

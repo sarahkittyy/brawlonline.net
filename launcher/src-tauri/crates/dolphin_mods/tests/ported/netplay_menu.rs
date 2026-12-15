@@ -114,6 +114,51 @@ fn points_an_index_built_for_data_cmnu_at_dnet_cmnu_s_same_lines() {
     assert_eq!(remap_index(&index(&[data.at["Parries"] + 4]), &d, &map), None);
 }
 
+/// `m` with the line `text`'s value (+8) and default (+0x10) set.
+fn with_value(m: &Menu, text: &str, value: u32) -> Vec<u8> {
+    let mut out = m.file.clone();
+    put32(&mut out, m.at[text] as usize + 8, value);
+    put32(&mut out, m.at[text] as usize + 0x10, value);
+    out
+}
+
+// vBrawl's and Combo Mode's: the netplay menu's Code Menu Activation OFF (2), the offline one's Default (0).
+fn offline_menu() -> Menu {
+    menu(&[("Autoskip Results Screen", 0x3c), ("Code Menu Activation", 0x58), ("Debug Mode", 0x2c)], &[], None)
+}
+
+fn netplay_off() -> Vec<u8> {
+    let offline = offline_menu();
+    let mut out = with_value(&offline, "Code Menu Activation", 2);
+    put32(&mut out, offline.at["Autoskip Results Screen"] as usize + 8, 1);
+    put32(&mut out, offline.at["Autoskip Results Screen"] as usize + 0x10, 1);
+    out
+}
+
+// describe("the netplay Code Menu's activation")
+
+#[test]
+fn takes_the_offline_menu_s_activation_value_and_default_and_nothing_else_705() {
+    let (offline, off) = (offline_menu(), netplay_off());
+    let fixed = activation_as_offline(&off, &offline.file).unwrap().unwrap();
+    let line = offline.at["Code Menu Activation"] as usize;
+    assert_eq!(u32_at(&fixed, line + 8), 0);
+    assert_eq!(u32_at(&fixed, line + 0x10), 0);
+    // Autoskip Results Screen keys the session by its default: still the netplay menu's.
+    assert_eq!(u32_at(&fixed, offline.at["Autoskip Results Screen"] as usize + 0x10), 1);
+    let differ: Vec<usize> = (0..fixed.len()).filter(|&i| fixed[i] != off[i]).collect();
+    assert_eq!(differ, [line + 11, line + 0x13]);
+}
+
+#[test]
+fn leaves_a_menu_alone_that_has_it_already_or_has_no_such_line() {
+    let (offline, off, data, dnet) = (offline_menu(), netplay_off(), data(), dnet());
+    assert_eq!(activation_as_offline(&offline.file, &offline.file).unwrap(), None);
+    assert!(activation_as_offline(&with_value(&offline, "Code Menu Activation", 1), &off).unwrap().is_some());
+    assert_eq!(activation_as_offline(&data.file, &dnet.file).unwrap(), None);
+    assert_eq!(activation_as_offline(&off, &data.file).unwrap(), None);
+}
+
 // describe("netplayMenuFix")
 
 fn card(root: &TempDir, n: usize, files: &[(&str, Vec<u8>)]) -> String {
@@ -174,4 +219,43 @@ fn leaves_a_card_alone_whose_netplay_menu_fits_its_add_ons_or_that_has_none() {
     assert_eq!(netplay_menu_fix_sync(&no_index, "Project+", None), vec![]);
     assert_eq!(netplay_menu_fix_sync(&no_index, "Cobalt", None), vec![]);
     assert_eq!(netplay_menu_fix_sync(&root.join(&["missing.raw"]), "Cobalt", None), vec![]);
+}
+
+#[test]
+fn gives_a_netplay_menu_with_its_activation_off_the_offline_menu_s_online_and_played_alone_705() {
+    let (offline, off) = (offline_menu(), netplay_off());
+    let root = TempDir::new("netplay-menu-");
+    let image = card(
+        &root,
+        0,
+        &[
+            ("/ComboMode+/rsbe/pf/menu3/data.cmnu", offline.file.clone()),
+            ("/ComboMode+/rsbe/pf/menu3/dnet.cmnu", off.clone()),
+            ("/ComboMode+/Source/CM_Addons/RAYDEBUG/Source.asm", b"no index".to_vec()),
+        ],
+    );
+    let logs = Arc::new(Mutex::new(Vec::<String>::new()));
+    for alone in [false, true] {
+        let l = logs.clone();
+        let fix = crate::common::rt().block_on(netplay_menu_fix_with(&image, "ComboMode+/rsbe", Some(Arc::new(move |m: &str| l.lock().unwrap().push(m.to_owned()))), alone));
+        assert_eq!(fix.iter().map(|f| f.sd_path.as_str()).collect::<Vec<_>>(), ["/ComboMode+/rsbe/pf/menu3/dnet.cmnu"]);
+        assert_eq!(fix[0].data, activation_as_offline(&off, &offline.file).unwrap().unwrap());
+    }
+    assert!(logs.lock().unwrap().join("\n").contains("activation off"));
+}
+
+#[test]
+fn played_alone_leaves_a_card_s_add_ons_as_they_are() {
+    let (data, dnet) = (data(), dnet());
+    let root = TempDir::new("netplay-menu-");
+    let image = card(
+        &root,
+        0,
+        &[
+            ("/Cobalt/pf/menu3/data.cmnu", data.file.clone()),
+            ("/Cobalt/pf/menu3/dnet.cmnu", dnet.file.clone()),
+            ("/Cobalt/Source/CM_Addons/MECH_HUB/idx.dat", hub(&data)),
+        ],
+    );
+    assert_eq!(netplay_menu_fix_sync_with(&image, "Cobalt", None, true), vec![]);
 }
