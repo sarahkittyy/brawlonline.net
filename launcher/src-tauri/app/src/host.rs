@@ -116,13 +116,12 @@ fn truthy(value: &Value) -> bool {
 /// utils/ipc.ts's log: `electronLog.scope("ipc")`.
 const IPC_LOG: ppo_core::Scope = ppo_core::Scope::new("ipc");
 
-/// `log.error(err)` of what an endpoint's handler threw: an Error as its stack (here its first
-/// line: a Rust error has no JavaScript stack), any other value as its text.
+/// `log.error(err)` of what an endpoint's handler threw (ppo-platform's, proved against
+/// utils/ipc.ts in Electron): an object or array as electron-log's util.inspect writes it
+/// ("{ code: 'SQLITE_MISMATCH' }"), an Error as its stack's first line (a Rust error has no
+/// JavaScript stack), any other value as its text.
 fn endpoint_error_line(err: &IpcError) -> String {
-    if err.name.is_empty() {
-        return err.message.clone();
-    }
-    ppo_platform::log::format_text(&[ppo_platform::log::Arg::Error(err.js_string())])
+    ppo_platform::log::ipc_rejection_line(err)
 }
 
 /// Channels the page's bridge itself calls (launcher/src/tauri/bridge): they are not endpoints of
@@ -353,4 +352,25 @@ pub async fn ipc_invoke(host: State<'_, Arc<Host>>, channel: String, payload: Va
 #[tauri::command]
 pub fn ipc_send(host: State<'_, Arc<Host>>, channel: String, args: Vec<Value>) {
     host.send(&channel, args);
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The "(ipc)" line of an endpoint's rejection, as Electron's main.log has it (utils/ipc.ts's
+    /// `log.error(err)`; the lines of ppo-platform's golden ipc_rejection.json).
+    #[test]
+    fn rejection_lines_are_electron_logs() {
+        // The replay database worker's error: a plain object (the end-to-end run of 2026-12-15).
+        let worker = IpcError::thrown_value("[object Object]", json!({ "code": "SQLITE_MISMATCH" }));
+        assert_eq!(endpoint_error_line(&worker), "{ code: 'SQLITE_MISMATCH' }");
+        assert_eq!(endpoint_error_line(&IpcError::thrown_value("a,b", json!(["a", "b"]))), "[ 'a', 'b' ]");
+        // A thrown string or number: its text.
+        assert_eq!(endpoint_error_line(&IpcError::named("", "just text")), "just text");
+        // An Error: its stack's first line.
+        assert_eq!(endpoint_error_line(&IpcError::new("No such replay")), "Error: No such replay");
+        assert_eq!(endpoint_error_line(&IpcError::named("TypeError", "x is not a function")), "TypeError: x is not a function");
+    }
 }

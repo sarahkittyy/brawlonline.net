@@ -239,9 +239,6 @@ When the sidecar is gone, `true`.
 
 ## Needs from others
 
-- **App** (`app/src/host.rs`, `endpoint_error_line`): write an endpoint's rejection with
-  `log::ipc_rejection_line(&err)`; until it does, a thrown object is logged as its `String()`,
-  "[object Object]" (2026-12-15).
 - **Settings manager**: implement `changelog_version::LaunchVersionSettings` (`last_run_version`,
   `fresh_install`, `set_changelog_pending`, `set_last_run_version`).
 - **Updater**: implement `appimage_name::AppImageInstaller`; give `get_app_bootstrap` the update

@@ -1696,6 +1696,13 @@ missing EmissaryRecomp line, and its first launcher's own lines in the window). 
 by any second start (file times). Lifetimes: Electron 2.29-2.88 s, Tauri 0.17-0.46 s (open question
 in section 4, unchanged).
 
+**The "(ipc)" line of a rejection with an object.** `host.rs` `endpoint_error_line` now is
+ppo-platform's `log::ipc_rejection_line` (bf8ce2636, proved there against utils/ipc.ts in
+Electron). Checked: both launchers on scratch profiles, probes payload_values.js, log_ipc.js,
+replays.js and bridge.js (all "same"); main.log's "(ipc)" lines of that session the same 14 lines
+in the same order in both, `{ code: 'SQLITE_MISMATCH' }` twice where the Tauri launcher wrote
+`[object Object]` before (`fix7b\results\ipc`). App test `host::tests`.
+
 ### Next step
 
 The owner decides on the differences left ("Differences that remain") and on the second
