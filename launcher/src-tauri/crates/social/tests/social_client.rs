@@ -379,17 +379,35 @@ async fn feeds_asks_for_the_room_list_after_the_welcome_and_follows_its_changes(
     ppo_common::assert_json_eq!(fx.json()["feeds"], json!({ "rooms": true, "live": false }));
     ppo_common::assert_json_eq!(
         fx.events_of("feed")[0],
-        json!({ "type": "feed", "feed": "rooms", "list": { "online": 2, "rooms": [room("FFFF"), room("BBBB")], "updatedAt": "x" } })
+        json!({
+            "type": "feed",
+            "feed": "rooms",
+            "full": { "online": 2, "rooms": [room("BBBB")], "friendRooms": [room("FFFF")], "updatedAt": "x" },
+        })
     );
-    // Changes reach the renderer FEED_EMIT_MS after the last send, the latest list once.
+    // Changes reach the renderer FEED_EMIT_MS after the last send, as one patch from the list it has.
     fx.server
         .send(json!({ "type": "rooms", "patch": { "online": 3, "rooms": { "insert": [{ "at": 1, "item": room("CCCC") }] } } }))
         .await;
     fx.server.send(json!({ "type": "rooms", "patch": { "online": 4 } })).await;
     until(|| fx.events_of("feed").len() == 2).await;
-    let list = &fx.events_of("feed")[1]["list"];
-    assert_eq!(list["online"], 4);
-    ppo_common::assert_json_eq!(list["rooms"], json!([room("FFFF"), room("BBBB"), room("CCCC")]));
+    ppo_common::assert_json_eq!(
+        fx.events_of("feed")[1],
+        json!({
+            "type": "feed",
+            "feed": "rooms",
+            "patch": { "online": 4, "rooms": { "insert": [{ "at": 1, "item": room("CCCC") }] } },
+        })
+    );
+    // The server's whole list every minute, unchanged but for its time: nothing goes to the renderer.
+    let again = json!({ "online": 4, "rooms": [room("BBBB"), room("CCCC")], "friendRooms": [room("FFFF")], "updatedAt": "y" });
+    fx.server.send(json!({ "type": "rooms", "full": again })).await;
+    tokio::time::sleep(std::time::Duration::from_millis(2500)).await;
+    assert_eq!(fx.events_of("feed").len(), 2);
+    // A renderer that asks for a feed that is on gets its whole list again.
+    fx.client.set_feeds([Some(json!(true)), None]);
+    until(|| fx.events_of("feed").len() == 3).await;
+    ppo_common::assert_json_eq!(fx.events_of("feed")[2], json!({ "type": "feed", "feed": "rooms", "full": again }));
     fx.finish().await;
 }
 
@@ -404,7 +422,7 @@ async fn feeds_asks_for_the_live_games_while_wanted_and_drops_them_when_not() {
     fx.until(|s| s.feeds.is_some_and(|f| f.live)).await;
     ppo_common::assert_json_eq!(
         fx.events_of("feed").pop().unwrap(),
-        json!({ "type": "feed", "feed": "live", "list": { "games": [{ "id": "a" }] } })
+        json!({ "type": "feed", "feed": "live", "full": { "games": [{ "id": "a" }] } })
     );
     fx.client.set_feeds([None, Some(json!(false))]);
     assert_eq!(fx.state().feeds.map(|f| f.live), Some(false));

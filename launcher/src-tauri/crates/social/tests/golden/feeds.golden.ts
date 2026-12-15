@@ -1,11 +1,12 @@
 /**
  * src/social/feeds.ts's answers for crates/social (tests/golden.rs): lists and changes made from a fixed seed, given
- * as JSON text (a key named `__proto__` is a key like any other in what the server sends), and the list after each.
+ * as JSON text (a key named `__proto__` is a key like any other in what the server sends), and the list after each,
+ * with the changes from the list before to it that the launcher sends its page (diffFeed; null for none).
  *
  *   cd launcher
  *   node src-tauri/tools/golden/run.js src-tauri/crates/social/tests/golden/feeds.golden.ts > src-tauri/crates/social/tests/golden/feeds.json
  */
-import { applyFeedEvent, roomListOf } from "../../../../../src/social/feeds";
+import { applyFeedEvent, diffFeed, roomListOf } from "../../../../../src/social/feeds";
 
 let seed = 4242;
 const rand = (n: number) => {
@@ -129,7 +130,15 @@ for (let run = 0; run < 60; run++) {
       if (next !== undefined) {
         copy = next;
       }
-      cases.push({ copy: before, ev, after, rooms: next === undefined ? null : JSON.stringify(roomListOf(next)) });
+      const diff =
+        copy !== undefined && next !== undefined && before !== null ? diffFeed(JSON.parse(before), next) : undefined;
+      cases.push({
+        copy: before,
+        ev,
+        after,
+        rooms: next === undefined ? null : JSON.stringify(roomListOf(next)),
+        diff: diff === undefined ? null : JSON.stringify(diff),
+      });
     } catch (err) {
       error = `${(err as Error).name}: ${(err as Error).message}`;
       cases.push({ copy: before, ev, error });

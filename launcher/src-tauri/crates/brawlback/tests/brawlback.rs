@@ -1353,6 +1353,10 @@ async fn lists_brawlbacks_rooms_while_a_page_shows_them_and_says_which_it_can_pl
         // A room that closes leaves the list at the next look.
         third.leave();
         until(|| rooms_len(&a) == Some(2), "the list to follow", WAIT).await;
+        // The next look finds the same rooms: nothing goes to the page.
+        let states = a.d.lock().unwrap().states.len();
+        sleep(5500).await;
+        assert_eq!(a.d.lock().unwrap().states.len(), states);
 
         a.brawlback.watch_rooms(false);
         until(|| t.seen(&a).is_none(), "the link to close", WAIT).await;

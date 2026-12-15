@@ -23,7 +23,7 @@ use crate::crypto::{
     parse_plaintext, random_nonce, random_secret, seal, session_group, sign_kx, sign_message, to_hex, verify_kx,
     verify_message, MAX_BOX_BYTES,
 };
-use crate::feeds::{apply_feed_event, room_list_of, Obj};
+use crate::feeds::{apply_feed_event, diff_feed, Obj};
 use crate::payload;
 use crate::js::{date_parse, integer, json_stringify, safe_integer, slice_whole, string_of};
 use crate::search_found::parse_search_found;
@@ -452,6 +452,8 @@ struct Inner {
     feed_want: [Value; 2],
     /// Each feed's list as the server sent it this connection.
     feed_copies: [Option<Obj>; 2],
+    /// Each feed's list as the renderer has it (the last one sent to it), which the next send's changes go from.
+    feed_sent: [Option<Obj>; 2],
     /// Each feed's next send to the renderer (FEED_EMIT_MS apart).
     feed_emits: [Option<FeedEmit>; 2],
     /// The timer that will ask for the feeds, by its number.
@@ -614,6 +616,7 @@ impl SocialClient {
             ignore_ops: None,
             feed_want: [Value::Bool(true), Value::Bool(false)],
             feed_copies: [None, None],
+            feed_sent: [None, None],
             feed_emits: [None, None],
             feed_ask: None,
             next_timer: 0,
@@ -939,8 +942,20 @@ impl SocialClient {
 
     // ---------------------------------------------------------------- feeds
 
+    /// The live games feed's list (`GET /v1/live?builds=1`'s answer, kept by the server's changes) while it comes on
+    /// `uid`'s stream; `None` otherwise. Spectate looks a game up in it instead of fetching the whole list (board card,
+    /// 2026-12-15).
+    pub fn live_feed_list(&self, uid: &str) -> Option<Value> {
+        let s = self.section();
+        if s.uid.as_deref() != Some(uid) || !s.state.feeds.is_some_and(|f| f.get(Feed::Live)) {
+            return None;
+        }
+        s.feed_copies[feed_index(Feed::Live)].clone().map(Value::Object)
+    }
+
     /// Which feeds the renderer wants (feeds.rs); a field left out stays. A feed turned on sends its whole list within a
-    /// second or two; one turned off is dropped at once (its list is polled again).
+    /// second or two; one turned off is dropped at once (its list is polled again). A feed asked for that is on already
+    /// sends the renderer its whole list again (a renderer that has no copy to apply the changes to).
     ///
     /// `want`: `[rooms, live]`, each `None` when left out (`undefined`), else the value the page gave.
     pub fn set_feeds(&self, want: [Option<Value>; 2]) {
@@ -948,6 +963,13 @@ impl SocialClient {
         let mut changed = false;
         for (feed, on) in Feed::ALL.into_iter().zip(want) {
             let Some(on) = on else { continue };
+            let i = feed_index(feed);
+            // `on === true && this.feedWant[feed] === true && this.feedCopies[feed]`.
+            if on == Value::Bool(true) && s.feed_want[i] == Value::Bool(true) && s.feed_copies[i].is_some() {
+                s.feed_sent[i] = None;
+                s.emit_feed(feed);
+                continue;
+            }
             // `on === this.feedWant[feed]` (an object is only ever itself), `!on`: of the page's values.
             if payload::is_tagged(&on) && payload::tag_is_undefined(&on) {
                 continue;
@@ -1977,7 +1999,9 @@ impl Section<'_> {
         self.emit_feed(feed);
     }
 
-    /// Sends the feed's list to the renderer now, or once FEED_EMIT_MS have gone by since the last time.
+    /// Sends the feed's list to the renderer now, or once FEED_EMIT_MS have gone by since the last time: the whole list the
+    /// first time, then only what changed since the last send (feeds.rs diff_feed), and nothing when nothing did. The
+    /// server's whole list every minute and changes that undo each other within FEED_EMIT_MS send nothing.
     fn emit_feed(&mut self, feed: Feed) {
         let i = feed_index(feed);
         let now = now_of(self.shared);
@@ -2011,15 +2035,21 @@ impl Section<'_> {
             e.timer = None;
             e.at = now;
         }
-        if let Some(copy) = &self.feed_copies[i] {
-            let list = if feed == Feed::Rooms { room_list_of(copy) } else { copy.clone() };
-            self.emit(SocialEvent::Feed { feed, list });
+        let Some(copy) = &self.feed_copies[i] else { return };
+        let event = match &self.feed_sent[i] {
+            None => Some(SocialEvent::FeedFull { feed, full: copy.clone() }),
+            Some(sent) => diff_feed(sent, copy).map(|patch| SocialEvent::FeedPatch { feed, patch }),
+        };
+        self.feed_sent[i] = Some(copy.clone());
+        if let Some(event) = event {
+            self.emit(event);
         }
     }
 
     fn drop_feed(&mut self, feed: Feed) {
         let i = feed_index(feed);
         self.feed_copies[i] = None;
+        self.feed_sent[i] = None;
         self.feed_emits[i] = None;
         if let Some(mut feeds) = self.state.feeds.filter(|f| f.get(feed)) {
             feeds.set(feed, false);

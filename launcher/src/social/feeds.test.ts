@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyFeedEvent, applyKeyed, applyPatch, roomListOf } from "./feeds";
+import { applyFeedEvent, applyKeyed, applyPatch, diffFeed, diffKeyed as diffKeyedOfFeeds, roomListOf } from "./feeds";
 
 const room = (code: string, players: number) => ({ code, players });
 
@@ -85,6 +85,66 @@ describe("feeds", () => {
       const a = make();
       const b = make();
       expect(applyKeyed(a, diffKeyed(a, b), "id")).toEqual(b);
+    }
+  });
+
+  it("makes the changes the server makes, which give the new list back", () => {
+    // diff_keyed's own cases (accounts feeds.rs).
+    const a = [room("AAAA", 1), room("BBBB", 2), room("CCCC", 3)];
+    expect(
+      diffKeyedOfFeeds(
+        a,
+        a.map((r) => ({ ...r })),
+        "code",
+      ),
+    ).toBeUndefined();
+    expect(diffKeyedOfFeeds(a, [room("DDDD", 1), room("AAAA", 1), room("CCCC", 4)], "code")).toEqual({
+      remove: ["BBBB"],
+      update: [room("CCCC", 4)],
+      insert: [{ at: 0, item: room("DDDD", 1) }],
+    });
+    expect(diffKeyedOfFeeds(a, [room("CCCC", 3), room("AAAA", 1)], "code")).toEqual({
+      remove: ["BBBB"],
+      order: ["CCCC", "AAAA"],
+    });
+    expect(diffKeyedOfFeeds(a, [room("AAAA", 1), room("AAAA", 2)], "code")).toEqual({
+      all: [room("AAAA", 1), room("AAAA", 2)],
+    });
+
+    // Whole lists: unchanged (a new copy, another updatedAt) is nothing; a field gone is null.
+    const base = { online: 3, rooms: a, yourRoom: { code: "AAAA" }, updatedAt: "1" };
+    expect(diffFeed(base, { ...base, rooms: a.map((r) => ({ ...r })), updatedAt: "2" })).toBeUndefined();
+    expect(diffFeed(base, { online: 4, rooms: a, updatedAt: "1" })).toEqual({ online: 4, yourRoom: null });
+    expect(diffFeed({ online: 1 }, { online: 1, games: [{ id: "x" }] })).toEqual({ games: { all: [{ id: "x" }] } });
+
+    let seed = 777;
+    const rand = (n: number) => {
+      seed = (seed * 1103515245 + 12345) % 2 ** 31;
+      return seed % n;
+    };
+    const make = () => {
+      const list: Record<string, unknown> = { online: rand(4) };
+      if (rand(2)) {
+        list.yourRoom = { code: String(rand(3)) };
+      }
+      for (const [field, key] of [
+        ["rooms", "code"],
+        ["games", "id"],
+      ]) {
+        const ids = Array.from({ length: 12 }, (_, i) => String(i)).filter(() => rand(3) > 0);
+        for (let i = ids.length - 1; i > 0; i--) {
+          const j = rand(i + 1);
+          [ids[i], ids[j]] = [ids[j], ids[i]];
+        }
+        list[field] = ids.map((id) => ({ [key]: id, v: rand(3) }));
+      }
+      return list;
+    };
+    for (let n = 0; n < 2000; n++) {
+      const old = make();
+      const next = make();
+      const patch = diffFeed(old, next);
+      expect(patch ? applyPatch(old, patch) : old).toEqual(next);
     }
   });
 

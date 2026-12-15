@@ -10,7 +10,7 @@
 | `chat_text.ts` | `src/chat_text.rs` | 4 / 4 ("chat text" of crypto.test.ts) | `chat_text.json`: 1755 strings, 717 byte strings |
 | `chat_history.ts` | `src/chat_history.rs` | 10 / 10 | `files.json`: 52 steps of writes with evictions (every file compared), 61 pages and 5 lists read from the TypeScript's files, 54 stored lines, 20 proofs |
 | `shared_files.ts` | `src/shared_files.rs` | 2 / 2 ("shared chat files" of social_client.test.ts) | `files.json`: 5 lists written, 16 files read, 15 identity key files |
-| `feeds.ts` | `src/feeds.rs` | 7 / 7 | `feeds.json`: 360 events (whole lists, changes, values that are neither) on lists made from a seed, 299 of which change the list; the list and the room list after each |
+| `feeds.ts` | `src/feeds.rs` | 8 / 8 | `feeds.json`: 360 events (whole lists, changes, values that are neither) on lists made from a seed, 299 of which change the list; the list and the room list after each, and for the 296 with a list before, the changes the launcher sends its page (`diffFeed`) |
 | `search_found.ts` | `src/search_found.rs` | - (it has none; a case of social_client.test.ts covers it) | `stream.json`: 1 |
 | `social_client.ts` | `src/social_client.rs` | 30 / 30 (`tests/social_client.rs`: "global chat" 7, "feeds" 3, the other 15 of "social client", "friends and the account's ignore list" 5) | `wire.json`: 26 requests of a fixed run, as they arrived at a TCP server; `stream.json`: 17 steps (5 refusals of the stream with their waits, a welcome in pieces, 34 events, line endings, a stream that ends, 4 refusals for good, a ban), after each the state as the page gets it, the events, the waits and the log lines |
 | `types.ts` | `src/types.rs` | - | the states and events of `stream.json` |

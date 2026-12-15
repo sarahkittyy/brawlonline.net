@@ -967,7 +967,9 @@ impl Ctx<'_> {
             ServerEvent::MatchFound(found) => self.on_match_found(found),
             ServerEvent::MatchCancelled { match_id, reason } => self.on_match_cancelled(&match_id, &reason),
             ServerEvent::GameLobbyList { lobbies } => {
-                if self.st.watching_rooms {
+                // Asked for every ROOMS_EVERY_MS while a page lists the rooms (Brawlback's server has no
+                // feed of them): the same list again changes nothing, and sends the page nothing.
+                if self.st.watching_rooms && self.st.rooms.as_ref() != Some(&lobbies) {
                     self.st.rooms = Some(lobbies);
                     self.changed();
                 }

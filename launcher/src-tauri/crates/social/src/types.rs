@@ -516,12 +516,22 @@ pub enum SocialEvent {
     SearchFound(SearchFound),
     /// The player's search of several games ended without a match (it waited too long, or its launcher was gone).
     SearchEnded,
-    /// A feed's list (feeds.rs), at most every FEED_EMIT_MS: for `rooms` what `GET /v1/rooms`
-    /// answers (RoomList) with `liveGames` (the live games' count), for `live` what
-    /// `GET /v1/live?builds=1` does (LiveList).
-    Feed {
+    /// A feed's whole list (feeds.rs), as the server's feed carries it: for `rooms` what
+    /// `GET /v1/rooms` answers (RoomList) with `liveGames` (the live games' count) and the
+    /// friends-only rooms apart in `friendRooms` (roomListOf puts them first), for `live` what
+    /// `GET /v1/live?builds=1` does (LiveList). The first send, or after setFeeds asked again for a
+    /// feed that is on.
+    #[serde(rename = "feed")]
+    FeedFull {
         feed: Feed,
-        list: serde_json::Map<String, Value>,
+        full: serde_json::Map<String, Value>,
+    },
+    /// What changed in a feed's list since its last event (applyPatch), at most every
+    /// FEED_EMIT_MS and only when something did.
+    #[serde(rename = "feed")]
+    FeedPatch {
+        feed: Feed,
+        patch: serde_json::Map<String, Value>,
     },
 }
 

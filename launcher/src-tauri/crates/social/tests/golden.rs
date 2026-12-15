@@ -314,12 +314,13 @@ fn the_identity_key_file_is_read_as_the_typescript_reads_it() {
 
 #[test]
 fn feed_lists_change_as_the_typescripts_do() {
-    use ppo_social::feeds::{apply_feed_event, room_list_of};
+    use ppo_social::feeds::{apply_feed_event, diff_feed, room_list_of};
     use ppo_social::js::json_stringify;
     let g = golden("feeds.json");
     let cases = g["cases"].as_array().unwrap();
     assert_eq!(cases.len(), 360);
     let mut changed = 0;
+    let mut diffs = 0;
     for c in cases {
         assert!(c.get("error").is_none(), "{c}");
         let copy: Option<serde_json::Map<String, Value>> = c["copy"].as_str().map(|text| serde_json::from_str(text).unwrap());
@@ -329,7 +330,15 @@ fn feed_lists_change_as_the_typescripts_do() {
         assert_eq!(after.as_deref(), c["after"].as_str(), "the list after {} on {}", c["ev"], c["copy"]);
         let rooms = next.as_ref().map(|next| json_stringify(&Value::Object(room_list_of(next))));
         assert_eq!(rooms.as_deref(), c["rooms"].as_str(), "the room list of {}", c["after"]);
+        // What the launcher sends its page for that change.
+        let diff = match (&copy, &next) {
+            (Some(copy), Some(next)) => diff_feed(copy, next).map(|d| json_stringify(&Value::Object(d))),
+            _ => None,
+        };
+        assert_eq!(diff.as_deref(), c["diff"].as_str(), "the changes from {} to {}", c["copy"], c["after"]);
+        diffs += diff.is_some() as usize;
         changed += next.is_some() as usize;
     }
     assert_eq!(changed, 299);
+    assert_eq!(diffs, 296);
 }

@@ -321,14 +321,33 @@ describe("social client", () => {
       expect(feedEvents()[0]).toEqual({
         type: "feed",
         feed: "rooms",
-        list: { online: 2, rooms: [room("FFFF"), room("BBBB")], updatedAt: "x" },
+        full: { online: 2, rooms: [room("BBBB")], friendRooms: [room("FFFF")], updatedAt: "x" },
       });
-      // Changes reach the renderer FEED_EMIT_MS after the last send, the latest list once.
+      // Changes reach the renderer FEED_EMIT_MS after the last send, as one patch from the list it has.
       server.send({ type: "rooms", patch: { online: 3, rooms: { insert: [{ at: 1, item: room("CCCC") }] } } });
       server.send({ type: "rooms", patch: { online: 4 } });
       await until(() => feedEvents().length === 2);
-      expect(feedEvents()[1].list).toMatchObject({ online: 4, rooms: [room("FFFF"), room("BBBB"), room("CCCC")] });
-    }, 10_000);
+      expect(feedEvents()[1]).toEqual({
+        type: "feed",
+        feed: "rooms",
+        patch: { online: 4, rooms: { insert: [{ at: 1, item: room("CCCC") }] } },
+      });
+      // The server's whole list every minute, unchanged but for its time: nothing goes to the renderer.
+      server.send({
+        type: "rooms",
+        full: { online: 4, rooms: [room("BBBB"), room("CCCC")], friendRooms: [room("FFFF")], updatedAt: "y" },
+      });
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      expect(feedEvents().length).toBe(2);
+      // A renderer that asks for a feed that is on gets its whole list again.
+      client.setFeeds({ rooms: true });
+      await until(() => feedEvents().length === 3);
+      expect(feedEvents()[2]).toEqual({
+        type: "feed",
+        feed: "rooms",
+        full: { online: 4, rooms: [room("BBBB"), room("CCCC")], friendRooms: [room("FFFF")], updatedAt: "y" },
+      });
+    }, 15_000);
 
     it("asks for the live games while wanted and drops them when not", async () => {
       await until(() => feedPosts().length === 1);
@@ -337,7 +356,7 @@ describe("social client", () => {
       expect(feedPosts()[1]).toEqual({ rooms: true, live: true });
       server.send({ type: "live", full: { games: [{ id: "a" }] } });
       await until(() => client.getState().feeds?.live === true);
-      expect(feedEvents().at(-1)).toEqual({ type: "feed", feed: "live", list: { games: [{ id: "a" }] } });
+      expect(feedEvents().at(-1)).toEqual({ type: "feed", feed: "live", full: { games: [{ id: "a" }] } });
       client.setFeeds({ live: false });
       expect(client.getState().feeds?.live).toBe(false);
       await until(() => feedPosts().length === 3);

@@ -119,6 +119,110 @@ pub fn apply_feed_event(copy: Option<&Obj>, ev: &Value) -> Option<Obj> {
     }
 }
 
+/// Fields only a server's `full` carries (its feeds.rs FULL_ONLY): left out of the changes sent to the page.
+const FULL_ONLY: [&str; 1] = ["updatedAt"];
+
+/// The lists [`diff_feed`] sends as changes by key: `KEYED`'s own fields (`hasOwnProperty`), unlike [`keyed`].
+fn keyed_own(field: &str) -> Option<&'static str> {
+    match field {
+        "rooms" | "modRooms" => Some("code"),
+        "games" => Some("id"),
+        _ => None,
+    }
+}
+
+fn whole(list: &[Value]) -> Obj {
+    let mut out = Obj::new();
+    out.insert("all".into(), Value::Array(list.to_vec()));
+    out
+}
+
+/// What turns list `old` into `next`, items told apart by their `key` field, as the server's diff_keyed makes it;
+/// `None` when they are the same. Items without the key, or with one used twice, can't be told apart: `{all}`.
+pub fn diff_keyed(old: &[Value], next: &[Value], key: &str) -> Option<Obj> {
+    if old == next {
+        return None;
+    }
+    let keys = |list: &[Value]| -> Option<Vec<String>> {
+        let ks: Vec<String> = list.iter().map(|i| key_of(i, key).map(str::to_owned)).collect::<Option<_>>()?;
+        let set: std::collections::HashSet<&str> = ks.iter().map(String::as_str).collect();
+        (set.len() == ks.len()).then_some(ks)
+    };
+    let (Some(old_keys), Some(next_keys)) = (keys(old), keys(next)) else {
+        return Some(whole(next));
+    };
+    let old_at: std::collections::HashMap<&str, usize> = old_keys.iter().enumerate().map(|(i, k)| (k.as_str(), i)).collect();
+    let next_set: std::collections::HashSet<&str> = next_keys.iter().map(String::as_str).collect();
+    let remove: Vec<Value> = old_keys.iter().filter(|k| !next_set.contains(k.as_str())).map(|k| Value::String(k.clone())).collect();
+    let mut update = Vec::new();
+    let mut insert = Vec::new();
+    let mut kept = Vec::new();
+    for (i, (k, item)) in next_keys.iter().zip(next).enumerate() {
+        match old_at.get(k.as_str()) {
+            None => {
+                let mut e = Obj::new();
+                e.insert("at".into(), Value::from(i));
+                e.insert("item".into(), item.clone());
+                insert.push(Value::Object(e));
+            }
+            Some(&j) => {
+                kept.push(j);
+                if old[j] != *item {
+                    update.push(item.clone());
+                }
+            }
+        }
+    }
+    let mut out = Obj::new();
+    if !remove.is_empty() {
+        out.insert("remove".into(), Value::Array(remove));
+    }
+    if !update.is_empty() {
+        out.insert("update".into(), Value::Array(update));
+    }
+    if !insert.is_empty() {
+        out.insert("insert".into(), Value::Array(insert));
+    }
+    // The kept items' old places, in their new order: rising unless they moved among themselves.
+    if kept.windows(2).any(|w| w[0] > w[1]) {
+        out.insert("order".into(), Value::Array(next_keys.into_iter().map(Value::String).collect()));
+    }
+    Some(out)
+}
+
+/// The patch from list `old` to list `next` that [`apply_patch`] applies, as the server's diff makes it (each top-level
+/// field that changed, `null` when gone, a keyed list's changes); `None` when nothing but FULL_ONLY's fields changed.
+/// The launcher sends its page these instead of the whole list (about 120 KB at 500 online), and nothing when unchanged.
+pub fn diff_feed(old: &Obj, next: &Obj) -> Option<Obj> {
+    let mut out = Obj::new();
+    for (k, v) in next {
+        let before = old.get(k);
+        if FULL_ONLY.contains(&k.as_str()) || before == Some(v) {
+            continue;
+        }
+        match (keyed_own(k), v) {
+            (Some(key), Value::Array(list)) => {
+                let d = match before {
+                    Some(Value::Array(before)) => diff_keyed(before, list, key),
+                    _ => Some(whole(list)),
+                };
+                if let Some(d) = d {
+                    out.insert(k.clone(), Value::Object(d));
+                }
+            }
+            _ => {
+                out.insert(k.clone(), v.clone());
+            }
+        }
+    }
+    for k in old.keys() {
+        if !next.contains_key(k) && !FULL_ONLY.contains(&k.as_str()) {
+            out.insert(k.clone(), Value::Null);
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
 /// The room list as `GET /v1/rooms` answers it, from the feed's copy: the friends-only rooms the player may see go
 /// first, as the server puts them.
 pub fn room_list_of(copy: &Obj) -> Obj {
@@ -236,6 +340,72 @@ mod tests {
             let a = make();
             let b = make();
             ppo_common::assert_json_eq!(apply_keyed(&a, &diff_keyed(&a, &b), "id"), b);
+        }
+    }
+
+    #[test]
+    fn makes_the_changes_the_server_makes_which_give_the_new_list_back() {
+        // diff_keyed's own cases (accounts feeds.rs).
+        let a = vec![room("AAAA", 1), room("BBBB", 2), room("CCCC", 3)];
+        assert_eq!(super::diff_keyed(&a, &a.clone(), "code"), None);
+        ppo_common::assert_json_eq!(
+            Value::Object(super::diff_keyed(&a, &[room("DDDD", 1), room("AAAA", 1), room("CCCC", 4)], "code").unwrap()),
+            json!({ "remove": ["BBBB"], "update": [room("CCCC", 4)], "insert": [{ "at": 0, "item": room("DDDD", 1) }] })
+        );
+        ppo_common::assert_json_eq!(
+            Value::Object(super::diff_keyed(&a, &[room("CCCC", 3), room("AAAA", 1)], "code").unwrap()),
+            json!({ "remove": ["BBBB"], "order": ["CCCC", "AAAA"] })
+        );
+        ppo_common::assert_json_eq!(
+            Value::Object(super::diff_keyed(&a, &[room("AAAA", 1), room("AAAA", 2)], "code").unwrap()),
+            json!({ "all": [room("AAAA", 1), room("AAAA", 2)] })
+        );
+
+        // Whole lists: unchanged (another updatedAt) is nothing; a field gone is null.
+        let base = obj(json!({ "online": 3, "rooms": a, "yourRoom": { "code": "AAAA" }, "updatedAt": "1" }));
+        let mut again = base.clone();
+        again.insert("updatedAt".into(), json!("2"));
+        assert_eq!(diff_feed(&base, &again), None);
+        ppo_common::assert_json_eq!(
+            Value::Object(diff_feed(&base, &obj(json!({ "online": 4, "rooms": a, "updatedAt": "1" }))).unwrap()),
+            json!({ "online": 4, "yourRoom": null })
+        );
+        ppo_common::assert_json_eq!(
+            Value::Object(diff_feed(&obj(json!({ "online": 1 })), &obj(json!({ "online": 1, "games": [{ "id": "x" }] }))).unwrap()),
+            json!({ "games": { "all": [{ "id": "x" }] } })
+        );
+
+        let mut seed: f64 = 777.0;
+        let mut rand = move |n: usize| {
+            seed = (seed * 1103515245.0 + 12345.0) % 2147483648.0;
+            (seed % n as f64) as usize
+        };
+        let mut make = move || {
+            let mut list = Obj::new();
+            list.insert("online".into(), json!(rand(4)));
+            if rand(2) == 1 {
+                list.insert("yourRoom".into(), json!({ "code": rand(3).to_string() }));
+            }
+            for (field, key) in [("rooms", "code"), ("games", "id")] {
+                let mut ids: Vec<String> = (0..12).map(|i| i.to_string()).filter(|_| rand(3) > 0).collect();
+                for i in (1..ids.len()).rev() {
+                    let j = rand(i + 1);
+                    ids.swap(i, j);
+                }
+                let items: Vec<Value> = ids.iter().map(|id| json!({ key: id, "v": rand(3) })).collect();
+                list.insert(field.into(), Value::Array(items));
+            }
+            list
+        };
+        for _ in 0..2000 {
+            let old = make();
+            let next = make();
+            let back = match diff_feed(&old, &next) {
+                Some(patch) => apply_patch(&old, &patch),
+                None => old.clone(),
+            };
+            // The same fields and values; a field put back comes last, as in the page's copy (keys in any order).
+            assert_eq!(Value::Object(back), Value::Object(next));
         }
     }
 
