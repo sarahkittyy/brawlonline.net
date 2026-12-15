@@ -199,7 +199,8 @@ void CEXIMemoryCard::SetupGciFolder(const Memcard::HeaderData& header_data)
     {
       // A lobby's start (docs/design/room-lobby.md): every player's card has the room's save, the
       // host's .gci files the launcher put in the start save's folder (bug report #485), else
-      // nothing. Only the host's goes back, to its store (the files of the same names).
+      // nothing. Only the host's goes back, to its store (the files of the same names), also when
+      // it started with none (bug report #725: a store with no save yet never got its first).
       session_dir = File::GetUserPath(D_GCUSER_IDX) + "Session" DIR_SEP;
       File::DeleteDirRecursively(session_dir);
       File::CreateFullPath(session_dir);
@@ -218,13 +219,13 @@ void CEXIMemoryCard::SetupGciFolder(const Memcard::HeaderData& header_data)
             WARN_LOG_FMT(EXPANSIONINTERFACE, "Memory card {}: {} could not be copied", m_card_slot,
                          e.physicalName);
         }
-        if (Machine::KeepsStartSave() && hash.size() >= 16)
-        {
-          write_back = true;
-          write_back_dir = File::GetUserPath(D_USER_IDX) + "Saves" DIR_SEP + hash.substr(0, 16) +
-                           DIR_SEP "GC" DIR_SEP;
-          File::CreateFullPath(write_back_dir);
-        }
+      }
+      if (Machine::KeepsStartSave() && hash.size() >= 16)
+      {
+        write_back = true;
+        write_back_dir = File::GetUserPath(D_USER_IDX) + "Saves" DIR_SEP + hash.substr(0, 16) +
+                         DIR_SEP "GC" DIR_SEP;
+        File::CreateFullPath(write_back_dir);
       }
       INFO_LOG_FMT(EXPANSIONINTERFACE,
                    "Memory card {}: a lobby's start, {} save file(s) of the room's{}", m_card_slot,

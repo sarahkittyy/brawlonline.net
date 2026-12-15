@@ -10242,7 +10242,7 @@ std::string BlankStartSave()
 
 bool KeepsStartSave()
 {
-  return !BlankStartSave().empty() && s.opts.keep_save;
+  return StartsBlank() && s.opts.keep_save;
 }
 
 bool IsArmed()
