@@ -1,5 +1,10 @@
 //! The tests' stand-ins: the fake `fetch` of accounts.test.ts as a real HTTP/1.1 server on this
 //! computer, its reversible cipher, and scratch folders.
+//!
+//! On Windows the server listens on a named pipe, not on a port of 127.0.0.1, and `Server::client` is
+//! the accounts client whose fetch (Node's, ppo-http's undici) reaches it with `connect: { socketPath }`
+//! (the same requests): connections of the PC these tests are developed on to itself stop getting
+//! through for minutes at a time. Elsewhere it listens on 127.0.0.1.
 
 #![allow(dead_code)]
 
@@ -9,8 +14,8 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::net::TcpListener;
 
 pub const UID: &str = "0b6f2a5e-0000-4000-8000-000000000001";
 
@@ -96,13 +101,42 @@ type Handler = Arc<dyn Fn(&Call) -> Reply + Send + Sync>;
 
 #[derive(Clone)]
 pub struct Server {
+    /// The port in the server's address. On Windows nothing listens on it (the pipe does): it only
+    /// names the server in the requests' `Host`.
     pub port: u16,
     calls: Arc<Mutex<Vec<Call>>>,
+    #[cfg(windows)]
+    pipe: String,
 }
+
+static NEXT_SERVER: AtomicU32 = AtomicU32::new(0);
 
 impl Server {
     /// Answers every request with what `handler` says.
+    #[cfg(windows)]
     pub async fn start(handler: impl Fn(&Call) -> Reply + Send + Sync + 'static) -> Server {
+        use tokio::net::windows::named_pipe::ServerOptions;
+        let n = NEXT_SERVER.fetch_add(1, Ordering::SeqCst);
+        let pipe = format!(r"\\.\pipe\ppo-accounts-test-{}-{n}", std::process::id());
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let handler: Handler = Arc::new(handler);
+        let recorded = calls.clone();
+        // An instance takes a connection from the moment it is made: the first waits before this
+        // returns (a client that finds every instance busy waits for one, as Node's does).
+        let mut waiting = ServerOptions::new().first_pipe_instance(true).create(&pipe).unwrap();
+        let path = pipe.clone();
+        tokio::spawn(async move {
+            while waiting.connect().await.is_ok() {
+                let next = ServerOptions::new().create(&path).unwrap();
+                tokio::spawn(serve(std::mem::replace(&mut waiting, next), handler.clone(), recorded.clone()));
+            }
+        });
+        Server { port: 41000 + n as u16, calls, pipe }
+    }
+
+    #[cfg(not(windows))]
+    pub async fn start(handler: impl Fn(&Call) -> Reply + Send + Sync + 'static) -> Server {
+        NEXT_SERVER.fetch_add(1, Ordering::SeqCst);
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         let calls = Arc::new(Mutex::new(Vec::new()));
@@ -114,6 +148,16 @@ impl Server {
             }
         });
         Server { port, calls }
+    }
+
+    /// The accounts client of the tests (`new AccountsHttpClient(baseUrl, userAgent, fetchImpl)`): its
+    /// requests go to this server (on Windows through its pipe).
+    pub fn client(&self, user_agent: &str) -> ppo_accounts::client::AccountsHttpClient {
+        #[cfg(windows)]
+        let fetch = ppo_accounts::fetch::Fetch::with_socket_path(self.pipe.clone());
+        #[cfg(not(windows))]
+        let fetch = ppo_accounts::fetch::Fetch::default();
+        ppo_accounts::client::AccountsHttpClient::with_http(self.url(), user_agent, Arc::new(fetch))
     }
 
     /// `fakeFetch(routes)`: an answer by `"<METHOD> <path>"`, a 404 for any other request.
@@ -145,7 +189,7 @@ pub async fn unreachable_url() -> String {
     format!("http://127.0.0.1:{port}")
 }
 
-async fn serve(mut socket: TcpStream, handler: Handler, calls: Arc<Mutex<Vec<Call>>>) {
+async fn serve(mut socket: impl AsyncRead + AsyncWrite + Unpin, handler: Handler, calls: Arc<Mutex<Vec<Call>>>) {
     let mut buf: Vec<u8> = Vec::new();
     loop {
         let (head_end, length) = loop {

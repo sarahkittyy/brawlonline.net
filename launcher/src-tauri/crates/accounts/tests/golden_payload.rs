@@ -53,6 +53,11 @@ async fn serve(requests: Arc<Mutex<Vec<String>>>) -> u16 {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_endpoints_take_any_payload_as_the_original_did() {
+    // The endpoints reach the script's server over TCP (setup.ts' client takes the process's fetch, with no socketPath): run again only when connections of this computer to itself did not get through.
+    ppo_common::testing::loopback::again_when_held_up("the_endpoints_take_any_payload_as_the_original_did", the_endpoints_take_any_payload_as_the_original_did_once).await;
+}
+
+async fn the_endpoints_take_any_payload_as_the_original_did_once() {
     let g: Value = serde_json::from_str(include_str!("golden/payload.json")).unwrap();
     std::env::set_var("TZ", g["zone"].as_str().unwrap());
     let captured = ppo_core::log::capture();

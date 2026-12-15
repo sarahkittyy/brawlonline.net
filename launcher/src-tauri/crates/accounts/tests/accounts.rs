@@ -24,7 +24,7 @@ fn js(value: Value) -> Js {
 }
 
 fn manager(server: &Server, store: &Arc<SessionStore>) -> AccountsManager {
-    AccountsManager::new(AccountsHttpClient::new(server.url(), "test"), store.clone())
+    AccountsManager::new(server.client("test"), store.clone())
 }
 
 fn error_of(result: &AccountsResult<Js>) -> &AccountsErrorBody {
@@ -398,7 +398,7 @@ async fn sends_rulesets_without_the_special_rows_and_stamina_type_they_do_not_us
         ("PUT /v1/me/ruleset-drafts/d1", Box::new(|_| Reply::json(200, json!({ "id": "d1" })))),
     ])
     .await;
-    let client = AccountsHttpClient::new(server.url(), "test");
+    let client = server.client("test");
     let plain = default_ruleset();
     client.publish_ruleset("tok", &js(json!({ "ruleset": plain }))).await.unwrap();
     client.create_ruleset_draft("tok", &js(json!({ "ruleset": plain }))).await.unwrap();
@@ -487,7 +487,7 @@ async fn asks_again_after_a_start_answer_that_never_reached_the_server_and_drops
     let now = Arc::new(AtomicU64::new(1_000));
     let clock = now.clone();
     let manager =
-        AccountsManager::with_clock(AccountsHttpClient::new(server.url(), "test"), store.clone(), move || clock.load(Ordering::SeqCst) as f64);
+        AccountsManager::with_clock(server.client("test"), store.clone(), move || clock.load(Ordering::SeqCst) as f64);
 
     manager.prefetch_at_start(UID);
     until(|| server.calls().len() == 2).await;

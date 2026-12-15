@@ -7,7 +7,6 @@
 mod common;
 
 use common::{Reply, Server, TempDir, UID};
-use ppo_accounts::client::AccountsHttpClient;
 use ppo_accounts::session_store::SessionStore;
 use ppo_accounts::AccountsManager;
 use serde_json::json;
@@ -23,7 +22,7 @@ async fn the_public_user_is_asked_for_before_the_account() {
     let mut orders = Vec::new();
     for run in 0..20 {
         // A new manager each time: new connections, as at a start.
-        let manager = AccountsManager::new(AccountsHttpClient::new(server.url(), "test"), store.clone());
+        let manager = AccountsManager::new(server.client("test"), store.clone());
         manager.prefetch_at_start(UID);
         let started = Instant::now();
         while server.calls().len() < 2 * (run + 1) {

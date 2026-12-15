@@ -23,8 +23,9 @@ endpoints, 3 beside the real Electron, 1 prefetch order, 1 session race).
 ### Tests and golden files
 
 - `accounts.test.ts`: 17 of 17 cases, in `tests/accounts.rs` under the same names (snake_case),
-  against a real HTTP server on 127.0.0.1 in place of the fake `fetch`, with the test's
-  reversible cipher.
+  against a real HTTP server in place of the fake `fetch` (on Windows behind a named pipe, the
+  client given a fetch with `socketPath`: `tests/common/mod.rs`; elsewhere on 127.0.0.1), with the
+  test's reversible cipher.
 - `tests/golden/wire.golden.ts` -> `wire.json`, replayed by `tests/wire.rs`: the TypeScript
   manager and client with Node's fetch against a raw TCP server. 109 calls (all 56 manager methods
   and `client.userJson`, with odd and missing arguments) send the same request line, headers in
@@ -45,11 +46,20 @@ endpoints, 3 beside the real Electron, 1 prefetch order, 1 session race).
 - `tests/electron_live.rs` with `tests/golden/safe_storage.probe.js`, run by the launcher's own
   Electron 34 (`node_modules/electron/dist/electron.exe`, `app.setPath("userData", <scratch>)`),
   Windows only; skipped with a line on stderr when that Electron is not installed.
-- `tests/prefetch_order.rs`: `prefetch_at_start` 20 times on a 4-thread runtime against a TCP
-  stand-in; the public user's request is accepted and read before `me`'s every time.
+- `tests/prefetch_order.rs`: `prefetch_at_start` 20 times on a 4-thread runtime against the same
+  stand-in (a named pipe on Windows); the public user's request is accepted and read before `me`'s every time.
   `tests/golden/prefetch_order.probe.ts` (not a golden: it prints a tally) runs the original the
   same way: 40 runs of 40 in that order. With the two requests spawned as two plain tasks the
   test failed (both orders seen).
+- On TCP, and why: `tests/wire.rs` (its cases reach two servers and a port nothing listens on, and
+  its endpoint cases, like `tests/endpoints.rs` and `tests/golden_payload.rs`, go through setup.ts'
+  client, which takes the process's fetch). Connections of the PC these tests are developed on to
+  itself stop getting through for minutes at a time: `wire.rs` runs a case that differs again only
+  when `ppo_common::testing::loopback`'s watcher saw a connection not get through while it ran or
+  fewer requests arrived than the TypeScript's sent (at most 3 times, each printed with its reason;
+  until 2026-12-14 any case that took 2 s or more was run again, up to 30 times); `endpoints.rs` and
+  `golden_payload.rs` run whole again only on the watcher's word. In a run during such a stretch 4
+  of wire.rs' cases were run again once and then passed.
 - `tests/session_race.rs`: `set` and `delete` at once, 200 times: every run ends as one of the
   original's outcomes (tests/golden/session_race.probe.ts, run 400 times), and a failed rename
   does come (with the former one-save-at-a-time lock it never did: 2000 runs, the test failed).

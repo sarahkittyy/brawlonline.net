@@ -2,6 +2,7 @@
 //! against a raw TCP server): the same calls here send the same requests, byte for byte, read the
 //! same answers the same way, and leave the same sessions file.
 
+use ppo_common::testing::loopback;
 use ppo_accounts::client::{AccountsHttpClient, Thrown};
 use ppo_accounts::fetch::Fetch;
 use ppo_accounts::session_store::SessionStore;
@@ -499,22 +500,44 @@ fn differences(what: &str, expected: &Value, ran: &Ran, requests: bool) -> Vec<S
     out
 }
 
-/// Runs a case and compares it. On this computer a connection to 127.0.0.1 is at times not made
-/// (the script that made the golden file meets the same, and runs such a case again): a run in
-/// which fewer requests arrived than the TypeScript's sent is run again.
+/// Runs a case and compares it. It stays on TCP (its cases reach two servers and a port nothing listens
+/// on, and the endpoints' cases go through setup.ts' client, which has no socketPath), and on the PC
+/// this is developed on connections of this computer to itself stop getting through for minutes at a
+/// time (the script that made the golden file met the same, and ran such a case again). A case that
+/// differs is run again only when a connection did not get through: ppo_common::testing::loopback's
+/// watcher saw one not get through while it ran, or fewer requests reached the server than the
+/// TypeScript's sent. At most `loopback::AGAIN` times, each printed with its reason.
 async fn check(rig: &Rig, seed: &Value, what: &str, case: &Value, expected: &Value, requests: bool) -> Vec<String> {
     let want = if requests { expected["requests"].as_array().map_or(0, Vec::len) } else { expected["asked"].as_u64().unwrap_or(0) as usize };
-    for tries in 1.. {
-        let began = std::time::Instant::now();
+    let mut again = 0;
+    loop {
+        let began = loopback::start();
         let ran = run(rig, seed, case).await;
         let differ = differences(what, expected, &ran, requests);
-        if differ.is_empty() || (ran.requests.len() >= want && began.elapsed().as_secs() < 2) || tries == 30 {
+        if differ.is_empty() || again == loopback::AGAIN {
             return differ;
         }
-        eprintln!("{what}: no connection ({} of {want} requests in {:?}), again", ran.requests.len(), began.elapsed());
-        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+        let Some(reason) = not_through(began, ran.requests.len(), want).await else { return differ };
+        again += 1;
+        loopback::say(&format!("{what}: {reason}; running it again once connections get through ({again} of {})", loopback::AGAIN));
+        through().await;
     }
-    unreachable!()
+}
+
+/// Why a run that differs is taken for one whose connection did not get through, if it is.
+async fn not_through(began: std::time::Instant, arrived: usize, want: usize) -> Option<String> {
+    if tokio::task::spawn_blocking(move || loopback::held_up_since(began)).await.unwrap() {
+        Some(format!("a connection of this computer to itself did not get through while it ran ({arrived} of {want} requests arrived)"))
+    } else if arrived < want {
+        Some(format!("{arrived} of {want} requests reached the server (a connection that was not made)"))
+    } else {
+        None
+    }
+}
+
+/// Until connections of this computer to itself get through (at most `loopback::WAIT`).
+async fn through() {
+    tokio::task::spawn_blocking(|| loopback::wait_until_through(loopback::WAIT)).await.unwrap();
 }
 
 fn report(differences: Vec<String>, cases: usize) {
@@ -575,19 +598,25 @@ async fn the_15_seconds_end_as_in_the_typescript() {
     let rigs = [Rig::new().await, Rig::new().await, Rig::new().await, Rig::new().await];
     let slow: Vec<&Value> = golden["failures"].as_array().unwrap().iter().filter(|case| case.get("slow").is_some()).collect();
     assert_eq!(slow.len(), 4);
-    let mut tries = 0;
+    let mut again = 0;
     let ran = loop {
-        tries += 1;
-        let began = std::time::Instant::now();
+        let began = loopback::start();
         let ran = futures::future::join_all(slow.iter().zip(&rigs).map(|(case, rig)| run(rig, &golden["seed"], case))).await;
         let waited = began.elapsed().as_secs_f64();
         // (a connection that was not made: see `check`)
-        let arrived = slow.iter().zip(&ran).all(|(case, ran)| ran.requests.len() >= case["requests"].as_array().unwrap().len());
-        if arrived || tries == 5 {
-            assert!((14.5..17.0).contains(&waited), "waited {waited} s");
+        let arrived: usize = ran.iter().map(|ran| ran.requests.len()).sum();
+        let want: usize = slow.iter().map(|case| case["requests"].as_array().unwrap().len()).sum();
+        let in_time = (14.5..17.0).contains(&waited);
+        if (arrived >= want && in_time) || again == loopback::AGAIN {
+            assert!(in_time, "waited {waited} s");
             break ran;
         }
-        eprintln!("no connection in {waited} s, again");
+        let Some(reason) = not_through(began, arrived, want).await else {
+            panic!("waited {waited} s");
+        };
+        again += 1;
+        loopback::say(&format!("the_15_seconds_end_as_in_the_typescript: {reason} (waited {waited} s); running it again once connections get through ({again} of {})", loopback::AGAIN));
+        through().await;
     };
     let mut differ = Vec::new();
     for (case, ran) in slow.iter().zip(&ran) {
