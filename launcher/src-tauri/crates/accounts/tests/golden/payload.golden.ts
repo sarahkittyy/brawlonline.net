@@ -7,8 +7,9 @@
  * answers every request "503" with no body. Written out per step: the answer as the page's bridge writes it or the
  * rejection's text, the request lines the server read, and the log's lines.
  *
- * The fields one by one are not given odd values here: each endpoint hands them to the accounts manager, whose
- * reading of them endpoints.golden.ts covers.
+ * After those 700 steps: each endpoint's whole payload as each of ODD_KINDS (a RegExp, wrapper objects, a cycle), then
+ * each field its handler destructures given each of KINDS and ODD_KINDS, the other fields as the channel's own
+ * payload has them (`baseOf`).
  *
  *   cd launcher
  *   node src-tauri/tools/golden/run.js src-tauri/crates/accounts/tests/golden/payload.golden.ts > src-tauri/crates/accounts/tests/golden/payload.json
@@ -26,7 +27,7 @@ net.setDefaultAutoSelectFamily(false);
 Object.defineProperty(process, "type", { value: "browser" });
 Object.defineProperty(process, "platform", { value: "win32", configurable: true });
 
-const SCRATCH = "E:\\brawl-online-testing\\tauri-launcher\\sweep\\accounts-payload";
+const SCRATCH = process.env.PPO_ACCOUNTS_SCRATCH ?? "E:\\brawl-online-testing\\tauri-launcher\\sweep\\accounts-payload";
 fs.rmSync(SCRATCH, { recursive: true, force: true });
 const userData = path.join(SCRATCH, "userData");
 fs.mkdirSync(userData, { recursive: true });
@@ -79,7 +80,7 @@ const originalLoad = (Module as any)._load;
 };
 
 const { encode } = require("../../../../../src/tauri/codec");
-const { callHandler, payloadMatrix } = require("../../../../tools/golden/payload_cases");
+const { callHandler, payloadMatrix, KINDS, ODD_KINDS, withField } = require("../../../../tools/golden/payload_cases");
 const setupAccountsIpc = require("../../../../../src/accounts/setup").default;
 
 /** Each endpoint and the fields its handler destructures (setup.ts), in its order. */
@@ -174,8 +175,24 @@ async function main() {
   setupAccountsIpc();
   logged.length = 0;
   const out: unknown[] = [];
-  for (const [channel, fields] of FIELDS) {
-    for (const step of payloadMatrix(channel, baseOf(fields), [])) {
+  const odd = FIELDS.flatMap(([channel, fields]) => [
+    ...ODD_KINDS.map(([name, make]: [string, () => unknown]) => ({ channel, name: `payload ${name}`, payload: make })),
+    ...fields.flatMap((key) =>
+      [...KINDS, ...ODD_KINDS].map(([name, make]: [string, () => unknown]) => ({
+        channel,
+        name: `${key} ${name}`,
+        payload: withField(baseOf(fields), key, make),
+      })),
+    ),
+  ]);
+  const plan: [string, any][] = [
+    ...FIELDS.flatMap(([channel, fields]) =>
+      payloadMatrix(channel, baseOf(fields), []).map((step: any) => [channel, step] as [string, any]),
+    ),
+    ...odd.map((step) => [step.channel, step] as [string, any]),
+  ];
+  for (const [channel, step] of plan) {
+    {
       requests.length = 0;
       const answer = await callHandler(handlers as any, step, encode);
       out.push(

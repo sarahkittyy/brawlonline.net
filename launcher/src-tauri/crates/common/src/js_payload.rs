@@ -380,7 +380,8 @@ pub fn date_text(ms: f64) -> String {
 }
 
 /// For the payload goldens' tests: a Date's text without its zone's name ("GMT+0100 (...)" is
-/// "GMT+0100 (zone)"), which V8 writes as ICU's long name.
+/// "GMT+0100 (zone)"), which V8 writes as ICU's long name; in a query string's form
+/// ("GMT-0500+%28...%29") and encodeURIComponent's ("GMT-0500%20(...)") too.
 pub fn without_zone_names(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
@@ -388,11 +389,14 @@ pub fn without_zone_names(text: &str) -> String {
         out.push_str(&rest[..at + 3]);
         rest = &rest[at + 3..];
         let b = rest.as_bytes();
-        let offset = b.len() > 7 && (b[0] == b'+' || b[0] == b'-') && b[1..5].iter().all(u8::is_ascii_digit) && &rest[5..7] == " (";
-        if let (true, Some(close)) = (offset, rest.find(')')) {
-            out.push_str(&rest[..5]);
-            out.push_str(" (zone)");
-            rest = &rest[close + 1..];
+        let offset = b.len() > 5 && (b[0] == b'+' || b[0] == b'-') && b[1..5].iter().all(u8::is_ascii_digit);
+        let form = [(" (", ")"), ("+%28", "%29"), ("%20(", ")")].into_iter().find(|(open, _)| offset && rest[5..].starts_with(open));
+        if let Some((open, close)) = form {
+            if let Some(end) = rest[5..].find(close) {
+                out.push_str(&rest[..5]);
+                out.push_str(&format!("{open}zone{close}"));
+                rest = &rest[5 + end + close.len()..];
+            }
         }
     }
     out.push_str(rest);

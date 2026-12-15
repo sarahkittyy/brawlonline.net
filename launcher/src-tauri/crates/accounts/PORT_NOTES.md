@@ -46,6 +46,17 @@ endpoints, 3 beside the real Electron, 1 prefetch order, 1 session race).
 - `tests/electron_live.rs` with `tests/golden/safe_storage.probe.js`, run by the launcher's own
   Electron 34 (`node_modules/electron/dist/electron.exe`, `app.setPath("userData", <scratch>)`),
   Windows only; skipped with a line on stderr when that Electron is not installed.
+- `tests/golden/payload.golden.ts` -> `payload.json`, replayed by `tests/golden_payload.rs`:
+  3,300 steps over the 50 channels, no player signed in, a server answering 503. The whole
+  payload of every odd shape (no payload or null is V8's destructuring TypeError naming the
+  handler's first field, a BigInt or a cycle anywhere is utils/ipc.ts's `JSON.stringify` error
+  after the work), then each field given every kind of tools/golden/payload_cases.ts (KINDS and
+  ODD_KINDS) with the others as the base: `String()` of a Date, RegExp, wrapper, NaN or BigInt in
+  a path or query, `undefined` and NaN left out of a query or `game`, a request body's
+  `JSON.stringify` throwing for a BigInt or a cycle before any request is made, and
+  `undefined.email` for signUp's `req`. `Js` reads the bridge's tags as the values they stand
+  for (`Js::js`). Before: 183 of the 3,300 differed. Its Dates are compared without the zone's
+  name (V8 writes ICU's long name, the port the IANA name), in the request lines' encodings too.
 - `tests/prefetch_order.rs`: `prefetch_at_start` 20 times on a 4-thread runtime against the same
   stand-in (a named pipe on Windows); the public user's request is accepted and read before `me`'s every time.
   `tests/golden/prefetch_order.probe.ts` (not a golden: it prints a tally) runs the original the
@@ -103,12 +114,9 @@ endpoints, 3 beside the real Electron, 1 prefetch order, 1 session race).
   toolchain for the target).
 - KWallet (KDE) on Linux.
 - A parity probe (`tools/parity/probes/accounts.js`), once the module is switched.
-- Payloads: tests/golden_payload.rs (700 steps from tests/golden/payload.golden.ts) gives the 50
-  endpoints whole payloads of every odd shape: no payload or null is V8's destructuring TypeError
-  naming the handler's first field, and a BigInt anywhere in the payload is the `JSON.stringify`
-  error after the work (requests included), as in setup.ts. Not in it: each field given odd values
-  one by one (no player signed in there, so most would stop at the session); the accounts manager's
-  reading of fields is endpoints.golden.ts's.
+- Payloads, with a player signed in: tests/golden_payload.rs has no player signed in, so the
+  endpoints that need a session stop there whatever their other fields hold; those fields' odd
+  values are read only as endpoints.golden.ts's cases read them.
 
 ## Needs from others
 

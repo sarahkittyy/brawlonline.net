@@ -13,6 +13,8 @@
 //! not know. What the main process makes itself has a type: [`AccountsErrorBody`],
 //! [`AccountsResult`], [`BugReportSent`], [`LauncherSearchStatus`].
 
+use ppo_common::js_payload;
+use ppo_common::js_value::JsValue;
 use ppo_social::types::SearchFound;
 use serde::ser::{SerializeMap, Serializer};
 use serde::Serialize;
@@ -34,38 +36,45 @@ impl Js {
         Js(Some(value.into()))
     }
 
-    /// `payload[key]` of an endpoint's payload: the field, or `undefined` when it is not there (the
-    /// bridge leaves a field that is `undefined` out) or the payload is no object.
+    /// `payload[key]` of an endpoint's payload, as the bridge carries it (src/tauri/codec.ts): the
+    /// field, or `undefined` when it is not there, is `undefined`, or the payload has no such own
+    /// property (a primitive, a Date, a RegExp, a wrapper).
     pub fn field(payload: &Value, key: &str) -> Js {
-        Js(payload.as_object().and_then(|object| object.get(key)).cloned())
+        Js::from_js(js_payload::prop(&JsValue::from_wire(payload), key))
+    }
+
+    /// A value of the bridge's: `undefined` is `Js(None)`, anything else its wire form.
+    fn from_js(value: JsValue) -> Js {
+        if value.is_undefined() {
+            Js::UNDEFINED
+        } else {
+            Js(Some(value.to_wire()))
+        }
+    }
+
+    /// The value as JavaScript has it: the bridge's tags (`undefined`, NaN, a BigInt, a Date, a
+    /// wrapper, a cycle, ...) read as what they stand for.
+    pub fn js(&self) -> JsValue {
+        self.0.as_ref().map_or(JsValue::Undefined, JsValue::from_wire)
     }
 
     pub fn is_undefined(&self) -> bool {
-        self.0.is_none()
+        self.js().is_undefined()
     }
 
     /// `value == null`: null or undefined.
     pub fn is_nullish(&self) -> bool {
-        matches!(self.0, None | Some(Value::Null))
+        self.js().is_nullish()
     }
 
-    /// `Boolean(value)`.
+    /// `Boolean(value)` (NaN and 0n are false, a wrapper of false is true).
     pub fn truthy(&self) -> bool {
-        match &self.0 {
-            None | Some(Value::Null) => false,
-            Some(Value::Bool(b)) => *b,
-            Some(Value::Number(n)) => n.as_f64().is_some_and(|n| n != 0.0 && !n.is_nan()),
-            Some(Value::String(s)) => !s.is_empty(),
-            Some(Value::Array(_) | Value::Object(_)) => true,
-        }
+        js_payload::truthy(&self.js())
     }
 
     /// `String(value)`, which is also what a template string and a property key make of it.
     pub fn to_js_string(&self) -> String {
-        match &self.0 {
-            None => "undefined".to_owned(),
-            Some(value) => ppo_social::js::string_of(value),
-        }
+        js_payload::string_of(&self.js())
     }
 
     pub fn as_str(&self) -> Option<&str> {
@@ -76,11 +85,10 @@ impl Js {
     /// `undefined` of any other value that has properties, and for `null` and `undefined` the
     /// TypeError's message.
     pub fn get(&self, key: &str) -> Result<Js, String> {
-        match &self.0 {
-            None => Err(format!("Cannot read properties of undefined (reading '{key}')")),
-            Some(Value::Null) => Err(format!("Cannot read properties of null (reading '{key}')")),
-            Some(Value::Object(object)) => Ok(Js(object.get(key).cloned())),
-            Some(_) => Ok(Js::UNDEFINED),
+        match self.js() {
+            JsValue::Undefined => Err(format!("Cannot read properties of undefined (reading '{key}')")),
+            JsValue::Null => Err(format!("Cannot read properties of null (reading '{key}')")),
+            value => Ok(Js::from_js(js_payload::prop(&value, key))),
         }
     }
 

@@ -5,7 +5,6 @@ use ppo_http::HttpError;
 use crate::types::{AccountsErrorBody, BrowseRulesetsQuery, ChangelogPageQuery, Js, LauncherSearchStatus, LeaderboardQuery, MatchHistoryQuery};
 use ppo_common::js;
 use ppo_common::rulesets::ruleset_for_server;
-use ppo_social::js::json_stringify;
 use ppo_social::search_found::parse_search_found;
 use serde_json::{Map, Value};
 use std::sync::Arc;
@@ -480,9 +479,15 @@ impl AccountsHttpClient {
             set(&mut headers, "authorization", format!("Bearer {token}"));
         }
         let mut payload = None;
-        if let Some(body) = &opts.body.0 {
+        if !opts.body.is_undefined() {
             set(&mut headers, "content-type", "application/json".to_owned());
-            payload = Some(Body::Text(json_stringify(body)));
+            // JSON.stringify(opts.body): a BigInt or a value that contains itself throws before the
+            // request is made.
+            let body = opts.body.js();
+            if let Some(err) = ppo_common::js_payload::stringify_failure(&body) {
+                return Err(Thrown::Other(err.message));
+            }
+            payload = Some(Body::Text(ppo_common::js_json::stringify(&body).unwrap_or_default()));
         } else if let Some((data, content_type)) = opts.raw {
             set(&mut headers, "content-type", content_type.to_owned());
             payload = Some(Body::Bytes(data));
