@@ -5,7 +5,6 @@
 use crate::error::{ErrorKind, InstallError, InstallResult};
 use ppo_common::node_fs;
 use std::fs::Metadata;
-use std::path::Path;
 
 /// `fs.promises.readdir(dir)`: the names, in the order the system lists them.
 pub(crate) async fn readdir(dir: &str) -> InstallResult<Vec<String>> {
@@ -123,48 +122,39 @@ fn mkdir_recursive_sync(path: &str) -> Result<(), ppo_common::node_error::NodeEr
     Ok(())
 }
 
+// The deletes, renames and copies are libuv 1.46's calls (ppo-common's `node_fs`): on Windows a
+// file another program holds open shared for delete stays delete-pending, one held without it
+// fails with EBUSY, a read-only file is deleted, a rename is MoveFileExW (EPERM on a held or
+// read-only target or a folder), a copy CopyFileW.
+
 /// `fs.promises.rm(p, { recursive: true, force: true })`.
 pub(crate) async fn rm_rf(p: &str) -> InstallResult<()> {
-    Ok(node_fs::rm_recursive_force(p).await?)
+    Ok(node_fs::rm(p, node_fs::RmOptions { recursive: true, force: true, ..Default::default() }).await?)
 }
 
 /// `fs.promises.rm(p, { force: true })`: a missing file is fine, a folder is Node's ERR_FS_EISDIR.
 pub(crate) async fn rm_force(p: &str) -> InstallResult<()> {
-    match rm(p).await {
-        Err(err) if err.code() == "ENOENT" => Ok(()),
-        other => other,
-    }
+    Ok(node_fs::rm(p, node_fs::RmOptions { force: true, ..Default::default() }).await?)
 }
 
 /// `fs.promises.rm(p)`.
 pub(crate) async fn rm(p: &str) -> InstallResult<()> {
-    let meta = tokio::fs::symlink_metadata(p).await.map_err(|err| InstallError::io(&err, "lstat", p))?;
-    if meta.is_dir() {
-        return Err(InstallError::new(format!("Path is a directory: rm returned EISDIR (is a directory) {p}"))
-            .with_code("ERR_FS_EISDIR")
-            .with_path(p));
-    }
-    match tokio::fs::remove_file(p).await {
-        Ok(()) => Ok(()),
-        // (gone between the two calls: Node's rimraf ignores ENOENT)
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(err) => Err(InstallError::io(&err, "unlink", p)),
-    }
+    Ok(node_fs::rm(p, node_fs::RmOptions::default()).await?)
 }
 
 /// `fs.promises.rmdir(dir)`.
 pub(crate) async fn rmdir(dir: &str) -> InstallResult<()> {
-    tokio::fs::remove_dir(dir).await.map_err(|err| InstallError::io(&err, "rmdir", dir))
+    Ok(node_fs::rmdir_path(dir).await?)
 }
 
 /// `fs.promises.rename(from, to)`.
 pub(crate) async fn rename(from: &str, to: &str) -> InstallResult<()> {
-    Ok(ppo_common::move_tree::rename(Path::new(from), Path::new(to)).await?)
+    Ok(node_fs::rename(from, to).await?)
 }
 
 /// `fs.promises.copyFile(from, to)`.
 pub(crate) async fn copy_file(from: &str, to: &str) -> InstallResult<()> {
-    tokio::fs::copy(from, to).await.map(|_| ()).map_err(|err| InstallError::io_dest(&err, "copyfile", from, to))
+    Ok(node_fs::copy_file(from, to, 0).await?)
 }
 
 /// `fs.promises.readFile(file)`.
@@ -685,7 +675,7 @@ fn cp_copy(dest_stat: Option<CpStat>, src: String, dest: String) -> crate::BoxFu
 
 /// `fs.promises.unlink(p)`.
 async fn unlink(p: &str) -> InstallResult<()> {
-    tokio::fs::remove_file(p).await.map_err(|err| InstallError::io(&err, "unlink", p))
+    Ok(node_fs::unlink_path(p).await?)
 }
 
 /// `fs.promises.chmod(p, mode)`: on Windows libuv only sets or clears the read-only flag (by the

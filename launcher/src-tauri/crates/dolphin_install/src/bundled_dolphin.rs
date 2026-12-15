@@ -405,7 +405,7 @@ async fn move_aside(from: &str, to: &str, log: Log<'_>) -> InstallResult<()> {
         Err(err) => log(format!("Could not move {from} aside ({}): deleting it in place", err.message)),
     }
     // A DolphinTool run that is ending gets about 10 s (linear backoff) before the install gives up.
-    if let Err(err) = ppo_common::remove_tree::remove_tree(from).await {
+    if let Err(err) = ppo_common::remove_tree::remove_tree_node(from).await {
         let err = InstallError::from(err);
         if matches!(err.code(), "EPERM" | "EBUSY" | "EACCES") {
             return Err(InstallError::new(format!(

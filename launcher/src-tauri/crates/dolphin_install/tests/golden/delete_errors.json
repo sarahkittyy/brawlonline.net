@@ -1,0 +1,77 @@
+{
+ "cases": [
+  {
+   "call": "clearProjectPlusRemoved",
+   "setup": "read-only",
+   "result": null,
+   "logged": [],
+   "whileHeld": [
+    "other.txt: other"
+   ],
+   "after": [
+    "other.txt: other"
+   ]
+  },
+  {
+   "call": "clearProjectPlusRemoved",
+   "setup": "held",
+   "error": "Error: EBUSY: resource busy or locked, unlink '<tmp>\\c1\\removed.json'",
+   "code": "EBUSY",
+   "logged": [],
+   "whileHeld": [
+    "other.txt: other",
+    "removed.json: {}\n"
+   ],
+   "after": [
+    "other.txt: other",
+    "removed.json: {}\n"
+   ]
+  },
+  {
+   "call": "clearProjectPlusRemoved",
+   "setup": "held shared for delete",
+   "result": null,
+   "logged": [],
+   "whileHeld": [
+    "other.txt: other",
+    "removed.json (EPERM)"
+   ],
+   "after": [
+    "other.txt: other"
+   ]
+  },
+  {
+   "call": "installDolphinOnWindows",
+   "setup": "held",
+   "error": "Error: EBUSY: resource busy or locked, unlink '<tmp>\\c3\\Sys\\GameSettings\\RSBE01.ini'",
+   "code": "EBUSY",
+   "logged": [],
+   "whileHeld": [
+    "Sys/",
+    "Sys/GameSettings/",
+    "Sys/GameSettings/RSBE01.ini: ini"
+   ],
+   "after": [
+    "Sys/",
+    "Sys/GameSettings/",
+    "Sys/GameSettings/RSBE01.ini: ini"
+   ]
+  },
+  {
+   "call": "installDolphinOnWindows",
+   "setup": "held shared for delete",
+   "error": "Error: ENOTEMPTY: directory not empty, rmdir '<tmp>\\c4\\Sys\\GameSettings'",
+   "code": "ENOTEMPTY",
+   "logged": [],
+   "whileHeld": [
+    "Sys/",
+    "Sys/GameSettings/",
+    "Sys/GameSettings/RSBE01.ini (EPERM)"
+   ],
+   "after": [
+    "Sys/",
+    "Sys/GameSettings/"
+   ]
+  }
+ ]
+}

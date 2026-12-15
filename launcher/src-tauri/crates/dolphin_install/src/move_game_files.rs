@@ -323,7 +323,7 @@ pub async fn remove_game_files(dir: &str) -> InstallResult<()> {
         if name.is_empty() || name.contains('/') || name.contains('\\') || name == "." || name == ".." {
             continue;
         }
-        ppo_common::remove_tree::remove_tree(node_path::join(&[dir, name])).await?;
+        ppo_common::remove_tree::remove_tree_node(node_path::join(&[dir, name])).await?;
     }
     let left = entries(dir).await?;
     if left.is_some_and(|left| left.is_empty()) {

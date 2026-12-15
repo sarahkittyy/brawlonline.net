@@ -261,16 +261,19 @@ fetches at once race (see Looks wrong).
 - The Dolphin manager (ppo-dolphin): `LocalDolphinInstallation.with_default_root_slp_path` with
   settings/default_settings.ts `rootSlpPath` (config.ts `getOnlineSettings` reads it itself in the
   original; `ppo_dolphin_base::config::get_online_settings` takes it as a parameter).
-- `ppo-common`: deletes with Node's (libuv 1.46) semantics. Rust's `remove_file` (and so
-  `node_fs::rm_recursive_force` and `remove_tree`) deletes with POSIX semantics on Windows, which
-  frees a held file's name at once, where Node's leaves it taken until the other handle closes
-  (the case `bundled_dolphin`'s `move_aside` was written for). The Node-style delete is written,
-  for ppo-common to take: `unlink_like_node(file)` in
-  `crates/dolphin_install/tests/ported/bundled_dolphin.rs` (SetFileInformationByHandle with
-  FileDispositionInfo on a handle opened for DELETE, as libuv 1.46's `fs__unlink`), with
-  `open_like_node(file)` beside it (libuv's open with every share mode, delete included). The test
-  `says_another_program_has_dolphin_open_when_an_old_file_cannot_be_moved_or_deleted` there
-  uses them.
+- (Done) deletes with Node's (libuv 1.46) semantics: `fsx`'s rm, rm_force, rm_rf, rmdir, unlink,
+  rename and copy_file are ppo-common's `node_fs::rm`, `rmdir_path`, `unlink_path`, `rename` and
+  `copy_file`, and `move_aside`'s and `remove_game_files`' removeTree is
+  `remove_tree::remove_tree_node`. Rust's `remove_file` freed a held file's name at once, where
+  Node's leaves it taken until the other handle closes (the case `bundled_dolphin`'s `move_aside`
+  was written for); its rename replaced a held or read-only file, where MoveFileExW fails with
+  EPERM. The blob store's renameSync (`store_blob_blocking`) is `node_fs::rename_sync`. The test
+  `says_another_program_has_dolphin_open_when_an_old_file_cannot_be_moved_or_deleted` deletes
+  with `node_fs::unlink_sync` (its own copy, `unlink_like_node`, removed). `delete_errors.json`
+  (`tests/golden/delete_errors.golden.ts`): clearProjectPlusRemoved with removed.json read-only
+  and held each way, installDolphinOnWindows with a file in Sys held each way (the answer or
+  `String(err)` and code, the folder while held and after); with Rust's delete the held-for-delete
+  case failed.
 - The Dolphin manager (ppo-dolphin), `rebase_paths`: `main_folder::try_rebase_settings` instead of
   `rebase_settings`, its error handled as the original's `_rebasePaths` throw (see Deviations).
 - The brawlback package, `brawlback/inflate64.ts` (`createInflate64()`): its port, to stand in for

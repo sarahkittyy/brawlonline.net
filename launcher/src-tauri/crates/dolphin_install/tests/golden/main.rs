@@ -8,6 +8,7 @@ mod support;
 mod zip;
 
 mod brawl_save;
+mod delete_errors;
 mod install_trees;
 mod paths;
 mod pplus_cards;

@@ -225,7 +225,7 @@ async fn names_the_antivirus_when_the_bundle_lost_its_dolphin_executable_or_wind
             if refuse {
                 return Err(InstallError::new("UNKNOWN: unknown error, copyfile").with_code("UNKNOWN"));
             }
-            tokio::fs::copy(&from, &to).await.map(|_| ()).map_err(|err| InstallError::io_dest(&err, "copyfile", &from, &to))
+            Ok(ppo_common::node_fs::copy_file(&from, &to, 0).await?)
         })
     });
     let err = message_of(
@@ -284,42 +284,6 @@ fn open_like_node(file: &str) -> std::fs::File {
     }
 }
 
-/// `fs.promises.rm(file)` of the launcher's Node (libuv 1.46): the file is marked for deletion
-/// (FileDispositionInfo), so its name stays taken while another handle is open. Rust's
-/// `remove_file` deletes with POSIX semantics, which frees the name at once.
-#[cfg(windows)]
-fn unlink_like_node(file: &str) {
-    use std::os::windows::ffi::OsStrExt;
-    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
-    use windows_sys::Win32::Storage::FileSystem::{
-        CreateFileW, FileDispositionInfo, SetFileInformationByHandle, DELETE, FILE_DISPOSITION_INFO, FILE_SHARE_DELETE, FILE_SHARE_READ,
-        FILE_SHARE_WRITE, OPEN_EXISTING,
-    };
-    let wide: Vec<u16> = std::ffi::OsStr::new(file).encode_wide().chain(std::iter::once(0)).collect();
-    // SAFETY: plain Win32 calls on buffers that outlive them.
-    unsafe {
-        let handle = CreateFileW(
-            wide.as_ptr(),
-            DELETE,
-            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-            std::ptr::null(),
-            OPEN_EXISTING,
-            0,
-            std::ptr::null_mut(),
-        );
-        assert_ne!(handle, INVALID_HANDLE_VALUE, "open for delete");
-        let info = FILE_DISPOSITION_INFO { DeleteFile: true };
-        let ok = SetFileInformationByHandle(
-            handle,
-            FileDispositionInfo,
-            (&info as *const FILE_DISPOSITION_INFO).cast(),
-            std::mem::size_of::<FILE_DISPOSITION_INFO>() as u32,
-        );
-        CloseHandle(handle);
-        assert_ne!(ok, 0, "mark for deletion");
-    }
-}
-
 #[cfg(windows)]
 #[tokio::test]
 async fn says_another_program_has_dolphin_open_when_an_old_file_cannot_be_moved_or_deleted() {
@@ -330,7 +294,8 @@ async fn says_another_program_has_dolphin_open_when_an_old_file_cannot_be_moved_
     // Deleted while held open: the name stays taken until the handle closes.
     {
         let _held = open_like_node(&join(&[&c.dest, "Dolphin.exe"]));
-        unlink_like_node(&join(&[&c.dest, "Dolphin.exe"]));
+        // fs.promises.rm(file): libuv marks it for deletion and its name stays taken.
+        ppo_common::node_fs::unlink_sync(std::path::Path::new(&join(&[&c.dest, "Dolphin.exe"]))).unwrap();
         std::fs::remove_file(join(&[&c.dest, "dolphin.json"])).unwrap();
         let err = message_of(install_bundled_dolphin(c.opts(&v2)).await);
         assert!(err.message.contains("another program still has the old Dolphin open"), "{}", err.message);
