@@ -37,6 +37,10 @@ type FetchCall = {
   read?: "text" | "none";
   /** A pause before this call. */
   waitMs?: number;
+  /** Say whether fetch answered at once (under 500 ms) or later. */
+  timed?: boolean;
+  /** Say whether the answer's body is null. */
+  nullCheck?: boolean;
 };
 type HttpCall = {
   module: "http" | "https";
@@ -645,6 +649,105 @@ httpCase(
   one(redirect(302, "/to")),
 );
 
+// --- Informational answers before the answer, and a 205's body (added after the cases above; read in undici
+// 6.21.2's source first: a 1xx other than 100 is skipped, a 205 has no body for fetch). `timed` says whether the
+// answer came at once or only after the body's pause.
+const final = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok";
+fetchCase(
+  "103 Early Hints, then 200",
+  [{ path: "/i" }],
+  one(`HTTP/1.1 103 Early Hints\r\nLink: </style.css>; rel=preload; as=style\r\n\r\n${final}`),
+);
+fetchCase("102 Processing, then 200", [{ path: "/i" }], one(`HTTP/1.1 102 Processing\r\n\r\n${final}`));
+fetchCase(
+  "102, 103, 103, then 200",
+  [{ path: "/i" }],
+  one(
+    `HTTP/1.1 102 Processing\r\n\r\nHTTP/1.1 103 Early Hints\r\nLink: </a.js>; rel=preload\r\n\r\nHTTP/1.1 103 Early Hints\r\nLink: </b.js>; rel=preload\r\n\r\n${final}`,
+  ),
+);
+fetchCase("199, then 200", [{ path: "/i" }], one(`HTTP/1.1 199 Whatever\r\nX-A: 1\r\n\r\n${final}`));
+fetchCase(
+  "103, then 100, then 200",
+  [{ path: "/i" }],
+  one(`HTTP/1.1 103 Early Hints\r\n\r\nHTTP/1.1 100 Continue\r\n\r\n${final}`),
+);
+fetchCase(
+  "100, then 103, then 200",
+  [{ path: "/i" }],
+  one(`HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 103 Early Hints\r\n\r\n${final}`),
+);
+fetchCase(
+  "103, then 200 after a pause",
+  [{ path: "/i", timed: true }],
+  [{ raw: `HTTP/1.1 103 Early Hints\r\nLink: </a.js>; rel=preload\r\n\r\n${final}`, pauseMs: 1000 }],
+);
+fetchCase("103, then the connection ends", [{ path: "/i" }], one("HTTP/1.1 103 Early Hints\r\n\r\n"));
+fetchCase(
+  "103 with a Content-Length, then 200",
+  [{ path: "/i" }],
+  one(`HTTP/1.1 103 Early Hints\r\nContent-Length: 5\r\n\r\n${final}`),
+);
+fetchCase(
+  "103, then 200 kept alive, then a second request",
+  [{ path: "/1" }, { path: "/2" }],
+  [
+    { raw: `HTTP/1.1 103 Early Hints\r\n\r\n${kept("one")}`, then: "keep" },
+    { raw: kept("two"), then: "keep" },
+  ],
+);
+fetchCase(
+  "101 without an upgrade asked",
+  [{ path: "/i" }],
+  one("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n"),
+);
+fetchCase(
+  "101 without upgrade headers, then 200",
+  [{ path: "/i" }],
+  one(`HTTP/1.1 101 Switching Protocols\r\n\r\n${final}`),
+);
+fetchCase(
+  "205 with a body",
+  [{ path: "/r", nullCheck: true }],
+  one("HTTP/1.1 205 Reset Content\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello"),
+);
+fetchCase(
+  "205 with Content-Length: 0",
+  [{ path: "/r", nullCheck: true }],
+  one("HTTP/1.1 205 Reset Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"),
+);
+fetchCase(
+  "205 chunked",
+  [{ path: "/r", nullCheck: true }],
+  one("HTTP/1.1 205 Reset Content\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n5\r\nhello\r\n0\r\n\r\n"),
+);
+fetchCase(
+  "205 with a body and no length",
+  [{ path: "/r", nullCheck: true }],
+  one("HTTP/1.1 205 Reset Content\r\nConnection: close\r\n\r\nhello"),
+);
+fetchCase(
+  "205 whose body comes after a pause",
+  [{ path: "/r", timed: true, nullCheck: true }],
+  [{ raw: "HTTP/1.1 205 Reset Content\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello", pauseMs: 1000 }],
+);
+fetchCase(
+  "205 kept alive with a body, then a second request",
+  [{ path: "/1", nullCheck: true }, { path: "/2" }],
+  [
+    { raw: "HTTP/1.1 205 Reset Content\r\nContent-Length: 5\r\n\r\nhello", then: "keep" },
+    { raw: kept("two"), then: "keep" },
+  ],
+);
+fetchCase(
+  "205 kept alive, its body after a pause, then a second request",
+  [{ path: "/1", read: "none", nullCheck: true }, { path: "/2" }],
+  [
+    { raw: "HTTP/1.1 205 Reset Content\r\nContent-Length: 5\r\n\r\nhello", then: "keep", pauseMs: 1000 },
+    { raw: kept("two"), then: "keep" },
+  ],
+);
+
 let PORT = 0;
 const url = (call: { path: string; port?: number; at?: number }, secure: boolean) =>
   `${secure ? "https" : "http"}://127.0.0.1:${call.at ?? PORT + (call.port ?? 0)}${call.path}`;
@@ -712,11 +815,14 @@ async function runFetch(call: FetchCall, secure: boolean): Promise<unknown> {
     init.signal = controller.signal;
   }
   let response: Response;
+  const asked = Date.now();
+  const when = () => (Date.now() - asked < 500 ? "at once" : "later");
   try {
     response = await fetch(url(call, secure), init as RequestInit);
   } catch (err) {
-    return { error: describe(err) };
+    return call.timed ? { error: describe(err), answered: when() } : { error: describe(err) };
   }
+  const answered = call.timed ? when() : undefined;
   const out: Record<string, unknown> = {
     status: response.status,
     statusText: response.statusText,
@@ -726,6 +832,12 @@ async function runFetch(call: FetchCall, secure: boolean): Promise<unknown> {
     headers: [...response.headers],
     getSetCookie: response.headers.getSetCookie(),
   };
+  if (answered) {
+    out.answered = answered;
+  }
+  if (call.nullCheck) {
+    out.bodyIsNull = response.body === null;
+  }
   if (call.read === "none") {
     return out;
   }

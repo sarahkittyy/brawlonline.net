@@ -61,10 +61,14 @@ async fn run_fetch(fetch: &Fetch, call: &Value, base: u16, secure: bool) -> Valu
         std::future::pending::<()>().await
     };
     let work = async {
+        let asked = std::time::Instant::now();
+        let when = || if asked.elapsed() < Duration::from_millis(500) { "at once" } else { "later" };
         let mut response = match fetch.fetch(&url, init).await {
             Ok(response) => response,
+            Err(err) if call["timed"] == true => return json!({ "error": describe(&err), "answered": when() }),
             Err(err) => return json!({ "error": describe(&err) }),
         };
+        let answered = when();
         let cookies: Vec<&str> = response.headers.iter().filter(|(n, _)| n == "set-cookie").map(|(_, v)| v.as_str()).collect();
         let mut out = json!({
             "status": response.status,
@@ -75,6 +79,12 @@ async fn run_fetch(fetch: &Fetch, call: &Value, base: u16, secure: bool) -> Valu
             "headers": response.headers.iter().map(|(n, v)| json!([n, v])).collect::<Vec<_>>(),
             "getSetCookie": cookies,
         });
+        if call["timed"] == true {
+            out["answered"] = json!(answered);
+        }
+        if call["nullCheck"] == true {
+            out["bodyIsNull"] = json!(!response.has_body());
+        }
         if call["read"] == "none" {
             return out;
         }

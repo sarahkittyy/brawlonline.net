@@ -653,16 +653,34 @@ impl Fetch {
             // then destroyed with a HeadersTimeoutError.
             let wire = wire_of(&body);
             let sending = tokio::time::Instant::now();
-            let (conn, head) = tokio::select! {
+            let (mut conn, mut head) = tokio::select! {
                 biased;
                 sent = send_on(conn, &hop.head, &wire) => sent.map_err(|e| send_error(e, &origin))?,
                 _ = fast_timer(sending, self.limits.headers, self.limits.fast_tick) => return Err(HttpError::fetch_failed(headers_timeout_error())),
             };
-            if head.status < 100 {
-                return Err(HttpError::fetch_failed(HttpError::new("AssertionError", "false == true").with_code("ERR_ASSERTION")));
-            }
-            if head.status < 200 {
-                return Err(HttpError::fetch_failed(HttpError::new("SocketError", "bad response").with_code("UND_ERR_SOCKET")));
+            loop {
+                if head.status < 100 {
+                    return Err(HttpError::fetch_failed(HttpError::new("AssertionError", "false == true").with_code("ERR_ASSERTION")));
+                }
+                if head.status == 100 {
+                    return Err(HttpError::fetch_failed(HttpError::new("SocketError", "bad response").with_code("UND_ERR_SOCKET")));
+                }
+                // llhttp's upgrade: a 101 with an `Upgrade` header and `upgrade` in `Connection`; fetch asks for none.
+                if head.status == 101 && head.values("upgrade").next().is_some() && head.has_token("connection", "upgrade") {
+                    return Err(HttpError::fetch_failed(HttpError::new("SocketError", "bad upgrade").with_code("UND_ERR_SOCKET")));
+                }
+                if head.status >= 200 {
+                    break;
+                }
+                // Any other 1xx (102, 103, a bare 101, 199) is skipped, with no body whatever its headers say, and
+                // the answer after it read (tests/golden/node_stacks.json, "103 Early Hints, then 200" and after);
+                // undici starts its headers timer again (`this.timeout.refresh()`: read in its source, not run).
+                let since = tokio::time::Instant::now();
+                head = tokio::select! {
+                    biased;
+                    next = conn.head() => next.map_err(|e| send_error(SendError::Read(e), &origin))?,
+                    _ = fast_timer(since, self.limits.headers, self.limits.fast_tick) => return Err(HttpError::fetch_failed(headers_timeout_error())),
+                };
             }
             let framing = Reader::<crate::conn::Stream>::framing(&head, &method).map_err(|e| send_error(SendError::Read(e), &origin))?;
             let mut raw = RawBody::new(conn, framing, self.dialer.pool.clone(), &origin, keep_for(&head, hop.reset, self.limits.keep_alive_max));
@@ -726,9 +744,17 @@ impl Fetch {
                     Decoders::for_encoding(&encoding.join(", "), Codings::Undici)
                 }
             };
-            if null_body {
-                raw.drain().await;
-            }
+            // A body that comes with a status that has none (a 205's) is read meanwhile, in the background under the
+            // body limit, as a followed redirect's: fetch answers at once with a null body ("205 whose body comes
+            // after a pause").
+            let raw = if null_body {
+                if raw.drain_ready().await {
+                    tokio::spawn(drain_within(raw, self.limits.body, self.limits.fast_tick));
+                }
+                None
+            } else {
+                Some(raw)
+            };
             return Ok(Response {
                 status: head.status,
                 status_text: latin1(&head.reason),
@@ -737,7 +763,7 @@ impl Fetch {
                 kind: if tainted { "cors" } else { "basic" },
                 headers: fetch_headers(&head),
                 raw_headers: head.headers.iter().map(|(n, v)| (latin1(n), latin1(v))).collect(),
-                body: (!null_body).then_some(ResponseBody { raw, decoders, signal: init.signal.clone(), ended: false, idle: self.limits.body, tick: self.limits.fast_tick, last: head_at }),
+                body: raw.map(|raw| ResponseBody { raw, decoders, signal: init.signal.clone(), ended: false, idle: self.limits.body, tick: self.limits.fast_tick, last: head_at }),
             });
         }
     }

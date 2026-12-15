@@ -48,7 +48,7 @@ server, not a client (ppo-brawlback's own).
 
 ## What each stack writes (all from the golden runs)
 
-**undici fetch** (`node_stacks.json`, 146 fetch cases): request line; `host` (the URL's: a caller's
+**undici fetch** (`node_stacks.json`, 173 fetch cases): request line; `host` (the URL's: a caller's
 `Host` is dropped); `connection: keep-alive` (`close` for HEAD or a caller's `Connection: close`); the
 caller's headers in insertion order, the case of the first of each name, repeats joined with ", " (a
 `Headers` object is taken as its list: the same); `content-type: text/plain;charset=UTF-8` for a text body
@@ -66,8 +66,12 @@ send the body again (a byte body that is not empty cannot be sent again: the det
 is sent again, ppo-accounts' `wire.json` "308 on an upload of nothing"); another origin
 drops `authorization`, `proxy-authorization`, `cookie`; the answer's `url` has no fragment, `redirected` is
 true, `type` becomes "cors" after another origin. `manual` hands the 3xx on with its body; `error` is
-`unexpected redirect`. Answers: llhttp's refusals with its codes (`HPE_INVALID_CONSTANT`, ...), a 1xx is
-`bad response`, a status under 100 an AssertionError; `gzip`/`x-gzip`/`deflate` (zlib or raw)/`br`
+`unexpected redirect`. Answers: llhttp's refusals with its codes (`HPE_INVALID_CONSTANT`, ...), a 100 is
+`bad response` (also after another 1xx), a 101 with `Upgrade` and `upgrade` in `Connection` is `bad upgrade`, any
+other 1xx (102, 103, 199, a bare 101; several in a row) is skipped with no body whatever its headers say, and the
+answer after it is read (a 1xx and then the end of the connection: `other side closed`); a 205 has a null body and
+is answered at once, its body (by length, chunked or to the end) read in the background; a status under 100 an
+AssertionError; `gzip`/`x-gzip`/`deflate` (zlib or raw)/`br`
 unpacked in reverse order, an unknown coding leaves the body as it came, a cut gzip ends without an error,
 a damaged one is `terminated` with zlib's text and `Z_DATA_ERROR`. The Fetch standard's bad ports (undici's
 `badPorts`: 1, 7, 9, ..., 4190, ..., 6679, 6697, 10080; `undici::BAD_PORTS`) are refused before connecting,
@@ -446,9 +450,13 @@ times on this PC); no launcher call uses it.
    port (the check is before the connection, so it is the HTTP/1.1 one's).
 5. (done) undici's `headersTimeout`/`bodyTimeout` (300 s), the keep-alive threshold (2 s, it was 1 s here) and cap
    (600 s): `timeouts.json`, `node_stacks.json`'s three Keep-Alive cases.
-6. Found while reading undici 6.21.2's source, not run: a 1xx other than 100 (103 Early Hints, 102) is skipped by
-   undici and the final answer read after it; here every 1xx is `bad response` (`node_stacks.json` has only a 100,
-   which is `bad response` in both). A 205 answer's body is drained before the answer is handed on here.
+6. (done) A 1xx before the answer and a 205's body through undici fetch: `node_stacks.json`'s last 19 cases (103, 102,
+   several, 199, 100 after and before a 103, a 1xx then a pause, a 1xx then the end, a 1xx with a length, a 1xx on a
+   kept connection, 101 with and without upgrade headers; 205 with a body, a length of 0, chunked, to the end, after a
+   pause, kept alive). Left: undici starts its headers timer again at each skipped 1xx (`this.timeout.refresh()`),
+   ported as read in its source, not run (it takes 5 minutes); Electron's `net` meeting the same answers was not run
+   (`electron_net.golden.ts` starts Electron as an app): over HTTP/1.1 the port hands a 1xx on as the answer, which
+   Chromium is not known to do; Node's `http` module (an `information` event, then the answer) has no 1xx case.
 
 ## Needs from others
 
