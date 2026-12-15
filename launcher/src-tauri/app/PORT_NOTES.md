@@ -1644,7 +1644,9 @@ start's lifetime and Chromium's `Preferences` (section 4 above); after that, del
 `sidecar.rs`, `src/tauri/sidecar` and the `node`/`mixed` backends, and run the packaged build's
 checks of "Packaging (23)" on a second machine.
 
-## Odd payloads of the app's own channels (not swept yet)
+## Odd payloads of the app's own channels
+
+Swept 2026-12-14 (the table below is what was read before; "Swept" after it is what was done).
 
 What the app registers itself (`shell.rs`, `life.rs`, `install_modules.rs`) and the original's
 handler of each, read 2026-12-14. Since the IPC values change (64854a104) the bridge runs
@@ -1672,3 +1674,58 @@ IpcError>` (Electron's checks, compared with the golden) and the platform's `sho
 handlers on `handle_wire`. Not reachable without a real dialog: what Electron's native conversion
 does with a field it passes on unchecked (`filters: 5` was seen passed on; `buttonLabel` and
 `message` of another type were not tried).
+
+### Swept
+
+`tests/golden/own_channels.golden.js`, run as `electron.exe <script> <scratch>` (the same file
+twice), writes `tests/golden/own_channels.json`; `shell.rs`' `golden` tests read it (3 tests, all
+pass; the app's tests: 89 passed, 2 ignored). What it holds:
+
+- **showOpenDialog**, 156 steps: main/setup.ts' real `setupMainIpc` under Electron 34 with its
+  other managers stood in for, Electron's real `dialog` with the binding's `showOpenDialog`
+  replaced by a recorder (no dialog opens). Every whole payload and every field
+  (`title`, `defaultPath`, `buttonLabel`, `message`, `filters`, `properties`,
+  `securityScopedBookmarks`) given the generator's values, five odd `properties` lists and four
+  steps with several odd fields (which check is first). Electron's dialog.ts, as seen: a falsy
+  payload (none, null, NaN, 0n) is no options, `{ title: "Open", properties: ["openFile"] }`, and
+  becomes the settings' `window`; a truthy one is the options whatever its type (a number, text,
+  Date, Map: every field at its default, title ""); `properties` not a list throws first, then
+  title, button label, default path, message, each "<X> must be a string"; `properties` items are
+  matched as property keys (`["openDirectory"]` inside the list counts, "constructor" does not);
+  `filters` and `securityScopedBookmarks` are passed on as they came. The port: `dialog.rs`
+  `settings_of` (these rules; the test compares its settings with the recorded ones field for
+  field) and `DialogSettings::options` (what the native side reads: not comparable without a real
+  dialog, see below); the handler is on `handle_wire`.
+- **openInNewBrowserWindow**, 40 steps: the same setup with the real `BrowserWindowManager` and
+  `BrowserWindow` replaced by a recorder (no window opens). V8's destructuring errors for no
+  payload and null, Node's `TypeError: Invalid URL` for every value whose text is no address
+  (every odd kind), a window with partition `temp:<hostname>` for addresses (IPv6, upper case,
+  `about:blank`, `file:`, a %-escaped host, spaces around). The port: `shell.rs` `window_request`
+  (destructure, `String(url)`, WHATWG parse); `browser_windows.rs` keys an open window by the url
+  only when it is text (the Map's key; another value is never met again) and gives its failures
+  as `IpcError` with the error's own name (it was `IpcError::new("TypeError: Invalid URL")`,
+  which the page read as "Error: TypeError: Invalid URL").
+- **pathExists** (the preload's `utils.pathExists`, fs-extra), 21 values: false for any value
+  that is not a path that is there (fs.access' ERR_INVALID_ARG_TYPE is a rejection fs-extra turns
+  into false). The port's `ppo:fs.pathExists` is on `handle_wire` and answers false for a value
+  that is not text (it refused it with the registry's text).
+- **shell** (`openPath`, `openExternal`, `showItemInFolder`), 45 calls: Electron's own functions
+  exposed through contextBridge as preload.ts does, given every kind that is not text or null
+  (nothing opens: Electron refuses them before it acts). Electron throws at once (not through the
+  promise) `Error: Insufficient number of arguments.` with no argument and `Error: Error processing
+  argument at index 0, conversion failure from ` with "undefined" after it for undefined and
+  nothing for the rest. The bridge's `shell` (src/tauri/bridge/electron.ts) now throws the same
+  before it calls the Rust side; the golden records the real bridge's answers beside Electron's
+  ("bridge"), the same for all 45.
+
+Before: the typed handlers refused with the registry's text every payload that did not parse as
+their structs (every TypeError step above, whole payloads that are not objects, a `filters` or
+`securityScopedBookmarks` of another type), the url failure had the wrong name, pathExists
+refused non-text, and the shell calls resolved or rejected later instead of throwing.
+
+Not compared (each would open a real dialog, window or program): what the native dialog does with
+`filters` that are not a list of `{ name, extensions }` (the port: none, or "" / none per field);
+`loadURL` given a value that is not text but whose text is an address (`["https://..."]`: the
+manager passes the list on, the port loads its text); the shell calls with null (Electron takes
+it as an empty path) or text (the port's own, compared in 22a); `pathExists` of bytes (Node takes a
+Uint8Array as a path; the port answers false).

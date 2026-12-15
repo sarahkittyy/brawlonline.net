@@ -4,6 +4,9 @@
 //! Electron's options in, `{ canceled, filePaths }` out. As in the Electron launcher the dialog
 //! is given no window: it is a window of its own, and the launcher's stays usable behind it.
 
+use ppo_common::js_payload;
+use ppo_common::js_value::JsValue;
+use ppo_ipc::IpcError;
 use serde::{Deserialize, Serialize};
 
 /// Electron's `FileFilter`.
@@ -36,6 +39,137 @@ impl OpenDialogOptions {
     }
 }
 
+/// The bit of each name in `properties`, in Electron 34's lib/browser/api/dialog.ts
+/// `openFileDialogProperties` (its own properties only: "constructor" is none of them).
+const OPEN_FILE_PROPERTIES: &[(&str, u32)] = &[
+    ("openFile", 1),
+    ("openDirectory", 2),
+    ("multiSelections", 4),
+    ("showHiddenFiles", 8),
+    ("createDirectory", 16),
+    ("promptToCreate", 32),
+    ("noResolveAliases", 64),
+    ("treatPackageAsDirectory", 128),
+    ("dontAddToRecent", 256),
+];
+
+/// What Electron's dialog.ts hands its native side for `dialog.showOpenDialog(options)` given any
+/// value at all (the page's, as the structured clone gave it to main/setup.ts' handler).
+#[derive(Debug, Clone)]
+pub struct DialogSettings {
+    pub title: String,
+    pub button_label: String,
+    pub default_path: String,
+    /// Passed on as it came (only undefined is `[]`).
+    pub filters: JsValue,
+    pub message: String,
+    /// Passed on as it came (undefined is false).
+    pub security_scoped_bookmarks: JsValue,
+    /// The first argument when it is falsy (`window && ...` keeps it), else null.
+    pub window: JsValue,
+    /// The bits of the names in `properties`.
+    pub properties: u32,
+}
+
+/// dialog.ts `openDialog(false, window, options)` as `dialog.showOpenDialog(options)` calls it: a
+/// truthy first argument that is not a BrowserWindow is the options; options that are null or
+/// undefined are `{ title: 'Open', properties: ['openFile'] }`; the fields are destructured with
+/// their defaults and checked in this order, with Electron's TypeErrors.
+pub fn settings_of(payload: &JsValue) -> Result<DialogSettings, IpcError> {
+    let (window, options) = if js_payload::truthy(payload) { (JsValue::Null, Some(payload)) } else { (payload.clone(), None) };
+    let window = if window.is_undefined() { JsValue::Null } else { window };
+    let field = |key: &str| options.map_or(JsValue::Undefined, |options| js_payload::prop(options, key));
+    let (title, properties) = match options {
+        Some(_) => (field("title"), field("properties")),
+        None => (JsValue::String("Open".into()), JsValue::Array(vec![JsValue::String("openFile".into())])),
+    };
+    let or = |v: JsValue, default: JsValue| js_payload::or_default(v, default);
+    let button_label = or(field("buttonLabel"), JsValue::String(String::new()));
+    let default_path = or(field("defaultPath"), JsValue::String(String::new()));
+    let filters = or(field("filters"), JsValue::Array(Vec::new()));
+    let properties = or(properties, JsValue::Array(vec![JsValue::String("openFile".into())]));
+    let title = or(title, JsValue::String(String::new()));
+    let message = or(field("message"), JsValue::String(String::new()));
+    let security_scoped_bookmarks = or(field("securityScopedBookmarks"), JsValue::Bool(false));
+
+    let JsValue::Array(items) = &properties else {
+        return Err(js_payload::type_error("Properties must be an array"));
+    };
+    let mut bits = 0;
+    for item in items {
+        // `openFileDialogProperties.hasOwnProperty(prop)`: the item as a property key.
+        let key = js_payload::string_of(item);
+        if let Some((_, bit)) = OPEN_FILE_PROPERTIES.iter().find(|(name, _)| *name == key) {
+            bits |= bit;
+        }
+    }
+    let text = |v: JsValue, error: &str| match v {
+        JsValue::String(s) => Ok(s),
+        _ => Err(js_payload::type_error(error)),
+    };
+    Ok(DialogSettings {
+        title: text(title, "Title must be a string")?,
+        button_label: text(button_label, "Button label must be a string")?,
+        default_path: text(default_path, "Default path must be a string")?,
+        message: text(message, "Message must be a string")?,
+        filters,
+        security_scoped_bookmarks,
+        window,
+        properties: bits,
+    })
+}
+
+impl DialogSettings {
+    /// What the native side reads of them. Electron's converters (gin) take what converts and leave
+    /// the rest at its default: `filters` that are not a list of objects are none, a filter's
+    /// `name` that is not text is "" and its `extensions` that are not a list of texts none (not
+    /// compared with Electron: only a real dialog would show it).
+    pub fn options(&self) -> OpenDialogOptions {
+        let filters = match &self.filters {
+            JsValue::Array(items) if items.iter().all(|item| matches!(item, JsValue::Object(_))) => items
+                .iter()
+                .map(|item| FileFilter {
+                    name: match js_payload::prop(item, "name") {
+                        JsValue::String(name) => name,
+                        _ => String::new(),
+                    },
+                    extensions: match js_payload::prop(item, "extensions") {
+                        JsValue::Array(endings) if endings.iter().all(|e| matches!(e, JsValue::String(_))) => {
+                            endings.into_iter().filter_map(|e| if let JsValue::String(e) = e { Some(e) } else { None }).collect()
+                        }
+                        _ => Vec::new(),
+                    },
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        let some = |text: &str| if text.is_empty() { None } else { Some(text.to_string()) };
+        OpenDialogOptions {
+            title: some(&self.title),
+            default_path: some(&self.default_path),
+            button_label: some(&self.button_label),
+            filters,
+            properties: OPEN_FILE_PROPERTIES.iter().filter(|(_, bit)| self.properties & bit != 0).map(|(name, _)| name.to_string()).collect(),
+            message: some(&self.message),
+        }
+    }
+
+    /// The settings object as dialog.ts writes it, in the bridge's form (for the golden test).
+    #[cfg(test)]
+    pub fn to_wire(&self) -> serde_json::Value {
+        serde_json::json!({
+            "title": self.title,
+            "buttonLabel": self.button_label,
+            "defaultPath": self.default_path,
+            "filters": self.filters.to_wire(),
+            "message": self.message,
+            "securityScopedBookmarks": self.security_scoped_bookmarks.to_wire(),
+            "window": self.window.to_wire(),
+            "properties": self.properties,
+        })
+    }
+}
+
 /// Electron's `OpenDialogReturnValue`, as main/setup.ts answers it: `{ canceled, filePaths }`.
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -45,7 +179,7 @@ pub struct OpenDialogReturn {
 }
 
 impl OpenDialogReturn {
-    fn chosen(file_paths: Vec<String>) -> Self {
+    pub(crate) fn chosen(file_paths: Vec<String>) -> Self {
         Self { canceled: file_paths.is_empty(), file_paths }
     }
 }

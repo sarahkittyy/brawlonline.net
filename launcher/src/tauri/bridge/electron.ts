@@ -37,11 +37,38 @@ export const ipcRenderer = {
   },
 };
 
+/**
+ * Electron's shell functions convert their first argument before they act, and throw (at once, not
+ * through the promise) when they cannot: with no argument, and with a value that is not text (null
+ * is a path to them, an empty one, and is passed on). The texts are Electron 34's
+ * (src-tauri/app/tests/golden/own_channels.golden.js `shell`): the value is named only when it is
+ * undefined.
+ */
+function shellArgument(args: unknown[]): unknown {
+  if (args.length === 0) {
+    throw new Error("Insufficient number of arguments.");
+  }
+  const [value] = args;
+  if (typeof value !== "string" && value !== null) {
+    throw new Error(
+      `Error processing argument at index 0, conversion failure from ${value === undefined ? "undefined" : ""}`,
+    );
+  }
+  return value;
+}
+
 export const shell = {
   /** Resolves to "" when it opened, else the failure's text (Electron's shell.openPath). */
-  openPath: (path: string): Promise<string> => hostCall<string>("ppo:shell.openPath", { path }),
-  openExternal: (url: string): Promise<void> => hostCall<void>("ppo:shell.openExternal", { url }),
-  showItemInFolder: (path: string): void => {
+  openPath: (...args: unknown[]): Promise<string> => {
+    const path = shellArgument(args);
+    return hostCall<string>("ppo:shell.openPath", { path });
+  },
+  openExternal: (...args: unknown[]): Promise<void> => {
+    const url = shellArgument(args);
+    return hostCall<void>("ppo:shell.openExternal", { url });
+  },
+  showItemInFolder: (...args: unknown[]): void => {
+    const path = shellArgument(args);
     void hostCall<void>("ppo:shell.showItemInFolder", { path });
   },
 };

@@ -4,6 +4,8 @@
 //! for all of them.
 
 use crate::host::Host;
+use crate::shell::WindowRequest;
+use ppo_ipc::IpcError;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -70,9 +72,17 @@ impl BrowserWindows {
     }
 
     /// `openInNewBrowserWindow`: the window of this address again if it is open, else a new one,
-    /// answered when its page has loaded. Fails with the load's error when it does not.
-    pub async fn open(&self, app: &AppHandle, host: &Arc<Host>, url: String) -> Result<(), String> {
-        let existing = self.by_url.lock().unwrap().get(&url).map(|open| open.label.clone());
+    /// answered when its page has loaded. Fails with the load's error when it does not (its
+    /// `String(err)` read back into a name and a message).
+    pub async fn open(&self, app: &AppHandle, host: &Arc<Host>, request: WindowRequest) -> Result<(), IpcError> {
+        self.open_text(app, host, request).await.map_err(|text| match text.split_once(": ") {
+            Some((name, message)) if !name.is_empty() && !name.contains(' ') => IpcError::named(name, message),
+            _ => IpcError::new(text),
+        })
+    }
+
+    async fn open_text(&self, app: &AppHandle, host: &Arc<Host>, request: WindowRequest) -> Result<(), String> {
+        let existing = request.key.as_ref().and_then(|key| self.by_url.lock().unwrap().get(key).map(|open| open.label.clone()));
         if let Some(window) = existing.and_then(|label| app.get_webview_window(&label)) {
             if window.is_minimized().unwrap_or(false) {
                 let _ = window.unminimize();
@@ -81,15 +91,14 @@ impl BrowserWindows {
             let _ = window.set_focus();
             return Ok(());
         }
-        // `new URL(url)`.
-        let address: tauri::Url = url.parse().map_err(|_| "TypeError: Invalid URL".to_string())?;
-        let hostname = address.host_str().unwrap_or_default().to_string();
+        // `new URL(url)`: shell::window_request.
+        let WindowRequest { key, address, hostname, text: url } = request;
         let label = format!("{LABEL_PREFIX}{}", self.made.fetch_add(1, Ordering::SeqCst) + 1);
         let always_on_top = self.is_always_on_top();
 
         let (loaded_tx, loaded_rx) = tokio::sync::oneshot::channel::<Result<(), String>>();
         let (built_tx, built_rx) = tokio::sync::oneshot::channel::<Result<Option<CheckMenuItem<tauri::Wry>>, String>>();
-        let (on_main, for_window, for_label, for_url) = (app.clone(), host.clone(), label.clone(), url.clone());
+        let (on_main, for_window, for_label) = (app.clone(), host.clone(), label.clone());
         app.run_on_main_thread(move || {
             let built = build(&on_main, &for_window, &for_label, address, &hostname, always_on_top, loaded_tx);
             let _ = built_tx.send(built.map_err(|err| format!("Error: {err:#}")));
@@ -100,8 +109,8 @@ impl BrowserWindows {
         // `await win.loadURL(url)`, and only then is the window one that is asked for again.
         match loaded_rx.await {
             Ok(Ok(())) => {
-                if app.get_webview_window(&label).is_some() {
-                    self.by_url.lock().unwrap().insert(for_url, Open { label, always_on_top: item });
+                if let (Some(key), Some(_)) = (key, app.get_webview_window(&label)) {
+                    self.by_url.lock().unwrap().insert(key, Open { label, always_on_top: item });
                 }
                 Ok(())
             }
