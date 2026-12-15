@@ -19,6 +19,7 @@ use ppo_dolphin_install::pplus_versions::CardOptions;
 use ppo_dolphin_install::sd_card::{assert_not_protected, install_plugin_on_sd_card, load_plugin, PluginBinary, SdFile, SdInstallOptions};
 use ppo_dolphin_install::sd_card_in_place::{card_online_files, prepare_card_in_place, read_in_place_state, CardOnlineFiles, InPlaceOptions, InPlacePrune, InPlaceResult};
 use ppo_dolphin_install::InstallError;
+use ppo_dolphin_mods::fighter_relocs::fighter_reloc_fix;
 use ppo_dolphin_mods::netplay_menu::{netplay_menu_fix, netplay_menu_fix_with, CardFile};
 use ppo_dolphin_mods::netplay_stages::netplay_stage_switch_fix;
 use ppo_dolphin_mods::one_card::MOD_CARD_COPY_PREFIX;
@@ -339,6 +340,7 @@ impl DolphinManager {
         // And a card whose waiting room stage has no files (Raturdays): the room plays on another stage.
         // And a mod's netplay random stage switch (Cobalt ships P+'s): the mod's own casual list on.
         // And a random stage variant whose file the card lacks (Cobalt X's Shadow Moses): a stand-in.
+        // And a fighter whose moveset relocates a hitbox's number (REX's Master Chief): the entry off its table.
         // Made from the card's own files once per launcher, and kept beside the card (cardOnlineFiles).
         let make_files = {
             let (image, folder, id) = (source_image.to_owned(), card.build.folder.clone(), card.build.id.clone());
@@ -347,7 +349,8 @@ impl DolphinManager {
                 let mut files = sd_files(netplay_menu_fix(&image, &folder, Some(log.clone())).await);
                 files.extend(sd_files(room_stage_fix(&image, &folder, Some(log.clone())).await));
                 files.extend(sd_files(netplay_stage_switch_fix(&image, &folder, &id, Some(log.clone())).await));
-                files.extend(sd_files(substage_fix(&image, &folder, Some(log)).await));
+                files.extend(sd_files(substage_fix(&image, &folder, Some(log.clone())).await));
+                files.extend(sd_files(fighter_reloc_fix(&image, &folder, Some(log)).await));
                 Ok::<_, InstallError>(files)
             }
         };
