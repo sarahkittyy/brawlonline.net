@@ -366,10 +366,13 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   cannot be cloned); a shared object that is no cycle is sent twice (only `===` could tell), and
   a property read through a cycle is undefined on the Rust side. Odd payloads are proved channel
   by channel against the real `setup.ts` for replays, mods, games, Project Punch, settings,
-  emissary, spectate, game assets, social, main, Brawlback, accounts (whole payloads), the
+  emissary, spectate, game assets, social, main, Brawlback, accounts (whole payloads and field
+  by field, 3,300 steps), the
   Dolphin manager's (1,492 payloads; preparePPlusRelease, getProjectPlus and
-  replaceProjectPlusCard not swept: they download) and the app's own channels; being done:
-  Discord's two channels, accounts field by field, the mods leftovers.
+  replaceProjectPlusCard not swept: they download) and the app's own channels; mods (1,796) and
+  games (386) with tools/golden/payload_cases.ts' kinds too; being done: Discord's two channels;
+  left in mods: `mods_request` and `mods_setCodes` values of other shapes and stored fields of
+  the wrong type (`crates/dolphin_mods/PORT_NOTES.md`).
 - The app (`app/PORT_NOTES.md`, "Closing (22d)"): a lone surrogate in a stored key or value
   arrives as U+FFFD, and what the Electron launcher stores after the first start is not carried
   again; Tauri's own names on `window` (`__TAURI_INTERNALS__`, `__TAURI_EVENT_PLUGIN_INTERNALS__`,
