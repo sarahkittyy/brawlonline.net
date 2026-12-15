@@ -80,13 +80,15 @@ fn force_clone_sync(src: &Path, dst: &Path) -> Result<(), NodeError> {
     })
 }
 
-#[cfg(any(target_os = "linux", target_os = "android"))]
+#[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
 fn force_clone_sync(src: &Path, dst: &Path) -> Result<(), NodeError> {
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-    use std::os::unix::io::AsRawFd;
-    // libuv's uv__fs_copyfile: open both, empty the destination, give it the source's mode, clone
-    // (ioctl FICLONE), and remove the destination when that fails.
-    const FICLONE: libc::c_ulong = 0x4004_9409;
+    // libuv 1.46's uv__fs_copyfile (Node 20): open both, empty the destination, give it the
+    // source's mode, clone (ioctl FICLONE), and remove the destination when that fails. Where the
+    // system has no FICLONE (macOS) a forced clone fails with ENOSYS at that point, after the
+    // destination was made or emptied, which is then removed: checked with the launcher's Electron
+    // as Node on macOS 27 (APFS), where `copyFile(a, b, COPYFILE_FICLONE_FORCE)` throws "ENOSYS:
+    // function not implemented, copyfile 'a' -> 'b'" and leaves no b, also when b was there.
     let fail = |err: &io::Error| NodeError::from_io_dest(err, "copyfile", src, dst);
     let input = std::fs::File::open(src).map_err(|err| fail(&err))?;
     let mode = input.metadata().map_err(|err| fail(&err))?.permissions().mode() & 0o777;
@@ -95,11 +97,7 @@ fn force_clone_sync(src: &Path, dst: &Path) -> Result<(), NodeError> {
     let cloned = (|| {
         output.set_len(0)?;
         output.set_permissions(std::fs::Permissions::from_mode(mode))?;
-        // SAFETY: both descriptors are open files owned by this function.
-        if unsafe { libc::ioctl(output.as_raw_fd(), FICLONE as _, input.as_raw_fd()) } == -1 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(())
+        clone_descriptor(&input, &output)
     })();
     if let Err(err) = cloned {
         drop(output);
@@ -109,21 +107,22 @@ fn force_clone_sync(src: &Path, dst: &Path) -> Result<(), NodeError> {
     Ok(())
 }
 
-#[cfg(target_os = "macos")]
-fn force_clone_sync(src: &Path, dst: &Path) -> Result<(), NodeError> {
-    use std::ffi::CString;
-    use std::os::unix::ffi::OsStrExt;
-    // libuv: copyfile() with COPYFILE_CLONE_FORCE, which clones (APFS) or fails, also when the
-    // destination is already there.
-    const CLONE_NOFOLLOW: u32 = 0x0001;
-    let fail = |err: &io::Error| NodeError::from_io_dest(err, "copyfile", src, dst);
-    let c_src = CString::new(src.as_os_str().as_bytes()).map_err(|_| fail(&io::Error::from(io::ErrorKind::InvalidInput)))?;
-    let c_dst = CString::new(dst.as_os_str().as_bytes()).map_err(|_| fail(&io::Error::from(io::ErrorKind::InvalidInput)))?;
-    // SAFETY: both are NUL-terminated paths that live through the call.
-    if unsafe { libc::clonefile(c_src.as_ptr(), c_dst.as_ptr(), CLONE_NOFOLLOW) } == -1 {
-        return Err(fail(&io::Error::last_os_error()));
+/// libuv's `ioctl(dstfd, FICLONE, srcfd)`.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn clone_descriptor(input: &std::fs::File, output: &std::fs::File) -> io::Result<()> {
+    use std::os::unix::io::AsRawFd;
+    const FICLONE: libc::c_ulong = 0x4004_9409;
+    // SAFETY: both descriptors are open files owned by the caller.
+    if unsafe { libc::ioctl(output.as_raw_fd(), FICLONE as _, input.as_raw_fd()) } == -1 {
+        return Err(io::Error::last_os_error());
     }
     Ok(())
+}
+
+/// libuv without FICLONE: `if (req->flags & UV_FS_COPYFILE_FICLONE_FORCE) err = UV_ENOSYS;`.
+#[cfg(target_os = "macos")]
+fn clone_descriptor(_input: &std::fs::File, _output: &std::fs::File) -> io::Result<()> {
+    Err(io::Error::from_raw_os_error(libc::ENOSYS))
 }
 
 #[cfg(not(any(windows, target_os = "linux", target_os = "android", target_os = "macos")))]
