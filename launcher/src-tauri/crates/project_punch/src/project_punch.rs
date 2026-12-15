@@ -543,7 +543,7 @@ impl ProjectPunch {
             }
         }
         // The zip is only needed while its files are written (also after a failure or Cancel).
-        let _ = ppo_common::node_fs::rm_recursive_force(node_path::join(&[&self.0.opts.root, "download"])).await;
+        let _ = ppo_common::node_fs::rm(node_path::join(&[&self.0.opts.root, "download"]), RM_RF).await;
         {
             let mut st = self.st();
             st.job = None;
@@ -603,7 +603,7 @@ impl ProjectPunch {
         let tmp = format!("{}.tmp", self.manifest_file());
         let text = serde_json::to_string_pretty(&manifest).unwrap_or_default() + "\n";
         tokio::fs::write(&tmp, text).await.map_err(|e| io(&e, "open", &tmp))?;
-        tokio::fs::rename(&tmp, self.manifest_file()).await.map_err(|e| PpError::from(NodeError::from_io_dest(&e, "rename", &tmp, self.manifest_file())))?;
+        ppo_common::node_fs::rename(&tmp, self.manifest_file()).await.map_err(PpError::from)?;
         rm_file(&zip).await?;
         self.log(format!(
             "Project Punch {} {} on {} ({} files{})",
@@ -720,7 +720,7 @@ impl ProjectPunch {
                 return Err(PpError::cancelled());
             }
             let boots = self.write_files(partial.clone(), files, Vec::new()).await?;
-            tokio::fs::rename(&partial, &card).await.map_err(|e| PpError::from(NodeError::from_io_dest(&e, "rename", &partial, &card)))?;
+            ppo_common::node_fs::rename(&partial, &card).await.map_err(PpError::from)?;
             Ok(boots)
         }
         .await;
@@ -772,7 +772,7 @@ impl ProjectPunch {
         }
         {
             let _lock = self.0.lock.lock().await;
-            ppo_common::node_fs::rm_recursive_force(&self.0.opts.root).await?;
+            ppo_common::node_fs::rm(&self.0.opts.root, RM_RF).await?;
         }
         self.st().last_error = None;
         self.log(format!("Project Punch: removed {}", self.0.opts.root));
@@ -781,13 +781,13 @@ impl ProjectPunch {
     }
 }
 
-/// `fs.promises.rm(file, { force: true })`.
+/// `{ recursive: true, force: true }` of `fs.promises.rm`.
+const RM_RF: ppo_common::node_fs::RmOptions = ppo_common::node_fs::RmOptions { recursive: true, force: true, max_retries: 0, retry_delay: 100 };
+
+/// `fs.promises.rm(file, { force: true })`, libuv's calls (ppo-common's `node_fs::rm`): a file another
+/// program holds open shared for delete is left pending, one held without it is EBUSY.
 async fn rm_file(path: &str) -> PpResult<()> {
-    match tokio::fs::remove_file(path).await {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(io(&e, "rm", path)),
-    }
+    Ok(ppo_common::node_fs::rm(path, ppo_common::node_fs::RmOptions { force: true, ..Default::default() }).await?)
 }
 
 // The file calls after the download's last progress, one after the other as the original's.

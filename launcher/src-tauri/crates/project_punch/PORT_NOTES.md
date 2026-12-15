@@ -17,6 +17,13 @@ comes from below, with `String(err)`. `api.ts` is the page's half: not ported.
 | `setup.ts` | `src/setup.rs` | no TS tests | `tests/golden/project_punch.json.gz`: the real setup.ts with Electron, the Dolphin manager and GitHub (`fetch`) stood in for, 118 steps on P+'s cards made by makeEmptyFat32Image and fat32_writer: every channel; GitHub answering 404, HTML, nothing, no release, an error, a BOM; a fresh card, a reinstall, an update keeping what the game wrote, Play (with EmissaryRecomp's fallback, failing, closed), installs refused while it plays, 19 zips (damaged in every way node-stream-zip reports, duplicates, index names, too many or too large files, stored), a wrong sha256 or size, the download failing or cancelled, a new P+ release, P+'s card missing or with codesets it cannot change, a move of the netplay folder, the tag in test mode and where it does not apply; answers as the bridge sends them, states sent, calls of the Dolphin manager, requests to GitHub, log lines, the folder (manifest.json as text) and every file on the card |
 | `setup.ts` (payloads) | `src/setup.rs` | - | `tests/golden/payload.json` (`tests/golden_payload.rs`, a binary of its own): the real setup.ts on 72 payloads, GitHub answering 404 and no P+ card: every channel given no payload, null, a number, a text, a list, a boolean, a BigInt, a Date, `{}`, an extra field and an extra BigInt, and getState's `refresh` as each of 17 values; answers as the bridge sends them or the rejection's text, states sent, calls of the Dolphin manager, requests to GitHub, log lines |
 
+File deletes and renames are libuv's (ppo-common's `node_fs`): `rm` (with force, and recursive) is `node_fs::rm`,
+the manifest's and the card's renames `node_fs::rename` (MoveFileExW: EPERM on a held or read-only target, where
+Rust's POSIX rename replaced it). Rust's delete freed at once the name of a file another program holds open shared
+for delete, where libuv leaves it pending: `tests/project_punch.rs`'s
+`does_not_remove_project_punch_while_another_program_holds_its_card_open` (not in the original's tests) failed with
+it.
+
 ## Needs from others
 
 - `setup::PunchDolphin` (the Dolphin manager): `netplayFolder()`, `plainSdCardImage()`,

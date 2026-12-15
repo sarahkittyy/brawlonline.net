@@ -334,6 +334,26 @@ mod project_punch {
         assert_eq!(pp.card_for_play().await.unwrap(), card);
     }
 
+    /// Remove's `rm(root, { recursive: true, force: true })` is libuv's (ppo-common's `node_fs::rm`): a
+    /// card another program holds open shared for delete is left pending, the folder's rmdir fails
+    /// with ENOTEMPTY and Remove with it, as in the original (Rust's delete freed the card's name at
+    /// once and the folder went). Closed, Remove deletes it.
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn does_not_remove_project_punch_while_another_program_holds_its_card_open() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let c = ctx();
+        let pp = c.make();
+        pp.install().await.unwrap();
+        // FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE.
+        let held = std::fs::OpenOptions::new().read(true).share_mode(1 | 2 | 4).open(pp.card_image()).unwrap();
+        let err = pp.remove().await.unwrap_err();
+        assert!(err.message.starts_with("ENOTEMPTY: directory not empty, rmdir '"), "{}", err.message);
+        drop(held);
+        pp.remove().await.unwrap();
+        assert!(!std::path::Path::new(&format!("{}\\project-punch", c.dir)).exists());
+    }
+
     #[tokio::test]
     async fn updates_in_place_new_files_written_files_the_release_dropped_deleted_the_card_kept() {
         let c = ctx();
