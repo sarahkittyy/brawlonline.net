@@ -1,5 +1,7 @@
 import React from "react";
 
+import { scrollParent } from "@/lib/hooks/use_rows_shown";
+
 /** Where a row of the list was on the screen: its game and its top edge (px from the window's top). */
 export type RowAt = { id: string; top: number };
 
@@ -100,15 +102,4 @@ export class KeepRowsInView extends React.Component<Props> {
 
 function rowsOf(list: HTMLElement): HTMLElement[] {
   return Array.from(list.children).filter((el): el is HTMLElement => el instanceof HTMLElement && !!el.dataset.gameId);
-}
-
-/** The nearest ancestor that scrolls up and down; null for the window. */
-export function scrollParent(el: HTMLElement): HTMLElement | null {
-  for (let p = el.parentElement; p; p = p.parentElement) {
-    const overflow = getComputedStyle(p).overflowY;
-    if (overflow === "auto" || overflow === "scroll") {
-      return p;
-    }
-  }
-  return null;
 }

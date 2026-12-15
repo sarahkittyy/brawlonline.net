@@ -33,6 +33,7 @@ import { Flag } from "@/components/flag/flag";
 import { MiniProfileTooltip } from "@/components/profile/mini_profile";
 import { TwitchGlyph, TwitchStreamCard } from "@/components/twitch/twitch";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
+import { useRowsShown } from "@/lib/hooks/use_rows_shown";
 import { usePlayerMenuOpener } from "@/lib/social/use_player_menu";
 import { useNow } from "@/lib/spectate/use_spectate";
 import { openTwitch } from "@/lib/twitch/use_twitch";
@@ -41,7 +42,7 @@ import chipStyles from "@/pages/play/game_chips/game_chips.module.css";
 import { useStageIcon } from "@/pages/rulesets/stages_section";
 import { DEFAULT_THEME_COLOR } from "@/styles/theme_color";
 
-import { KeepRowsInView, scrollParent } from "./keep_rows_in_view";
+import { KeepRowsInView } from "./keep_rows_in_view";
 import { SpectateMessages as Messages } from "./spectate.messages";
 import styles from "./spectate.module.css";
 
@@ -150,38 +151,6 @@ const ClockProvider = ({ now, children }: { now?: number; children: React.ReactN
   ) : (
     <NowContext.Provider value={now}>{children}</NowContext.Provider>
   );
-
-/** How many rows the list shows at first, and adds each time it is scrolled near its end. */
-export const ROWS_STEP = 40;
-
-/**
- * How many of the list's rows to show: ROWS_STEP, and ROWS_STEP more each time the marker after the last shown row
- * comes within a screen of the list's scrolled view (`marker`, rendered while rows are left out). With ~250 live games
- * every row in the page made each list update (every 2 s) and each new game's pulse redraw all of them.
- */
-function useRowsShown(total: number): { shown: number; marker: (el: HTMLElement | null) => void } {
-  const [shown, setShown] = useState(ROWS_STEP);
-  const [el, marker] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    if (!el || typeof IntersectionObserver === "undefined") {
-      return;
-    }
-    // The page scrolls inside its own box: the margin has to be the scroller's (on the window it would be clipped away).
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setShown((n) => n + ROWS_STEP);
-        }
-      },
-      { root: scrollParent(el), rootMargin: "100% 0px" },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-    // Observed again after each step (a new observer reports at once): still in view, the next step comes.
-  }, [el, shown]);
-  // Without IntersectionObserver (tests) every row shows.
-  return { shown: typeof IntersectionObserver === "undefined" ? total : Math.min(shown, total), marker };
-}
 
 const NO_STREAMS: ReadonlyMap<string, TwitchStream> = new Map();
 /** The live streams by player uid, for the names in the list and the featured game. */

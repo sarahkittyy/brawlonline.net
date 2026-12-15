@@ -14,7 +14,7 @@ import TextField from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useQuery } from "@tanstack/react-query";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Flag } from "@/components/flag/flag";
 import { InfiniteScrollContainer } from "@/components/infinite_scroll_container/infinite_scroll_container";
@@ -29,6 +29,7 @@ import { useAccount } from "@/lib/hooks/use_account";
 import type { CursorPage } from "@/lib/hooks/use_cursor_pages";
 import { useCursorPages } from "@/lib/hooks/use_cursor_pages";
 import { useOnlineGame } from "@/lib/hooks/use_online_game";
+import { useRowsShown } from "@/lib/hooks/use_rows_shown";
 import { useSearchText } from "@/lib/hooks/use_search_text";
 import { formatRating, formatRecord, RATING_DOWN_COLOR, RATING_UP_COLOR } from "@/lib/ranked_format";
 import { MatchHistoryPageMessages as MatchHistoryMessages } from "@/pages/match_history/match_history_page.messages";
@@ -116,10 +117,20 @@ export const LeaderboardPage = React.memo(function LeaderboardPage() {
   });
   const total = (pages.firstPage as LeaderboardPageData | undefined)?.total;
   const needle = search.toLowerCase();
-  const friendsRows = (friendsBoard.data?.entries ?? []).filter(
-    (e) => !needle || e.displayName.toLowerCase().includes(needle) || e.connectCode.toLowerCase().includes(needle),
+  const friendsRows = useMemo(
+    () =>
+      (friendsBoard.data?.entries ?? []).filter(
+        (e) => !needle || e.displayName.toLowerCase().includes(needle) || e.connectCode.toLowerCase().includes(needle),
+      ),
+    [friendsBoard.data, needle],
   );
-  const rows = scope === "friends" ? friendsRows : pages.items;
+  // The friends' board comes whole: its rows are drawn a step at a time as it is scrolled down (All's come a page at a
+  // time from the server).
+  const friendsShown = useRowsShown(friendsRows.length, { reset: `${game}:${search}` });
+  const rows = useMemo(
+    () => (scope === "friends" ? friendsRows.slice(0, friendsShown.shown) : pages.items),
+    [scope, friendsRows, friendsShown.shown, pages.items],
+  );
   const me = myRow.data;
   const meListed = rows.some((e) => e.uid === myUid);
   // The player's own row in the list is sticky (Sarah's board): under the column heads when the list is scrolled
@@ -279,6 +290,9 @@ export const LeaderboardPage = React.memo(function LeaderboardPage() {
               <Typography variant="body2" color="text.secondary" sx={{ padding: 2 }}>
                 {search ? Messages.noMatches(search) : Messages.empty()}
               </Typography>
+            )}
+            {scope === "friends" && friendsShown.shown < friendsRows.length && (
+              <div ref={friendsShown.marker} style={{ height: 1 }} aria-hidden={true} />
             )}
             {scope === "all" && <PagedListStatus pages={pages} />}
           </InfiniteScrollContainer>

@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useAccount } from "@/lib/hooks/use_account";
+import { ROWS_STEP } from "@/lib/hooks/use_rows_shown";
 import { useSocial } from "@/lib/social/use_social";
 import { createServiceProvider } from "@/services";
 import type { Services } from "@/services/types";
@@ -25,14 +26,14 @@ const { ServiceProvider } = createServiceProvider({
   services: { notificationService: toasts } as unknown as Services,
 });
 
-function renderList(disc: boolean, friends: SocialState["friends"]["friends"] = []) {
+function renderList(disc: boolean, friends: SocialState["friends"]["friends"] = [], online: SocialPlayer[] = players) {
   useGameAssets
     .getState()
     .setState({ manifest: { stocks: disc ? { marth: { file: "theme/stocks/marth.png" } } : {} } } as any);
   useAccount.setState({ user: { uid: "me" }, userData: { playKey: {} } } as any);
   const state: SocialState = {
     status: "online",
-    online: players,
+    online,
     room: null,
     ignored: [],
     invites: [],
@@ -346,5 +347,74 @@ describe("OnlinePlayers friends (docs/design/friends.md)", () => {
     fireEvent.click(screen.getByTestId("online-search-toggle"));
     fireEvent.change(screen.getByTestId("online-search"), { target: { value: "abc#12" } });
     expect((await screen.findByTestId("friends-search-request")).textContent).toBe("Send a friend request to ABC#12");
+  });
+});
+
+describe("OnlinePlayers long lists", () => {
+  /** IntersectionObserver as the page has it; `near()` tells the last one watched that its marker came near the view. */
+  function stubObserver() {
+    const observers: { cb: IntersectionObserverCallback; on: boolean }[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        o: { cb: IntersectionObserverCallback; on: boolean };
+        constructor(cb: IntersectionObserverCallback) {
+          this.o = { cb, on: false };
+          observers.push(this.o);
+        }
+        observe() {
+          this.o.on = true;
+        }
+        disconnect() {
+          this.o.on = false;
+        }
+      },
+    );
+    return {
+      near: () =>
+        act(() => {
+          const o = observers.filter((x) => x.on).at(-1)!;
+          o.cb([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+        }),
+      watching: () => observers.some((x) => x.on),
+    };
+  }
+  const many = (n: number, prefix: string): SocialPlayer[] =>
+    Array.from({ length: n }, (_, i) => ({
+      uid: `${prefix}${i}`,
+      displayName: `${prefix}${i}`,
+      connectCode: `P#${i}`,
+    }));
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("draws the online list a step at a time as it is scrolled down, from the top again for a search", () => {
+    const io = stubObserver();
+    const online = many(ROWS_STEP * 2 + 5, "p");
+    renderList(false, [], online);
+    const rows = () => within(screen.getByTestId("online-players")).queryAllByRole("button", { name: /^p\d+/ }).length;
+    expect(rows()).toBe(ROWS_STEP);
+    io.near();
+    expect(rows()).toBe(ROWS_STEP * 2);
+    io.near();
+    expect(rows()).toBe(online.length);
+    // Every row drawn: nothing left to watch for.
+    expect(io.watching()).toBe(false);
+    fireEvent.click(screen.getByTestId("online-search-toggle"));
+    fireEvent.change(screen.getByTestId("online-search"), { target: { value: "p" } });
+    expect(rows()).toBe(ROWS_STEP);
+  });
+
+  it("draws the Friends tab a step at a time, its sections in order", () => {
+    const io = stubObserver();
+    const friends = many(ROWS_STEP + 10, "f");
+    renderList(false, friends as SocialState["friends"]["friends"], []);
+    fireEvent.click(screen.getByRole("tab", { name: /friends/i }));
+    const offline = () => screen.queryAllByTestId(/^friend-offline-/).length;
+    expect(offline()).toBe(ROWS_STEP);
+    expect(screen.getByTestId("friends-offline-toggle")).toBeTruthy();
+    io.near();
+    expect(offline()).toBe(friends.length);
+    expect(io.watching()).toBe(false);
   });
 });
