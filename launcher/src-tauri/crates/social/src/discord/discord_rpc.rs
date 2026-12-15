@@ -6,12 +6,14 @@
 //! shows the activity on the player's profile. Without a Discord app running, nothing happens; the
 //! client tries again every RETRY_MS while there is an activity to show.
 
-use super::types::DiscordActivity;
 use crate::js::json_stringify;
+use ppo_common::js_payload;
+use ppo_common::js_value::{JsObject, JsValue};
+use ppo_ipc::IpcError;
 use futures::future::BoxFuture;
 use ppo_common::js::timeout_duration;
 use ppo_core::Scope;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{mpsc, oneshot};
@@ -68,80 +70,221 @@ fn own_ipc_paths() -> Vec<String> {
 }
 
 /// Discord refuses texts under 2 characters and cuts nothing itself: over 128 it refuses the activity.
-fn text(s: Option<&str>, max: usize) -> Option<String> {
-    let chars: Vec<char> = ppo_common::js::trim(s?).chars().collect();
+/// A value that is not text (nor null or undefined) throws as `s.trim()` does, with the shipped
+/// bundle's name for `s` (`n`: the minifier's).
+fn text(s: &JsValue, max: usize) -> Result<Option<String>, IpcError> {
+    let s = match s {
+        JsValue::Undefined | JsValue::Null => return Ok(None),
+        JsValue::String(s) => s,
+        _ => return Err(js_payload::type_error("n.trim is not a function")),
+    };
+    let chars: Vec<char> = ppo_common::js::trim(s).chars().collect();
     if chars.len() < 2 {
-        return None;
+        return Ok(None);
     }
-    Some(if chars.len() > max {
-        chars[..max - 1].iter().collect::<String>() + "…"
-    } else {
-        chars.into_iter().collect()
-    })
+    Ok(Some(if chars.len() > max { chars[..max - 1].iter().collect::<String>() + "…" } else { chars.into_iter().collect() }))
 }
 
-/// A number as `JSON.stringify` writes it: a whole one without a fraction, one that is not finite as `null`.
-fn number(n: f64) -> Value {
-    if n.fract() == 0.0 && n.abs() <= 9_007_199_254_740_991.0 {
-        json!(n as i64)
-    } else if n.is_finite() {
-        json!(n)
-    } else {
-        Value::Null
+/// The SET_ACTIVITY `activity` for an activity (Discord's field names and limits), for any value
+/// the page gave (a truthy one: the caller checks): its fields read as JavaScript reads them, the
+/// values passed on where wireActivity passes them on, and its TypeErrors.
+pub fn wire_activity(a: &JsValue) -> Result<JsValue, IpcError> {
+    let get = |key: &str| js_payload::prop(a, key);
+    let mut assets = JsObject::new();
+    assets.set("large_image", get("largeImage"));
+    if let Some(large_text) = text(&get("largeText"), 128)? {
+        assets.set("large_text", JsValue::String(large_text));
     }
-}
-
-/// The SET_ACTIVITY `activity` for an activity (Discord's field names and limits).
-pub fn wire_activity(a: &DiscordActivity) -> Map<String, Value> {
-    let mut assets = Map::new();
-    if let Some(large_image) = &a.large_image {
-        assets.insert("large_image".into(), json!(large_image));
-    }
-    if let Some(large_text) = text(a.large_text.as_deref(), 128) {
-        assets.insert("large_text".into(), json!(large_text));
-    }
-    if let Some(small_image) = a.small_image.as_ref().filter(|s| !s.is_empty()) {
-        assets.insert("small_image".into(), json!(small_image));
-        if let Some(small_text) = text(a.small_text.as_deref(), 128) {
-            assets.insert("small_text".into(), json!(small_text));
+    let small_image = get("smallImage");
+    if js_payload::truthy(&small_image) {
+        assets.set("small_image", small_image);
+        if let Some(small_text) = text(&get("smallText"), 128)? {
+            assets.set("small_text", JsValue::String(small_text));
         }
     }
-    let mut out = Map::new();
-    out.insert("type".into(), json!(0));
+    let mut out = JsObject::new();
+    out.set("type", JsValue::Number(0.0));
     // The member list says the details ("Playing Ranked · vs Peachy"), not the app's name.
-    out.insert("status_display_type".into(), json!(2));
-    out.insert("assets".into(), Value::Object(assets));
-    out.insert("instance".into(), json!(false));
-    if let Some(details) = text(a.details.as_deref(), 128) {
-        out.insert("details".into(), json!(details));
+    out.set("status_display_type", JsValue::Number(2.0));
+    out.set("assets", JsValue::Object(assets));
+    out.set("instance", JsValue::Bool(false));
+    if let Some(details) = text(&get("details"), 128)? {
+        out.set("details", JsValue::String(details));
     }
-    if let Some(state) = text(a.state.as_deref(), 128) {
-        out.insert("state".into(), json!(state));
+    if let Some(state) = text(&get("state"), 128)? {
+        out.set("state", JsValue::String(state));
     }
-    if let Some(started_at) = a.started_at.filter(|at| at.is_finite()) {
-        out.insert("timestamps".into(), json!({ "start": number((started_at / 1000.0).floor()) }));
+    if let JsValue::Number(started_at) = get("startedAt") {
+        if started_at.is_finite() {
+            let mut timestamps = JsObject::new();
+            timestamps.set("start", JsValue::Number((started_at / 1000.0).floor()));
+            out.set("timestamps", JsValue::Object(timestamps));
+        }
     }
-    if let Some(party) = a.party.filter(|p| p.size > 0.0 && p.max >= p.size) {
-        out.insert("party".into(), json!({ "id": "brawl-online", "size": [number(party.size), number(party.max)] }));
+    let party = get("party");
+    if js_payload::truthy(&party) {
+        let (size, max) = (js_payload::prop(&party, "size"), js_payload::prop(&party, "max"));
+        if js_compare::greater(&size, &JsValue::Number(0.0)) && js_compare::greater_or_equal(&max, &size) {
+            let mut wire = JsObject::new();
+            wire.set("id", JsValue::String("brawl-online".into()));
+            wire.set("size", JsValue::Array(vec![size, max]));
+            out.set("party", JsValue::Object(wire));
+        }
     }
-    let buttons: Vec<Value> = a
-        .buttons
-        .iter()
-        .flatten()
-        .filter_map(|b| {
-            let label = text(Some(&b.label), 32)?;
-            (b.url.starts_with("https://") && ppo_common::js::length(&b.url) <= 512).then(|| json!({ "label": label, "url": b.url }))
-        })
-        .take(2)
-        .collect();
-    if !buttons.is_empty() {
-        out.insert("buttons".into(), Value::Array(buttons));
+    // `(a.buttons ?? []).map(...)`: only a list has `map` here (a typed array's is not ported).
+    let buttons = match get("buttons") {
+        JsValue::Undefined | JsValue::Null => Vec::new(),
+        JsValue::Array(items) => items,
+        _ => return Err(js_payload::type_error("(n.buttons ?? []).map is not a function")),
+    };
+    let mut kept = Vec::new();
+    // (map and filter skip a list's holes; the bridge sends a hole as undefined, which throws here.)
+    for b in &buttons {
+        let label = text(&js_payload::read(b, "label")?, 32)?;
+        let url = js_payload::prop(b, "url");
+        // `/^https:\/\//.test(b.url) && b.url.length <= 512`: the test reads String(url); a list's length
+        // is its items', a text's its UTF-16 length, anything else's undefined (never <= 512).
+        let length = match &url {
+            JsValue::String(s) => Some(ppo_common::js::length(s) as f64),
+            JsValue::Array(items) => Some(items.len() as f64),
+            _ => None,
+        };
+        if let Some(label) = label {
+            if js_payload::string_of(&url).starts_with("https://") && length.is_some_and(|n| n <= 512.0) {
+                let mut button = JsObject::new();
+                button.set("label", JsValue::String(label));
+                button.set("url", url);
+                kept.push(JsValue::Object(button));
+            }
+        }
     }
-    out
+    kept.truncate(2);
+    if !kept.is_empty() {
+        out.set("buttons", JsValue::Array(kept));
+    }
+    Ok(JsValue::Object(out))
+}
+
+/// JavaScript's `>` and `>=` (IsLessThan, with ToPrimitive's number hint) for the values a payload
+/// carries: two texts compare by UTF-16 code units, a BigInt with a text through StringToBigInt,
+/// the rest as numbers (a BigInt exactly against a number), NaN never.
+mod js_compare {
+    use ppo_common::js_payload;
+    use ppo_common::js_value::JsValue;
+    use std::cmp::Ordering;
+
+    enum Prim {
+        Num(f64),
+        Str(String),
+        Big(i128),
+    }
+
+    fn primitive(v: &JsValue) -> Prim {
+        if let Some(inner) = js_payload::wrapped(v) {
+            return primitive(&inner);
+        }
+        match v {
+            JsValue::Undefined => Prim::Num(f64::NAN),
+            JsValue::Null => Prim::Num(0.0),
+            JsValue::Bool(b) => Prim::Num(if *b { 1.0 } else { 0.0 }),
+            JsValue::Number(n) => Prim::Num(*n),
+            JsValue::String(s) => Prim::Str(s.clone()),
+            JsValue::Date(ms) => Prim::Num(*ms),
+            _ if js_payload::is_bigint(v) => Prim::Big(js_payload::string_of(v).parse().unwrap_or(0)),
+            other => Prim::Str(js_payload::string_of(other)),
+        }
+    }
+
+    /// StringToBigInt: decimal with a sign, or 0x / 0o / 0b; spaces around; "" is 0.
+    fn string_to_bigint(s: &str) -> Option<i128> {
+        let s = ppo_common::js::trim(s);
+        if s.is_empty() {
+            return Some(0);
+        }
+        let lower = s.get(..2).map(str::to_ascii_lowercase);
+        let radix = match lower.as_deref() {
+            Some("0x") => 16,
+            Some("0o") => 8,
+            Some("0b") => 2,
+            _ => 10,
+        };
+        if radix == 10 {
+            let digits = s.strip_prefix(['+', '-']).unwrap_or(s);
+            return (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())).then(|| s.parse().ok()).flatten();
+        }
+        let digits = &s[2..];
+        (!digits.is_empty()).then(|| i128::from_str_radix(digits, radix).ok()).flatten()
+    }
+
+    fn number(p: Prim) -> Prim {
+        match p {
+            Prim::Str(s) => Prim::Num(ppo_common::js::string_to_number(&s)),
+            other => other,
+        }
+    }
+
+    fn big_vs_number(big: i128, n: f64) -> Option<Ordering> {
+        if n.is_nan() {
+            return None;
+        }
+        if n.is_infinite() {
+            return Some(if n > 0.0 { Ordering::Less } else { Ordering::Greater });
+        }
+        let floor = n.floor();
+        match (big as f64).partial_cmp(&floor)? {
+            Ordering::Equal if (floor as i128) == big => Some(if n > floor { Ordering::Less } else { Ordering::Equal }),
+            other => Some(other),
+        }
+    }
+
+    /// The order of `a` against `b`; None where IsLessThan is undefined.
+    fn order(a: &JsValue, b: &JsValue) -> Option<Ordering> {
+        match (primitive(a), primitive(b)) {
+            (Prim::Str(x), Prim::Str(y)) => Some(x.encode_utf16().cmp(y.encode_utf16())),
+            (Prim::Big(x), Prim::Str(y)) => Some(x.cmp(&string_to_bigint(&y)?)),
+            (Prim::Str(x), Prim::Big(y)) => Some(string_to_bigint(&x)?.cmp(&y)),
+            (x, y) => match (number(x), number(y)) {
+                (Prim::Num(x), Prim::Num(y)) => x.partial_cmp(&y),
+                (Prim::Big(x), Prim::Num(y)) => big_vs_number(x, y),
+                (Prim::Num(x), Prim::Big(y)) => big_vs_number(y, x).map(Ordering::reverse),
+                (Prim::Big(x), Prim::Big(y)) => Some(x.cmp(&y)),
+                _ => None,
+            },
+        }
+    }
+
+    /// `a > b`
+    pub fn greater(a: &JsValue, b: &JsValue) -> bool {
+        order(a, b) == Some(Ordering::Greater)
+    }
+
+    /// `a >= b`
+    pub fn greater_or_equal(a: &JsValue, b: &JsValue) -> bool {
+        matches!(order(a, b), Some(Ordering::Greater | Ordering::Equal))
+    }
+}
+
+/// `JSON.stringify(value)` of a value made by wire_activity: V8's TypeError for a BigInt in it.
+fn stringify(value: &JsValue) -> Result<String, IpcError> {
+    match js_payload::json_failure(value) {
+        Some(err) => Err(err),
+        None => Ok(ppo_common::js_json::stringify(value).unwrap_or_default()),
+    }
+}
+
+/// An error nothing catches (thrown in a timer): electron-log's handler writes it on the unscoped
+/// log (and shows its error box, which is the app's: not shown here).
+fn uncaught(err: &IpcError) {
+    Scope::new("").error(format!("Unhandled {}", err.js_string()));
 }
 
 pub fn encode_frame(op: u32, payload: &Value) -> Vec<u8> {
-    let body = json_stringify(payload).into_bytes();
+    encode_frame_text(op, &json_stringify(payload))
+}
+
+/// A frame of a body already written as JSON.
+fn encode_frame_text(op: u32, body: &str) -> Vec<u8> {
+    let body = body.as_bytes();
     let mut frame = Vec::with_capacity(8 + body.len());
     frame.extend_from_slice(&op.to_le_bytes());
     frame.extend_from_slice(&(body.len() as u32).to_le_bytes());
@@ -226,8 +369,8 @@ struct State {
     socket: Option<Conn>,
     ready: bool,
     connecting: bool,
-    /// What should show (none: nothing).
-    wanted: Option<DiscordActivity>,
+    /// What should show, as the page gave it (none: undefined; a falsy value is nothing).
+    wanted: Option<JsValue>,
     /// The last activity JSON Discord got ("" none yet / cleared).
     sent: String,
     last_send_at: f64,
@@ -256,14 +399,15 @@ impl DiscordRpc {
         Self { shared: Arc::new(Shared { client_id: client_id.to_owned(), opts, state: Mutex::default() }) }
     }
 
-    /// Shows `activity` on the player's Discord profile (none: clears it).
-    pub fn set_activity(&self, activity: Option<DiscordActivity>) {
+    /// Shows `activity` on the player's Discord profile (a falsy value, null: clears it). Any value
+    /// the page gave is kept as it came; what it makes is wireActivity's when it is sent.
+    pub fn set_activity(&self, activity: JsValue) {
         let mut st = self.shared.state.lock().unwrap();
         if st.closed {
             return;
         }
-        let some = activity.is_some();
-        st.wanted = activity;
+        let some = js_payload::truthy(&activity);
+        st.wanted = Some(activity);
         if st.ready {
             self.schedule_send(&mut st);
         } else if some {
@@ -310,25 +454,44 @@ impl DiscordRpc {
         let (true, Some(conn)) = (st.ready, &st.socket) else {
             return;
         };
-        let activity = st.wanted.as_ref().map(wire_activity);
-        let json = activity.as_ref().map(|a| json_stringify(&Value::Object(a.clone()))).unwrap_or_default();
-        if json == st.sent {
-            return;
+        // Thrown in the original's timer, with nothing to catch it: the send is not made.
+        let sent = (|| {
+            let activity = match st.wanted.as_ref().filter(|wanted| js_payload::truthy(wanted)) {
+                Some(wanted) => Some(wire_activity(wanted)?),
+                None => None,
+            };
+            let json = match &activity {
+                Some(activity) => stringify(activity)?,
+                None => String::new(),
+            };
+            if json == st.sent {
+                return Ok(None);
+            }
+            let mut args = JsObject::new();
+            args.set("pid", JsValue::Number(f64::from(self.shared.opts.pid.unwrap_or_else(std::process::id))));
+            if let Some(activity) = activity {
+                args.set("activity", activity);
+            }
+            let mut frame = JsObject::new();
+            frame.set("cmd", JsValue::String("SET_ACTIVITY".into()));
+            frame.set("nonce", JsValue::String((st.nonce + 1).to_string()));
+            frame.set("args", JsValue::Object(args));
+            Ok::<_, IpcError>(Some((json, encode_frame_text(OP_FRAME, &stringify(&JsValue::Object(frame))?))))
+        })();
+        match sent {
+            Ok(Some((json, frame))) => {
+                st.nonce += 1;
+                let _ = conn.write.send(frame);
+                st.sent = json;
+                st.last_send_at = self.now();
+            }
+            Ok(None) => {}
+            Err(err) => uncaught(&err),
         }
-        let mut args = Map::new();
-        args.insert("pid".into(), json!(self.shared.opts.pid.unwrap_or_else(std::process::id)));
-        if let Some(activity) = activity {
-            args.insert("activity".into(), Value::Object(activity));
-        }
-        st.nonce += 1;
-        let frame = json!({ "cmd": "SET_ACTIVITY", "nonce": st.nonce.to_string(), "args": args });
-        let _ = conn.write.send(encode_frame(OP_FRAME, &frame));
-        st.sent = json;
-        st.last_send_at = self.now();
     }
 
     fn schedule_retry(&self, st: &mut State) {
-        if st.closed || st.retry_timer.is_some() || st.wanted.is_none() {
+        if st.closed || st.retry_timer.is_some() || !st.wanted.as_ref().is_some_and(js_payload::truthy) {
             return;
         }
         st.next_timer += 1;

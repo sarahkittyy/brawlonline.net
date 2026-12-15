@@ -1,6 +1,7 @@
 //! social/discord/discord_rpc.test.ts, case for case, the TypeScript's answers
 //! (tests/golden/discord.json) against this crate's, and the two endpoints of discord/setup.ts.
 
+use ppo_common::js_value::JsValue;
 use ppo_ipc::Registry;
 use ppo_social::discord::discord_rpc::*;
 use ppo_social::discord::setup::{read_status_game, setup, DiscordSetup, PlaybackStatus};
@@ -13,8 +14,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-fn activity(v: Value) -> DiscordActivity {
-    serde_json::from_value(v).unwrap()
+fn activity(v: Value) -> JsValue {
+    JsValue::from_wire(&v)
+}
+
+/// wireActivity's object, read back from its JSON text.
+fn wired(v: Value) -> serde_json::Map<String, Value> {
+    let text = ppo_common::js_json::stringify(&wire_activity(&activity(v)).unwrap()).unwrap();
+    serde_json::from_str::<Value>(&text).unwrap().as_object().unwrap().clone()
 }
 
 const ICON: &str = "https://brawlonline.net/assets/icon-512.png";
@@ -58,7 +65,7 @@ fn lists_windows_pipes_and_the_unix_sockets_flatpak_snap() {
 
 #[test]
 fn shows_the_details_in_the_member_list_and_keeps_discords_limits() {
-    let w = wire_activity(&activity(json!({
+    let w = wired(json!({
         "details": "Ranked · vs Peachy",
         "state": "x",
         "largeImage": ICON,
@@ -69,7 +76,7 @@ fn shows_the_details_in_the_member_list_and_keeps_discords_limits() {
             { "label": "Join their room", "url": "https://brawlonline.net/?join=KFQB" },
             { "label": "Bad", "url": "brawlonline://room/join?code=KFQB" },
         ],
-    })));
+    }));
     assert_eq!(w["status_display_type"], 2);
     assert_eq!(w["details"], "Ranked · vs Peachy");
     // Under 2 characters: Discord would refuse the whole activity.
@@ -84,7 +91,7 @@ fn shows_the_details_in_the_member_list_and_keeps_discords_limits() {
 #[test]
 fn takes_the_numbers_the_bridge_tags() {
     let tagged = |v: &str| json!({ "$ppo": "number", "v": v });
-    let wire = |a: Value| json_stringify(&Value::Object(wire_activity(&activity(a))));
+    let wire = |a: Value| ppo_common::js_json::stringify(&wire_activity(&activity(a)).unwrap()).unwrap();
     let bare = format!(r#"{{"type":0,"status_display_type":2,"assets":{{"large_image":"{ICON}"}},"instance":false"#);
     // Not finite: no timer. A party whose numbers do not compare: none.
     let none = json!({ "largeImage": ICON, "startedAt": tagged("NaN"), "party": { "size": tagged("NaN"), "max": 4 } });
@@ -190,7 +197,7 @@ async fn connects_sets_the_activity_sends_a_change_only_once_and_clears_it() {
         },
     );
     let shown = activity(json!({ "details": "In the launcher", "largeImage": ICON }));
-    rpc.set_activity(Some(shown.clone()));
+    rpc.set_activity(shown.clone());
     until(|| frames.lock().unwrap().len() >= 2).await;
     let got = frames.lock().unwrap().clone();
     assert_frames(&got[..1], &[Frame { op: 0, data: json!({ "v": 1, "client_id": "123" }) }]);
@@ -207,11 +214,11 @@ async fn connects_sets_the_activity_sends_a_change_only_once_and_clears_it() {
         )
     );
 
-    rpc.set_activity(Some(shown.clone()));
+    rpc.set_activity(shown.clone());
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert_eq!(frames.lock().unwrap().len(), 2);
 
-    rpc.set_activity(None);
+    rpc.set_activity(JsValue::Null);
     until(|| frames.lock().unwrap().len() >= 3).await;
     let cleared = frames.lock().unwrap()[2].clone();
     ppo_common::assert_json_eq!(cleared.data["args"], json!({ "pid": 42 }));
@@ -223,7 +230,7 @@ async fn connects_sets_the_activity_sends_a_change_only_once_and_clears_it() {
 async fn does_nothing_without_a_discord_app() {
     let missing = std::env::temp_dir().join("no-discord-here").to_string_lossy().into_owned();
     let rpc = DiscordRpc::new("123", DiscordRpcOptions { paths: Some(Arc::new(move || vec![missing.clone()])), ..Default::default() });
-    rpc.set_activity(Some(activity(json!({ "largeImage": ICON }))));
+    rpc.set_activity(activity(json!({ "largeImage": ICON })));
     tokio::time::sleep(Duration::from_millis(50)).await;
     rpc.close();
 }
@@ -245,8 +252,8 @@ fn activities_go_to_discord_as_the_typescript_writes_them() {
     let cases = g["activities"].as_array().unwrap();
     assert_eq!(cases.len(), 22);
     for case in cases {
-        let wire = wire_activity(&activity(case["activity"].clone()));
-        assert_eq!(json_stringify(&Value::Object(wire)), case["wire"].as_str().unwrap(), "{}", case["activity"]);
+        let wire = wire_activity(&activity(case["activity"].clone())).unwrap();
+        assert_eq!(ppo_common::js_json::stringify(&wire).unwrap(), case["wire"].as_str().unwrap(), "{}", case["activity"]);
     }
 }
 

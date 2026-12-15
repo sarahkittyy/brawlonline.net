@@ -131,15 +131,27 @@ It registers `discord_setActivity` and `discord_gameState`.
 - `src/js.rs` (`Date.parse`, `Number(string)`, `String(value)`, `JSON.stringify`) has no golden file of its own; the
   cases of `stream.json`, `wire.json`, `discord.json` and `files.json` go through it.
 - The payload sweep (tests/golden_payload_sweep.rs, payload_sweep.golden.ts with tools/golden/payload_cases.ts)
-  gives the 21 social channels 818 odd payloads, every field each reads, signed out: all the same. Not swept: the
-  two Discord channels. discord/setup.ts makes its own `DiscordRpc` with no options, which reaches the real Discord
-  app's pipe when an activity is truthy, so a script must replace `./discord_rpc` with a subclass given a stand-in
-  `connect` (and the Rust test `DiscordSetup::rpc` the same). Known from reading: `discord_setActivity` takes its
-  payload typed (`SetActivity`), so an activity that is no `DiscordActivity` (a text, a number, an object with
-  fields of other types) is refused with the registry's text where the original stores it and sends its JSON; no
-  payload and null are not V8's destructuring errors; neither channel rejects for a BigInt (utils/ipc.ts's hash).
-  The plan: both handlers on `handle_wire` with `ppo_common::js_payload`, `DiscordRpc::set_activity` taking the
-  activity as a `JsValue` and writing it into the frame as JSON.stringify does.
+  gives the 21 social channels 818 odd payloads, every field each reads, signed out: all the same. The two Discord
+  channels: tests/discord_payload.rs with golden/discord_payload.golden.ts (the same file twice), 334 steps:
+  discord/setup.ts itself, a setup per step whose `./discord_rpc` is a subclass with a stand-in Discord app in
+  memory (the real pipe is never opened; the Rust test gives `DiscordSetup::rpc` a `connect` to a duplex stream).
+  discord_setActivity: every whole payload, every kind of `activity`, every field of an activity given every kind,
+  the party's two numbers, the buttons' items and both their fields, 13 parties of mixed types (texts, BigInts,
+  lists, Dates), texts cut and trimmed; discord_gameState: every whole payload. All 334 the same: the answer (V8's
+  destructuring errors, the bridge's BigInt hash), the SET_ACTIVITY frames byte for byte, the error thrown in the
+  timer that sends, the log lines. Before, `discord_setActivity` took its payload typed (`SetActivity`): a
+  payload or an activity of another shape was refused with the registry's text, where the original stores any
+  value and its timer then sends it or throws. Now the handler is on `handle_wire`, `DiscordRpc::set_activity`
+  keeps a `JsValue`, and `wire_activity` reads it as wireActivity does: values passed on as they came (a Date's
+  JSON, a Map as `{}`, a list as a button's url), `>` and `>=` between any two values (`js_compare`), and its
+  TypeErrors: `n.trim is not a function`, `(n.buttons ?? []).map is not a function`, reading `label` of
+  undefined or null, and JSON.stringify's for a BigInt in what is sent. Those are thrown in the original's timer
+  with nothing to catch them: electron-log's handler writes `Unhandled <error>` (then its stack) on the unscoped
+  log and shows its error box; the port writes the line (no stack) and shows no box (the app has no hook for
+  one yet). The texts are the shipped bundle's (`n`, the minifier's name); the ts-node run says `s.trim` and
+  `(a.buttons ?? []).map`, which the test reads as the bundle's. Not compared: a hole in the buttons list (the
+  bridge sends it as undefined, which throws here where `map` skips it) and a typed array as the buttons (it has
+  a `map`; the port throws).
 
 ## Needs from others
 
@@ -221,6 +233,5 @@ It registers `discord_setActivity` and `discord_gameState`.
 - Discord's pipe on Windows when every instance of it is taken (`ERROR_PIPE_BUSY`): Node waited for one inside
   libuv (30 s at a time); here the open is tried again every 50 ms for 30 s, then given up until the next retry.
 - `Discord connection error: <text>`: the text is Rust's for the error, not Node's.
-- `discord_setActivity` with a field of the wrong type (a number for `details`): the endpoint refuses the payload;
-  the TypeScript threw later, in the timer that sends. The numbers the bridge tags (`NaN`, the infinities, `-0`) are
-  taken as the TypeScript took them.
+- `discord_setActivity` with a field of the wrong type (a number for `details`): as the TypeScript, the endpoint
+  answers and the timer that sends throws; the log line has no stack and no error box is shown (see "Left").

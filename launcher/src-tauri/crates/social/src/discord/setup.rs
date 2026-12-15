@@ -6,7 +6,6 @@ use super::types::*;
 use futures::future::BoxFuture;
 use ppo_core::Scope;
 use ppo_ipc::{IpcError, IpcResult, Registry, Success};
-use serde::Deserialize;
 use serde_json::{json, Number, Value};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -89,22 +88,19 @@ pub fn read_status_game(raw: Option<&Value>) -> IpcResult<Option<DiscordGame>> {
     }))
 }
 
-#[derive(Deserialize)]
-struct SetActivity {
-    #[serde(default)]
-    activity: Option<DiscordActivity>,
-}
-
 /// Registers the two endpoints. The client it returns is to be closed when the app quits
 /// (`app.on("will-quit", () => rpc.close())`).
 pub fn setup(registry: &mut Registry, mut deps: DiscordSetup) -> DiscordRpc {
     let rpc = DiscordRpc::new(DISCORD_APPLICATION_ID, deps.rpc.take().unwrap_or_default());
 
     let setter = rpc.clone();
-    registry.handle(DISCORD_SET_ACTIVITY, move |payload: SetActivity| {
+    // `async ({ activity }) => { rpc.setActivity(activity); ... }`: the page's value as it came (V8's
+    // destructuring errors for no payload and null); what wireActivity then makes of it, and throws,
+    // is the client's.
+    registry.handle_wire(DISCORD_SET_ACTIVITY, move |wire: Value| {
         let rpc = setter.clone();
         async move {
-            rpc.set_activity(payload.activity);
+            rpc.set_activity(ppo_common::js_payload::destructure(&ppo_common::js_payload::of(&wire), "activity")?);
             Ok(Success::OK)
         }
     });
