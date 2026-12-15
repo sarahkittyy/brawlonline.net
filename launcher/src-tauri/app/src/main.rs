@@ -148,7 +148,8 @@ fn main() {
     ppo_database::start::DRIVER.hold();
     let modules = if env.backend == env::Backend::Rust {
         let _runtime = tauri::async_runtime::handle().inner().enter();
-        match install_modules::install(&mut registry, ppo_ipc::Events::new(app_events.clone()), &services, prepared.flags) {
+        let start = if lock_obtained { install_modules::Start::First } else { install_modules::Start::Second };
+        match install_modules::install(&mut registry, ppo_ipc::Events::new(app_events.clone()), &services, prepared.flags, start) {
             Ok(modules) => Some(Arc::new(modules)),
             Err(err) => {
                 // `new SettingsManager()` threw at the top of main.ts: Electron's box, and the
@@ -192,7 +193,9 @@ fn main() {
     // store (two file calls after `ready`), which logs where its releases come from. Not the replay
     // database's statements: in the original the driver's start (kysely's ES module build read
     // through the loop, then the worker) was still under way when the loop ended, every time; so its
-    // driver never starts here (ppo_database::start::DRIVER stays held).
+    // driver never starts here (ppo_database::start::DRIVER stays held). Nor the work Node handed
+    // to its thread pool (the ISO check, DolphinTool's run for the mods, electron-settings' save):
+    // `install_modules::Start::Second` leaves those unanswered here too.
     if !lock_obtained {
         if env.backend != env::Backend::Rust {
             sidecar::run_second_instance(&env, &start_lines);

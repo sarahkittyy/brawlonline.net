@@ -1662,7 +1662,39 @@ of a rejection with a plain object says `[object Object]` where electron-log pri
 "Bundled Dolphin ...: unchanged") before it ends; (6) the WebView2 network service connects to
 Microsoft (150.171.27.11/28.11:443) at start. After close the WebView2 processes outlive the
 launcher in 11 of 12 closes, usually by 0.1-0.6 s, three times by 1.9-4.4 s, never left after
-60 s; Electron's children end with its main process every time.
+60 s; Electron's children end with its main process every time. (1), (3) and (4) were fixed in
+the crates (fd7c0f934, acae12b95, bf8ce2636); (2) is the http crate's; (5), (6) and the WebView2
+processes after close: section 7.
+
+### 7. Second start, close, WebView2's connections (2026-12-15, fix7b)
+
+Release build of this branch copied to the scratch, `PPO_PRETEND_PACKAGED=1`; the Electron reference
+packaged-like (section 4); scratch profiles under `E:\brawl-online-testing\tauri-launcher\fix7b`
+(replay folder inside, every server at the closed port 39 or 127.0.0.1:18080, P+ release at port 39);
+results in `fix7b\results`.
+
+**A second start on a profile with an ISO and a Dolphin.** Two kinds of profile, ten second starts
+each against a first launcher on the same profile: "full" (ISO, P+ installed, the bundled Dolphin)
+and "neither" (no ISO, `PPO_BUNDLED_DOLPHIN` a missing folder). What Electron's second start never
+reaches, because Node handed it to libuv's thread pool and the process ends at the first idle moment
+after `ready` before the answer (section 4): the ISO check's cached result (`check_iso.ts`: the
+cache file's `readFile`; logged 2 of 10 times, only in a profile whose first launcher had not yet
+settled), the mods manager's run of DolphinTool and the bundled Dolphin's check ("Bundled Dolphin
+...: unchanged", never), and electron-settings' asynchronous `set` (the codes saved by the mods'
+`buildCodes`: Electron's second start never writes Settings). The Rust modules run those on the
+async runtime's threads and finished them, so this launcher logged the ISO check and "Bundled Dolphin
+...: unchanged" 10 of 10, P+'s registration and hashing lines, and saved the codes to Settings.
+Changed: `install_modules::Start` (main.rs gives `Second` when the lock was refused); a second start's
+settings store passes reads and synchronous writes through and never ends `set`, its mods setup never
+ends `bundled_dolphin_ready`, and its ISO check never ends. Measured after: "full", Electron the same
+12 own lines in 10 of 10 (... Brawlback's server, Test mode, Game asset cache, EmissaryRecomp
+releases), Tauri the same 12 in the same order 10 of 10; main.log chunks the same in 9 of 10, the
+tenth had the first Tauri launcher's 30 s "Online plugin ... unchanged" line inside the window.
+"neither": Electron's own spread, the EmissaryRecomp line in 8 of 10 (the process ended first in two);
+Tauri 10 of 10 the common case; main.log chunks the same in 8 of 10 (the differences: Electron's
+missing EmissaryRecomp line, and its first launcher's own lines in the window). Settings not written
+by any second start (file times). Lifetimes: Electron 2.29-2.88 s, Tauri 0.17-0.46 s (open question
+in section 4, unchanged).
 
 ### Next step
 

@@ -389,8 +389,10 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   a web-page window that failed is closed, not hidden; a download's file-type list and saving to
   the chosen file were not compared; a second start logs the original's 13 entries in its order
   (ten runs each) and leaves the same files but Chromium's `Preferences`, which only Electron's
-  rewrites; it lives 0.26-2.0 s (Electron: 2.6-4.7 s), its lines carry no stack, and how its
-  lines fall among the first launcher's depends on timing in both.
+  rewrites; it lives 0.17-2.0 s (Electron: 2.3-4.7 s), its lines carry no stack, and how its
+  lines fall among the first launcher's depends on timing in both. On a profile with an ISO and a
+  Dolphin it stops where Electron's does (no ISO check, no "Bundled Dolphin" line, no Settings
+  save: `install_modules::Start::Second`; 12 lines in 10 of 10 runs in both).
 - File calls: deletes, renames, copies and the atomic write are libuv's in every crate
   (`ppo_common::node_fs`, proved against the launcher's Node by 164 + 112 golden cases on plain,
   read-only and held files, folders in the way, links); `node_fs::rename`'s error names the

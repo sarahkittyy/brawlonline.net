@@ -101,8 +101,77 @@ fn unhandled_rejection(error: &str) {
     LOG.error(format!("Unhandled rejection {error}"));
 }
 
+/// What a second start of the launcher (main.rs, `!lock_obtained`) never gets to, because the
+/// original's process ends first.
+///
+/// The original's second start runs `installModules`, and its modules' asynchronous work goes on
+/// only from `ready` (Node's loop turns once Chromium is ready) until the loop's first idle moment,
+/// when the `app.quit()` asked before `ready` ends the process; file calls still on libuv's thread
+/// pool then never answer. Measured (ten second starts of the Electron launcher, packaged-like,
+/// against a first launcher on a profile with a disc set, the bundled Dolphin and Project+
+/// installed; PORT_NOTES.md, "Closing (22d)", section 7): every run got as far as the game asset
+/// cache's line and the games' card migration up to the EmissaryRecomp store (9 of 10), none
+/// further on the three paths below. This process's runtime runs the same work before `ready` and
+/// its blocking file calls answer within milliseconds, so those paths are stopped where the
+/// original's stop, at their first wait for the event loop:
+/// - the ISO check (`checkIso`, its `stat` and the cache's `readFile`): its line came in 2 of 10;
+/// - the mods' DolphinTool (`toolPath`, the bundled Dolphin's check first): never "Bundled Dolphin
+///   ...: unchanged", never a game's disc read for Other Games, its hash or its "is in Other
+///   Games" (the original's first launcher does those);
+/// - electron-settings' asynchronous `set` (a load, then write-file-atomic): the Settings file is
+///   never written, so a line such as "... starts with the codes" comes again at the next start,
+///   as it does in every one of the original's (a synchronous `setSync` still writes, as there).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Start {
+    First,
+    Second,
+}
+
+/// A wait the original's second start never sees the end of (above).
+fn never<T: Send + 'static>() -> BoxFuture<'static, T> {
+    futures::future::pending().boxed()
+}
+
+/// The Settings file as the second start sees it: read and `setSync` as always, `set` never done.
+struct SecondStartSettings(ppo_settings::electron_settings::ElectronSettings);
+
+impl ppo_settings::electron_settings::SettingsStore for SecondStartSettings {
+    fn get_sync(&self) -> Result<ppo_common::js_value::JsValue, ppo_settings::SettingsError> {
+        self.0.get_sync()
+    }
+
+    fn set_sync(&self, key_path: &str, value: &ppo_common::js_value::JsValue) -> Result<(), ppo_settings::SettingsError> {
+        self.0.set_sync(key_path, value)
+    }
+
+    fn set(&self, _: String, _: ppo_common::js_value::JsValue) -> BoxFuture<'static, Result<(), ppo_settings::SettingsError>> {
+        never()
+    }
+}
+
+/// The mods' calls of the Dolphin manager in a second start: the bundled Dolphin is never ready (above).
+struct SecondStartModsDolphin(DolphinManager);
+
+impl ppo_dolphin_mods::setup::ModsDolphinSetup for SecondStartModsDolphin {
+    fn bundled_dolphin_ready(&self) -> BoxFuture<'static, ppo_dolphin_mods::mods_manager::ModsResult<()>> {
+        never()
+    }
+
+    fn dolphin_tool_path(&self) -> ppo_dolphin_mods::mods_manager::ModsResult<String> {
+        ppo_dolphin_mods::setup::ModsDolphinSetup::dolphin_tool_path(&self.0)
+    }
+
+    fn set_mod_builds(&self, builds: ppo_dolphin_mods::setup::ModBuildsFn) {
+        ppo_dolphin_mods::setup::ModsDolphinSetup::set_mod_builds(&self.0, builds)
+    }
+
+    fn launch_plus_family_dolphin(&self, build: Value) -> BoxFuture<'static, ppo_dolphin_mods::mods_manager::ModsResult<Value>> {
+        ppo_dolphin_mods::setup::ModsDolphinSetup::launch_plus_family_dolphin(&self.0, build)
+    }
+}
+
 /// `installModules(flags)`. Called inside the async runtime, before the app is ready.
-pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, flags: ppo_platform::flags::ConfigFlags) -> Result<Modules, ppo_settings::SettingsError> {
+pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, flags: ppo_platform::flags::ConfigFlags, start: Start) -> Result<Modules, ppo_settings::SettingsError> {
     let app = s.app_info.clone();
     let env = s.env();
     let user_data = s.user_data();
@@ -110,7 +179,14 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     let dolphin_host = Arc::new(AppDolphinHost(s.clone()));
 
     // const settingsManager = new SettingsManager();
-    let settings = SettingsManager::new(&app, events.clone())?;
+    let settings = match start {
+        Start::First => SettingsManager::new(&app, events.clone())?,
+        Start::Second => SettingsManager::with_store(
+            Arc::new(SecondStartSettings(ppo_settings::electron_settings::ElectronSettings::new(&app.paths.user_data))),
+            ppo_settings::default_settings::default_app_settings(&app),
+            events.clone(),
+        )?,
+    };
 
     // const appUpdater = new AppUpdater(settingsManager);
     let urls = ppo_accounts::config::resolve_service_urls(&*env);
@@ -272,7 +348,10 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
         ppo_dolphin_mods::setup::ModsSetup {
             settings: Arc::new(settings.clone()),
             dolphin: Arc::new(dolphin.clone()),
-            dolphin_setup: Arc::new(dolphin.clone()),
+            dolphin_setup: match start {
+                Start::First => Arc::new(dolphin.clone()),
+                Start::Second => Arc::new(SecondStartModsDolphin(dolphin.clone())),
+            },
             accounts: Arc::new(ModsAccountsOf(accounts_manager.clone())),
             open_path: s.open_path(),
             base: None,
@@ -313,7 +392,10 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     let iso_checker = Arc::new(ppo_main::check_iso::IsoChecker::new(user_data.clone(), events.clone()));
     let check_iso = {
         let (iso_checker, iso_game_data) = (iso_checker.clone(), iso_game_data.clone());
-        move |iso_path: String| iso_checker.check_iso(&iso_path, iso_game_data.clone())
+        move |iso_path: String| match start {
+            Start::First => iso_checker.check_iso(&iso_path, iso_game_data.clone()),
+            Start::Second => never(),
+        }
     };
     // setupGameAssetsIpc({ settingsManager, dolphinManager, checkIso, findGameCard });
     let game_assets = install_game_assets(registry, &events, s, &settings, &dolphin, &mods, Arc::new(check_iso.clone()));
