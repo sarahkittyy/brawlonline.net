@@ -302,11 +302,17 @@ fn main() {
             // this one ends after its web views' browser processes (webview_windows.rs).
             // main.log ends first: Electron's process logs nothing after its quit, and the timers
             // of the modules still run meanwhile here.
+            // main.ts `process.on("exit", () => killMakersNow())`, for an end that never got to
+            // the quit's own step (install_modules::add_quit_steps): no snapshot maker outlives
+            // the launcher.
             #[cfg(windows)]
             RunEvent::Exit => {
+                ppo_dolphin::maker_process::kill_makers_now();
                 for_exit_log.end();
                 webview_windows::wait_for_browser_processes();
             }
+            #[cfg(not(windows))]
+            RunEvent::Exit => ppo_dolphin::maker_process::kill_makers_now(),
             // main.ts `activate`: the Dock icon clicked with no window open.
             #[cfg(target_os = "macos")]
             RunEvent::Reopen { .. } => window::reopen_main(),

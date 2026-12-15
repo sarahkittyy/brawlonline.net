@@ -760,6 +760,14 @@ pub fn add_quit_steps(host: &Arc<Host>, modules: &Arc<Modules>) {
             }
         }
     });
+    // main.ts `app.on("quit", () => killMakersNow())`: the hidden game switch snapshot makers end
+    // with the launcher (a maker left running runs unseen until the PC shuts down). main.ts adds
+    // it when it loads, before any module's setup adds its own, so it is the phase's first step.
+    // (main.rs calls it again at `RunEvent::Exit`, main.ts's `process.on("exit")`.)
+    host.shutdown.add(Phase::Quit, "the game switch snapshot makers", move |_| {
+        ppo_dolphin::maker_process::kill_makers_now();
+        async {}
+    });
     // replays/setup.ts `app.on("quit", ...)`: the indexing workers end with the launcher.
     let m = modules.clone();
     host.shutdown.add(Phase::Quit, "the replay indexing workers", move |_| {

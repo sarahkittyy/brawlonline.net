@@ -252,7 +252,7 @@ macOS and Linux parts are `cfg`'d and never built (see "Not verified").
 | 23 | `window-all-closed`: quit, except macOS (menu item offered) | app `main.rs` (`ExitRequested`) | run (WM_CLOSE, Ctrl+W, Alt+F4, posted SC_CLOSE: exit 0, nothing left) |
 | 24 | `before-quit-for-update`, `before-quit` (game's Dolphin closes first) | `shutdown.rs` phase BeforeQuit; today the sidecar's `sidecar:beforeQuit`; an update's quit skips it | unit; run without a Dolphin |
 | 25 | `will-quit`: settings save waited 5 s; a second quit goes on | `shutdown.rs` WillQuit; today the sidecar quits as main.ts did and is waited for (60 s); a second quit is passed on | unit |
-| 26 | Electron's `quit` event listeners (replay workers, install on quit) | the sidecar runs them at the end of `will-quit` and waits for them (it has no window, so it ended before they logged) | run (last lines "Worker pool terminated" in both; Electron itself sometimes ends before it) |
+| 26 | Electron's `quit` event listeners (main.ts `killMakersNow`, replay workers, install on quit); `process.on("exit")` `killMakersNow` (62e1ff958) | the sidecar runs them at the end of `will-quit` and waits for them (it has no window, so it ended before they logged) | run (last lines "Worker pool terminated" in both; Electron itself sometimes ends before it) |
 | 27 | `waitForMainWindow` (20 s, a wait of 10 s or more fails) | app `menu.rs` | code |
 | 28 | `handleOpenFile`: switches dropped, missing file ignored, window restored and focused, `playReplayAndShowStats` | app `links.rs`; the playing is the sidecar's (`sidecar:openReplayFile`), the stats event (`replays_showStatsPage`) the app's | run (missing file, a switch, an existing replay with no Dolphin: same lines, frames included); the stats event code (playing needs a Dolphin) |
 | 29 | `takeBrawlLinks`, `handleBrawlLink`, `brawlLink_arrived` | app `links.rs`, `life.rs` | run (link, bad link at start; link by a second start: same lines, the page takes the same list); unit (queue, JSON) |
@@ -289,7 +289,8 @@ In `main.rs`, as main.ts's `installModules` order (each crate's step replaces th
 
 - `ppo-dolphin`: BeforeQuit, "close the netplay Dolphin" (`isNetplayRunning` / `closeNetplayForQuit`,
   its failure logged as "Could not close the netplay Dolphin on quit:"); the snapshot makers 60 s
-  after ready; `play_replay_and_show_stats`'s playing (`host.open_replay_file`).
+  after ready; Quit, first, `maker_process::kill_makers_now` (main.ts's own `quit`
+  listener, added at load), and again at `RunEvent::Exit` (main.ts `process.on("exit")`): wired; `play_replay_and_show_stats`'s playing (`host.open_replay_file`).
 - `ppo-social` (Discord): WillQuit, `rpc.close()`.
 - `ppo-brawlback`: WillQuit, `transition.close()` and `store.dispose()`; its timers are its own.
 - `ppo-settings`: WillQuit with `add_ending_at_second_quit`, the save on its way (5 s at most);
