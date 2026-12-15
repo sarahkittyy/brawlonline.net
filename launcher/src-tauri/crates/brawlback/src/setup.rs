@@ -23,6 +23,7 @@ use crate::types::{BrawlbackAccount, BrawlbackLatency};
 use crate::BoxFuture;
 use ppo_accounts::session_store::{Cipher, SessionStore};
 use ppo_common::js;
+use ppo_common::js_payload;
 use ppo_common::node_path::join;
 use ppo_common::test_mode::read_test_mode;
 use ppo_core::Scope;
@@ -238,20 +239,6 @@ fn ipc_error(err: BrawlbackError) -> IpcError {
     IpcError::new(err.message())
 }
 
-/// `String(value)` of a payload's field (`undefined` when it is not there).
-fn text_of(payload: &Value, key: &str) -> Option<String> {
-    match payload.get(key) {
-        None => None,
-        Some(Value::String(s)) => Some(s.clone()),
-        Some(Value::Null) => Some("null".into()),
-        Some(other) => Some(jsv::js_string(&JsValue::from_wire(other))),
-    }
-}
-
-/// JavaScript's truthiness of a payload's field.
-fn truthy(payload: &Value, key: &str) -> bool {
-    payload.get(key).is_some_and(|v| JsValue::from_wire(v).truthy())
-}
 
 /// setup.ts.
 pub fn setup(registry: &mut Registry, events: Events, deps: BrawlbackSetup) -> BrawlbackHandle {
@@ -425,19 +412,23 @@ pub fn setup(registry: &mut Registry, events: Events, deps: BrawlbackSetup) -> B
     settings.on_setting_change("brawlbackCrossplay", Arc::new(move || h.brawlback().enabled_changed()));
 
     let h = handle.clone();
-    registry.handle(BRAWLBACK_GET_STATE, move |_: Value| {
+    registry.handle_wire(BRAWLBACK_GET_STATE, move |raw: Value| {
         let h = h.clone();
         async move {
             h.brawlback().load().await;
-            Ok(h.brawlback().state())
+            js_payload::hashed(&js_payload::of(&raw), h.brawlback().state())
         }
     });
     let h = handle.clone();
-    registry.handle(BRAWLBACK_CONNECT, move |payload: Value| {
+    registry.handle_wire(BRAWLBACK_CONNECT, move |raw: Value| {
         let h = h.clone();
         async move {
-            // `connect(mode)`: an absent mode is the default, "sign-in".
-            let mode = text_of(&payload, "mode").unwrap_or_else(|| "sign-in".into());
+            let payload = js_payload::of(&raw);
+            // `async ({ mode })` then `connect(mode)`: an undefined mode is the default, "sign-in".
+            let mode = match js_payload::destructure(&payload, "mode")? {
+                ppo_common::js_value::JsValue::Undefined => "sign-in".to_string(),
+                other => js_payload::string_of(&other),
+            };
             let connected: Result<(), BrawlbackError> = async {
                 h.brawlback().connect(&mode).await?;
                 // A newly connected account searches Brawlback too, whatever the switch was left at before.
@@ -447,79 +438,96 @@ pub fn setup(registry: &mut Registry, events: Events, deps: BrawlbackSetup) -> B
                 Ok(())
             }
             .await;
-            Ok(match connected {
+            let answer = match connected {
                 Ok(()) => json!({ "ok": true, "state": h.brawlback().state() }),
                 Err(err) => json!({ "ok": false, "cancelled": matches!(err, BrawlbackError::SignIn(SignInError::Cancelled)), "message": message_of(&err) }),
-            })
+            };
+            js_payload::hashed(&payload, answer)
         }
     });
     let h = handle.clone();
-    registry.handle(BRAWLBACK_CANCEL_CONNECT, move |_: Value| {
+    registry.handle_wire(BRAWLBACK_CANCEL_CONNECT, move |raw: Value| {
         let h = h.clone();
         async move {
             h.brawlback().cancel_connect();
-            Ok(Success::OK)
+            js_payload::hashed(&js_payload::of(&raw), Success::OK)
         }
     });
     let h = handle.clone();
-    registry.handle(BRAWLBACK_DISCONNECT, move |_: Value| {
+    registry.handle_wire(BRAWLBACK_DISCONNECT, move |raw: Value| {
         let h = h.clone();
         async move {
             h.brawlback().disconnect().await.map_err(ipc_error)?;
-            Ok(Success::OK)
+            js_payload::hashed(&js_payload::of(&raw), Success::OK)
         }
     });
     let h = handle.clone();
-    registry.handle(BRAWLBACK_SET_UP, move |_: Value| {
+    registry.handle_wire(BRAWLBACK_SET_UP, move |raw: Value| {
         let h = h.clone();
         async move {
             let _ = h.brawlback().set_up(true);
-            Ok(Success::OK)
+            js_payload::hashed(&js_payload::of(&raw), Success::OK)
         }
     });
     let h = handle.clone();
-    registry.handle(BRAWLBACK_CANCEL_JOB, move |_: Value| {
+    registry.handle_wire(BRAWLBACK_CANCEL_JOB, move |raw: Value| {
         let h = h.clone();
         async move {
             h.brawlback().cancel_job();
-            Ok(Success::OK)
+            js_payload::hashed(&js_payload::of(&raw), Success::OK)
         }
     });
     let h = handle.clone();
-    registry.handle(BRAWLBACK_REMOVE, move |_: Value| {
+    registry.handle_wire(BRAWLBACK_REMOVE, move |raw: Value| {
         let h = h.clone();
         async move {
             h.brawlback().remove().await.map_err(ipc_error)?;
-            Ok(Success::OK)
+            js_payload::hashed(&js_payload::of(&raw), Success::OK)
         }
     });
     let h = handle.clone();
-    registry.handle(BRAWLBACK_WATCH_ROOMS, move |payload: Value| {
+    registry.handle_wire(BRAWLBACK_WATCH_ROOMS, move |raw: Value| {
         let h = h.clone();
         async move {
-            h.brawlback().watch_rooms(truthy(&payload, "watching"));
-            Ok(Success::OK)
+            let payload = js_payload::of(&raw);
+            // `async ({ watching })`: kept as it came (brawlback.ts compares it with `===`).
+            let watching = js_payload::destructure(&payload, "watching")?;
+            h.brawlback().watch_rooms_value(watching);
+            js_payload::hashed(&payload, Success::OK)
         }
     });
     let h = handle.clone();
-    registry.handle(BRAWLBACK_JOIN_ROOM, move |payload: Value| {
+    registry.handle_wire(BRAWLBACK_JOIN_ROOM, move |raw: Value| {
         let h = h.clone();
         async move {
-            let id = text_of(&payload, "id").unwrap_or_else(|| "undefined".into());
-            // `joinRoom(id, password = "")`: an absent password is "".
-            let password = text_of(&payload, "password").unwrap_or_default();
-            Ok(match h.brawlback().join_room(&id, &password).await {
+            let payload = js_payload::of(&raw);
+            // `async ({ id, password })`.
+            let id = js_payload::destructure(&payload, "id")?;
+            let password = js_payload::prop(&payload, "password");
+            // A room's id is text: an id that is not finds no room (`candidate.id === id`). The
+            // empty text stands for it, which no listed room has.
+            let id = match id {
+                ppo_common::js_value::JsValue::String(id) => id,
+                _ => String::new(),
+            };
+            // `joinRoom(id, password = "")`: an undefined password is "".
+            let password = match password {
+                ppo_common::js_value::JsValue::Undefined => String::new(),
+                other => js_payload::string_of(&other),
+            };
+            let answer = match h.brawlback().join_room(&id, &password).await {
                 Ok(()) => json!({ "ok": true }),
                 Err(err) => json!({ "ok": false, "message": message_of(&err) }),
-            })
+            };
+            js_payload::hashed(&payload, answer)
         }
     });
     let h = handle.clone();
-    registry.handle(BRAWLBACK_LEAVE_ROOM, move |_: Value| {
+    registry.handle_wire(BRAWLBACK_LEAVE_ROOM, move |raw: Value| {
         let h = h.clone();
         async move {
             h.brawlback().leave_room();
-            Ok(Success::OK)
+            js_payload::hashed(&js_payload::of(&raw), Success::OK)
         }
     });
 

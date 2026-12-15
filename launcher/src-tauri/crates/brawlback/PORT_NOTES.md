@@ -61,6 +61,8 @@ settings manager and the social client behind the three traits (see "Needs from 
 
 Not proven by a golden file or a test (the original has none either): `installDolphin`, `ensureGameCard`, `dolphinDownloadBytes`, `discMd5`, `validateTicket`, `removeAll`, `readGames`, `cardReady`, `cardNeedsBytes`; `runMatch`'s log lines are checked only through its tests' assertions. The endpoints golden never gets past the set-up's first step (its release zip is not a zip), so that no set-up asks GitHub for the release's source or runs Brawlback's Dolphin; the set-up itself is in `manager.json`.
 
+Payloads (tests/golden_payload.rs, 216 steps from tests/golden/payload.golden.ts): the 10 endpoints take the bridge's value as it came, with V8's destructuring errors for no payload or null and the `JSON.stringify` BigInt error after the work. `watchRooms` keeps the value as given and compares the next with `===` (`Brawlback::watch_rooms_value`), reading it as true or false where it is used. `connect`'s mode that is not undefined is its `String`. The golden has nothing installed, no session and a plain http server elsewhere, so every sign-in fails at once and no room is listed. Not reached by it: a `joinRoom` password that is not text (brawlback.ts sends it to the server as it is, a number or an object included; the port sends its `String`), and an id that is not text (no listed room has it; the port asks for the room "", which none has either). connect, watchRooms and joinRoom are compared on the answer, the stand-ins' calls, the log and the pages opened; the others on whether they answered and the rejection's text.
+
 ## Needs from others
 
 - The Dolphin manager (`crates/dolphin`), for `setup::BrawlbackDolphin`: `netplay_folder()`,

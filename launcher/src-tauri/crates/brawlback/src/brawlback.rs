@@ -370,6 +370,8 @@ struct State {
     /// Whether each game's own SD card file (vanilla Brawl's) is there.
     game_cards: Vec<(String, bool)>,
     watching_rooms: bool,
+    /// `watchingRooms` as the page gave it (compared with `===`).
+    watching_rooms_as_given: ppo_common::js_value::JsValue,
     rooms: Option<Vec<LobbySummary>>,
     rooms_timer: Option<Timer>,
     room: Option<Room>,
@@ -1910,6 +1912,7 @@ impl Brawlback {
             games: Vec::new(),
             game_cards: Vec::new(),
             watching_rooms: false,
+            watching_rooms_as_given: ppo_common::js_value::JsValue::Bool(false),
             rooms: None,
             rooms_timer: None,
             room: None,
@@ -2246,10 +2249,21 @@ impl Brawlback {
 
     /// A page that lists Brawlback's rooms opened (true) or closed (false).
     pub fn watch_rooms(&self, watching: bool) {
+        self.watch_rooms_value(ppo_common::js_value::JsValue::Bool(watching));
+    }
+
+    /// [`Self::watch_rooms`] with the page's value as it came: brawlback.ts keeps it as it is and
+    /// compares the next one with `===` (an object or NaN is never the one before), and reads it as
+    /// true or false where it is used.
+    pub fn watch_rooms_value(&self, watching_as_given: ppo_common::js_value::JsValue) {
+        let watching = ppo_common::js_payload::truthy(&watching_as_given);
         let changed = self.0.with(|c| {
-            if watching == c.st.watching_rooms {
+            let same = watching_as_given.strict_equals(&c.st.watching_rooms_as_given)
+                || (ppo_common::js_payload::is_bigint(&watching_as_given) && watching_as_given == c.st.watching_rooms_as_given);
+            if same {
                 return false;
             }
+            c.st.watching_rooms_as_given = watching_as_given;
             c.st.watching_rooms = watching;
             true
         });
