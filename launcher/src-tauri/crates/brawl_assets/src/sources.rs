@@ -184,8 +184,10 @@ fn mkdir_recursive(dir: &str) -> Result<()> {
     std::fs::create_dir_all(dir).map_err(|e| Error::io_path(&e, "mkdir", dir))
 }
 
+/// `fs.promises.rm(path, { recursive: true, force: true })`: libuv's calls (ppo-common's `node_fs::rm_blocking`).
 fn rm_recursive_force(path: &str) -> Result<()> {
-    ppo_common::node_fs::rm_recursive_force_sync(std::path::Path::new(path)).map_err(Error::node)
+    let options = ppo_common::node_fs::RmOptions { recursive: true, force: true, ..Default::default() };
+    ppo_common::node_fs::rm_blocking(std::path::Path::new(path), options).map_err(Error::node)
 }
 
 impl DiscIsoSource {
@@ -235,11 +237,8 @@ impl DiscIsoSource {
         for candidate in [under(&["DATA", "files"]), under(&["files"]), under(&[])] {
             if let Some(data) = read_if_exists(&candidate)? {
                 // `fs.promises.rm(candidate, { force: true })`
-                match std::fs::remove_file(&candidate) {
-                    Ok(()) => {}
-                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-                    Err(e) => return Err(Error::io_path(&e, "rm", &candidate)),
-                }
+                let options = ppo_common::node_fs::RmOptions { force: true, ..Default::default() };
+                ppo_common::node_fs::rm_blocking(std::path::Path::new(&candidate), options).map_err(Error::node)?;
                 return Ok(Some(data));
             }
         }

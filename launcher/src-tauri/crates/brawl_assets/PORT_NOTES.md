@@ -170,6 +170,14 @@ naming gigabytes), which depends on the machine.
   1001 files with the card and every costume, 153 from the disc alone, the 6 and 5 files kept from the
   card with and without the disc: all the same bytes (manifest.json but for its time).
 
+File deletes and renames are libuv's: the `fs.promises.rm` calls (with recursive and force: keepSdFiles' scratch
+folder, `.partial` and `dest_dir`, a disc image source's temporary folder; with force: a file DolphinTool
+extracted, once read) are ppo-common's `node_fs::rm_blocking` (the promise version's steps on this crate's own
+thread), keepSdFiles' rename `node_fs::rename_sync` (MoveFileExW). Rust's delete freed at once the name of a
+file another program holds open shared for delete, where libuv leaves it pending:
+`tests/ported/extract.rs`' `does_not_replace_the_kept_files_while_another_program_holds_one_open` (not in the
+original's tests) failed with it.
+
 ## Left to do
 
 Nothing of `src/brawl_assets`.

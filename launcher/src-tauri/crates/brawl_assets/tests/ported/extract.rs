@@ -163,3 +163,32 @@ fn prefers_the_sd_copy_of_a_file_when_it_contains_the_texture() {
     assert_eq!(manifest["fonts"]["menuFont"]["origin"], "disc");
     assert!(manifest.missing().contains(&"stock:roy"));
 }
+
+/// keepSdFiles replaces `dest_dir` with `rm(destDir, { recursive: true, force: true })`, libuv's calls
+/// (ppo-common's `node_fs::rm_blocking`): a file of the old folder another program holds open shared
+/// for delete is left pending, so the folder's rmdir fails with ENOTEMPTY and keepSdFiles with it, as
+/// in the original (Rust's delete freed the name at once and the folder was replaced). Closed, it is
+/// replaced. Not in the original's tests.
+#[cfg(windows)]
+#[test]
+fn does_not_replace_the_kept_files_while_another_program_holds_one_open() {
+    use ppo_brawl_assets::extract::{keep_sd_files, KeepSdFilesOptions};
+    use ppo_brawl_assets::testing::fat_image::{make_empty_fat32_image, EmptyFat32};
+    use std::os::windows::fs::OpenOptionsExt;
+    let tmp = TempDir::new("brawl-keep-held-");
+    let card = text(&tmp.join("sd.raw"));
+    make_empty_fat32_image(&card, EmptyFat32::default()).unwrap();
+    let dest_dir = tmp.join("kept");
+    let old = dest_dir.join("old").join("file.bin");
+    write_under(&old, b"old");
+    let options = KeepSdFilesOptions { disc: None, sd_raw_path: card, dest_dir: text(&dest_dir), tmp_dir: Some(text(&tmp.join("scratch"))) };
+    std::fs::create_dir_all(tmp.join("scratch")).unwrap();
+    // FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE.
+    let held = std::fs::OpenOptions::new().read(true).share_mode(1 | 2 | 4).open(&old).unwrap();
+    let err = keep_sd_files(&options).unwrap_err();
+    assert!(err.message.starts_with("ENOTEMPTY: directory not empty, rmdir '"), "{}", err.message);
+    drop(held);
+    keep_sd_files(&options).unwrap();
+    assert!(!old.exists());
+    assert!(dest_dir.is_dir());
+}

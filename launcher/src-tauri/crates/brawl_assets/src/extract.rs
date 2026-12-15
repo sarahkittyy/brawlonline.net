@@ -1058,10 +1058,14 @@ pub fn keep_sd_files(opts: &KeepSdFilesOptions) -> Result<KeptFiles> {
         sd.close()?;
     }
     disc.close()?;
-    ppo_common::node_fs::rm_recursive_force_sync(std::path::Path::new(&scratch)).map_err(Error::node)?;
+    // (`fs.promises.rm(p, { recursive: true, force: true })`: libuv's calls, ppo-common's `node_fs::rm_blocking`)
+    let rm = |p: &str| {
+        let options = ppo_common::node_fs::RmOptions { recursive: true, force: true, ..Default::default() };
+        ppo_common::node_fs::rm_blocking(std::path::Path::new(p), options).map_err(Error::node)
+    };
+    rm(&scratch)?;
     body?;
     let partial = format!("{}.partial", opts.dest_dir);
-    let rm = |p: &str| ppo_common::node_fs::rm_recursive_force_sync(std::path::Path::new(p)).map_err(Error::node);
     rm(&partial)?;
     let mut bytes: u64 = 0;
     for (rel, data) in &kept {
@@ -1075,7 +1079,6 @@ pub fn keep_sd_files(opts: &KeepSdFilesOptions) -> Result<KeptFiles> {
     }
     mkdir_recursive(&partial)?;
     rm(&opts.dest_dir)?;
-    std::fs::rename(&partial, &opts.dest_dir)
-        .map_err(|e| Error::node(NodeError::from_io_dest(&e, "rename", &partial, &opts.dest_dir)))?;
+    ppo_common::node_fs::rename_sync(std::path::Path::new(&partial), std::path::Path::new(&opts.dest_dir)).map_err(Error::node)?;
     Ok(KeptFiles { files: kept.len(), bytes })
 }
