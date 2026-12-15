@@ -176,9 +176,165 @@ pub enum ConnectError {
     Path(String, io::Error),
 }
 
-/// A TCP connection (and TLS over it when `tls` is given) to `host`:`port`. `timeout` is on the TCP connection,
-/// and also on the TLS handshake when `tls_in_timeout` (undici's connect timeout ends at `secureConnect`).
-pub async fn connect(host: &str, port: u16, tls: Option<&Arc<ClientConfig>>, timeout: Duration, tls_in_timeout: bool) -> Result<Stream, ConnectError> {
+/// The address Node names in a connection's error: an IP literal as the caller wrote it (net.connect skips
+/// the lookup; a URL's host is already normalized, `[::ffff:127.0.0.1]` to `::ffff:7f00:1`), else the address
+/// the lookup gave.
+pub fn connected_host(host: &str, address: &std::net::SocketAddr) -> String {
+    let bare = host.trim_start_matches('[').trim_end_matches(']');
+    if bare.parse::<std::net::IpAddr>().is_ok() {
+        bare.to_owned()
+    } else {
+        address.ip().to_string()
+    }
+}
+
+/// Whose TCP connect a connection is: it decides how fast a refused connection to this computer fails on
+/// Windows (tests/golden/refused_connect.json).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Connector {
+    /// libuv's (Node's `net`, undici, `http`): see [`libuv_tcp_connect`].
+    Libuv,
+    /// Chromium's (Electron's `net`): a plain connect, so Windows sends the SYN again after a refusal, also to
+    /// this computer (about 2 s; Chromium 132 sets nothing: its first refused request to 127.0.0.1 took 2.1 s).
+    Chromium,
+}
+
+/// A TCP connection to `address` as `connector` makes it.
+pub async fn tcp_connect(address: std::net::SocketAddr, connector: Connector) -> io::Result<TcpStream> {
+    match connector {
+        Connector::Libuv => libuv_tcp_connect(address).await,
+        Connector::Chromium => TcpStream::connect(address).await,
+    }
+}
+
+/// libuv 1.46's TCP connect (Node 20.19.1). On Windows (`src/win/tcp.c`, `uv__tcp_try_connect`) it first
+/// makes an unspecified address this computer's (`uv__convert_to_localhost_if_unspecified`: 0.0.0.0 is
+/// 127.0.0.1, :: is ::1), and to a loopback address (`uv__is_loopback`: 127.0.0.0/8, or ::1 exactly, not an
+/// IPv4-mapped 127.x) on Windows 10.0.16299 and later (`uv__is_fast_loopback_fail_supported`) it tells the
+/// socket, before the connect, to send no SYN again (`SIO_TCP_INITIAL_RTO` with `Rtt` and
+/// `MaxSynRetransmissions` set to `TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS`, its failure ignored): a refused
+/// connection to this computer fails at once (Node: 0.1-17 ms) instead of after Windows' retries (2 s).
+/// Elsewhere libuv's connect is the system's.
+pub async fn libuv_tcp_connect(address: std::net::SocketAddr) -> io::Result<TcpStream> {
+    #[cfg(windows)]
+    {
+        let address = libuv::convert_to_localhost_if_unspecified(address);
+        let socket = if address.is_ipv4() { tokio::net::TcpSocket::new_v4()? } else { tokio::net::TcpSocket::new_v6()? };
+        if address.is_ipv6() {
+            libuv::dual_stack(&socket);
+        }
+        if libuv::is_fast_loopback_fail_supported() && libuv::is_loopback(&address) {
+            libuv::no_syn_retransmissions(&socket);
+        }
+        socket.connect(address).await
+    }
+    #[cfg(not(windows))]
+    {
+        TcpStream::connect(address).await
+    }
+}
+
+/// libuv's rules of `uv__tcp_try_connect` on Windows, by their names there.
+pub mod libuv {
+    use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+
+    /// `uv__convert_to_localhost_if_unspecified`.
+    pub fn convert_to_localhost_if_unspecified(address: SocketAddr) -> SocketAddr {
+        match address.ip() {
+            IpAddr::V4(ip) if ip == Ipv4Addr::UNSPECIFIED => SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), address.port()),
+            IpAddr::V6(ip) if ip == Ipv6Addr::UNSPECIFIED => {
+                let mut converted = address;
+                converted.set_ip(IpAddr::V6(Ipv6Addr::LOCALHOST));
+                converted
+            }
+            _ => address,
+        }
+    }
+
+    /// `uv__is_loopback`: an IPv4 address whose first byte is 127, or the IPv6 address ::1 (its first seven
+    /// 16-bit words 0, the last 1).
+    pub fn is_loopback(address: &SocketAddr) -> bool {
+        match address.ip() {
+            IpAddr::V4(ip) => ip.octets()[0] == 127,
+            IpAddr::V6(ip) => ip.segments() == [0, 0, 0, 0, 0, 0, 0, 1],
+        }
+    }
+
+    /// `uv__is_fast_loopback_fail_supported`: Windows 10.0.16299 or later, by `RtlGetVersion`.
+    #[cfg(windows)]
+    pub fn is_fast_loopback_fail_supported() -> bool {
+        use std::sync::OnceLock;
+        static SUPPORTED: OnceLock<bool> = OnceLock::new();
+        *SUPPORTED.get_or_init(|| {
+            use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
+            let mut info: OSVERSIONINFOW = unsafe { std::mem::zeroed() };
+            info.dwOSVersionInfoSize = std::mem::size_of::<OSVERSIONINFOW>() as u32;
+            // SAFETY: `info` is a valid, sized OSVERSIONINFOW for the call to fill.
+            unsafe { windows_sys::Wdk::System::SystemServices::RtlGetVersion(&mut info) };
+            version_supports_fast_loopback_fail(info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber)
+        })
+    }
+
+    /// The version test of `uv__is_fast_loopback_fail_supported`.
+    pub fn version_supports_fast_loopback_fail(major: u32, minor: u32, build: u32) -> bool {
+        if major < 10 {
+            return false;
+        }
+        if major > 10 {
+            return true;
+        }
+        if minor > 0 {
+            return true;
+        }
+        build >= 16299
+    }
+
+    /// `uv__tcp_bind`'s `IPV6_V6ONLY` off (libuv binds a socket that connects without being bound, with no
+    /// UV_TCP_IPV6ONLY): an IPv6 socket of libuv's also reaches an IPv4-mapped address. Its failure is ignored.
+    #[cfg(windows)]
+    pub fn dual_stack(socket: &tokio::net::TcpSocket) {
+        use std::os::windows::io::AsRawSocket;
+        use windows_sys::Win32::Networking::WinSock::{setsockopt, IPPROTO_IPV6, IPV6_V6ONLY, SOCKET};
+        let off: u32 = 0;
+        // SAFETY: a socket this process owns and a 4-byte option value.
+        unsafe {
+            setsockopt(socket.as_raw_socket() as SOCKET, IPPROTO_IPV6, IPV6_V6ONLY, &off as *const u32 as *const u8, std::mem::size_of::<u32>() as i32);
+        }
+    }
+
+    /// The `WSAIoctl(SIO_TCP_INITIAL_RTO)` of `uv__tcp_try_connect`: no SYN sent again. Its failure is
+    /// ignored, as libuv ignores it.
+    #[cfg(windows)]
+    pub fn no_syn_retransmissions(socket: &tokio::net::TcpSocket) {
+        use std::os::windows::io::AsRawSocket;
+        use windows_sys::Win32::Networking::WinSock::{WSAIoctl, SIO_TCP_INITIAL_RTO, SOCKET, TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS, TCP_INITIAL_RTO_PARAMETERS};
+        // (`MaxSynRetransmissions` is a UCHAR: libuv's assignment of the USHORT constant keeps its low byte.)
+        let parameters = TCP_INITIAL_RTO_PARAMETERS {
+            Rtt: TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS,
+            MaxSynRetransmissions: TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS as u8,
+        };
+        let mut bytes: u32 = 0;
+        // SAFETY: a socket this process owns, an input buffer of the size given, no output buffer, no overlap.
+        unsafe {
+            WSAIoctl(
+                socket.as_raw_socket() as SOCKET,
+                SIO_TCP_INITIAL_RTO,
+                &parameters as *const TCP_INITIAL_RTO_PARAMETERS as *const core::ffi::c_void,
+                std::mem::size_of::<TCP_INITIAL_RTO_PARAMETERS>() as u32,
+                std::ptr::null_mut(),
+                0,
+                &mut bytes,
+                std::ptr::null_mut(),
+                None,
+            );
+        }
+    }
+}
+
+/// A TCP connection (and TLS over it when `tls` is given) to `host`:`port`, made by `connector`. `timeout` is on
+/// the TCP connection, and also on the TLS handshake when `tls_in_timeout` (undici's connect timeout ends at
+/// `secureConnect`).
+pub async fn connect(host: &str, port: u16, tls: Option<&Arc<ClientConfig>>, timeout: Duration, tls_in_timeout: bool, connector: Connector) -> Result<Stream, ConnectError> {
     let bare = host.trim_start_matches('[').trim_end_matches(']');
     let addresses: Vec<std::net::SocketAddr> = match tokio::net::lookup_host((bare, port)).await {
         Ok(found) => found.collect(),
@@ -196,7 +352,7 @@ pub async fn connect(host: &str, port: u16, tls: Option<&Arc<ClientConfig>>, tim
         format!("attempted addresses: {}:{}", address.ip(), address.port())
     };
     let deadline = tokio::time::Instant::now() + timeout;
-    let tcp = match tokio::time::timeout_at(deadline, TcpStream::connect(address)).await {
+    let tcp = match tokio::time::timeout_at(deadline, tcp_connect(address, connector)).await {
         Err(_) => return Err(ConnectError::Timeout { attempted }),
         Ok(Err(err)) => return Err(ConnectError::Connect(address, err)),
         Ok(Ok(tcp)) => tcp,

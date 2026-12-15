@@ -1,0 +1,351 @@
+{
+ "node": "20.19.1",
+ "uv": "1.46.0",
+ "os": "10.0.22631",
+ "ownAddress": true,
+ "nodeTries": [
+  {
+   "api": "net.connect",
+   "target": "127.0.0.1",
+   "tries": [
+    {
+     "ms": 1.3,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED 127.0.0.1:<v4>"
+    },
+    {
+     "ms": 0.3,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED 127.0.0.1:<v4>"
+    },
+    {
+     "ms": 0.2,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED 127.0.0.1:<v4>"
+    }
+   ]
+  },
+  {
+   "api": "net.connect",
+   "target": "127.0.0.2",
+   "tries": [
+    {
+     "ms": 0.2,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED 127.0.0.2:<v4>"
+    },
+    {
+     "ms": 0.2,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED 127.0.0.2:<v4>"
+    },
+    {
+     "ms": 0.1,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED 127.0.0.2:<v4>"
+    }
+   ]
+  },
+  {
+   "api": "net.connect",
+   "target": "127.255.255.254",
+   "tries": [
+    {
+     "ms": 0.2,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED 127.255.255.254:<v4>"
+    },
+    {
+     "ms": 0.2,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED 127.255.255.254:<v4>"
+    },
+    {
+     "ms": 0.2,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED 127.255.255.254:<v4>"
+    }
+   ]
+  },
+  {
+   "api": "net.connect",
+   "target": "::1",
+   "tries": [
+    {
+     "ms": 0.7,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED ::1:<v6>"
+    },
+    {
+     "ms": 0.2,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED ::1:<v6>"
+    },
+    {
+     "ms": 0.1,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED ::1:<v6>"
+    }
+   ]
+  },
+  {
+   "api": "net.connect",
+   "target": "0.0.0.0",
+   "tries": [
+    {
+     "ms": 0.1,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED 0.0.0.0:<v4>"
+    },
+    {
+     "ms": 0.1,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED 0.0.0.0:<v4>"
+    },
+    {
+     "ms": 0.1,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED 0.0.0.0:<v4>"
+    }
+   ]
+  },
+  {
+   "api": "net.connect",
+   "target": "::ffff:127.0.0.1",
+   "tries": [
+    {
+     "ms": 2031.9,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED ::ffff:127.0.0.1:<v4>"
+    }
+   ]
+  },
+  {
+   "api": "net.connect",
+   "target": "own address",
+   "tries": [
+    {
+     "ms": 2031.5,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED <own>:<v4>"
+    }
+   ]
+  },
+  {
+   "api": "fetch",
+   "target": "127.0.0.1",
+   "tries": [
+    {
+     "ms": 17.4,
+     "error": "fetch failed: ECONNREFUSED",
+     "message": "connect ECONNREFUSED 127.0.0.1:<v4>"
+    },
+    {
+     "ms": 0.6,
+     "error": "fetch failed: ECONNREFUSED",
+     "message": "connect ECONNREFUSED 127.0.0.1:<v4>"
+    },
+    {
+     "ms": 0.4,
+     "error": "fetch failed: ECONNREFUSED",
+     "message": "connect ECONNREFUSED 127.0.0.1:<v4>"
+    }
+   ]
+  },
+  {
+   "api": "fetch",
+   "target": "127.0.0.2",
+   "tries": [
+    {
+     "ms": 0.4,
+     "error": "fetch failed: ECONNREFUSED",
+     "message": "connect ECONNREFUSED 127.0.0.2:<v4>"
+    }
+   ]
+  },
+  {
+   "api": "fetch",
+   "target": "::1",
+   "tries": [
+    {
+     "ms": 0.4,
+     "error": "fetch failed: ECONNREFUSED",
+     "message": "connect ECONNREFUSED ::1:<v6>"
+    }
+   ]
+  },
+  {
+   "api": "fetch",
+   "target": "0.0.0.0",
+   "tries": [
+    {
+     "ms": 0.4,
+     "error": "fetch failed: ECONNREFUSED",
+     "message": "connect ECONNREFUSED 0.0.0.0:<v4>"
+    }
+   ]
+  },
+  {
+   "api": "fetch",
+   "target": "::ffff:127.0.0.1",
+   "tries": [
+    {
+     "ms": 2028.5,
+     "error": "fetch failed: ECONNREFUSED",
+     "message": "connect ECONNREFUSED ::ffff:7f00:1:<v4>"
+    }
+   ]
+  },
+  {
+   "api": "http.get",
+   "target": "127.0.0.1",
+   "tries": [
+    {
+     "ms": 1.9,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED 127.0.0.1:<v4>"
+    },
+    {
+     "ms": 0.8,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED 127.0.0.1:<v4>"
+    },
+    {
+     "ms": 0.4,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED 127.0.0.1:<v4>"
+    }
+   ]
+  },
+  {
+   "api": "http.get",
+   "target": "127.0.0.2",
+   "tries": [
+    {
+     "ms": 0.3,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED 127.0.0.2:<v4>"
+    }
+   ]
+  },
+  {
+   "api": "http.get",
+   "target": "::1",
+   "tries": [
+    {
+     "ms": 0.3,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED ::1:<v6>"
+    }
+   ]
+  },
+  {
+   "api": "http.get",
+   "target": "0.0.0.0",
+   "tries": [
+    {
+     "ms": 0.3,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED 0.0.0.0:<v4>"
+    }
+   ]
+  },
+  {
+   "api": "http.get",
+   "target": "::ffff:127.0.0.1",
+   "tries": [
+    {
+     "ms": 2059.7,
+     "error": "ECONNREFUSED",
+     "message": "connect ECONNREFUSED ::ffff:7f00:1:<v4>"
+    }
+   ]
+  }
+ ],
+ "electronTries": [
+  {
+   "api": "fetch",
+   "target": "127.0.0.1",
+   "tries": [
+    {
+     "ms": 2117,
+     "error": "net::ERR_CONNECTION_REFUSED"
+    },
+    {
+     "ms": 228,
+     "error": "net::ERR_CONNECTION_REFUSED"
+    },
+    {
+     "ms": 1790,
+     "error": "net::ERR_CONNECTION_REFUSED"
+    }
+   ]
+  },
+  {
+   "api": "request",
+   "target": "127.0.0.1",
+   "tries": [
+    {
+     "ms": 2044.2,
+     "error": "net::ERR_CONNECTION_REFUSED"
+    },
+    {
+     "ms": 244.9,
+     "error": "net::ERR_CONNECTION_REFUSED"
+    },
+    {
+     "ms": 1787.5,
+     "error": "net::ERR_CONNECTION_REFUSED"
+    }
+   ]
+  },
+  {
+   "api": "fetch",
+   "target": "127.0.0.2",
+   "tries": [
+    {
+     "ms": 2032.1,
+     "error": "net::ERR_CONNECTION_REFUSED"
+    },
+    {
+     "ms": 241.5,
+     "error": "net::ERR_CONNECTION_REFUSED"
+    }
+   ]
+  },
+  {
+   "api": "fetch",
+   "target": "::1",
+   "tries": [
+    {
+     "ms": 2021.4,
+     "error": "net::ERR_CONNECTION_REFUSED"
+    },
+    {
+     "ms": 257.8,
+     "error": "net::ERR_CONNECTION_REFUSED"
+    }
+   ]
+  },
+  {
+   "api": "fetch",
+   "target": "localhost",
+   "tries": [
+    {
+     "ms": 2336.2,
+     "error": "net::ERR_CONNECTION_REFUSED"
+    }
+   ]
+  },
+  {
+   "api": "fetch",
+   "target": "own address",
+   "tries": [
+    {
+     "ms": 2038.9,
+     "error": "net::ERR_CONNECTION_REFUSED"
+    }
+   ]
+  }
+ ]
+}

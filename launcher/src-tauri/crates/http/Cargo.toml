@@ -28,6 +28,10 @@ flate2 = { version = "1", features = ["zlib-rs"] }
 brotli-decompressor = "5"
 ruzstd = "0.8"
 
+[target.'cfg(windows)'.dependencies]
+# libuv's connect to this computer (conn.rs, `libuv_tcp_connect`): WSAIoctl(SIO_TCP_INITIAL_RTO) and RtlGetVersion.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Networking_WinSock", "Win32_System_SystemInformation", "Wdk_System_SystemServices"] }
+
 [dev-dependencies]
 ppo-http = { path = ".", features = ["testing"] }
 tokio = { workspace = true, features = ["test-util"] }

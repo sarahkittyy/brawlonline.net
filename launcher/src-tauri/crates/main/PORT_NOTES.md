@@ -352,7 +352,9 @@ it for the Electron launcher; a Tauri build must make the same):
   fetches it with TLS and Node then refuses the SOAP call unless the control URL is `http`). The
   outcome is the same unless the control URL is an absolute `http` one.
 - UPnP description: a device named by host name is connected to one address after another (Node
-  tries the next address after 250 ms). Routers give an IP address.
+  tries the next address after 250 ms). Routers give an IP address. Each connect is libuv's
+  (`ppo_http::conn::libuv_tcp_connect`: a refused one to this computer fails at once on Windows, as
+  in Node; ppo-http's PORT_NOTES.md, "A refused connect to this computer", has the test).
 - NAT-PMP: a gateway that is a name and not an address is not looked up (Node would): no gateway
   is one. It counts as absent.
 - `os.networkInterfaces()`: an IPv6 address's netmask and CIDR are not read (nothing uses them).

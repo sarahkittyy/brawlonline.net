@@ -122,9 +122,24 @@ pub async fn read_response(stream: &mut TcpStream) -> io::Result<Response> {
 
 /// Connects to `host:port`, writes `request` and reads the answer. The connection is handed back
 /// with the answer: the caller decides how long it stays open.
+///
+/// The connect is libuv's (undici and Node's http both connect through it): a refused connect to
+/// this computer fails at once on Windows, as there, where a plain connect takes 2 s.
 pub async fn exchange(host: &str, port: u16, request: &[u8]) -> io::Result<(Response, TcpStream)> {
-    let mut stream = TcpStream::connect((host, port)).await?;
+    let mut stream = connect(host, port).await?;
     stream.write_all(request).await?;
     let response = read_response(&mut stream).await?;
     Ok((response, stream))
+}
+
+/// Each address of `host` in turn through libuv's connect; the last address's error if none connects.
+async fn connect(host: &str, port: u16) -> io::Result<TcpStream> {
+    let mut last = None;
+    for address in tokio::net::lookup_host((host, port)).await? {
+        match ppo_http::conn::libuv_tcp_connect(address).await {
+            Ok(stream) => return Ok(stream),
+            Err(err) => last = Some(err),
+        }
+    }
+    Err(last.unwrap_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "could not resolve to any address")))
 }

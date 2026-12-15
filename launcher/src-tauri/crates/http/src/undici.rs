@@ -10,7 +10,7 @@
 //! `host` and `content-length` are dropped; `connection` other than close/keep-alive, `transfer-encoding`,
 //! `keep-alive`, `upgrade` and `expect` are refused. HTTP/1.1 only; ALPN `http/1.1` over TLS.
 
-use crate::conn::{tls_config, ConnectError, Pool, Trust};
+use crate::conn::{tls_config, ConnectError, Connector, Pool, Trust};
 use crate::decode::{Codings, Decoders};
 use crate::error::HttpError;
 use crate::exchange::{open, send_on, Dialer, Origin, RawBody, SendError, Wire};
@@ -386,7 +386,7 @@ fn send_error(err: SendError, origin: &Origin) -> HttpError {
         }
         SendError::Connect(ConnectError::Connect(address, err)) => {
             let code = crate::errno::code_of(&err);
-            HttpError::error(format!("connect {code} {}:{}", address.ip(), address.port())).with_code(code)
+            HttpError::error(format!("connect {code} {}:{}", crate::conn::connected_host(&origin.host, &address), address.port())).with_code(code)
         }
         SendError::Connect(ConnectError::Tls(err)) => HttpError::error(err.to_string()),
         SendError::Connect(ConnectError::Path(path, err)) => {
@@ -551,6 +551,7 @@ impl Fetch {
                 connect_timeout: CONNECT_TIMEOUT,
                 tls_in_connect_timeout: true,
                 socket_path: None,
+                connector: Connector::Libuv,
             },
             limits: Limits::default(),
         }

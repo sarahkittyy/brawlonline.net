@@ -2,7 +2,7 @@
 //! answer's body as it comes off the wire; the connection goes back to the pool when the body has ended
 //! and both sides keep it.
 
-use crate::conn::{connect, connect_path, Conn, ConnectError, Pool};
+use crate::conn::{connect, connect_path, Conn, ConnectError, Connector, Pool};
 use crate::parse::{BodyError, BodyState, Framing, Head, ReadError, Reader};
 use rustls::ClientConfig;
 use std::sync::Arc;
@@ -56,6 +56,8 @@ pub struct Dialer {
     /// undici's `connect: { socketPath }`: every connection goes to this local socket (the URL's host and port
     /// are still what the request says). Plain connections only.
     pub socket_path: Option<String>,
+    /// Whose TCP connect it is (how fast a refused connection to this computer fails).
+    pub connector: Connector,
 }
 
 /// Sends `head` (and the body) and reads the answer's head. `reuse`: whether an idle connection may carry it.
@@ -75,7 +77,7 @@ pub async fn open(dialer: &Dialer, origin: &Origin, reuse: bool) -> Result<Conn,
         }
         None => {
             let tls = origin.secure.then_some(&dialer.tls);
-            Reader::new(connect(&origin.host, origin.port, tls, dialer.connect_timeout, dialer.tls_in_connect_timeout).await.map_err(SendError::Connect)?)
+            Reader::new(connect(&origin.host, origin.port, tls, dialer.connect_timeout, dialer.tls_in_connect_timeout, dialer.connector).await.map_err(SendError::Connect)?)
         }
     })
 }

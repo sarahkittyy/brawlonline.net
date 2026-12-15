@@ -8,7 +8,7 @@
 //! gave one), and `Content-Length` for a body or for a method other than GET, HEAD, DELETE, OPTIONS, TRACE and
 //! CONNECT. No ALPN over TLS. The answer is handed on as it came: no content coding undone, no redirect taken.
 
-use crate::conn::{tls_config, ConnectError, Pool, Stream, Trust};
+use crate::conn::{tls_config, ConnectError, Connector, Pool, Stream, Trust};
 use crate::error::HttpError;
 use crate::exchange::{send, Dialer, Origin, RawBody, SendError, Wire};
 use crate::parse::{ReadError, Reader};
@@ -78,7 +78,7 @@ fn error_of(err: SendError, origin: &Origin) -> HttpError {
         SendError::Connect(ConnectError::NotFound) => HttpError::error(format!("getaddrinfo ENOTFOUND {}", origin.host)).with_code("ENOTFOUND"),
         SendError::Connect(ConnectError::Connect(address, err)) => {
             let code = crate::errno::code_of(&err);
-            HttpError::error(format!("connect {code} {}:{}", address.ip(), address.port())).with_code(code)
+            HttpError::error(format!("connect {code} {}:{}", crate::conn::connected_host(&origin.host, &address), address.port())).with_code(code)
         }
         SendError::Connect(ConnectError::Timeout { .. }) => HttpError::error("connect ETIMEDOUT").with_code("ETIMEDOUT"),
         SendError::Connect(ConnectError::Tls(err)) => HttpError::error(err.to_string()),
@@ -97,7 +97,7 @@ fn error_of(err: SendError, origin: &Origin) -> HttpError {
 
 impl NodeHttp {
     pub fn new(trust: Trust) -> Self {
-        NodeHttp { plain: Dialer { pool: Arc::new(Pool::default()), tls: tls_config(&trust, &[]), connect_timeout: Duration::from_secs(75), tls_in_connect_timeout: false, socket_path: None } }
+        NodeHttp { plain: Dialer { pool: Arc::new(Pool::default()), tls: tls_config(&trust, &[]), connect_timeout: Duration::from_secs(75), tls_in_connect_timeout: false, socket_path: None, connector: Connector::Libuv } }
     }
 
     /// The request's head as Node writes it.

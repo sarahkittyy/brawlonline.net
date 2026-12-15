@@ -16,7 +16,7 @@
 //!
 //! Not as Chromium: no proxy, no HTTP cache, cookies kept in memory only (PORT_NOTES.md, "Deviations").
 
-use crate::conn::{connect, tls_config, ConnectError, Pool, Stream, Trust};
+use crate::conn::{connect, tls_config, ConnectError, Connector, Pool, Stream, Trust};
 use crate::decode::{Codings, Decoders};
 use crate::error::HttpError;
 use crate::exchange::{send, send_on, Dialer, Origin, RawBody, SendError, Wire};
@@ -329,7 +329,7 @@ impl NetSession {
     /// A session with the user agent and `Accept-Language` Chromium would send for it.
     pub fn new(user_agent: &str, accept_language: &str, trust: Trust) -> Self {
         NetSession {
-            dialer: Dialer { pool: Arc::new(Pool::default()), tls: tls_config(&trust, &[b"h2", b"http/1.1"]), connect_timeout: Duration::from_secs(240), tls_in_connect_timeout: false, socket_path: None },
+            dialer: Dialer { pool: Arc::new(Pool::default()), tls: tls_config(&trust, &[b"h2", b"http/1.1"]), connect_timeout: Duration::from_secs(240), tls_in_connect_timeout: false, socket_path: None, connector: Connector::Chromium },
             user_agent: user_agent.to_owned(),
             accept_language: accept_language.to_owned(),
             cookies: Mutex::default(),
@@ -483,7 +483,7 @@ impl NetSession {
         }
         let old = self.http11.lock().unwrap().contains(&key);
         let tls = if old { &self.tls_http11 } else { &self.dialer.tls };
-        let stream = connect(&origin.host, origin.port, Some(tls), self.dialer.connect_timeout, false).await.map_err(SendError::Connect)?;
+        let stream = connect(&origin.host, origin.port, Some(tls), self.dialer.connect_timeout, false, Connector::Chromium).await.map_err(SendError::Connect)?;
         let picked_h2 = matches!(&stream, Stream::Tls(tls) if tls.get_ref().1.alpn_protocol() == Some(b"h2"));
         if picked_h2 {
             let conn = h2::Connection::start(stream);

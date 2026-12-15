@@ -224,7 +224,8 @@ with its default policy; `huffman.rs` is RFC 7541's code table (taken from the `
 - `cargo test -p ppo-http`: 4 unit tests (errno names, an HPACK round trip, `keep_alive_timeouts_as_undici_reads_them`,
   `testing`'s warm-up), `golden_electron_net` (109 cases, also comparing the ALPN offered: `h2, http/1.1`),
   `golden_electron_h2` (131 cases), `golden_node_stacks` (169 cases), `only_a_held_up_connection_is_run_again`,
-  `golden_stalls` (6 cases, about 55 s), `timeouts_scaled` (14 cases, 13 s; `timeouts_real` ignored).
+  `golden_stalls` (6 cases, about 55 s), `timeouts_scaled` (14 cases, 13 s; `timeouts_real` ignored),
+  `refused_connect` (2 tests, Windows only, about 6 s).
 - **Five runs of each golden test while other builds ran** (2026-12-14, under six rustc compile loops of this
   package and other agents' cargo processes; the probe below recorded stalls during it): `golden_node_stacks`
   5/5 passed, no case run again; `golden_electron_net` 5/5 passed, runs again: 2 (one case twice), 1, 1, 0, 1 (each a
@@ -389,6 +390,25 @@ times on this PC); no launcher call uses it.
   several addresses undici's connect timeout text lists only the first (`attempted addresses: <ip>:<port>,`;
   Node lists each it tried, checked with `net.connect` and a lookup giving two addresses; a name with one
   address gives `attempted address: <name>:<port>` in both).
+- **A refused connect to this computer** (`conn::libuv_tcp_connect`, `conn::libuv`). On Windows a connect that
+  nobody takes is answered only after the SYN is sent again, about 2 s; libuv 1.46 (Node 20.19.1 in Electron 34)
+  asks Windows 10.0.16299 and later not to send it again for a loopback address (`SIO_TCP_INITIAL_RTO` with
+  `TCP_INITIAL_RTO_NO_SYN_RETRANSMISSIONS`), so there `connect ECONNREFUSED` comes in about a millisecond. The
+  Node stacks (`Connector::Libuv`: undici, Node http and the ws clients over it) now connect as libuv does: an
+  unspecified address becomes 127.0.0.1 / ::1 (so `0.0.0.0` is ECONNREFUSED, not EADDRNOTAVAIL), an IPv6 socket
+  is dual-stack, and the no-retransmission option is set for 127.0.0.0/8 and `::1` (not `::ffff:127.0.0.1`, not
+  this PC's own LAN address: both take 2 s in Node too). ppo-main's UPnP exchange (`net/http1.rs`) connects the
+  same way. Electron net (`Connector::Chromium`) keeps the plain connect: Chromium 132 sets no such option and its
+  first refused loopback request takes about 2 s (measured). Before, every one of them took 2 s.
+  `tests/golden/refused_connect.golden.ts` (`refused_connect.json`) runs Node's `net.connect`, `fetch` and
+  `http.get` in the launcher's Electron as Node, and `net.fetch` / `net.request` in an Electron app, to a port
+  nobody listens on at 127.0.0.1, 127.0.0.2, 127.255.255.254, ::1, 0.0.0.0, ::ffff:127.0.0.1 and this PC's own
+  address, three tries each, and records each error and its time; `tests/refused_connect.rs` checks libuv's
+  rules and makes the same calls through the port: a fast case must end within 250 ms, a slow one within
+  Node's time -0.5 s / +1.5 s, with the same error text (it fails on the old connect: 2 s, and EADDRNOTAVAIL for
+  0.0.0.0). Not modelled: Chromium's later requests to the same refused origin end sooner (0.2 to 1.8 s in the
+  recording: its connect jobs are shared between requests); only the first is compared. Other systems connect
+  as before (libuv sets the option on Windows only).
 - **undici's `headersTimeout` and `bodyTimeout`** (ported, above). What is not the same: undici's fast timer clock
   is one per process, so where in its first tick a timer starts depends on the process's other timers; here each
   timer takes half a tick (up to 0.25 s either way). The body timer runs from the last piece read here, where undici
