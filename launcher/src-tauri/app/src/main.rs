@@ -19,6 +19,8 @@ mod legacy_storage;
 mod leveldb;
 mod life;
 mod links;
+#[cfg(target_os = "macos")]
+mod mac;
 mod menu;
 mod protocols;
 mod shell;

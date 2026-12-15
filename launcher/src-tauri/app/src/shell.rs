@@ -116,7 +116,13 @@ pub fn register(registry: &mut Registry) {
     registry.on_send("ppo:firstPaint", |_| crate::window::first_paint());
 
     // The bridge's own: a File on its way to the web view (dropped_files.rs). The call itself does nothing.
-    registry.on_send(crate::dropped_files::POSTED_CHANNEL, |_| {});
+    // On macOS it carries the File's name and size (mac/webview.rs), which give its path.
+    registry.on_send(crate::dropped_files::POSTED_CHANNEL, |_args| {
+        #[cfg(target_os = "macos")]
+        if let Some((_, host)) = crate::window::app() {
+            crate::mac::webview::file_posted(&_args, host);
+        }
+    });
 
     // fs-extra's pathExists: `fs.access(path)`, false for any failure, a value that is not a path
     // among them (Node's ERR_INVALID_ARG_TYPE is a rejection there; own_channels.golden.js `pathExists`).

@@ -87,9 +87,15 @@ mod platform {
     }
 }
 
-/// macOS and Linux: not written yet (PORT_NOTES.md). The crate made for this (`drag`) links another
+/// macOS: an AppKit dragging session from the window's view (mac/drag.rs).
+#[cfg(target_os = "macos")]
+mod platform {
+    pub use crate::mac::drag::drag;
+}
+
+/// Linux: not written yet (PORT_NOTES.md). The crate made for this (`drag`) links another
 /// GTK than Tauri's, so it is the system's own calls there too.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 mod platform {
     use anyhow::{anyhow, Result};
     use tauri::AppHandle;

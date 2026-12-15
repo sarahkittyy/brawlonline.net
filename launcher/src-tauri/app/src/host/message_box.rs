@@ -170,6 +170,13 @@ impl DialogPlan {
 /// `dialog.showMessageBox`: the index of the button pressed. `owner`: the window that owns the box
 /// (its native handle), `None` for a free box. Runs on a thread of its own, as Electron's does.
 pub async fn show_message_box(options: MessageBox, app_name: String, owner: Option<isize>) -> u32 {
+    // macOS: message_box_mac.mm's NSAlert (mac/dialogs.rs).
+    #[cfg(target_os = "macos")]
+    {
+        let _ = app_name;
+        return crate::mac::dialogs::message_box(options, owner.is_some()).await;
+    }
+    #[allow(unreachable_code)]
     let plan = DialogPlan::new(&options, &app_name);
     let (tx, rx) = tokio::sync::oneshot::channel();
     std::thread::spawn(move || {

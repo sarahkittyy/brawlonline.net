@@ -99,11 +99,39 @@ windows = { version = "0.62", features = [
 [target.'cfg(not(windows))'.dependencies]
 rfd = "0.15"
 
-# Electron's `shell` on macOS (src/host/shell_ops.rs): NSWorkspace and NSFileManager, in the
-# versions tauri's own window layer (tao, wry) uses.
+# Electron's `shell` on macOS (src/host/shell_ops.rs): NSWorkspace and NSFileManager; and what
+# src/mac/ sets up: the web view, alerts, notifications, drags, screens. In the versions tauri's own
+# window layer (tao, wry) uses.
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-foundation = { version = "0.3", features = ["NSString", "NSURL", "NSFileManager", "NSError"] }
-objc2-app-kit = { version = "0.3", features = ["NSWorkspace"] }
+objc2 = "0.6"
+block2 = "0.6"
+libc = "0.2"
+md-5 = "0.11"
+objc2-foundation = { version = "0.3", features = [
+    "NSArray",
+    "NSDictionary",
+    "NSError",
+    "NSFileManager",
+    "NSGeometry",
+    "NSLocale",
+    "NSString",
+    "NSTimeZone",
+    "NSURL",
+    "NSValue",
+] }
+objc2-app-kit = { version = "0.3", features = [
+    "NSAlert",
+    "NSApplication",
+    "NSButton",
+    "NSControl",
+    "NSGraphics",
+    "NSResponder",
+    "NSScreen",
+    "NSView",
+    "NSWindow",
+    "NSWorkspace",
+    "block2",
+] }
 
 # The window's icon is read from a .png there.
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]

@@ -180,6 +180,11 @@ fn build(app: &AppHandle, host: &Arc<Host>, place: WindowPlace) -> Result<AppHan
     {
         builder = builder.with_environment(crate::webview_windows::launcher_environment(host).map_err(|err| format!("{err:#}"))?);
     }
+    // macOS: the profile's own data store, as the main window's (mac/webview.rs).
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.profile_identifier(crate::mac::webview::store_identifier(&host.env.user_data_dir)).devtools(false);
+    }
     #[cfg(not(windows))]
     {
         let for_load = pending.clone();
@@ -195,6 +200,8 @@ fn build(app: &AppHandle, host: &Arc<Host>, place: WindowPlace) -> Result<AppHan
         let _ = crate::webview_windows::attach_plain(&window, host.clone());
         platform::follow_loads(&window, pending.clone());
     }
+    #[cfg(target_os = "macos")]
+    let _ = crate::mac::webview::attach(&window, host.clone(), crate::mac::webview::Kind::HandOver);
     platform::place(&window, place);
     let (for_event, for_pending) = (destroyed.clone(), pending.clone());
     window.on_window_event(move |event| {
@@ -395,9 +402,15 @@ mod platform {
         ))
     }
 
-    pub fn place(_window: &WebviewWindow, _place: WindowPlace) {}
+    pub fn place(_window: &WebviewWindow, _place: WindowPlace) {
+        #[cfg(target_os = "macos")]
+        crate::mac::place_hand_over(_window, _place.x as f64, _place.y as f64, f64::from(_place.width), f64::from(_place.height));
+    }
 
     pub fn show_inactive(window: &WebviewWindow) {
+        #[cfg(target_os = "macos")]
+        crate::mac::show_inactive(window);
+        #[cfg(not(target_os = "macos"))]
         let _ = window.show();
     }
 }

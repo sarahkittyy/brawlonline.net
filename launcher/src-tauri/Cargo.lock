@@ -466,14 +466,18 @@ name = "brawl-online-launcher"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "block2",
  "crc",
  "futures",
  "getrandom 0.3.4",
  "http",
  "image",
  "interprocess",
+ "libc",
  "log",
+ "md-5",
  "mozjpeg",
+ "objc2",
  "objc2-app-kit",
  "objc2-foundation",
  "open",

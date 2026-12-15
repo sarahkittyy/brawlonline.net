@@ -313,7 +313,12 @@ fn webview_version() -> Option<String> {
         unsafe { GetAvailableCoreWebView2BrowserVersionString(windows::core::PCWSTR::null(), &mut version) }.ok()?;
         Some(webview2_com::take_pwstr(version))
     }
-    #[cfg(not(windows))]
+    // macOS: the system's WebKit ("WebKit 621.1.15").
+    #[cfg(target_os = "macos")]
+    {
+        crate::mac::system::webkit_version()
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         None
     }

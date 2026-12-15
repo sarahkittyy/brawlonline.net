@@ -65,6 +65,9 @@ pub fn user_agent(app_name: &str, app_version: &str) -> String {
 fn initialization_script(app: &AppHandle, host: &Host) -> Result<String> {
     let bridge = std::fs::read_to_string(&host.env.bridge_script)
         .with_context(|| format!("the page bridge {}", host.env.bridge_script.display()))?;
+    // macOS: the same line for WKWebView (mac/webview.rs).
+    #[cfg(target_os = "macos")]
+    let bridge = format!("{}{bridge}", crate::mac::webview::DROPPED_FILE_SHIM);
     let platform = if cfg!(windows) {
         "win32"
     } else if cfg!(target_os = "macos") {
@@ -228,6 +231,11 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
         // `titleBarStyle: "hiddenInset"`: no title bar, the page up to the window's top, the three
         // buttons inset over it.
         builder = builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
+        // The page's storage in a store of the profile's own (macOS 14+; mac/webview.rs), and
+        // WebKit's inspector only where Electron had DevTools (development).
+        builder = builder
+            .profile_identifier(crate::mac::webview::store_identifier(&host.env.user_data_dir))
+            .devtools(host.env.development);
     }
     #[cfg(windows)]
     {
@@ -277,6 +285,8 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
     crate::webview_windows::attach(&window, host.clone(), page)?;
     #[cfg(not(windows))]
     let _ = page;
+    #[cfg(target_os = "macos")]
+    crate::mac::webview::attach(&window, host.clone(), crate::mac::webview::Kind::Page)?;
     Ok(())
 }
 

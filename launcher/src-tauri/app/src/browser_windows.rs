@@ -208,5 +208,7 @@ fn build(
     });
     #[cfg(windows)]
     crate::webview_windows::attach_external(&window, host.clone(), address.to_string(), loaded)?;
+    #[cfg(target_os = "macos")]
+    crate::mac::webview::attach(&window, host.clone(), crate::mac::webview::Kind::External)?;
     Ok(item)
 }

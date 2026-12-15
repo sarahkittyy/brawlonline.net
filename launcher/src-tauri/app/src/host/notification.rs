@@ -26,6 +26,15 @@ pub fn toast_xml(title: &str, body: &str) -> String {
 
 /// Shows it; a failure is logged on stderr only (Electron's notification fails without a word).
 pub fn show_notification(title: &str, body: &str) {
+    // macOS: Notification Center (mac/notify.rs).
+    #[cfg(target_os = "macos")]
+    {
+        if let Err(err) = crate::mac::notify::notify(title, body) {
+            log::warn!("The notification could not be shown: {err}");
+        }
+        return;
+    }
+    #[allow(unreachable_code)]
     let xml = toast_xml(title, body);
     std::thread::spawn(move || {
         if let Err(err) = platform::show(&xml) {
