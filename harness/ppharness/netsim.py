@@ -182,13 +182,16 @@ class Spike:
     extra_latency_ms: float = 0.0
     jitter_ms: float | None = None  # replaces jitter during the spike
     direction: str = "both"         # both | up | down
+    # Only datagrams of at least this many payload bytes are hit (0: all), as on a path that
+    # loses the pieces of large messages while pings pass (bug report #731).
+    min_size: int = 0
 
     def active(self, t: float, direction: str) -> bool:
         return (self.direction in ("both", direction)) and self.at <= t < self.at + self.duration
 
     @classmethod
     def parse(cls, text: str) -> "Spike":
-        """``AT:DURATION[:key=value,...]``, seconds; keys loss, latency, jitter, dir.
+        """``AT:DURATION[:key=value,...]``, seconds; keys loss, latency, jitter, dir, min_size.
 
         Example: ``30:0.3:loss=0.5`` or ``10:2:latency=200,dir=down``.
         """
@@ -210,6 +213,8 @@ class Spike:
                     if v not in ("both", "up", "down"):
                         raise ValueError(f"bad spike direction {v!r}")
                     kw["direction"] = v
+                elif k == "min_size":
+                    kw["min_size"] = int(v)
                 else:
                     raise ValueError(f"unknown spike key {k!r}")
         return cls(**kw)
@@ -461,6 +466,7 @@ class LinkModel:
         latency_ms = prof.latency_ms
         jitter_ms = prof.jitter_ms
         spike_loss = 0.0
+        spikes = [sp for sp in spikes if size >= sp.min_size]
         for sp in spikes:
             if sp.loss:
                 spike_loss = 1.0 - (1.0 - spike_loss) * (1.0 - sp.loss)

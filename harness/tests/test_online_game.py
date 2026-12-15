@@ -1468,6 +1468,53 @@ def test_direct_match_on_a_path_that_passes_only_two_datagrams_of_a_burst(
             sim.stop()
 
 
+def test_a_player_whose_messages_come_whole_late_is_not_dropped(
+        backend: OnlineBackend, dolphin: Callable[..., DolphinInstance], gpu_backend: str) -> None:
+    """Bug report #731 (2026-12-15, the same two players as #336 and #574, 380 ms apart): after
+    game 1, most of a room's games ended 7 s after the barrier: the joiner dropped the host for
+    7.2 s without a whole message, though the host sent its state every 50 ms and its pieces and
+    pings kept coming (the host's barrier message came whole after 2.6-4.7 s in the games that
+    did start). A player is now dropped for silence only when nothing at all comes from it. Here
+    netsim drops every datagram of 500 bytes or more, both ways, for 12 s from game 1's stage
+    pick: no state message comes whole meanwhile (each takes two pieces or more, the first of 548
+    bytes), while pings and the shorter pieces pass. Neither game drops the other (each logs that
+    it is still waiting on a player whose datagrams come), and the match runs once it is over."""
+    sims, inis = _p2p_through_netsim(LinkProfile())
+    try:
+        a, b, _, _ = _connected_direct(backend, dolphin, gpu_backend, "gameplay-whole-late",
+                                       ("vida", "wren"), dolphin_ini=inis)
+        sims[0].add_spike(Spike(at=sims[0].elapsed(), duration=12.0, loss=1.0, min_size=500))
+
+        def log(g: Game) -> str:
+            return (g.inst.user_dir / "Logs" / "dolphin.log").read_text(errors="replace")
+
+        try:
+            online_set.wait(lambda: all(online_set.gstatus(g.c)["phase"] == "running"
+                                        for g in (a, b)), 120, "the match to run on both")
+        finally:
+            print(sims[0].format_stats())
+            for g in (a, b):
+                st = online_set.gstatus(g.c)
+                print(g.name, st["phase"], st.get("error"), st.get("end_reason"))
+                print("\n".join(re.findall(r".*gprb: (?:no whole message from|nothing from) P\d.*|"
+                                           r".*gprb: P\d's messages come whole again.*", log(g))))
+        a.steps("wait 120")
+        assert all(online_set.gstatus(g.c)["phase"] == "running" for g in (a, b))
+        # The path did keep the messages from coming whole for longer than the silence timeout.
+        stats = sims[0].stats()
+        assert sum(stats[d]["dropped_by_reason"].get("spike", 0) for d in ("up", "down")) > 0, \
+            sims[0].format_stats()
+        texts = [log(g) for g in (a, b)]
+        assert any(re.search(r"gprb: no whole message from P\d for \d+ ms, but \d+ datagrams from "
+                             r"it.*: still waiting on it", t) for t in texts), "no game waited"
+        assert not any(re.search(r"gprb: nothing from P\d for", t) for t in texts)
+        for g in (a, b):
+            g.c.mm_cancel()
+    finally:
+        for sim in sims:
+            sim.stop()
+
+
 _PEER_WAIT = re.compile(r"gprb: waited (\d+) ms at frame (\d+) for the other players' inputs; "
                         r"nothing came for up to: P(\d) (\S*) (\d+) ms")
 

@@ -310,6 +310,9 @@ struct PeerView
   u64 rx_pieces = 0;
   u64 rx_other_at_heard = 0, rx_pieces_at_heard = 0, foreign_at_heard = 0;
   size_t rx_max_since_heard = 0;
+  // Its datagrams kept it in the session though none of its messages came whole for the silence
+  // timeout (logged once until one does; bug report #731).
+  bool kept_by_datagrams = false;
   double rtt_ms = -1;
   // Its pongs, of which those held up together do not count toward rtt_ms (bug report #295).
   PeerData::PongFilter pongs;
@@ -414,6 +417,9 @@ struct State
   // voice mark (qos4, socket6) off for the rest of the session (CheckMarking).
   bool marking_checked = false;
   std::atomic<bool> unmarked{false};
+  // Our state message is large (SetStateBulk): the session's packets go without the voice mark
+  // until it is small again.
+  std::atomic<bool> state_bulk{false};
   // Control messages too large for one datagram go as 'F' pieces (PeerData::ControlDatagrams):
   // the next message id (random at the session's start, so a peer's restarted session cannot
   // mix its pieces with an older message's), and the others' pieces (network thread only).
@@ -2031,7 +2037,7 @@ bool TestMarkedDropped()
     const char* v = std::getenv("PPR_GPRB_TEST_DROP_MARKED");
     return v && v[0] == '1';
   }();
-  return on && !s.unmarked;
+  return on && !s.unmarked && !s.state_bulk;
 }
 
 // A datagram to `to:port` from the socket of its family.
@@ -3175,6 +3181,38 @@ void MaybeDecideSetup()
 constexpr int STATE_REPEATS = 2;
 constexpr auto STATE_KEEPALIVE = std::chrono::milliseconds(500);
 
+// A state message over this size goes without the voice mark (SetStateBulk): the host's at the
+// barrier, with its sync block and task order (about 6 KB: a dozen pieces of
+// PeerData::SMALL_DATAGRAM 20 times a second, over 1 Mbit/s). The character select's (about 800
+// bytes, two pieces), a joiner's at the barrier (with its setup key, under 2 KB) and the match's
+// stay marked.
+constexpr size_t BULK_STATE_SIZE = 4 * PeerData::SMALL_FRAGMENT_PIECE;
+
+// Our state message is large, or no longer (under s.mutex): the session's packets go unmarked
+// while it is (Online/MatchQoS.h), as a whole-machine session's do while it sends a machine
+// image: routers that queue by DSCP give voice a small share, and a burst over it is dropped.
+// Bug report #731 (launcher 0.2.48, a Linux host, so DSCP 46, on a 4G router in Australia; a
+// Windows joiner on a UK mobile network; 380 ms): after game 1 most of a room's games ended 7 s
+// after the barrier, the joiner having dropped the host, as in bug reports #336 and #574 between
+// the same two players and after both of their fixes. The character select's messages and the
+// match's came through; the host's barrier message came whole after 2.6-4.7 s when it did, where
+// a round trip would do: most of its pieces were lost. On prod, Linux hosts' two-player matches
+// that never started a game went from 7.4 % (2026-10-25 to 11-18) to 11.0 % (11-19 to 12-14)
+// once the mark was on, Windows hosts' from 6.3 % to 5.8 % (macOS: 10.8 % and 10.4 %). That the
+// mark is what loses them is likely, not proven. CheckMarking's "for good" stays.
+void SetStateBulk(bool bulk)
+{
+  if (s.state_bulk == bulk)
+    return;
+  s.state_bulk = bulk;
+  if (s.unmarked)
+    return;
+  if (s.qos4)
+    s.qos4->SetBulk(bulk);
+  if (s.socket6)
+    s.socket6->SetBulk(bulk);
+}
+
 // `tick`: from the network thread's 50 ms tick (else: a step a peer waits for, sent at once).
 void SendState(bool tick = false)
 {
@@ -3324,6 +3362,7 @@ void SendState(bool tick = false)
   {
     ++s.state_first;
   }
+  SetStateBulk(text.size() > BULK_STATE_SIZE);
   const size_t datagrams = SendControlCopy(text, s.state_id, s.state_first);
   s.state_sent = std::move(text);
   if (datagrams > 1 && !s.split_logged)
@@ -3772,6 +3811,11 @@ void HandleControl(std::string_view text, const sf::IpAddress& from, u16 from_po
   p.rx_pieces_at_heard = p.rx_pieces;
   p.foreign_at_heard = s.foreign_packets;
   p.rx_max_since_heard = 0;
+  if (p.kept_by_datagrams)
+  {
+    p.kept_by_datagrams = false;
+    INFO_LOG_FMT(BRAWLBACK, "gprb: P{}'s messages come whole again", slot + 1);
+  }
   auto get = [&](const char* k) -> const picojson::value* {
     const auto it = o.find(k);
     return it == o.end() ? nullptr : &it->second;
@@ -4459,6 +4503,33 @@ void NetThread()
       std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
       const auto silence = std::chrono::milliseconds(Online::PeerSilenceTimeoutMs(s.input_delay));
       ForEachPeer([&](int slot, PeerView& p) {
+        if (p.seen && !p.left && !s.gekko && now - p.last_heard > silence &&
+            p.last_packet != Clock::time_point{} && now - p.last_packet <= silence)
+        {
+          // None of its messages came whole, but its datagrams still come (the pieces of one,
+          // its pings): it is there, its message is only slow to come whole, as the host's large
+          // one at the barrier on a path that loses most of a burst. Until 2026-12-15 this
+          // dropped it (bug report #731: the joiner dropped a host whose pieces kept coming,
+          // 7 s after the barrier). It goes once nothing at all comes for as long; the barrier
+          // and the joiner's wait for the host's setup give up after 60 s.
+          if (!p.kept_by_datagrams)
+          {
+            p.kept_by_datagrams = true;
+            std::string partial;
+            if (p.ip)
+            {
+              partial = s.reassembler.ProgressText((static_cast<u64>(p.ip->toInteger()) << 16) |
+                                                   p.port);
+            }
+            WARN_LOG_FMT(BRAWLBACK,
+                         "gprb: no whole message from P{} for {} ms, but {} datagrams from it, {} "
+                         "of them pieces of split messages{}{}: still waiting on it",
+                         slot + 1, silence.count(), p.rx_other - p.rx_other_at_heard,
+                         p.rx_pieces - p.rx_pieces_at_heard,
+                         partial.empty() ? "" : "; unfinished: ", partial);
+          }
+          return;
+        }
         if (p.seen && !p.left && !s.gekko && now - p.last_heard > silence)
         {
           // What did come meanwhile: nothing at all (the link or the peer is gone), its pings and
@@ -9989,6 +10060,7 @@ std::optional<std::string> Connect(const ConnectOptions& options)
   s.first_foreign.clear();
   s.marking_checked = false;
   s.unmarked = false;
+  s.state_bulk = false;
   s.control_id = std::random_device{}();
   s.reassembler.Clear();
   s.split_logged = false;
