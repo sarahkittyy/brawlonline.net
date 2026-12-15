@@ -23,7 +23,7 @@ use std::path::Path;
 use ppo_common::node_error::NodeError;
 use ppo_common::node_path::{basename, dirname, join};
 
-use crate::node_rename::rename_sync;
+use ppo_common::node_fs::rename_sync;
 use crate::save_import::{blocking, escape_nand_name, mkdir_p, prune_backups, read_dir_typed, save_store_dir, stamp, ImportSaveResult, SaveSummary};
 
 pub const GC_BLOCK_SIZE: usize = 0x2000;
@@ -372,15 +372,15 @@ pub fn import_gc_save_sync(options: &ImportGcSaveOptions) -> Result<ImportSaveRe
                 "GC",
             ]);
             mkdir_p(&dirname(&b))?;
-            rename_sync(&dest, &b)?;
+            rename_sync(Path::new(&dest), Path::new(&b))?;
             backup = Some(b);
         } else {
-            ppo_common::node_fs::rm_recursive_force_sync(Path::new(&dest))?;
+            ppo_common::node_fs::rm_blocking(Path::new(&dest), ppo_common::node_fs::RmOptions { recursive: true, force: true, max_retries: 0, retry_delay: 100 })?;
         }
         mkdir_p(&dirname(&dest))?;
-        if let Err(e) = rename_sync(&staged, &dest) {
+        if let Err(e) = rename_sync(Path::new(&staged), Path::new(&dest)) {
             if let Some(b) = &backup {
-                let _ = rename_sync(b, &dest);
+                let _ = rename_sync(Path::new(b), Path::new(&dest));
             }
             return Err(e);
         }
@@ -389,6 +389,6 @@ pub fn import_gc_save_sync(options: &ImportGcSaveOptions) -> Result<ImportSaveRe
         }
         Ok(ImportSaveResult { save: summarize_gc_save_sync(&dest)?, backup })
     })();
-    let _ = ppo_common::node_fs::rm_recursive_force_sync(Path::new(&staging));
+    let _ = ppo_common::node_fs::rm_blocking(Path::new(&staging), ppo_common::node_fs::RmOptions { recursive: true, force: true, max_retries: 0, retry_delay: 100 });
     result
 }

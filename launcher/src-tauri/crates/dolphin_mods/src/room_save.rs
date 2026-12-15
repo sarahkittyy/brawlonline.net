@@ -427,7 +427,7 @@ pub async fn write_start_save(user_folder: &str, pack: Vec<u8>, key: &str, vff: 
 pub fn write_start_save_sync(user_folder: &str, pack: &[u8], key: &str, vff: Option<&str>) -> Result<String, RoomSaveFailure> {
     let files = unpack_room_save(pack, key)?;
     let dir = join(&[&start_saves_dir(user_folder), &ppo_common::js::slice(key, 0, Some(16))]);
-    ppo_common::node_fs::rm_recursive_force_sync(Path::new(&dir))?;
+    ppo_common::node_fs::rm_blocking(Path::new(&dir), ppo_common::node_fs::RmOptions { recursive: true, force: true, max_retries: 0, retry_delay: 100 })?;
     mkdir_p(&dir)?;
     let root = resolve(&[&dir]);
     for f in &files {
@@ -446,7 +446,7 @@ pub fn write_start_save_sync(user_folder: &str, pack: &[u8], key: &str, vff: Opt
     }
     if let Some(vff) = vff.filter(|v| !v.is_empty()) {
         let to = join(&[&dir, COLLECT_VFF]);
-        fs::copy(vff, &to).map_err(|e| NodeError::from_io_dest(&e, "copyfile", vff, &to))?;
+        ppo_common::node_fs::copy_file_sync(Path::new(vff), Path::new(&to), 0)?;
     }
     Ok(dir)
 }
@@ -466,7 +466,7 @@ pub fn clear_start_saves_sync(user_folder: &str, keep: Option<&str>) {
         let dir = join(&[&root, &name]);
         let keep = keep.filter(|k| !k.is_empty());
         if keep.is_none_or(|k| resolve(&[&dir]) != resolve(&[k])) {
-            let _ = ppo_common::node_fs::rm_recursive_force_sync(Path::new(&dir));
+            let _ = ppo_common::node_fs::rm_blocking(Path::new(&dir), ppo_common::node_fs::RmOptions { recursive: true, force: true, max_retries: 0, retry_delay: 100 });
         }
     }
 }

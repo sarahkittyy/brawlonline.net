@@ -30,7 +30,7 @@ use ppo_common::node_error::NodeError;
 use ppo_common::node_path::{basename, dirname, join};
 use serde::{Deserialize, Serialize};
 
-use crate::node_rename::rename_sync;
+use ppo_common::node_fs::rename_sync;
 
 type Aes128CbcDec = cbc::Decryptor<aes::Aes128>;
 
@@ -104,7 +104,7 @@ pub fn move_save_store_sync(user_folder: &str, from_hash: &str, to_hash: &str) -
     if from == to || !present(&from) || present(&to) {
         return Ok(false);
     }
-    rename_sync(&from, &to)?;
+    rename_sync(Path::new(&from), Path::new(&to))?;
     Ok(true)
 }
 
@@ -442,7 +442,7 @@ fn copy_save_tree(from: &str, to: &str, count: &mut (usize, u64)) -> Result<(), 
             if count.0 > MAX_FILES || count.1 > MAX_BYTES {
                 return Err(NodeError::plain("This folder is too big to be a game's save. Pick the save's own folder."));
             }
-            fs::copy(&src, &dst).map_err(|e| NodeError::from_io_dest(&e, "copyfile", &src, &dst))?;
+            ppo_common::node_fs::copy_file_sync(Path::new(&src), Path::new(&dst), 0)?;
         }
     }
     Ok(())
@@ -570,15 +570,15 @@ pub fn import_save_sync(options: &ImportSaveOptions) -> Result<ImportSaveResult,
                 "data",
             ]);
             mkdir_p(&dirname(&b))?;
-            rename_sync(&dest, &b)?;
+            rename_sync(Path::new(&dest), Path::new(&b))?;
             backup = Some(b);
         } else {
-            ppo_common::node_fs::rm_recursive_force_sync(Path::new(&dest))?;
+            ppo_common::node_fs::rm_blocking(Path::new(&dest), ppo_common::node_fs::RmOptions { recursive: true, force: true, max_retries: 0, retry_delay: 100 })?;
         }
         mkdir_p(&dirname(&dest))?;
-        if let Err(e) = rename_sync(&staged, &dest) {
+        if let Err(e) = rename_sync(Path::new(&staged), Path::new(&dest)) {
             if let Some(b) = &backup {
-                let _ = rename_sync(b, &dest);
+                let _ = rename_sync(Path::new(b), Path::new(&dest));
             }
             return Err(e);
         }
@@ -587,7 +587,7 @@ pub fn import_save_sync(options: &ImportSaveOptions) -> Result<ImportSaveResult,
         }
         Ok(ImportSaveResult { save: summarize_save_sync(&dest)?, backup })
     })();
-    let _ = ppo_common::node_fs::rm_recursive_force_sync(Path::new(&staging));
+    let _ = ppo_common::node_fs::rm_blocking(Path::new(&staging), ppo_common::node_fs::RmOptions { recursive: true, force: true, max_retries: 0, retry_delay: 100 });
     result
 }
 
@@ -606,7 +606,7 @@ pub(crate) fn prune_backups(dir: &str) -> Result<(), NodeError> {
     names.sort_by(|a, b| compare(a, b));
     let drop = names.len().saturating_sub(KEEP_BACKUPS);
     for name in &names[..drop] {
-        ppo_common::node_fs::rm_recursive_force_sync(Path::new(&join(&[dir, name])))?;
+        ppo_common::node_fs::rm_blocking(Path::new(&join(&[dir, name])), ppo_common::node_fs::RmOptions { recursive: true, force: true, max_retries: 0, retry_delay: 100 })?;
     }
     Ok(())
 }

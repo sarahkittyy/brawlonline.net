@@ -61,7 +61,7 @@ pub fn clear_template_seeded_saves_sync(user_folder: &str, log: &dyn Fn(&str)) -
         let mut parts = vec![store.as_str()];
         parts.extend(BRAWL_TITLE);
         if is_build_store(name) && is_directory(&join(&parts)) {
-            ppo_common::node_fs::rm_recursive_force_sync(Path::new(&store))?;
+            ppo_common::node_fs::rm_blocking(Path::new(&store), ppo_common::node_fs::RmOptions { recursive: true, force: true, max_retries: 0, retry_delay: 100 })?;
             cleared.push(name.clone());
         }
     }

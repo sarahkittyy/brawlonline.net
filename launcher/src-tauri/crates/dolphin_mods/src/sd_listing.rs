@@ -121,7 +121,7 @@ pub async fn read_sd_listing(tool_path: &str, sd_path: &str, user_dir: &str) -> 
         Ok(SdListing { root, listing })
     }
     .await;
-    let _ = tokio::fs::remove_file(&file).await;
+    let _ = ppo_common::node_fs::unlink_path(&file).await;
     result
 }
 
@@ -162,7 +162,7 @@ pub async fn compare_sd_listing(tool_path: &str, sd_path: &str, user_dir: &str, 
         })
     }
     .await;
-    let _ = tokio::fs::remove_file(&file).await;
+    let _ = ppo_common::node_fs::unlink_path(&file).await;
     result
 }
 

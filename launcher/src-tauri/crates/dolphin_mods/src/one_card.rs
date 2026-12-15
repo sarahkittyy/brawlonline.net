@@ -361,7 +361,7 @@ pub fn adopt_own_game_sync(own: &OwnGame, log: &dyn Fn(&str)) -> Result<(), Node
         let JsValue::String(src) = &own.launcher_path else {
             return Err(invalid_arg("src", "string or an instance of Buffer or URL", &own.launcher_path));
         };
-        std::fs::copy(src, &target).map_err(|e| NodeError::from_io_dest(&e, "copyfile", src, &target))?;
+        ppo_common::node_fs::copy_file_sync(std::path::Path::new(src), std::path::Path::new(&target), 0)?;
     }
     write_json(&file, &JsValue::Object(without_own(&record)))?;
     log(&format!("{}: its card is the launcher's now (it was the player's own copy)", basename(&own.game_dir)));

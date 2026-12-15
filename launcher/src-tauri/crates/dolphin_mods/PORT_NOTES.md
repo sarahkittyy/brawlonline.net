@@ -59,7 +59,20 @@ runs it. Not to be ported.
 | `ipc.ts`, `setup.ts` | `src/ipc.rs`, `src/setup.rs` | none in the original | `endpoints.json` (`tests/golden_endpoints.rs`, a binary of its own): 59 steps of the real `setup.ts` through all 29 channels with stand-ins for Electron, the settings, the Dolphin manager, the accounts manager and the disc checks: the answers as the bridge sends them, the events, the managers' calls and the log lines |
 | `setup.ts` and the manager's methods with payloads of any shape | `src/payload.rs`, `src/setup.rs` and the `_js` methods of `src/mods_manager/` | none in the original | `payload.json` (`tests/golden_payload.rs`, a binary of its own): 1105 steps, every one of the 29 channels given no payload, null, a number, a text, a list, a boolean, a BigInt, a Date, `{}`, an extra field and an extra BigInt, then each field (39 of them) missing, null, a number, -1.5, NaN, texts, booleans, lists, objects, a BigInt or a Date, and a list's elements of 9 kinds (`buildIds`, `codes.on`), on two games and a room, a Dolphin started closed and the settings put back after each: the answer as the bridge sends it or the rejection's text, the events, the managers' calls and the log lines. Two steps are not compared (`NOT_PORTED`, below) |
 
-Helpers: `src/hash.rs` (hex digests), `src/node_rename.rs` (`fs.rename` as libuv does it on Windows: `MoveFileExW`; belongs in `ppo-common`, whose `move_tree::rename` uses Rust's rename and so says ENOTEMPTY where Node says EPERM for a folder renamed onto one with files), `src/serde_js.rs` (`x?: T | null` as `Option<Option<T>>`).
+Helpers: `src/hash.rs` (hex digests), `src/serde_js.rs` (`x?: T | null` as `Option<Option<T>>`).
+
+File calls are ppo-common's Node-style ones, run on the crate's blocking threads: renames
+`node_fs::rename_sync` (libuv's MoveFileExW; this crate's `node_rename.rs`, removed), the
+`fs/promises` `rm(p, { recursive: true, force: true })` of gc_save, save_import (the staging
+folder, the store replaced, the backups pruned), room_save and template_saves `node_fs::rm_blocking`
+(the promise version's steps; Rust's delete freed a held file's name at once, so a store with a file
+another program holds open shared for delete was deleted where the original fails with ENOTEMPTY
+and keeps it), copies `node_fs::copy_file_sync`, and the unlinks of room_files and sd_listing
+`node_fs::unlink_sync` / `unlink_path`. `delete_errors.json` (`tests/golden/delete_errors.golden.ts`):
+clearTemplateSeededSaves with a read-only file and a file held each way in a store (the answer or
+`String(err)` and code, the log, the Saves folder while held and after); with the old delete the
+held-for-delete case failed. The other deletes are the same calls, proved in ppo-common
+(`node_fs_calls.json`) and ppo-dolphin-base (`node_rm.json`).
 
 Golden files are made from `launcher/` with
 `node src-tauri/tools/golden/run.js src-tauri/crates/dolphin_mods/tests/golden/<name>.golden.ts > src-tauri/crates/dolphin_mods/tests/golden/<name>.json`

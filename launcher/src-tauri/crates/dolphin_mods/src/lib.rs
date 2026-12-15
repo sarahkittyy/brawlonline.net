@@ -6,7 +6,6 @@
 //! One module per TypeScript file, with its name; see PORT_NOTES.md for what is here and what is not.
 
 pub mod hash;
-pub mod node_rename;
 pub mod serde_js;
 
 pub mod build_hash;

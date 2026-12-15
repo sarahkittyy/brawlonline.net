@@ -16,7 +16,7 @@ use ppo_common::js_value::JsValue;
 use ppo_common::node_error::NodeError;
 use ppo_common::node_path::join;
 
-use crate::node_rename::rename_sync;
+use ppo_common::node_fs::rename_sync;
 use crate::save_import::blocking;
 use crate::types::ModRoomRequest;
 
@@ -74,7 +74,7 @@ pub fn write_mod_room_request_sync(online_dir: &str, request: &ModRoomRequest) -
     let file = join(&[online_dir, MODS_REQUEST_FILE]);
     let tmp = format!("{file}.tmp");
     fs::write(&tmp, request_body(&id, request, &created_at)).map_err(|e| NodeError::from_io(&e, "open", &tmp))?;
-    rename_sync(&tmp, &file)?;
+    rename_sync(std::path::Path::new(&tmp), std::path::Path::new(&file))?;
     Ok(id)
 }
 
@@ -86,6 +86,6 @@ pub async fn clear_mod_room_files(online_dir: &str) {
 
 pub fn clear_mod_room_files_sync(online_dir: &str) {
     for name in [MODS_REQUEST_FILE, MODS_STATUS_FILE] {
-        let _ = fs::remove_file(join(&[online_dir, name]));
+        let _ = ppo_common::node_fs::unlink_sync(std::path::Path::new(&join(&[online_dir, name])));
     }
 }
