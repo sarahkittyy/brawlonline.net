@@ -102,7 +102,7 @@ pub fn load_identity_seed(online_dir: &Path) -> io::Result<[u8; 32]> {
             }
             let mut bad = file.as_os_str().to_owned();
             bad.push(".bad");
-            fs::rename(&file, bad)?;
+            rename(&file, Path::new(&bad))?;
             Ok(None)
         })();
         match read {
@@ -136,7 +136,7 @@ fn create_exclusively(file: &Path, contents: &str) -> io::Result<bool> {
             Err(err) => Err(err),
         },
     };
-    let _ = fs::remove_file(&tmp);
+    let _ = ppo_common::node_fs::unlink_sync(&tmp);
     made
 }
 
@@ -300,7 +300,7 @@ pub async fn write_hidden(online_dir: &Path, uids: &[String], name: &str) -> Res
     };
     let result: Result<(), NodeError> = write.await;
     if result.is_err() {
-        let _ = fs::remove_file(&tmp);
+        let _ = ppo_common::node_fs::unlink_sync(&tmp);
     }
     result
 }

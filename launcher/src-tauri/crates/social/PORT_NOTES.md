@@ -79,6 +79,14 @@ inside the client's own turn:
   have seen yet that the stream before it is gone.
 - `send` waits for the stream the client is asking for.
 
+File deletes and renames are libuv's: chat_history's chunk and player.json unlinks and the folder's rmdir are
+ppo-common's `node_fs::unlink_sync` / `rmdir_sync`, player.json's rename `node_fs::rename_sync` (MoveFileExW),
+shared_files' temporary files' unlinks `node_fs::unlink_sync`, and the identity seed's `.bad` rename this crate's
+`shared_files::rename` (its own MoveFileExW, kept: ppo-accounts calls it with an `io::Error`). Rust's delete freed
+at once the name of a chunk another program holds open shared for delete, where libuv leaves it pending (still
+listed): `keeps_the_player_json_while_another_program_holds_the_last_chunk_open` (chat_history.rs, not in the
+original's tests) failed with it. The hard link of `createExclusively` is CreateHardLinkW in both.
+
 ## How callers use the crate
 
 ```rust

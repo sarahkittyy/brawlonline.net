@@ -28,7 +28,7 @@ use ppo_core::Scope;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
-use std::io::{ErrorKind, Write};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::UNIX_EPOCH;
@@ -298,7 +298,11 @@ impl ChatHistory {
             }
             let file = dir.join(PLAYER_FILE);
             let tmp = dir.join(format!("{PLAYER_FILE}.tmp"));
-            if let Err(err) = fs::write(&tmp, &json).and_then(|()| fs::rename(&tmp, &file)) {
+            // (libuv's rename: MoveFileExW, EPERM on a held or read-only player.json)
+            let saved = fs::write(&tmp, &json)
+                .map_err(|err| ppo_common::node_error::NodeError::from_io(&err, "open", &tmp))
+                .and_then(|()| ppo_common::node_fs::rename_sync(&tmp, &file));
+            if let Err(err) = saved {
                 players.lock().unwrap().remove(&dir);
                 LOG.warn(format!("can't save a chat's player {err}"));
             }
@@ -508,8 +512,9 @@ impl Disk {
             };
             let gone = chunks.shift_remove(&oldest).expect("it was listed");
             self.total -= gone.bytes;
-            if let Err(err) = fs::remove_file(&gone.file) {
-                if err.kind() != ErrorKind::NotFound {
+            // (libuv's unlink: a chunk another program holds open shared for delete is left pending)
+            if let Err(err) = ppo_common::node_fs::unlink_sync(&gone.file) {
+                if err.code != "ENOENT" {
                     LOG.warn(format!("can't delete old chat history {err}"));
                 }
             }
@@ -517,8 +522,8 @@ impl Disk {
             if chunk_numbers(&dir).is_empty() {
                 self.current.remove(&dir);
                 self.players.lock().unwrap().remove(&dir);
-                let _ = fs::remove_file(dir.join(PLAYER_FILE));
-                let _ = fs::remove_dir(&dir);
+                let _ = ppo_common::node_fs::unlink_sync(&dir.join(PLAYER_FILE));
+                let _ = ppo_common::node_fs::rmdir_sync(&dir);
             }
         }
     }
@@ -736,6 +741,33 @@ mod tests {
         assert!(fs::read_dir(f.dir.join(ME).join(BOB)).is_err());
         let uids: Vec<String> = h.conversations(ME, None).await.into_iter().map(|c| c.uid).collect();
         assert_eq!(uids, [CAROL]);
+    }
+
+    /// The oldest chunk's unlink is libuv's (ppo-common's `node_fs::unlink_sync`): one another program
+    /// holds open shared for delete is left pending and still listed, so the conversation keeps its
+    /// player.json and folder, as in the original (Rust's delete freed the chunk's name at once and
+    /// player.json went with it).
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn keeps_the_player_json_while_another_program_holds_the_last_chunk_open() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let f = Fixture::new();
+        let h = f.history(Some(200), Some(400), None);
+        h.append(ME, BOB, &line(1, false));
+        h.set_player(ME, BOB, &json!({ "uid": BOB, "displayName": "bob" }));
+        h.flush().await;
+        let bob = f.dir.join(ME).join(BOB);
+        // FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE.
+        let held = fs::OpenOptions::new().read(true).share_mode(1 | 2 | 4).open(bob.join("00000000.jsonl")).unwrap();
+        for i in 2..=20 {
+            h.append(ME, CAROL, &line(i, false));
+        }
+        h.flush().await;
+        assert!(bob.join(PLAYER_FILE).exists());
+        drop(held);
+        let mut left: Vec<String> = fs::read_dir(&bob).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        left.sort();
+        assert_eq!(left, [PLAYER_FILE]);
     }
 
     #[tokio::test]
