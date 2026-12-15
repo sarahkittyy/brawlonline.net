@@ -50,12 +50,9 @@ failed with `net::ERR_CONNECTION_RESET` while the watcher saw connections not ge
 
 ## What is left
 
-- The update engine on macOS: the check and the decision are ported (`latest-mac.yml`), but
-  MacUpdater's download (the zip, the local server for Squirrel.Mac) and its install are not:
-  `has_install()` is false there, a download answers "The macOS update download is not ported"
-  and `quitAndInstall` logs that it is not ported. The launcher's macOS mode is "download" (no
-  download, the page links to the release), so nothing reaches it today. Open decision: what a
-  Tauri macOS build does in place of Squirrel.Mac (see "The install step").
+- The update engine on macOS is ported with an install step of its own in place of Squirrel.Mac
+  (see "The install step", macOS): no local server for Squirrel and none of its log lines; the
+  install writes `<updater cache>/install.log` instead.
 - Not ported because the launcher never reaches them: the differential download (blockmaps;
   `disableDifferentialDownload` is set), the web installer (`disableWebInstaller` is set: its
   error is ported), the deb, rpm and pacman updaters (the launcher ships an AppImage only),
@@ -78,8 +75,8 @@ The events `brawlLink_arrived` is the app's too.
 
 ## The install step (electron-updater 6.8.9, read from `launcher/node_modules/electron-updater/out`)
 
-This is what `update_engine` does, as electron-updater does it; all of it is ported except the
-macOS download and install (the last item).
+This is what `update_engine` does, as electron-updater does it; all of it is ported, the macOS
+install as a step of the launcher's own (the last item).
 
 The check (`AppUpdater.js`, `providers/GenericProvider.js`, `providers/Provider.js`, `util.js`):
 
@@ -179,8 +176,8 @@ and calls `doInstall`. `app_updater.ts` wraps `install` so the mark file is writ
   "appimage-filename-updated" is emitted). With `isForceRunAfter` the destination is started
   detached with the environment plus `APPIMAGE_SILENT_INSTALL=true`; without it, it is run and
   waited for with `APPIMAGE_EXIT_AFTER_INSTALL=true` as well.
-- macOS (`MacUpdater`, only when `MAC_SELF_UPDATE` is on; today the mode is "download" and
-  nothing is downloaded): the downloaded file is the zip (`.zip` of the feed, the arm64 one on
+- macOS (`MacUpdater`, only when `MAC_SELF_UPDATE` is on, as it is in product.ts; else the mode
+  is "download" and nothing is downloaded): the downloaded file is the zip (`.zip` of the feed, the arm64 one on
   Apple silicon when the feed has one). After the download an HTTP server on `127.0.0.1`, port 0,
   is started: `/` with the Basic credentials `autoupdater:<64 random bytes as base64 with / and +
   replaced by _ and ->` answers `{ "url": "http://127.0.0.1:<port>/<128 hex digits>.zip" }`, and
@@ -190,12 +187,21 @@ and calls `doInstall`. `app_updater.ts` wraps `install` so the mark file is writ
   update staged. `quitAndInstall()` calls Squirrel's `quitAndInstall()` when it has it, else
   waits for Squirrel's "update-downloaded" (asking it to check if it was not asked yet) and calls
   it then. Squirrel.Mac replaces the app bundle and restarts; there is no `install()`, which is
-  why `marksInstalls` is false there. WKWebView has no Squirrel: a Tauri macOS build needs its
-  own replacement of the bundle (unzip beside the bundle, swap, relaunch). Not ported; open
-  decision (Squirrel.Mac's framework from the app, Tauri's updater plugin, or a bundle swap of
-  our own). The pure parts that are ported: the feed file `latest-mac.yml`, the decision with
-  `minimumSystemVersion` against `os.release()`, and the file choice (the `.zip`, arm64 first on
-  arm64).
+  why `marksInstalls` is false there. The Tauri launcher has no Squirrel; `update_engine/mac.rs`
+  does its part (decided: a bundle swap of our own, not Tauri's updater plugin, which has another
+  feed format and signature): the feed, the decision with `minimumSystemVersion` against
+  `os.release()` and the file choice (the `.zip`, arm64 first on arm64, MacUpdater's log lines)
+  are electron-updater's; after the download (sha512 checked) the zip is staged at once with
+  `autoInstallOnAppQuit`, else at `quitAndInstall`: refused from a read-only place (the DMG, App
+  Translocation) with Squirrel's message, `ditto -x -k` into `<updater cache>/installing`, one app
+  bundle in it, `codesign --verify --deep --strict -R=<the running app's designated requirement>`
+  (Squirrel's check: an ad-hoc build's requirement is its own hash, so it never updates itself).
+  A failed staging is an updater error, as Squirrel's. The install is a detached `/bin/sh` that
+  waits for the launcher's process to end, moves the old bundle aside and the new one in, puts the
+  old one back if that fails, removes the old one and, for `quitAndInstall`, opens the new app; it
+  logs to `<updater cache>/install.log`. Quitting with a staged update installs it without a
+  restart, as Squirrel does. `has_install()` stays false (`marksInstalls` as on Electron).
+  Tested in `tests/mac_install.rs` and end to end on a Mac (packaging/mac/README.md).
 
 ## Needs from others
 
@@ -319,14 +325,17 @@ it for the Electron launcher; a Tauri build must make the same):
   refused.
 - Linux: the launcher runs as an AppImage and `APPIMAGE` holds its absolute path (else no check
   at all: "APPIMAGE env is not defined").
-- macOS: the zip next to the dmg in the feed (only for the not-ported install step).
+- macOS: the zip next to the dmg in the feed, signed with the same Developer ID (Team ID and bundle
+  id) as the running launcher.
 - An Electron-era launcher updates into a Tauri-built one through the same feed if the Tauri
   build's Windows installer is an NSIS installer that takes the three switches above (or ignores
   them and still installs silently with `/S`), installs into the same folder (or closes and
   replaces the Electron one), and the feed entry has its SHA-512; and, if the Electron launcher's
   `app-update.yml` has a `publisherName`, the Tauri installer is signed by that same name (the
   old launcher checks it with update_signature.ts). On Linux the new file must again be an
-  AppImage; on macOS nothing updates itself today. The Tauri launcher then reads the same feed,
+  AppImage; on macOS Squirrel.Mac installs the Tauri zip (same Team ID and bundle id), and the
+  Tauri bundle carries a stand-in for ShipIt's relaunch (packaging/mac/README.md). The Tauri
+  launcher then reads the same feed,
   the same `.updaterId` (userData must stay the same folder) and the same pending folder.
 
 ## Differences from the original

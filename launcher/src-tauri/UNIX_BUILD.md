@@ -234,6 +234,63 @@ Each: what the original (Electron) does, and the next step.
 15. **Linux start.** Never started (no display in the container). Next: `xvfb-run` in the image,
     then a desktop session.
 
+## macOS, round four (2026-12-15)
+
+The packaged app (`packaging/mac/`, Developer ID test builds, not notarized) run on the Mac (M4 Max,
+macOS 27.2.1) in test mode with a scratch profile and every server at port 39. `src/mac/` holds the
+macOS parts (`#[cfg(target_os = "macos")]`); the shared files only call into it. Per item above:
+
+1. **Web view settings.** Done: WebKit's context menu is emptied before it opens (`willOpenMenu:` on
+   wry's web view class; development builds keep "Inspect Element"), the inspector is on in
+   development only (Tauri's `devtools` defaulted to on). As Electron already: the user agent, the
+   microphone and camera granted without a prompt (the page's `permissions.query`: "granted"), a
+   page's `Audio` plays without a click ("played"; the page's sounds are `Audio` elements), no
+   pinch zoom, no swipe navigation. Differs: a new `AudioContext` starts "suspended" (Chromium:
+   "running") and `resume()` runs it without a click. Not seen in a run: the emptied menu (no right
+   click over SSH; the method was added without the warning it logs on failure). Left: the
+   interface zoom keys (Cmd = and Cmd -) while the page has the keyboard.
+2. **Profile storage.** Done: on macOS 14 and later the page's store is the profile's own
+   (`profile_identifier`, a version 3 UUID of the profile's path:
+   `~/Library/WebKit/net.brawlonline.launcher/WebsiteDataStore/<uuid>`); macOS 11 to 13 have the
+   app's one store and the launcher logs that. The localStorage carry-over checked: two keys set in
+   Electron 0.2.46's page (over its DevTools protocol) read back in the Tauri page, values intact
+   ("from Electron 0.2.46", "café ✓").
+3. **Dragging files out, dropped files' paths.** Written (`mac/drag.rs`: an AppKit dragging session
+   as drag_util_mac.mm; `mac/webview.rs`: the drop's file URLs kept from `performDragOperation:`,
+   the same bridge line as Linux). Compiled; not run (needs a mouse).
+4. **The hand-over window.** Written: placed in DIPs, shown with `orderFrontRegardless` (Electron's
+   `showInactive`). Compiled; not run (needs a game).
+5. **Dialogs.** Message boxes are NSAlerts as message_box_mac.mm (buttons in order tagged with their
+   index, `defaultId` on Return, `cancelId` on Escape, a sheet on the window). Compiled, the answer
+   mapping unit-tested; not shown in a run. Open and save dialogs stay rfd's (NSOpenPanel,
+   NSSavePanel). Left: downloads started by the page.
+6. **Notifications.** UNUserNotificationCenter (shown while the launcher is active too). Not run on
+   purpose: the permission belongs to the bundle id, and asking would change the installed
+   launcher's notification setting on this Mac. Electron 34 used NSUserNotificationCenter, which
+   asks nothing.
+7. **system.txt values.** `machdep.cpu.brand_string` and `hw.ncpu`, `hw.memsize`, NSTimeZone's
+   English long name, NSScreen's screens (size in points, scale, `maximumFramesPerSecond`), the
+   WebKit version where Electron's stood. Unit tests (CPU, memory, "Eastern Standard Time" under
+   TZ=America/New_York, the WebKit version); the screens not read in a run.
+9. **Edit menu.** muda's predefined items send the same selectors as menu.ts's roles (`undo:`,
+   `redo:`, `cut:`, `copy:`, `paste:`, `selectAll:`) with the same shortcuts, compared in muda
+   0.22.2's source. One difference: muda matches the key's position, Electron the character, so
+   on a non-QWERTY layout Cmd+Z is another key. Not pressed in a run.
+10. **Links and opened files.** Checked: `open -a <app> brawlonline://join/TESTCODE` gave "Received
+    open-url event", a `.brep` gave "Received open-file event" and its handling.
+11. **Single instance.** Checked: a second start (`open -n`) ended at once and the running launcher
+    logged "Second instance detected..." with its arguments; a plain `open` brings the running one
+    forward (LaunchServices, `Reopen`).
+12. **Packaging and updates.** Done for macOS: packaging/mac/README.md (the Electron launcher
+    updates into the Tauri one and restarts into it; the Tauri one updates itself).
+13. **Credentials.** Checked on a scratch keychain (`ppo-accounts` `safe_storage::mac` test): the
+    item "<name> Safe Storage" / "<name> Key" (the suffixes are in Electron Framework's strings), a
+    password made when there is none, a second instance opening the first one's tokens. Not run
+    against a player's login Keychain.
+
+Found: `shell::golden::path_exists_is_false_for_any_value_that_is_not_a_path_there` fails on macOS
+at its last line (`remove_dir_all` of its scratch folder: not found); not touched here.
+
 ## Found on Windows
 
 - Round three: nothing wrong in the Windows port. The Windows goldens, test paths and outputs of the

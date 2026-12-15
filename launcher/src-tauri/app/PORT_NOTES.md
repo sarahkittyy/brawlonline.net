@@ -1380,16 +1380,19 @@ runner (MSVC, as the Dolphin build has) and a Cargo cache are new. The `--folder
    line). A per-machine ("all users") install, where the bootstrapper runs unelevated (per user).
 5. Large-scale display and a second screen with another scale factor (the manifest difference above).
 
-### macOS and Linux (no work done)
+### macOS and Linux
 
-**macOS**: the original ships a dmg (and a zip) per arch, signed with the Developer ID and
-notarized (CI's macos job; `electron-builder.json` `mac`/`dmg`), and updates through
-electron-updater's MacUpdater, which hands the zip to Squirrel.Mac (`MAC_SELF_UPDATE`;
-`latest-mac.yml`). The Tauri app has never been built on macOS: missing are the app bundle
-(Info.plist with the `brawlonline` scheme and the `.brep` document type, the icns, entitlements,
-hardened runtime), the bundle layout for `resources` (`Contents/Resources`, where `ppo-platform`
-looks), signing and notarizing, the dmg, the zip in the feed, and an install step for updates
-(Squirrel.Mac's framework, Tauri's updater plugin, or a bundle swap: `crates/main/PORT_NOTES.md`).
+**macOS** (2026-12-15, `packaging/mac/`, README.md there): `package.mjs` (CI: `package.sh <out>
+arm64`) makes `Brawl Online.app` with the Electron package's Info.plist keys (bundle id, the
+`brawlonline` scheme, the `.brep` document types, icns, ATS, category, macOS 11), Resources laid out
+where `ppo-platform` looks, `Dolphin.app` keeping its own signature, `app-update.yml`, a stand-in for
+Squirrel.Mac's ShipIt relaunch; signs it inside out (hardened runtime, timestamp, entitlements; ad-hoc
+without an identity), notarizes as today's script, and has electron-builder (as a tool only:
+`--prepackaged`) make the DMG, the zip and `latest-mac.yml` with today's names and format. Updates:
+the installed Electron launcher installs the Tauri zip through Squirrel.Mac and restarts into it; the
+Tauri launcher installs its own updates (`crates/main/src/update_engine/mac.rs`). Both were run on the
+Mac with Developer ID test builds and a local feed (README.md, "Checked"). Not done: a notarized
+build (CI does it), the web view and window parts listed in UNIX_BUILD.md.
 **Linux**: the original ships an AppImage per arch (x64 on GitHub's runners, arm64 on its own,
 `latest-linux.yml` / `latest-linux-arm64.yml`, the Steam wrapper of `afterPack`) and the ported
 engine updates it (`APPIMAGE`, `mv -f`). Missing for Tauri: any Linux build of the app (WebKitGTK,
