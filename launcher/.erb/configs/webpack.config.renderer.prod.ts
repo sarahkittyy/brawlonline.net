@@ -66,6 +66,10 @@ const configuration: webpack.Configuration = {
             loader: "sass-loader",
             options: {
               api: "modern",
+              // Compressed output (production) starts a file whose CSS has a character past ASCII (user_name's
+              // "\200B") with a byte order mark; in style.css that mark sat before the file's first selector, so
+              // the rule matched nothing (names lost their gap, the flag touched the name).
+              sassOptions: { charset: false },
             },
           },
         ],
@@ -80,6 +84,7 @@ const configuration: webpack.Configuration = {
             loader: "sass-loader",
             options: {
               api: "modern",
+              sassOptions: { charset: false },
             },
           },
         ],
