@@ -1696,7 +1696,15 @@ tenth had the first Tauri launcher's 30 s "Online plugin ... unchanged" line ins
 Tauri 10 of 10 the common case; main.log chunks the same in 8 of 10 (the differences: Electron's
 missing EmissaryRecomp line, and its first launcher's own lines in the window). Settings not written
 by any second start (file times). Lifetimes: Electron 2.29-2.88 s, Tauri 0.17-0.46 s (open question
-in section 4, unchanged).
+in section 4, unchanged). Again with the build of 99441acc6 (ppo-http's refused connect to this PC
+fails at once, as libuv's): the second start then also logged "the list of games could not be
+read from http://127.0.0.1:39/catalog.json" 10 of 10 (13 lines; the connect had taken 2 s before),
+which Electron's never does (undici's socket answers through Node's loop; Chromium's idle check
+does not wait for it). A second start's games store now gets a fetch that never answers
+(`install_modules::Start`); after it, ten runs each: "full" the same 12 lines in Electron's order
+10 of 10, "neither" the same 10 lines 10 of 10 (one run shows Brawlback's line and "Test mode" in
+the other order in the merged stdout and stderr, both in the same millisecond; main.log has
+Electron's order in all ten). Lifetime 77-135 ms.
 
 **WebView2's processes after the launcher's close.** Electron's children end before its main
 process; WebView2's browser process ended 0.1 to 4.4 s after the Tauri launcher's in 11 of 12

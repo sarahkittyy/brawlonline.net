@@ -120,7 +120,10 @@ fn unhandled_rejection(error: &str) {
 ///   Games" (the original's first launcher does those);
 /// - electron-settings' asynchronous `set` (a load, then write-file-atomic): the Settings file is
 ///   never written, so a line such as "... starts with the codes" comes again at the next start,
-///   as it does in every one of the original's (a synchronous `setSync` still writes, as there).
+///   as it does in every one of the original's (a synchronous `setSync` still writes, as there);
+/// - the games catalog's fetch (undici's socket answers through Node's loop, which Chromium's idle
+///   check does not wait for): never "the list of games could not be read", not even from a closed
+///   local port, which refuses at once since ppo-http's fast refused connect.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Start {
     First,
@@ -167,6 +170,15 @@ impl ppo_dolphin_mods::setup::ModsDolphinSetup for SecondStartModsDolphin {
 
     fn launch_plus_family_dolphin(&self, build: Value) -> BoxFuture<'static, ppo_dolphin_mods::mods_manager::ModsResult<Value>> {
         ppo_dolphin_mods::setup::ModsDolphinSetup::launch_plus_family_dolphin(&self.0, build)
+    }
+}
+
+/// The games store's fetch in a second start: no answer ever comes (above).
+struct SecondStartFetch;
+
+impl ppo_dolphin_install::fetch::Fetch for SecondStartFetch {
+    fn fetch<'a>(&'a self, _: ppo_dolphin_install::fetch::Request<'a>) -> BoxFuture<'a, ppo_dolphin_install::InstallResult<ppo_dolphin_install::fetch::Response>> {
+        futures::future::pending().boxed()
     }
 }
 
@@ -368,7 +380,14 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             open_path: s.open_path(),
             env: env.clone(),
             is_packaged,
-            base: None,
+            base: match start {
+                Start::First => None,
+                Start::Second => {
+                    let mut options = ppo_dolphin_games::games::GamesOptions::new(String::new, String::new());
+                    options.fetch = Some(Arc::new(SecondStartFetch));
+                    Some(options)
+                }
+            },
         },
     );
     {
