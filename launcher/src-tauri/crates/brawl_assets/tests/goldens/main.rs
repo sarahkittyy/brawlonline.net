@@ -9,6 +9,7 @@ mod deflate;
 mod exec;
 mod extract;
 mod fat;
+mod file_head;
 mod font;
 mod formats;
 mod real_data;

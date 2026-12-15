@@ -81,6 +81,25 @@ fn reads_files_by_path_case_insensitive_short_names_fragmented_chains() {
     }
 }
 
+/// The port's own (fat32.test.ts has no case of `readFileHead`, main's 7518f791f; tests/golden/file_head.json has many):
+/// a file's first bytes are its whole file's, and a folder is no file.
+#[test]
+fn reads_a_file_s_head_without_the_rest() {
+    for cfg in CONFIGS {
+        let mut fs = FatImage::from_reader(BufferReader::new(image(cfg))).unwrap();
+        let path = "/Project+/pf/menu2/mu_menumain.pac";
+        for n in [1usize, 0x44, 511, 512, 513, big().len()] {
+            assert_eq!(fs.read_file_head(path, n as i64).unwrap(), big()[..n]);
+        }
+        assert_eq!(fs.read_file_head(path, big().len() as i64 + 1).unwrap(), big());
+        assert_eq!(fs.read_file_head(path, 0).unwrap(), b"");
+        assert_eq!(fs.read_file_head(path, -1).unwrap(), b"");
+        assert_eq!(fs.read_file_head("/Project+/pf/menu2/empty.dat", 10).unwrap(), b"");
+        assert_eq!(fs.read_file_head("/Project+/pf", 4).unwrap_err().message, "FAT: no such file: /Project+/pf");
+        assert_eq!(fs.read_file_head("/missing.bin", 4).unwrap_err().message, "FAT: no such file: /missing.bin");
+    }
+}
+
 // "serves as an SD source rooted at /Project+/pf/" is in sources.rs, with the SD source.
 
 // describe: "FAT error handling"

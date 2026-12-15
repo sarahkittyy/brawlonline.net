@@ -54,7 +54,7 @@ the Rust launcher keeps these.
 | `font/trace.ts` | `src/font/trace.rs` | in rfnt's | font.json: 300 (every coordinate's bits) |
 | `font/ttf.ts` | `src/font/ttf.rs` | in rfnt's | font.json: 575 fonts written and read back, 6 refused |
 | `font/convert.ts` | `src/font/convert.rs` | 2 / 2 (rfnt) | font.json: 50 fonts (TTF, sheets, metrics text) |
-| `fat32.ts` | `src/fat32.rs` | 4 / 4 (`tests/ported/fat32.rs`; the SD source case is in `tests/ported/sources.rs`) | fat.json: 346 damaged images read, and the reader's whole view in the 171 below |
+| `fat32.ts` | `src/fat32.rs` | 4 / 4 (`tests/ported/fat32.rs`; the SD source case is in `tests/ported/sources.rs`), and 1 of the port's own for `read_file_head` | fat.json: 346 damaged images read, and the reader's whole view in the 171 below; file_head.json: `readFileHead` (main's 7518f791f) on 6 images (FAT32 with and without a partition table, FAT16, each whole and with a fragmented file's chain cut after its first cluster), 18 paths (other spellings, folders, the root, missing) by 16 lengths (-1, 0, around the sector and the files' sizes, past them) |
 | `fat32_writer.ts` | `src/fat32_writer.rs` | 7 / 7 (`tests/ported/fat32_writer.rs`) | fat.json: 154 volumes (whole and damaged), 121 runs of writes with the image left, 7 files that are no image |
 | `testing/fat_image.ts` | `src/testing/fat_image.rs` | used by both | fat.json: 42 built images, 8 empty ones, 9 patterns |
 
@@ -177,6 +177,14 @@ thread), keepSdFiles' rename `node_fs::rename_sync` (MoveFileExW). Rust's delete
 file another program holds open shared for delete, where libuv leaves it pending:
 `tests/ported/extract.rs`' `does_not_replace_the_kept_files_while_another_program_holds_one_open` (not in the
 original's tests) failed with it.
+
+## Fixes of main ported after the port
+
+- `7518f791f` (bug reports #664, #692): `FatImage.readFileHead(path, length)` is `FatImage::read_file_head(path,
+  length: i64)`: a file's first `min(length, size)` bytes read from its chain, nothing past them; a folder or a missing
+  path is `FAT: no such file: <path>` (readFile says `is a directory` for a folder); a negative length gives no bytes,
+  as the original's `subarray(0, n)` does; a chain shorter than those bytes is `FAT: file is shorter than its
+  directory entry`. ppo-dolphin-mods' `fighter_relocs` reads fighter files' ARC headers with it.
 
 ## Left to do
 

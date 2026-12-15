@@ -434,6 +434,22 @@ impl FatImage {
         Ok(out)
     }
 
+    /// A file's first `length` bytes (all of it when it is shorter), without reading the rest. A folder is "no such
+    /// file", as a missing path is. (A negative `length` gives no bytes, as the original's `subarray(0, n)` does.)
+    pub fn read_file_head(&mut self, path: &str, length: i64) -> Result<Vec<u8>> {
+        let e = match self.stat(path)? {
+            Some(e) if !e.is_directory => e,
+            _ => return Err(Error::new(format!("FAT: no such file: {path}"))),
+        };
+        let n = length.min(e.size as i64);
+        if n == 0 {
+            return Ok(Vec::new());
+        }
+        let mut out = self.read_chain(e.first_cluster as i64, Some(n))?;
+        out.truncate(n.max(0) as usize);
+        Ok(out)
+    }
+
     pub fn read_file(&mut self, path: &str) -> Result<Vec<u8>> {
         let Some(e) = self.stat(path)? else {
             return Err(Error::new(format!("FAT: no such file: {path}")));
