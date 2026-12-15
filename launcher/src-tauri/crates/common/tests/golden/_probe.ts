@@ -52,6 +52,13 @@ export async function waitSeen(exe: string) {
   }
 }
 
+// cmd.exe gives its children PROMPT=$P$G when its own environment has none; a child started through a
+// shell then has a name its parent lacks. Have it in every script that records children, so that a
+// golden file is the same from any shell (the Rust tests with shell cases do the same).
+if (process.platform === "win32" && process.env.PROMPT === undefined) {
+  process.env.PROMPT = "$P$G";
+}
+
 /** process.env as [name, value] pairs. */
 export function parentEnv(): [string, string][] {
   return Object.entries(process.env).map(([k, v]) => [k, String(v)]);

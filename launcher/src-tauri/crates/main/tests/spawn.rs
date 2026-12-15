@@ -19,6 +19,12 @@ use std::sync::{Arc, Mutex};
 #[tokio::test(flavor = "multi_thread")]
 async fn golden_programs_start_as_under_node() {
     let g: Value = serde_json::from_str(include_str!("golden/spawn.json")).unwrap();
+    // cmd.exe gives its children PROMPT=$P$G when its own environment has none; the script was run
+    // with it set, so a shell's child has no name its parent lacks. The same here, whatever shell
+    // started the test (see ppo-common's tests/node_exec.rs).
+    if cfg!(windows) && std::env::var_os("PROMPT").is_none() {
+        std::env::set_var("PROMPT", "$P$G");
+    }
     let base = std::env::var("PPO_SPAWN_SCRATCH").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir());
     let dir = base.join(format!("main-spawn-rs-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
