@@ -130,6 +130,7 @@ import {
   recordCardInPlace,
 } from "./install/sd_card_in_place";
 import { DolphinInstance, MacOsRosettaRequiredError, PlaybackDolphinInstance } from "./instance";
+import { deleteOversizedLogs, endLeftoverMakers } from "./leftover_makers";
 import { endMaker, trackMaker } from "./maker_process";
 import { activeCardCodes, extractCardCodes } from "./mods/card_codes";
 import { fighterRelocFix } from "./mods/fighter_relocs";
@@ -1971,9 +1972,37 @@ export class DolphinManager {
       log: (message) => log.warn(message),
     });
     const makers = this.snapshotMakers;
-    // A maker plays a game's card: after the start's move to one card per game.
-    void this.cardMigration.finally(() => makers.start());
+    // A maker plays a game's card: after the start's move to one card per game, and after what an earlier launcher's
+    // makers left behind is cleared (a maker still running, an oversized log).
+    void this.cardMigration
+      .finally(() => this._clearLeftoverMakers().catch((err) => log.warn(`Leftover snapshot makers: ${err}`)))
+      .finally(() => makers.start());
     setInterval(() => void this._snapshotRequest().catch((err) => log.error(err)), 500);
+  }
+
+  /**
+   * Once at the start (dolphin/leftover_makers.ts): kills the snapshot makers an earlier launcher left running (one
+   * that quit while its maker ran), then deletes the logs far past their size in the makers' and EmissaryRecomp's
+   * Logs folders (board card, 2026-12-15: a Linux maker left running wrote a 56 GiB console.log).
+   */
+  private async _clearLeftoverMakers(): Promise<void> {
+    const emissary = this.emissary?.();
+    const dolphinMaker = path.join(this.netplayFolder(), "snapshot-maker");
+    const folders = [dolphinMaker, ...(emissary ? [emissary.makerRoot] : [])];
+    const say = (message: string) => log.warn(message);
+    await endLeftoverMakers(folders, say);
+    const roots = [{ folder: path.join(dolphinMaker, "User", "Logs"), own: false }];
+    if (emissary) {
+      roots.push(
+        { folder: path.join(emissary.makerUserData, "Logs"), own: false },
+        { folder: path.join(emissary.userData, "Logs"), own: true },
+        { folder: path.join(emissary.playbackUserData, "Logs"), own: true },
+      );
+    }
+    const freed = await deleteOversizedLogs(roots, say);
+    if (freed > 0) {
+      say(`Oversized logs deleted: ${(freed / 1024 ** 3).toFixed(1)} GB freed`);
+    }
   }
 
   /** The start's move to one card per game (`startCardMigration`): a game's card waits for it. */

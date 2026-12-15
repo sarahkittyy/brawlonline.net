@@ -373,6 +373,19 @@ The same flow in the recomp, with its own switch from a snapshot (§6). **Built 
   (brawlonline/windows-build, runtime main.cpp, recomp 1ebfbf2) ends a maker itself 150 s after its start (exit 0x4e, from a thread
   of its own), and every run's console.log goes on in a new file every 64 MiB: a run keeps console-start.log,
   console-prev.log and console.log at most. What the maker printed is not known (the file was not sent).
+  Who can have one: Linux and macOS players who played with EmissaryRecomp on launcher 0.2.42 or 0.2.43 (2026-12-10
+  09:22 to 12-11 10:20 UTC, the only releases that ran its makers there before the `switchSnapshots` check: 39
+  players in speed_reports, 29 of them active since 12-13) and quit the launcher during a maker's 2 minutes; it runs
+  until the PC restarts. Twelve Linux bug reports from 0.2.46-0.2.48 show today's makers keeping their snapshots in
+  3-10 s and quitting, and those players' own EmissaryRecomp run logs are 0.2-2 MB a run. So once at its start, before its first
+  maker, the launcher (dolphin/leftover_makers.ts, manager._clearLeftoverMakers) SIGKILLs every process run from a
+  makers' folder (`<netplay>/snapshot-maker`, `<emissary-recomp>/snapshot-maker`; /proc on Linux, `ps` on macOS;
+  not Windows, where ending a maker always worked and every release stops itself) and then deletes each log file
+  over 256 MiB in the makers' Logs folders and EmissaryRecomp's own and playback Logs folders (one level of run
+  folders; in the player's own folders not a file written in the last minute). Killing first matters on Linux: a
+  deleted file a process still holds keeps its space. Checked on Linux (WSL Arch) and the test Mac with a maker
+  stand-in that ignores SIGTERM and holds a 300 MB console.log open, a Dolphin-like `-u <snapshot-maker>/User`
+  process and an unrelated one: both makers killed, the other left, the log deleted.
 - **macOS, checked** (Sarah's Mac, 2026-12-11, recomp 3424fc8 with the v0.7.18 lock's core): the hidden makers of
   Project+ and vBrawl kept their snapshots (90 MB) and quit 4 s in; a hidden Project+ switched to vBrawl, Project+
   and vBrawl again (harness `switch_game`), 240-280 ms a load, the build key following, the game running on and
