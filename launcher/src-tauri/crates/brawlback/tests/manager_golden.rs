@@ -893,7 +893,7 @@ fn first_difference(path: &str, got: &Value, want: &Value) -> Option<String> {
 
 #[tokio::test]
 async fn the_manager_does_what_the_original_does_in_each_scenario() {
-    let golden: Value = serde_json::from_str(&std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/manager.json")).unwrap()).unwrap();
+    let golden: Value = serde_json::from_str(&std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(ppo_common::testing::platform_golden("manager.json"))).unwrap()).unwrap();
     let mut failures = Vec::new();
     for want in golden.as_array().unwrap() {
         let name = want["name"].as_str().unwrap();

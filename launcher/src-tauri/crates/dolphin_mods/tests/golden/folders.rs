@@ -4,11 +4,12 @@ use ppo_common::node_path::{dirname, join};
 use ppo_dolphin_mods::folder_import::*;
 use serde_json::json;
 
+use ppo_common::testing::platform_golden;
 use crate::common::{golden, TempDir};
 
 #[test]
 fn names_and_picks() {
-    let g = golden("folders.json");
+    let g = golden(&platform_golden("folders.json"));
     for case in g["names"].as_array().unwrap() {
         ppo_common::assert_json_eq!(json!(clean_folder_name(case["folder"].as_str().unwrap())), case["name"], "{case}");
     }
@@ -21,7 +22,7 @@ fn names_and_picks() {
 #[cfg(windows)]
 #[test]
 fn folders() {
-    let g = golden("folders.json");
+    let g = golden(&platform_golden("folders.json"));
     let root = TempDir::new("golden-folders-");
     let r = root.str();
     let mask = |t: Option<String>| t.map(|t| t.replace(&r, "<root>"));

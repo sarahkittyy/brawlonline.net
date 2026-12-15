@@ -795,7 +795,7 @@ async fn snapshots(r: &mut Run) {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_manager_does_what_the_typescript_did() {
-    let golden: Value = serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/manager.json")).unwrap()).unwrap();
+    let golden: Value = serde_json::from_str(&std::fs::read_to_string(format!("{}/tests/golden/{}", env!("CARGO_MANIFEST_DIR"), ppo_common::testing::platform_golden("manager.json"))).unwrap()).unwrap();
     let tmp = tempfile::Builder::new().prefix("manager-").tempdir().unwrap();
     let dir = tmp.path().to_string_lossy().into_owned();
     let app = AppInfo::for_tests(&dir);

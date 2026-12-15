@@ -15,7 +15,7 @@ fn strings(v: &Value) -> Vec<String> {
 
 #[test]
 fn command_lines() {
-    let g = golden_gz("mods_args.json.gz");
+    let g = golden_gz(&ppo_common::testing::platform_golden("mods_args.json.gz"));
     let cwd = process_cwd();
     let mask = |t: &str| t.replace(&cwd, "<cwd>");
     for case in g["cases"].as_array().unwrap() {

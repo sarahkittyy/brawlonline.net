@@ -265,7 +265,7 @@ impl Run {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn every_channel_answers_as_setup_ts_does() {
-    let golden: Value = serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/endpoints.json")).unwrap()).unwrap();
+    let golden: Value = serde_json::from_str(&std::fs::read_to_string(format!("{}/tests/golden/{}", env!("CARGO_MANIFEST_DIR"), ppo_common::testing::platform_golden("endpoints.json"))).unwrap()).unwrap();
     let tmp = common::TempDir::new("mods-endpoints-");
     let dir = tmp.str();
     let at = |parts: &[&str]| {

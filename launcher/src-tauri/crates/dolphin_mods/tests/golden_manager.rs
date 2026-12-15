@@ -221,7 +221,7 @@ fn val<T: serde::Serialize>(r: ModsResult<T>) -> ModsResult<Value> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_manager_does_what_the_typescript_did() {
-    let golden: Value = serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/manager.json")).unwrap()).unwrap();
+    let golden: Value = serde_json::from_str(&std::fs::read_to_string(format!("{}/tests/golden/{}", env!("CARGO_MANIFEST_DIR"), ppo_common::testing::platform_golden("manager.json"))).unwrap()).unwrap();
     let tmp = common::TempDir::new("mods-golden-");
     let dir = tmp.str();
     let at = |parts: &[&str]| {

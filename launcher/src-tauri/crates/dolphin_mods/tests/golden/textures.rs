@@ -4,11 +4,12 @@ use ppo_common::node_path::{dirname, join};
 use ppo_dolphin_mods::mod_textures::*;
 use serde_json::{json, Value};
 
+use ppo_common::testing::platform_golden;
 use crate::common::{golden, TempDir};
 
 #[test]
 fn texture_ids() {
-    let g = golden("textures.json");
+    let g = golden(&platform_golden("textures.json"));
     for case in g["ids"].as_array().unwrap() {
         ppo_common::assert_json_eq!(json!(texture_game_ids(case["game"].as_str().unwrap(), case["launcher"].as_str())), case["ids"], "{case}");
     }
@@ -17,7 +18,7 @@ fn texture_ids() {
 #[cfg(windows)]
 #[test]
 fn switches_packs_and_load_folders() {
-    let g = golden("textures.json");
+    let g = golden(&platform_golden("textures.json"));
     let root = TempDir::new("golden-textures-");
     let r = root.str();
     let mask = |t: &str| t.replace(&r, "<root>");

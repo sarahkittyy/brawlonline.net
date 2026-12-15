@@ -1040,9 +1040,13 @@ fn val<T: serde::Serialize>(r: Result<T, ppo_dolphin_install::InstallError>) -> 
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_launch_paths_do_what_the_typescript_did() {
-    let golden: Value = serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/launch.json")).unwrap()).unwrap();
+    let golden: Value = serde_json::from_str(&std::fs::read_to_string(format!("{}/tests/golden/{}", env!("CARGO_MANIFEST_DIR"), ppo_common::testing::platform_golden("launch.json"))).unwrap()).unwrap();
     let tmp = tempfile::Builder::new().prefix("launch-").tempdir().unwrap();
     let dir = tmp.path().to_string_lossy().into_owned();
+    // macOS's temp folder is behind a link (/var is /private/var) and a child reads its working
+    // folder as the real path; the golden's scratch folder had no link in it: the real path here.
+    #[cfg(unix)]
+    let dir = std::fs::canonicalize(&dir).unwrap().to_string_lossy().into_owned();
     let app = AppInfo::for_tests(&dir);
     let settings = SettingsManager::new(&app, Events::new(RecordedEvents::new())).unwrap();
     let host = Arc::new(Host::default());

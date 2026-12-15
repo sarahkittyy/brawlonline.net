@@ -12,10 +12,11 @@ use ppo_dolphin_mods::wad::*;
 use serde_json::{json, Value};
 
 use crate::common::wad::{make_wad, Content, WadOptions};
+use ppo_common::testing::platform_golden;
 use crate::common::{golden, opt_str, rt, TempDir};
 
 fn hashes() -> Value {
-    golden("hashes.json")
+    golden(&platform_golden("hashes.json"))
 }
 
 #[test]

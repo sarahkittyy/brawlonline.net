@@ -10,6 +10,7 @@ use ppo_dolphin_base::js::JsNumber;
 use ppo_dolphin_mods::disc_info::*;
 use serde_json::{json, Value};
 
+use ppo_common::testing::platform_golden;
 use crate::common::{golden, opt_str, rt, TempDir};
 
 /// JSON numbers as JavaScript writes them: a whole float is an integer, -0 is 0. Only for what
@@ -53,7 +54,7 @@ fn recording_exec(out: Option<String>) -> (ExecFn, Arc<Mutex<Vec<Value>>>) {
 
 #[test]
 fn headers() {
-    let g = golden("discs.json");
+    let g = golden(&platform_golden("discs.json"));
     for case in g["headers"].as_array().unwrap() {
         let (info, error) = info_json(parse_header_json(case["text"].as_str().unwrap()));
         if case["error"].is_string() {
@@ -66,7 +67,7 @@ fn headers() {
 
 #[test]
 fn brawl_ids() {
-    let g = golden("discs.json");
+    let g = golden(&platform_golden("discs.json"));
     for case in g["brawl"].as_array().unwrap() {
         ppo_common::assert_json_eq!(json!(is_brawl_game_id(opt_str(&case["id"]))), case["brawl"], "{case}");
     }
@@ -74,7 +75,7 @@ fn brawl_ids() {
 
 #[test]
 fn reads_and_hashes() {
-    let g = golden("discs.json");
+    let g = golden(&platform_golden("discs.json"));
     let rt = rt();
     for case in g["infos"].as_array().unwrap() {
         let (exec, calls) = recording_exec(Some(case["text"].as_str().unwrap().to_owned()));
@@ -107,7 +108,7 @@ fn reads_and_hashes() {
 
 #[test]
 fn plain_images_and_identities() {
-    let g = golden("discs.json");
+    let g = golden(&platform_golden("discs.json"));
     let rt = rt();
     let root = TempDir::new("golden-discs-");
     let r = root.str();
