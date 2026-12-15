@@ -510,6 +510,29 @@ For the owner to decide. The window's are detailed, with choices and costs, in `
   marker of the Tauri launcher's own, with Settings differing. And whether the extra log line at
   the first start stays.
 
+## Before and at the switch (owner's requirements, 2026-12-15)
+
+The port stays on this branch; main and every other piece of work keep using the Electron launcher
+until the owner decides to switch.
+
+- **The point of the switch is a lighter, faster launcher** (start time, RAM, smoothness), not
+  sameness alone: measure both launchers as shipped before deciding. First numbers (this PC, both
+  packaged, staging profile on the Play page, 2026-12-15, one run each so far): page settled 0.8 s
+  after start against 2.8 s; launcher processes' private memory about 165 MB after 45-105 s against
+  about 320 MB; installer 43 MB against 105 MB, installed 158 MB against 387 MB (87 MB of each is
+  Dolphin). The first close (WM_CLOSE) of the Tauri launcher was once ignored and the second
+  closed it in 215 ms: not yet explained. Not measured on macOS or Linux, where the engine choice
+  (WebKit or CEF, "Open questions") decides most of it.
+- **CI builds every package the Electron launcher ships**: Windows x64 (NSIS), Linux x64 and arm64
+  (AppImage, Steam wrapper), macOS arm64 (DMG and zip, Developer ID signed and notarized), with
+  the same feeds. Run it first as a dry run that builds, signs and submits to Apple's notary but
+  publishes nothing, on this branch, before any release depends on it.
+- **At the switch, every trace of the Electron launcher goes**: its main process and the sidecar,
+  electron-builder's config and CI steps, Electron-named stand-ins, and the docs and notes that
+  describe the launcher by comparison with Electron (this file and the `PORT_NOTES.md` files
+  included, rewritten or removed). Afterwards the repo describes one launcher, as if there had
+  never been another.
+
 ## Work packages
 
 "Windows" in a status means the crate was written and proved on Windows. `UNIX_BUILD.md` has what
