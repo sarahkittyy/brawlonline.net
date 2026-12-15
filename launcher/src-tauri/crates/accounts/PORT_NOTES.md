@@ -93,6 +93,12 @@ endpoints, 3 beside the real Electron, 1 prefetch order, 1 session race).
   toolchain for the target).
 - KWallet (KDE) on Linux.
 - A parity probe (`tools/parity/probes/accounts.js`), once the module is switched.
+- Payloads: tests/golden_payload.rs (700 steps from tests/golden/payload.golden.ts) gives the 50
+  endpoints whole payloads of every odd shape: no payload or null is V8's destructuring TypeError
+  naming the handler's first field, and a BigInt anywhere in the payload is the `JSON.stringify`
+  error after the work (requests included), as in setup.ts. Not in it: each field given odd values
+  one by one (no player signed in there, so most would stop at the session); the accounts manager's
+  reading of fields is endpoints.golden.ts's.
 
 ## Needs from others
 

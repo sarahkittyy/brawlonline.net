@@ -8,6 +8,7 @@ use crate::safe_storage::SafeStorage;
 use crate::session_store::{Cipher, SessionStore};
 use crate::types::{result_value, BrowseRulesetsQuery, ChangelogPageQuery, Js, LeaderboardQuery, MatchHistoryQuery};
 use ppo_common::constants::app_version;
+use ppo_common::js_payload;
 use ppo_common::product::{ServiceUrls, PRODUCT_SLUG};
 use ppo_core::{AppInfo, Platform, Scope};
 use ppo_ipc::{Events, Registry};
@@ -63,91 +64,99 @@ pub fn setup(registry: &mut Registry, _events: Events, deps: AccountsSetup) -> A
     sessions.load_sync();
     let manager = AccountsManager::new(client, sessions);
 
-    // `|m, p| call`: the endpoint's handler, with the manager and the payload.
+    // `first, |m, p| call`: the endpoint's handler, with the manager and the payload. `first` is the
+    // first field setup.ts's handler destructures (`async ({ uid, ... })`): no payload or null is
+    // V8's TypeError naming it. utils/ipc.ts's hash of the payload after the handler throws for a
+    // BigInt in it.
     macro_rules! endpoint {
-        ($channel:expr, |$m:ident, $p:ident| $call:expr) => {{
+        ($channel:expr, $first:expr, |$m:ident, $p:ident| $call:expr) => {{
             let manager = manager.clone();
-            registry.handle($channel, move |$p: Value| {
+            registry.handle_wire($channel, move |$p: Value| {
                 let $m = manager.clone();
                 async move {
+                    let payload = js_payload::of(&$p);
+                    let first: Option<&str> = $first;
+                    if let Some(key) = first {
+                        js_payload::destructure(&payload, key)?;
+                    }
                     let result = $call.await;
-                    Ok(result_value(&result))
+                    js_payload::hashed(&payload, result_value(&result))
                 }
             });
         }};
     }
 
-    endpoint!(ACCOUNTS_SIGN_UP, |m, p| m.sign_up(&f(&p, "req")));
-    endpoint!(ACCOUNTS_LOGIN, |m, p| m.login(&f(&p, "email"), &f(&p, "password")));
-    endpoint!(ACCOUNTS_LOGOUT, |m, p| m.logout(&uid(&p)));
-    endpoint!(ACCOUNTS_HAS_SESSION, |m, p| m.has_session(&uid(&p)));
-    endpoint!(ACCOUNTS_ME, |m, p| m.me(&uid(&p)));
-    endpoint!(ACCOUNTS_RESEND_VERIFICATION, |m, p| m.resend_verification(&uid(&p)));
-    endpoint!(ACCOUNTS_CHANGE_EMAIL, |m, p| m.change_email(&uid(&p), &f(&p, "email")));
-    endpoint!(ACCOUNTS_REQUEST_PASSWORD_RESET, |m, p| m.request_password_reset(&f(&p, "email")));
-    endpoint!(ACCOUNTS_INIT_NETPLAY, |m, p| m.init_netplay(&uid(&p), &f(&p, "codeStart")));
-    endpoint!(ACCOUNTS_RENAME, |m, p| m.rename(&uid(&p), &f(&p, "displayName")));
-    endpoint!(ACCOUNTS_PUBLIC_USER, |m, p| m.public_user(&uid(&p), &f(&p, "game")));
-    endpoint!(ACCOUNTS_PROFILE, |m, p| m.profile(&f(&p, "id"), &f(&p, "game")));
-    endpoint!(ACCOUNTS_UPDATE_PROFILE, |m, p| m.update_profile(&uid(&p), &f(&p, "update")));
-    endpoint!(ACCOUNTS_LAUNCHER_SETTINGS, |m, _p| m.launcher_settings());
-    endpoint!(ACCOUNTS_COOLDOWN_NOTICE, |m, p| m.cooldown_notice(&uid(&p)));
-    endpoint!(ACCOUNTS_DISMISS_COOLDOWN_NOTICE, |m, p| m.dismiss_cooldown_notice(&uid(&p)));
-    endpoint!(ACCOUNTS_TWITCH_LINK, |m, p| m.twitch_link(&uid(&p)));
-    endpoint!(ACCOUNTS_TWITCH_CONNECT, |m, p| m.twitch_connect(&uid(&p)));
-    endpoint!(ACCOUNTS_TWITCH_DISCONNECT, |m, p| m.twitch_disconnect(&uid(&p)));
-    endpoint!(ACCOUNTS_TWITCH_STREAMS, |m, p| m.twitch_streams(&uid(&p)));
-    endpoint!(ACCOUNTS_LEADERBOARD, |m, p| m.leaderboard(&LeaderboardQuery {
+    endpoint!(ACCOUNTS_SIGN_UP, Some("req"), |m, p| m.sign_up(&f(&p, "req")));
+    endpoint!(ACCOUNTS_LOGIN, Some("email"), |m, p| m.login(&f(&p, "email"), &f(&p, "password")));
+    endpoint!(ACCOUNTS_LOGOUT, Some("uid"), |m, p| m.logout(&uid(&p)));
+    endpoint!(ACCOUNTS_HAS_SESSION, Some("uid"), |m, p| m.has_session(&uid(&p)));
+    endpoint!(ACCOUNTS_ME, Some("uid"), |m, p| m.me(&uid(&p)));
+    endpoint!(ACCOUNTS_RESEND_VERIFICATION, Some("uid"), |m, p| m.resend_verification(&uid(&p)));
+    endpoint!(ACCOUNTS_CHANGE_EMAIL, Some("uid"), |m, p| m.change_email(&uid(&p), &f(&p, "email")));
+    endpoint!(ACCOUNTS_REQUEST_PASSWORD_RESET, Some("email"), |m, p| m.request_password_reset(&f(&p, "email")));
+    endpoint!(ACCOUNTS_INIT_NETPLAY, Some("uid"), |m, p| m.init_netplay(&uid(&p), &f(&p, "codeStart")));
+    endpoint!(ACCOUNTS_RENAME, Some("uid"), |m, p| m.rename(&uid(&p), &f(&p, "displayName")));
+    endpoint!(ACCOUNTS_PUBLIC_USER, Some("uid"), |m, p| m.public_user(&uid(&p), &f(&p, "game")));
+    endpoint!(ACCOUNTS_PROFILE, Some("id"), |m, p| m.profile(&f(&p, "id"), &f(&p, "game")));
+    endpoint!(ACCOUNTS_UPDATE_PROFILE, Some("uid"), |m, p| m.update_profile(&uid(&p), &f(&p, "update")));
+    endpoint!(ACCOUNTS_LAUNCHER_SETTINGS, None, |m, _p| m.launcher_settings());
+    endpoint!(ACCOUNTS_COOLDOWN_NOTICE, Some("uid"), |m, p| m.cooldown_notice(&uid(&p)));
+    endpoint!(ACCOUNTS_DISMISS_COOLDOWN_NOTICE, Some("uid"), |m, p| m.dismiss_cooldown_notice(&uid(&p)));
+    endpoint!(ACCOUNTS_TWITCH_LINK, Some("uid"), |m, p| m.twitch_link(&uid(&p)));
+    endpoint!(ACCOUNTS_TWITCH_CONNECT, Some("uid"), |m, p| m.twitch_connect(&uid(&p)));
+    endpoint!(ACCOUNTS_TWITCH_DISCONNECT, Some("uid"), |m, p| m.twitch_disconnect(&uid(&p)));
+    endpoint!(ACCOUNTS_TWITCH_STREAMS, Some("uid"), |m, p| m.twitch_streams(&uid(&p)));
+    endpoint!(ACCOUNTS_LEADERBOARD, Some("limit"), |m, p| m.leaderboard(&LeaderboardQuery {
         limit: f(&p, "limit"),
         after: f(&p, "after"),
         q: f(&p, "q"),
         game: f(&p, "game"),
     }));
-    endpoint!(ACCOUNTS_MATCH_HISTORY, |m, p| m.match_history(
+    endpoint!(ACCOUNTS_MATCH_HISTORY, Some("uid"), |m, p| m.match_history(
         &uid(&p),
         &MatchHistoryQuery { mode: f(&p, "mode"), limit: f(&p, "limit"), before: f(&p, "before"), opponent: f(&p, "opponent") }
     ));
-    endpoint!(ACCOUNTS_FRIENDS_LEADERBOARD, |m, p| m.friends_leaderboard(&uid(&p), &f(&p, "game")));
-    endpoint!(ACCOUNTS_OPPONENTS, |m, p| m.opponents(&uid(&p), &f(&p, "q")));
-    endpoint!(ACCOUNTS_ROOMS, |m, p| m.rooms(&uid(&p)));
-    endpoint!(ACCOUNTS_SET_ROOM_NAME, |m, p| m.set_room_name(&uid(&p), &f(&p, "kind"), &f(&p, "name")));
-    endpoint!(ACCOUNTS_START_SEARCH, |m, p| m.start_search(&uid(&p), &f(&p, "mode"), &f(&p, "games")));
-    endpoint!(ACCOUNTS_CANCEL_SEARCH, |m, p| m.cancel_search(&uid(&p)));
-    endpoint!(ACCOUNTS_SEARCH_STATUS, |m, p| m.search_status(&uid(&p)));
-    endpoint!(ACCOUNTS_ADMIN_PLAYERS, |m, p| m.admin_players(&uid(&p), &f(&p, "q")));
-    endpoint!(ACCOUNTS_ADMIN_USER, |m, p| m.admin_user(&uid(&p), &f(&p, "target")));
-    endpoint!(ACCOUNTS_ADMIN_SET_MUTED, |m, p| m.admin_set_muted(&uid(&p), &f(&p, "target"), &f(&p, "muted")));
-    endpoint!(ACCOUNTS_ADMIN_SET_BANNED, |m, p| m.admin_set_banned(&uid(&p), &f(&p, "target"), &f(&p, "banned")));
-    endpoint!(ACCOUNTS_ADMIN_UPDATE_USER, |m, p| m.admin_update_user(&uid(&p), &f(&p, "target"), &f(&p, "update")));
-    endpoint!(ACCOUNTS_ADMIN_CODE_OWNER, |m, p| m.admin_code_owner(&uid(&p), &f(&p, "code")));
-    endpoint!(ACCOUNTS_ADMIN_RENAME_ROOM, |m, p| m.admin_rename_room(&uid(&p), &f(&p, "code"), &f(&p, "name")));
-    endpoint!(ACCOUNTS_RULESET, |m, p| m.ruleset(&f(&p, "code")));
-    endpoint!(ACCOUNTS_LATEST_CHANGELOG, |m, _p| m.latest_changelog());
-    endpoint!(ACCOUNTS_CHANGELOGS, |m, p| m.changelogs(&ChangelogPageQuery {
+    endpoint!(ACCOUNTS_FRIENDS_LEADERBOARD, Some("uid"), |m, p| m.friends_leaderboard(&uid(&p), &f(&p, "game")));
+    endpoint!(ACCOUNTS_OPPONENTS, Some("uid"), |m, p| m.opponents(&uid(&p), &f(&p, "q")));
+    endpoint!(ACCOUNTS_ROOMS, Some("uid"), |m, p| m.rooms(&uid(&p)));
+    endpoint!(ACCOUNTS_SET_ROOM_NAME, Some("uid"), |m, p| m.set_room_name(&uid(&p), &f(&p, "kind"), &f(&p, "name")));
+    endpoint!(ACCOUNTS_START_SEARCH, Some("uid"), |m, p| m.start_search(&uid(&p), &f(&p, "mode"), &f(&p, "games")));
+    endpoint!(ACCOUNTS_CANCEL_SEARCH, Some("uid"), |m, p| m.cancel_search(&uid(&p)));
+    endpoint!(ACCOUNTS_SEARCH_STATUS, Some("uid"), |m, p| m.search_status(&uid(&p)));
+    endpoint!(ACCOUNTS_ADMIN_PLAYERS, Some("uid"), |m, p| m.admin_players(&uid(&p), &f(&p, "q")));
+    endpoint!(ACCOUNTS_ADMIN_USER, Some("uid"), |m, p| m.admin_user(&uid(&p), &f(&p, "target")));
+    endpoint!(ACCOUNTS_ADMIN_SET_MUTED, Some("uid"), |m, p| m.admin_set_muted(&uid(&p), &f(&p, "target"), &f(&p, "muted")));
+    endpoint!(ACCOUNTS_ADMIN_SET_BANNED, Some("uid"), |m, p| m.admin_set_banned(&uid(&p), &f(&p, "target"), &f(&p, "banned")));
+    endpoint!(ACCOUNTS_ADMIN_UPDATE_USER, Some("uid"), |m, p| m.admin_update_user(&uid(&p), &f(&p, "target"), &f(&p, "update")));
+    endpoint!(ACCOUNTS_ADMIN_CODE_OWNER, Some("uid"), |m, p| m.admin_code_owner(&uid(&p), &f(&p, "code")));
+    endpoint!(ACCOUNTS_ADMIN_RENAME_ROOM, Some("uid"), |m, p| m.admin_rename_room(&uid(&p), &f(&p, "code"), &f(&p, "name")));
+    endpoint!(ACCOUNTS_RULESET, Some("code"), |m, p| m.ruleset(&f(&p, "code")));
+    endpoint!(ACCOUNTS_LATEST_CHANGELOG, None, |m, _p| m.latest_changelog());
+    endpoint!(ACCOUNTS_CHANGELOGS, Some("limit"), |m, p| m.changelogs(&ChangelogPageQuery {
         limit: f(&p, "limit"),
         before: f(&p, "before"),
         after: f(&p, "after"),
         emissary: f(&p, "emissary"),
     }));
-    endpoint!(ACCOUNTS_BROWSE_RULESETS, |m, p| m.browse_rulesets(&BrowseRulesetsQuery {
+    endpoint!(ACCOUNTS_BROWSE_RULESETS, Some("q"), |m, p| m.browse_rulesets(&BrowseRulesetsQuery {
         q: f(&p, "q"),
         game: f(&p, "game"),
         limit: f(&p, "limit"),
         after: f(&p, "after"),
     }));
-    endpoint!(ACCOUNTS_MY_RULESETS, |m, p| m.my_rulesets(&uid(&p)));
-    endpoint!(ACCOUNTS_RECENT_RULESETS, |m, p| m.recent_rulesets(&uid(&p)));
-    endpoint!(ACCOUNTS_PUBLISH_RULESET, |m, p| m.publish_ruleset(&uid(&p), &f(&p, "req")));
-    endpoint!(ACCOUNTS_SET_RULESET_HIDDEN, |m, p| m.set_ruleset_hidden(&uid(&p), &f(&p, "code"), &f(&p, "hidden")));
-    endpoint!(ACCOUNTS_CREATE_RULESET_DRAFT, |m, p| m.create_ruleset_draft(&uid(&p), &f(&p, "req")));
-    endpoint!(ACCOUNTS_UPDATE_RULESET_DRAFT, |m, p| m.update_ruleset_draft(&uid(&p), &f(&p, "id"), &f(&p, "req")));
-    endpoint!(ACCOUNTS_DELETE_RULESET_DRAFT, |m, p| m.delete_ruleset_draft(&uid(&p), &f(&p, "id")));
-    endpoint!(ACCOUNTS_REMEMBERED_RULESET, |m, p| m.remembered_ruleset(&uid(&p)));
-    endpoint!(ACCOUNTS_SET_REMEMBERED_RULESET, |m, p| m.set_remembered_ruleset(&uid(&p), &f(&p, "code")));
+    endpoint!(ACCOUNTS_MY_RULESETS, Some("uid"), |m, p| m.my_rulesets(&uid(&p)));
+    endpoint!(ACCOUNTS_RECENT_RULESETS, Some("uid"), |m, p| m.recent_rulesets(&uid(&p)));
+    endpoint!(ACCOUNTS_PUBLISH_RULESET, Some("uid"), |m, p| m.publish_ruleset(&uid(&p), &f(&p, "req")));
+    endpoint!(ACCOUNTS_SET_RULESET_HIDDEN, Some("uid"), |m, p| m.set_ruleset_hidden(&uid(&p), &f(&p, "code"), &f(&p, "hidden")));
+    endpoint!(ACCOUNTS_CREATE_RULESET_DRAFT, Some("uid"), |m, p| m.create_ruleset_draft(&uid(&p), &f(&p, "req")));
+    endpoint!(ACCOUNTS_UPDATE_RULESET_DRAFT, Some("uid"), |m, p| m.update_ruleset_draft(&uid(&p), &f(&p, "id"), &f(&p, "req")));
+    endpoint!(ACCOUNTS_DELETE_RULESET_DRAFT, Some("uid"), |m, p| m.delete_ruleset_draft(&uid(&p), &f(&p, "id")));
+    endpoint!(ACCOUNTS_REMEMBERED_RULESET, Some("uid"), |m, p| m.remembered_ruleset(&uid(&p)));
+    endpoint!(ACCOUNTS_SET_REMEMBERED_RULESET, Some("uid"), |m, p| m.set_remembered_ruleset(&uid(&p), &f(&p, "code")));
     let answer = service_urls_value(&urls);
-    registry.handle(ACCOUNTS_SERVICE_URLS, move |_: Value| {
+    registry.handle_wire(ACCOUNTS_SERVICE_URLS, move |raw: Value| {
         let answer = answer.clone();
-        async move { Ok(answer) }
+        async move { js_payload::hashed(&js_payload::of(&raw), answer) }
     });
 
     Accounts { accounts_manager: manager, service_urls: urls }
