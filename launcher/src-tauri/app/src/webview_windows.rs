@@ -56,6 +56,12 @@ fn browser_arguments(host: &Host, hardware_acceleration: bool, debugging_port: b
         // and invite sounds of a launcher left in the background); a browser waits for a click.
         "--autoplay-policy=no-user-gesture-required".to_string(),
         features("enable-features", &[JS_CALL_STACKS_FEATURE], extra("PPO_WEBVIEW_ENABLE_FEATURES")),
+        // Electron has no component updater. WebView2's asks edge.microsoft.com
+        // (componentupdater/api/v1/update) for ten Edge components within seconds of each start and
+        // again later, the only connection to the internet a launcher on closed servers made
+        // (PORT_NOTES.md "Closing (22d)" section 7). Chromium's switch; not on Microsoft's list of
+        // WebView2 flags, so a runtime may drop it (PORTING.md, open questions).
+        "--disable-component-update".to_string(),
     ];
     if let Some(port) = host.env.remote_debugging_port.filter(|_| debugging_port) {
         args.push(format!("--remote-debugging-port={port}"));

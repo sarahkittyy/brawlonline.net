@@ -468,6 +468,12 @@ For the owner to decide. The window's are detailed, with choices and costs, in `
   the two Chromium versions. The choices: accept it, ship a fixed WebView2 runtime of a chosen
   version, or use Tauri 3's Chromium (CEF) runtime (alpha), which would also make macOS and Linux
   the same engine. macOS and Linux are untested and their web view settings unwritten.
+- **WebView2's own connections.** Its component updater asked edge.microsoft.com for Edge
+  components at every start (Electron has none); turned off with Chromium's
+  `--disable-component-update`, which is not on Microsoft's list of WebView2 flags, so a later
+  runtime may ignore it (no documented option stops it; tracking prevention off does not). Left
+  in both launchers alike: proxy auto-detection's `wpad` lookups and the IPv6 reachability check
+  (a UDP socket that sends nothing). `app/PORT_NOTES.md`, "Closing (22d)" section 7.
 - **User agent**: now frozen to the Electron launcher's strings (the servers see the same); or
   name the real engine.
 - **The Windows menu bar** is the system's (20 px high, system-look menus) where Electron draws

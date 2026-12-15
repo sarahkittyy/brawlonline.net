@@ -1696,6 +1696,29 @@ missing EmissaryRecomp line, and its first launcher's own lines in the window). 
 by any second start (file times). Lifetimes: Electron 2.29-2.88 s, Tauri 0.17-0.46 s (open question
 in section 4, unchanged).
 
+**WebView2's connections to Microsoft.** What they were: a net-log of the web view
+(`PPO_WEBVIEW_ARGS=--log-net-log=...`, unpackaged, 100 s) had one host outside this PC,
+edge.microsoft.com (150.171.28.11 / 150.171.27.11 and 2603:1020:201:10::10f, port 443), 16
+requests to `https://edge.microsoft.com/componentupdater/api/v1/update`: Edge's component updater,
+asking for ten components (app ids in the request bodies with `--net-log-capture-mode=Everything`).
+Electron's Chromium has no component updater. Turning off tracking prevention (the documented
+`EnableTrackingPrevention` option) did not stop them; no flag on Microsoft's list of WebView2 browser
+flags does. Changed: `browser_arguments` adds Chromium's `--disable-component-update` (every
+environment: the launcher's and the web pages' windows). Measured: net-logs with it (two runs, 100 s
+and about 3 min with the probes): no request to Microsoft. Five starts of each launcher on sealed
+scratch profiles (servers at the closed port 39), every TCP remote address of every process of the
+launcher's tree polled every 300 ms for 90 s (`fix7b\results\net`): Tauri 127.0.0.1:39 only (the
+launcher's own requests, refused), Electron 127.0.0.1:39 only; before the change the run of
+section 6 saw msedgewebview2's connections to 150.171.27.11/28.11:443 at start, and both net-logs
+taken before it (the second with tracking prevention off) had the requests. Left, in both launchers
+alike (net-logs of each): the proxy auto-detection's DNS lookups of `wpad` (system resolver, refused),
+and the IPv6 reachability check, a UDP socket "connected" to a public address that sends no packet
+(Electron's to 2001:4860:4860::8888, WebView2's to 2603:1020:201:10::10f). The page unchanged:
+webview.js differs only as before (section 5), bridge.js, log_ipc.js, payload_values.js and
+replays.js the same, the landing shot 1655 of 898704 pixels different by at most 6 (as section 5).
+Not on Microsoft's list, so a WebView2 runtime may stop honouring the switch (PORTING.md, open
+questions); the runtime's own updates (Edge Update) are not the web view's and were not seen.
+
 **The "(ipc)" line of a rejection with an object.** `host.rs` `endpoint_error_line` now is
 ppo-platform's `log::ipc_rejection_line` (bf8ce2636, proved there against utils/ipc.ts in
 Electron). Checked: both launchers on scratch profiles, probes payload_values.js, log_ipc.js,
