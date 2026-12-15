@@ -145,6 +145,17 @@ pub fn idle(settled: f64, seconds_away: Option<i64>) -> f64 {
     settled_of(grown.sqrt()).min(kept)
 }
 
+/// [`idle`]'s inverse: the evidence that `seconds_away` of time away lowered to `settled`. A void
+/// that removes a player's latest set puts back the evidence from before that set's time away: the
+/// next settle counts time away from the set before it again (at most [`settled_max`]; evidence
+/// idled all the way to new does not come back exactly, but idles back to new the same).
+pub fn unidle(settled: f64, seconds_away: Option<i64>) -> f64 {
+    let Some(secs) = seconds_away.filter(|&s| s > 0) else { return settled };
+    let rd = rd_of(settled);
+    let shrunk = (rd * rd - rd_growth_per_day() * secs as f64 / 86_400.0).max(RD_SETTLED * RD_SETTLED);
+    settled_of(shrunk.sqrt()).max(settled)
+}
+
 /// How much a result against an opponent with `opponent_settled` sets' worth of evidence counts:
 /// Glicko's `g(RD)` of the opponent's [`rd_of`], scaled so a fully settled opponent counts 1.
 /// A new opponent counts about 0.68, one after 1 set 0.80, 5 sets 0.92, 10 sets 0.96.
@@ -1332,6 +1343,12 @@ mod tests {
         // gaps lands where one long gap does.
         let split = idle(idle(20.0, Some(40 * day)), Some(25 * day));
         assert!((split - idle(20.0, Some(65 * day))).abs() < 1e-9, "{split}");
+        // unidle undoes idle (a void of a player's latest set), never past the cap.
+        for (settled, days) in [(3.0, 1), (4.8085, 0), (20.0, 40), (0.43, 2), (500.0, 10)] {
+            let back = unidle(idle(settled, Some(days * day)), Some(days * day));
+            assert!((back - f64::min(settled, settled_max())).abs() < 1e-9, "{settled} {days} {back}");
+        }
+        assert!(close(unidle(3.0, None), 3.0) && close(unidle(3.0, Some(-5)), 3.0));
     }
 
     /// A new player leaves the default fast: ten straight wins (or losses) against settled
