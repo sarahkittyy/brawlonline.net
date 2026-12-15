@@ -362,6 +362,17 @@ The same flow in the recomp, with its own switch from a snapshot (§6). **Built 
   so the launcher also gives the maker's linked copy of Emissary.app its own Info.plist with LSUIElement
   (emissary.ts backgroundApp, written anew, never through the link to the installed app's): then it is a background
   app from its start. The copy's ad-hoc seal no longer matches; macOS 27 still starts the program the launcher spawns.
+- **No maker outlives its launcher** (board card, 2026-12-15): a Linux player's
+  `snapshot-maker/UserData/Logs/<run>/console.log` was 56 GiB. Their v0.7.18 maker (no Linux snapshots yet, so it
+  never stopped by itself) started at 05:34 UTC on 12-11, 3 minutes after their last game, with launcher 0.2.43; they
+  found the file on 12-15 at 04:24 UTC (56 GiB is about 160 KB/s over those 4 days). The launcher ended a maker only
+  with SIGTERM, from its own 2-minute timer or a launch, and took it as ended at once; EmissaryRecomp takes SIGTERM as
+  its window's close, which the game's thread handles, and nothing at all ended a maker when the launcher quit. Now
+  the launcher kills every maker still running when it quits (dolphin/maker_process.ts killMakersNow, on app `quit`
+  and process `exit`), and a maker still running 5 s after its SIGTERM gets SIGKILL. The recomp
+  (brawlonline/windows-build, runtime main.cpp, recomp 1ebfbf2) ends a maker itself 150 s after its start (exit 0x4e, from a thread
+  of its own), and every run's console.log goes on in a new file every 64 MiB: a run keeps console-start.log,
+  console-prev.log and console.log at most. What the maker printed is not known (the file was not sent).
 - **macOS, checked** (Sarah's Mac, 2026-12-11, recomp 3424fc8 with the v0.7.18 lock's core): the hidden makers of
   Project+ and vBrawl kept their snapshots (90 MB) and quit 4 s in; a hidden Project+ switched to vBrawl, Project+
   and vBrawl again (harness `switch_game`), 240-280 ms a load, the build key following, the game running on and

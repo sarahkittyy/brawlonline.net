@@ -130,6 +130,7 @@ import {
   recordCardInPlace,
 } from "./install/sd_card_in_place";
 import { DolphinInstance, MacOsRosettaRequiredError, PlaybackDolphinInstance } from "./instance";
+import { endMaker, trackMaker } from "./maker_process";
 import { activeCardCodes, extractCardCodes } from "./mods/card_codes";
 import { fighterRelocFix } from "./mods/fighter_relocs";
 import { findModTextures } from "./mods/mod_textures";
@@ -2321,6 +2322,7 @@ export class DolphinManager {
       stdio: "ignore",
       windowsHide: true,
     });
+    trackMaker(child);
     try {
       if (child.pid) {
         os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
@@ -2335,12 +2337,12 @@ export class DolphinManager {
         resolve(ok);
       };
       const onAbort = () => {
-        child.kill();
+        endMaker(child, (m) => log.warn(m));
         done(false);
       };
       const timer = setTimeout(() => {
         log.warn(`The game switch snapshot maker of ${target.name} took too long: ended`);
-        child.kill();
+        endMaker(child, (m) => log.warn(m));
         done(false);
       }, SNAPSHOT_MAKER_TIMEOUT_MS);
       signal.addEventListener("abort", onAbort);
@@ -2451,6 +2453,7 @@ export class DolphinManager {
         stdio: "ignore",
         windowsHide: true,
       });
+      trackMaker(child);
       try {
         if (child.pid && !waiting) {
           os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL);
@@ -2465,12 +2468,12 @@ export class DolphinManager {
           resolve(ok);
         };
         const onAbort = () => {
-          child.kill();
+          endMaker(child, (m) => log.warn(m));
           done(false);
         };
         const timer = setTimeout(() => {
           log.warn(`EmissaryRecomp's game switch snapshot maker of ${target.name} took too long: ended`);
-          child.kill();
+          endMaker(child, (m) => log.warn(m));
           done(false);
         }, SNAPSHOT_MAKER_TIMEOUT_MS);
         if (signal.aborted) {
