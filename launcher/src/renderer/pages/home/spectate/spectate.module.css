@@ -5,6 +5,9 @@
   padding: 20px;
   box-sizing: border-box;
   overflow: hidden auto;
+
+  /* The list keeps its rows in view itself (KeepRowsInView): Chromium's own anchoring would move them twice. */
+  overflow-anchor: none;
 }
 
 /* Wider than 1200px the columns would drift apart: the list stays 1200px wide, centered. Clipped 10px out from its

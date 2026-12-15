@@ -1771,6 +1771,29 @@ player's and where the first came from, and whether our packets were marked. Tes
 each other 3.04 s in; one drops: it hears the other but gets no pongs, so it unmarks; nothing
 arrives: the new 20 s line). Whole-machine sessions (Other Games) are unchanged.
 
+**A player whose datagrams come is not dropped for silence; the barrier's burst goes unmarked
+(bug report #731, 2026-12-15).** The same two players as #336 and #574 (Linux host on a 4G router in
+Australia, Windows joiner on a UK mobile network, 360-380 ms, both on the recomp with both fixes):
+game 1 of a room played, then 10 of the next 13 games ended at the barrier "nothing from P2 for 7191 ms" with
+nothing at all from the joiner, which had dropped the host 7.2 s after the host's (or its own)
+barrier. In the 4 that started, the joiner took 2.6-4.7 s to get the host's barrier message (13
+pieces) whole, where one round trip would do. Two changes:
+- The session's silence check drops a player only when nothing at all came from it for the timeout,
+  not when no message came whole: its pieces and pings show it is there. It logs once "no whole
+  message from P<n> for <ms> ms, but <k> datagrams from it ...: still waiting on it", and "P<n>'s
+  messages come whole again". The barrier and the joiner's wait for the host's setup still give up
+  after 60 s.
+- A state message over four small pieces (`BULK_STATE_SIZE`, in practice the host's at the
+  barrier, over 1 Mbit/s) goes unmarked (`SetStateBulk`), as a whole-machine session's machine image
+  does; the mark comes back when it is small again (not after `CheckMarking`). Likely, not proven:
+  2-player matches that never started a game went from 7.4 % to 11.0 % for Linux hosts (DSCP 46)
+  after the mark shipped (2026-11-19), 6.3 % to 5.8 % for Windows hosts, 10.8 % to 10.4 % for macOS.
+Tested: netsim spikes take `min_size` (only datagrams that large are hit);
+`test_a_player_whose_messages_come_whole_late_is_not_dropped` drops every datagram of 500 bytes or
+more for 12 s from game 1's stage pick. Before: the joiner logs "nothing from P1 ... 138 of them
+pieces ... unfinished: 1 of 13 pieces" and the host then the report's line; after: both wait and the
+match runs.
+
 ## Display lists are preprocessed once (2026-11-17)
 
 **Why.** With the deterministic GPU thread (gameplay sessions, replays and spectating, whole-machine sessions) the CPU thread preprocesses every command before the GPU thread runs it, so that what the game can see of the GPU (PE tokens, draw done, the GPU's time) happens at the same emulated time on every machine. For a display list that is two jobs: copy the list into the aux FIFO (the GPU thread runs the copy, since guest memory can change before it gets there) and parse every command in it. A P+ pass that draws calls 611 display lists, 320 KiB (Final Destination, Mario and Marth), nearly all the same models and materials as the pass before; hidden re-run passes (above) call none. Before this change (main at 83fc6b35) this preprocessing was ~12% of the CPU thread at rollback distance 2 (perf, FD replay), about 170 us of every pass that draws, and every frame's shown pass draws.

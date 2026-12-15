@@ -41,6 +41,7 @@ import chipStyles from "@/pages/play/game_chips/game_chips.module.css";
 import { useStageIcon } from "@/pages/rulesets/stages_section";
 import { DEFAULT_THEME_COLOR } from "@/styles/theme_color";
 
+import { KeepRowsInView, scrollParent } from "./keep_rows_in_view";
 import { SpectateMessages as Messages } from "./spectate.messages";
 import styles from "./spectate.module.css";
 
@@ -180,17 +181,6 @@ function useRowsShown(total: number): { shown: number; marker: (el: HTMLElement 
   }, [el, shown]);
   // Without IntersectionObserver (tests) every row shows.
   return { shown: typeof IntersectionObserver === "undefined" ? total : Math.min(shown, total), marker };
-}
-
-/** The nearest ancestor that scrolls up and down; null for the window. */
-function scrollParent(el: HTMLElement): HTMLElement | null {
-  for (let p = el.parentElement; p; p = p.parentElement) {
-    const overflow = getComputedStyle(p).overflowY;
-    if (overflow === "auto" || overflow === "scroll") {
-      return p;
-    }
-  }
-  return null;
 }
 
 const NO_STREAMS: ReadonlyMap<string, TwitchStream> = new Map();
@@ -340,6 +330,8 @@ export const SpectateView = ({
     return sortLiveGames(shown, sort);
   }, [state, search, searching, featuredId, pickedGames, sort]);
   const rows = useRowsShown(listed.length);
+  const listRef = useRef<HTMLUListElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
   const watchedId = watching && watching.status !== "idle" && watching.status !== "error" ? watching.stream : null;
   // With the Twitch row's cards showing, the featured game is a card beside them, one band for both (so the live
   // games below keep their room); else the wide box under the row's heading.
@@ -359,6 +351,7 @@ export const SpectateView = ({
     <ClockProvider now={now}>
       <GameArtContext.Provider value={gameArt}>
         <StreamsContext.Provider value={streamOf}>
+          <KeepRowsInView listRef={listRef} barRef={barRef} listKey={`${sort}|${search}|${pickedGames.join(",")}`} />
           <div className={styles.block}>
             <div className={styles.head}>
               <h1 className={styles.title}>{ShellMessages.spectate()}</h1>
@@ -397,7 +390,7 @@ export const SpectateView = ({
             )}
             {/* The list's own bar, under the Twitch row and the featured game, with its search and sort; it stays at the
             top while the page scrolls, so the list gets the page. */}
-            <div className={styles.bar}>
+            <div ref={barRef} className={styles.bar}>
               <h2 className={styles.barHeading}>{Messages.liveGames()}</h2>
               {filterGames.length > 1 && renderGameFilter()}
               {state.kind === "ready" && <div className={styles.barControls}>{renderListControls()}</div>}
@@ -605,9 +598,9 @@ export const SpectateView = ({
           );
         }
         return (
-          <ul className={styles.list}>
+          <ul ref={listRef} className={styles.list}>
             {listed.slice(0, rows.shown).map((game) => (
-              <li key={game.id}>
+              <li key={game.id} data-game-id={game.id}>
                 <LiveGameRow
                   game={game}
                   own={uid != null && game.players.some((p) => p.uid === uid)}
