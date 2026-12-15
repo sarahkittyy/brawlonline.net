@@ -545,6 +545,20 @@ tests, `ppo-dolphin`'s launch golden, `ppo-accounts`' wire, endpoints and payloa
 app's update feed test) run a failed case again only when `ppo_common::testing::loopback`'s
 watcher saw a connection not get through while it ran. Off Windows they stay on TCP.
 
+Windows, 2026-12-15, after the last packages (the 300 s request limits, the tests off TCP
+loopback, the odd payloads' leftovers, the request order of the start's two account requests,
+1xx and 205 answers, and the seven differences a last run of both launchers through the real
+flows found): the whole workspace again, one package at a time: 2,186 tests passed, none
+failed, 6 ignored. Twenty-two packages passed in the first run; `ppo-brawlback` (16 manager
+tests) and `ppo-http` (the Electron HTTP/2 golden) ran into a stretch of more than ten minutes
+in which no connection to 127.0.0.1 got through, and passed whole when run again alone (160
+with no case run again; 13). A likely source of these stretches, found the same day and not
+removed (the processes are another session's): an old staging instance of 2026-11-25
+(`run\staging-emissary` in the main checkout: `accounts.exe` and `mm.exe`) whose database is
+gone; both have tried to connect to its closed port, 127.0.0.1:54839, every three seconds
+since, and a loop of connects to a closed port is one of the two things measured to start a
+stretch.
+
 | # | Package | TypeScript | Crate | Status |
 |---|---------|------------|-------|--------|
 | 0 | Foundation: shell, bridge, sidecar, ipc, core, parity tools | - | `app`, `ppo-ipc`, `ppo-core` | done |
