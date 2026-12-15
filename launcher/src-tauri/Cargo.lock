@@ -3721,6 +3721,7 @@ dependencies = [
 name = "ppo-dolphin"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "futures",
  "libc",
  "ppo-brawl-assets",
@@ -3779,6 +3780,7 @@ dependencies = [
  "ppo-core",
  "ppo-dolphin-base",
  "ppo-dolphin-install",
+ "ppo-http",
  "ppo-ipc",
  "ppo-settings",
  "serde",
@@ -3889,6 +3891,7 @@ version = "0.1.0"
 dependencies = [
  "brotli-decompressor 5.0.3",
  "flate2",
+ "ppo-http",
  "ring",
  "rustls",
  "rustls-platform-verifier",
