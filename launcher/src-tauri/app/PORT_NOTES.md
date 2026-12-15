@@ -1643,3 +1643,32 @@ The owner decides on the differences left ("Differences that remain") and on the
 start's lifetime and Chromium's `Preferences` (section 4 above); after that, delete
 `sidecar.rs`, `src/tauri/sidecar` and the `node`/`mixed` backends, and run the packaged build's
 checks of "Packaging (23)" on a second machine.
+
+## Odd payloads of the app's own channels (not swept yet)
+
+What the app registers itself (`shell.rs`, `life.rs`, `install_modules.rs`) and the original's
+handler of each, read 2026-12-14. Since the IPC values change (64854a104) the bridge runs
+utils/ipc.ts's hash in the page after a Rust handler answered, so a BigInt or a cycle anywhere in
+a payload rejects as in Electron for every channel below that is an `invoke`.
+
+| Channel | Original | Odd payloads in the port |
+|---|---|---|
+| `takeBrawlLinks` (invoke) | main.ts: ignores the payload, `{ links: pending.splice(0) }` | the same (`handle` with a `Value`: any payload is taken) |
+| `showOpenDialog` (invoke) | main/setup.ts: `dialog.showOpenDialog(options)`, `{ canceled, filePaths }` | typed `OpenDialogOptions`: a payload of another shape is refused with the registry's text. Electron's own checks (seen running Electron 34 with its dialog binding replaced, below): `null`/undefined is `{ title: "Open", properties: openFile }`; a number or a text is taken as no options (title ""); `properties` not a list is "TypeError: Properties must be an array"; `title` not text "TypeError: Title must be a string"; `defaultPath` not text "TypeError: Default path must be a string"; `filters: 5` is passed on to the native side as it is (what the native conversion then does is not known: it would open a dialog) |
+| `openInNewBrowserWindow` (invoke) | main/setup.ts: `({ url })` destructured, `new URL(url)` in browser_window_manager.ts (V8's "Invalid URL" TypeError), `{ success: true }` | typed `UrlArg`: no payload, null and a url that is not text are refused with the registry's text instead of V8's destructuring and URL errors |
+| `onDragStart` (send) | main/setup.ts: `event.sender.startDrag({ files, icon })` with the page's value as it came (what Electron does with files that are not a list of texts: not tried) | a list that does not parse is an empty drag, nothing logged |
+| `getAppBootstrapSync`, `takeLegacyLocalStorage` (sendSync) | no payload read | the same |
+| `__ELECTRON_LOG__` (send and invoke) | electron-log's main side | ppo-platform's `log::renderer` (its own tests) |
+| `ppo:*` | the bridge's own (Electron's preload calls `shell` and `fs` itself) | `ppo:shell.*` and `ppo:fs.pathExists` take `{ path }`/`{ url }` typed: a value that is not text is refused here with the registry's text; what Electron's `shell` does with it (the preload passes the page's value on) was not compared |
+
+The plan: an Electron-run golden as `crates/common/tests/golden/payload_clone.golden.js`, with
+`process._linkedBinding("electron_browser_dialog").showOpenDialog` replaced by a recorder (the
+object is not frozen; Electron's `dialog.showOpenDialog` hands it the settings it made: title,
+buttonLabel, defaultPath, filters, message, securityScopedBookmarks, window, properties as a bit
+set) and `BrowserWindow` creation recorded for `openInNewBrowserWindow` (the handler's two lines
+copied, as setup.ts cannot run alone here), each channel given `tools/golden/payload_cases.ts`'s
+matrix. On the Rust side `dialog.rs` split into `settings_of(payload: &JsValue) -> Result<Settings,
+IpcError>` (Electron's checks, compared with the golden) and the platform's `show(&Settings)`; the
+handlers on `handle_wire`. Not reachable without a real dialog: what Electron's native conversion
+does with a field it passes on unchecked (`filters: 5` was seen passed on; `buttonLabel` and
+`message` of another type were not tried).
