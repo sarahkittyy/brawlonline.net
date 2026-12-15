@@ -129,8 +129,9 @@ impl FileTransport {
     /// transport.archiveLogFn: the file takes its `.old` name; when it cannot, only its end is kept.
     fn archive(&self, state: &mut State, report: &dyn Fn(&str, Option<String>)) {
         let old_path = archive_path(&self.path);
-        if let Err(err) = std::fs::rename(&self.path, &old_path) {
-            report("Could not rotate log", Some(crate::node_error::message(&err, "rename", &self.path, Some(&old_path))));
+        // (libuv's rename: MoveFileExW, which fails on an .old file another program has open)
+        if let Err(err) = ppo_common::node_fs::rename_sync(&self.path, &old_path) {
+            report("Could not rotate log", Some(err.message));
             let quarter_of_max_size = (self.max_size as f64 / 4.0).round() as u64;
             self.crop(state, quarter_of_max_size.min(256 * 1024), report);
         }

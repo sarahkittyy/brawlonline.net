@@ -71,6 +71,13 @@ node_modules/electron/dist/electron.exe src-tauri/crates/platform/tests/golden/e
     (then copy <scratch>/electron_log.json to tests/golden/)
 ```
 
+The renames (the log's rotation to main.old.log, the legacy userData folder, the AppImage's name) are ppo-common's
+`node_fs::rename_sync`, libuv's (MoveFileExW on Windows): Rust's POSIX rename replaced a main.old.log another
+program has open shared for delete, where the original's fails and keeps the log's end
+(`tests/electron_log.rs`' `a_log_whose_old_log_another_program_has_open_keeps_its_end`, not in the original's
+tests, failed with it). `legacy_user_data::Fs::rename` answers Node's error (`NodeError`) instead of an
+`io::Error`.
+
 ## How the app should call this at start
 
 In main.ts's order. `startup::start` does steps 1 to 6 in one call.

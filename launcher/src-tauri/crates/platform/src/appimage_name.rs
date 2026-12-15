@@ -37,13 +37,10 @@ pub fn do_install_keeping_app_image_name<U: AppImageInstaller>(updater: &mut U, 
     }
     let running_name = running.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let renamed = downloaded.parent().map(|dir| dir.join(&running_name)).unwrap_or_else(|| PathBuf::from(&running_name));
-    if let Err(err) = std::fs::rename(&downloaded, &renamed) {
+    if let Err(err) = ppo_common::node_fs::rename_sync(&downloaded, &renamed) {
         // The original passes the Error as a second argument: the line ends with its stack, of which
         // the first line is this.
-        LOG.warn(format!(
-            "Could not give the update the AppImage's name {running_name}: Error: {}",
-            crate::node_error::message(&err, "rename", &downloaded, Some(&renamed))
-        ));
+        LOG.warn(format!("Could not give the update the AppImage's name {running_name}: Error: {}", err.message));
         return updater.do_install(options);
     }
     LOG.warn(format!("Installing the update as {}", running.display()));

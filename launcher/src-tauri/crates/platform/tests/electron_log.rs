@@ -274,6 +274,39 @@ fn a_log_that_cannot_take_its_old_name_keeps_its_end() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+// The same with main.old.log a file another program (a log viewer) holds open shared for delete:
+// libuv's rename (MoveFileExW, ppo-common's `node_fs::rename_sync`) cannot replace it, so the log
+// keeps its end as above. Rust's rename (POSIX semantics) replaced it.
+#[cfg(windows)]
+#[test]
+fn a_log_whose_old_log_another_program_has_open_keeps_its_end() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let golden = golden();
+    let eol = text(&golden, "eol");
+    let time = time_of(&golden["time"]);
+    let millis = golden["fixedMillis"].as_i64().unwrap();
+    let dir = scratch("old-held");
+    let path = dir.join("old-held").join("main.log");
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(archive_path(&path), "an older log").unwrap();
+    // FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE.
+    let held = std::fs::OpenOptions::new().read(true).share_mode(1 | 2 | 4).open(archive_path(&path)).unwrap();
+    let transport = FileTransport::with_max_size(path.clone(), "silly", golden["blocked"]["maxSize"].as_u64().unwrap());
+    let label_length = golden["rotation"]["labelLength"].as_u64().unwrap() as usize;
+    let reports = std::cell::RefCell::new(Vec::new());
+    for line in golden["rotation"]["lines"].as_array().unwrap() {
+        let message = Message::new("info", Some("dolphin/manager".into()), millis, vec![Arg::text(line.as_str().unwrap())]);
+        transport.write(&message, label_length, &|problem, _| reports.borrow_mut().push(problem.to_string()));
+    }
+    drop(held);
+    let expected = text(&golden["blocked"], "main").replace(&stamp(&time), &stamp(&local_time(millis))).replace(eol, EOL);
+    assert_eq!(read(&path), expected);
+    assert!(!reports.borrow().is_empty());
+    assert!(reports.borrow().iter().all(|problem| problem == "Could not rotate log"), "{:?}", reports.borrow());
+    assert_eq!(read(&archive_path(&path)), "an older log");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn the_pages_question_is_answered_as_the_main_process_answered_it() {
     let golden = golden();

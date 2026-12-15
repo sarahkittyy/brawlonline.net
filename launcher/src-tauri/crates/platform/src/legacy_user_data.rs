@@ -9,7 +9,7 @@
 //!
 //! Port of `main/legacy_user_data.ts`.
 
-use std::io;
+use ppo_common::node_error::NodeError;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,7 +26,8 @@ pub enum LegacyUserDataResult {
 pub trait Fs {
     fn exists(&self, path: &Path) -> bool;
     fn is_directory(&self, path: &Path) -> bool;
-    fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
+    /// `renameSync`, failing with Node's error.
+    fn rename(&self, from: &Path, to: &Path) -> Result<(), NodeError>;
 }
 
 /// The real file system.
@@ -41,8 +42,9 @@ impl Fs for RealFs {
         std::fs::metadata(path).map(|m| m.is_dir()).unwrap_or(false)
     }
 
-    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
-        std::fs::rename(from, to)
+    /// libuv's rename (ppo-common's `node_fs::rename_sync`: MoveFileExW on Windows).
+    fn rename(&self, from: &Path, to: &Path) -> Result<(), NodeError> {
+        ppo_common::node_fs::rename_sync(from, to)
     }
 }
 
@@ -69,7 +71,7 @@ pub fn migrate_legacy_user_data_with(user_data_dir: &Path, legacy_names: &[Strin
         return match fs_impl.rename(&from, user_data_dir) {
             Ok(()) => LegacyUserDataResult::Moved { from, to: user_data_dir.to_path_buf() },
             Err(err) => LegacyUserDataResult::Kept {
-                error: crate::node_error::message(&err, "rename", &from, Some(user_data_dir)),
+                error: err.message,
                 from,
                 to: user_data_dir.to_path_buf(),
             },
@@ -166,10 +168,10 @@ mod tests {
             fn is_directory(&self, path: &Path) -> bool {
                 RealFs.is_directory(path)
             }
-            fn rename(&self, _: &Path, _: &Path) -> io::Result<()> {
+            fn rename(&self, _: &Path, _: &Path) -> Result<(), NodeError> {
                 // The original's fake throws `new Error("EBUSY: resource busy or locked")`: an error
                 // whose message is taken as it is.
-                Err(io::Error::other("EBUSY: resource busy or locked"))
+                Err(NodeError::plain("EBUSY: resource busy or locked"))
             }
         }
 
