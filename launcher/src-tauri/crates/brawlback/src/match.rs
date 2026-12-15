@@ -453,5 +453,8 @@ async fn write_private(file: &str, text: &str) -> InstallResult<()> {
     use tokio::io::AsyncWriteExt;
     let mut out = options.open(file).await.map_err(|e| InstallError::io(&e, "open", file))?;
     out.write_all(text.as_bytes()).await.map_err(|e| InstallError::io_call(&e, "write"))?;
+    // tokio's File hands the bytes to a thread of its own: write_all can return before they are
+    // in the file. fs.promises.writeFile resolves when they are (Dolphin reads the ticket at once).
+    out.flush().await.map_err(|e| InstallError::io_call(&e, "write"))?;
     Ok(())
 }
