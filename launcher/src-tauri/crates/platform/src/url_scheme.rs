@@ -59,13 +59,17 @@ pub fn linux_desktop_entry(app_image_path: &str) -> String {
 /// a command that could not start or did not end with 0.
 #[cfg_attr(not(all(unix, not(target_os = "macos"))), allow(dead_code))]
 fn run_xdg_mime(args: &[String]) -> Result<(), String> {
-    match std::process::Command::new("xdg-mime").args(args).stdin(std::process::Stdio::null()).output() {
-        Err(err) => {
-            let code = err.raw_os_error().map_or("UNKNOWN", |os| crate::node_error::uv_code(os).0);
-            Err(format!("spawn xdg-mime {code}"))
-        }
-        Ok(output) if output.status.success() => Ok(()),
-        Ok(output) => Err(format!("Command failed: xdg-mime {}\n{}", args.join(" "), String::from_utf8_lossy(&output.stderr))),
+    exec_file_message("xdg-mime", args)
+}
+
+/// `execFile(program, args, (err) => ...)` as Node runs it (ppo-common's node_exec: its pipes, the
+/// environment, the error's text: "spawn <program> <CODE>", "Command failed: <program> <args>\n
+/// <stderr>"): `Err(err.message)`. register() runs it from the setup's thread, so it waits here.
+#[cfg_attr(not(all(unix, not(target_os = "macos"))), allow(dead_code))]
+fn exec_file_message(program: &str, args: &[String]) -> Result<(), String> {
+    match ppo_common::node_exec::exec_file_blocking(program, args, &ppo_common::node_exec::ExecFileOptions::default()) {
+        Ok(result) => result.error.map_or(Ok(()), |err| Err(err.message)),
+        Err(thrown) => Err(thrown.message),
     }
 }
 
@@ -338,6 +342,33 @@ mod tests {
         for case in cases {
             assert_eq!(linux_desktop_entry(case["input"].as_str().unwrap()), case["output"].as_str().unwrap());
         }
+    }
+
+    /// xdg-mime run as the original's execFile runs it, with stand-ins (shell scripts) for it.
+    #[cfg(unix)]
+    #[test]
+    fn xdg_mime_is_run_as_nodes_exec_file() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = crate::test_support::scratch("url-scheme-xdg-mime");
+        let program = |name: &str, body: &str| {
+            let file = dir.join(name);
+            std::fs::write(&file, format!("#!/bin/sh\n{body}\n")).unwrap();
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+            file.to_string_lossy().into_owned()
+        };
+        let args: Vec<String> = vec!["default".into(), linux_desktop_file(), format!("x-scheme-handler/{URL_SCHEME}")];
+        let seen = dir.join("seen");
+        let ok = program("ok", &format!("printf '%s|' \"$@\" > '{}'", seen.display()));
+        assert_eq!(exec_file_message(&ok, &args), Ok(()));
+        assert_eq!(std::fs::read_to_string(&seen).unwrap(), format!("default|{}|x-scheme-handler/{URL_SCHEME}|", linux_desktop_file()));
+        let failed = program("failed", "echo 'xdg-mime: no method available' >&2; exit 3");
+        assert_eq!(
+            exec_file_message(&failed, &args),
+            Err(format!("Command failed: {failed} {}\nxdg-mime: no method available\n", args.join(" ")))
+        );
+        let missing = dir.join("missing").to_string_lossy().into_owned();
+        assert_eq!(exec_file_message(&missing, &args), Err(format!("spawn {missing} ENOENT")));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
