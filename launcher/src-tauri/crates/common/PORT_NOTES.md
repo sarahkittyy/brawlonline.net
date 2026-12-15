@@ -272,6 +272,22 @@ does); `stdio: "inherit"` and extra descriptors (no caller uses them); `uid`/`gi
 decode only where a piece ends inside a multi-byte character, and the original itself varies there
 with timing; execFile's own decode (`setEncoding`) does not, and `node_exec` decodes as it does.
 
+## Tests that connect to this computer over TCP (`testing::loopback`)
+
+On the PC the port is developed on, connections of this computer to itself stop getting through in
+stretches (measured 2026-12-14 with plain Python: every connect given 0.5 s failed from 22:26:51 to
+22:34:21, to 127.0.0.1, ::1, 127.0.0.2 and the PC's own address alike, to a listener open for an hour
+as to one just opened; outside such stretches 0 of hundreds failed). Warming a new listener does not
+help. A test's stand-in server is best behind a named pipe (ppo-http's `socketPath`, see the social,
+spectate, dolphin-install and accounts tests). Where the code under test must connect over TCP,
+`testing::loopback` runs a watcher in the test process (a connect to its own listener every 200 ms)
+and `again_when_held_up` / `checked_again_when_held_up` / `again_when_held_up_blocking` run a failed
+case again only if the watcher saw a connection not get through while it ran, after connections get
+through again (at most 3 times, each wait at most 10 minutes); each run again is printed on stderr
+past the harness' capture with the failure it follows. A case that fails while connections get
+through fails at once. Its own tests: `testing::loopback::tests` (the rule, with the watcher's
+answers given).
+
 ## Building while other crates are being made
 
 `cargo test -p ppo-common` in the shared workspace fails whenever another crate's folder exists

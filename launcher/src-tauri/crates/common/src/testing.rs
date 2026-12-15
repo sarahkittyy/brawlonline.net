@@ -235,6 +235,8 @@ pub fn without_key_order(value: &Value) -> Value {
     }
 }
 
+pub mod loopback;
+
 /// `process.platform` of the system the tests run on: "win32", "darwin" or "linux".
 pub const PLATFORM: &str = if cfg!(windows) {
     "win32"
