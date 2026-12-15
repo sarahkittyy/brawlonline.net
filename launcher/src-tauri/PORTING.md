@@ -304,17 +304,11 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   (Node writes U+FFFD too) but the clip's path in the settings file and the path the page gets
   have U+FFFD where the original keeps the half pair; the three "failed to create worker / pool /
   manager" lines are ported but nothing can make them appear on either side.
-- `ppo-dolphin-base` (the full list is in its `PORT_NOTES.md`, "Where the port differs"): a failed
-  file call has Node's text and code (71 golden calls), but `remove_tree` of a file another
-  program holds open and `move_tree`'s delete after a copy remove the name at once where Node
-  leaves it pending and fails with EPERM (a Node-style delete in `ppo-common`: being done), and
-  six writes still rename as Rust does; `game_data` and `dolphin_tool` decode a
+- `ppo-dolphin-base` (the full list is in its `PORT_NOTES.md`, "Where the port differs"): `game_data` and `dolphin_tool` decode a
   child's output whole (Node: each piece the pipe gave it, so the original itself varies where a
   read cuts a multi-byte character); `mp4_concat` fails as the original past V8's argument
   limit, taken as 124,850 samples a track where the original's own limit moved between 124,850
   and 124,882 from run to run.
-- `ppo-brawl-assets`: `default_exec` is not compared with Node off Windows, nor for a program
-  that fails while printing nothing.
 - `ppo-settings`: a stored value of the wrong type read through the typed `get()` is the default
   (the original hands back what is stored; `get_value()`, the file and the messages are exact);
   two subscribers of one change may write Dolphin.ini in the other order; the atomic write's temp
@@ -362,17 +356,20 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   not parse as `ModBuild` fails with a TypeError; the snapshot maker's NAND copy is Node 20's
   `fs.cp` (links made as links), with the EPERM a PC without the right to make links would give
   unproved (this PC has it); replays are resolved all at once with one shared cache as the
-  original's, but no golden counts the file reads. Not proved by a golden: EmissaryRecomp
-  starting and its close branches (being done); a card of another real Project+ release or a
+  original's, but no golden counts the file reads. EmissaryRecomp's start and close branches have golden steps
+  but four (a close asked for and made in time: the stand-in has no window to close; a replay
+  in EmissaryRecomp; a program that cannot start; an update downloaded before Play). Not proved
+  by a golden: a card of another real Project+ release or a
   supported mod (their check is the sha256 of the release's real files).
 - `ppo-ipc` and the bridge: a value the page passes reaches a handler as Electron's structured
-  clone gives it (58 kinds of value recorded from Electron; undefined, null, holes, NaN, -0,
-  BigInt, Date, Map, Set, bytes, what cannot be cloned) but an object that contains itself (the
-  bridge refuses it) and RegExp, `new Boolean`, `new String` (sent as plain objects); a handler
-  on the typed path still reads null and undefined alike, the ones that can tell use
-  `Registry::handle_wire`. Odd payloads are proved channel by channel for replays, mods, games,
-  Project Punch, settings, and for null in social, spectate and game assets; the sweep of the
-  other crates is being done.
+  clone gives it (67 kinds of value recorded from Electron: undefined, null, holes, NaN, -0,
+  BigInt, Date, Map, Set, bytes, RegExp, wrapper objects, an object that contains itself, what
+  cannot be cloned); a shared object that is no cycle is sent twice (only `===` could tell), and
+  a property read through a cycle is undefined on the Rust side. Odd payloads are proved channel
+  by channel against the real `setup.ts` for replays, mods, games, Project Punch, settings,
+  emissary, spectate, game assets, social, main, Brawlback, accounts (whole payloads) and the
+  app's own channels; being done: Discord's two channels, the Dolphin manager's, accounts field
+  by field, the mods leftovers.
 - The app (`app/PORT_NOTES.md`, "Closing (22d)"): a lone surrogate in a stored key or value
   arrives as U+FFFD, and what the Electron launcher stores after the first start is not carried
   again; Tauri's own names on `window` (`__TAURI_INTERNALS__`, `__TAURI_EVENT_PLUGIN_INTERNALS__`,
@@ -383,10 +380,19 @@ until it is fixed or moved to the list above. (Each crate's `PORT_NOTES.md` has 
   (ten runs each) and leaves the same files but Chromium's `Preferences`, which only Electron's
   rewrites; it lives 0.26-2.0 s (Electron: 2.6-4.7 s), its lines carry no stack, and how its
   lines fall among the first launcher's depends on timing in both.
-- Rust's file calls that differ from libuv's on Windows and have no shared Node-like version
-  yet: `rename` onto a folder with files (ENOTEMPTY; Node: EPERM; `ppo-dolphin-mods` has
-  `node_rename.rs`), `remove_file` of a file another program has open (the name is freed at
-  once; Node keeps it until the file is closed; `ppo-dolphin-install` has a Node-style delete).
+- File calls: deletes, renames, copies and the atomic write are libuv's in every crate
+  (`ppo_common::node_fs`, proved against the launcher's Node by 164 + 112 golden cases on plain,
+  read-only and held files, folders in the way, links); `node_fs::rename`'s error names the
+  paths as given where Node makes them absolute; `ppo-social`'s `.bad` rename and `ppo-accounts`'
+  session store keep their own MoveFileExW; `ppo-game-assets`' refresh, `ppo-spectate` and the
+  app were switched without a held-file test; macOS and Linux have no golden for these.
+- Child processes: every program the main process starts on Windows is started as Node's
+  `spawn`/`execFile` start it (`ppo_common::node_spawn`, `node_exec`: the command line's
+  quoting, the environment without Windows' hidden names, flags, pipes, `maxBuffer`, `timeout`,
+  the error's fields; 35 golden starts and one from Electron, plus a golden per caller). Left:
+  a `.bat`/`.cmd` given as the Dolphin (Node throws; the port answers an error); the update
+  installer's fallback opens the folder with `explorer` (the original: `shell.openPath`); the
+  Unix side is tokio's spawn (differences from libuv listed in `crates/common/PORT_NOTES.md`).
 - `ppo-main` update engine (its `PORT_NOTES.md`, "Differences from the original"): its
   requests are Electron's `net`'s, line for line; no Chromium proxy discovery (and no proxy
   from the environment any more); js-yaml's error texts lack its `(line:col)` and
@@ -536,4 +542,4 @@ golden files were made in (America/New_York): `ppo-dolphin-base`'s date parse an
 | 24 | carrying a profile over | web storage, stored sessions (Electron safeStorage) | `app` | done (Windows: the page's localStorage is read from the Electron profile's LevelDB at the first start, and an old file:// profile's as `app_scheme.ts` does; sessions are read by `ppo-accounts`; KWallet, macOS Keychain and Secret Service unverified) |
 | 26 | update engine | what electron-updater does: feed check, download, signature, starting the installer | `ppo-main` (`update_engine`) | ported (Windows, compared with Electron 34 running electron-updater; Linux by golden only; macOS install not ported: open question) |
 | 27 | requests byte for byte | one HTTP client in `ppo-common` that writes a request as Node's fetch (undici) or Electron's `net` writes it: header names' case and order, no header of the Rust client's own; every crate's requests through it; `ppo-main`'s helper copies moved to `ppo-common` | `ppo-http` (new crate, so that no shared crate is edited while others build against it), then every crate that makes requests | the client: done (Windows) for the three stacks in use, each byte for byte against the real stack by golden runs: Node's fetch and Node's http (166 cases), Electron's net over HTTP/1.1 (109) and HTTP/2 (131), a server that stalls (6: the 10 s connect timeout covers the TLS handshake, as undici's), the ports each stack refuses before connecting; a golden case is run again only when this PC's loopback held the connection up (the test says how often). The crates' switch: `ppo-common`'s `node_fetch` is this client, and with it `ppo-emissary`, `ppo-dolphin-games`, `ppo-project-punch`, `ppo-brawlback` (the warm-up try through Node's http), `ppo-dolphin-mods` and `ppo-dolphin-install`, whose goldens now compare each request's lines exactly. Then `ppo-social`, `ppo-accounts`, `ppo-spectate` (Node's fetch), `ppo-main`'s update engine and the game-art search (Electron's net) and `ppo-brawlback`'s WebSocket handshake (Node's http): no crate sends a request through reqwest or hyper any more. Before the switch social, spectate and the update engine sent header names lower-cased in another order (the update feed also an extra `accept` and no zstd); accounts and the handshake already matched. Left: `ppo-brawlback`'s `PageFetch` is still a trait of its own (structure only), and `ppo-spectate`'s endpoints golden records four headers lower-cased |
-| 25 | one copy of each helper | the ported crates' private `js`, `node_path`, `node_fs`, date and JSON helpers moved into `ppo-common` | `ppo-common` and the ported crates | done for replays, dolphin_base, brawl_assets, social, settings; left: `ppo-main`'s copies, the four JSON writers, V8's sort past 64 items, `parseFloat`, `path.parse`, the type duplicates (`crates/common/PORT_NOTES.md`); the number writers of social, spectate, accounts and replays that only feed the page (the shared one is `ppo_common::js_number`); whether a sqlite REAL column read as a serde float is ever written to a file; `ppo-brawlback`'s manager tests reach their stand-in server over 127.0.0.1 and failed 28 at once under load (they pass alone): a named pipe, as `ppo-social`'s; the golden tests that need the golden files' time zone; key order: every crate's tests now compare JSON with key order (`ppo_common::testing`; no difference in the port turned up outside the Dolphin crates, six tests were wrong themselves), left there: `ppo-social`'s `tests/payload.rs` and `shared_files.rs`, comparisons of values inside structs or tuples, and reading each page-facing `Serialize` struct that no golden covers against the TypeScript (seven read, all the same); tests that fail at times: `ppo-project-punch`'s endpoints golden (steps 61 and 63, one state event fewer: timing in the port, 3 of 7 runs), `ppo-dolphin-install`'s release golden ("a stale zip discarded", once under load); child processes of emissary, brawlback, mods, main, install, brawl_assets, common, platform and the app's shell are started with std's or tokio's `Command`, not `node_spawn` |
+| 25 | one copy of each helper | the ported crates' private `js`, `node_path`, `node_fs`, date and JSON helpers moved into `ppo-common` | `ppo-common` and the ported crates | done for replays, dolphin_base, brawl_assets, social, settings; left: `ppo-main`'s copies, the four JSON writers, V8's sort past 64 items, `parseFloat`, `path.parse`, the type duplicates (`crates/common/PORT_NOTES.md`); the number writers of social, spectate, accounts and replays that only feed the page (the shared one is `ppo_common::js_number`); whether a sqlite REAL column read as a serde float is ever written to a file; `ppo-brawlback`'s manager tests reach their stand-in server over 127.0.0.1 and failed 28 at once under load (they pass alone): a named pipe, as `ppo-social`'s; the golden tests that need the golden files' time zone; key order and undefined keys: every crate's tests compare what the page receives with key order and with the keys the original sends as undefined (`ppo_common::testing`); the passes found four real differences (a download-progress event's `phase`, a play answer's `skippedRelease`, a closed event's `replaced`, the ISO check's `path`) and every page-facing `Serialize` type was matched to a golden or read against the TypeScript; tests that failed at times are repaired (stand-in servers behind named pipes, the Project Punch install making the original's file calls in order, accounts' wire test closing its connections); left: `ppo-brawlback`'s auth tests still use 127.0.0.1 |
