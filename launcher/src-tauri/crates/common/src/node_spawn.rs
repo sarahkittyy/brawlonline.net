@@ -1028,25 +1028,77 @@ mod imp {
         }
     }
 
+    /// The environment block Node gives libuv (`envPairs`: "name=value" in the env object's key
+    /// order, not sorted off Windows), made before the fork.
+    struct EnvBlock {
+        _strings: Vec<std::ffi::CString>,
+        pointers: Vec<*const libc::c_char>,
+    }
+
+    // SAFETY: the pointers point into `_strings`, which the block owns and never changes; they are
+    // only read, in the child.
+    unsafe impl Send for EnvBlock {}
+    unsafe impl Sync for EnvBlock {}
+
+    impl EnvBlock {
+        fn new(env: &[(String, String)]) -> io::Result<EnvBlock> {
+            let strings = env
+                .iter()
+                .map(|(k, v)| std::ffi::CString::new(format!("{k}={v}")).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput)))
+                .collect::<io::Result<Vec<_>>>()?;
+            let mut pointers: Vec<*const libc::c_char> = strings.iter().map(|s| s.as_ptr()).collect();
+            pointers.push(std::ptr::null());
+            Ok(EnvBlock { _strings: strings, pointers })
+        }
+
+        /// libuv's uv__process_child_init: `environ = options->env`, just before its execvp.
+        /// In the child, after the fork: no allocation, one store.
+        fn install(&self) {
+            #[cfg(target_os = "macos")]
+            // SAFETY: _NSGetEnviron gives the address of the process's environ pointer.
+            unsafe {
+                *libc::_NSGetEnviron() = self.pointers.as_ptr() as *mut *mut libc::c_char;
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                extern "C" {
+                    static mut environ: *const *const libc::c_char;
+                }
+                // SAFETY: the child's own environ, set to a block that lives until the exec.
+                unsafe {
+                    environ = self.pointers.as_ptr();
+                }
+            }
+        }
+    }
+
     pub fn spawn(file: &str, args: &[String], options: &NodeSpawnOptions) -> io::Result<NodeChild> {
         let mut command = tokio::process::Command::new(file);
         command.args(args);
-        if let Some(env) = &options.env {
-            command.env_clear();
-            command.envs(env.iter().map(|(k, v)| (k, v)));
-        }
+        // std's Command keeps the variables it is given in a sorted map, so a child got them in
+        // name order where Node's comes with them in the env object's order. The block is put in
+        // place in the child instead (the command's own environment left alone, so std's execvp
+        // runs with it: PATH searched in the child's environment, as libuv's execvp does).
+        let env = options.env.as_deref().map(EnvBlock::new).transpose()?;
         if let Some(cwd) = &options.cwd {
             command.current_dir(cwd);
         }
         let stdio = |s: NodeStdio| if s == NodeStdio::Pipe { Stdio::piped() } else { Stdio::null() };
         command.stdin(stdio(options.stdio[0])).stdout(stdio(options.stdio[1])).stderr(stdio(options.stdio[2]));
-        if options.detached {
+        let detached = options.detached;
+        if detached || env.is_some() {
             // libuv's uv__process_child_init: setsid() for a detached child (a session of its own,
-            // not only a process group).
-            // SAFETY: setsid is async-signal-safe and touches nothing of the parent's.
+            // not only a process group), then `environ` set to the given block.
+            // SAFETY: setsid is async-signal-safe and touches nothing of the parent's; install only
+            // stores a pointer made before the fork.
             unsafe {
-                command.pre_exec(|| {
-                    libc::setsid();
+                command.pre_exec(move || {
+                    if detached {
+                        libc::setsid();
+                    }
+                    if let Some(env) = &env {
+                        env.install();
+                    }
                     Ok(())
                 });
             }
@@ -1091,6 +1143,21 @@ mod tests {
         let own = |name: &str| (name == "TEMP" || name == "WINDIR").then(|| format!("own {name}"));
         let entries: Vec<String> = ["Path=p", "a=3", "B=2", "zz=1"].iter().map(|s| s.to_string()).collect();
         assert_eq!(program_env(&entries, &upper, &own), ["a=3", "B=2", "Path=p", "TEMP=own TEMP", "WINDIR=own WINDIR", "zz=1"]);
+    }
+
+    /// Off Windows a child gets the environment in the order it was given, as libuv passes Node's
+    /// `envPairs` (std's Command would sort it: A, B, C). `env` prints its environment in order.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn gives_the_environment_in_its_order() {
+        use tokio::io::AsyncReadExt;
+        let env: Vec<(String, String)> = [("B", "1"), ("A", "2"), ("C", "3 4"), ("a", "5")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        let options = NodeSpawnOptions { env: Some(env), stdio: [NodeStdio::Ignore, NodeStdio::Pipe, NodeStdio::Ignore], ..Default::default() };
+        let mut child = spawn("/usr/bin/env", &[], &options).unwrap();
+        let mut out = String::new();
+        child.stdout.take().unwrap().read_to_string(&mut out).await.unwrap();
+        assert_eq!(child.wait_exit().await.unwrap().code, Some(0));
+        assert_eq!(out, "B=1\nA=2\nC=3 4\na=5\n");
     }
 
     /// `child.stdin.write(text); child.stdin.end()`: the program reads it to its end (findstr, which
