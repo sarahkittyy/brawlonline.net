@@ -235,6 +235,29 @@ pub fn without_key_order(value: &Value) -> Value {
     }
 }
 
+/// `process.platform` of the system the tests run on: "win32", "darwin" or "linux".
+pub const PLATFORM: &str = if cfg!(windows) {
+    "win32"
+} else if cfg!(target_os = "macos") {
+    "darwin"
+} else {
+    "linux"
+};
+
+/// The golden file to compare with on this system, for a golden whose original answers by
+/// platform: on Windows `name` itself (the file made there), elsewhere the file its script made on
+/// that system, `process.platform` put before the first `.json` (`install.json` is
+/// `install.darwin.json` on macOS, `x.json.gz` is `x.linux.json.gz` on Linux).
+pub fn platform_golden(name: &str) -> String {
+    if cfg!(windows) {
+        return name.to_owned();
+    }
+    match name.find(".json") {
+        Some(at) => format!("{}.{PLATFORM}{}", &name[..at], &name[at..]),
+        None => format!("{name}.{PLATFORM}"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

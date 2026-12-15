@@ -98,7 +98,9 @@ fn norm(v: Value) -> Value {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_endpoints_take_any_payload_as_the_original_did() {
-    let g: Value = serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/payload.json")).unwrap()).unwrap();
+    // Paths in the answers have the system's separator: the file made on this system.
+    let file = format!("{}/tests/golden/{}", env!("CARGO_MANIFEST_DIR"), ppo_common::testing::platform_golden("payload.json"));
+    let g: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
     // (The golden file's dates are in its zone.)
     std::env::set_var("TZ", g["zone"].as_str().unwrap());
     let captured = ppo_core::log::capture();

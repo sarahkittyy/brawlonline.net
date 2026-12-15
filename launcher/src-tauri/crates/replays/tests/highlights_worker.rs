@@ -27,7 +27,8 @@ fn log_line(line: &str) -> String {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_worker_lives_as_the_originals_did() {
     let _lock = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let golden = golden("worker");
+    // The log names the replay by its path: Windows' file on Windows, the one made there elsewhere.
+    let golden = golden(&ppo_common::testing::platform_golden("worker"));
     let dir = TempDir::new("highlights-worker");
     for (i, bytes) in golden["files"].as_array().unwrap().iter().enumerate() {
         std::fs::write(dir.path(&format!("{i}.brep")), base64(bytes.as_str().unwrap())).unwrap();
@@ -74,7 +75,7 @@ async fn the_worker_lives_as_the_originals_did() {
         diffs.check(&format!("{case} answer"), &answer, &step["answer"]);
         diffs.check(&format!("{case} log"), &Value::Array(log), &step["log"]);
     }
-    diffs.finish("worker.json");
+    diffs.finish(&ppo_common::testing::platform_golden("worker.json"));
     db.destroy().await;
 }
 

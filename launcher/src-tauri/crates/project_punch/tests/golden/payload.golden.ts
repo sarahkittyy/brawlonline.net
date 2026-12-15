@@ -21,7 +21,9 @@ Object.defineProperty(process, "type", { value: "browser" });
 // (A Date's text is in this zone.)
 process.env.TZ = "Europe/Stockholm";
 
-const SCRATCH = "E:\\brawl-online-testing\\tauri-launcher\\project_punch\\payload";
+const SCRATCH = process.env.PPO_GOLDEN_SCRATCH
+  ? path.join(process.env.PPO_GOLDEN_SCRATCH, "project_punch", "payload")
+  : "E:\\brawl-online-testing\\tauri-launcher\\project_punch\\payload";
 fs.rmSync(SCRATCH, { recursive: true, force: true });
 fs.mkdirSync(SCRATCH, { recursive: true });
 const dir = SCRATCH;

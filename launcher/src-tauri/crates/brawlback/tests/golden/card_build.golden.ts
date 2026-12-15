@@ -17,7 +17,9 @@ import type { CardBlocks } from "../../../../../src/dolphin/brawlback/card_build
 import { blockRuns, buildCardFromLocal } from "../../../../../src/dolphin/brawlback/card_build";
 import { withLocalFiles } from "../../../../../src/dolphin/brawlback/local_fetch";
 
-const DIR = "E:\\brawl-online-testing\\tauri-launcher\\brawlback\\golden-card";
+const DIR = process.env.PPO_GOLDEN_SCRATCH
+  ? path.join(process.env.PPO_GOLDEN_SCRATCH, "brawlback", "golden-card")
+  : "E:\\brawl-online-testing\\tauri-launcher\\brawlback\\golden-card";
 
 type Scenario = {
   name: string;
