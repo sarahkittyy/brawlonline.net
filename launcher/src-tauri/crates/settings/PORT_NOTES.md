@@ -49,6 +49,30 @@ Nothing of `src/settings`. Not done, and not this crate's to do:
   "Needs from others".
 - On Linux and macOS nothing here was built or run (this PC is Windows). ppo-common's
   `write_file_atomic` has write-file-atomic's ownership and mode steps for them, written from its source.
+- `updateSettings` given a RegExp, a wrapper object or an object that contains itself (run 2026-12-14,
+  not fixed; nothing committed of it). update_payload.golden.ts was given 11 cases more at its end (in the
+  bridge's form: a key that is a RegExp, a String object "potatoMode", a Number object 1, a BigInt object
+  1n; a value that is a RegExp, a Boolean object false, a String object "x"; a value `{ k: 1, self }`
+  that contains itself; an update that contains itself; updates a RegExp; updates a String object "ab").
+  The script gave the same file twice (the diff only adds the cases) once its `get` record falls back to
+  codec.ts' `encode` for a value `enc` cannot write (a cycle). The original, and what the port did
+  (19 differences in 9 of the 11 cases):
+  - a key's text is `String(key)` then split at dots: a RegExp is "/a.b/gi" (stored as `"/a": { "b/gi": 1 }`),
+    a String object its text (it sets `potatoMode`), a Number or BigInt object "1". The port's
+    `setup.rs` `string_of` gives "" for all four: add the arm for "regexp" | "booleanObject" |
+    "numberObject" | "stringObject" | "bigintObject" | "ref" to ppo-common's `js_payload::string_of`
+    (and the same in `js_string`, the Dolphin.ini option's text).
+  - the hash after the handler: a BigInt object and a cycle (in the value or in the update itself)
+    reject with V8's errors; the port answers success: use ppo-common's `js_payload::json_failure`.
+  - a value that contains itself: the original keeps it in memory (`get` has it), the save's
+    JSON.stringify throws so the Settings file is not written (an unhandled rejection), and the call
+    rejects with the circle's error; the port writes the file with `"self": {}` and answers success.
+  - updates a String object "ab": the original iterates it (two updates "a" and "b", whose key and
+    value are undefined), tells the windows and answers success; the port refuses with `e is not iterable`.
+  - a stored RegExp or wrapper as a value: the file is as the original's; the test's `get` comparison
+    needs the golden's `enc` form for them (a RegExp and a Boolean/Number object are `{}`, a String
+    object its indexes `{ "0": "x" }`): compare through such a mapping, not the tags.
+  The extended script and its file are not in the repository: redo the 11 cases from this list.
 
 The save itself is ppo-common's `write_file_atomic` (the copy this crate had, moved there): its
 rename is libuv's `MoveFileExW` (`node_fs::rename_sync`) and the delete of its temporary file libuv's
