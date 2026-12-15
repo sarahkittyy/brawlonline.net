@@ -17,11 +17,20 @@ pub async fn show_save_dialog(options: SaveDialogOptions) -> SaveDialogResult {
 
 /// The dialog Electron asks where a download goes with (webview_windows.rs `save_downloads`): its
 /// title the download's address, over the window `owner` (an HWND), which it holds until closed.
+#[cfg(windows)]
 pub async fn show_download_dialog(options: SaveDialogOptions, title: String, owner: isize) -> SaveDialogResult {
     show(options, Some(title), owner).await
 }
 
 async fn show(options: SaveDialogOptions, title: Option<String>, owner: isize) -> SaveDialogResult {
+    // Linux: GTK's chooser (linux/dialogs.rs).
+    #[cfg(target_os = "linux")]
+    {
+        let _ = owner;
+        let path = crate::linux::dialogs::save_dialog(&options, title.as_deref()).await;
+        return SaveDialogResult { canceled: path.is_none(), file_path: path };
+    }
+    #[allow(unreachable_code)]
     let (tx, rx) = tokio::sync::oneshot::channel();
     let started = std::thread::Builder::new().name("file-dialog".into()).spawn(move || {
         let _ = tx.send(platform::show(&options, title.as_deref(), owner));

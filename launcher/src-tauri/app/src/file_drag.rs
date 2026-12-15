@@ -87,15 +87,27 @@ mod platform {
     }
 }
 
+/// Linux: a GTK drag of the main window (linux/drag.rs).
+#[cfg(target_os = "linux")]
+mod platform {
+    use anyhow::{anyhow, Result};
+    use tauri::AppHandle;
+
+    pub fn drag(app: &AppHandle, files: &[String]) -> Result<()> {
+        let window = crate::window::main_window(app).ok_or_else(|| anyhow!("the window is closed"))?;
+        let gtk_window = window.gtk_window().map_err(|err| anyhow!("{err}"))?;
+        crate::linux::drag::drag(gtk::prelude::Cast::upcast_ref(&gtk_window), files)
+    }
+}
+
 /// macOS: an AppKit dragging session from the window's view (mac/drag.rs).
 #[cfg(target_os = "macos")]
 mod platform {
     pub use crate::mac::drag::drag;
 }
 
-/// Linux: not written yet (PORT_NOTES.md). The crate made for this (`drag`) links another
-/// GTK than Tauri's, so it is the system's own calls there too.
-#[cfg(not(any(windows, target_os = "macos")))]
+/// Other systems: not built.
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 mod platform {
     use anyhow::{anyhow, Result};
     use tauri::AppHandle;

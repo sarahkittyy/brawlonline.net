@@ -200,6 +200,8 @@ fn build(app: &AppHandle, host: &Arc<Host>, place: WindowPlace) -> Result<AppHan
         let _ = crate::webview_windows::attach_plain(&window, host.clone());
         platform::follow_loads(&window, pending.clone());
     }
+    #[cfg(target_os = "linux")]
+    let _ = crate::linux::webview::attach(&window, host.clone(), crate::linux::webview::Kind::HandOver);
     #[cfg(target_os = "macos")]
     let _ = crate::mac::webview::attach(&window, host.clone(), crate::mac::webview::Kind::HandOver);
     platform::place(&window, place);
@@ -403,14 +405,18 @@ mod platform {
     }
 
     pub fn place(_window: &WebviewWindow, _place: WindowPlace) {
+        #[cfg(target_os = "linux")]
+        crate::linux::place_hand_over(_window, _place.x as f64, _place.y as f64, _place.width, _place.height);
         #[cfg(target_os = "macos")]
         crate::mac::place_hand_over(_window, _place.x as f64, _place.y as f64, f64::from(_place.width), f64::from(_place.height));
     }
 
     pub fn show_inactive(window: &WebviewWindow) {
+        #[cfg(target_os = "linux")]
+        crate::linux::show_inactive(window);
         #[cfg(target_os = "macos")]
         crate::mac::show_inactive(window);
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         let _ = window.show();
     }
 }

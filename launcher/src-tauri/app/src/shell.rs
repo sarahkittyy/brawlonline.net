@@ -116,8 +116,13 @@ pub fn register(registry: &mut Registry) {
     registry.on_send("ppo:firstPaint", |_| crate::window::first_paint());
 
     // The bridge's own: a File on its way to the web view (dropped_files.rs). The call itself does nothing.
-    // On macOS it carries the File's name and size (mac/webview.rs), which give its path.
+    // On Linux and macOS it carries the File's name and size (linux/webview.rs, mac/webview.rs),
+    // which give its path.
     registry.on_send(crate::dropped_files::POSTED_CHANNEL, |_args| {
+        #[cfg(target_os = "linux")]
+        if let Some((_, host)) = crate::window::app() {
+            crate::linux::webview::file_posted(&_args, host);
+        }
         #[cfg(target_os = "macos")]
         if let Some((_, host)) = crate::window::app() {
             crate::mac::webview::file_posted(&_args, host);

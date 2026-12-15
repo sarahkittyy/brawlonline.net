@@ -19,6 +19,8 @@ mod legacy_storage;
 mod leveldb;
 mod life;
 mod links;
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "macos")]
 mod mac;
 mod menu;
@@ -99,6 +101,10 @@ fn main() {
             }
         }
     };
+    // Linux: what GTK and WebKitGTK read as they start (the window's class, the renderer's
+    // switches), still before any other thread exists.
+    #[cfg(target_os = "linux")]
+    linux::prepare(prepared.test_mode.active, prepared.remote_debugging_port);
     let app_log = applog::AppLog::install(platform_log.clone(), !writes_log_file);
     let env = env::AppEnv::read(&prepared);
 
@@ -242,6 +248,7 @@ fn main() {
 
     let (for_app, for_assets, for_sync, for_setup, for_run) = (host.clone(), host.clone(), host.clone(), host.clone(), host.clone());
     let mut second_rx = Some(second_rx);
+    #[cfg(windows)]
     let for_exit_log = platform_log.clone();
     tauri::Builder::default()
         .manage(host)

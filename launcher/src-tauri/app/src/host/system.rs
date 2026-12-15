@@ -136,12 +136,17 @@ mod platform {
     }
 }
 
+#[cfg(target_os = "linux")]
+mod platform {
+    pub use crate::linux::system::{cpus, displays, total_memory, zone_name};
+}
+
 #[cfg(target_os = "macos")]
 mod platform {
     pub use crate::mac::system::{cpus, displays, total_memory, zone_name};
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 mod platform {
     // Not built. `os.cpus()` and `os.totalmem()` would read /proc or sysctl as libuv does.
     use super::DisplayLike;

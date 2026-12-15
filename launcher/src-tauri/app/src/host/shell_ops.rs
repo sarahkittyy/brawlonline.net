@@ -365,15 +365,13 @@ mod platform {
 }
 
 /// Linux: Electron 34's shell/common/platform_util_linux.cc (xdg-open, xdg-email and the trash
-/// programs it starts). Not compared with a running Electron (UNIX_BUILD.md).
+/// programs it starts), started as programs of the system (linux::host_command).
 #[cfg(all(unix, not(target_os = "macos")))]
 mod platform {
-    use std::process::Command;
-
     /// `XDGUtil`: the program with `MM_NOTTTY=1`; `None` when it could not be started (Electron
     /// then never calls back), else whether it ended with 0 and its exit code's description.
     fn xdg_util(argv: &[&str], working_directory: Option<&str>) -> Option<(bool, String)> {
-        let mut command = Command::new(argv[0]);
+        let mut command = crate::linux::host_command(argv[0]);
         command.args(&argv[1..]).env("MM_NOTTTY", "1");
         if let Some(folder) = working_directory.filter(|folder| !folder.is_empty()) {
             command.current_dir(folder);
@@ -406,7 +404,7 @@ mod platform {
     pub fn open_external(url: &str) -> Result<(), String> {
         let spec = tauri::Url::parse(url).map(|u| u.to_string()).unwrap_or_default();
         let program = if spec.starts_with("mailto:") { "xdg-email" } else { "xdg-open" };
-        match Command::new(program).arg(&spec).env("MM_NOTTTY", "1").spawn() {
+        match crate::linux::host_command(program).arg(&spec).env("MM_NOTTTY", "1").spawn() {
             Ok(mut child) => {
                 // EnsureProcessGetsReaped.
                 std::thread::spawn(move || child.wait());
@@ -485,11 +483,11 @@ mod platform {
         }
     }
 
-    /// `ShowItemInFolder`. Electron asks the file manager over D-Bus (org.freedesktop.FileManager1
-    /// `ShowItems`, else the portal's `OpenDirectory`), and opens the folder when that fails; here
-    /// the folder is opened (UNIX_BUILD.md lists the D-Bus part as missing).
+    /// `ShowItemInFolder`: the file manager asked over D-Bus (org.freedesktop.FileManager1
+    /// `ShowItems`, else the portal's `OpenDirectory`), the folder opened when that fails
+    /// (linux/desktop.rs).
     pub fn show_item_in_folder(path: &str) {
-        let _ = open::that_detached(std::path::Path::new(path).parent().unwrap_or(std::path::Path::new(path)));
+        crate::linux::desktop::show_item_in_folder(path);
     }
 }
 

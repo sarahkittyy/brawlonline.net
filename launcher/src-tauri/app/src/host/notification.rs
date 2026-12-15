@@ -26,6 +26,18 @@ pub fn toast_xml(title: &str, body: &str) -> String {
 
 /// Shows it; a failure is logged on stderr only (Electron's notification fails without a word).
 pub fn show_notification(title: &str, body: &str) {
+    // Linux: libnotify's call over D-Bus, as Electron's (linux/desktop.rs).
+    #[cfg(target_os = "linux")]
+    {
+        let (title, body) = (title.to_string(), body.to_string());
+        let app_name = crate::window::app().map(|(_, host)| host.env.app_name()).unwrap_or_else(|| ppo_common::product::PRODUCT_NAME.to_string());
+        std::thread::spawn(move || {
+            if let Err(err) = crate::linux::desktop::notify(&app_name, &title, &body) {
+                log::warn!("The notification could not be shown: {err}");
+            }
+        });
+        return;
+    }
     // macOS: Notification Center (mac/notify.rs).
     #[cfg(target_os = "macos")]
     {

@@ -65,6 +65,9 @@ pub fn user_agent(app_name: &str, app_version: &str) -> String {
 fn initialization_script(app: &AppHandle, host: &Host) -> Result<String> {
     let bridge = std::fs::read_to_string(&host.env.bridge_script)
         .with_context(|| format!("the page bridge {}", host.env.bridge_script.display()))?;
+    // Linux: the web view's line for a dropped File's path, which WebView2 has (linux/webview.rs).
+    #[cfg(target_os = "linux")]
+    let bridge = format!("{}{bridge}", crate::linux::webview::DROPPED_FILE_SHIM);
     // macOS: the same line for WKWebView (mac/webview.rs).
     #[cfg(target_os = "macos")]
     let bridge = format!("{}{bridge}", crate::mac::webview::DROPPED_FILE_SHIM);
@@ -285,6 +288,11 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
     crate::webview_windows::attach(&window, host.clone(), page)?;
     #[cfg(not(windows))]
     let _ = page;
+    #[cfg(target_os = "linux")]
+    {
+        crate::linux::webview::set_hardware_acceleration(settings.hardware_acceleration);
+        crate::linux::webview::attach(&window, host.clone(), crate::linux::webview::Kind::Page)?;
+    }
     #[cfg(target_os = "macos")]
     crate::mac::webview::attach(&window, host.clone(), crate::mac::webview::Kind::Page)?;
     Ok(())

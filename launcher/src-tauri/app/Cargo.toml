@@ -136,3 +136,12 @@ objc2-app-kit = { version = "0.3", features = [
 # The window's icon is read from a .png there.
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 tauri = { version = "2.13", features = ["image-png"] }
+
+# Linux (src/linux/): WebKitGTK's own settings and signals, GTK's dialogs and drags, GIO's D-Bus
+# (notifications, the file manager), in the versions tauri's own window layer (tao, wry) uses.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+glib = "0.22"
+gio = "0.22"
+webkit2gtk = { version = "3.1", features = ["v2_40"] }
+libc = "0.2"

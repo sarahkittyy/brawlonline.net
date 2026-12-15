@@ -194,6 +194,21 @@ fn filter_spec(filter: &FileFilter) -> String {
 /// Shows the dialog and waits for the player. Never fails: a dialog that cannot be shown is a
 /// cancelled one, as in Electron.
 pub async fn show_open_dialog(options: OpenDialogOptions) -> OpenDialogReturn {
+    // Linux: GTK's chooser on its own thread's loop (linux/dialogs.rs).
+    #[cfg(target_os = "linux")]
+    {
+        let request = crate::linux::dialogs::OpenRequest {
+            title: options.title.clone().filter(|t| !t.is_empty()),
+            default_path: options.default_path.clone(),
+            button_label: options.button_label.clone().filter(|l| !l.is_empty()),
+            filters: options.filters.iter().map(|f| (f.name.clone(), f.extensions.clone())).collect(),
+            directory: options.has("openDirectory"),
+            multiple: options.has("multiSelections"),
+            show_hidden: options.has("showHiddenFiles"),
+        };
+        return OpenDialogReturn::chosen(crate::linux::dialogs::open_dialog(request).await);
+    }
+    #[allow(unreachable_code)]
     let (tx, rx) = tokio::sync::oneshot::channel();
     // A thread of its own, as Electron gives each dialog: it runs the dialog's own message loop.
     let started = std::thread::Builder::new().name("file-dialog".into()).spawn(move || {
