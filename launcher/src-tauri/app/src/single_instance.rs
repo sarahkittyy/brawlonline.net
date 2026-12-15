@@ -30,6 +30,30 @@ struct Hello {
 /// How long a later start waits for the first one to take its command line.
 const HAND_OVER_WAIT: Duration = Duration::from_secs(20);
 
+/// What a launcher that is quitting answers instead of its hello (Chromium's `SHUTDOWN` token on
+/// Linux): the later start takes the profile itself. The AppImage update's restart needs it: the
+/// updated AppImage is started while the old launcher quits, and found it still listening.
+const SHUTTING_DOWN: &str = "SHUTDOWN";
+
+#[cfg(target_os = "linux")]
+static QUITTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The launcher has begun to quit: later starts no longer hand their command line to it (Linux;
+/// Chromium's ProcessSingleton answers so once the browser shuts down).
+#[cfg(target_os = "linux")]
+pub fn quitting() {
+    QUITTING.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// How a hand-over went.
+#[derive(Debug, PartialEq, Eq)]
+enum HandOver {
+    Taken,
+    NotTaken,
+    /// The launcher at the other end is quitting.
+    ShuttingDown,
+}
+
 /// FNV-1a, 64 bits: a name for the folder that fits a socket's.
 fn hash(text: &str) -> u64 {
     text.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3))
@@ -64,15 +88,18 @@ fn connect(name: &str) -> std::io::Result<Stream> {
     Stream::connect(name.to_fs_name::<GenericFilePath>()?)
 }
 
-/// Hands this start's command line to the launcher at the other end. False when it did not take it.
-fn hand_over(stream: Stream, second: &SecondInstance) -> bool {
+/// Hands this start's command line to the launcher at the other end.
+fn hand_over(stream: Stream, second: &SecondInstance) -> HandOver {
     let (done_tx, done_rx) = std::sync::mpsc::channel();
     let message = serde_json::to_string(second).unwrap_or_default();
     std::thread::spawn(move || {
-        let result = (|| -> std::io::Result<bool> {
+        let result = (|| -> std::io::Result<HandOver> {
             let mut reader = BufReader::new(stream);
             let mut line = String::new();
             reader.read_line(&mut line)?;
+            if line.trim() == SHUTTING_DOWN {
+                return Ok(HandOver::ShuttingDown);
+            }
             // The window it shows may come to the front although this process was the one started
             // (Chromium does the same before it notifies the running browser).
             #[cfg(windows)]
@@ -86,15 +113,20 @@ fn hand_over(stream: Stream, second: &SecondInstance) -> bool {
             stream.flush()?;
             line.clear();
             reader.read_line(&mut line)?;
-            Ok(line.trim() == "ok")
+            Ok(if line.trim() == "ok" { HandOver::Taken } else { HandOver::NotTaken })
         })();
-        let _ = done_tx.send(result.unwrap_or(false));
+        let _ = done_tx.send(result.unwrap_or(HandOver::NotTaken));
     });
-    done_rx.recv_timeout(HAND_OVER_WAIT).unwrap_or(false)
+    done_rx.recv_timeout(HAND_OVER_WAIT).unwrap_or(HandOver::NotTaken)
 }
 
 fn serve(stream: Stream, on_second_instance: &(dyn Fn(SecondInstance) + Send + Sync)) -> std::io::Result<()> {
     let mut reader = BufReader::new(stream);
+    #[cfg(target_os = "linux")]
+    if QUITTING.load(std::sync::atomic::Ordering::SeqCst) {
+        reader.get_mut().write_all(format!("{SHUTTING_DOWN}\n").as_bytes())?;
+        return reader.get_mut().flush();
+    }
     let hello = serde_json::to_string(&Hello { pid: std::process::id() }).unwrap_or_default();
     reader.get_mut().write_all(format!("{hello}\n").as_bytes())?;
     reader.get_mut().flush()?;
@@ -120,11 +152,13 @@ pub fn request(
     // second look.
     for _ in 0..3 {
         if let Ok(stream) = connect(&name) {
-            if hand_over(stream, second) {
+            if hand_over(stream, second) == HandOver::Taken {
                 return Ok(Outcome::HandedOver);
             }
         }
-        // Nobody answers: a socket file left by a launcher that is gone is in the way (not on Windows).
+        // Nobody answers, or the launcher there is quitting: a socket file left by a launcher that is
+        // gone, or one that ends, is in the way (not on Windows). The quitting one keeps listening on
+        // the file it had, which no later start finds any more.
         #[cfg(unix)]
         let _ = ppo_common::node_fs::unlink_sync(std::path::Path::new(&name));
         match ListenerOptions::new().name(name.as_str().to_fs_name::<GenericFilePath>()?).create_sync() {
@@ -186,6 +220,20 @@ mod tests {
         // And again: the first keeps listening.
         assert!(matches!(request(&profile, &own, |_| ()).unwrap(), Outcome::HandedOver));
         assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), own);
+
+        // Linux: once the first is quitting, a later start takes the profile (the AppImage update's
+        // restart), and the start after that hands over to it.
+        #[cfg(target_os = "linux")]
+        {
+            quitting();
+            let (tx2, rx2) = mpsc::channel();
+            let next = request(&profile, &own, move |second| tx2.send(second).unwrap()).unwrap();
+            assert!(matches!(next, Outcome::Obtained(_)));
+            QUITTING.store(false, std::sync::atomic::Ordering::SeqCst);
+            assert!(matches!(request(&profile, &second, |_| ()).unwrap(), Outcome::HandedOver));
+            assert_eq!(rx2.recv_timeout(Duration::from_secs(5)).unwrap(), second);
+            assert!(rx.try_recv().is_err());
+        }
 
         // Another profile folder has its own lock.
         let other = request(&scratch("other"), &own, |_| ()).unwrap();

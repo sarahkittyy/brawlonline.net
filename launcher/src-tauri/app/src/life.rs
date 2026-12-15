@@ -117,6 +117,10 @@ pub fn quit(app: &AppHandle, host: &Arc<Host>, info: QuitInfo) {
     if !host.shutdown.begin() {
         return;
     }
+    // A start from now on takes the profile itself, as Chromium's on Linux does (the AppImage
+    // update starts the new launcher during this quit).
+    #[cfg(target_os = "linux")]
+    crate::single_instance::quitting();
     let (app, host) = (app.clone(), host.clone());
     tauri::async_runtime::spawn(async move {
         host.shutdown.run(Phase::BeforeQuit, info).await;
