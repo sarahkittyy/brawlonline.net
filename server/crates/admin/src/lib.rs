@@ -312,7 +312,9 @@ pub async fn void_ranked_set(
         let s = last[uid];
         let replayed = same_finals[uid].settled;
         anyhow::ensure!(
-            *rating == s.rating_after && *n == s.sets_before as i32 + 1 && *settled == replayed,
+            common::ranked::same_value(*rating, s.rating_after)
+                && *n == s.sets_before as i32 + 1
+                && common::ranked::same_value(*settled, replayed),
             "ratings row of {uid} ({rating}, {n} sets, settled {settled}) is not where its last rating change \
              left it ({}, {} sets, settled {replayed}); nothing was changed",
             s.rating_after,

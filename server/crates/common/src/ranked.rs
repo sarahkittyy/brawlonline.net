@@ -237,15 +237,25 @@ pub struct RecomputedChange {
 }
 
 impl RecomputedChange {
-    /// Whether the stored row holds exactly these values.
+    /// Whether the stored row holds these values, to [`same_value`]'s last bits.
     pub fn matches(&self, s: &StoredChange) -> bool {
-        self.rating_before == s.rating_before
-            && self.rating_after == s.rating_after
-            && self.opponent_rating == s.opponent_rating
-            && self.k == s.k
+        same_value(self.rating_before, s.rating_before)
+            && same_value(self.rating_after, s.rating_after)
+            && same_value(self.opponent_rating, s.opponent_rating)
+            && same_value(self.k, s.k)
             && self.sets_before == s.sets_before
-            && self.settled_before == s.settled_before
+            && match (self.settled_before, s.settled_before) {
+                (Some(a), Some(b)) => same_value(a, b),
+                (a, b) => a == b,
+            }
     }
+}
+
+/// Whether a replayed value is the stored one but for its last bits (within a billionth of it). A settle and a
+/// replay of it can differ by an ulp or two: bug report #717's void (2026-12-15) was refused because one stored
+/// `settled_before` was 45.23747320528387 and its replay 45.23747320528386, which changes no rating.
+pub fn same_value(a: f64, b: f64) -> bool {
+    a == b || (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0)
 }
 
 /// Re-rates the rating changes `window` (every change settled from some point on, in settle order:
@@ -1447,6 +1457,15 @@ mod tests {
             let now = self.t0 + Duration::seconds(sec);
             resolve(self.p, self.t0, &self.games, &self.leaves, &self.seen, now, Timing::default())
         }
+    }
+
+    /// Bug report #717's void: a stored value and its replay an ulp apart are the same; a real change is not.
+    #[test]
+    fn a_replay_matches_a_stored_value_to_its_last_bits() {
+        assert!(same_value(45.23747320528387, 45.23747320528386));
+        assert!(same_value(1646.82, 1646.82));
+        assert!(!same_value(45.2374732, 45.2374733));
+        assert!(!same_value(1253.1081897559534, 1253.1081997559534));
     }
 
     #[test]
