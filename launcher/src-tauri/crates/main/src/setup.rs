@@ -19,12 +19,14 @@ use crate::network_diagnostics::{get_network_diagnostics, NetworkEnv};
 use crate::network_report::{network_report_text, NetworkDiagnostics, PartialNetworkDiagnostics, BUG_REPORT_NETWORK_TIMEOUT_MS};
 use futures::future::BoxFuture;
 use ppo_common::js;
+use ppo_common::js_payload;
+use ppo_common::js_value::JsValue;
 use ppo_common::types::IsoValidity;
 use ppo_core::Scope;
 use ppo_dolphin_base::node_path;
 use ppo_dolphin_base::types::DolphinLaunchType;
 use ppo_ipc::{Empty, Events, IpcError, Registry, Success};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -98,6 +100,26 @@ pub type LogsZip = Box<dyn FnOnce() -> BoxFuture<'static, MainResult<Vec<u8>>> +
 pub trait AccountsForMain: Send + Sync {
     /// `accountsManager.sendBugReport(uid, req, logs)`: the `AccountsResult<BugReportSent>` as the page gets it.
     fn send_bug_report(&self, uid: Option<String>, req: BugReportRequest, logs: LogsZip) -> BoxFuture<'static, Value>;
+
+    /// The same with `uid` and `description` as the page sent them (setup.ts passes them on
+    /// unchecked). By default the typed call: a uid that is no text is none, a description that is
+    /// no text its `String` (PORT_NOTES.md: the accounts manager is to take the values as they are).
+    fn send_bug_report_values(&self, uid: JsValue, req: BugReportRequestValues, logs: LogsZip) -> BoxFuture<'static, Value> {
+        let uid = match uid {
+            JsValue::String(uid) => Some(uid),
+            _ => None,
+        };
+        let req = BugReportRequest { description: js_payload::string_of(&req.description), launcher_version: req.launcher_version, platform: req.platform };
+        self.send_bug_report(uid, req, logs)
+    }
+}
+
+/// `{ description, launcherVersion, platform }` of a bug report, the description as the page sent it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BugReportRequestValues {
+    pub description: JsValue,
+    pub launcher_version: String,
+    pub platform: String,
 }
 
 /// `dialog.showSaveDialog`'s options, as `downloadLogs` gives them.
@@ -219,31 +241,12 @@ impl UpdateEvents {
     }
 }
 
-#[derive(Deserialize)]
-struct CheckValidIso {
-    /// (Whatever the page gave: an answer for no path gives it back as it came. None: undefined,
-    /// the field absent; a null is `Some(Value::Null)`.)
-    #[serde(default, deserialize_with = "present")]
-    path: Option<Value>,
-}
-
-/// A field that is there, null included.
-fn present<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Value>, D::Error> {
-    Value::deserialize(deserializer).map(Some)
-}
-
 /// `{ path: isoPath, valid }`: the key is always there, its value undefined when the page gave none.
 #[derive(Serialize)]
 struct CheckedIso {
     #[serde(serialize_with = "ppo_ipc::js::undefined_if_none")]
     path: Option<Value>,
     valid: IsoValidity,
-}
-
-#[derive(Deserialize)]
-struct SendBugReport {
-    uid: Option<String>,
-    description: String,
 }
 
 #[derive(Serialize)]
@@ -272,25 +275,40 @@ fn js_string(value: &Value) -> String {
 pub fn setup(registry: &mut Registry, events: Events, deps: MainSetup) -> UpdateEvents {
     let deps = Arc::new(deps);
 
+    // Every endpoint takes the bridge's value (handle_wire), any payload, as the original's handler
+    // had it, and rejects with utils/ipc.ts's BigInt error after the handler (js_payload::hashed).
     let d = deps.clone();
-    registry.handle(CHECK_VALID_ISO, move |CheckValidIso { path }: CheckValidIso| {
+    registry.handle_wire(CHECK_VALID_ISO, move |raw: Value| {
         let d = d.clone();
         async move {
+            let payload = js_payload::of(&raw);
+            // `async ({ path: isoPath })`
+            let path = js_payload::destructure(&payload, "path")?;
             // Make sure we have a valid path
-            let iso_path = match &path {
-                Some(Value::String(iso_path)) if !iso_path.is_empty() => iso_path.clone(),
-                _ => return Ok(CheckedIso { path, valid: IsoValidity::Unvalidated }),
+            if !js_payload::truthy(&path) {
+                return js_payload::hashed(&payload, CheckedIso { path: Some(path.to_wire()), valid: IsoValidity::Unvalidated });
+            }
+            let valid = match &path {
+                JsValue::String(iso_path) => {
+                    let dolphin: Arc<dyn GameDataDolphin> = d.dolphin_manager.clone();
+                    d.iso_checker.check_iso(iso_path, iso_game_data_reader(dolphin)).await
+                }
+                other => d.iso_checker.check_iso_not_text(&js_payload::string_of(other), &js_payload::received(other)),
             };
-            let dolphin: Arc<dyn GameDataDolphin> = d.dolphin_manager.clone();
-            let valid = d.iso_checker.check_iso(&iso_path, iso_game_data_reader(dolphin)).await;
-            Ok(CheckedIso { path, valid })
+            js_payload::hashed(&payload, CheckedIso { path: Some(path.to_wire()), valid })
         }
     });
 
     let d = deps.clone();
-    registry.handle(DOWNLOAD_LOGS, move |_: Empty| {
+    registry.handle_wire(DOWNLOAD_LOGS, move |raw: Value| {
         let d = d.clone();
         async move {
+            let answer = download_logs(&d).await?;
+            js_payload::hashed(&js_payload::of(&raw), answer)
+        }
+    });
+    async fn download_logs(d: &Arc<MainSetup>) -> Result<Value, IpcError> {
+        {
             // format(new Date(), "yyyy-MM-dd-HHmm")
             let [year, month, day, hours, minutes, _] = local_fields(js::date_now());
             let stamp = format!("{year:04}-{month:02}-{day:02}-{hours:02}{minutes:02}");
@@ -305,19 +323,23 @@ pub fn setup(registry: &mut Registry, events: Events, deps: MainSetup) -> Update
             let Some(file_path) = chosen.file_path.filter(|p| !chosen.canceled && !p.is_empty()) else {
                 return Ok(serde_json::json!({ "path": null }));
             };
-            write_logs_archive(&file_path, log_files(&d).await, MAX_ARCHIVED_FILE_BYTES).await.map_err(rejection)?;
+            write_logs_archive(&file_path, log_files(d).await, MAX_ARCHIVED_FILE_BYTES).await.map_err(rejection)?;
             d.app.show_item_in_folder(&file_path);
             Ok(serde_json::json!({ "path": file_path }))
         }
-    });
+    }
 
     let d = deps.clone();
-    registry.handle(SEND_BUG_REPORT, move |SendBugReport { uid, description }: SendBugReport| {
+    registry.handle_wire(SEND_BUG_REPORT, move |raw: Value| {
         let d = d.clone();
         async move {
+            let payload = js_payload::of(&raw);
+            // `async ({ uid, description })`: passed on as they came.
+            let uid = js_payload::destructure(&payload, "uid")?;
+            let description = js_payload::prop(&payload, "description");
             // Runs while the report's text is sent; the zip waits for it up to BUG_REPORT_NETWORK_TIMEOUT_MS.
             let network = tokio::spawn(bug_report_network_text(d.network.clone()));
-            let req = BugReportRequest {
+            let req = BugReportRequestValues {
                 description,
                 launcher_version: format!("{}{}", d.app.version(), if d.app.is_packaged() { "" } else { " (development)" }),
                 platform: format!("{} {}", d.app.operating_system(), d.app.arch()),
@@ -331,7 +353,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: MainSetup) -> Update
                     logs_archive_buffer(files, BUG_REPORT_MAX_FILE_BYTES).await
                 })
             });
-            let sent = d.accounts.send_bug_report(uid, req, logs).await;
+            let sent = d.accounts.send_bug_report_values(uid, req, logs).await;
             if sent["ok"] != Value::Bool(true) {
                 LOG.warn(format!("Bug report not sent: {}", js_string(&sent["error"]["message"])));
             } else if sent["value"]["logsSent"].as_bool() == Some(true) {
@@ -340,68 +362,69 @@ pub fn setup(registry: &mut Registry, events: Events, deps: MainSetup) -> Update
                 let logs_error = sent["value"].get("logsError").map(js_string).unwrap_or_else(|| "undefined".to_string());
                 LOG.warn(format!("Bug report #{} sent, its logs not: {logs_error}", js_string(&sent["value"]["id"])));
             }
-            Ok(sent)
+            js_payload::hashed(&payload, sent)
         }
     });
 
     let d = deps.clone();
-    registry.handle(INSTALL_UPDATE, move |_: Empty| {
+    registry.handle_wire(INSTALL_UPDATE, move |raw: Value| {
         let d = d.clone();
         async move {
             LOG.info("Installing update via quitAndInstall");
-            Ok(match d.app_updater.quit_and_install().await {
+            let answer = match d.app_updater.quit_and_install().await {
                 Ok(()) => InstallUpdateResult { success: true, error: None },
                 Err(err) => {
                     LOG.error(format!("Failed to install update: {}", err.stack()));
                     InstallUpdateResult { success: false, error: Some(err.message) }
                 }
-            })
+            };
+            js_payload::hashed(&js_payload::of(&raw), answer)
         }
     });
 
     let d = deps.clone();
-    registry.handle(CHECK_FOR_UPDATE, move |_: Empty| {
+    registry.handle_wire(CHECK_FOR_UPDATE, move |raw: Value| {
         let d = d.clone();
         async move {
             let update_available = d.app_updater.check_for_updates(true).await.map_err(rejection)?;
-            Ok(serde_json::json!({ "updateAvailable": update_available }))
+            js_payload::hashed(&js_payload::of(&raw), serde_json::json!({ "updateAvailable": update_available }))
         }
     });
 
     let d = deps.clone();
-    registry.handle(REQUIRED_LAUNCHER_UPDATE, move |_: Empty| {
+    registry.handle_wire(REQUIRED_LAUNCHER_UPDATE, move |raw: Value| {
         let d = d.clone();
-        async move { Ok(serde_json::json!({ "version": d.app_updater.required_update().await })) }
+        async move { js_payload::hashed(&js_payload::of(&raw), serde_json::json!({ "version": d.app_updater.required_update().await })) }
     });
 
     let d = deps.clone();
-    registry.handle(CLEAR_TEMP_FOLDER, move |_: Empty| {
+    registry.handle_wire(CLEAR_TEMP_FOLDER, move |raw: Value| {
         let d = d.clone();
         async move {
             if let Err(err) = clear_temp_folder(&d.app.user_data()) {
                 LOG.error(err.stack());
                 return Err(rejection(err));
             }
-            Ok(Success::OK)
+            js_payload::hashed(&js_payload::of(&raw), Success::OK)
         }
     });
 
     let d = deps.clone();
-    registry.handle(RUN_NETWORK_DIAGNOSTICS, move |_: Empty| {
+    registry.handle_wire(RUN_NETWORK_DIAGNOSTICS, move |raw: Value| {
         let d = d.clone();
         async move {
             let found = Arc::new(Mutex::new(PartialNetworkDiagnostics::default()));
             let result: NetworkDiagnostics = get_network_diagnostics(&d.network, found).await;
-            Ok(result)
+            js_payload::hashed(&js_payload::of(&raw), result)
         }
     });
 
-    registry.handle(LIST_NETPLAY_NETWORKS, move |_: Empty| async move {
+    registry.handle_wire(LIST_NETPLAY_NETWORKS, move |raw: Value| async move {
         #[derive(Serialize)]
         struct Networks {
             networks: Vec<NetplayNetwork>,
         }
-        Ok(Networks { networks: list_netplay_networks() })
+        js_payload::hashed(&js_payload::of(&raw), Networks { networks: list_netplay_networks() })
     });
 
     UpdateEvents { events, settings: deps.settings.clone(), app_updater: deps.app_updater.clone() }

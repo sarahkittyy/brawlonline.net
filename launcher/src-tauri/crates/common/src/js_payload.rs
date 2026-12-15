@@ -141,6 +141,38 @@ pub fn string_of(v: &JsValue) -> String {
     }
 }
 
+/// Node's ERR_INVALID_ARG_TYPE "Received ..." part for a value.
+pub fn received(v: &JsValue) -> String {
+    match v {
+        JsValue::Undefined => "Received undefined".into(),
+        JsValue::Null => "Received null".into(),
+        JsValue::Bool(b) => format!("Received type boolean ({b})"),
+        JsValue::Number(n) => {
+            let text = if *n == 0.0 && n.is_sign_negative() { "-0".to_string() } else { number_to_string(*n) };
+            format!("Received type number ({text})")
+        }
+        JsValue::String(s) => {
+            // util.inspect's text, cut at 25 characters.
+            let mut shown: String = s.chars().take(25).collect();
+            if s.chars().count() > 25 {
+                shown.push_str("...");
+            }
+            format!("Received type string ('{shown}')")
+        }
+        JsValue::Date(_) => "Received an instance of Date".into(),
+        JsValue::Array(_) => "Received an instance of Array".into(),
+        JsValue::Object(_) => "Received an instance of Object".into(),
+        JsValue::Other(_) => match tag(v) {
+            Some("bigint") => format!("Received type bigint ({}n)", string_of(v)),
+            Some("map") => "Received an instance of Map".into(),
+            Some("set") => "Received an instance of Set".into(),
+            Some("error") => "Received an instance of Error".into(),
+            Some("bytes") => format!("Received an instance of {}", tag_field(v, "t").and_then(Value::as_str).unwrap_or("Uint8Array")),
+            _ => "Received an instance of Object".into(),
+        },
+    }
+}
+
 /// `new Date(ms).toString()`, the zone named by its IANA name.
 pub fn date_text(ms: f64) -> String {
     use crate::js_date;

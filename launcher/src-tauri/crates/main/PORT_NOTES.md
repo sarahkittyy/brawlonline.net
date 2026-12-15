@@ -301,6 +301,18 @@ it for the Electron launcher; a Tauri build must make the same):
 
 ## Differences from the original
 
+- Payloads (tests/golden_payload.rs, 183 steps from tests/golden/payload.golden.ts: the 9
+  endpoints given every odd payload and field kind): the endpoints take the bridge's value as it
+  came, with V8's destructuring errors, `checkValidIso`'s path that is no text (Node's
+  ERR_INVALID_ARG_TYPE, logged, invalid) and the `JSON.stringify` BigInt error after the work. A
+  relative ISO path's `fs` error names the resolved path, as Node does on Windows. `sendBugReport`
+  hands the uid and description to the accounts manager as they came
+  (`AccountsForMain::send_bug_report_values`); its default turns a uid that is no text into none
+  and a description into its `String`, as the typed call needs. The accounts manager is to take
+  them as they are. downloadLogs, installUpdate, checkForUpdate, requiredLauncherUpdate,
+  runNetworkDiagnostics and listNetplayNetworks are compared on whether they answered and the
+  rejection's text only: their work is the dialog's, the updater's or the network's, stand-ins on
+  both sides.
 - ISO cache: a cached entry whose `valid` is none of the validity names is checked again (the
   original returns the stored value as it is). `serde_json` refuses a number such as `1e999` and
   very deep nesting where `JSON.parse` does not: such a cache file counts as damaged.

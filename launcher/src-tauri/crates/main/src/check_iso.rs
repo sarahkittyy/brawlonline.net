@@ -93,6 +93,20 @@ impl IsoChecker {
         check.boxed()
     }
 
+    /// `checkIso` of a truthy path the page sent that is no text (`shown`: its `String`, `received`:
+    /// Node's "Received ..." of it): verifyIsoCached's first call, `fs.promises.stat(isoPath)`,
+    /// refuses it, and runCheck logs that and answers INVALID. (`running` is keyed by the value:
+    /// no check of a text is ever shared with it.)
+    pub fn check_iso_not_text(&self, shown: &str, received: &str) -> IsoValidity {
+        LOG.warn(format_text(&[
+            Arg::text(format!("ISO check of {shown} failed (ERR_INVALID_ARG_TYPE), treating the image as invalid:")),
+            Arg::Error(format!(
+                "TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string or an instance of Buffer or URL. {received}"
+            )),
+        ]));
+        IsoValidity::Invalid
+    }
+
     async fn run_check(&self, iso_path: &str, game_data: GameDataFn) -> IsoValidity {
         match self.checked(iso_path, game_data).await {
             Ok(valid) => valid,
