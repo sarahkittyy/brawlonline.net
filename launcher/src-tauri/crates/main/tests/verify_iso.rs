@@ -376,6 +376,52 @@ async fn golden_checks_of_files() {
     }
 }
 
+/// An image that cannot be read (tests/golden/verify_iso_unreadable.golden.ts, made on Windows): a
+/// folder (Node opens it and its read fails: `EISDIR: illegal operation on a directory, read`, with
+/// no path), a missing file, and a file another handle holds with no sharing.
+#[cfg(windows)]
+#[tokio::test]
+async fn golden_images_that_cannot_be_read() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let golden = golden("verify_iso_unreadable");
+    let dir = Scratch::new("ppo-iso-unreadable-");
+    let prefix = format!("{}\\", dir.0.to_string_lossy());
+    std::fs::create_dir_all(dir.path("folder.iso")).unwrap();
+    let locked = dir.write("locked.iso", b"RSBE01\x00\x01");
+    let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&locked).unwrap();
+    let cases = golden["cases"].as_array().unwrap();
+    assert_eq!(cases.len(), 3);
+    let shown = |result: Result<Value, ppo_main::MainError>| match result {
+        Ok(answer) => json!({ "answer": answer }),
+        Err(err) => json!({ "message": err.message.replace(&prefix, "%DIR%"), "code": err.code }),
+    };
+    let expected = |case: &Value| match case.get("answer") {
+        Some(answer) => json!({ "answer": answer }),
+        None => json!({ "message": case["message"], "code": case["code"] }),
+    };
+    for case in cases {
+        let name = text(case, "name");
+        let path = dir.path(&name);
+        let header = shown(check_iso_header(&path).await.map(|ok| json!(ok)));
+        ppo_common::assert_json_eq!(header, expected(&case["checkIsoHeader"]), "checkIsoHeader {name}");
+        let detailed = shown(verify_iso_detailed(&path, None, None).await.map(|c| json!({ "valid": c.valid.as_str(), "detail": c.detail })));
+        ppo_common::assert_json_eq!(detailed, expected(&case["verifyIsoDetailed"]), "verifyIsoDetailed {name}");
+        let cached = shown(
+            verify_iso_cached(&path, &dir.path("cache.json"), None, None)
+                .await
+                .map(|c| json!({ "valid": c.valid.as_str(), "detail": c.detail, "cached": c.cached })),
+        );
+        ppo_common::assert_json_eq!(cached, expected(&case["verifyIsoCached"]), "verifyIsoCached {name}");
+        // The stack's first line is "Error: " and the message (check_iso.ts logs the stack).
+        for call in ["checkIsoHeader", "verifyIsoDetailed", "verifyIsoCached"] {
+            if let Some(message) = case[call]["message"].as_str() {
+                assert_eq!(case[call]["stack"], json!(format!("Error: {message}")));
+            }
+        }
+    }
+    drop(held);
+}
+
 #[tokio::test]
 async fn golden_cache_files() {
     let golden = golden("verify_iso");

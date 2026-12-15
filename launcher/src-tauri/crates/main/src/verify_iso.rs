@@ -61,7 +61,18 @@ const ACCEPTED_REVISIONS: [u8; 2] = [1, 2];
 async fn read_iso_header(iso_path: &str) -> Result<Vec<u8>, NodeError> {
     let path = iso_path.to_owned();
     tokio::task::spawn_blocking(move || {
-        let mut file = std::fs::File::open(&path).map_err(|err| NodeError::from_io(&err, "open", &path))?;
+        // libuv opens with FILE_FLAG_BACKUP_SEMANTICS, so a folder opens and its read fails
+        // (Windows' ERROR_INVALID_FUNCTION, EISDIR): `EISDIR: illegal operation on a directory,
+        // read`, with no path (tests/golden/verify_iso_unreadable.json).
+        let mut options = std::fs::OpenOptions::new();
+        options.read(true);
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+            options.custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+        }
+        let mut file = options.open(&path).map_err(|err| NodeError::from_io(&err, "open", &path))?;
         let mut header = [0u8; 8];
         let mut read = 0;
         while read < header.len() {
