@@ -53,6 +53,10 @@ pub fn js_string(value: &JsValue) -> String {
             .map(|item| if item.is_nullish() { String::new() } else { js_string(item) })
             .collect::<Vec<_>>()
             .join(","),
+        // A page's RegExp, wrapper object or cycle's place (the bridge's tags): ppo-common's text.
+        JsValue::Other(_) if matches!(ppo_common::js_payload::tag(value), Some("regexp" | "booleanObject" | "numberObject" | "stringObject" | "bigintObject" | "ref")) => {
+            ppo_common::js_payload::string_of(value)
+        }
         JsValue::Object(_) | JsValue::Other(_) => "[object Object]".into(),
         JsValue::Date(ms) => js::number_to_string(*ms),
     }

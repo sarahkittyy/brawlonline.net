@@ -88,7 +88,7 @@ const originalLoad = (Module as any)._load;
 
 import setupBrawlbackIpc from "../../../../../src/dolphin/brawlback/setup";
 import { encode } from "../../../../../src/tauri/codec";
-import { callHandler, payloadMatrix } from "../../../../tools/golden/payload_cases";
+import { callHandler, oddSteps, payloadMatrix } from "../../../../tools/golden/payload_cases";
 
 /** Files and the local server only: nothing here asks the network. */
 const realFetch = globalThis.fetch;
@@ -185,6 +185,10 @@ async function main() {
       "brawlback_setUp",
       "brawlback_cancelConnect",
     ].flatMap((channel) => payloadMatrix(channel, () => ({}), [])),
+    // (Added later: the values payload_cases.ts' KINDS lacked.)
+    ...oddSteps("brawlback_connect", () => ({ mode: "sign-in" }), ["mode"]),
+    ...oddSteps("brawlback_watchRooms", () => ({ watching: false }), ["watching"]),
+    ...oddSteps("brawlback_joinRoom", () => ({ id: "nope", password: "x" }), ["id", "password"]),
   ];
   const out: unknown[] = [];
   for (const step of steps) {

@@ -2574,6 +2574,727 @@
    },
    "answered": false,
    "error": "TypeError: Do not know how to serialize a BigInt"
+  },
+  {
+   "channel": "brawlback_connect",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Brawlback's server address must be secure (wss://)"
+   },
+   "calls": [],
+   "log": [
+    "warn (dolphin/brawlback): The Brawlback sign-in failed: Brawlback's server address must be secure (wss://)"
+   ],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_connect",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Brawlback's server address must be secure (wss://)"
+   },
+   "calls": [],
+   "log": [
+    "warn (dolphin/brawlback): The Brawlback sign-in failed: Brawlback's server address must be secure (wss://)"
+   ],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_connect",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Brawlback's server address must be secure (wss://)"
+   },
+   "calls": [],
+   "log": [
+    "warn (dolphin/brawlback): The Brawlback sign-in failed: Brawlback's server address must be secure (wss://)"
+   ],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_connect",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Brawlback's server address must be secure (wss://)"
+   },
+   "calls": [],
+   "log": [
+    "warn (dolphin/brawlback): The Brawlback sign-in failed: Brawlback's server address must be secure (wss://)"
+   ],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_connect",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "calls": [],
+   "log": [
+    "warn (dolphin/brawlback): The Brawlback sign-in failed: Brawlback's server address must be secure (wss://)"
+   ],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_connect",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "calls": [],
+   "log": [
+    "warn (dolphin/brawlback): The Brawlback sign-in failed: Brawlback's server address must be secure (wss://)"
+   ],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_connect",
+   "name": "mode RegExp",
+   "payload": {
+    "mode": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Brawlback's server address must be secure (wss://)"
+   },
+   "calls": [],
+   "log": [
+    "warn (dolphin/brawlback): The Brawlback sign-in failed: Brawlback's server address must be secure (wss://)"
+   ],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_connect",
+   "name": "mode new Number(1)",
+   "payload": {
+    "mode": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Brawlback's server address must be secure (wss://)"
+   },
+   "calls": [],
+   "log": [
+    "warn (dolphin/brawlback): The Brawlback sign-in failed: Brawlback's server address must be secure (wss://)"
+   ],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_connect",
+   "name": "mode new Boolean(false)",
+   "payload": {
+    "mode": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Brawlback's server address must be secure (wss://)"
+   },
+   "calls": [],
+   "log": [
+    "warn (dolphin/brawlback): The Brawlback sign-in failed: Brawlback's server address must be secure (wss://)"
+   ],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_connect",
+   "name": "mode new String(\"x\")",
+   "payload": {
+    "mode": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Brawlback's server address must be secure (wss://)"
+   },
+   "calls": [],
+   "log": [
+    "warn (dolphin/brawlback): The Brawlback sign-in failed: Brawlback's server address must be secure (wss://)"
+   ],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_connect",
+   "name": "mode Object(1n)",
+   "payload": {
+    "mode": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "calls": [],
+   "log": [
+    "warn (dolphin/brawlback): The Brawlback sign-in failed: Brawlback's server address must be secure (wss://)"
+   ],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_connect",
+   "name": "mode cycle",
+   "payload": {
+    "mode": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "calls": [],
+   "log": [
+    "warn (dolphin/brawlback): The Brawlback sign-in failed: Brawlback's server address must be secure (wss://)"
+   ],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_watchRooms",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "success": true
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_watchRooms",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "success": true
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_watchRooms",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "success": true
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_watchRooms",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "success": true
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_watchRooms",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_watchRooms",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_watchRooms",
+   "name": "watching RegExp",
+   "payload": {
+    "watching": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_watchRooms",
+   "name": "watching new Number(1)",
+   "payload": {
+    "watching": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_watchRooms",
+   "name": "watching new Boolean(false)",
+   "payload": {
+    "watching": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_watchRooms",
+   "name": "watching new String(\"x\")",
+   "payload": {
+    "watching": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "success": true
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_watchRooms",
+   "name": "watching Object(1n)",
+   "payload": {
+    "watching": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_watchRooms",
+   "name": "watching cycle",
+   "payload": {
+    "watching": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_joinRoom",
+   "name": "payload RegExp",
+   "payload": {
+    "$ppo": "regexp",
+    "source": "a.b",
+    "flags": "gi"
+   },
+   "result": {
+    "ok": false,
+    "message": "That room is gone."
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_joinRoom",
+   "name": "payload new Number(1)",
+   "payload": {
+    "$ppo": "numberObject",
+    "v": 1
+   },
+   "result": {
+    "ok": false,
+    "message": "That room is gone."
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_joinRoom",
+   "name": "payload new Boolean(false)",
+   "payload": {
+    "$ppo": "booleanObject",
+    "v": false
+   },
+   "result": {
+    "ok": false,
+    "message": "That room is gone."
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_joinRoom",
+   "name": "payload new String(\"x\")",
+   "payload": {
+    "$ppo": "stringObject",
+    "v": "x"
+   },
+   "result": {
+    "ok": false,
+    "message": "That room is gone."
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_joinRoom",
+   "name": "payload Object(1n)",
+   "payload": {
+    "$ppo": "bigintObject",
+    "v": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_joinRoom",
+   "name": "payload cycle",
+   "payload": {
+    "k": 1,
+    "self": {
+     "$ppo": "ref",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_joinRoom",
+   "name": "id RegExp",
+   "payload": {
+    "id": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    },
+    "password": "x"
+   },
+   "result": {
+    "ok": false,
+    "message": "That room is gone."
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_joinRoom",
+   "name": "id new Number(1)",
+   "payload": {
+    "id": {
+     "$ppo": "numberObject",
+     "v": 1
+    },
+    "password": "x"
+   },
+   "result": {
+    "ok": false,
+    "message": "That room is gone."
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_joinRoom",
+   "name": "id new Boolean(false)",
+   "payload": {
+    "id": {
+     "$ppo": "booleanObject",
+     "v": false
+    },
+    "password": "x"
+   },
+   "result": {
+    "ok": false,
+    "message": "That room is gone."
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_joinRoom",
+   "name": "id new String(\"x\")",
+   "payload": {
+    "id": {
+     "$ppo": "stringObject",
+     "v": "x"
+    },
+    "password": "x"
+   },
+   "result": {
+    "ok": false,
+    "message": "That room is gone."
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_joinRoom",
+   "name": "id Object(1n)",
+   "payload": {
+    "id": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    },
+    "password": "x"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_joinRoom",
+   "name": "id cycle",
+   "payload": {
+    "id": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    },
+    "password": "x"
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_joinRoom",
+   "name": "password RegExp",
+   "payload": {
+    "id": "nope",
+    "password": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "ok": false,
+    "message": "That room is gone."
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_joinRoom",
+   "name": "password new Number(1)",
+   "payload": {
+    "id": "nope",
+    "password": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "ok": false,
+    "message": "That room is gone."
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_joinRoom",
+   "name": "password new Boolean(false)",
+   "payload": {
+    "id": "nope",
+    "password": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "ok": false,
+    "message": "That room is gone."
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_joinRoom",
+   "name": "password new String(\"x\")",
+   "payload": {
+    "id": "nope",
+    "password": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "ok": false,
+    "message": "That room is gone."
+   },
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_joinRoom",
+   "name": "password Object(1n)",
+   "payload": {
+    "id": "nope",
+    "password": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "calls": [],
+   "log": [],
+   "opened": []
+  },
+  {
+   "channel": "brawlback_joinRoom",
+   "name": "password cycle",
+   "payload": {
+    "id": "nope",
+    "password": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "calls": [],
+   "log": [],
+   "opened": []
   }
  ]
 }

@@ -116,6 +116,20 @@ export function payloadMatrix(
   return steps;
 }
 
+/**
+ * A channel's ODD_KINDS steps (the whole payload, then each of `fields`), for a script whose golden file was made
+ * before ODD_KINDS: added after its other steps, so that the file only gains steps.
+ */
+export function oddSteps(channel: string, base: () => any, fields: string[]): PayloadStep[] {
+  const steps: PayloadStep[] = ODD_KINDS.map(([name, make]) => ({ channel, name: `payload ${name}`, payload: make }));
+  for (const key of fields) {
+    for (const [name, make] of ODD_KINDS) {
+      steps.push({ channel, name: `${key} ${name}`, payload: withField(base, key, make) });
+    }
+  }
+  return steps;
+}
+
 type Handler = (event: unknown, payload: unknown) => Promise<unknown>;
 
 /**

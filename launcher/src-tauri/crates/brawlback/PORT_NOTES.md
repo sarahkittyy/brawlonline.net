@@ -168,3 +168,9 @@ Payloads (tests/golden_payload.rs, 216 steps from tests/golden/payload.golden.ts
 
 (`toLowerCase` is Rust's `to_lowercase`: both full Unicode lower-casing with the final
 sigma rule; their Unicode versions may differ for letters added lately.)
+
+- Odd values added to the payload golden (2026-12-14): tools/golden/payload_cases.ts `oddSteps` (a RegExp, the
+  wrapper objects, an object that contains itself) for connect's `mode`, watchRooms' `watching` and joinRoom's `id`
+  and `password`, appended to the steps (the same file twice; the diff only adds 721 lines). `jsv::js_string` of a
+  RegExp, a wrapper or a cycle's place is ppo-common's (it was `[object Object]`). Whether a step failed before
+  the change was not run.
