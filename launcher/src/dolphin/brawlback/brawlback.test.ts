@@ -858,11 +858,15 @@ describe("Brawlback crossplay", () => {
     // A room that closes leaves the list at the next look.
     third.leave();
     await until(() => a.brawlback.state().rooms?.length === 2, "the list to follow", 8000);
+    // The next look finds the same rooms: nothing goes to the page.
+    const states = a.states.length;
+    await new Promise((resolve) => setTimeout(resolve, 5500));
+    expect(a.states.length).toBe(states);
 
     a.brawlback.watchRooms(false);
     await until(() => seen(a) === undefined, "the link to close");
     expect(a.brawlback.state()).toMatchObject({ rooms: null, connection: "off" });
-  }, 15_000);
+  }, 22_000);
 
   it("lists rooms for a player who has not set up, as not playable yet", async () => {
     const a = await player(1, { fresh: true });

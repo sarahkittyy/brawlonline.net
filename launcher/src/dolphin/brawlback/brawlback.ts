@@ -14,6 +14,7 @@
 
 import type { SocialState } from "@social/types";
 import fs from "fs";
+import isEqual from "lodash/isEqual";
 import path from "path";
 import { throttleProgress } from "utils/copy_file";
 
@@ -1204,7 +1205,9 @@ export class Brawlback {
         this.onMatchCancelled(event.match_id, event.reason);
         break;
       case "game_lobby_list":
-        if (this.watchingRooms) {
+        // Asked for every ROOMS_EVERY_MS while a page lists the rooms (Brawlback's server has no feed of them): the
+        // same list again changes nothing, and sends the page nothing.
+        if (this.watchingRooms && !isEqual(this.rooms, event.lobbies)) {
           this.rooms = event.lobbies;
           this.changed();
         }

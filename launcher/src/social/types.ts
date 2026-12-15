@@ -241,10 +241,14 @@ export type SocialEvent =
   /** The player's search of several games ended without a match (it waited too long, or its launcher was gone). */
   | { type: "search-ended" }
   /**
-   * A feed's list (feeds.ts), at most every FEED_EMIT_MS: for `rooms` what `GET /v1/rooms` answers (RoomList) with
-   * `liveGames` (the live games' count), for `live` what `GET /v1/live?builds=1` does (LiveList).
+   * A feed's list (feeds.ts), at most every FEED_EMIT_MS, as the server's feed carries it: for `rooms` what
+   * `GET /v1/rooms` answers (RoomList) with `liveGames` (the live games' count) and the friends-only rooms apart in
+   * `friendRooms` (roomListOf puts them first), for `live` what `GET /v1/live?builds=1` does (LiveList). `full` is the
+   * whole list (the first send, or after setFeeds asked again for a feed that is on); `patch` what changed since the
+   * last event of that feed (applyPatch), only when something did.
    */
-  | { type: "feed"; feed: Feed; list: Record<string, unknown> };
+  | { type: "feed"; feed: Feed; full: Record<string, unknown> }
+  | { type: "feed"; feed: Feed; patch: Record<string, unknown> };
 
 /**
  * A launcher search's match (docs/design/every-game.md §6): `pair` is its id (`search_pairs.id`; absent from an
@@ -299,7 +303,10 @@ export interface SocialApi {
   /** Closes a request's pop-up (the request stays in Friends > Requests). */
   dismissRequestPopup(uid: string): Promise<void>;
   markRead(uid: string): Promise<void>;
-  /** Which feeds' lists the stream should carry (feeds.ts); a field left out stays as it is. */
+  /**
+   * Which feeds' lists the stream should carry (feeds.ts); a field left out stays as it is. A feed set on that is on
+   * already sends its whole list to the renderer again.
+   */
   setFeeds(want: Partial<Record<Feed, boolean>>): Promise<void>;
   /**
    * A page of the conversation's history from disk: `before` null for the newest page (the lines

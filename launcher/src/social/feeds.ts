@@ -6,10 +6,15 @@
  * way (its `apply`).
  */
 
+import { sameValue } from "./state_changes";
+
 type Obj = Record<string, unknown>;
 
 /** The lists sent as changes by key: field -> the key field of its items. */
 export const KEYED: Readonly<Record<string, string>> = { rooms: "code", modRooms: "code", games: "id" };
+
+/** Fields only a server's `full` carries (its feeds.rs FULL_ONLY): left out of the changes sent to the page. */
+const FULL_ONLY: ReadonlySet<string> = new Set(["updatedAt"]);
 
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -99,6 +104,91 @@ export function applyFeedEvent(copy: Obj | undefined, ev: unknown): Obj | undefi
     return applyPatch(copy, ev.patch);
   }
   return undefined;
+}
+
+/**
+ * What turns list `old` into `next`, items told apart by their `key` field, as the server's diff_keyed makes it;
+ * `undefined` when they are the same. Items without the key, or with one used twice, can't be told apart: `{all}`.
+ */
+export function diffKeyed(old: readonly unknown[], next: readonly unknown[], key: string): Obj | undefined {
+  if (sameValue(old, next)) {
+    return undefined;
+  }
+  const keys = (list: readonly unknown[]): string[] | undefined => {
+    const ks = list.map((i) => keyOf(i, key));
+    return ks.every((k): k is string => k !== undefined) && new Set(ks).size === ks.length ? ks : undefined;
+  };
+  const oldKeys = keys(old);
+  const nextKeys = keys(next);
+  if (!oldKeys || !nextKeys) {
+    return { all: [...next] };
+  }
+  const oldAt = new Map(oldKeys.map((k, i) => [k, i]));
+  const nextSet = new Set(nextKeys);
+  const remove = oldKeys.filter((k) => !nextSet.has(k));
+  const update: unknown[] = [];
+  const insert: { at: number; item: unknown }[] = [];
+  const kept: number[] = [];
+  nextKeys.forEach((k, i) => {
+    const j = oldAt.get(k);
+    if (j === undefined) {
+      insert.push({ at: i, item: next[i] });
+    } else {
+      kept.push(j);
+      if (!sameValue(old[j], next[i])) {
+        update.push(next[i]);
+      }
+    }
+  });
+  const out: Obj = {};
+  if (remove.length > 0) {
+    out.remove = remove;
+  }
+  if (update.length > 0) {
+    out.update = update;
+  }
+  if (insert.length > 0) {
+    out.insert = insert;
+  }
+  // The kept items' old places, in their new order: rising unless they moved among themselves.
+  if (kept.some((k, n) => n > 0 && kept[n - 1] > k)) {
+    out.order = nextKeys;
+  }
+  return out;
+}
+
+/**
+ * The patch from list `old` to list `next` that applyPatch applies, as the server's diff makes it (each top-level field
+ * that changed, `null` when gone, a keyed list's changes); `undefined` when nothing but FULL_ONLY's fields changed. The
+ * launcher sends its page these instead of the whole list (about 120 KB at 500 online), and nothing when unchanged.
+ */
+export function diffFeed(old: Obj, next: Obj): Obj | undefined {
+  const has = (o: Obj, k: string) => Object.prototype.hasOwnProperty.call(o, k);
+  const out: Obj = {};
+  // A field named `__proto__` is the list's own, as JSON.parse makes it (an assignment would set the prototype).
+  const put = (k: string, v: unknown) =>
+    Object.defineProperty(out, k, { value: v, enumerable: true, writable: true, configurable: true });
+  for (const [k, v] of Object.entries(next)) {
+    const before = has(old, k) ? old[k] : undefined;
+    if (FULL_ONLY.has(k) || (has(old, k) && sameValue(before, v))) {
+      continue;
+    }
+    const key = has(KEYED, k) ? KEYED[k] : undefined;
+    if (key && Array.isArray(v)) {
+      const d = Array.isArray(before) ? diffKeyed(before, v, key) : { all: [...v] };
+      if (d) {
+        put(k, d);
+      }
+    } else {
+      put(k, v);
+    }
+  }
+  for (const k of Object.keys(old)) {
+    if (!has(next, k) && !FULL_ONLY.has(k)) {
+      put(k, null);
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /**

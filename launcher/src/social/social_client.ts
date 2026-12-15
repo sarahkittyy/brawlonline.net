@@ -40,7 +40,7 @@ import {
   verifyKx,
   verifyMessage,
 } from "./crypto";
-import { applyFeedEvent, roomListOf } from "./feeds";
+import { applyFeedEvent, diffFeed } from "./feeds";
 import { parseSearchFound } from "./search_found";
 import {
   hiddenStamp,
@@ -442,6 +442,8 @@ export class SocialClient {
   private feedWant: Record<Feed, boolean> = { rooms: true, live: false };
   /** Each feed's list as the server sent it this connection. */
   private feedCopies: Partial<Record<Feed, Record<string, unknown>>> = {};
+  /** Each feed's list as the renderer has it (the last one sent to it), which the next send's changes go from. */
+  private feedSent: Partial<Record<Feed, Record<string, unknown>>> = {};
   /** Each feed's next send to the renderer (FEED_EMIT_MS apart). */
   private feedEmits: Partial<Record<Feed, { timer?: NodeJS.Timeout; at: number }>> = {};
   private feedAsk?: NodeJS.Timeout;
@@ -805,12 +807,18 @@ export class SocialClient {
 
   /**
    * Which feeds the renderer wants (feeds.ts); a field left out stays. A feed turned on sends its whole list within a
-   * second or two; one turned off is dropped at once (its list is polled again).
+   * second or two; one turned off is dropped at once (its list is polled again). A feed asked for that is on already
+   * sends the renderer its whole list again (a renderer that has no copy to apply the changes to).
    */
   setFeeds(want: Partial<Record<Feed, boolean>>) {
     let changed = false;
     for (const feed of ["rooms", "live"] as const) {
       const on = want[feed];
+      if (on === true && this.feedWant[feed] === true && this.feedCopies[feed]) {
+        delete this.feedSent[feed];
+        this.emitFeed(feed);
+        continue;
+      }
       if (on === undefined || on === this.feedWant[feed]) {
         continue;
       }
@@ -858,7 +866,11 @@ export class SocialClient {
     this.emitFeed(feed);
   }
 
-  /** Sends the feed's list to the renderer now, or once FEED_EMIT_MS have gone by since the last time. */
+  /**
+   * Sends the feed's list to the renderer now, or once FEED_EMIT_MS have gone by since the last time: the whole list the
+   * first time, then only what changed since the last send (feeds.ts diffFeed), and nothing when nothing did. The
+   * server's whole list every minute and changes that undo each other within FEED_EMIT_MS send nothing.
+   */
   private emitFeed(feed: Feed) {
     const e = (this.feedEmits[feed] ??= { at: 0 });
     if (e.timer) {
@@ -868,8 +880,18 @@ export class SocialClient {
       e.timer = undefined;
       e.at = this.now();
       const copy = this.feedCopies[feed];
-      if (copy) {
-        this.emit({ type: "feed", feed, list: feed === "rooms" ? roomListOf(copy) : copy });
+      if (!copy) {
+        return;
+      }
+      const sent = this.feedSent[feed];
+      this.feedSent[feed] = copy;
+      if (!sent) {
+        this.emit({ type: "feed", feed, full: copy });
+        return;
+      }
+      const patch = diffFeed(sent, copy);
+      if (patch) {
+        this.emit({ type: "feed", feed, patch });
       }
     };
     const wait = e.at + FEED_EMIT_MS - this.now();
@@ -882,6 +904,7 @@ export class SocialClient {
 
   private dropFeed(feed: Feed) {
     delete this.feedCopies[feed];
+    delete this.feedSent[feed];
     clearTimeout(this.feedEmits[feed]?.timer);
     delete this.feedEmits[feed];
     if (this.state.feeds?.[feed]) {
