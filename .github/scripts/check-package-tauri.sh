@@ -2,7 +2,7 @@
 # Checks the Tauri launcher's package before it is published, as check-package.sh checks the Electron
 # one: LICENSE and NOTICE (GPL), the bundled Dolphin (its license, and its version the launcher's),
 # the game plugin, the page and its bridge, app-update.yml; no docs (.md), source maps, game files or
-# Brawl save template anywhere; nothing of Electron's (app.asar, Chromium's files, the sidecar).
+# Brawl save template or staging-env.json anywhere; nothing of Electron's (app.asar, Chromium's files, the sidecar).
 #
 #   .github/scripts/check-package-tauri.sh <tree> [<program, relative to the tree>]
 #
@@ -52,6 +52,10 @@ electron=$(find "$dir" \( -name app.asar -o -name app.asar.unpacked -o -name res
 [ -z "$electron" ] || err "Electron's files in the package:"$'\n'"$electron"
 [ ! -e "$res/dist/main" ] || err "the Electron main process (resources/dist/main) is in the package"
 [ ! -e "$res/sidecar" ] && [ ! -e "$res/dist/sidecar" ] || err "the Node sidecar is in the package"
+# A staging or test build's environment (tools/staging; packaging/mac --staging-env): the launcher
+# would take its servers from it.
+staging=$(find "$dir" -type f -iname 'staging-env.json' | head -n 20)
+[ -z "$staging" ] || err "a staging environment in the package:"$'\n'"$staging"
 
 docs=$(find "$dir" -type f \( -iname '*.md' -o -iname '*.markdown' \) | head -n 20)
 [ -z "$docs" ] || err "docs in the package:"$'\n'"$docs"
