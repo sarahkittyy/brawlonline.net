@@ -5,6 +5,13 @@
 //! the accounts client whose fetch (Node's, ppo-http's undici) reaches it with `connect: { socketPath }`
 //! (the same requests): connections of the PC these tests are developed on to itself stop getting
 //! through for minutes at a time. Elsewhere it listens on 127.0.0.1.
+//!
+//! The server runs on a thread of its own with a one-thread runtime, as the TypeScript tests' server
+//! runs on Node's one event loop: its connections' tasks are run in the order their bytes arrive, so
+//! the calls are recorded in the order the requests reached it. On the test's multi-thread runtime a
+//! task woken later could run first (a worker runs the task it woke last first), and prefetch_order.rs
+//! saw the second connection's request recorded before the first's, whose bytes had been written
+//! before the second connection was even made.
 
 #![allow(dead_code)]
 
@@ -107,6 +114,8 @@ pub struct Server {
     calls: Arc<Mutex<Vec<Call>>>,
     #[cfg(windows)]
     pipe: String,
+    /// Dropped with the last clone: the server's thread then ends.
+    _stop: Arc<tokio::sync::oneshot::Sender<()>>,
 }
 
 static NEXT_SERVER: AtomicU32 = AtomicU32::new(0);
@@ -118,36 +127,36 @@ impl Server {
         use tokio::net::windows::named_pipe::ServerOptions;
         let n = NEXT_SERVER.fetch_add(1, Ordering::SeqCst);
         let pipe = format!(r"\\.\pipe\ppo-accounts-test-{}-{n}", std::process::id());
-        let calls = Arc::new(Mutex::new(Vec::new()));
-        let handler: Handler = Arc::new(handler);
-        let recorded = calls.clone();
-        // An instance takes a connection from the moment it is made: the first waits before this
-        // returns (a client that finds every instance busy waits for one, as Node's does).
-        let mut waiting = ServerOptions::new().first_pipe_instance(true).create(&pipe).unwrap();
         let path = pipe.clone();
-        tokio::spawn(async move {
+        let (calls, stop) = on_own_thread(handler, move |handler, recorded, listening| async move {
+            // An instance takes a connection from the moment it is made: the first is made before
+            // start returns (a client that finds every instance busy waits for one, as Node's does).
+            let mut waiting = ServerOptions::new().first_pipe_instance(true).create(&path).unwrap();
+            let _ = listening.send(());
             while waiting.connect().await.is_ok() {
                 let next = ServerOptions::new().create(&path).unwrap();
                 tokio::spawn(serve(std::mem::replace(&mut waiting, next), handler.clone(), recorded.clone()));
             }
-        });
-        Server { port: 41000 + n as u16, calls, pipe }
+        })
+        .await;
+        Server { port: 41000 + n as u16, calls, pipe, _stop: stop }
     }
 
     #[cfg(not(windows))]
     pub async fn start(handler: impl Fn(&Call) -> Reply + Send + Sync + 'static) -> Server {
         NEXT_SERVER.fetch_add(1, Ordering::SeqCst);
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.set_nonblocking(true).unwrap();
         let port = listener.local_addr().unwrap().port();
-        let calls = Arc::new(Mutex::new(Vec::new()));
-        let handler: Handler = Arc::new(handler);
-        let recorded = calls.clone();
-        tokio::spawn(async move {
+        let (calls, stop) = on_own_thread(handler, move |handler, recorded, listening| async move {
+            let listener = TcpListener::from_std(listener).unwrap();
+            let _ = listening.send(());
             while let Ok((socket, _)) = listener.accept().await {
                 tokio::spawn(serve(socket, handler.clone(), recorded.clone()));
             }
-        });
-        Server { port, calls }
+        })
+        .await;
+        Server { port, calls, _stop: stop }
     }
 
     /// The accounts client of the tests (`new AccountsHttpClient(baseUrl, userAgent, fetchImpl)`): its
@@ -187,6 +196,34 @@ pub async fn unreachable_url() -> String {
     let port = listener.local_addr().unwrap().port();
     drop(listener);
     format!("http://127.0.0.1:{port}")
+}
+
+/// Runs `accept` (the server's accepting loop, which says when it listens) on a thread of its own with
+/// a one-thread runtime, until the returned sender is dropped.
+async fn on_own_thread<F, Fut>(handler: impl Fn(&Call) -> Reply + Send + Sync + 'static, accept: F) -> (Arc<Mutex<Vec<Call>>>, Arc<tokio::sync::oneshot::Sender<()>>)
+where
+    F: FnOnce(Handler, Arc<Mutex<Vec<Call>>>, tokio::sync::oneshot::Sender<()>) -> Fut + Send + 'static,
+    Fut: std::future::Future<Output = ()>,
+{
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let handler: Handler = Arc::new(handler);
+    let recorded = calls.clone();
+    let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+    let (listening, listens) = tokio::sync::oneshot::channel();
+    std::thread::Builder::new()
+        .name("stand-in server".to_owned())
+        .spawn(move || {
+            let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+            runtime.block_on(async move {
+                tokio::select! {
+                    _ = accept(handler, recorded, listening) => {}
+                    _ = stopped => {}
+                }
+            });
+        })
+        .unwrap();
+    listens.await.expect("the stand-in server listens");
+    (calls, Arc::new(stop))
 }
 
 async fn serve(mut socket: impl AsyncRead + AsyncWrite + Unpin, handler: Handler, calls: Arc<Mutex<Vec<Call>>>) {

@@ -137,7 +137,15 @@ pub async fn connect_path(path: &str, timeout: Duration) -> Result<Stream, Conne
         let deadline = tokio::time::Instant::now() + timeout.min(Duration::from_secs(30));
         loop {
             match ClientOptions::new().open(path) {
-                Ok(pipe) => return Ok(Stream::Pipe(pipe)),
+                Ok(pipe) => {
+                    // libuv reports a pipe it opened at once (CreateFile) through its loop, as a pending
+                    // request, and the request is written in that callback: the connection is taken up in
+                    // the order of what the loop has to report, after a connection reported before it. Here
+                    // the wait is for mio's first event of the pipe (writable), which the driver hands on in
+                    // the order the pipes were opened.
+                    pipe.writable().await.map_err(failed)?;
+                    return Ok(Stream::Pipe(pipe));
+                }
                 Err(err) if err.raw_os_error() == Some(ERROR_PIPE_BUSY) && tokio::time::Instant::now() < deadline => {
                     tokio::time::sleep(Duration::from_millis(5)).await;
                 }

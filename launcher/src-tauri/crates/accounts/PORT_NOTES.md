@@ -60,8 +60,15 @@ endpoints, 3 beside the real Electron, 1 prefetch order, 1 session race).
 - `tests/prefetch_order.rs`: `prefetch_at_start` 20 times on a 4-thread runtime against the same
   stand-in (a named pipe on Windows); the public user's request is accepted and read before `me`'s every time.
   `tests/golden/prefetch_order.probe.ts` (not a golden: it prints a tally) runs the original the
-  same way: 40 runs of 40 in that order. With the two requests spawned as two plain tasks the
-  test failed (both orders seen).
+  same way: 40 runs of 40 in that order. The stand-in server runs on a thread of its own with a
+  one-thread runtime (as the probe's Node server on its one loop), so it records requests in the order
+  their bytes came; on the test's 4-thread runtime it recorded the second connection's request first
+  in about 1 round of 60 (20 of 40 runs failed), with the first's bytes written before the second
+  connection was made. The two requests run as one task taking each up in the order of what it waited
+  for (the event loop's order), `me` first with the session's `await` as a turn (`SessionStore::get`),
+  and a pipe connection is taken up through the driver (libuv reports it as a pending request): with
+  the two requests as two tasks of the runtime, or the pipe taken as connected at once, `me`'s request
+  went first in 2 of 40 to 60 runs.
 - On TCP, and why: `tests/wire.rs` (its cases reach two servers and a port nothing listens on, and
   its endpoint cases, like `tests/endpoints.rs` and `tests/golden_payload.rs`, go through setup.ts'
   client, which takes the process's fetch). Connections of the PC these tests are developed on to

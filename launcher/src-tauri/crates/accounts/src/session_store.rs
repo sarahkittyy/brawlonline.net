@@ -53,6 +53,7 @@ impl SessionStore {
     /// The account's token, or `None` (`undefined`) without one that can be read. A token that is
     /// "" is not one to the callers (`if (!token)`).
     pub async fn get(&self, uid: &str) -> Option<String> {
+        loaded().await;
         let stored = self.load(|sessions| sessions.get(uid).cloned());
         // if (!stored) return undefined
         let stored = stored.filter(|stored| Js::of(stored.clone()).truthy())?;
@@ -71,6 +72,7 @@ impl SessionStore {
 
     /// `set(uid, token)` with a token as an answer of the server's had it, which may be no text.
     pub async fn set_js(&self, uid: &str, token: &Js) -> Result<(), String> {
+        loaded().await;
         self.load(|_| ());
         let encoded = self.encode(token)?;
         js_set(self.cache.lock().unwrap().as_mut().expect("loaded"), uid, Value::String(encoded));
@@ -78,6 +80,7 @@ impl SessionStore {
     }
 
     pub async fn delete(&self, uid: &str) -> Result<(), String> {
+        loaded().await;
         // (shift_remove: the other accounts keep their order)
         match self.load(|sessions| sessions.shift_remove(uid).is_some()) {
             true => self.save().await,
@@ -145,6 +148,23 @@ impl SessionStore {
         let file = self.file_path.clone();
         blocking(move || shared_files::rename(&tmp, &file).map_err(|err| NodeError::from_io_dest(&err, "rename", &tmp, &file))).await
     }
+}
+
+/// The wait of `await this._load()`, with which get, set and delete begin in the original even when the
+/// file has been read (`_load` is an async function: its answer comes on the microtask queue). The caller
+/// gives way once here and is taken up again at once, behind what was already ready to run (not after
+/// I/O). accounts_manager.ts' prefetchAtStart counts on it: `me` waits here while `publicUser`'s request
+/// is started.
+async fn loaded() {
+    let mut waited = false;
+    std::future::poll_fn(|cx| {
+        if std::mem::replace(&mut waited, true) {
+            return std::task::Poll::Ready(());
+        }
+        cx.waker().wake_by_ref();
+        std::task::Poll::Pending
+    })
+    .await
 }
 
 /// One file system call on tokio's blocking pool; an error is Node's message.

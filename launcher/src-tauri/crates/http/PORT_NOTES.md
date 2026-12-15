@@ -341,7 +341,9 @@ upgrade).
 **A local socket** (`undici::Fetch::with_socket_path`, undici's `Agent({ connect: { socketPath } })`): every plain
 connection goes to a named pipe (Windows) or Unix socket instead of the URL's host and port, with the same request
 bytes; a pipe that is busy is waited for (at most 30 s, as libuv), one that is not there is `fetch failed`, cause
-`connect ENOENT <path>`. For tests whose stand-in servers are behind a pipe (connections to 127.0.0.1 are held up at
+`connect ENOENT <path>`. A pipe opened at once is taken up when the runtime's driver reports it (its first event,
+writable), as libuv reports it on its loop as a pending request before the request is written: two connections
+opened one after the other are written in that order by a task that takes up what it waits for in order. For tests whose stand-in servers are behind a pipe (connections to 127.0.0.1 are held up at
 times on this PC); no launcher call uses it.
 
 ## Deviations (what an outsider could tell)

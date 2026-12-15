@@ -9,9 +9,10 @@ use crate::types::{
     AccountsErrorBody, AccountsResult, BrowseRulesetsQuery, BugReportSent, ChangelogPageQuery, Js, LeaderboardQuery,
     MatchHistoryQuery,
 };
+use futures::stream::{FuturesUnordered, StreamExt};
 use std::future::Future;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
-use tokio::task::JoinHandle;
 
 /// How long the answers asked for at start (prefetchAtStart) wait for the page's first call.
 pub const START_ANSWER_MS: f64 = 30_000.0;
@@ -21,19 +22,38 @@ type Answer = AccountsResult<Js>;
 struct StartAnswers {
     uid: String,
     at: f64,
-    me: Option<JoinHandle<Answer>>,
-    public_user: Option<JoinHandle<Answer>>,
+    me: Option<Early>,
+    public_user: Option<Early>,
 }
 
-/// `tokio::spawn`, with the future run here up to its first wait first (as a JavaScript `async`
-/// function runs when it is called). The runtime then polls the task again with its own waker.
-fn spawn_started<T: Send + 'static>(future: impl Future<Output = T> + Send + 'static) -> JoinHandle<T> {
-    let mut future = Box::pin(future);
-    let waker = futures::task::noop_waker();
-    match future.as_mut().poll(&mut std::task::Context::from_waker(&waker)) {
-        std::task::Poll::Ready(value) => tokio::spawn(async move { value }),
-        std::task::Poll::Pending => tokio::spawn(future),
+/// An answer asked for at start, once it has come.
+type Early = tokio::sync::oneshot::Receiver<Answer>;
+
+/// `tokio::spawn`, with the future run here first as far as it goes without waiting for anything
+/// outside it: as a JavaScript `async` function runs when it is called, and the turns it gives way
+/// for (an `await` of what is already there) are taken before the event loop looks for I/O again.
+/// The future is polled again here as long as it asks to be (at most 64 times); the runtime then
+/// polls the task with its own waker.
+fn spawn_started(future: impl Future<Output = ()> + Send + 'static) {
+    struct Flag(std::sync::atomic::AtomicBool);
+    impl futures::task::ArcWake for Flag {
+        fn wake_by_ref(flag: &Arc<Self>) {
+            flag.0.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
     }
+    let mut future = Box::pin(future);
+    let flag = Arc::new(Flag(std::sync::atomic::AtomicBool::new(false)));
+    let waker = futures::task::waker(flag.clone());
+    for _ in 0..64 {
+        flag.0.store(false, std::sync::atomic::Ordering::SeqCst);
+        if future.as_mut().poll(&mut std::task::Context::from_waker(&waker)).is_ready() {
+            return;
+        }
+        if !flag.0.load(std::sync::atomic::Ordering::SeqCst) {
+            break;
+        }
+    }
+    tokio::spawn(future);
 }
 
 #[derive(Clone, Copy)]
@@ -71,23 +91,35 @@ impl AccountsManager {
     /// for it within START_ANSWER_MS, if the server gave it (after a network error the call asks
     /// again).
     ///
-    /// The two requests run as tasks of the tokio runtime this is called in. `publicUser`'s
-    /// request is on its way first: in the original its `fetch` is called at once and `me`'s only
-    /// after the session's async read, and the server is reached in that order (40 runs of 40 with
-    /// the TypeScript against a TCP server on this PC: `publicUser`'s connection accepted first and
-    /// its request read first). So its task is run here up to its first wait (its connection asked
-    /// for) before `me`'s task is made.
+    /// The two requests run as one task of the tokio runtime this is called in, and within it as the
+    /// original's one event loop runs them: `me` is started first (the object literal's first key) and
+    /// waits at once for the session (`await this.sessions.get(uid)`, a turn even when the file has been
+    /// read: [`SessionStore::get`]), so `publicUser`'s request is started meanwhile and is the first on
+    /// its way; after that each is taken up again in the order of what it waited for (the event loop's
+    /// callbacks in the order their events came), not by which of two tasks a worker thread runs first.
+    /// The server gets the public user's request first, as from the TypeScript (40 runs of 40 against a
+    /// TCP server on this PC: `publicUser`'s connection accepted first and its request read first).
+    /// What is done before the first wait is done here, when this is called (as a JavaScript `async`
+    /// function runs when it is called).
     pub fn prefetch_at_start(&self, uid: &str) {
         let at = (self.0.now)();
+        let (me_answer, me) = tokio::sync::oneshot::channel();
+        let (public_user_answer, public_user) = tokio::sync::oneshot::channel();
+        let mut started: FuturesUnordered<Pin<Box<dyn Future<Output = ()> + Send>>> = FuturesUnordered::new();
         let (this, id) = (self.clone(), uid.to_owned());
-        let public_user = spawn_started(async move { this.fetch_public_user(&id).await });
+        started.push(Box::pin(async move {
+            let _ = me_answer.send(this.fetch_me(&id).await);
+        }));
         let (this, id) = (self.clone(), uid.to_owned());
-        let me = tokio::spawn(async move { this.fetch_me(&id).await });
+        started.push(Box::pin(async move {
+            let _ = public_user_answer.send(this.fetch_public_user(&id).await);
+        }));
+        spawn_started(async move { while started.next().await.is_some() {} });
         *self.0.start.lock().unwrap() = Some(StartAnswers { uid: uid.to_owned(), at, me: Some(me), public_user: Some(public_user) });
     }
 
     /// The start's answer of `kind` for `uid`, once, if it is still fresh.
-    fn take_start(&self, uid: &str, kind: StartKind) -> Option<JoinHandle<Answer>> {
+    fn take_start(&self, uid: &str, kind: StartKind) -> Option<Early> {
         let mut start = self.0.start.lock().unwrap();
         let start = start.as_mut()?;
         if start.uid != uid || (self.0.now)() - start.at > START_ANSWER_MS {
@@ -464,7 +496,7 @@ impl AccountsManager {
 }
 
 /// The start's answer when it is one to give the page: `early && serverAnswered(early)`.
-async fn settled(early: Option<JoinHandle<Answer>>) -> Option<Answer> {
+async fn settled(early: Option<Early>) -> Option<Answer> {
     let answer = early?.await.ok()?;
     server_answered(&answer).then_some(answer)
 }
