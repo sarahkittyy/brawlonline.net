@@ -7,6 +7,7 @@
 pub mod http;
 pub mod install;
 pub mod js_value;
+pub mod mac;
 pub mod rules;
 pub mod semver;
 pub mod yaml;
@@ -152,7 +153,16 @@ struct State {
     helper: Option<Helper>,
     quit_and_install_called: bool,
     quit_handler_added: bool,
+    /// macOS (Squirrel.Mac's part, mac.rs): the update unpacked and checked, waiting for the quit.
+    mac_staged: Option<mac::Staged>,
+    /// macOS: its unpacking and check, while it runs or once it has succeeded.
+    mac_staging: Option<MacStaging>,
+    /// macOS: the update was staged at once (MacUpdater asks Squirrel for it when
+    /// `autoInstallOnAppQuit` is on), so any quit installs it, as Squirrel's ShipIt does.
+    mac_install_on_quit: bool,
 }
+
+type MacStaging = Shared<BoxFuture<'static, Result<mac::Staged, CodedError>>>;
 
 struct Inner {
     env: EngineEnv,
@@ -581,9 +591,27 @@ impl AutoUpdater {
         let (extension, file_info) = match self.0.env.platform.as_str() {
             "linux" => ("AppImage", rules::find_file(&files, "AppImage", Some(&["rpm", "deb", "pacman"]), &self.0.env.arch)?),
             "darwin" => {
-                // MacUpdater: the zip of the feed, handed to Squirrel.Mac. Not ported (the launcher
-                // does not download on macOS: launcher_update's "download" mode).
-                return Err(CodedError::plain("The macOS update download is not ported"));
+                // MacUpdater.doDownloadUpdate: the zip of the feed for this Mac's architecture, which
+                // Squirrel.Mac's part (mac.rs) then unpacks, checks and installs.
+                let is_arm64_mac = mac::is_arm64_mac(&self.0.env.arch, &|m| self.info(m), &|m| self.warn(m), &|m| self.debug(m));
+                let files = rules::filter_files_for_arch(&files, is_arm64_mac);
+                match rules::find_file(&files, "zip", Some(&["pkg", "dmg"]), &self.0.env.arch)? {
+                    Some(file) => ("zip", Some(file)),
+                    None => {
+                        let listed = JsValue::Array(
+                            files
+                                .iter()
+                                .map(|f| {
+                                    let mut o = JsObject::default();
+                                    o.set("url", JsValue::String(f.url.to_string()));
+                                    o.set("info", f.info.clone());
+                                    JsValue::Object(o)
+                                })
+                                .collect(),
+                        );
+                        return Err(CodedError::new(format!("ZIP file not provided: {}", rules::safe_stringify_json(&listed)), "ERR_UPDATER_ZIP_FILE_NOT_FOUND"));
+                    }
+                }
             }
             _ => ("exe", rules::find_file(&files, "exe", None, &self.0.env.arch)?),
         };
@@ -795,9 +823,17 @@ impl AutoUpdater {
             node_path::join(&[&pending, &format!("package-{version}{ext}")])
         });
 
+        if self.0.env.platform == "darwin" {
+            // A new download replaces whatever was staged from an earlier one.
+            let mut state = self.0.state.lock().unwrap();
+            state.mac_staged = None;
+            state.mac_staging = None;
+            state.mac_install_on_quit = false;
+        }
         if let Some(cached) = self.validate_downloaded_path(&update_file, &info, &file.info)? {
             update_file = cached;
-            return self.done(&info, &file, &update_file, package_file, &update_file_name, false);
+            let files = self.done(&info, &file, &update_file, package_file, &update_file_name, false)?;
+            return self.after_done(&info, &update_file, files).await;
         }
         let temp = self.create_temp_update_file(&format!("temp-{update_file_name}"), &pending);
         let outcome = self.task(&info, &file, &temp, package_file.as_deref(), &token).await;
@@ -816,7 +852,103 @@ impl AutoUpdater {
             return Err(e);
         }
         self.info(&format!("New version {version} has been downloaded to {update_file}"));
-        self.done(&info, &file, &update_file, package_file, &update_file_name, true)
+        let files = self.done(&info, &file, &update_file, package_file, &update_file_name, true)?;
+        self.after_done(&info, &update_file, files).await
+    }
+
+    /// The updater's own `done` after the download helper's: BaseUpdater's (Windows, Linux) is in
+    /// [`Self::done`]; MacUpdater's is `updateDownloaded`, which answers `[]` once Squirrel.Mac has
+    /// the update (here: once it is staged, mac.rs).
+    async fn after_done(&self, info: &JsValue, update_file: &str, files: Vec<String>) -> Result<Vec<String>, CodedError> {
+        if self.0.env.platform != "darwin" {
+            return Ok(files);
+        }
+        self.mac_update_downloaded(info, update_file).await?;
+        Ok(Vec::new())
+    }
+
+    /// MacUpdater.updateDownloaded: "update-downloaded" is emitted; with `autoInstallOnAppQuit`
+    /// Squirrel.Mac is asked for the update at once (its download from MacUpdater's proxy, the
+    /// unpacking, the signature check: here [`mac::stage`]) and the answer waits for it, so a failure
+    /// there rejects the download; without, the update is staged when it is installed.
+    async fn mac_update_downloaded(&self, info: &JsValue, update_file: &str) -> Result<(), CodedError> {
+        let mut event = match info {
+            JsValue::Object(o) => o.clone(),
+            _ => JsObject::default(),
+        };
+        event.set("downloadedFile", JsValue::String(update_file.to_string()));
+        if let Some(l) = self.listener() {
+            l.update_downloaded(&JsValue::Object(event));
+        }
+        let auto = {
+            let mut state = self.0.state.lock().unwrap();
+            state.mac_install_on_quit = state.auto_install_on_app_quit;
+            state.auto_install_on_app_quit
+        };
+        if !auto {
+            return Ok(());
+        }
+        self.mac_staging(update_file.to_string()).await.map(|_| ())
+    }
+
+    /// The staging of `zip` (mac.rs `stage`), started once and shared by whoever waits for it.
+    /// Squirrel's error is logged at warn and emitted (MacUpdater's `nativeUpdater.on("error")`).
+    fn mac_staging(&self, zip: String) -> MacStaging {
+        let mut state = self.0.state.lock().unwrap();
+        if let Some(running) = state.mac_staging.clone() {
+            return running;
+        }
+        let this = self.clone();
+        let future: MacStaging = async move {
+            let cache_dir = this.with_helper(|h| h.cache_dir.clone());
+            let target = mac::running_bundle(&this.0.env.resources_path);
+            this.info(&format!("Staging the update {zip} to replace {}", target.display()));
+            let result = tokio::task::spawn_blocking(move || mac::stage(std::path::Path::new(&zip), std::path::Path::new(&cache_dir), &target))
+                .await
+                .unwrap_or_else(|e| Err(CodedError::plain(e.to_string())));
+            let mut state = this.0.state.lock().unwrap();
+            match &result {
+                Ok(staged) => {
+                    state.mac_staged = Some(staged.clone());
+                    drop(state);
+                    this.info(&format!("The update is staged: {}", staged.app.display()));
+                }
+                Err(e) => {
+                    state.mac_staging = None;
+                    drop(state);
+                    this.warn(&e.stack());
+                    this.emit_error(e, &e.stack());
+                }
+            }
+            result
+        }
+        .boxed()
+        .shared();
+        state.mac_staging = Some(future.clone());
+        drop(state);
+        let started = future.clone();
+        tokio::spawn(async move {
+            let _ = started.await;
+        });
+        future
+    }
+
+    /// MacUpdater.handleUpdateDownloaded with `autoRunAppAfterInstall`: Squirrel's quitAndInstall
+    /// (the installer started to put the new app in place and open it once the launcher has ended),
+    /// `before-quit-for-update`, the quit.
+    fn mac_install_and_quit(&self, staged: &mac::Staged) {
+        let cache_dir = self.with_helper(|h| h.cache_dir.clone());
+        self.info(&format!("Installing {} over {} after the quit, then opening it", staged.app.display(), staged.target.display()));
+        if let Err(e) = mac::spawn_install(&*self.0.ops, staged, true, std::path::Path::new(&cache_dir)) {
+            self.0.state.lock().unwrap().quit_and_install_called = false;
+            self.dispatch_error(&e);
+            return;
+        }
+        let app = self.0.app.clone();
+        tokio::spawn(async move {
+            app.before_quit_for_update();
+            app.quit();
+        });
     }
 
     fn remove_file_if_any(&self, update_file: &str) {
@@ -853,7 +985,14 @@ impl AutoUpdater {
     async fn task(&self, info: &JsValue, file: &ResolvedFile, destination: &str, package_file: Option<&str>, token: &CancellationToken) -> Result<(), CodedError> {
         let config = self.config();
         let version = info.get("version").to_js_string();
-        if self.0.env.platform == "linux" {
+        if self.0.env.platform == "darwin" {
+            // MacUpdater's task: a differential download from the cached update.zip when there is
+            // one and it is not disabled (the launcher disables it), else the whole zip.
+            let cached = node_path::join(&[&self.with_helper(|h| h.cache_dir.clone()), "update.zip"]);
+            if !std::path::Path::new(&cached).exists() {
+                self.info("Unable to locate previous update.zip for differential download (is this first install?), falling back to full download");
+            }
+        } else if self.0.env.platform == "linux" {
             if !self.0.ops.env().iter().any(|(k, _)| k == "APPIMAGE") {
                 return Err(CodedError::new("APPIMAGE env is not defined", "ERR_UPDATER_OLD_FILE_NOT_FOUND"));
             }
@@ -877,6 +1016,10 @@ impl AutoUpdater {
             now: self.0.env.now.clone(),
         };
         self.0.http.download(&file.url, destination, &options).await?;
+        if self.0.env.platform == "darwin" {
+            // No signature check here: the new app's code signature is checked when it is staged.
+            return Ok(());
+        }
         if self.0.env.platform == "linux" {
             #[cfg(unix)]
             {
@@ -928,15 +1071,18 @@ impl AutoUpdater {
                 .and_then(|_| std::fs::write(&info_file, text))
                 .map_err(|e| CodedError::from(NodeError::from_io(&e, "open", &info_file)))?;
         }
-        let mut event = match info {
-            JsValue::Object(o) => o.clone(),
-            _ => JsObject::default(),
-        };
-        event.set("downloadedFile", JsValue::String(update_file.to_string()));
-        if let Some(l) = self.listener() {
-            l.update_downloaded(&JsValue::Object(event));
+        // BaseUpdater's done (MacUpdater has its own: `after_done`).
+        if self.0.env.platform != "darwin" {
+            let mut event = match info {
+                JsValue::Object(o) => o.clone(),
+                _ => JsObject::default(),
+            };
+            event.set("downloadedFile", JsValue::String(update_file.to_string()));
+            if let Some(l) = self.listener() {
+                l.update_downloaded(&JsValue::Object(event));
+            }
+            self.add_quit_handler();
         }
-        self.add_quit_handler();
         let cache_dir = self.with_helper(|h| h.cache_dir.clone());
         let current = node_path::join(&[&pending, "current.blockmap"]);
         if std::path::Path::new(&current).exists() {
@@ -959,6 +1105,22 @@ impl AutoUpdater {
 
     /// The app's "quit" event with its exit code (BaseUpdater's quit handler, once added).
     pub fn on_app_quit(&self, exit_code: i32) {
+        if self.0.env.platform == "darwin" {
+            // Squirrel.Mac: an update staged at its download (autoInstallOnAppQuit) is installed
+            // when the app ends, whatever its exit code; one asked for by quitAndInstall already is.
+            let (called, staged, on_quit) = {
+                let s = self.0.state.lock().unwrap();
+                (s.quit_and_install_called, s.mac_staged.clone(), s.mac_install_on_quit)
+            };
+            if let (false, Some(staged), true) = (called, staged, on_quit) {
+                let cache_dir = self.with_helper(|h| h.cache_dir.clone());
+                self.info(&format!("Installing {} over {} after the quit", staged.app.display(), staged.target.display()));
+                if let Err(e) = mac::spawn_install(&*self.0.ops, &staged, false, std::path::Path::new(&cache_dir)) {
+                    self.dispatch_error(&e);
+                }
+            }
+            return;
+        }
         let (added, called, auto) = {
             let s = self.0.state.lock().unwrap();
             (s.quit_handler_added, s.quit_and_install_called, s.auto_install_on_app_quit)
@@ -1076,9 +1238,35 @@ impl UpdateEngine for AutoUpdater {
 
     fn quit_and_install(&self, is_silent: bool, is_force_run_after: bool) {
         if self.0.env.platform == "darwin" {
-            // MacUpdater.quitAndInstall hands over to Squirrel.Mac: not ported (never reached in the
-            // launcher's "download" mode, where nothing is downloaded).
-            self.warn("quitAndInstall: the macOS install step is not ported");
+            // MacUpdater.quitAndInstall: with the update staged, install and quit at once; else as
+            // soon as it is (staged now if autoInstallOnAppQuit had not staged it already).
+            let (called, staged) = {
+                let mut s = self.0.state.lock().unwrap();
+                let was = s.quit_and_install_called;
+                s.quit_and_install_called = true;
+                (was, s.mac_staged.clone())
+            };
+            if called {
+                self.warn("install call ignored: quitAndInstallCalled is set to true");
+                return;
+            }
+            if let Some(staged) = staged {
+                self.mac_install_and_quit(&staged);
+                return;
+            }
+            let Some(zip) = self.with_helper(|h| h.file.clone()) else {
+                self.0.state.lock().unwrap().quit_and_install_called = false;
+                self.dispatch_error(&CodedError::plain("No update filepath provided, can't quit and install"));
+                return;
+            };
+            let staging = self.mac_staging(zip);
+            let this = self.clone();
+            tokio::spawn(async move {
+                match staging.await {
+                    Ok(staged) => this.mac_install_and_quit(&staged),
+                    Err(_) => this.0.state.lock().unwrap().quit_and_install_called = false,
+                }
+            });
             return;
         }
         self.info("Install on explicit quitAndInstall");
