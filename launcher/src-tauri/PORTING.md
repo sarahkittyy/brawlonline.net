@@ -122,7 +122,8 @@ Three kinds of proof. A work package is done when all that apply are in the repo
    Windows, Rust's `metadata.len()` 4096. Close a database before its `TempDir` is dropped. A fetch to a port the system chose (30000 and up) can time out on this PC: a script's raw server binds the first free port from a fixed number. Windows holds an acknowledgement back for about 200 ms on loopback: answers that must arrive in an order are spaced 600 ms apart. Connections to 127.0.0.1 at times
    stop getting through on this PC for seconds to minutes (every program's, to any address of this
    computer, to a listener open for an hour as to one just opened: warming a listener does not
-   help): a test's fake server is better behind a named pipe on Windows, as
+   help; a few thousand connections to 127.0.0.1 within seconds, by any process, start such a
+   stretch of 20 to 25 s, and churn going on keeps it going: `crates/common/PORT_NOTES.md`): a test's fake server is better behind a named pipe on Windows, as
    `crates/social/tests/common/mod.rs` does (the Rust client gets `ppo_http::undici::Fetch::with_socket_path`).
    Where it cannot be (the code under test reaches its server through `ppo_http::node_http` or
    Electron's `net`, which have no socketPath, or TCP is what is tested), the test stays on TCP and
