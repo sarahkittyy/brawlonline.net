@@ -278,7 +278,11 @@ On the PC the port is developed on, connections of this computer to itself stop 
 stretches (measured 2026-12-14 with plain Python: every connect given 0.5 s failed from 22:26:51 to
 22:34:21, to 127.0.0.1, ::1, 127.0.0.2 and the PC's own address alike, to a listener open for an hour
 as to one just opened; outside such stretches 0 of hundreds failed). Warming a new listener does not
-help. A test's stand-in server is best behind a named pipe (ppo-http's `socketPath`, see the social,
+help. What starts a stretch (measured 2026-12-15 with Node): a few thousand connections to 127.0.0.1 in a
+few seconds from any process (3,621 in 2 s to a listener that answers, or a loop of connects to a port
+nothing listens on); connections then stop getting through for about 20 to 25 s, longer while the churn
+goes on (other crates' tests running at the same time, a golden script connecting case after case). 1 to
+30 connects at a time did not start one. A test's stand-in server is best behind a named pipe (ppo-http's `socketPath`, see the social,
 spectate, dolphin-install and accounts tests). Where the code under test must connect over TCP,
 `testing::loopback` runs a watcher in the test process (a connect to its own listener every 200 ms)
 and `again_when_held_up` / `checked_again_when_held_up` / `again_when_held_up_blocking` run a failed
