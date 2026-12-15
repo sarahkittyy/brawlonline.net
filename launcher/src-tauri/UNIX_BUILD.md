@@ -1,128 +1,163 @@
 # The port on macOS and Linux
 
-What the port's crates and the app do when built and tested off Windows. Round two, run on
-2026-12-14: every crate of the workspace and the app. The full test runs are of commit 9be842763;
-the Mac's copy was then brought to f7d5c50b7 (one test change, below) for the app's build and start.
+What the port's crates and the app do when built and tested off Windows. Round three, run on
+2026-12-14: per-platform golden files, the fixes they showed, and every crate's tests again. The full
+test runs are of commit a6767e931 on the Mac's copy; one test fix (7c678d0ba, below) came after and
+was rerun alone. Round two's runs were of 9be842763.
 
 ## How it was run
 
 - **macOS**: Apple M4 Max, macOS 27.2 (arm64), Rust 1.98.1, native, on the Mac's own copy
-  (`git -c core.autocrlf=false archive HEAD launcher server/config .github/workflows`, the real
-  workspace `Cargo.toml`, nothing excluded). `cargo test --workspace --no-fail-fast` with
-  `ulimit -n 10240` (macOS's default of 256 open files makes `ppo-brawlback`'s tests fail with
-  TooManyOpenFiles; Windows has no such limit) and `TZ=America/New_York`.
+  (`git -c core.autocrlf=false archive HEAD launcher server/config .github/workflows
+  tools/staging/fake_brawlback.mjs`, the real workspace `Cargo.toml`, nothing excluded; the
+  brawlback golden scripts import `tools/staging/fake_brawlback.mjs`). `cargo test --workspace
+  --no-fail-fast` with `ulimit -n 10240` (macOS's default of 256 open files makes
+  `ppo-brawlback`'s tests fail with TooManyOpenFiles; Windows has no such limit) and
+  `TZ=America/New_York`.
 - **Linux**: Debian bookworm arm64 in Docker Desktop on the same Mac, as user 1000, the source in a
   volume. The image is `tauriport-linux:bookworm`: `rust:1-bookworm` (Rust 1.100.1) plus what Tauri
   needs to build on Linux (`libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev
   libjavascriptcoregtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev`,
-  and `xvfb xauth dbus-x11`, unused so far). `cargo test --workspace --no-fail-fast -j 4`: with
-  the default 14 jobs the 7.7 GB Docker VM ran out of memory compiling gtk (rustc killed).
-- **Node stand-in**: the launcher's `node_modules` is not installed there. Tests that run the
-  launcher's Electron as Node find Node 22 at the Electron path (macOS: a link at
-  `node_modules/electron/dist/Electron.app/Contents/MacOS/Electron` to nvm's v22.21.1; Linux: the
-  `tauriport-node` volume, `node:22-bookworm`'s v22.24.0).
+  `xvfb xauth dbus-x11`, unused so far) and, new this round, `libnss3 libnspr4` (Electron 34 does
+  not start without them; ppo-main's tests that run it as Node failed with 127). `cargo test
+  --workspace --no-fail-fast -j 4`: with the default 14 jobs the 7.7 GB Docker VM ran out of memory
+  compiling gtk.
+- **Node**: the launcher's own `npm ci` this round, with Node 20 (the Electron 34 line), so the tests
+  and the golden scripts run the launcher's real Electron as Node. macOS: nvm's v20.20.2 and
+  `npm ci` in `npm/launcher` (Electron fetched by its postinstall; the postinstall's renderer dll
+  build failed on `git rev-parse` with no repository there, which nothing here uses). Linux:
+  `node:20-bookworm`'s Node and `npm ci` in the volume `tauriport-npm` (mounted at `/n`, its Node
+  on PATH: `ppo-dolphin-install`'s small_files test runs `node`). Both copies' `node_modules` are
+  links to these.
+- **Golden scripts off Windows**: `node src-tauri/tools/golden/run.js <script>` with
+  `PPO_GOLDEN_SCRATCH` (and the dolphin / mods scripts' own scratch variables) under the
+  tauri-port folder, `PPO_STAND_IN` the built `ppo-dolphin-stand-in`. In the container their output
+  goes to a file: written to a pipe, `process.exit` cut it at 64 KB.
 - The copy into the Linux volume is made with `COPYFILE_DISABLE=1`: macOS's tar otherwise adds
   `._name` files, and `ppo-ipc`'s build script read `._ipc_invoke.toml` as a channel table.
 
 ## The table
 
-Tests: passed / failed / ignored of the crate's whole `cargo test`, after the fixes below.
+Tests: passed / failed / ignored of the crate's whole `cargo test`; round two's in brackets where
+they differ.
 
-| crate | macOS builds | macOS tests | Linux builds | Linux tests |
-|---|---|---|---|---|
-| brawl-online-launcher (app) | yes | 83 / 0 / 0 | yes | 84 / 0 / 0 (one Linux-only test) |
-| ppo-accounts | yes | 38 / 0 / 0 | yes | 38 / 0 / 0 |
-| ppo-brawl-assets | yes | 96 / 0 / 0 | yes | 96 / 0 / 0 |
-| ppo-brawlback | yes | 152 / 5 / 0 | yes | 152 / 5 / 0 |
-| ppo-brawlback-inflate64 | yes | 7 / 0 / 0 | yes | 7 / 0 / 0 |
-| ppo-common | yes | 195 / 0 / 0 | yes | 195 / 0 / 0 |
-| ppo-core | yes | 1 / 0 / 0 | yes | 1 / 0 / 0 |
-| ppo-database | yes | 97 / 0 / 1 | yes | 97 / 0 / 1 |
-| ppo-dolphin | yes | 28 / 3 / 0 | yes | 28 / 3 / 0 |
-| ppo-dolphin-base | yes | 208 / 0 / 0 | yes | 208 / 0 / 0 |
-| ppo-dolphin-games | yes | 73 / 1 / 0 | yes | 73 / 1 / 0 |
-| ppo-dolphin-install | yes | 185 / 0 / 0 | yes | 185 / 0 / 0 |
-| ppo-dolphin-mods | yes | 254 / 7 / 0 | yes | 254 / 7 / 0 |
-| ppo-emissary | yes (after a test fix) | 99 / 0 / 0 | yes (after a test fix) | 99 / 0 / 0 |
-| ppo-game-assets | yes | 13 / 0 / 0 | yes | 13 / 0 / 0 |
-| ppo-http | yes | 7 / 0 / 0 (after a test fix) | yes | 7 / 0 / 0 |
-| ppo-ipc | yes | 11 / 0 / 0 | yes | 11 / 0 / 0 |
-| ppo-main | yes | 141 / 0 / 0 | yes | 141 / 0 / 0 |
-| ppo-platform | yes | 88 / 0 / 0 | yes | 88 / 0 / 0 |
-| ppo-project-punch | yes | 14 / 1 / 0 | yes | 14 / 1 / 0 |
-| ppo-replays | yes | 100 / 1 / 0 | yes | 100 / 1 / 0 |
-| ppo-settings | yes | 30 / 0 / 0 | yes | 30 / 0 / 0 |
-| ppo-social | yes | 87 / 0 / 0 | yes | 87 / 0 / 0 |
-| ppo-spectate | yes | 30 / 0 / 0 | yes | 30 / 0 / 0 |
-
-Totals: macOS 2037 passed, 18 failed, 1 ignored; Linux 2038 passed, 18 failed, 1 ignored. The app
-builds with warnings only (an unused `Menu`/`Submenu` import in browser_windows.rs,
-`show_download_dialog` unused off Windows, interprocess's deprecated split in sidecar.rs, unused
-`Body` and `Served.reason`); Windows-only tests leave unused imports in `ppo-dolphin-base`,
-`ppo-dolphin-install`, `ppo-dolphin-mods`, `ppo-replays`, `ppo-main`.
-
-The table of round one (which tests are `#[cfg(windows)]`, which golden cases a runner lets
-through as "not compared on this system (Windows' answer)") still holds for its 19 crates.
-
-## The 18 failures
-
-Each is a golden file made by running the TypeScript on Windows, compared without a "not
-compared" let-through. Every difference read in them is an answer the original gives from a
-Windows branch or with Windows' paths; none showed a port fault except the one fixed below
-(mod_textures). They are the same 18 on both systems:
-
-| crate | test | what differs |
+| crate | macOS tests | Linux tests |
 |---|---|---|
-| ppo-brawlback | card_build_golden `builds_as_the_original` | an error text names `<dir>/release.raw` (golden: `<dir>\release.raw`) |
-| ppo-brawlback | install_golden (2) | separators; the bundled Dolphin's path and size (`usr/bin/project-plus-dolphin` on Linux, `Dolphin.app/Contents/MacOS/Dolphin` on macOS); video backend Vulkan where Windows' is D3D (brawlback.ts, match.ts) |
-| ppo-brawlback | manager_golden | the same, plus a crash's exit code 5 where Windows' is 3221225477 (0xC0000005) |
-| ppo-brawlback | endpoints_golden | "Timed out waiting for signedOut" at "the start ends the stored session", on both systems; not found (the test passes platform "win32"); the crate is being edited by others, so not looked into further |
-| ppo-dolphin | golden_endpoints, golden_launch, golden_manager | separators; `launcherInstallFolder` is null off Windows, so the install-folder refusal steps differ; the Windows command line quotes the program (`-e "<...Launcher.dol>"`) |
-| ppo-dolphin-games | golden_payload | separators |
-| ppo-dolphin-mods | golden/main: folders, discs, mods_args, textures, hashes | Windows-style inputs given to POSIX path functions (`x\y\z - Dolphin\`, `C:\a\b.elf`, `C:\a=b\sd.raw`); separators |
-| ppo-dolphin-mods | golden_endpoints, golden_manager | separators; `fs.readdir` order (libuv's byte order: `User` before `pplus`); ENOTDIR where Windows says ENOENT under a file; Linux's case rules (`user` and `User` are two folders); and refreshBuiltIn's log saying "Hashing Project+" before "Hashing Super Smash Bros. Brawl" (golden: Brawl first), on both systems: two hashings run at once and their order here is timing; what the original does on macOS/Linux is not known |
-| ppo-project-punch | golden_payload | separators |
-| ppo-replays | highlights_worker | separators (`<dir>/0.brep`) |
+| brawl-online-launcher (app) | 83 / 0 / 0 | 84 / 0 / 0 (one Linux-only test) |
+| ppo-accounts | 38 / 0 / 0 | 38 / 0 / 0 |
+| ppo-brawl-assets | 96 / 0 / 0 | 96 / 0 / 0 |
+| ppo-brawlback | 157 / 0 / 0 (152 / 5 / 0) | 157 / 0 / 0 (152 / 5 / 0) |
+| ppo-brawlback-inflate64 | 7 / 0 / 0 | 7 / 0 / 0 |
+| ppo-common | 202 / 0 / 0 (195 / 0 / 0) | 202 / 0 / 0 (195 / 0 / 0) |
+| ppo-core | 1 / 0 / 0 | 1 / 0 / 0 |
+| ppo-database | 97 / 0 / 1 | 97 / 0 / 1 |
+| ppo-dolphin | 31 / 0 / 0 (28 / 3 / 0) | 31 / 0 / 0 (28 / 3 / 0) |
+| ppo-dolphin-base | 212 / 0 / 0 (208 / 0 / 0) | 213 / 0 / 0 (208 / 0 / 0) |
+| ppo-dolphin-games | 75 / 0 / 0 (73 / 1 / 0) | 75 / 0 / 0 (73 / 1 / 0) |
+| ppo-dolphin-install | 186 / 0 / 0 (185 / 0 / 0) | 186 / 0 / 0 (185 / 0 / 0) |
+| ppo-dolphin-mods | 262 / 0 / 0 (254 / 7 / 0) | 262 / 0 / 0 (254 / 7 / 0) |
+| ppo-emissary | 99 / 0 / 0 | 99 / 0 / 0 |
+| ppo-game-assets | 13 / 0 / 0 | 13 / 0 / 0 |
+| ppo-http | 7 / 0 / 0 | 7 / 0 / 0 |
+| ppo-ipc | 11 / 0 / 0 | 11 / 0 / 0 |
+| ppo-main | 142 / 0 / 0 (141 / 0 / 0) | 142 / 0 / 0 (141 / 0 / 0) |
+| ppo-platform | 89 / 0 / 0 (88 / 0 / 0) | 89 / 0 / 0 (88 / 0 / 0) |
+| ppo-project-punch | 16 / 0 / 0 (14 / 1 / 0) | 16 / 0 / 0 (14 / 1 / 0) |
+| ppo-replays | 102 / 0 / 0 (100 / 1 / 0) | 102 / 0 / 0 (100 / 1 / 0) |
+| ppo-settings | 30 / 0 / 0 | 30 / 0 / 0 |
+| ppo-social | 87 / 0 / 0 | 87 / 0 / 0 |
+| ppo-spectate | 30 / 0 / 0 | 30 / 0 / 0 |
 
-What it takes to make them pass: the runners' "not compared" let-through as round one gave the
-others, or better, the scripts run on macOS and Linux (next steps). The brawlback and
-dolphin_games payload tests were being changed by others during this run and were not touched.
+Totals: macOS 2073 passed, 0 failed, 1 ignored (round two: 2037 / 18 / 1); Linux 2075 passed, 0
+failed, 1 ignored (2038 / 18 / 1). As run in the full workspace runs, ppo-dolphin was 30 / 1 / 0 on
+both: golden_launch, the stand-in's size (fixed in 7c678d0ba; that target was then rerun under a
+workspace build on both and passed; the full runs were not repeated). The other higher counts are
+new tests (the stand-in tests of the child processes below, the environment order test) and other
+agents' tests added in between. The 1 ignored is in ppo-database, as before.
+
+## The 18 failures of round two
+
+All are gone. Each golden script was run with the original TypeScript on macOS and in arm64 Linux
+and its answer stored next to the Windows file as `<name>.darwin.json` / `<name>.linux.json`
+(`.json.gz` for mods_args); the tests pick theirs through `ppo_common::testing::platform_golden`
+(on Windows the name is unchanged, so the Windows files and paths are as they were). Scripts that
+wrote to a fixed `E:\` scratch folder now take `PPO_GOLDEN_SCRATCH` when it is set (on Windows it is
+not, and the Windows output is unchanged).
+
+| test | macOS golden | Linux golden | what it showed in the port |
+|---|---|---|---|
+| replays highlights_worker | yes | yes | nothing (separators) |
+| project_punch golden_payload | yes | yes | nothing |
+| dolphin_games golden_payload | yes | yes | nothing |
+| brawlback card_build_golden | yes | yes | nothing |
+| brawlback install_golden | yes | yes | nothing (the bundled Dolphin's paths; Vulkan) |
+| brawlback manager_golden | yes | yes | nothing: a crash's exit code is 5 off Windows (3221225477 there). (Round three's b2ea23ac0 message calls it "a crash code of a signal"; it is an exit code.) |
+| brawlback endpoints_golden | yes | yes | see "The brawlback endpoints time-out" |
+| brawlback match | (no golden) | | a flaky empty ticket: fixed in ea5d52449 |
+| dolphin golden_endpoints | yes | yes | the script ran the real `osascript`: see "Found on Windows" |
+| dolphin golden_launch | yes | yes | a temp folder's /private/var on macOS (test, b2ea23ac0); the stand-in's size (test, 7c678d0ba) |
+| dolphin golden_manager | yes | yes | nothing |
+| dolphin_mods golden: folders, discs, mods_args, textures, hashes | yes | yes | nothing; Linux compares names case-sensitively |
+| dolphin_mods golden_endpoints, golden_manager | yes | yes | macOS: copyUserFolder's progress (forced clone, e3da3cd1b); EmissaryRecomp's environment order (5a7acf228) |
+
+## The brawlback endpoints time-out
+
+Both systems are arm64, and Brawlback has a platform package only for win32/x64 and linux/x64
+(brawlback.ts' `platformPackage`), so the manager's state is "unsupported" and its start returns at
+once. The original's script then waits for a state that never comes and records "Timed out waiting
+for ..." five times (60 s each, so the test takes about 5 minutes there); the Rust test stopped at
+the first wait. It now records the same text and goes on as the script's catch does (8434854df).
+On x64 Linux the package exists and the steps would run; not tried (no x64 Linux here).
+
+## The Hashing order
+
+refreshBuiltIn's log, "Hashing Super Smash Bros. Brawl" and "Hashing Project+": the original gave
+Brawl first in 6 of 6 runs on macOS and 4 of 4 in Linux, the order Windows' golden has: the order
+is fixed, so the port must match it. It does: every run of golden_manager this round compared it and
+passed (4 alone and the full run on macOS; 1 alone and the full run in Linux). Why round two's port
+gave Project+ first is not known (the crate changed in between); the test keeps comparing the order.
 
 ## Fixes (commits)
 
-1. **636aba7f7** `ppo-emissary`: a `#[cfg(unix)]` test compared a file mode with `assert_json_eq!`
-   (a number, not JSON) and did not compile off Windows.
-2. **a9e94bcbd** app: the host's shell calls off Windows as Electron 34's platform_util does them.
-   macOS: `openPath` = NSWorkspace `openURL:` of the file URL ("Failed to open path"),
-   `openExternal` = NSWorkspace `openURL:` ("Invalid URL" / "Failed to open URL"), `trashItem` =
-   NSFileManager `trashItemAtURL:` (its error's localizedDescription), `showItemInFolder` =
-   `selectFile:inFileViewerRootedAtPath:` (objc2-foundation / objc2-app-kit, macOS-only
-   dependencies). Linux: xdg-open with `MM_NOTTTY=1` in the parent folder, waited, its exit code
-   told as Electron tells it; `openExternal` xdg-email for mailto, not waited; `trashItem` with
-   `ELECTRON_TRASH` or the desktop's program (kioclient5 / kioclient / trash-put / gvfs-trash /
-   `gio trash`), as Chromium picks the desktop (tested). The bridge's `ppo:shell.*` calls and the
-   menu's "open the settings folder" now use these calls on every system (before: the `open`
-   crate, explorer.exe). **On Windows this changed too**: see "Found on Windows".
-3. **965f149ea** `ppo-dolphin-mods`: `mod_textures` looked for `User\Load` with a backslash on every
-   system, so off Windows a mod's textures were never found (now `User/Load` there); and libuv's
-   readdir order (`sort_as_readdir`) in save_import, folder_import, one_card (folder names and the
-   card copy plan) and template_saves.
-4. **c2eee3005** `ppo-replays` batch_error test: files written in one clock tick got the same time
-   on macOS (3 failures in 5 runs); 20 ms between writes.
-5. **9be842763** `ppo-http` tests: the stand-in server's certificate was refused on macOS
-   (ERR_CERT_AUTHORITY_INVALID): Apple wants a server certificate to say serverAuth and to last at
-   most 825 days, even under an added root. It now has the serverAuth key use and lasts 800 days
-   from yesterday. Windows' golden_electron passed after it.
-6. **f7d5c50b7** `ppo-dolphin` golden_endpoints: its host made the real `installRosetta` call on
-   macOS, which runs `osascript` to ask for an administrator's password and then
-   `softwareupdate --install-rosetta`. **It ran on the Mac in both full macOS runs** (osascript
-   ended with 1 from SSH, nothing was installed; no process was left). On macOS the test's host
-   now answers 0, the golden's answer; elsewhere unchanged. Rerun on the Mac: the installRosetta
-   step matches; the test still fails on separators only.
+Round three, each checked on Windows (`cargo check -p <crate> --tests` and the crate's tests):
 
-## The app on the Mac
+1. **77507b397** `ppo-dolphin-base` tests: `mod save_errors` (Windows-only) is `#[cfg(windows)]`;
+   off Windows the test target did not compile.
+2. **ea5d52449** `ppo-brawlback` match.rs: the ticket file is flushed before Dolphin starts, as
+   match.ts' `fs.writeFile` has it whole; tokio's File could leave it empty (2 failures in 9 runs
+   on the Mac; 5 of 5 after).
+3. **578499c40**, **b2ea23ac0**: `platform_golden`, the scratch variable in four scripts, the macOS
+   goldens; golden_launch reads its temp folder through its real path on Unix (macOS' /var is
+   /private/var, which the child's cwd shows).
+4. **e3da3cd1b** `ppo-common` copy_file: on macOS `COPYFILE_FICLONE_FORCE` fails with ENOSYS after
+   opening and truncating the target and then removing it, as libuv 1.46's `uv_fs_copyfile` does
+   (it has no clone on macOS); the port used clonefile. Linux keeps FICLONE.
+5. **5a7acf228** `ppo-common` node_spawn: off Windows the child gets the environment in the order
+   given, as libuv's `uv_spawn` passes `envPairs` (std's Command sorts it). Built before fork,
+   installed in `pre_exec`.
+6. **fc8155a25** dolphin endpoints script: on macOS its host answers installRosettaElevated with 0
+   instead of running it.
+7. **8434854df** brawlback endpoints test: as above.
+8. **51f9692ef**, **15bfa6ea4**, **57cdc3716**, **38e57a32a**: the Unix-only child processes run
+   through `ppo_common::node_exec` / `node_spawn` as the original's calls do, each with stand-in
+   tests on Unix (none runs the real program):
+   - install_rosetta.rs: rosetta/install_rosetta.ts' `execFile("/usr/bin/osascript", ["-e", ...])`;
+   - extract_dmg.rs: the dmg package's `child_process.exec` (`/bin/sh -c`); Linux now runs the
+     command instead of a made-up "hdiutil: not found";
+   - url_scheme.rs: url_scheme.ts' `execFile("xdg-mime", ...)`;
+   - main update_engine install.rs: electron-updater's AppImage `execFileSync` (errors as Node's
+     spawnSync / checkExecSyncError; the child's stderr passed on).
+9. **a6767e931** the Linux goldens.
+10. **7c678d0ba** golden_launch off Windows: the stand-in's size from the golden's build (a workspace
+    build links it with other features, a few hundred bytes off).
 
-Built (`cargo build -p brawl-online-launcher`) at f7d5c50b7 and started once in the Mac's logged-in
+Round two's fixes: 636aba7f7 (emissary test), a9e94bcbd (shell calls), 965f149ea (mod textures,
+readdir order), c2eee3005 (replays test timing), 9be842763 (http test certificate), f7d5c50b7
+(the first rosetta guard).
+
+## The app on the Mac (round two)
+
+Not started in round three. Built (`cargo build -p brawl-online-launcher`) at f7d5c50b7 and started once in the Mac's logged-in
 console session (from SSH with `open -n` on a minimal `.app` wrapper under the tauri-port folder,
 `PPO_TEST_MODE=1`, `PPO_BACKEND=rust`, a scratch `PPO_USER_DATA_DIR`, the accounts, website,
 updates, P+ versions, games catalog and Brawlback servers at `127.0.0.1:9`, `PPO_MM_HOST=127.0.0.1`,
@@ -192,37 +227,51 @@ Each: what the original (Electron) does, and the next step.
 13. **Credentials.** Keychain (macOS) and Secret Service (Linux) reads of `ppo-accounts` compile
     and were never run (a test would touch the real keychain); Electron's `use-mock-keychain` has
     no counterpart. Next: a run on a scratch keychain.
-14. **Per-platform goldens.** The failures above and round one's "not compared" cases need the
-    scripts run on macOS and Linux (Node 20 + the launcher's node_modules, `tools/golden/run.js`),
-    committed as `<name>.macos.json` / `<name>.linux.json`. Not done: the launcher's
-    `node_modules` is not installed on the Mac.
+14. **Per-platform goldens.** Done this round for the 18 failures. Round one's "not compared on
+    this system (Windows' answer)" cases (e.g. the `#[cfg(windows)]` cases of dolphin_mods'
+    folders.rs / textures.rs) still let the Windows answer through. Next: compare them against the
+    platform files, which already exist for those scripts.
 15. **Linux start.** Never started (no display in the container). Next: `xvfb-run` in the image,
     then a desktop session.
 
 ## Found on Windows
 
-- The bridge's `ppo:shell.openPath` / `openExternal` / `showItemInFolder` used the `open` crate and
-  explorer.exe, not the host's Electron-like calls (shell_ops.rs) that the rest of the app uses;
-  the menu's settings-folder item too. Changed in a9e94bcbd on every system.
-- `ppo-dolphin`'s golden_endpoints would have asked for an administrator's password on any Mac
-  that ran it (fixed in f7d5c50b7).
+- Round three: nothing wrong in the Windows port. The Windows goldens, test paths and outputs of the
+  changed scripts are unchanged (re-run here and compared).
+- **The real `osascript` ran on the Mac once more this round.** Running the original's dolphin
+  endpoints script on macOS to make its golden called the real installRosettaElevated (round two's
+  guard was in the Rust test's host, not the script). osascript from SSH ended at once with 1: no
+  dialog, nothing installed (Rosetta was already there), no process left. The script now answers 0
+  itself on macOS (fc8155a25); the golden was made again with a guard that would have stopped any
+  osascript call, and none came.
+- Round two: the bridge's `ppo:shell.*` calls (a9e94bcbd) and the dolphin endpoints test's
+  installRosetta call (f7d5c50b7).
 
-## Next steps
+## What is left
 
-1. Per-platform golden files (item 14), which removes the 18 failures.
-2. The brawlback endpoints_golden "signedOut" time-out on macOS and Linux: find which wait the
-   Windows run does not need.
-3. The items above, in that order for a first start that behaves: 1, 2, 5, 7, then the rest.
-4. Round one's local-time dependency (dolphin_base js date parse, dolphin_install FAT dates fail
-   outside New York) still stands.
+1. `ppo_common::node_fs::copy_file_sync` off Windows answers ENOTSUP for `COPYFILE_FICLONE_FORCE`;
+   libuv 1.46 gives ENOSYS on macOS and tries FICLONE on Linux, as copy_file.rs now does. Not
+   changed: node_fs.rs was being edited by another agent. Next: the same split there.
+2. `exec_file_sync` (the AppImage update) keeps no 1 MiB maxBuffer (spawnSync's default; its
+   children print little). Next: stop and fail as ENOBUFS past it, if wanted.
+3. The brawlback endpoints steps past the start never run on arm64 (no package); x64 Linux would run
+   them. Next: an x64 Linux run (another machine, or emulation).
+4. Round one's "not compared" cases (item 14 above).
+5. The launch goldens record the stand-in's size; the test now carries it over, but a golden made
+   again should be made after `cargo test -p ppo-dolphin --no-run`.
+6. The items under "What is missing", in this order for a first start that behaves: 1, 2, 5, 7,
+   then the rest; and round one's local-time dependency (dolphin_base js date parse,
+   dolphin_install FAT dates fail outside New York).
 
 ## Reproducing
 
 On the Mac, `~/code/brawlonline.net/tauri-port/`: `src/` (the copy, `src/COMMIT` its commit),
 `target/` (macOS build). `./mac.sh <cargo args>` (PATH, `ulimit -n 10240`, TZ, caffeinate) and
-`./linux.sh <command>` (copies `src/` into the Docker volume `tauriport-src` and runs the command
-in `tauriport-linux:bookworm` with the volumes `tauriport-cargo`, `tauriport-target`,
-`tauriport-node`; the image from `linux-image/Dockerfile`). `summarize.py <log>` counts a run per
-crate. `runapp.sh` starts the app as above (add `PPO_PPLUS_RELEASE` and a scratch `rootSlpPath`
+`./linux.sh <command>` (copies `src/` into the Docker volume `tauriport-src`, its `node_modules`
+links to `/n/launcher`, and runs the command in `tauriport-linux:bookworm` with the volumes
+`tauriport-cargo`, `tauriport-target`, `tauriport-npm`; the image from `linux-image/Dockerfile`).
+`gold.sh <out> <script>` runs a golden script on macOS, `linux-gold.sh` in the container;
+`order.sh <n> <mac|linux>` runs the mods manager script n times and prints its Hashing order.
+`summarize.py <log>` counts a run per crate. `runapp.sh` starts the app as above (add `PPO_PPLUS_RELEASE` and a scratch `rootSlpPath`
 first). Full runs: `./mac.sh test --workspace --no-fail-fast` and
 `./linux.sh cargo test --workspace --no-fail-fast -j 4`.
