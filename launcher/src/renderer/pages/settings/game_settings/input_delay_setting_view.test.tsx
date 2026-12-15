@@ -80,4 +80,11 @@ describe("Input Delay", () => {
     const { queryByTestId } = view(INPUT_DELAY_NORMAL, false);
     expect(queryByTestId("input-delay-offline-frames")).toBeNull();
   });
+
+  it("supports fixed half-frame delays (1.5 and 2.5 frames)", () => {
+    const { getByTestId, getByText, onChange } = view(inputDelayFromFrames(1.5), true, 1);
+    expect(getByTestId("input-delay-value").textContent).toBe("1.5 frames");
+    fireEvent.click(getByText("2.5"));
+    expect(onChange).toHaveBeenLastCalledWith(inputDelayFromFrames(2.5));
+  });
 });

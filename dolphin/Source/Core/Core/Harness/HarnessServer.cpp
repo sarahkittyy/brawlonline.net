@@ -1564,6 +1564,9 @@ Result CmdGprbConnect(const Args& args)
   o.start_frame = static_cast<u32>(GetU64(args, "start_frame", o.start_frame));
   if (Find(args, "delay"))
     o.delay = static_cast<int>(GetU64(args, "delay"));
+  o.delay_half = GetBool(args, "delay_half", false);
+  if (const picojson::value* lv = Find(args, "delay_level"); lv && lv->is<double>())
+    o.delay_level = static_cast<int>(lv->get<double>());
   o.local_pad = static_cast<int>(GetU64(args, "local_pad", 0));
   o.sync_task_order = GetBool(args, "sync_task_order", true);
   o.hash_regions = GetBool(args, "hash_regions", false);
@@ -1618,6 +1621,15 @@ Result CmdGprbStatus(const Args&)
 Result CmdGprbChecksums(const Args& args)
 {
   return Gprb::Session::Checksums(static_cast<s64>(GetU64(args, "since", 0))).get<picojson::object>();
+}
+
+Result CmdGprbSetDelay(const Args& args)
+{
+  const picojson::value* v = Find(args, "setting");
+  if (!v || !v->is<double>())
+    Fail("argument 'setting' must be an integer");
+  Gprb::Session::SetInputDelay(static_cast<int>(v->get<double>()));
+  return {};
 }
 
 // gprb_samples: with `every` (and optional `watch`: [[addr, size], ...]) configures region-set
@@ -2675,6 +2687,7 @@ const std::vector<std::pair<std::string_view, Handler>>& Handlers()
       {"gprb_status", CmdGprbStatus},
       {"gprb_checksums", CmdGprbChecksums},
       {"gprb_stop", CmdGprbStop},
+      {"gprb_set_delay", CmdGprbSetDelay},
       {"machine_arm", CmdMachineArm},
       {"machine_status", CmdMachineStatus},
       {"machine_history", CmdMachineHistory},

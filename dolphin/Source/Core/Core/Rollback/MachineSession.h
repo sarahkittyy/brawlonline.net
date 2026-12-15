@@ -71,15 +71,16 @@ constexpr int AutoDelayLevel(int delay)
 {
   return delay == AUTO_DELAY_AGGRESSIVE ? -1 : delay == AUTO_DELAY_SMOOTH ? 1 : 0;
 }
-// The player's setting ([Online] InputDelay: 1-9 frames, -3 0 frames, 0 Normal, -1 Aggressive,
-// -2 Smooth, Gprb::Session::DELAY_*) as an Options::delay.
+// The player's setting ([Online] InputDelay: 1-9 frames, 11-18 for 1.5-8.5 frames rounded up here,
+// -3 0 frames, 0 Normal, -1 Aggressive, -2 Smooth, Gprb::Session::DELAY_*) as an Options::delay.
 constexpr int DelayFromSetting(int setting)
 {
-  return setting > 0   ? setting :
-         setting == -3 ? 0 :
-         setting == -1 ? AUTO_DELAY_AGGRESSIVE :
-         setting == -2 ? AUTO_DELAY_SMOOTH :
-                         AUTO_DELAY;
+  return (setting >= 11 && setting <= 18) ? (setting - 10 + 1) :
+         (setting > 0 && setting <= 9)    ? setting :
+         setting == -3                    ? 0 :
+         setting == -1                    ? AUTO_DELAY_AGGRESSIVE :
+         setting == -2                    ? AUTO_DELAY_SMOOTH :
+                                            AUTO_DELAY;
 }
 
 // One player's input for one frame (docs/design/brawl-mods.md §6.2).

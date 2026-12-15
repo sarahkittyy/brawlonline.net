@@ -68,21 +68,54 @@ def sound_opts(args) -> Dict[str, bool]:
             "dedupe_resim_sounds": args.resim_sounds == "dedupe"}
 
 
-def delay_opts(args) -> Dict[str, int]:
+def _parse_delay_arg(v: str) -> Optional[float]:
+    if v == "auto":
+        return None
+    f = float(v)
+    if f < 0 or (f * 2) != int(f * 2) or (f != int(f) and f < 1.0):
+        raise argparse.ArgumentTypeError(f"invalid delay {v!r} (expected auto, integer, or >= 1.5 half-frame)")
+    return int(f) if f == int(f) else f
+
+
+def _delay_dict(v: Optional[float]) -> Dict[str, Any]:
+    if v is None:
+        return {}
+    out: Dict[str, Any] = {"delay": int(v)}
+    if isinstance(v, float) and v != int(v):
+        out["delay_half"] = True
+    return out
+
+
+def delay_opts(args) -> Dict[str, Any]:
     """``--delay auto`` sends none: each instance picks it from the round trip (AutoInputDelay)."""
-    return {} if args.delay is None else {"delay": args.delay}
+    return _delay_dict(args.delay)
 
 
-def delay_opts_peer(args, peer: str) -> Dict[str, int]:
-    """Per-peer delay (``--delay-a`` / ``--delay-b``), else ``--delay`` for both.
+DELAY_LEVELS = {"aggressive": -1, "normal": 0, "smooth": 1, "-1": -1, "0": 0, "1": 1}
+
+
+def _parse_delay_level(v: str) -> int:
+    key = v.strip().lower()
+    if key not in DELAY_LEVELS:
+        raise argparse.ArgumentTypeError(f"invalid delay level {v!r} (expected aggressive, normal, smooth)")
+    return DELAY_LEVELS[key]
+
+
+def delay_opts_peer(args, peer: str) -> Dict[str, Any]:
+    """Per-peer delay (``--delay-a`` / ``--delay-b``) and profile (``--delay-level-a`` / ``-b``),
+    else ``--delay`` / ``--delay-level`` for both.
 
     Each peer's delay applies to its own inputs only (GekkoNet local delay), so the two may
     differ: that is how asymmetric-delay behaviour is measured.
     """
     v = getattr(args, f"delay_{peer}", None)
-    if v is None:
-        v = args.delay
-    return {} if v is None else {"delay": v}
+    out = _delay_dict(args.delay if v is None else v)
+    lv = getattr(args, f"delay_level_{peer}", None)
+    if lv is None:
+        lv = getattr(args, "delay_level", None)
+    if lv is not None:
+        out["delay_level"] = lv
+    return out
 
 
 def free_udp_port() -> int:
@@ -875,12 +908,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--p1", default="fox")
     ap.add_argument("--p2", default="falco")
     ap.add_argument("--stage", default="battlefield")
-    ap.add_argument("--delay", type=lambda v: None if v == "auto" else int(v), default=2,
-                    help="input delay in frames, or auto (from the round trip, as players get it)")
-    ap.add_argument("--delay-a", type=lambda v: None if v == "auto" else int(v), default=None,
+    ap.add_argument("--delay", type=_parse_delay_arg, default=2,
+                    help="input delay in frames (integer or half-frame >= 1.5), or auto")
+    ap.add_argument("--delay-a", type=_parse_delay_arg, default=None,
                     help="host A's input delay in frames (overrides --delay for A only)")
-    ap.add_argument("--delay-b", type=lambda v: None if v == "auto" else int(v), default=None,
+    ap.add_argument("--delay-b", type=_parse_delay_arg, default=None,
                     help="joiner B's input delay in frames (overrides --delay for B only)")
+    ap.add_argument("--delay-level", type=_parse_delay_level, default=None,
+                    help="auto delay profile for both peers: aggressive, normal, smooth")
+    ap.add_argument("--delay-level-a", type=_parse_delay_level, default=None,
+                    help="host A's auto delay profile (overrides --delay-level for A only)")
+    ap.add_argument("--delay-level-b", type=_parse_delay_level, default=None,
+                    help="joiner B's auto delay profile (overrides --delay-level for B only)")
     ap.add_argument("--region-set", default="gp-v29")
     ap.add_argument("--start-frame", type=int, default=120)
     ap.add_argument("--frames", type=int, default=30000)

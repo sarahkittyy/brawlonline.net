@@ -176,6 +176,21 @@ void Gekko::GameSession::SendLocalInputsNow()
     _msg.SendInputsToRemotes(_host);
 }
 
+void Gekko::GameSession::SendLocalInputsAndRecordAdv()
+{
+    if (!_host || !_started) {
+        return;
+    }
+    const Frame first = _msg.GetLastAddedInput(false) + 1;
+    if (!QueueLocalInputs()) {
+        return;
+    }
+    RecordLocalAdvantage(first);
+    _adv_unrecorded_from = GameInput::NULL_FRAME;
+    _adv_recorded_for_poll = true;
+    _msg.SendInputsToRemotes(_host);
+}
+
 i32 Gekko::GameSession::LocalInputFrame(i32 player)
 {
     return _sync.GetLastLocalInput(player);
@@ -335,6 +350,7 @@ GekkoGameEvent** Gekko::GameSession::UpdateSession(i32* count)
                 _game_events.AddSaveEvent(_sync, _storage, &_last_saved_frame);
             }
             _sync.IncrementFrame();
+            _adv_recorded_for_poll = false;
         }
 
         // run ahead if configured
@@ -761,9 +777,24 @@ void Gekko::GameSession::HandleReceivedInputs()
                 // + delay (as upstream GekkoNet): the frame advantage then carries this
                 // player's delay, so time sync runs a high-delay player behind its peer and
                 // each peer rolls back about (latency - its own delay), not its peer's.
-                const i8 local_adv = (i8)(current_frame - acked + local_delay);
+                const Frame adv_frame = current_frame + (_adv_recorded_for_poll ? 1 : 0);
+                const i8 local_adv = (i8)(adv_frame - acked + local_delay);
                 _msg.SendInputAck(handle, acked, local_adv);
             }
+        }
+    }
+}
+
+void Gekko::GameSession::RecordLocalAdvantage(Frame frame)
+{
+    const Frame current_frame = _sync.GetCurrentFrame();
+    const Frame delay = GetMinLocalDelay();
+    for (auto& remote : _msg.remotes) {
+        if (remote->GetStatus() == Connected) {
+            const i8 local_adv = (i8)(current_frame - _sync.GetLastReceivedFrom(remote->handle) +
+                                      delay + _adv_delay_bias);
+            remote->adv_history.SetLocalAdvantage(local_adv);
+            remote->adv_history.Update(frame);
         }
     }
 }
@@ -772,7 +803,6 @@ void Gekko::GameSession::SendLocalInputs()
 {
     if (!_msg.locals.empty() && _started) {
         const Frame first_new = _msg.GetLastAddedInput(false) + 1;
-        const Frame delay = GetMinLocalDelay();
         const bool queued = QueueLocalInputs();
 
         // the advantage snapshot once per new local input frame: inputs SendLocalInputsNow sent
@@ -787,15 +817,7 @@ void Gekko::GameSession::SendLocalInputs()
             return;
         }
 
-        // Record per-peer advantage snapshot once per actual game frame
-        const Frame current_frame = _sync.GetCurrentFrame();
-        for (auto& remote : _msg.remotes) {
-            if (remote->GetStatus() == Connected) {
-                const i8 local_adv = (i8)(current_frame - _sync.GetLastReceivedFrom(remote->handle) + (Frame)delay + _adv_delay_bias);
-                remote->adv_history.SetLocalAdvantage(local_adv);
-                remote->adv_history.Update(current);
-            }
-        }
+        RecordLocalAdvantage(current);
     }
 }
 

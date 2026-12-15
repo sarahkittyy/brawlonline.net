@@ -18,11 +18,12 @@ constexpr int AutoDelayLevel(int delay)
 }
 constexpr int DelayFromSetting(int setting)
 {
-  return setting > 0   ? setting :
-         setting == -3 ? 0 :
-         setting == -1 ? AUTO_DELAY_AGGRESSIVE :
-         setting == -2 ? AUTO_DELAY_SMOOTH :
-                         AUTO_DELAY;
+  return (setting >= 11 && setting <= 18) ? (setting - 10 + 1) :
+         (setting > 0 && setting <= 9)    ? setting :
+         setting == -3                    ? 0 :
+         setting == -1                    ? AUTO_DELAY_AGGRESSIVE :
+         setting == -2                    ? AUTO_DELAY_SMOOTH :
+                                            AUTO_DELAY;
 }
 
 inline bool IsArmed()

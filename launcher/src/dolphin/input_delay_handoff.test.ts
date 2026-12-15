@@ -61,11 +61,11 @@ describe("input delay hand-off", () => {
     });
   });
 
-  it("takes the profiles (-1 Aggressive, 0 Normal, -2 Smooth) and 0 frames (-3)", async () => {
-    for (const profile of [-1, 0, -2, -3]) {
-      const req = await writeInputDelayRequest(dir, { inputDelay: profile });
-      expect(JSON.parse(await readFile(inputDelayRequestPath(dir), "utf8")).inputDelay).toBe(profile);
-      expect(req.inputDelay).toBe(profile);
+  it("takes the profiles (-1 Aggressive, 0 Normal, -2 Smooth), 0 frames (-3), and half-frames (11-18)", async () => {
+    for (const setting of [-1, 0, -2, -3, 11, 12]) {
+      const req = await writeInputDelayRequest(dir, { inputDelay: setting });
+      expect(JSON.parse(await readFile(inputDelayRequestPath(dir), "utf8")).inputDelay).toBe(setting);
+      expect(req.inputDelay).toBe(setting);
     }
   });
 

@@ -278,6 +278,11 @@ GEKKONET_API bool gekko_add_local_input_at(GekkoSession* session, int player, in
 // (nothing is received; their frame advantage is recorded at the next poll).
 GEKKONET_API void gekko_send_local_inputs(GekkoSession* session);
 
+// sends queued local inputs immediately AND records per-peer frame advantage now (at the
+// fractional-delay poll instant, before the remaining wait until simulation). Subsequent acks
+// until the next session advance report advantage against the upcoming frame.
+GEKKONET_API void gekko_send_local_inputs_and_record_adv(GekkoSession* session);
+
 // the frame of the player's newest local input (-1: none).
 GEKKONET_API int gekko_local_input_frame(GekkoSession* session, int player);
 

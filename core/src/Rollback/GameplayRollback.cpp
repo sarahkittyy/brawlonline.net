@@ -894,6 +894,7 @@ struct HostPads
   // was the controller's (PadMonotonicOn), and its scheduled reads in a row more than a field
   // behind (PadCatchUpOn).
   std::array<HostPadRead, 4> newest{};
+  std::array<HostPadRead, 4> frac_newest{};
   std::array<u32, 4> far_streak{};
 };
 HostPads s_host_pads;
@@ -1253,6 +1254,7 @@ GCPadStatus ReadHostPad(Core::System& system, int chan, HostPadSource source)
     h.seen_generation = gen;
     h.last = {};  // nothing from an earlier session
     h.newest = {};
+    h.frac_newest = {};
     h.far_streak = {};
     s_decode.ring = {};
     {
@@ -1573,21 +1575,39 @@ bool DeferredReadDueOn()
   return on;
 }
 
-bool HostDecodeReadAt(Core::System& system, int chan, std::array<u8, Addr::PAD_STRIDE>* pad,
-                      Clock::time_point* instant, bool loop_top)
+bool HostDecodeActive()
+{
+  return HostDecodeEnabled();
+}
+
+namespace
+{
+// Shared core of HostDecodeReadAt (explicit or SI-scheduled due instant). `system` == nullptr uses
+// the cached HostDecodeContext from s_decode_ctx (safe outside guest memory access, e.g. sleep).
+// `kinds`: {on-time, hist, far, live, held}.
+bool HostDecodeReadDue(Core::System* system, int chan, Clock::time_point due, HostPadRead* newest,
+                       const char* const kinds[5], bool count_deferred, bool loop_top,
+                       std::array<u8, Addr::PAD_STRIDE>* pad, Clock::time_point* instant)
 {
   HostPads& h = s_host_pads;
   if (chan < 0 || chan >= 4 || !HostDecodeEnabled() || s_decode.off ||
       s_decode.guest_error[chan] || s_decode.suspended[chan] || !h.source[chan] ||
-      !h.last_due[chan] || !h.scheduled.load(std::memory_order_relaxed))
+      !h.scheduled.load(std::memory_order_relaxed))
   {
-    ++h.stats.deferred_declined;
+    if (count_deferred)
+      ++h.stats.deferred_declined;
     return false;
   }
   const HostPadSource source = *h.source[chan];
-  // The due time of the SI read the loop top took, which came that much early: Brawl polls just
-  // before its loop top, ~1 ms of the schedule before the loop top's own due time.
-  const Clock::time_point due = *h.last_due[chan];
+  HostDecodeContext c{};
+  if (!system || BrawlOnline::GetEngine().IsRollbackResimulating())
+  {
+    std::lock_guard lk(s_decode_ctx_mutex);
+    c = s_decode_ctx[chan];
+  }
+  if (!system && (!c.valid || c.source != source))
+    return false;
+
   Clock::time_point now = Clock::now();
   if (now < due && due - now <= HOST_PAD_DEFERRED_MAX_WAIT)
   {
@@ -1598,10 +1618,7 @@ bool HostDecodeReadAt(Core::System& system, int chan, std::array<u8, Addr::PAD_S
   GCPadStatus st{};
   *instant = now;
   Clock::time_point data_at = now;
-  const char* kind = "deferred";
-  // Behind its due instant at all (as ReadHostPad): the state then. With the 1 ms of an on-time
-  // read, a fifth of these reads were 0.05-1.5 ms late (0.36 on average) and took the controller
-  // now, so a press ending in that ms was seen a frame short (harness/tools/input_fidelity.py).
+  const char* kind = kinds[0];
   if (due < now && (DeferredReadDueOn() || now - due > HOST_PAD_LATE))
   {
     std::optional<GCPadStatus> then;
@@ -1612,44 +1629,64 @@ bool HostDecodeReadAt(Core::System& system, int chan, std::array<u8, Addr::PAD_S
     *instant = due;
     if (then)
       data_at = due;
-    kind = then ? "deferred-hist" : far_behind ? "deferred-far" : "deferred-live";
+    kind = then ? kinds[1] : far_behind ? kinds[2] : kinds[3];
   }
   else
   {
     st = ReadHostPadFresh(chan, source);
   }
-  if (PadMonotonicOn() && h.newest[chan].valid && data_at < h.newest[chan].data_at)
+  if (PadMonotonicOn() && newest->valid && data_at < newest->data_at)
   {
-    st = h.newest[chan].status;
-    data_at = h.newest[chan].data_at;
-    kind = "deferred-held";
+    st = newest->status;
+    data_at = newest->data_at;
+    kind = kinds[4];
     ++h.stats.held;
   }
-  h.newest[chan] = {true, st, *instant, data_at};
+  *newest = {true, st, *instant, data_at};
   NoteRead(chan, *instant, data_at, kind);
   if (!HostPadPresent(st))
   {
-    ++h.stats.deferred_declined;
+    if (count_deferred)
+      ++h.stats.deferred_declined;
     return false;
   }
-  // In a rollback's re-run pass (DeferredReadDueInRerun) guest memory is an earlier frame's: P+'s
-  // light presses and START hold timer are taken as this frame's loop top read had them.
-  HostDecodeContext c{};
-  if (BrawlOnline::GetEngine().IsRollbackResimulating())
+  if (system && (!c.valid || c.source != source))
   {
-    std::lock_guard lk(s_decode_ctx_mutex);
-    c = s_decode_ctx[chan];
-  }
-  if (!c.valid || c.source != source)
-  {
-    c = {true, source, s_decode.origin[chan], LightPressesOf(system.GetMemory(), chan),
-         HostDecodeHoldsStart(system.GetMemory(), chan)};
+    c = {true, source, s_decode.origin[chan], LightPressesOf(system->GetMemory(), chan),
+         HostDecodeHoldsStart(system->GetMemory(), chan)};
   }
   HostDecodeWith(st, c, pad->data());
-  if (!loop_top)
+  if (count_deferred && !loop_top)
     ++h.stats.deferred_read;
-  LogRead(chan, now, due, false, loop_top ? "looptop" : "deferred", st, *instant);
+  LogRead(chan, now, due, false, count_deferred ? (loop_top ? "looptop" : "deferred") : kind, st,
+          *instant);
   return true;
+}
+}  // namespace
+
+bool HostDecodeReadAt(Core::System& system, int chan, std::array<u8, Addr::PAD_STRIDE>* pad,
+                      Clock::time_point* instant, bool loop_top)
+{
+  static constexpr const char* KINDS[5] = {"deferred", "deferred-hist", "deferred-far",
+                                           "deferred-live", "deferred-held"};
+  if (chan < 0 || chan >= 4 || !s_host_pads.last_due[chan])
+  {
+    ++s_host_pads.stats.deferred_declined;
+    return false;
+  }
+  return HostDecodeReadDue(&system, chan, *s_host_pads.last_due[chan], &s_host_pads.newest[chan],
+                           KINDS, true, loop_top, pad, instant);
+}
+
+bool HostDecodeReadAtTime(int chan, Clock::time_point due, std::array<u8, Addr::PAD_STRIDE>* pad,
+                          Clock::time_point* instant)
+{
+  static constexpr const char* KINDS[5] = {"frac", "frac-hist", "frac-far", "frac-live",
+                                           "frac-held"};
+  if (chan < 0 || chan >= 4)
+    return false;
+  return HostDecodeReadDue(nullptr, chan, due, &s_host_pads.frac_newest[chan], KINDS, false, false,
+                           pad, instant);
 }
 
 void HostPadLogLine(const char* kind, long long a, long long b, long long c)

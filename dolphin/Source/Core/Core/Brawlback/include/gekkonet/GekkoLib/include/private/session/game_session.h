@@ -39,6 +39,8 @@ namespace Gekko {
 
         void SendLocalInputsNow() override;
 
+        void SendLocalInputsAndRecordAdv() override;
+
         i32 LocalInputFrame(i32 player) override;
 
         i32 CurrentFrame() override;
@@ -88,11 +90,17 @@ namespace Gekko {
 
 		void SendLocalInputs();
 
+		void RecordLocalAdvantage(Frame frame);
+
 		// moves the local inputs not in the network queue yet into it; true if any moved.
 		bool QueueLocalInputs();
 
 		// the first frame SendLocalInputsNow queued whose frame advantage is not recorded yet.
 		Frame _adv_unrecorded_from = GameInput::NULL_FRAME;
+
+		// true after SendLocalInputsAndRecordAdv recorded advantage at the early poll instant
+		// until UpdateSession advances _sync's frame.
+		bool _adv_recorded_for_poll = false;
 
 		// gekko_set_advantage_delay_bias
 		Frame _adv_delay_bias = 0;

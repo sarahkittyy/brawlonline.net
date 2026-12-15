@@ -668,8 +668,8 @@ void CoreTimingManager::Throttle(const s64 target_cycle)
 
   // The paced sleep (the first throttle after a presented copy) with a rollback session's lead.
   ThrottleSleep(target_cycle, time,
-                !already_throttled && m_paced_sleep_lead && PresentPacingActive() &&
-                    !LoopTopPacing(time));
+                !already_throttled && (m_paced_sleep_lead || m_paced_sleep_poll) &&
+                    PresentPacingActive() && !LoopTopPacing(time));
 }
 
 TimePoint CoreTimingManager::ThrottleSleep(const s64 target_cycle, const TimePoint time,
@@ -782,7 +782,8 @@ bool CoreTimingManager::PaceLoopTop()
     m_loop_top_due = time;
     return true;
   }
-  m_loop_top_due = ThrottleSleep(ticks, time, m_paced_sleep_lead && PresentPacingActive());
+  m_loop_top_due =
+      ThrottleSleep(ticks, time, (m_paced_sleep_lead || m_paced_sleep_poll) && PresentPacingActive());
   Rollback::PresentStats::FrameEndTrace(
       'Z', static_cast<int>(std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - time)
                                 .count()));
@@ -815,13 +816,21 @@ TimePoint CoreTimingManager::PacedSleepUntil(TimePoint target)
   constexpr auto PACED_SLEEP_FINAL = std::chrono::milliseconds(3);
   for (;;)
   {
-    const TimePoint wake = target - m_paced_sleep_lead();
+    const std::optional<TimePoint> poll_at =
+        m_paced_sleep_poll ? m_paced_sleep_poll(target) : std::nullopt;
+    const DT lead = m_paced_sleep_lead ? m_paced_sleep_lead() : DT{};
+    const TimePoint wake = target - lead;
     const TimePoint now = Clock::now();
     if (now >= wake)
       return now;
-    if (wake - now <= PACED_SLEEP_FINAL)
+    TimePoint stop = wake;
+    if (poll_at && *poll_at < stop)
+      stop = *poll_at;
+    if (stop <= now)
+      continue;
+    if (stop - now <= PACED_SLEEP_FINAL)
     {
-      SleepUntil(wake);
+      SleepUntil(stop);
       continue;
     }
     std::this_thread::sleep_for(PACED_SLEEP_SLICE);

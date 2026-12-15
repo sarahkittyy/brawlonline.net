@@ -18,9 +18,9 @@ import {
 } from "./input_delay";
 
 describe("normalizeInputDelay", () => {
-  it("keeps the frames, from the settings file or Dolphin.ini", () => {
-    expect([-3, 1, 2, 3, 4, 8].map(normalizeInputDelay)).toEqual([-3, 1, 2, 3, 4, 8]);
-    expect(["-3", "1", "2", "3", "4", "8"].map(normalizeInputDelay)).toEqual([-3, 1, 2, 3, 4, 8]);
+  it("keeps the frames, including half-frame settings, from the settings file or Dolphin.ini", () => {
+    expect([-3, 1, 11, 2, 12, 3, 4, 8].map(normalizeInputDelay)).toEqual([-3, 1, 11, 2, 12, 3, 4, 8]);
+    expect(["-3", "1", "11", "2", "12", "3", "4", "8"].map(normalizeInputDelay)).toEqual([-3, 1, 11, 2, 12, 3, 4, 8]);
   });
 
   it("keeps the profiles", () => {
@@ -84,17 +84,23 @@ describe("isInputDelayProfile", () => {
 });
 
 describe("inputDelayFrames", () => {
-  it("stores 0 frames as -3, as 0 is Normal", () => {
+  it("stores 0 frames as -3 and half-frames >= 1.5 as 10 + floor(frames)", () => {
     expect(inputDelayFromFrames(0)).toBe(INPUT_DELAY_ZERO_FRAMES);
-    expect([0, 1, 2, 8].map(inputDelayFromFrames).map(inputDelayFrames)).toEqual([0, 1, 2, 8]);
-    expect([-1, 0, -2].map(inputDelayFrames)).toEqual([null, null, null]);
+    expect(inputDelayFromFrames(1.5)).toBe(11);
+    expect(inputDelayFromFrames(2.5)).toBe(12);
+    expect([0, 1, 1.5, 2, 2.5, 8].map(inputDelayFromFrames).map(inputDelayFrames)).toEqual([0, 1, 1.5, 2, 2.5, 8]);
+    expect([-1, 0, -2, 10].map(inputDelayFrames)).toEqual([null, null, null, null]);
   });
 });
 
 describe("the offline input delay", () => {
   it("matches a Fixed delay, a frame less since offline already plays like 1 frame", () => {
-    expect([0, 1, 2, 3, 8].map((f) => onlineFramesToMatch(inputDelayFromFrames(f), null))).toEqual([0, 1, 2, 3, 8]);
-    expect([0, 1, 2, 3, 8].map((f) => offlineDelayFrames(inputDelayFromFrames(f), true, 5))).toEqual([0, 0, 1, 2, 7]);
+    expect([0, 1, 1.5, 2, 2.5, 3, 8].map((f) => onlineFramesToMatch(inputDelayFromFrames(f), null))).toEqual([
+      0, 1, 1.5, 2, 2.5, 3, 8,
+    ]);
+    expect([0, 1, 1.5, 2, 2.5, 3, 8].map((f) => offlineDelayFrames(inputDelayFromFrames(f), true, 5))).toEqual([
+      0, 0, 0, 1, 1, 2, 7,
+    ]);
   });
 
   it("on Automatic matches the last online game, else the profile's usual", () => {

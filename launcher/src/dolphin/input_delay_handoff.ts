@@ -15,7 +15,7 @@
  * setting is already in Dolphin.ini; the launcher removes it before each start.
  */
 
-import { INPUT_DELAY_ZERO_FRAMES } from "@common/input_delay";
+import { isValidGameInputDelay } from "@common/input_delay";
 import { randomUUID } from "crypto";
 import { rename, unlink, writeFile } from "fs/promises";
 import path from "path";
@@ -47,10 +47,7 @@ export async function writeInputDelayRequest(
   if (inputDelay === undefined && offlineDelay === undefined) {
     throw new Error("No input delay to send");
   }
-  if (
-    inputDelay !== undefined &&
-    (!Number.isInteger(inputDelay) || inputDelay < INPUT_DELAY_ZERO_FRAMES || inputDelay > 9)
-  ) {
+  if (inputDelay !== undefined && !isValidGameInputDelay(inputDelay)) {
     throw new Error(`Not an input delay: ${inputDelay}`);
   }
   if (offlineDelay !== undefined && (!Number.isInteger(offlineDelay) || offlineDelay < 0 || offlineDelay > 9)) {

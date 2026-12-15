@@ -89,26 +89,48 @@ static_assert(AutoInputDelay(GameRoundTrip(-1)) == 2 && AutoInputDelay(GameRound
               AutoInputDelay(GameRoundTrip(73)) == 1 && AutoInputDelay(GameRoundTrip(74)) == 2 &&
               AutoInputDelay(GameRoundTrip(90)) == 2);
 
-// The input delay setting ([Online] InputDelay, the launcher's; SetInputDelay): a profile, or
-// 1-MAX_INPUT_DELAY frames, or DELAY_ZERO_FRAMES for 0 frames (0 is Normal).
+// The input delay setting ([Online] InputDelay, the launcher's; SetInputDelay): a profile,
+// 1-MAX_INPUT_DELAY integer frames, DELAY_ZERO_FRAMES for 0 frames (0 is Normal), or
+// DELAY_HALF_OFFSET + 1..8 (11-18) for fixed half-frame delays (1.5-8.5 frames).
 constexpr int DELAY_NORMAL = 0;
 constexpr int DELAY_AGGRESSIVE = -1;
 constexpr int DELAY_SMOOTH = -2;
 constexpr int DELAY_ZERO_FRAMES = -3;
-// The lowest setting.
+constexpr int DELAY_HALF_OFFSET = 10;
+// The lowest and highest valid settings.
 constexpr int MIN_DELAY_SETTING = DELAY_ZERO_FRAMES;
-// A setting's number of frames; a profile (or anything else): none.
+constexpr int MAX_DELAY_SETTING = DELAY_HALF_OFFSET + MAX_INPUT_DELAY - 1;
+// Whether a setting carries an explicit +0.5 frame fixed delay (11 = 1.5f, 12 = 2.5f, ...).
+constexpr bool DelayHalfFromSetting(int setting)
+{
+  return setting >= DELAY_HALF_OFFSET + 1 && setting <= MAX_DELAY_SETTING;
+}
+constexpr bool IsValidDelaySetting(int setting)
+{
+  return (setting >= MIN_DELAY_SETTING && setting <= MAX_INPUT_DELAY) ||
+         DelayHalfFromSetting(setting);
+}
+// A setting's integer frames (the whole-frame base for half-frame settings); a profile or invalid
+// value: none.
 constexpr std::optional<int> DelayFramesFromSetting(int setting)
 {
   if (setting == DELAY_ZERO_FRAMES)
     return 0;
   if (setting > 0 && setting <= MAX_INPUT_DELAY)
     return setting;
+  if (DelayHalfFromSetting(setting))
+    return setting - DELAY_HALF_OFFSET;
   return std::nullopt;
 }
 static_assert(DelayFramesFromSetting(DELAY_ZERO_FRAMES) == 0 && DelayFramesFromSetting(3) == 3 &&
-              !DelayFramesFromSetting(DELAY_NORMAL) && !DelayFramesFromSetting(DELAY_SMOOTH) &&
-              !DelayFramesFromSetting(MAX_INPUT_DELAY + 1));
+              DelayFramesFromSetting(DELAY_HALF_OFFSET + 1) == 1 &&
+              DelayHalfFromSetting(DELAY_HALF_OFFSET + 1) &&
+              !DelayHalfFromSetting(2) && !DelayFramesFromSetting(DELAY_NORMAL) &&
+              !DelayFramesFromSetting(DELAY_SMOOTH) &&
+              !DelayFramesFromSetting(DELAY_HALF_OFFSET) &&
+              !IsValidDelaySetting(DELAY_HALF_OFFSET) &&
+              IsValidDelaySetting(DELAY_HALF_OFFSET + 1) &&
+              !IsValidDelaySetting(MAX_DELAY_SETTING + 1));
 // A profile as a level: -1 Aggressive, 0 Normal, 1 Smooth (a number of frames: Normal).
 constexpr int DelayLevel(int setting)
 {
@@ -163,6 +185,82 @@ static_assert(ProfileInputDelay(1, 30) == 1 && ProfileInputDelay(1, 60) == 2 &&
               ProfileInputDelay(1, 100) == 3 && ProfileInputDelay(1, 150) == 4 &&
               ProfileInputDelay(1, 184) == 4 && ProfileInputDelay(1, 300) == 7);
 static_assert(ProfileInputDelay(-1, -1) == 2 && ProfileInputDelay(1, -1) == 2);
+
+// Continuous fractional input delay: decouples the local controller poll/send phase from the
+// simulation/present phase by `frac_ms` in [0, MAX_FRAC_DELAY_MS] during PacedSleepUntil while
+// keeping GekkoNet's time-sync advantage anchored to the unshifted poll grid.
+struct DelayChoice
+{
+  int frames = DEFAULT_INPUT_DELAY;
+  double frac_ms = 0.0;
+};
+constexpr double FRAC_FIELD_MS = 1000.0 * 1001.0 / 60000.0;  // one 59.94 Hz field (~16.6833 ms)
+constexpr double FRAC_HALF_FIELD_MS = FRAC_FIELD_MS * 0.5;   // half-frame tier (~8.3417 ms)
+constexpr double MAX_FRAC_DELAY_MS = 15.0;
+// Margin above raw one-way latency (control_rtt / 2) for normal link jitter and timer wake slack.
+constexpr double FRAC_JITTER_MARGIN_MS = 2.5;
+// Quantized half-frame thresholds (ms past the integer tier's rollback budget):
+// below 3.5 ms stay on .0f; [3.5, 11.5) ms snap to .5f (+8.34 ms); >= 11.5 ms promote to next .0f
+// on Smooth so players only ever feel discrete 0.5-frame tiers (1.0 / 1.5 / 2.0 / 2.5 / 3.0).
+constexpr double FRAC_HALF_ON_MS = 3.5;
+constexpr double FRAC_HALF_PROMOTE_MS = 11.5;
+
+// A profile's (integer frames, fractional ms) from the control-channel round trip (`control_rtt_ms`,
+// < 0 when unmeasured). When `allow_fractional` is false (Wii controller, host decode off, or an
+// engine without SetPacedSleepPoll), returns the exact integer ProfileInputDelay with 0 ms.
+// Auto profiles snap strictly to half-frame tiers (.0f or .5f), are strictly monotonic in RTT, and
+// satisfy Aggressive <= Normal <= Smooth <= old integer Smooth everywhere:
+// - Aggressive (-1): never adds fractional delay (lowest local latency).
+// - Normal (0): 1.0f (0..35 ms), 1.5f (36..56 ms), 2.0f (57..102 ms), 2.5f (103..122 ms),
+//   3.0f (123..168 ms), 3.5f (169..172 ms), 4.0f (173+ ms).
+// - Smooth (+1): 1.0f (0..35 ms), 1.5f (36..51 ms), 2.0f (52..68 ms), 2.5f (69..84 ms),
+//   3.0f (85..122 ms), 4.0f (123+ ms).
+constexpr DelayChoice ProfileFractionalDelay(int level, double control_rtt_ms,
+                                             bool allow_fractional)
+{
+  const double game_rtt = GameRoundTrip(control_rtt_ms);
+  if (control_rtt_ms < 0 || !allow_fractional || level < 0)
+    return {ProfileInputDelay(level, game_rtt), 0.0};
+
+  const int normal = ProfileInputDelay(0, game_rtt);
+  const int smooth_int = ProfileInputDelay(1, game_rtt);
+  if (smooth_int <= normal)
+    return {normal, 0.0};
+
+  const double owd_budget = control_rtt_ms * 0.5 + FRAC_JITTER_MARGIN_MS;
+
+  if (level > 0)
+  {
+    const double need = owd_budget - normal * FRAC_FIELD_MS;
+    if (need >= FRAC_HALF_PROMOTE_MS)
+      return {smooth_int, 0.0};
+    if (need >= FRAC_HALF_ON_MS)
+      return {normal, FRAC_HALF_FIELD_MS};
+    return {normal, 0.0};
+  }
+
+  const int allow_rb = normal <= 1 ? 0 : (normal == 2 ? 1 : 2);
+  const double rem = owd_budget - (normal + allow_rb) * FRAC_FIELD_MS;
+  if (rem >= FRAC_HALF_ON_MS)
+    return {normal, FRAC_HALF_FIELD_MS};
+  return {normal, 0.0};
+}
+static_assert(ProfileFractionalDelay(0, 20, true).frames == 1 &&
+              ProfileFractionalDelay(0, 20, true).frac_ms == 0.0);
+static_assert(ProfileFractionalDelay(0, 44, true).frames == 1 &&
+              ProfileFractionalDelay(0, 44, true).frac_ms == FRAC_HALF_FIELD_MS);
+static_assert(ProfileFractionalDelay(0, 56, true).frames == 1 &&
+              ProfileFractionalDelay(0, 56, true).frac_ms == FRAC_HALF_FIELD_MS);
+static_assert(ProfileFractionalDelay(0, 80, true).frames == 2 &&
+              ProfileFractionalDelay(0, 80, true).frac_ms == 0.0);
+static_assert(ProfileFractionalDelay(1, 80, true).frames == 2 &&
+              ProfileFractionalDelay(1, 80, true).frac_ms == FRAC_HALF_FIELD_MS);
+static_assert(ProfileFractionalDelay(1, 60, true).frames == 2 &&
+              ProfileFractionalDelay(1, 60, true).frac_ms == 0.0);
+static_assert(ProfileFractionalDelay(1, 44, false).frames == 2 &&
+              ProfileFractionalDelay(1, 44, false).frac_ms == 0.0);
+static_assert(ProfileFractionalDelay(-1, 44, true).frames == 1 &&
+              ProfileFractionalDelay(-1, 44, true).frac_ms == 0.0);
 
 // The game frame the rollback starts at. The match's first frames are the countdown, during which
 // the game loads RNG-chosen resources (Pokemon, Assist Trophies) and each fighter's HUD portrait
@@ -248,8 +346,11 @@ struct ConnectOptions
   // it is part of the setup hash the first barrier compares.
   u32 start_frame = DEFAULT_START_FRAME;
   // This player's input delay in frames (0-MAX_INPUT_DELAY): the harness's, or the player's set
-  // number. Unset: the profile, per game (ProfileInputDelay).
+  // number. Unset: the profile, per game (ProfileFractionalDelay). When `delay_half` is true on a
+  // fixed delay >= 1, adds +0.5 frame (FRAC_HALF_FIELD_MS) when fractional delay is supported (or
+  // rounds up to delay + 1 on unsupported controllers/engines).
   std::optional<int> delay;
+  bool delay_half = false;
   // The player's profile: -1 Aggressive, 0 Normal, 1 Smooth (DelayLevel).
   int delay_level = 0;
   int local_pad = 0;         // local controller port the local player uses, when the game's

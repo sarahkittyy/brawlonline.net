@@ -69,6 +69,14 @@ target_compile_definitions(OnlineSecurityTest PRIVATE GEKKONET_STATIC GEKKONET_N
 
 # Input suggestions in GekkoNet's input buffer (Core/Rollback/InputSuggest).
 add_dolphin_test(InputSuggestTest Rollback/InputSuggestTest.cpp)
+
+# Continuous fractional input delay: profile curves and GekkoNet poll-anchored advantage.
+add_dolphin_test(FractionalDelayTest Rollback/FractionalDelayTest.cpp)
+target_include_directories(FractionalDelayTest PRIVATE
+  ${CMAKE_SOURCE_DIR}/Source/Core/Core/Brawlback/include/gekkonet/GekkoLib/include
+  ${CMAKE_SOURCE_DIR}/Source/Core/Core/Brawlback/include/gekkonet/GekkoLib/include/private
+)
+target_compile_definitions(FractionalDelayTest PRIVATE GEKKONET_STATIC GEKKONET_NO_ASIO)
 target_include_directories(InputSuggestTest PRIVATE
   ${CMAKE_SOURCE_DIR}/Source/Core/Core/Brawlback/include/gekkonet/GekkoLib/include
   ${CMAKE_SOURCE_DIR}/Source/Core/Core/Brawlback/include/gekkonet/GekkoLib/include/private
