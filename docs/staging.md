@@ -59,6 +59,17 @@ Dolphin and EmissaryRecomp read it. Keep it on an internal drive: EmissaryRecomp
 the game's thread, so a slow or sleeping USB disk freezes the window until the read finishes. A
 fresh profile still picks its disc by hand in the first run; the next `win run` moves it.
 
+### Against production
+
+`win run --prod` starts this stage's Windows build against production instead: real accounts,
+real live games to spectate, the prod catalog's games. It uses its own profile (`prod`, or
+`--profile`), logs in to nothing (log in by hand with a real account) and leaves the shared games
+folder out. The app's `staging-env.json` fills every `PPO_` variable that is unset, so `--prod`
+sets the staging server ones to a blank, which the launcher reads as unset and takes its own
+production defaults (Dolphin's are production's too). `PPO_UPDATES_URL` stays the dead staging
+feed, so the build never updates itself to the release, and the stage's EmissaryRecomp build is
+still the one installed. Anything played there is played on production with an unreleased build.
+
 ## Accounts
 
 Each `run` starts the client logged in to a staging account of its own, so the board's runs (each

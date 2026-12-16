@@ -1629,15 +1629,44 @@ def win_run(args: argparse.Namespace) -> None:
     exe = WIN / "app" / "Brawl Online.exe"
     if not exe.exists():
         die("no Windows staging build yet: `win build`")
-    if not accounts_healthy(cfg):
+    if not args.prod and not accounts_healthy(cfg):
         say("warning: the staging server is not running (`server up`)")
+    if args.prod:
+        if args.brawlback:
+            die("--prod and --brawlback don't go together")
+        if args.profile == "a":
+            args.profile = "prod"  # never a staging profile: its logins and Dolphin.ini are staging's
     profile = win_profile(args.profile)
     if args.fresh:
         win_reset(args)
     profile.mkdir(parents=True, exist_ok=True)
     seed_pplus_win(profile)
-    share_games_win(profile)
+    if not args.prod:  # prod's games and mods are prod's catalog's, not the stage's store
+        share_games_win(profile)
     set_disc_win(profile, cfg)
+    if args.prod:
+        # This stage's build against production (docs/staging.md "Against production"): the
+        # launcher's and Dolphin's own defaults are production's. The app's staging-env.json fills
+        # every PPO_ variable that is unset, so the staging servers' are set to a blank, which the
+        # launcher reads as unset (its default). The update feed stays dead: a staging build must
+        # not update itself to the release. Log in by hand with a real account.
+        env = dict(os.environ, PPO_TEST_MODE="1", PPO_USER_DATA_DIR=str(profile), PPO_UPDATES_URL=urls(cfg)["updates"])
+        for k in ("PPO_ACCOUNTS_URL", "PPO_WEBSITE_URL", "PPO_MM_HOST", "PPO_DOLPHIN_EXTRA_ARGS", "PPO_GAMES_CATALOG"):
+            env[k] = " "
+        tag = emissary_release()
+        if tag:
+            env["PPO_EMISSARY_RELEASES"] = str(EMISSARY_RELEASES)
+        if args.controls:
+            set_win_controls(profile, args.controls)
+        if args.engine:
+            set_play_with(profile, args.engine)
+        flags = 0x00000008 | 0x00000200  # detached, own process group
+        subprocess.Popen([str(exe)], cwd=exe.parent, env=env, creationflags=flags,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        built = json.loads((WIN / "build.json").read_text()) if (WIN / "build.json").exists() else {}
+        say(f"started the Windows client ({built.get('sha', '?')[:10]}) against PRODUCTION, profile {profile}"
+            + (f", EmissaryRecomp {tag}" if tag else ""))
+        return
     account = run_account(args, "win")
     login = account_login(cfg, account) if account else None
     if login:
@@ -2191,6 +2220,9 @@ def main() -> None:
         if area == "win":
             p.add_argument("--brawlback", action="store_true",
                            help="Brawlback crossplay against this stage's stand-in server (`brawlback up`)")
+            p.add_argument("--prod", action="store_true",
+                           help="this stage's build against PRODUCTION (profile `prod` unless --profile; log in "
+                                "by hand with a real account; no staging account, server or shared games)")
         p.set_defaults(func=run_)
         cs.add_parser("stop").set_defaults(func=stop)
         p = cs.add_parser("reset", help="delete a profile (fresh install on the next run)")
