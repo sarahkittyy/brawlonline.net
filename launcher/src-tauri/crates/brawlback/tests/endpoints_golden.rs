@@ -348,8 +348,14 @@ impl Page {
 async fn the_endpoints_do_what_was_recorded() {
     again_when_held_up("the_endpoints_do_what_was_recorded", || async {
         // The answers depend on the platform and arch (paths; no Brawlback release off Windows and x64
-        // Linux): the file made on this system.
-        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(ppo_common::testing::platform_golden("endpoints.json"));
+        // Linux): the file made on this system. endpoints.linux.json was made on arm64 Linux, where
+        // the state is "unsupported"; x64 Linux (CI's) has its own, endpoints.linux-x64.json.
+        let name = if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+            "endpoints.linux-x64.json".to_owned()
+        } else {
+            ppo_common::testing::platform_golden("endpoints.json")
+        };
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(name);
         let golden: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
         let captured = ppo_core::log::capture();
         let fake = FakeBrawlback::start().await;

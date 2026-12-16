@@ -237,7 +237,13 @@ mod golden {
     fn path_exists_is_false_for_any_value_that_is_not_a_path_there() {
         let golden = golden();
         let scratch = std::env::temp_dir().join(format!("ppo-own-channels-{}", std::process::id()));
-        let there = golden["pathExists"]["there"].as_str().unwrap().replace("<scratch>", scratch.to_str().unwrap());
+        // The golden was recorded on Windows: `<scratch>\there`. The separator is this system's, or
+        // off Windows `there` would be a folder beside the scratch one, named with a backslash.
+        let scratched = |text: &str| {
+            text.replace("<scratch>\\", &format!("<scratch>{}", std::path::MAIN_SEPARATOR))
+                .replace("<scratch>", scratch.to_str().unwrap())
+        };
+        let there = scratched(golden["pathExists"]["there"].as_str().unwrap());
         std::fs::create_dir_all(&there).unwrap();
         let mut registry = Registry::new();
         register(&mut registry);
@@ -249,7 +255,7 @@ mod golden {
             // The bridge's pathExists(target) sends `{ path: target }` (undefined for none).
             let value = match &step["value"] {
                 Value::String(text) if text == "missing" && name == "missing" => json!({ "$ppo": "undefined" }),
-                Value::String(text) => Value::String(text.replace("<scratch>", scratch.to_str().unwrap())),
+                Value::String(text) => Value::String(scratched(text)),
                 other => other.clone(),
             };
             let answer = runtime.block_on(registry.invoke("ppo:fs.pathExists", json!({ "path": value })).unwrap());
