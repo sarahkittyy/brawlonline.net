@@ -1,11 +1,11 @@
-//! launcher/src/settings/settings_manager.ts
+//! The SettingsManager.
 //!
 //! A [`SettingsManager`] is a handle (cheap to clone, one state behind it) for threads and tasks
 //! alike. Values go in and come out as `serde_json::Value` in the bridge's form (`ppo_ipc::js`:
 //! `undefined` is `{"$ppo":"undefined"}`, a Date `{"$ppo":"date","v":<ms>}`), and as the typed
 //! [`AppSettings`] for reading.
 //!
-//! As in the original, a change counts when the call returns, before anything is awaited: the
+//! A change counts when the call returns, before anything is awaited: the
 //! launcher's copy has it, the windows were told, the subscribers ran. The future the call returns
 //! only waits for the Settings file; dropping it does not stop the save.
 
@@ -67,7 +67,7 @@ impl Future for Saved {
 }
 
 /// What `onSettingChange` returns: [`Unsubscribe::unsubscribe`] takes the listener off. Dropping it
-/// leaves the listener on, as not calling the TypeScript's function does.
+/// leaves the listener on.
 pub struct Unsubscribe {
     manager: SettingsManager,
     id: u64,
@@ -90,8 +90,8 @@ struct State {
     app_settings: JsValue,
     listeners: Vec<(u64, Listener)>,
     next_listener: u64,
-    /// The Settings file's saves run one at a time, in the order of the changes (`change`): the
-    /// original's mutex is this queue, which one thread works off.
+    /// The Settings file's saves run one at a time, in the order of the changes (`change`): this
+    /// queue, which one thread works off.
     jobs: mpsc::Sender<Job>,
     last_save: Option<Saved>,
 }
@@ -182,8 +182,8 @@ fn value_of<'a>(settings: &'a JsValue, key: &str) -> Option<&'a JsValue> {
 }
 
 impl SettingsManager {
-    /// `new SettingsManager()`: the launcher's, on `<userData>/Settings`. An error is what the
-    /// original's constructor throws (a Settings file that is not JSON, or that cannot be written).
+    /// The launcher's manager, on `<userData>/Settings`. An error (a Settings file that is not JSON,
+    /// or that cannot be written when the start's fixes save) stops the launcher.
     pub fn new(app: &AppInfo, events: Events) -> Result<Self, SettingsError> {
         Self::with_store(Arc::new(ElectronSettings::new(&app.paths.user_data)), default_app_settings(app), events)
     }
@@ -260,8 +260,8 @@ impl SettingsManager {
     }
 
     /// Subscribe to changes for a specific setting: `callback(value, previous_value)`, called from
-    /// inside the change with no lock held (it may read and change settings). What the TypeScript's
-    /// callback did up to its first `await` belongs in the callback itself; the rest in a task it starts.
+    /// inside the change with no lock held (it may read and change settings). What has to happen
+    /// inside the change belongs in the callback itself; anything that waits, in a task it starts.
     pub fn on_setting_change(&self, key: &str, callback: impl Fn(&Value, &Value) + Send + Sync + 'static) -> Unsubscribe {
         let key = key.to_owned();
         self.on_any_setting_change(move |event| {
@@ -285,7 +285,7 @@ impl SettingsManager {
     }
 
     /// `get()` as the object it is, in the bridge's form: what the page is given, with every key
-    /// that is stored and the keys in the original's order.
+    /// that is stored and the keys in the stored order.
     pub fn get_value(&self) -> Value {
         self.merged().to_wire()
     }
@@ -435,7 +435,7 @@ impl SettingsManager {
 
     /// `update_settings` with the updates as the page sent them (`sent`, one per update): the
     /// windows are told those objects as they are (their keys in their order, a missing `value`
-    /// missing), as the original passes the page's list on.
+    /// missing): the page's list is passed on as it is.
     pub fn update_settings_as_sent(&self, updates: Vec<SettingUpdate>, sent: Vec<Value>) -> Saved {
         self.change(updates, Some(Value::Array(sent)))
     }
@@ -573,7 +573,7 @@ fn split_match_offline_at_start(app_settings: JsValue, store: &dyn SettingsStore
     Ok(JsValue::Object(root))
 }
 
-/// main/changelog_version.ts's `noteLaunchVersion` takes the manager as this.
+/// `ppo_platform::changelog_version`'s `noteLaunchVersion` takes the manager as this.
 impl ppo_platform::changelog_version::LaunchVersionSettings for SettingsManager {
     type Error = SettingsError;
 
@@ -791,7 +791,6 @@ pub(crate) mod tests {
         assert!(!manager.is_saving());
     }
 
-    // ---- not in settings_manager.test.ts ----
 
     #[test]
     fn a_handle_is_the_same_manager_from_any_thread() {
@@ -859,7 +858,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_getters_read_what_is_stored_as_the_original_does() {
+    fn the_getters_read_what_is_stored() {
         let disk = Disk::holding(json!({
             "settings": {
                 "matchOfflineSplit": true,

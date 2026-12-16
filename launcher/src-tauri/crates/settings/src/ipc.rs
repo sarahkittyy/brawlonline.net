@@ -1,6 +1,4 @@
-//! launcher/src/settings/ipc.ts
-//!
-//! Generic endpoints for the new settings system
+//! The settings' endpoints (launcher/src/settings/ipc.ts).
 
 use crate::types::SettingUpdate;
 use serde::{Deserialize, Serialize};

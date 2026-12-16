@@ -1,7 +1,18 @@
-//! project_punch.json.gz (made by project_punch.golden.ts from setup.ts and project_punch.ts): the
-//! helpers over the same inputs, and the same steps through the registry with the same stand-ins
-//! for GitHub and the Dolphin manager, on P+'s cards made the same way: the same answers as the
+//! project_punch.json.gz, recorded reference data: `parseRelease` of 45 GitHub answers (every field
+//! wrong in turn), `cardPathOf` of 27 names, `patchBootToTraining` and `addMenuPadCodes` of 23
+//! codesets, MENU_PAD_CODES; and 118 steps through the endpoints with stand-ins for GitHub and the
+//! Dolphin manager, on P+'s cards made by `make_empty_fat32_image` and the FAT writer: every channel;
+//! GitHub answering 404, HTML, nothing, no release, an error, a BOM; a fresh card, a reinstall, an
+//! update keeping what the game wrote, Play (with EmissaryRecomp's fallback, failing, closed),
+//! installs refused while it plays, 19 zips (damaged in every way, duplicates, index names, too many
+//! or too large files, stored), a wrong sha256 or size, the download failing or cancelled, a new P+
+//! release, P+'s card missing or with codesets it cannot change, a move of the netplay folder, the
+//! tag in test mode and where it does not apply. Each step must give the recorded answers as the
 //! bridge sends them, states sent, calls, requests, log lines, folder and files on the card.
+//!
+//! Left out: progress reaches the page at most every 150 ms of the computer's clock, so each kind of
+//! state sent is checked without its `job`, and the last state whole (times are "<time>"); the bytes
+//! of P+'s card images (the FAT writers put the clock in the entries: their files are compared).
 
 use ppo_brawl_assets::fat32::FatImage;
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
@@ -41,7 +52,7 @@ struct Diffs(Vec<String>);
 impl Diffs {
     fn check(&mut self, case: &str, got: &Value, want: &Value) {
         let (g, w) = (norm(got.clone()).to_string(), norm(want.clone()).to_string());
-        // The golden file was made by running the TypeScript on Windows: an answer that holds a path
+        // The golden file was recorded on Windows: an answer that holds a path
         // with Windows' separator after a masked folder (`<dir>\\x`) is Windows' answer, not this
         // system's. On macOS and Linux such a check is let through when it differs, and printed
         // (UNIX_BUILD.md).
@@ -463,7 +474,7 @@ async fn the_endpoints_answer_as_setup_ts_does() {
             case.remove(key);
         }
         let name = format!("step {i} {}", Value::Object(case));
-        // (The original hands the download's fetch an AbortSignal; here an abort is a select on it.)
+        // (Requests are compared by URL and headers.)
         let theirs_requests: Vec<Value> = step["requests"].as_array().unwrap().iter().map(|r| json!({ "url": r["url"], "headers": r["headers"] })).collect();
         let events = Value::Array(events);
         let last = |v: &Value| v.as_array().unwrap().last().cloned().unwrap_or(Value::Null);
@@ -473,8 +484,8 @@ async fn the_endpoints_answer_as_setup_ts_does() {
         diffs.check(&format!("{name}: calls"), &told(&dir, &Value::Array(calls)), &step["calls"]);
         diffs.check(&format!("{name}: requests"), &told(&dir, &Value::Array(requests)), &json!(theirs_requests));
         diffs.check(&format!("{name}: log"), &told(&dir, &json!(log)), &step["log"]);
-        // (node-stream-zip keeps a zip it cannot open open: its file cannot be deleted, so the
-        // original's download folder stays, empty to a listing; the port closes it.)
+        // (The recording keeps an empty download folder where a zip could not be opened; the
+        // launcher closes such a zip and the folder goes.)
         let theirs_tree: Vec<Value> = {
             let list = step["tree"].as_array().unwrap();
             list.iter().filter(|e| !(e["path"] == "download" && !list.iter().any(|f| f["path"].as_str().is_some_and(|p| p.starts_with("download/"))))).cloned().collect()

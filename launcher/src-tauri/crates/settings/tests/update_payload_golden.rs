@@ -1,11 +1,8 @@
-//! The `updateSettings` endpoint against what the original answered (tests/golden/update_payload.golden.ts): per
-//! payload, the answer or the rejection's text, what the windows were told, the Settings file once saved, and
-//! `get()`.
+//! The `updateSettings` endpoint against recorded answers (tests/golden/update_payload.json): per payload, the
+//! answer or the rejection's text, what the windows were told, the Settings file once saved, and `get()`.
 //!
-//! One text is read as the launcher's build has it: `for (const update of updates)` of something that is not
-//! iterable says "updates is not iterable" run from the source (the golden script) and "e is not iterable" in the
-//! launcher's bundle (release/app/dist/main/app.js: esbuild's minifier named `change`'s parameter `e`), which is the
-//! Electron launcher the port stands in for.
+//! A list of updates that is not iterable rejects with "e is not iterable" (see `handle_update_settings`); the
+//! recording says "updates is not iterable", which the test reads as that.
 
 use ppo_ipc::{Events, RecordedEvents, Registry};
 use ppo_settings::default_settings::default_app_settings_at;
@@ -39,7 +36,7 @@ fn scratch() -> PathBuf {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn update_payload_golden() {
     if !cfg!(windows) {
-        // The golden file was made on Windows: its paths are Windows'.
+        // The golden file was recorded on Windows: its paths are Windows'.
         return;
     }
     let golden = golden();
@@ -53,9 +50,9 @@ async fn update_payload_golden() {
     assert_eq!(cases.len(), 42);
     for (index, case) in cases.iter().enumerate() {
         let name = case["name"].as_str().unwrap();
-        let mut same = |what: &str, port: String, original: String| {
-            if port != original {
-                wrong.push(format!("{name}: {what}\n   port:     {port}\n   original: {original}"));
+        let mut same = |what: &str, got: String, want: String| {
+            if got != want {
+                wrong.push(format!("{name}: {what}\n   got:  {got}\n   want: {want}"));
             }
         };
         let dir = root.join(format!("profile-{index}"));

@@ -1,7 +1,6 @@
-//! project_punch/setup.ts: Home's lab button, its dialog and Settings > Add-ons.
+//! Home's lab button, its dialog and Settings > Add-ons: the endpoints.
 //!
-//! What setup.ts took from the Dolphin manager is taken as the `PunchDolphin` trait, each method
-//! with the TypeScript call it stands for (PORT_NOTES.md "Needs from others").
+//! What this needs of the Dolphin manager is the `PunchDolphin` trait.
 
 use crate::ipc::*;
 use crate::project_punch::{ProjectPunch, ProjectPunchOptions, PROJECT_PUNCH_FOLDER};
@@ -18,7 +17,7 @@ use std::sync::{Arc, Mutex};
 
 const LOG: Scope = Scope::new("dolphin/project_punch");
 
-/// What setup.ts calls of the Dolphin manager.
+/// What the endpoints call of the Dolphin manager.
 pub trait PunchDolphin: Send + Sync {
     /// `dolphinManager.netplayFolder()`
     fn netplay_folder(&self) -> String;
@@ -34,12 +33,12 @@ pub trait PunchDolphin: Send + Sync {
     fn launch_project_punch(&self, card: String, on_closed: Box<dyn FnOnce() + Send>) -> BoxFuture<'static, Result<Value, IpcError>>;
 }
 
-/// What `setupProjectPunchIpc` took, and what it read of Electron and the process.
+/// What the endpoints are set up with, and what they read of the process.
 pub struct PunchSetup {
     pub dolphin: Arc<dyn PunchDolphin>,
     /// `process.env`
     pub env: Arc<dyn Fn(&str) -> Option<String> + Send + Sync>,
-    /// `app.isPackaged`
+    /// Whether the launcher runs as installed (not from a development build).
     pub is_packaged: bool,
     /// The store's fetch and clone (tests); the rest is set here.
     pub fetch: Option<Arc<dyn ppo_common::download::Transport + Send + Sync>>,
@@ -91,7 +90,7 @@ impl PunchHandle {
 
 /// The payload as the handler's code had it: a structured clone of what the page sent, any value.
 /// The handlers are registered with `handle_wire`: the payload is the bridge's value, where no
-/// payload (undefined) and null are two things, as in Electron.
+/// payload (undefined) and null are two things.
 fn payload_of(payload: &Value) -> JsValue {
     JsValue::from_wire(payload)
 }
@@ -107,7 +106,7 @@ fn tag(v: &JsValue) -> Option<&str> {
     }
 }
 
-/// utils/ipc.ts's wrapper: after the handler answered, the payload is written with
+/// The IPC wrapper (utils/ipc.ts): after the handler answered, the payload is written with
 /// `JSON.stringify` for its hash, which throws for a BigInt anywhere in it or an object that
 /// contains itself (whichever it meets first); the endpoint then rejects with that, after what the
 /// handler did. It writes `payload || {}`: a payload of 0n is written as `{}`, no error.
@@ -134,7 +133,7 @@ fn refresh_of(payload: &JsValue) -> Result<bool, IpcError> {
     })
 }
 
-/// setup.ts.
+/// Registers the endpoints.
 pub fn setup(registry: &mut Registry, events: Events, deps: PunchSetup) -> PunchHandle {
     let handle = PunchHandle(Arc::new(HandleInner { setup: deps, events, store: Mutex::new(None) }));
 

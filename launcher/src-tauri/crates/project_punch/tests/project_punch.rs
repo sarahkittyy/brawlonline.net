@@ -1,4 +1,4 @@
-//! project_punch.test.ts: "helpers" and "ProjectPunch".
+//! The helpers and the `ProjectPunch` store.
 
 use ppo_brawl_assets::fat32::FatImage;
 use ppo_brawl_assets::fat32_writer::Fat32Volume;
@@ -375,8 +375,7 @@ mod project_punch {
 
     /// Remove's `rm(root, { recursive: true, force: true })` is libuv's (ppo-common's `node_fs::rm`): a
     /// card another program holds open shared for delete is left pending, the folder's rmdir fails
-    /// with ENOTEMPTY and Remove with it, as in the original (Rust's delete freed the card's name at
-    /// once and the folder went). Closed, Remove deletes it.
+    /// with ENOTEMPTY and Remove with it. Closed, Remove deletes it.
     #[cfg(windows)]
     #[tokio::test]
     async fn does_not_remove_project_punch_while_another_program_holds_its_card_open() {

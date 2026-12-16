@@ -1,5 +1,5 @@
-//! ipc.ts: the channels between the page and the module, and what each takes and answers. The
-//! handlers are in setup.rs.
+//! The channels between the page and the module (launcher/src/game_assets/ipc.ts), and what each
+//! takes and answers. The handlers are in setup.rs.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

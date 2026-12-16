@@ -1,6 +1,5 @@
-//! What project_punch.ts throws: `ProjectPunchError`, `ProjectPunchCancelled`, and what comes from
-//! below (Node's file errors, the FAT code, the install crate's), with `String(err)`. Not a file of
-//! the TypeScript.
+//! What Project Punch's code fails with: `ProjectPunchError`, `ProjectPunchCancelled`, and what comes
+//! from below (Node's file errors, the FAT code, the install crate's), with `String(err)`.
 
 use ppo_common::node_error::NodeError;
 use ppo_dolphin_install::InstallError;

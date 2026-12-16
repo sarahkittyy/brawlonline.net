@@ -1,4 +1,4 @@
-//! game_assets_manager.ts.
+//! The GameAssetsManager: when the asset cache is made again, and what the page is told.
 
 use std::future::Future;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -65,7 +65,7 @@ pub struct FillMissingOptions {
 /// `FillMissingFn`.
 ///
 /// Adds what a cache made by an older launcher lacks or has out of date (the sound effects) to the manifest in
-/// `cacheDir`, keeping the rest. Returns the updated manifest (`None`, the original's null, if there is none).
+/// `cacheDir`, keeping the rest. Returns the updated manifest (`None`, null, if there is none).
 pub type FillMissingFn =
     Arc<dyn Fn(FillMissingOptions) -> BoxFuture<'static, IpcResult<Option<GameAssetManifest>>> + Send + Sync>;
 
@@ -119,7 +119,7 @@ const MANIFEST_FILE: &str = "manifest.json";
 /// `{ version, disc: { kind, path, size?, mtimeMs? }, sd?: { path, size, mtimeMs } }`.
 type SourceStamp = Value;
 
-/// A refresh that runs: every caller gets the one answer (the original's shared promise).
+/// A refresh that runs: every caller gets the one answer (a shared promise).
 pub type Refresh = Shared<BoxFuture<'static, IpcResult<GameAssetsState>>>;
 
 type Listener = Arc<dyn Fn(&GameAssetsState) + Send + Sync>;
@@ -193,7 +193,7 @@ impl GameAssetsManager {
     /// Loads the cached manifest if it still matches the current sources, and
     /// extracts otherwise. With no disc set it clears to the fallback look.
     ///
-    /// `force` is the original's `{ force: true }`. As there, the work starts with the call (not when
+    /// `force` is `{ force: true }`. The work starts with the call (not when
     /// the answer is awaited) and goes on if nobody waits for it; a call while one runs gets that
     /// one's answer. Needs the tokio runtime.
     pub fn refresh(self: &Arc<Self>, force: bool) -> Refresh {
@@ -260,7 +260,7 @@ impl GameAssetsManager {
         Ok(self.get_state())
     }
 
-    /// The `try` of the original's `_refresh`.
+    /// The extraction part of `_refresh`.
     async fn extract_now(self: &Arc<Self>, sources: &Sources, stamp: &SourceStamp, started: f64) -> IpcResult<()> {
         // Start from an empty cache so assets from another disc never linger.
         ppo_common::node_fs::rm(&self.cache_dir, ppo_common::node_fs::RmOptions { recursive: true, force: true, ..Default::default() })

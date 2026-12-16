@@ -1,8 +1,8 @@
-//! What the module's TypeScript took from JavaScript and Node: `JSON.parse` with a JavaScript object's
-//! key order, truthiness, `fs.stat`'s numbers, and the file calls with Node's error texts. Not a file
-//! of the TypeScript.
-// TODO(port): these belong in ppo-common (PORTING.md, package 25); ppo-main's
-// node_stat.rs and ppo-brawl-assets' extract.rs carry the same.
+//! The JavaScript and Node behaviour the module keeps: `JSON.parse` with a JavaScript object's key
+//! order, truthiness, `fs.stat`'s numbers (a folder's size 0, as libuv says on Windows), and the file
+//! calls with Node's error texts (the page and the log show them).
+// TODO: these belong in ppo-common; ppo-main's node_stat.rs and ppo-brawl-assets' extract.rs carry
+// the same.
 
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -229,8 +229,8 @@ pub fn read_text_sync(file: &str) -> Option<String> {
     std::fs::read(file).ok().map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
 }
 
-/// A blocking piece of work on a thread of its own, as the original's awaited file calls ran off the
-/// main thread. A panic in it is the rejection.
+/// A blocking piece of work on a thread of its own, off the runtime's threads. A panic in it is the
+/// rejection.
 pub async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T, IpcError> + Send + 'static) -> Result<T, IpcError> {
     match tokio::task::spawn_blocking(work).await {
         Ok(result) => result,

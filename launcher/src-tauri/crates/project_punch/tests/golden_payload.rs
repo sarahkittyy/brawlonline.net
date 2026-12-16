@@ -1,11 +1,13 @@
-//! tests/golden/payload.json (made by golden/payload.golden.ts from setup.ts): the 5 endpoints given
-//! payloads of every wrong shape, with GitHub answering 404 and no P+ card to copy: the same
+//! tests/golden/payload.json, recorded reference data: the 5 endpoints given 72 payloads of every
+//! wrong shape (no payload, null, a number, a text, a list, a boolean, a BigInt, a Date, `{}`, an
+//! extra field, and getState's `refresh` as each of 17 values), with GitHub answering 404 and no P+
+//! card to copy: the same
 //! answers as the bridge sends them or the rejection's text, events, calls of the Dolphin manager,
 //! URLs fetched and log lines.
 //!
-//! One thing the golden file has that the port cannot give, compared as named here: a Date's text
-//! names its zone by the IANA name (V8: ICU's long name). A null payload is compared with the
-//! original's step for null (the handlers take the bridge's value, where null is not undefined).
+//! One thing the golden file has that the launcher does not give, compared as named here: a Date's
+//! text names its zone by the IANA name (V8: ICU's long name). A null payload is compared with the
+//! recorded step for null (the handlers take the bridge's value, where null is not undefined).
 //!
 //! (A test binary of its own: it captures the log and sets TZ.)
 
@@ -97,7 +99,7 @@ fn norm(v: Value) -> Value {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_endpoints_take_any_payload_as_the_original_did() {
+async fn the_endpoints_take_any_payload() {
     // Paths in the answers have the system's separator: the file made on this system.
     let file = format!("{}/tests/golden/{}", env!("CARGO_MANIFEST_DIR"), ppo_common::testing::platform_golden("payload.json"));
     let g: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();

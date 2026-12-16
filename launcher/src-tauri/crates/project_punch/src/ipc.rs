@@ -1,4 +1,4 @@
-//! project_punch/ipc.ts: the channels between the page and Project Punch. What each takes and
+//! The channels between the page and Project Punch (launcher/src/dolphin/project_punch/ipc.ts). What each takes and
 //! answers is in setup.rs, beside its handler.
 
 /// `{ refresh }` → `ProjectPunchState`

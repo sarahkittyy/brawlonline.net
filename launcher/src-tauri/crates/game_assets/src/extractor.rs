@@ -1,4 +1,4 @@
-//! extractor.ts.
+//! The extraction of the look from the disc and the SD card into the asset cache.
 
 use std::sync::Arc;
 

@@ -1,4 +1,4 @@
-//! game_stage_icons.ts.
+//! The stage select icons of the plugin games other than Project+.
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -44,14 +44,14 @@ where
 }
 
 /// What `get` resolves to: `Record<string, string> | null`. The JSON itself, since a card.json that
-/// matches the card is handed on as it is (`Value::Null` is the original's null).
+/// matches the card is handed on as it is (`Value::Null` is null).
 pub type StageFiles = Value;
 
 type Loading = Shared<BoxFuture<'static, IpcResult<StageFiles>>>;
 
 /// The stage select icons of the plugin games other than Project+ (common/game_stages.ts), from the player's own card
 /// of each: `<cache>/games/<game>/stages/<id>.png`, with `games/<game>/card.json` saying which card they came from
-/// (read again when it changes). Project+'s are the theme's (extract.ts). In the theme's folder, which a new
+/// (read again when it changes). Project+'s are the theme's (ppo-brawl-assets' extract). In the theme's folder, which a new
 /// extraction empties: the renderer asks again after one.
 pub struct GameStageIcons {
     cache_dir: String,
@@ -74,7 +74,7 @@ impl GameStageIcons {
 
     /// The game's icons by stage id (files in the cache), or null: Project+, a game without a table or a card.
     ///
-    /// As in the original, the work starts with the call and goes on if nobody waits for it; a call
+    /// The work starts with the call and goes on if nobody waits for it; a call
     /// while the same game is read gets that read's answer. Needs the tokio runtime.
     pub fn get(self: &Arc<Self>, game: &str) -> impl Future<Output = IpcResult<StageFiles>> + Send + 'static {
         let mut in_flight = self.in_flight.lock().unwrap();

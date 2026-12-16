@@ -1,4 +1,4 @@
-//! The golden files of tests/golden (made from the TypeScript by the scripts beside them), replayed.
+//! The golden files of tests/golden (recorded reference data), replayed.
 
 #[path = "../common/mod.rs"]
 mod common;

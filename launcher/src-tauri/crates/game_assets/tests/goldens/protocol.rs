@@ -1,7 +1,10 @@
-//! tests/golden/protocol.json: what the launcher's Electron answered on game-asset://cache/ over a
-//! made-up cache folder (protocol.golden.js). The folder is made again here, every address the
-//! handler was given there is given to the port, and the answers are compared: status, status text,
-//! every header, the body. Then `resolveSchemePath` for addresses as written.
+//! tests/golden/protocol.json: the game-asset://cache/ answers recorded on Windows from Chromium 132
+//! (its file loader, its type lists and its sniffer) over a made-up cache folder of 287 files: 610
+//! addresses asked from a page of the scheme and from the launcher's own fetch, 1223 answers (status,
+//! status text, every header, the body's length and SHA-256) and 8 that never reached the handler; 11
+//! files whose whole path is 254 to 264 characters; 1982 `resolveSchemePath` cases over 10 ways of
+//! naming the folder. The folder is made again here, every address is given to the handler, and the
+//! answers are compared.
 //!
 //! Windows only: the golden file is of a Windows cache folder (drive letters, backslashes, what
 //! Win32 does with a name's last dots and spaces).
@@ -108,7 +111,7 @@ fn has_placeholder(written: &str) -> bool {
     ["<tmp", "<TMP", "<cwd>", "<drive>"].iter().any(|name| written.contains(name))
 }
 
-/// What the port answered, written as the golden file writes an answer.
+/// What the handler answered, written as the golden file writes an answer.
 fn describe(answer: &Answer, with_body: bool) -> String {
     match answer {
         Answer::Failed(error) => format!("failed {error}"),
@@ -122,7 +125,7 @@ fn describe(answer: &Answer, with_body: bool) -> String {
 
 fn describe_golden(want: &Value, with_body: bool) -> String {
     if want.get("failed").is_some() {
-        // (The page's fetch says "TypeError: Failed to fetch", the main process' "Error: net::ERR_UNEXPECTED".)
+        // (The page's fetch says "TypeError: Failed to fetch", the launcher's own "Error: net::ERR_UNEXPECTED".)
         return format!("failed {ERR_UNEXPECTED}");
     }
     let headers: Vec<String> = want["headers"]
@@ -136,7 +139,7 @@ fn describe_golden(want: &Value, with_body: bool) -> String {
 }
 
 #[test]
-fn every_address_gets_electrons_answer() {
+fn every_address_gets_the_recorded_answer() {
     let golden = golden("protocol");
     assert_eq!(golden["platform"], "win32");
     let world = World::new(&golden);
@@ -148,7 +151,7 @@ fn every_address_gets_electrons_answer() {
     let (mut asked, mut not_asked, mut skipped) = (0, 0, 0);
     for request in golden["requests"].as_array().unwrap() {
         let head = request.get("init").and_then(|init| init.get("method")).and_then(Value::as_str) == Some("HEAD");
-        // The page's fetch, then the main process' net.fetch: what the handler saw of each, and what came back.
+        // The page's fetch, then the launcher's own fetch: what the handler saw of each, and what came back.
         for (seen, answer) in [("pageSeen", "page"), ("seen", "main")] {
             let seen = request[seen].as_array().unwrap();
             // (An address the browser refused before the handler: nothing of the module's.)
@@ -163,12 +166,12 @@ fn every_address_gets_electrons_answer() {
                 continue;
             }
             asked += 1;
-            // (The main process' fetch has no body for a HEAD; the page's has the whole file.)
+            // (The launcher's own fetch has no body for a HEAD; the page's has the whole file.)
             let with_body = !(head && answer == "main");
             let got = handle_game_asset_protocol_with(&world.cache_dir, &world.fill(written), &platform);
             let (got, want) = (describe(&got, with_body), describe_golden(&request[answer], with_body));
             if got != want {
-                wrong.push(format!("{written} ({answer})\n   port:     {got}\n   Electron: {want}"));
+                wrong.push(format!("{written} ({answer})\n   got:  {got}\n   want: {want}"));
             }
         }
     }
@@ -185,7 +188,7 @@ fn every_address_gets_electrons_answer() {
             Answer::Failed(_) => 0,
         };
         if Some(got) != edge["status"].as_u64() {
-            wrong.push(format!("a path of {total} characters: port {got}, Electron {}", edge["status"]));
+            wrong.push(format!("a path of {total} characters: got {got}, want {}", edge["status"]));
         }
     }
 
@@ -244,7 +247,7 @@ fn every_address_resolves_as_resolve_scheme_path_does() {
         } else if drives_differ(&world, root, url) {
             skipped += 1;
         } else {
-            wrong.push(format!("{root} | {url} | {host}\n   port:       {got}\n   TypeScript: {want}"));
+            wrong.push(format!("{root} | {url} | {host}\n   got:  {got}\n   want: {want}"));
         }
     }
     println!("{compared} cases the same, {skipped} skipped (they depend on the drives the folders are on)");
@@ -252,8 +255,8 @@ fn every_address_resolves_as_resolve_scheme_path_does() {
     assert!(compared > 1900, "{compared}");
 }
 
-/// The types Windows has for file endings, read by the port and by the script (`reg query`). They
-/// are this PC's: run it on the PC the golden file was made on (`-- --ignored`).
+/// The types Windows has for file endings, as read here and as recorded (`reg query`). They are a
+/// PC's own: run it on the PC the golden file was recorded on (`-- --ignored`).
 #[test]
 #[ignore]
 fn the_systems_types_are_read_as_the_script_read_them() {

@@ -1,5 +1,5 @@
-//! project_punch/types.ts: what Home's lab button, its dialog and Settings > Add-ons show. Key
-//! order as the TypeScript's object literals make it.
+//! What Home's lab button, its dialog and Settings > Add-ons show (launcher/src/dolphin/project_punch/types.ts).
+//! Fields are in the order the page has always been given them.
 
 use serde::Serialize;
 
@@ -44,7 +44,7 @@ pub struct ProjectPunchJob {
     pub total: f64,
 }
 
-/// `installed`: what the manifest says, as it says it (read loosely, as the original reads it).
+/// `installed`: what the manifest says, as it says it (read loosely).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectPunchInstalled {

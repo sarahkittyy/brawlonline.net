@@ -1,4 +1,4 @@
-//! The launcher's IPC, as the page sees it through `window.electron` (launcher/src/utils/ipc.ts).
+//! The launcher's IPC, as the page sees it through `window.launcher` (launcher/src/utils/ipc.ts).
 //!
 //! * A **main endpoint** (`makeEndpoint.main(name, …)`) has one handler here; the page invokes it and
 //!   waits for the answer. [`Registry::handle`] registers it.
@@ -7,8 +7,45 @@
 //! * A few **sync** channels (`ipcRenderer.sendSync`) answer while the page waits.
 //!   [`Registry::handle_sync`] registers them.
 //!
-//! Channel names and payload shapes are those of the TypeScript `ipc.ts` files, unchanged: the page is
-//! the same bundle the Electron launcher runs.
+//! Channel names and payload shapes are those of the page's `ipc.ts` contract files
+//! (launcher/src/*/ipc.ts).
+//!
+//! # What a handler is given
+//!
+//! The page's bridge (launcher/src/tauri/codec.ts) writes the payload as JSON with `{"$ppo": ...}`
+//! tags for what JSON has no word for (see [`js`]). [`Registry::handle`] makes the payload
+//! [`js::plain`] before the handler's `Deserialize` type reads it: `undefined` at the top is null,
+//! a property that is `undefined` is dropped and an `undefined` list item is null, so an `Option`
+//! field reads `None` for both `undefined` and `null`. A handler that has to tell those apart (a null
+//! payload from no payload, `{ a: undefined }` from `{}`) registers with [`Registry::handle_wire`]
+//! and reads the value as it came with `ppo_common::js_value::JsValue::from_wire`. The readers that
+//! do: replays, dolphin_mods, dolphin_games, project_punch, settings (updateSettings), game_assets
+//! (getGameStageIcons), spectate and social.
+//!
+//! What the bridge carries, and so what `handle_wire` sees:
+//!
+//! * `NaN`, `-0`, `Infinity`, BigInt, Date (also invalid), Map, Set, typed arrays, ArrayBuffer,
+//!   DataView and Error travel tagged and keep their kind. RegExp, `new Boolean`, `new String`,
+//!   `new Number` and `Object(1n)` are tagged "regexp" (`source`, `flags`), "booleanObject",
+//!   "stringObject", "numberObject" and "bigintObject" (the primitive as `v`), and
+//!   `ppo_common::js_payload` reads them as JavaScript does.
+//! * A function or a symbol anywhere in the payload makes the call reject with "An object could not
+//!   be cloned."; a symbol key is dropped.
+//! * A lone surrogate in a text or a key becomes U+FFFD (a Rust string cannot hold it).
+//! * An object that contains itself is carried: the place where it is met again is
+//!   `{"$ppo":"ref","v":<index of the object among the lists, objects, Maps and Sets it is inside
+//!   of>}` (`JsValue::Other`), and `ppo_common::js_payload::hashed` throws V8's "Converting circular
+//!   structure to JSON" text with its path lines (or the BigInt error, if JSON.stringify meets a
+//!   BigInt first). The bridge runs the same hash in the page after a handler answered, so a call
+//!   with such a payload rejects even when its handler does not hash. A list that contains itself is
+//!   refused by the bridge ("recursion depth exceeded"). An object reached twice without a cycle
+//!   arrives as two copies.
+//! * A property read through a "ref" (`payload.self.k`) gives undefined. The private `string_of` /
+//!   `received` of replays, dolphin_mods, dolphin_games, game_assets, settings, social and brawlback
+//!   name a RegExp or a wrapper object as a plain object (`[object Object]`, "an instance of
+//!   Object").
+//!
+//! crates/common/tests/payload_clone.rs checks these cases against recorded reference data.
 //!
 //! This crate has no Tauri in it, so the crates that hold the endpoints build and test without it.
 
@@ -23,18 +60,18 @@ use std::fmt;
 use std::future::Future;
 use std::sync::Arc;
 
-/// A handler's failure, as Electron gives it to the page: `ipcRenderer.invoke` rejects with
+/// A handler's failure, as the page gets it: its call rejects with
 /// `Error invoking remote method '<channel>': <name>: <message>`, where `<name>: <message>` is the
 /// thrown value's `toString()`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IpcError {
-    /// The thrown error's `name`: "Error" unless the TypeScript class set its own.
+    /// The thrown error's `name`: "Error" unless the handler names its own error class.
     pub name: String,
     pub message: String,
     /// The thrown value when it is no Error but an object or an array (the database worker's
-    /// `{ code }`), as JSON: utils/ipc.ts logs it with `log.error(err)`, which electron-log writes
-    /// with `util.inspect` (`ppo_platform::log::ipc_rejection_line`), where the page gets its
-    /// `String()` (`message`, "[object Object]").
+    /// `{ code }`), as JSON: main.log writes it as `util.inspect` would
+    /// (`ppo_platform::log::ipc_rejection_line`), where the page gets its `String()` (`message`,
+    /// "[object Object]").
     pub thrown: Option<Value>,
 }
 
@@ -98,7 +135,7 @@ impl Registry {
     }
 
     /// The handler of a main endpoint (`ipc_x.main!.handle(...)`). Panics on a second handler for
-    /// the same channel: in TypeScript `makeEndpoint` throws on a duplicate name.
+    /// the same channel, as the page's `makeEndpoint` throws on a duplicate name.
     pub fn handle<I, O, F, Fut>(&mut self, channel: &str, handler: F)
     where
         I: DeserializeOwned + Send + 'static,
@@ -123,8 +160,8 @@ impl Registry {
 
     /// The handler of a main endpoint that takes its payload as JavaScript had it: the value as the
     /// bridge sent it, not made [`js::plain`]. `undefined` stays `{"$ppo":"undefined"}` at the top
-    /// (no payload, or `undefined`), as an object's property and in a list, apart from `null`, as
-    /// Electron's structured clone keeps them apart; read it with `ppo_common::js_value::JsValue::from_wire`.
+    /// (no payload, or `undefined`), as an object's property and in a list, apart from `null`; read
+    /// it with `ppo_common::js_value::JsValue::from_wire`.
     pub fn handle_wire<O, F, Fut>(&mut self, channel: &str, handler: F)
     where
         O: Serialize + 'static,

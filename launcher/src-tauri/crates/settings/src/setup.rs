@@ -1,16 +1,23 @@
-//! launcher/src/settings/setup.ts
-//!
 //! What a changed setting does besides being stored (the Dolphins' Dolphin.ini, a running game's
 //! files, the updater), the two fixes made when the launcher starts, and the page's endpoints.
 //!
 //! The Dolphin manager, the replays module's `withOwnReplayFolder` and the updater are taken as
-//! [`DolphinManagerForSettings`] and two closures ([`SettingsSetup`]): the crates that port them
+//! [`DolphinManagerForSettings`] and two closures ([`SettingsSetup`]): the crates that hold them
 //! come after this one.
 //!
-//! A subscriber in setup.ts is an async function nobody awaits: it runs up to its first wait inside
+//! A subscriber here is a task nobody awaits: it runs up to its first wait inside
 //! the change (so its Dolphin.ini write takes its turn before anything that comes after the change),
 //! the rest follows by itself, and a failure is an unhandled rejection in the log. [`Tasks::start`]
-//! is that here.
+//! starts one. What follows its first wait runs on the runtime's threads, so two subscribers of one
+//! batch may write Dolphin.ini in either order (each write is whole; the file ends the same).
+//! A future of [`DolphinManagerForSettings`] takes its turn on Dolphin.ini when it is first polled
+//! (as `IniFile::modify` does): the subscriber polls it once inside the change.
+//!
+//! An unhandled rejection is logged as one line, `Unhandled rejection Error: <message>`, with no
+//! stack; a failed save in the last online delay's watch is logged as `Error: <message>` also when
+//! it was a `SyntaxError`. When the `isoPath` subscriber's save of `launchGameOnPlay` fails, the
+//! Dolphins are not given the disc's folder either; when one of the two Dolphins' writes fails, the
+//! other still runs and what follows (`sendInputDisplayToGame`) does not.
 
 use crate::ipc::{GET_APP_SETTINGS_SYNC, UPDATE_SETTINGS};
 use crate::js_value::JsValue;
@@ -35,10 +42,10 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
-/// `import log from "electron-log"`: the unscoped log.
+/// The unscoped log.
 const LOG: Scope = Scope::new("");
 
-/// What setup.ts uses of a `LocalDolphinInstallation` (`dolphinManager.getInstallation(launchType)`).
+/// What this module uses of a Dolphin installation (`dolphinManager.getInstallation(launchType)`).
 pub trait DolphinInstallationForSettings: Send + Sync {
     /// `installation.userFolder`.
     fn user_folder(&self) -> String;
@@ -57,7 +64,7 @@ pub struct InputDelayForGame {
     pub offline_input_delay: i32,
 }
 
-/// What setup.ts (and `watchLastOnlineDelay`, which it starts) uses of the `DolphinManager`.
+/// What this module (and `watch_last_online_delay`, which it starts) uses of the `DolphinManager`.
 pub trait DolphinManagerForSettings: Send + Sync + 'static {
     /// `dolphinManager.getInstallation(launchType)`.
     fn get_installation(&self, launch_type: DolphinLaunchType) -> Arc<dyn DolphinInstallationForSettings>;
@@ -87,7 +94,8 @@ pub trait DolphinManagerForSettings: Send + Sync + 'static {
     fn netplay_online_dir(&self) -> String;
 }
 
-/// `withOwnReplayFolder(netplayUserFolder, rootSlpPath, extraSlpPaths)` (replays/own_replay_folder.ts):
+/// `withOwnReplayFolder(netplayUserFolder, rootSlpPath, extraSlpPaths)` (ppo-replays'
+/// `own_replay_folder::with_own_replay_folder`):
 /// the extra folders with Dolphin's own one added, or `None` when nothing changes. It reads folders,
 /// so it is called on a thread that may wait.
 pub type WithOwnReplayFolder = Arc<dyn Fn(&str, &str, &[String]) -> Option<Vec<String>> + Send + Sync>;
@@ -97,13 +105,13 @@ pub struct SettingsSetup {
     pub settings_manager: SettingsManager,
     pub dolphin_manager: Arc<dyn DolphinManagerForSettings>,
     pub with_own_replay_folder: WithOwnReplayFolder,
-    /// `autoUpdater.autoInstallOnAppQuit = value` (electron-updater).
+    /// Whether the updater installs a downloaded update when the launcher quits.
     pub set_auto_install_on_app_quit: Arc<dyn Fn(bool) + Send + Sync>,
     /// `process.platform`.
     pub platform: Platform,
 }
 
-/// What an async function of setup.ts ends with when it throws: the error as the log prints it.
+/// What a subscriber's task ends with when it fails: the error as the log prints it.
 struct Rejection(String);
 
 impl From<SettingsError> for Rejection {
@@ -121,7 +129,7 @@ impl From<DolphinError> for Rejection {
 
 type Outcome = Result<(), Rejection>;
 
-/// The async functions setup.ts calls without awaiting them.
+/// The tasks this module starts without awaiting them.
 #[derive(Clone)]
 struct Tasks(tokio::runtime::Handle);
 
@@ -143,7 +151,7 @@ impl Tasks {
     }
 }
 
-/// Nobody awaits or catches a subscriber: electron-log's `errorHandler.startCatching()` (main.ts) logs it.
+/// Nobody awaits or catches a subscriber: its failure is logged as an unhandled rejection.
 fn unhandled_rejection(error: String) {
     LOG.error(format!("Unhandled rejection {error}"));
 }
@@ -257,7 +265,7 @@ pub fn setup(registry: &mut Registry, deps: SettingsSetup) {
     // This inverts the dependency - SettingsManager doesn't need to know about DolphinManager
     setup_settings_subscriptions(&settings_manager, &dolphin_manager, &tasks, set_auto_install_on_app_quit, platform);
     // The last online game's delay, for the offline input delay on Automatic.
-    // (Nothing stops the watch, as nothing calls the function the TypeScript's returns.)
+    // (Nothing stops the watch: it runs as long as the launcher.)
     std::mem::forget(watch_last_online_delay(Arc::new(LastOnlineDelay {
         dolphin_manager: dolphin_manager.clone(),
         settings_manager: settings_manager.clone(),
@@ -280,20 +288,25 @@ pub fn setup(registry: &mut Registry, deps: SettingsSetup) {
 }
 
 /// `ipc_updateSettings.main!.handle(async ({ updates }) => { await settingsManager.updateSettings(updates); ... })`
-/// with the payload taken as the original takes it (tests/update_payload_golden.rs):
+/// with the payload taken as JavaScript would take it (tests/update_payload_golden.rs):
 ///
 /// - no payload: the destructuring's TypeError;
 /// - `updates` that is not iterable (missing, null, a number, an object, a Date): `for (const update of updates)`'s
-///   TypeError, before anything changes. Its text names the variable as the launcher's build has it: esbuild's
-///   minifier renamed `change`'s parameter to `e` ("e is not iterable"; run from the source it is "updates is not
-///   iterable");
+///   TypeError, before anything changes. Its text is "e is not iterable", the variable's name in the minified
+///   handler of earlier launcher versions, which the page may show;
 /// - a list with `null` or `undefined` in it: the updates before it are made in the launcher's copy only (no save, no
 ///   message, no event), then "Cannot read properties of null (reading 'key')";
 /// - anything else `for...of` goes through (a text by its characters, a Map by its entries, a Set, a typed array)
 ///   gives its items as updates; an item's `key` and `value` are its own properties (a primitive's, a list's are
 ///   undefined), the key any value (`PageUpdate`), and the windows are told `updates` as it was sent;
-/// - after the handler, utils/ipc.ts writes the payload as JSON for its hash: a BigInt in it rejects then, the change
-///   made and saved.
+/// - after the handler, the payload is written as JSON for its hash (utils/ipc.ts): a BigInt in it rejects then, the
+///   change made and saved.
+///
+/// Also: a key that is a RegExp, a wrapper object or a Date is its `String()` (a RegExp "/a.b/gi" is the path `"/a"`
+/// then `"b/gi"`), as is a Dolphin.ini text option's value; a String object as the list is gone through by its
+/// characters; a value that contains itself is kept in the manager's copy while the save's JSON.stringify throws the
+/// circle's TypeError, so the file is not written and the call rejects with it. A value with a "ref" to the update,
+/// the list or the payload around it is taken as a "ref" to the value itself.
 ///
 /// The handler takes the bridge's value (`handle_wire`): a null payload is null, an `undefined` in the list undefined.
 pub fn handle_update_settings(registry: &mut Registry, settings: SettingsManager) {
@@ -302,7 +315,7 @@ pub fn handle_update_settings(registry: &mut Registry, settings: SettingsManager
         async move {
             let (updates, sent) = updates_of(&payload, &settings)?;
             settings.update_settings_from_page(updates, sent).await?;
-            // utils/ipc.ts's hash: JSON.stringify of the payload throws for a BigInt and for a cycle.
+            // The IPC hash (utils/ipc.ts): JSON.stringify of the payload throws for a BigInt and for a cycle.
             ppo_common::js_payload::hashed(&JsValue::from_wire(&payload), Success::OK)
         }
     });
@@ -625,7 +638,7 @@ fn setup_settings_subscriptions(
     // (the playback Dolphin never gets the key, and GameBridge ignores it in a playback).
     netplay_option("potatoMode", |potato_mode| PartialSyncedDolphinSettings { potato_mode: flag_option(potato_mode), ..Default::default() });
 
-    // Both Dolphins: replays and spectated games are watched the same way (clip renders: netplay_args.ts).
+    // Both Dolphins: replays and spectated games are watched the same way (and clips render so).
     both_option("disableScreenShake", |disable_screen_shake| PartialSyncedDolphinSettings {
         disable_screen_shake: flag_option(disable_screen_shake),
         ..Default::default()
@@ -689,7 +702,7 @@ fn setup_settings_subscriptions(
         );
     }
 
-    // Disable Chat: a running game takes it within a second (spectator chat: spectate/setup.ts).
+    // Disable Chat: a running game takes it within a second (spectator chat: ppo-spectate's setup).
     {
         let dolphin = dolphin_manager.clone();
         subscribe(
@@ -751,7 +764,7 @@ fn setup_settings_subscriptions(
     }
 
     let _ = settings_manager.on_setting_change("autoUpdateLauncher", move |auto_update_launcher, _| {
-        // Nothing is downloaded in "download" mode (macOS, see main/app_updater.ts), so nothing to install on quit.
+        // Nothing is downloaded in "download" mode (macOS: the player installs the download), so nothing to install on quit.
         set_auto_install_on_app_quit(
             truthy(auto_update_launcher) && get_launcher_update_mode(platform.node_name()) == LauncherUpdateMode::Install,
         );
@@ -1202,7 +1215,7 @@ mod tests {
         );
         assert_eq!(logged(&captured, Level::Error), vec![format!("Unhandled rejection Error: {failing} failed")]);
 
-        // An error class with a name (disk_space.ts' DiskSpaceError): `${err}` names it.
+        // An error class with a name (DiskSpaceError): `${err}` names it.
         let failing = r#"netplay.updateSettings({"inputDisplay":{"enabled":false,"x":1,"y":2,"width":60}})"#;
         launcher.asked.failing.lock().unwrap().push(failing.into());
         *launcher.asked.failing_name.lock().unwrap() = Some("DiskSpaceError");

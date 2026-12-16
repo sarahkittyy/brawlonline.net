@@ -1,6 +1,6 @@
 [package]
 name = "ppo-project-punch"
-description = "Project Punch, the Training mode plugin for Project+: its release from GitHub, its own SD card made from Project+'s, and the endpoints (src/dolphin/project_punch)"
+description = "Project Punch, the Training mode plugin for Project+: its release from GitHub, its own SD card made from Project+'s, and the endpoints"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

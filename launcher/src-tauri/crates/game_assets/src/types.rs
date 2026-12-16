@@ -1,14 +1,14 @@
-//! types.ts.
+//! The module's types (the page's are launcher/src/game_assets/types.ts).
 //!
 //! The launcher's look comes from the user's own copy of Brawl and the P+ SD card: menu frames,
 //! panels, fonts and stock icons are extracted at first run into a local cache (never shipped, never
-//! committed). See ppo-brawl-assets for the decoders and the asset catalog, and PPLUS_PORTING.md for
-//! the rationale.
+//! committed). See ppo-brawl-assets for the decoders and the asset catalog, and
+//! launcher/PPLUS_PORTING.md for the rationale.
 
 use serde::Serialize;
 use serde_json::Value;
 
-/// URL scheme the main process serves the asset cache on.
+/// URL scheme the launcher serves the asset cache on.
 pub const GAME_ASSET_SCHEME: &str = "game-asset";
 /// The host of the cache's addresses (`cache` in GAME_ASSET_BASE_URL).
 pub const GAME_ASSET_HOST: &str = "cache";
@@ -30,7 +30,7 @@ pub enum GameAssetsStatus {
 }
 
 impl GameAssetsStatus {
-    /// The enum's value in TypeScript ("NONE", ...).
+    /// The enum's value as the page has it ("NONE", ...).
     pub fn as_str(self) -> &'static str {
         match self {
             GameAssetsStatus::None => "NONE",
@@ -50,7 +50,7 @@ pub struct GameAssetsProgress {
 }
 
 /// `GameAssetsState`. `manifest` is `null` or the manifest; `progress` and `error` are left out when
-/// the original's object has none.
+/// there is none.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct GameAssetsState {
     pub status: GameAssetsStatus,

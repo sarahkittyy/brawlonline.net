@@ -1,11 +1,10 @@
-//! What `net.fetch(pathToFileURL(file).toString())` answers in the launcher's Electron (34, Chromium
-//! 132): the file's bytes, its type and its time, or nothing where the fetch rejects. Not a file of
-//! the TypeScript: protocol.ts hands a file of the asset cache to it.
+//! A file of the asset cache as Chromium 132's `fetch` of its `file://` address answers it: the
+//! file's bytes, its type and its time, or nothing where the fetch rejects. [`crate::protocol`]
+//! answers `game-asset://` addresses with it.
 //!
 //! The steps are Node's `pathToFileURL` and Chromium's loader of file addresses
-//! (content/browser/loader/file_url_loader_factory.cc, started by Electron without directory
-//! listings and without following shortcuts), with the type from net/base/mime_util.cc and
-//! net/base/mime_sniffer.cc.
+//! (content/browser/loader/file_url_loader_factory.cc, without directory listings and without
+//! following shortcuts), with the type from net/base/mime_util.cc and net/base/mime_sniffer.cc.
 
 /// The file as the fetch answers it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -22,7 +21,7 @@ pub struct FetchedFile {
 pub type PlatformMimeType<'a> = &'a dyn Fn(&str) -> Option<String>;
 
 /// The longest path Windows opens for a program that does not ask for more (MAX_PATH with its end
-/// mark). Electron does not ask, so a file past it is not found there.
+/// mark). The loader does not ask, so a file past it is not found.
 const WINDOWS_MAX_PATH: usize = 259;
 
 /// `net.fetch(pathToFileURL(file).toString())`, or `None` where it rejects (no such file, a
@@ -285,8 +284,8 @@ fn extension_separator_position(base: &str) -> Option<usize> {
 }
 
 /// `PlatformMimeUtil::GetPlatformMimeTypeFromExtension` of this system. On Windows:
-/// HKEY_CLASSES_ROOT\.<ending>, the value "Content Type". (Linux's and macOS's are not ported: no
-/// ending has a type of the system's there.)
+/// HKEY_CLASSES_ROOT\.<ending>, the value "Content Type". (On Linux and macOS no ending has a type of
+/// the system's.)
 pub fn platform_mime_type(ext: &str) -> Option<String> {
     #[cfg(windows)]
     {

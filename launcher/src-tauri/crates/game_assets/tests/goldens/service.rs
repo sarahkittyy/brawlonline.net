@@ -1,7 +1,10 @@
-//! tests/golden/service.json: the module as the launcher runs it (service.golden.ts ran setup.ts with
-//! Electron, the settings manager and the Dolphin manager stood in for, over a made-up disc folder
-//! and SD card images). The same files are made here, `setup` is given the same stand-ins, the steps
-//! are replayed and each one's outcome compared: the answer or the rejection's text, the events in
+//! tests/golden/service.json: the module as the launcher runs it, recorded with the app, the
+//! settings manager and the Dolphin manager stood in for, over a made-up disc folder and SD card
+//! images. 11 runs: 8 places of the cache (`PPO_ASSET_CACHE` set, blank, relative, padded;
+//! `PPO_USER_DATA_DIR` set and blank; packaged or not; a failing `ensureUserFolder`), one over a disc
+//! folder and SD card (100 steps), one with the disc as an image (12), one in development with the
+//! repository's disc copy (2); and 13 cases of the manager by itself. The same files are made here,
+//! `setup` is given the same stand-ins, the steps are replayed and each one's outcome compared: the answer or the rejection's text, the events in
 //! order, the log's lines, what was asked of the managers, the cache folder's files. Then the
 //! manager by itself with an extraction that is a description.
 //!
@@ -408,7 +411,7 @@ fn difference(got: &str, want: &str) -> String {
         }
         text[from..to].to_string()
     };
-    format!("at {at}:\n   port:       {}\n   TypeScript: {}", around(got), around(want))
+    format!("at {at}:\n   got:  {}\n   want: {}", around(got), around(want))
 }
 
 /// Compares the parts of a step's outcome, each as its JSON text (the keys' order is part of it).
@@ -614,7 +617,7 @@ async fn manager_case(world: &World, index: usize, case: &Value, captured: &Capt
         let mut output = Value::Null;
         match text("op") {
             "refresh" => {
-                // (No `force` given is the original's call without options.)
+                // (No `force` given is a call without options.)
                 let force = step.get("force").and_then(Value::as_bool).unwrap_or(false);
                 output = match manager.refresh(force).await {
                     Ok(state) => state_of(state),
@@ -694,8 +697,8 @@ fn a_time_taken_is_told_as_the_script_tells_it() {
     assert_eq!(times_taken("x1 s, 1.25 s, 5 seconds, a 5 s\""), "x1 s, 1.N s, 5 seconds, a N s\"");
 }
 
-/// A stamp's numbers (`size`, `mtimeMs`) against the launcher's own Node, for a file with a time
-/// between two milliseconds and for folders. Skipped where the launcher's Electron is not installed.
+/// A stamp's numbers (`size`, `mtimeMs`) against Node's `fs.statSync`, for a file with a time
+/// between two milliseconds and for folders. Skipped where `node` is not on PATH.
 #[test]
 fn a_stamps_numbers_are_nodes() {
     let Some(node) = node() else {

@@ -1,7 +1,7 @@
-//! The `electron-settings` package (4.0.4) as `settings_manager.ts` configures and calls it
-//! (`fileName: "Settings"`, `prettify: true`; `getSync()`, `setSync(keyPath, value)`,
-//! `set(keyPath, value)`), with the `write-file-atomic` (3.0.3) it saves through. Not a file of the
-//! TypeScript: the Settings file is the player's, and both launchers must read and write it alike.
+//! The Settings file, in the format of the `electron-settings` package (4.0.4, `fileName:
+//! "Settings"`, `prettify: true`; `getSync()`, `setSync(keyPath, value)`, `set(keyPath, value)`),
+//! saved as its `write-file-atomic` (3.0.3) saves. The file is the player's: installed launchers
+//! update into this one and it reads and writes the file as they left it.
 //!
 //! * The file is `<userData>/Settings`: JSON, two spaces a level, no line end after the last brace.
 //! * Every `set` reads the file, puts the one value in (lodash's `set`) and writes the whole file
@@ -9,7 +9,11 @@
 //! * A file that is not there is made as `{}` (and the folder with it). A file that is not JSON is an
 //!   error with `JSON.parse`'s message, from `getSync` and from every `set`: nothing overwrites it.
 //! * A save writes `Settings.<number>` beside the file, flushes it to the disk and renames it over
-//!   the file, with the file's permissions (a read-only Settings file cannot be saved).
+//!   the file, with the file's permissions (a read-only Settings file cannot be saved). The number
+//!   is a hash of the process id and a count. The save is ppo-common's `write_file_atomic`: its
+//!   rename is libuv's `MoveFileExW` (`node_fs::rename_sync`) and the delete of its temporary file
+//!   libuv's unlink (`node_fs::unlink_sync`: a temporary file an antivirus holds open is left
+//!   delete-pending).
 
 use crate::js_json;
 use crate::js_value::{JsObject, JsValue};
@@ -65,8 +69,8 @@ impl From<SettingsError> for IpcError {
     }
 }
 
-/// electron-settings, as far as the SettingsManager calls it. The launcher's is [`ElectronSettings`];
-/// a test's can hold each save back as a busy disk does.
+/// The Settings file's store, as far as the SettingsManager calls it. The launcher's is
+/// [`ElectronSettings`]; a test's can hold each save back as a busy disk does.
 pub trait SettingsStore: Send + Sync + 'static {
     /// `electronSettings.getSync()`: everything stored.
     fn get_sync(&self) -> Result<JsValue, SettingsError>;

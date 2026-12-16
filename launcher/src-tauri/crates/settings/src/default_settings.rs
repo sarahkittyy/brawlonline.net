@@ -1,4 +1,4 @@
-//! launcher/src/settings/default_settings.ts
+//! The settings' defaults (`defaultAppSettings`).
 
 use crate::types::{AccountData, AppSettings, PlayProjectPlusWith, SettingsSchema};
 use ppo_common::input_delay::INPUT_DELAY_NORMAL;
@@ -13,8 +13,7 @@ const LOG: Scope = Scope::new("");
 
 /// `getDefaultRootSlpPath()`: "Brawl Online" in Documents on Windows, in the home folder elsewhere.
 ///
-/// (Electron's `app.getPath("documents")` throws where Windows has no such folder; `AppInfo` then has
-/// an empty path for it.)
+/// (Where Windows has no Documents folder, `AppInfo` has an empty path for it.)
 fn get_default_root_slp_path(app: &AppInfo) -> String {
     let mut root = app.paths.home.to_string_lossy().into_owned();
     if app.platform == Platform::Windows {
@@ -37,8 +36,8 @@ fn get_default_root_slp_path(app: &AppInfo) -> String {
     current
 }
 
-/// `defaultAppSettings`. The TypeScript makes it once, as the module loads: so does the
-/// SettingsManager, which keeps it (the replay folder's default looks at the disk).
+/// `defaultAppSettings`. The SettingsManager makes it once and keeps it (the replay folder's default
+/// looks at the disk).
 pub fn default_app_settings(app: &AppInfo) -> AppSettings {
     default_app_settings_at(get_default_root_slp_path(app))
 }
@@ -118,13 +117,13 @@ mod tests {
     use crate::test_support::{golden, scratch};
     use ppo_core::log::Level;
 
-    /// default_settings.json (tests/golden/default_settings.golden.ts): `defaultAppSettings` as the
-    /// TypeScript makes it with the product's folder there, an earlier name's, both, neither, and
-    /// without a Documents folder. `<root>` stands for the scratch folder.
+    /// default_settings.json: the recorded `defaultAppSettings` with the product's folder there, an
+    /// earlier name's, both, neither, and without a Documents folder. `<root>` stands for the scratch
+    /// folder.
     #[test]
     fn default_settings_golden() {
         if !cfg!(windows) {
-            // The golden file was made on Windows (Documents, backslashes).
+            // The golden file was recorded on Windows (Documents, backslashes).
             return;
         }
         let _log = crate::test_support::log_lock();

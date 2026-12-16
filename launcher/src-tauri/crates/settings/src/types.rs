@@ -1,4 +1,4 @@
-//! launcher/src/settings/types.ts
+//! The settings' shape (the page's are launcher/src/settings/types.ts).
 //!
 //! The settings' shape. The fields are in the order `default_settings.ts` writes them: that is the
 //! order of the object the page is given (`getAppSettingsSync`).
@@ -316,17 +316,16 @@ pub struct SettingsSchema {
     pub clip_resolution: f64,
     /// Replays > Highlights' starred rows, by favoriteKey (src/renderer/.../highlights/favorites.ts): replay path, kind, start frame.
     pub favorite_highlights: Vec<String>,
-    /// Replays > Highlights > Manual Clips: the seek bar's clips (replays/highlights/manual_clips.ts), oldest first.
+    /// Replays > Highlights > Manual Clips: the seek bar's clips, oldest first.
     /// Each a `ManualClip` of `@replays/highlights/types` as it is stored.
     pub manual_clips: Vec<Value>,
 
     pub auto_update_launcher: bool,
 
-    /// "Hardware Acceleration": the launcher draws with the graphics card. Read once at start (main.ts:
-    /// off is app.disableHardwareAcceleration).
+    /// "Hardware Acceleration": the launcher draws with the graphics card. Read once at start.
     pub hardware_acceleration: bool,
 
-    /// Dolphin settings: the executable of our Dolphin build (null = default, see dolphin/install/paths.ts)
+    /// Dolphin settings: the executable of our Dolphin build (null = the default place)
     pub netplay_dolphin_path: Option<String>,
     pub playback_dolphin_path: Option<String>,
 
@@ -334,7 +333,7 @@ pub struct SettingsSchema {
     /// SD card; null = <userData>/netplay). Only DolphinManager.moveGameFiles changes it, after moving them.
     pub game_files_folder: Option<String>,
 
-    /// The Brawl Online folder (dolphin/install/main_folder.ts): the folder the player chose to keep
+    /// The Brawl Online folder: the folder the player chose to keep
     /// the game files and the replays in, null until they choose one (everything where it was). Only
     /// DolphinManager.moveMainFolder changes it, after moving them.
     pub main_folder: Option<String>,
@@ -362,7 +361,7 @@ pub struct SettingsSchema {
     pub discord_buttons: bool,
 }
 
-/// Every key of [`SettingsSchema`] as the TypeScript names it, in `default_settings.ts`'s order: the
+/// Every key of [`SettingsSchema`] as the page names it, in `default_settings.ts`'s order: the
 /// settings nested under "settings" in the stored object.
 pub const SETTINGS_KEYS: [&str; 50] = [
     "isoPath",
@@ -497,7 +496,7 @@ pub struct AppSettings {
     /// the room's build hash; absent until they pick one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mod_room_games: Option<Map<String, Value>>,
-    /// The build hash version (build_hash.ts BUILD_HASH_VERSION) whose one pass over the games hashed
+    /// The build hash version (`BUILD_HASH_VERSION`) whose one pass over the games hashed
     /// by an older launcher has run (ModsManager.rehashChanged); absent before the first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mods_hash_version: Option<String>,
@@ -505,7 +504,7 @@ pub struct AppSettings {
     pub previous_version: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pending_update_version: Option<String>,
-    /// The launcher version that ran last (main/changelog_version.ts); absent before the release with changelogs.
+    /// The launcher version that ran last (`ppo_platform::changelog_version`); absent before the release with changelogs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_run_version: Option<String>,
     /// This start is the first since an update: the page shows the newest changelog once, if it has one
@@ -515,7 +514,7 @@ pub struct AppSettings {
     /// The publish time (ISO) of the last changelog shown and closed: only newer ones show.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub changelog_seen_at: Option<String>,
-    /// The page's localStorage was moved from file:// to app://launcher (main/app_scheme.ts); absent before.
+    /// The page's localStorage was moved from file:// to app://launcher; absent before.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub renderer_storage_moved: Option<bool>,
 }

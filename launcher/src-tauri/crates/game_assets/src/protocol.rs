@@ -1,10 +1,9 @@
-//! protocol.ts: which file of the asset cache a `game-asset://cache/<rel>` address stands for, and
-//! what the page gets for it.
+//! Which file of the asset cache a `game-asset://cache/<rel>` address stands for, and what the page
+//! gets for it.
 //!
-//! The original registered the answer with Electron (`protocol.handle`); here it is a plain
-//! function of the address, [`handle_game_asset_protocol`], for the app's own handler to call. The
-//! scheme's privileges (`GAME_ASSET_SCHEME_PRIVILEGES`: standard, secure, fetch, CORS, streams) are
-//! the web view's to give and are not ported.
+//! The answer is a plain function of the address, [`handle_game_asset_protocol`], for the app's
+//! scheme handler to call. The scheme's privileges (standard, secure, fetch, CORS, streams) are the
+//! web view's to give.
 
 use ppo_common::node_path;
 use ppo_ipc::{IpcError, IpcResult};
@@ -63,8 +62,8 @@ pub fn decode_uri_component(text: &str) -> IpcResult<String> {
 }
 
 /// Resolves `<scheme>://<host>/<rel>` inside `root`, refusing anything outside it or another host
-/// (`None`, the original's null). What the original threw is the error: the `TypeError` of an
-/// address that is none and the `URIError` of a path that does not decode.
+/// (`None`, null). The error is what JavaScript would throw: the `TypeError` of an address that is
+/// none and the `URIError` of a path that does not decode.
 pub fn resolve_scheme_path(root: &str, request_url: &str, host: &str) -> IpcResult<Option<String>> {
     let url = parse(request_url)?;
     if url.host_str().unwrap_or("") != host {
@@ -91,7 +90,7 @@ pub fn resolve_asset_path(cache_dir: &str, request_url: &str) -> IpcResult<Optio
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answer {
     Response(Response),
-    /// The request fails with this network error (the original's handler threw): a `fetch` of the
+    /// The request fails with this network error (the address could not be read): a `fetch` of the
     /// page rejects with "TypeError: Failed to fetch", a picture or sound does not load.
     Failed(&'static str),
 }

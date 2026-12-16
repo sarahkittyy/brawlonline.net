@@ -1,4 +1,4 @@
-//! project_punch/project_punch.ts: Project Punch (https://github.com/WispSSBM/ProjectPunch, MIT, by
+//! Project Punch (https://github.com/WispSSBM/ProjectPunch, MIT, by
 //! Wisp), a Syriinge plugin for Project+ that adds frame advance, overlays, a ledgedash HUD and more
 //! to Training mode. Offline only.
 //!
@@ -83,7 +83,7 @@ pub fn patch_boot_to_training(data: &[u8]) -> Option<Vec<u8>> {
 // The controller that plays Training (bug report #613): Gecko codes, run each frame from the
 // codeset, give the menu decision pad to the first GameCube port with a controller while the
 // decision pad's own port has none (gfPadStatus at 0x805BAD00 + 0x40 * port, +0x38 0xFF: no
-// controller). See project_punch.ts for the codes, word by word.
+// controller). `first_port_codes` writes the codes.
 const PAD_ERROR: u32 = 0x805bad38;
 
 fn first_port_codes() -> Vec<u32> {
@@ -111,7 +111,7 @@ fn first_port_codes() -> Vec<u32> {
 // follows the new port from the next frame. So, on the character select of sqTraining only (the
 // scene manager's sequence and scene names), the first GameCube port holding a button (gfPadStatus
 // +0x2: what the system pads keep of the buttons, 0xE080 not buttons) gets area 0 and the decision
-// pad, which a later visit opens with. See project_punch.ts for the codes, word by word.
+// pad, which a later visit opens with. `take_over_codes` writes the codes.
 const PAD_BUTTONS: u32 = 0x805bad02;
 const IS_POINTER: [u32; 2] = [0xde000000, 0x80009400];
 
@@ -249,7 +249,7 @@ fn encode_uri_component(text: &str) -> String {
 /// The clone hook of copyFileWithProgress (tests).
 pub type CloneHook = Arc<dyn Fn(String, String) -> BoxFuture<'static, Result<(), NodeError>> + Send + Sync>;
 
-/// project_punch.ts `ProjectPunchOptions`.
+/// What a `ProjectPunch` store is made with.
 #[derive(Clone)]
 pub struct ProjectPunchOptions {
     /// `<netplay>/project-punch`.
@@ -258,7 +258,7 @@ pub struct ProjectPunchOptions {
     pub source_card: Arc<dyn Fn() -> String + Send + Sync>,
     /// The P+ release the launcher plays (the card is made again when it changes).
     pub pplus_release: Arc<dyn Fn() -> String + Send + Sync>,
-    /// The release the card is on, when it is not `release` (pplus_builds.ts), else None.
+    /// The release the card is on, when it is not `release` (P+'s build fingerprints), else None.
     pub other_pplus_build: Arc<dyn Fn(String, String) -> BoxFuture<'static, Option<String>> + Send + Sync>,
     /// Install this tag instead of the latest (`PPO_PROJECT_PUNCH_TAG`, to test updates).
     pub tag: Option<String>,
@@ -854,19 +854,19 @@ async fn rm_file(path: &str) -> PpResult<()> {
     Ok(ppo_common::node_fs::rm(path, ppo_common::node_fs::RmOptions { force: true, ..Default::default() }).await?)
 }
 
-// The file calls after the download's last progress, one after the other as the original's.
+// The file calls after the download's last progress, one after the other.
 //
 // A state asked for with `void this.emit()` (a progress, a new phase) reads `job`, `lastError` and
 // the release only after its three file calls (the manifest's read, the card's stat, P+'s card's
 // stat), each a trip through Node's thread pool. Between the download's last progress and the
-// install recording a zip that cannot be read, the original makes at least seven such trips, one
+// install recording a zip that cannot be read, there are at least seven such trips, one
 // after the other: `writeFile` of the zip (open, write, close), node-stream-zip's open (open,
 // fstat, a read of the end) and its `close()`. So that progress state is made before the error is
 // set and is sent with `error: null`, and only then the state with the error; where the error
-// comes with no file call between (a damaged download), the progress state carries it. The port
-// made two trips there (the whole write, the whole zip read in one blocking call) and the progress
-// state at times read the error already. These two keep the original's trips: the write as three,
-// and the zip's file opened, its size asked and closed around the read.
+// comes with no file call between (a damaged download), the progress state carries it. With two
+// trips there (the whole write, the whole zip read in one blocking call) the progress state at
+// times read the error already, so these two make all the trips: the write as three, and the zip's
+// file opened, its size asked and closed around the read.
 
 /// `fs.promises.writeFile(file, data)`: open, write, close, each a blocking call of its own.
 async fn write_file_in_three_calls(file: &str, data: Vec<u8>) -> PpResult<()> {

@@ -1,7 +1,12 @@
-//! settings_manager.json.gz (tests/golden/settings_manager.golden.ts): the TypeScript SettingsManager
-//! on a real Settings file, scenario by scenario. The port, given the same file and the same
-//! changes, must leave the same bytes in the file after every step, tell the windows and the
-//! subscribers the same, in the same order, and give the same `get()`.
+//! settings_manager.json.gz: recorded SettingsManager runs on a real Settings file, scenario by
+//! scenario. Each scenario starts a manager on a profile folder and runs steps: changes one at a time
+//! and in batches, changes not waited for, restarts, the file written another way, damaged, deleted
+//! or made read-only while the launcher runs. After every step the manager must leave the recorded
+//! bytes in the file, tell the windows and the subscribers the same, in the same order (each
+//! `settingChange` event, how each save ended with its error text), and give the same `get()` with
+//! its key order, and the same getters. The scenarios: a new install, the Match Offline split, a disc
+//! that is gone, files with unknown settings, files that hold no object, `undefined`, dates and NaN,
+//! keys that are no setting, and 40 made from a seed.
 
 use ppo_ipc::{Events, RecordedEvents};
 use ppo_settings::default_settings::default_app_settings_at;
@@ -47,7 +52,7 @@ impl Places {
         }
     }
 
-    /// The port's text as the golden file has it: `<root>` for the scratch folder, `<tmp>` for a
+    /// The manager's text as the golden file has it: `<root>` for the scratch folder, `<tmp>` for a
     /// temporary file's number.
     fn clean(&self, text: &str) -> String {
         let text = text.replace(&self.root_in_json, "<root>").replace(&self.root, "<root>");
@@ -95,28 +100,28 @@ struct Run<'a> {
 }
 
 impl Run<'_> {
-    fn same(&mut self, what: &str, port: String, original: String) {
-        if port != original {
-            self.wrong.push(format!("{}: {what}\n   port:     {port}\n   original: {original}", self.name));
+    fn same(&mut self, what: &str, got: String, want: String) {
+        if got != want {
+            self.wrong.push(format!("{}: {what}\n   got:  {got}\n   want: {want}", self.name));
         }
     }
 
-    fn same_file(&mut self, what: &str, file: &Path, original: &Value) {
-        let port = match read(file) {
+    fn same_file(&mut self, what: &str, file: &Path, want: &Value) {
+        let got = match read(file) {
             Value::String(text) => Value::String(self.places.clean(&text)),
             other => other,
         };
-        self.same(what, port.to_string(), original.to_string());
+        self.same(what, got.to_string(), want.to_string());
     }
 
-    fn same_wire(&mut self, what: &str, port: &Value, original: &Value) {
-        self.same(what, self.places.clean(&serde_json::to_string(port).unwrap()), wire_text(original));
+    fn same_wire(&mut self, what: &str, got: &Value, want: &Value) {
+        self.same(what, self.places.clean(&serde_json::to_string(got).unwrap()), wire_text(want));
     }
 
-    /// The getters, where the original's answer is of the type the port's getter has (a stored
-    /// value of another type comes out of the original as it is: see PORT_NOTES.md, Deviations).
-    fn same_getters(&mut self, what: &str, manager: &SettingsManager, original: &Value) {
-        if original.get("threw").is_some() {
+    /// The getters, where the recorded answer is of the type the getter has (the getters read a
+    /// stored value of another type as their default; the recording has the value as stored).
+    fn same_getters(&mut self, what: &str, manager: &SettingsManager, want: &Value) {
+        if want.get("threw").is_some() {
             return;
         }
         let truth = |value: &Value| JsValue::from_wire(value).truthy();
@@ -131,17 +136,17 @@ impl Run<'_> {
             ("enableStreamGames", manager.get_enable_stream_games()),
             ("closeDolphinAfterSpectating", manager.get_close_dolphin_after_spectating()),
         ];
-        for (key, port) in flags {
-            self.same(&format!("{what}: {key}"), port.to_string(), truth(&original[key]).to_string());
+        for (key, got) in flags {
+            self.same(&format!("{what}: {key}"), got.to_string(), truth(&want[key]).to_string());
         }
         let texts = [
             ("rootSlpPath", manager.get_root_slp_path()),
             ("netplayNetwork", manager.get_netplay_network()),
             ("clipsFolder", manager.get_clips_folder()),
         ];
-        for (key, port) in texts {
-            if let Some(text) = original[key].as_str() {
-                self.same(&format!("{what}: {key}"), self.places.clean(&port), text.to_owned());
+        for (key, got) in texts {
+            if let Some(text) = want[key].as_str() {
+                self.same(&format!("{what}: {key}"), self.places.clean(&got), text.to_owned());
             }
         }
         use ppo_dolphin_base::types::DolphinLaunchType::{Netplay, Playback};
@@ -154,8 +159,8 @@ impl Run<'_> {
             "clipHotkeyButtons": manager.get_clip_hotkey_buttons(),
             "dolphinPath": [manager.get_dolphin_path(Netplay), manager.get_dolphin_path(Playback)],
         });
-        for (key, port) in exact.as_object().unwrap() {
-            self.same(&format!("{what}: {key}"), port.to_string(), original[key].to_string());
+        for (key, got) in exact.as_object().unwrap() {
+            self.same(&format!("{what}: {key}"), got.to_string(), want[key].to_string());
         }
     }
 }
@@ -163,7 +168,7 @@ impl Run<'_> {
 #[test]
 fn settings_manager_golden() {
     if !cfg!(windows) {
-        // The golden file was made on Windows: its paths and its read-only file are Windows'.
+        // The golden file was recorded on Windows: its paths and its read-only file are Windows'.
         return;
     }
     let golden = golden();
@@ -190,15 +195,15 @@ fn settings_manager_golden() {
         let told = RecordedEvents::new();
         let events: Arc<Mutex<Vec<Value>>> = Arc::default();
 
-        let start = |run: &mut Run, original: &Value, what: &str| -> Option<SettingsManager> {
+        let start = |run: &mut Run, want: &Value, what: &str| -> Option<SettingsManager> {
             match SettingsManager::with_store(Arc::new(ElectronSettings::new(&dir)), defaults.clone(), Events::new(told.clone())) {
                 Err(err) => {
-                    run.same(&format!("{what}: error"), places.clean(&err.to_string()), original["error"].as_str().unwrap_or("(none)").to_owned());
-                    run.same_file(&format!("{what}: file"), &file, &original["file"]);
+                    run.same(&format!("{what}: error"), places.clean(&err.to_string()), want["error"].as_str().unwrap_or("(none)").to_owned());
+                    run.same_file(&format!("{what}: file"), &file, &want["file"]);
                     None
                 }
                 Ok(manager) => {
-                    if let Some(error) = original.get("error") {
+                    if let Some(error) = want.get("error") {
                         run.same(&format!("{what}: error"), "(none)".into(), error.to_string());
                         return None;
                     }
@@ -206,10 +211,10 @@ fn settings_manager_golden() {
                     manager.on_any_setting_change(move |event| {
                         events.lock().unwrap().push(json!({ "key": event.key, "value": event.value, "previousValue": event.previous_value }));
                     });
-                    run.same(&format!("{what}: freshInstall"), manager.fresh_install().to_string(), original["freshInstall"].to_string());
-                    run.same_file(&format!("{what}: file"), &file, &original["file"]);
-                    run.same_wire(&format!("{what}: get"), &manager.get_value(), &original["get"]);
-                    run.same_getters(&format!("{what}: getters"), &manager, &original["getters"]);
+                    run.same(&format!("{what}: freshInstall"), manager.fresh_install().to_string(), want["freshInstall"].to_string());
+                    run.same_file(&format!("{what}: file"), &file, &want["file"]);
+                    run.same_wire(&format!("{what}: get"), &manager.get_value(), &want["get"]);
+                    run.same_getters(&format!("{what}: getters"), &manager, &want["getters"]);
                     let _ = manager.get();
                     Some(manager)
                 }

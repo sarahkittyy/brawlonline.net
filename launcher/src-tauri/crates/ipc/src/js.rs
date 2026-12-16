@@ -6,11 +6,11 @@
 //!   simply absent (as `serde` wants for an `Option`). Dates and bytes stay tagged: take them with
 //!   [`JsDate`] and [`JsBytes`]. A handler registered with `Registry::handle_wire` is given the
 //!   value as the bridge sent it instead, where `undefined` and `null` are two things.
-//! * In an **answer**, an `Option` is by default `null` (`T | null` in TypeScript). Where the
-//!   TypeScript handler leaves a field out, use `#[serde(skip_serializing_if = "Option::is_none")]`;
-//!   where it writes the field with the value `undefined` (`{ error: undefined }`, or a variable that
-//!   may be undefined), use `#[serde(serialize_with = "ppo_ipc::js::undefined_if_none")]`: the page
-//!   can tell the two apart (`"error" in answer`, `Object.keys`, `{ ...defaults, ...answer }`).
+//! * In an **answer**, an `Option` is by default `null` (`T | null` in the page's types). Where the
+//!   answer leaves a field out, use `#[serde(skip_serializing_if = "Option::is_none")]`; where it
+//!   has the field with the value `undefined` (`{ error: undefined }`), use
+//!   `#[serde(serialize_with = "ppo_ipc::js::undefined_if_none")]`: the page can tell the two apart
+//!   (`"error" in answer`, `Object.keys`, `{ ...defaults, ...answer }`).
 
 use serde::de::Error as _;
 use serde::ser::SerializeMap;
@@ -66,7 +66,7 @@ fn plain_fields(map: Map<String, Value>) -> Map<String, Value> {
     map.into_iter().filter(|(_, v)| !is_undefined(v)).map(|(k, v)| (k, plain(v))).collect()
 }
 
-/// For an answer's field that the TypeScript handler writes even when it has no value:
+/// For an answer's field that is there even when it has no value:
 /// `Some(x)` is `x`, `None` is `undefined` (the key is there).
 pub fn undefined_if_none<T: Serialize, S: Serializer>(value: &Option<T>, serializer: S) -> Result<S::Ok, S::Error> {
     match value {

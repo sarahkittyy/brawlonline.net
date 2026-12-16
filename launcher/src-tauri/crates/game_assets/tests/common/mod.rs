@@ -1,4 +1,4 @@
-//! For this crate's tests: scratch folders, the golden files, and the launcher's own Electron.
+//! For this crate's tests: scratch folders, the golden files, and Node.
 #![allow(dead_code)]
 
 use std::path::PathBuf;
@@ -45,7 +45,7 @@ pub fn join(parts: &[&str]) -> String {
     ppo_brawl_assets::node_path::join(parts)
 }
 
-/// `tests/golden/<name>.json`, made from the TypeScript by the script beside it.
+/// `tests/golden/<name>.json`, recorded reference data.
 pub fn golden(name: &str) -> serde_json::Value {
     let file = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("golden").join(format!("{name}.json"));
     let text = std::fs::read_to_string(&file).unwrap_or_else(|err| panic!("{}: {err}", file.display()));

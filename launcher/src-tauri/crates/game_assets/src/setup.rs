@@ -1,10 +1,10 @@
-//! setup.ts: where the asset cache is, where the look comes from right now, when it is made again,
-//! and the module's endpoints.
+//! Where the asset cache is, where the look comes from right now, when it is made again, and the
+//! module's endpoints.
 //!
-//! The settings manager, the Dolphin manager and Electron's `app` are taken as closures and a trait
-//! ([`GameAssetsSetup`]). What the original hung on them (a listener for the `isoPath` setting, one
-//! for the Dolphin events, `dolphinManager.projectPlusLook`) and the `game-asset://` handler it
-//! registered are methods of [`GameAssets`]: the caller hands each on.
+//! The settings manager, the Dolphin manager and the app are taken as closures and a trait
+//! ([`GameAssetsSetup`]). What they call back (a listener for the `isoPath` setting, one for the
+//! Dolphin events, `dolphinManager.projectPlusLook`) and the `game-asset://` handler are methods of
+//! [`GameAssets`]: the caller hands each on.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -30,7 +30,7 @@ use crate::protocol::{self, Answer};
 
 const LOG: Scope = Scope::new("game_assets");
 
-/// What setup.ts uses of the `DolphinManager`.
+/// What this module uses of the `DolphinManager`.
 pub trait DolphinManagerForGameAssets: Send + Sync {
     /// `dolphinManager.getInstallation(DolphinLaunchType.NETPLAY).sdCardImage`.
     fn netplay_sd_card_image(&self) -> String;
@@ -48,9 +48,9 @@ pub fn process_env(name: &str) -> Option<String> {
     std::env::var(name).ok()
 }
 
-/// What `setupGameAssetsIpc` took from the rest of the main process.
+/// What the module is set up with from the rest of the launcher.
 pub struct GameAssetsSetup {
-    /// `app.isPackaged`.
+    /// Whether the launcher runs as installed (not from a development build).
     pub is_packaged: bool,
     /// `process.cwd()`.
     pub cwd: String,
@@ -66,7 +66,7 @@ pub struct GameAssetsSetup {
     pub dolphin_manager: Arc<dyn DolphinManagerForGameAssets>,
     /// The launcher's ISO verification, shared with the Settings page: `checkIso(isoPath)`.
     pub check_iso: Arc<dyn Fn(String) -> BoxFuture<'static, IsoValidity> + Send + Sync>,
-    /// The player's card of a plugin game other than Project+ (mods/setup.ts), for its stage icons.
+    /// The player's card of a plugin game other than Project+ (ppo-dolphin-mods), for its stage icons.
     pub find_game_card: FindCard,
 }
 
@@ -180,8 +180,8 @@ impl Inner {
     }
 }
 
-/// What `setupGameAssetsIpc` returned, and what it gave the settings manager, the Dolphin manager
-/// and Electron's `protocol`: the caller hands each on.
+/// The module, and what it gives the settings manager, the Dolphin manager and the scheme handler:
+/// the caller hands each on.
 #[derive(Clone)]
 pub struct GameAssets {
     /// `gameAssetsManager`.
@@ -195,9 +195,7 @@ impl GameAssets {
         &self.inner.cache_dir
     }
 
-    /// The handler `handleGameAssetProtocol(() => cacheDir)` registered for the scheme: the answer
-    /// for the address the web view asks for. (The original registered it once the app was ready;
-    /// no page asks before that.)
+    /// The `game-asset://` scheme's handler: the answer for the address the web view asks for.
     pub fn handle_game_asset_protocol(&self, request_url: &str) -> Answer {
         protocol::handle_game_asset_protocol(&self.inner.cache_dir, request_url)
     }
@@ -234,8 +232,8 @@ impl GameAssets {
     }
 
     /// The listener of `settingsManager.onSettingChange("isoPath", ...)`: a new disc (or none)
-    /// changes the look; so does the first run with a disc. Nobody waited for it in the original
-    /// (what it fails with was an unhandled rejection): start it when the setting has changed.
+    /// changes the look; so does the first run with a disc. Nobody waits for it (a failure is only
+    /// logged): start it when the setting has changed.
     pub fn on_iso_path_changed(&self) -> BoxFuture<'static, IpcResult<()>> {
         let this = self.clone();
         // The User folder may need seeding first so the SD card is there.
@@ -307,8 +305,8 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GameAssetsSetup) -> 
         events.emit(GAME_ASSETS_STATE_CHANGED_EVENT, StateAnswer { state: state.clone() });
     });
 
-    // (Each endpoint takes the bridge's value, any payload, as the original's handler; utils/ipc.ts
-    // then rejects for a BigInt in it, after the handler: ppo_common::js_payload::hashed.)
+    // (Each endpoint takes the bridge's value, any payload; the IPC hash (utils/ipc.ts) then rejects
+    // for a BigInt in it, after the handler: ppo_common::js_payload::hashed.)
     registry.handle_wire(GET_GAME_ASSETS_STATE, {
         let manager = manager.clone();
         move |payload: Value| {
@@ -346,7 +344,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GameAssetsSetup) -> 
                 JsValue::Object(object) => object.get("game").cloned().unwrap_or(JsValue::Undefined),
                 _ => JsValue::Undefined,
             };
-            // (A `game` that is no text: no card is found for it, but `findCard` is asked as in the original.)
+            // (A `game` that is no text: no card is found for it, but `findCard` is still asked.)
             let JsValue::String(game) = game else {
                 if let Err(err) = stage_icons.get_other(&game.to_wire()).await {
                     LOG.warn(format!("Could not read {}'s stage icons: {}", string_of(&game), err.message));

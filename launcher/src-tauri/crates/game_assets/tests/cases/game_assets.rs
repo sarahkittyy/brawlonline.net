@@ -1,4 +1,4 @@
-//! game_assets.test.ts ("game assets").
+//! The manager and the scheme's paths.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

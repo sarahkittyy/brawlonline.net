@@ -1,6 +1,6 @@
 [package]
 name = "ppo-settings"
-description = "The launcher's settings: the Settings file in the profile folder as electron-settings kept it, the manager every module reads and changes them through, and the page's endpoints (src/settings)"
+description = "The launcher's settings: the Settings file in the profile folder (electron-settings' JSON format), the manager every module reads and changes them through, and the page's endpoints"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,7 +10,7 @@ publish.workspace = true
 ppo-core.workspace = true
 ppo-ipc.workspace = true
 ppo-common = { path = "../common" }
-# DolphinLaunchType, the installations' trait (setup.ts), Node's path.join and dirname.
+# DolphinLaunchType, the installations' trait (setup.rs), Node's path.join and dirname.
 ppo-dolphin-base = { path = "../dolphin_base" }
 # changelog_version's LaunchVersionSettings, which the SettingsManager is.
 ppo-platform = { path = "../platform" }
