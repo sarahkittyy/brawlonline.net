@@ -2,7 +2,7 @@
 //! start's too, which ends right after `ready`), before the modules' waits for `ready` go on: the
 //! file electron-log 5.4.3's `log.initialize()` writes into the profile (src/main/initialize.js
 //! `initializePreload`). The profile has it as it always had; the page's copy of the preload is in
-//! its bridge (`src/tauri/bridge/electron_log_preload.ts`), so nothing runs the file.
+//! its bridge (`src/tauri/bridge/page_log.ts`), so nothing runs the file.
 
 use std::path::Path;
 
