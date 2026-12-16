@@ -1,8 +1,9 @@
-//! tests/golden/discord_payload.json (golden/discord_payload.golden.ts, discord/setup.ts itself):
-//! Discord's two endpoints given payloads of every odd shape, each step with a setup of its own
+//! tests/golden/discord_payload.json, recorded reference data: Discord's two endpoints given 334
+//! payloads of every odd shape (every whole payload, every kind of `activity`, every field of an
+//! activity given every kind, the party's numbers, the buttons, mixed parties, texts cut and trimmed), each step with a setup of its own
 //! whose client reaches a stand-in Discord app in memory. The same answer (and the bridge's hash of
 //! the payload after it), the same SET_ACTIVITY frames byte for byte, the same error thrown in the
-//! timer that sends (written on the log as electron-log's handler writes it), the same log lines.
+//! timer that sends (written on the log as `Unhandled <error>`), the same log lines.
 //!
 //! (A test binary of its own: it captures the log.)
 
@@ -70,14 +71,14 @@ fn deps(bodies: Bodies) -> DiscordSetup {
     }
 }
 
-/// The ts-node run's names in a thrown TypeError are the source's; the shipped bundle's (what a
-/// player's log has, and the port writes) are the minifier's.
+/// The recording names the variables of a thrown TypeError `s` and `a`; the launcher writes `n`, as
+/// players' logs have always had it.
 fn as_bundled(text: &str) -> String {
     text.replace("s.trim is not a function", "n.trim is not a function").replace("(a.buttons ?? []).map", "(n.buttons ?? []).map")
 }
 
 #[tokio::test]
-async fn odd_payloads_reach_discord_as_setup_ts_sends_them() {
+async fn odd_payloads_reach_discord_as_recorded() {
     let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/discord_payload.json")).unwrap();
     let golden: Value = serde_json::from_str(&text).unwrap();
     let steps = golden["steps"].as_array().unwrap();
@@ -127,7 +128,7 @@ async fn odd_payloads_reach_discord_as_setup_ts_sends_them() {
         let uncaught: Vec<String> =
             lines.iter().filter(|l| l.scope.is_empty()).map(|l| l.text.strip_prefix("Unhandled ").unwrap_or(&l.text).to_string()).collect();
         assert_eq!(uncaught, want_uncaught, "{name}");
-        // (utils/ipc.ts logs a handler's error itself, with the scope "ipc": the registry's affair.)
+        // (A handler's error is logged with the scope "ipc" by the IPC layer, not here.)
         let logged: Vec<String> = lines.iter().filter(|l| !l.scope.is_empty()).map(|l| format!("{} ({}): {}", l.level.name(), l.scope, l.text)).collect();
         let want_log: Vec<String> =
             step["log"].as_array().unwrap().iter().map(|l| l.as_str().unwrap().to_string()).filter(|l| !l.starts_with("error (ipc)")).collect();

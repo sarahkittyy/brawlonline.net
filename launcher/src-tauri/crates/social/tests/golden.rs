@@ -1,5 +1,4 @@
-//! The TypeScript's answers (tests/golden/*.json, made by the *.golden.ts beside them) against this
-//! crate's.
+//! Recorded answers (tests/golden/*.json: crypto, chat_text, files, feeds) against this crate's.
 
 use ppo_social::chat_text::{clean_bytes, clean_text};
 use ppo_social::crypto::*;
@@ -34,7 +33,7 @@ fn parsed(p: Option<Plaintext>) -> Value {
 }
 
 #[test]
-fn crypto_exchanges_are_the_typescripts_byte_for_byte() {
+fn crypto_exchanges_are_the_recorded_bytes() {
     let g = golden("crypto.json");
     let cases = g["exchanges"].as_array().unwrap();
     assert_eq!(cases.len(), 24);
@@ -48,7 +47,7 @@ fn crypto_exchanges_are_the_typescripts_byte_for_byte() {
         let text = hex(c, "text");
         let nonce: [u8; 24] = hex(c, "nonce").try_into().unwrap();
 
-        // What this side makes is what the TypeScript made.
+        // What this side makes is what was recorded.
         let sender_id_key = identity_public(&sender_seed);
         assert_eq!(to_hex(&sender_id_key), s(c, "senderIdKey"));
         assert_eq!(to_hex(&identity_public(&recipient_seed)), s(c, "recipientIdKey"));
@@ -70,7 +69,7 @@ fn crypto_exchanges_are_the_typescripts_byte_for_byte() {
         assert_eq!(to_hex(&ad), s(c, "ad"));
         assert_eq!(to_hex(&seal(&pair, &nonce, &ad, &plaintext)), s(c, "box"));
 
-        // What the TypeScript made opens and verifies here.
+        // What was recorded opens and verifies here.
         let opened = open(&pair, &hex(c, "ad"), &hex(c, "box")).unwrap();
         assert_eq!(to_hex(&opened), s(c, "opened"));
         ppo_common::assert_json_eq!(parsed(parse_plaintext(&opened)), c["parsed"]);
@@ -81,7 +80,7 @@ fn crypto_exchanges_are_the_typescripts_byte_for_byte() {
 }
 
 #[test]
-fn crypto_takes_and_refuses_what_the_typescript_does() {
+fn crypto_takes_and_refuses_as_recorded() {
     let g = golden("crypto.json");
     let cases = g["verifyCases"].as_array().unwrap();
     assert!(cases.len() > 70);
@@ -124,7 +123,7 @@ fn cps_of(out: Option<String>) -> Value {
 }
 
 #[test]
-fn chat_text_cleans_as_the_typescript_does() {
+fn chat_text_cleans_as_recorded() {
     let g = golden("chat_text.json");
     let texts = g["texts"].as_array().unwrap();
     assert!(texts.len() > 1700);
@@ -197,7 +196,7 @@ fn history_of(dir: &Path, g: &Value) -> ChatHistory {
 }
 
 #[tokio::test]
-async fn the_history_writes_the_files_the_typescript_writes() {
+async fn the_history_writes_the_recorded_files() {
     let g = &golden("files.json")["history"];
     let dir = temp_dir("golden-history-");
     let h = history_of(&dir, g);
@@ -220,7 +219,7 @@ async fn the_history_writes_the_files_the_typescript_writes() {
 }
 
 #[tokio::test]
-async fn the_history_reads_the_typescripts_files_as_it_does() {
+async fn the_history_reads_the_recorded_files() {
     let g = &golden("files.json")["history"];
     let dir = temp_dir("golden-history-");
     // Each file a millisecond newer than the one before, in the order they are written: the history
@@ -255,7 +254,7 @@ async fn the_history_reads_the_typescripts_files_as_it_does() {
 }
 
 #[test]
-fn stored_lines_and_proofs_parse_as_the_typescripts() {
+fn stored_lines_and_proofs_parse_as_recorded() {
     let g = golden("files.json");
     for c in g["stored"].as_array().unwrap() {
         let line = parse_stored_line(s(c, "raw")).map(|l| serde_json::to_value(l).unwrap()).unwrap_or(Value::Null);
@@ -269,7 +268,7 @@ fn stored_lines_and_proofs_parse_as_the_typescripts() {
 }
 
 #[tokio::test]
-async fn the_ignore_lists_are_the_typescripts_files() {
+async fn the_ignore_lists_are_the_recorded_files() {
     let g = &golden("files.json")["hidden"];
     let dir = temp_dir("golden-hidden-");
     for c in g["writes"].as_array().unwrap() {
@@ -292,7 +291,7 @@ async fn the_ignore_lists_are_the_typescripts_files() {
 }
 
 #[test]
-fn the_identity_key_file_is_read_as_the_typescript_reads_it() {
+fn the_identity_key_file_is_read_as_recorded() {
     let g = golden("files.json");
     for c in g["identity"].as_array().unwrap() {
         let dir = temp_dir("golden-identity-");
@@ -313,7 +312,7 @@ fn the_identity_key_file_is_read_as_the_typescript_reads_it() {
 }
 
 #[test]
-fn feed_lists_change_as_the_typescripts_do() {
+fn feed_lists_change_as_recorded() {
     use ppo_social::feeds::{apply_feed_event, diff_feed, room_list_of};
     use ppo_social::js::json_stringify;
     let g = golden("feeds.json");

@@ -1,5 +1,6 @@
-//! tests/golden/payload_sweep.json (made by golden/payload_sweep.golden.ts from setup.ts): the 21
-//! endpoints given payloads of every odd shape in every field they read, signed out and the server
+//! tests/golden/payload_sweep.json, recorded reference data: the 21 endpoints given payloads of every
+//! odd shape (a RegExp, the wrapper objects, an object that contains itself among them) in every
+//! field they read, signed out and the server
 //! at a closed port: the same answers as the bridge sends them or the rejection's text, events,
 //! the session store's calls, the ignore list file and log lines. A Date's text is compared without
 //! its zone's name (V8 writes ICU's long name).
@@ -13,7 +14,7 @@ use ppo_social::{setup, SocialSetup};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 
-/// Numbers as doubles (the golden's 5 and the port's 5.0 are one value).
+/// Numbers as doubles (the golden's 5 and the launcher's 5.0 are one value).
 fn norm(v: Value) -> Value {
     match v {
         Value::Number(n) => json!(n.as_f64().unwrap()),
@@ -24,7 +25,7 @@ fn norm(v: Value) -> Value {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn every_field_takes_any_value_as_the_original_did() {
+async fn every_field_takes_any_value() {
     let g: Value = serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/payload_sweep.json")).unwrap()).unwrap();
     std::env::set_var("TZ", g["zone"].as_str().unwrap());
     let captured = ppo_core::log::capture();

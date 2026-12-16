@@ -1,6 +1,5 @@
-//! social/social_client.test.ts, case for case: the client against a fake accounts server (a real
-//! HTTP server on this computer, tests/common), and what it sends against what the TypeScript sent
-//! (tests/golden/wire.json).
+//! The social client against a fake accounts server (a real HTTP server on this computer,
+//! tests/common), and what it sends against the recorded requests (tests/golden/wire.json).
 
 mod common;
 
@@ -128,8 +127,7 @@ impl Fixture {
         fx
     }
 
-    /// Connects and waits for all the welcome sets off. (The TypeScript's fake server is called inside the client's
-    /// own turn, so there a request was counted the moment it was made; here it comes when the server reads it.)
+    /// Connects and waits for all the welcome sets off (a request is counted when the server reads it).
     async fn connect(&self, welcome: Value) {
         let streams = self.server.streams();
         self.client.connect(ME).await.unwrap();
@@ -222,8 +220,7 @@ fn texts(fx: &Fixture) -> Vec<String> {
 async fn welcome(fx: &Fixture, chat: Vec<Value>, shown: Option<usize>) {
     let shown = shown.unwrap_or(chat.len());
     // Waits for the welcome's requests too: none of them is on its way any more when the test makes its own.
-    // (In the TypeScript the fake stream's push was read before the test's next line ran, and the welcome's last
-    // request, for the feeds, went out after the test's.)
+    // (Else the welcome's last request, for the feeds, can go out after the test's.)
     fx.server
         .welcome(json!({
             "type": "welcome",
@@ -258,7 +255,7 @@ async fn global_chat_shows_the_players_own_line_at_once_then_the_servers_in_its_
     let fx = Fixture::new().await;
     welcome(&fx, vec![], None).await;
     fx.server.route("POST /v1/social/chat", |_| json!({ "line": chat_line(9, ME, "me", "hi all") }));
-    // The TypeScript's call ran to its first `await` at once; here the first poll does.
+    // The call runs to its first wait at its first poll.
     let mut sent = Box::pin(fx.client.send_global("  hi   all "));
     assert!(futures::poll!(&mut sent).is_pending());
     assert_eq!(texts(&fx), ["hi all?"]);
@@ -1079,7 +1076,7 @@ async fn friends_uploads_the_installs_ignore_list_once_then_keeps_the_accounts_i
     fx.finish().await;
 }
 
-/// The TypeScript's `untilAsync`: waits for a file read to hold.
+/// Waits for a file read to hold.
 async fn until_slow(pred: impl Fn() -> bool) {
     until(pred).await
 }
@@ -1192,9 +1189,10 @@ fn marked(line: &str, headers: &[String], body: &str, port: Option<u16>) -> (Str
     (line.to_owned(), headers, mark_hex(body, "\"box\":\"", "\""))
 }
 
-/// The run of tests/golden/wire.golden.ts, against this client.
+/// The recorded run of tests/golden/wire.json (26 requests, line by line, names in their case and
+/// order), against this client.
 #[tokio::test]
-async fn sends_what_the_typescript_sent() {
+async fn sends_the_recorded_requests() {
     let golden: Value = serde_json::from_str(
         &std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/wire.json")).unwrap(),
     )

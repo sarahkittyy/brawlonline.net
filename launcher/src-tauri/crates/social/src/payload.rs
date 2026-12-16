@@ -1,10 +1,9 @@
-//! A payload's values as the Electron launcher's main process had them: a structured clone of
-//! what the page sent, so a field can be any value the page can make (a number that is NaN, a
-//! BigInt, a Date, bytes, a Map). Here they come in the bridge's form (`ppo_ipc::js`, after
-//! `plain`: `undefined` fields are gone, the other values JSON has no word for are tagged
-//! objects). Not a file of the TypeScript: what JavaScript does with such a value where the
-//! endpoints' code takes it as it is (`!!v`, `===`, `String(v)`, `JSON.stringify`).
-//! Checked against the original in tests/payload.rs (tests/golden/payload.json).
+//! A payload's values as the page sent them, so a field can be any value the page can make (a
+//! number that is NaN, a BigInt, a Date, bytes, a Map). They come in the bridge's form
+//! (`ppo_ipc::js`: the values JSON has no word for are tagged objects). This is what JavaScript
+//! does with such a value where the endpoints take it as it is (`!!v`, `===`, `String(v)`,
+//! `JSON.stringify`), checked in tests/payload.rs against recorded answers
+//! (tests/golden/payload.json).
 
 use ppo_common::js::number_to_string;
 use ppo_common::js_json::date_to_iso_string;
@@ -243,7 +242,7 @@ pub fn to_json(v: &Value) -> Result<Option<Value>, IpcError> {
     }))
 }
 
-/// utils/ipc.ts's wrapper: after the handler, the payload is written with `JSON.stringify` (for
+/// The IPC wrapper (utils/ipc.ts): after the handler, the payload is written with `JSON.stringify` (for
 /// its hash), which throws for a BigInt anywhere in it; the endpoint then rejects with that. It
 /// writes `payload || {}`: a falsy payload (0n) is written as `{}`, no error.
 /// (ppo-common's `json_failure`: also a BigInt object's error and, for an object that contains

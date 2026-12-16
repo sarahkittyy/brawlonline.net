@@ -1,5 +1,5 @@
-//! social/setup.ts: every channel of ipc.ts has its handler, and each answers in the TypeScript's
-//! shape (the answers are compared as JSON text: the keys' order is the page's too).
+//! The social setup: every channel of launcher/src/social/ipc.ts has its handler, and each answers
+//! in the page's shape (the answers are compared as JSON text: the keys' order is the page's too).
 
 mod common;
 
@@ -40,7 +40,7 @@ fn social_setup(server: &Server, dir: &Path) -> SocialSetup {
 }
 
 #[tokio::test]
-async fn every_channel_of_ipc_ts_has_its_handler() {
+async fn every_channel_has_its_handler() {
     let dir = temp_dir("social-setup-");
     let server = Server::start().await;
     let mut registry = Registry::new();
@@ -76,7 +76,7 @@ async fn every_channel_of_ipc_ts_has_its_handler() {
 }
 
 #[tokio::test]
-async fn the_endpoints_answer_in_the_typescripts_shapes() {
+async fn the_endpoints_answer_in_the_pages_shapes() {
     const SUCCESS: &str = r#"{"success":true}"#;
     const OK: &str = r#"{"result":{"ok":true}}"#;
     let refused = |message: &str| json!({ "result": { "ok": false, "message": message } }).to_string();

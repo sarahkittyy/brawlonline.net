@@ -1,4 +1,4 @@
-//! social/discord/discord_rpc.ts.
+//! The Discord app's local RPC: the pipe or socket, its frames, and SET_ACTIVITY.
 //!
 //! The Discord app's local RPC (its IPC socket: a named pipe on Windows, a Unix socket elsewhere):
 //! a handshake with the application id, then SET_ACTIVITY frames. Each frame is a little-endian
@@ -131,7 +131,7 @@ pub fn wire_activity(a: &JsValue) -> Result<JsValue, IpcError> {
             out.set("party", JsValue::Object(wire));
         }
     }
-    // `(a.buttons ?? []).map(...)`: only a list has `map` here (a typed array's is not ported).
+    // `(a.buttons ?? []).map(...)`: only a list has `map` here (a typed array fails).
     let buttons = match get("buttons") {
         JsValue::Undefined | JsValue::Null => Vec::new(),
         JsValue::Array(items) => items,
@@ -272,8 +272,7 @@ fn stringify(value: &JsValue) -> Result<String, IpcError> {
     }
 }
 
-/// An error nothing catches (thrown in a timer): electron-log's handler writes it on the unscoped
-/// log (and shows its error box, which is the app's: not shown here).
+/// An error nothing catches (thrown in a timer): written on the unscoped log, with no stack.
 fn uncaught(err: &IpcError) {
     Scope::new("").error(format!("Unhandled {}", err.js_string()));
 }
@@ -299,7 +298,7 @@ pub struct Frame {
 }
 
 /// Splits whole frames off the front of `buf`; returns them and how many bytes they were (the rest
-/// is what is left). The error is the TypeScript's message for a frame that is too long.
+/// is what is left). The error is the message for a frame that is too long.
 pub fn decode_frames(buf: &[u8]) -> Result<(Vec<Frame>, usize), String> {
     let mut frames = Vec::new();
     let mut at = 0;
@@ -454,7 +453,7 @@ impl DiscordRpc {
         let (true, Some(conn)) = (st.ready, &st.socket) else {
             return;
         };
-        // Thrown in the original's timer, with nothing to catch it: the send is not made.
+        // Thrown in the timer, with nothing to catch it: the send is not made.
         let sent = (|| {
             let activity = match st.wanted.as_ref().filter(|wanted| js_payload::truthy(wanted)) {
                 Some(wanted) => Some(wire_activity(wanted)?),

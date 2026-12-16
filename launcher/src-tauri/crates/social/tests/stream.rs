@@ -1,6 +1,7 @@
-//! The run of tests/golden/stream.golden.ts against this client: after each step its state (as the
-//! page gets it) and its events are the TypeScript's, and so are its waits before reconnecting and
-//! its log lines. One test: the log's sink is the process's.
+//! The recorded run of tests/golden/stream.json against this client (17 steps: refusals of the
+//! stream with their waits, a welcome in pieces, 34 events, line endings, a stream that ends,
+//! refusals for good, a ban): after each step its state (as the page gets it), its events, its
+//! waits before reconnecting and its log lines are the recorded ones. One test: the log's sink is the process's.
 
 mod common;
 
@@ -44,7 +45,7 @@ fn bytes(hex: &str) -> Vec<u8> {
 }
 
 #[tokio::test]
-async fn a_stream_is_taken_as_the_typescript_takes_it() {
+async fn a_stream_is_taken_as_recorded() {
     let golden: Value = serde_json::from_str(
         &std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/stream.json")).unwrap(),
     )
@@ -104,7 +105,7 @@ async fn a_stream_is_taken_as_the_typescript_takes_it() {
         for (i, piece) in step["push"].as_array().map(Vec::as_slice).unwrap_or(&[]).iter().enumerate() {
             let piece = bytes(piece.as_str().unwrap());
             // The step's first piece waits for the stream the client is asking for; a later one may find
-            // the client gone (the TypeScript's run wrote it to a closed socket).
+            // the client gone (the recording wrote it to a closed socket).
             match i {
                 0 => server.raw_bytes(&piece).await,
                 _ => server.raw_bytes_now(&piece),
@@ -113,7 +114,7 @@ async fn a_stream_is_taken_as_the_typescript_takes_it() {
         }
         let want_sleeps: Vec<f64> = step["sleeps"].as_array().unwrap().iter().map(|ms| ms.as_f64().unwrap()).collect();
         let want_logs: Vec<String> = step["logs"].as_array().unwrap().iter().map(|l| l.as_str().unwrap().to_owned()).collect();
-        // The step is over when everything is as the TypeScript had it (it was given time to settle).
+        // The step is over when everything is as recorded (the recording was given time to settle).
         let started = Instant::now();
         loop {
             logs.extend(captured.take().iter().map(|l| format!("{} ({}) {}", l.level.name(), l.scope, l.text)));

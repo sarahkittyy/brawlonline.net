@@ -1,14 +1,13 @@
-//! social/crypto.ts.
-//!
 //! The chat crypto of docs/chat-protocol.md §4, for the launcher's direct messages
 //! (docs/social-protocol.md). Byte for byte the same as Dolphin's (Monocypher) and the server's
 //! (`common::chat`, RustCrypto): Ed25519 identity keys and signatures, X25519 session keys,
 //! BLAKE2b-256 pair keys and XChaCha20-Poly1305 boxes laid out as `nonce ‖ mac ‖ ciphertext`.
 //!
-//! Main process only (the renderer never sees a key).
+//! In the launcher only (the page never sees a key).
 //!
-//! The TypeScript used @noble/curves, @noble/hashes and @noble/ciphers; this uses the dalek and
-//! RustCrypto crates. Where the two libraries' answers differ, noble's is kept (see `verify`).
+//! The dalek and RustCrypto crates do the work. Where their answers differ from those of the noble
+//! libraries (@noble/curves, @noble/hashes, @noble/ciphers) that installed launchers check with,
+//! noble's is kept (see `verify`).
 
 use blake2::digest::consts::U32;
 use blake2::Blake2b;
@@ -101,13 +100,14 @@ fn canonical_point(bytes: &[u8]) -> Option<EdwardsPoint> {
     (point.compress().0 == bytes).then_some(point)
 }
 
-/// noble's `ed25519.verify(sig, msg, idKey, { zip215: false })`, which is what the TypeScript ran:
+/// noble's `ed25519.verify(sig, msg, idKey, { zip215: false })`, as installed launchers check:
 /// canonical encodings of the key and of R, s below the group's order, a key that is not of small
 /// order, and the equation with the cofactor, `[8]sB = [8]R + [8]kA`.
 ///
 /// This is not ed25519-dalek's `verify_strict` (the server's check), which wants `sB = R + kA` and
 /// refuses an R of small order: a signature whose R has a part of small order passes here and
-/// fails there (PORT_NOTES.md, "Looks wrong in the original").
+/// fails there: the launcher shows such a DM, and the server refuses it in a report
+/// (tests/golden/crypto.json, "R plus the small point"). Every launcher shows the same lines.
 fn verify(id_key: &[u8], msg: &[u8], sig: &[u8]) -> bool {
     if sig.len() != 64 {
         return false;
@@ -274,7 +274,7 @@ pub fn dm_group(a: &str, b: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    //! social/crypto.test.ts, "chat crypto" (its "chat text" cases are in chat_text.rs).
+    //! The chat crypto (the chat cleaner's cases are in chat_text.rs).
     use super::*;
     use crate::chat_text::MAX_TEXT_BYTES;
     use serde_json::json;

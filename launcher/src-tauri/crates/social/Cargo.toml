@@ -1,6 +1,6 @@
 [package]
 name = "ppo-social"
-description = "The launcher's social features: the stream from the accounts server (who is online, direct messages, invites, friends, the global chat, the room and live feeds), the chat crypto and history, and the Discord activity (src/social)"
+description = "The launcher's social features: the stream from the accounts server (who is online, direct messages, invites, friends, the global chat, the room and live feeds), the chat crypto and history, and the Discord activity"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,4 +1,4 @@
-//! social/discord/setup.ts: the Discord activity's endpoints.
+//! The Discord activity's endpoints.
 
 use super::discord_rpc::{DiscordRpc, DiscordRpcOptions};
 use super::ipc::*;
@@ -19,7 +19,7 @@ pub struct PlaybackStatus {
     pub replay: Option<String>,
 }
 
-/// What `setupDiscordIpc` took from the rest of the main process.
+/// What the Discord activity is set up with from the rest of the launcher.
 pub struct DiscordSetup {
     /// `dolphinManager.isNetplayRunning()`
     pub is_netplay_running: Arc<dyn Fn() -> bool + Send + Sync>,
@@ -33,9 +33,9 @@ pub struct DiscordSetup {
     pub is_playback_open: Arc<dyn Fn() -> bool + Send + Sync>,
     /// `dolphinManager.playbackStatus()`
     pub playback_status: Arc<dyn Fn() -> BoxFuture<'static, IpcResult<Option<PlaybackStatus>>> + Send + Sync>,
-    /// `readGameStatus(onlineDir)` (dolphin/room_handoff.ts): the status when it is `fresh`, else none.
+    /// `readGameStatus(onlineDir)`: game-status.json when it is `fresh`, else none.
     pub read_game_status: Arc<dyn Fn(PathBuf) -> BoxFuture<'static, Option<Value>> + Send + Sync>,
-    /// `readReplayHeader(file)` (replays/replay_format.ts): the header's stage, build and players, or the
+    /// `readReplayHeader(file)` (ppo-replays): the header's stage, build and players, or the
     /// error's message.
     pub read_replay_header: Arc<dyn Fn(String) -> BoxFuture<'static, Result<DiscordReplay, String>> + Send + Sync>,
     /// The client's options (tests); none: the Discord app's own pipes.
@@ -52,7 +52,8 @@ fn string(v: Option<&Value>) -> Option<String> {
 }
 
 /// game-status.json's `game` (the replay's INFO JSON Dolphin starts the game with), checked.
-/// An error is the `TypeError` the TypeScript threw on a player that is `null`.
+/// An error is the `TypeError` for a player that is `null` (`p.port` of null); every other wrong
+/// value is replaced by a default.
 pub fn read_status_game(raw: Option<&Value>) -> IpcResult<Option<DiscordGame>> {
     let Some(g) = raw.filter(|raw| raw.is_object() || raw.is_array()) else {
         return Ok(None);

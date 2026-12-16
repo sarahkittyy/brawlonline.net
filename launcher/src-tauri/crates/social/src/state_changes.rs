@@ -1,12 +1,11 @@
-//! social/state_changes.ts: the parts of the social state that changed since the state sent
-//! before, which the page puts over the state it has (`social_stateChanged`).
+//! The parts of the social state that changed since the state sent before, which the page puts
+//! over the state it has (`social_stateChanged`; launcher/src/social/state_changes.ts).
 //!
 //! The whole state went to the page on every change: with hundreds of players online, every
 //! player's coming or going sent the global chat and every conversation again (about 1 MB with 20
 //! conversations), and the page compared all of it (5 ms a change, measured).
 //!
-//! The TypeScript compares the values (`sameValue`, which skips what is the same object); here the
-//! state as the page gets it is compared, which is the same thing.
+//! The state as the page gets it is compared (as `sameValue` compares the values).
 
 use ppo_ipc::js;
 use serde_json::{Map, Value};

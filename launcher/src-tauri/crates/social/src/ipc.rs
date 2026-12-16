@@ -1,4 +1,4 @@
-//! social/ipc.ts: the channels between the page and the social client. What each takes and
+//! The channels between the page and the social client (launcher/src/social/ipc.ts). What each takes and
 //! answers is in setup.rs, beside its handler.
 
 /// `{ uid }` → `{ success: true }`

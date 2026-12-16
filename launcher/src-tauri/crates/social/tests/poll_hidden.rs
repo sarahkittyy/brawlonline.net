@@ -1,8 +1,7 @@
-//! social_client.ts `connect`: `setInterval(() => void this.pollHidden(), HIDDEN_POLL_MS)`. When the
-//! online folder cannot be had (`onlineDir()` throws) the promise is rejected and nothing catches
-//! it: electron-log's error handler (main.ts `log.errorHandler.startCatching()`) logs it on the
-//! unscoped log as `Unhandled rejection <error>` (electron-log 5.4.3 run under Electron 34's Node:
-//! `[error] Unhandled rejection Error: no folder`, then the stack's lines).
+//! The client's look at the ignore list on a timer (`HIDDEN_POLL_MS`). When the online folder cannot
+//! be had (`onlineDir()` fails) nothing catches it: it is logged on the unscoped log as
+//! `Unhandled rejection <error>` (`[error] Unhandled rejection Error: no folder`, main.log's line for
+//! an unhandled rejection), and the next look comes as before.
 
 mod common;
 

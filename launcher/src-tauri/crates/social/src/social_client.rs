@@ -1,6 +1,4 @@
-//! social/social_client.ts.
-//!
-//! The launcher's social connection (docs/social-protocol.md), main process: one server-sent event
+//! The launcher's social connection (docs/social-protocol.md): one server-sent event
 //! stream from accounts (`GET /v1/social/stream`) for the active account, which is the player's
 //! presence and carries everything for them; sending is plain requests.
 //!
@@ -10,9 +8,9 @@
 //! signature by the player's identity key, and its text goes through the chat cleaner. The renderer
 //! only ever sees cleaned text.
 //!
-//! How the port keeps the TypeScript's order of things: JavaScript ran each stretch of code between
-//! two `await`s whole, and told the state's listeners once after it (a queued microtask). Here such
-//! a stretch is a [`Section`]: the client's lock held, and the listeners told when it is let go.
+//! The order of things: each stretch of work that runs without waiting runs whole, and the state's
+//! listeners are told once after it. Such a stretch is a [`Section`]: the client's lock held, and
+//! the listeners told when it is let go.
 //! Listeners are called with no lock held, one at a time and in the order things happened (the
 //! events of a stretch, then its state), so a listener may ask the client anything.
 
@@ -137,11 +135,11 @@ pub struct SocialClientDeps {
     pub base_url: String,
     pub user_agent: String,
     pub get_token: Arc<dyn Fn(String) -> BoxFuture<'static, Option<String>> + Send + Sync>,
-    /// Dolphin's online folder; an error is what the TypeScript's `onlineDir()` threw.
+    /// Dolphin's online folder, or the error that there is none.
     pub online_dir: Arc<dyn Fn() -> IpcResult<PathBuf> + Send + Sync>,
     /// Where conversations are kept across launches (none: they last as long as the client).
     pub history: Option<Arc<ChatHistory>>,
-    /// The TypeScript's `fetch`: the client the requests are made with (none: Node's global `fetch`,
+    /// The client the requests are made with (none: the Node-fetch client,
     /// `ppo_common::node_fetch::global()`, whose connection pool every module's requests share).
     pub http: Option<Arc<Fetch>>,
     pub now: Option<Arc<dyn Fn() -> f64 + Send + Sync>>,
@@ -314,7 +312,7 @@ fn count(v: Option<&Value>, max: f64) -> Option<u32> {
     integer(v).filter(|n| *n >= 0.0 && *n <= max).map(|n| n as u32)
 }
 
-/// What a parser of a value that may be `null` found: `Some(None)` is the TypeScript's `null` (none),
+/// What a parser of a value that may be `null` found: `Some(None)` is `null` (none),
 /// `None` its `undefined` (not one).
 type Nullable<T> = Option<Option<T>>;
 
@@ -544,8 +542,8 @@ impl std::ops::DerefMut for Held<'_> {
     }
 }
 
-/// A stretch of the TypeScript that ran without an `await`: the client's state, locked. Dropping it
-/// tells the state's listeners if the state was updated (JavaScript's queued microtask).
+/// A stretch of work that runs without waiting: the client's state, locked. Dropping it tells the
+/// state's listeners if the state was updated.
 struct Section<'a> {
     inner: Held<'a>,
     shared: &'a Arc<Shared>,
@@ -727,8 +725,8 @@ impl SocialClient {
             let timers = s.timers;
             self.every(HIDDEN_POLL_MS, timers, |client| {
                 tokio::spawn(async move {
-                    // `void this.pollHidden()`: nothing catches it; electron-log's error handler
-                    // (main.ts `log.errorHandler.startCatching()`) logs it on the unscoped log.
+                    // Nothing else catches it: it is logged on the unscoped log as an unhandled
+                    // rejection.
                     if let Err(err) = client.poll_hidden().await {
                         Scope::new("").error(format!("Unhandled rejection {}", err.js_string()));
                     }
@@ -900,7 +898,7 @@ impl SocialClient {
             };
             idle_at = tokio::time::Instant::now() + Duration::from_millis(IDLE_TIMEOUT_MS);
             buf.push_str(&decoder.decode(&chunk).replace("\r\n", "\n").replace('\r', "\n"));
-            // Everything this read brought is handled in one go, as one turn of the TypeScript's loop.
+            // Everything this read brought is handled in one go, as one turn of the read loop.
             let mut s = self.section();
             while let Some(end) = buf.find("\n\n") {
                 let data = buf[..end]
@@ -1451,7 +1449,7 @@ impl SocialClient {
             }
         }
         let mut lookups = 0;
-        // `this.state.ignored` is read again here in the TypeScript: it may have changed while the request was out.
+        // `state.ignored` is read again here: it may have changed while the request was out.
         let ignored = self.section().state.ignored.clone();
         for uid in ignored.iter().rev() {
             if seen.contains(uid) {
@@ -1615,7 +1613,7 @@ impl SocialClient {
         self.request_as(uid, method, path, body).await
     }
 
-    /// A request with the session of `uid` (the account when the TypeScript's `request` was called).
+    /// A request with the session of `uid` (the account when the request was asked for).
     async fn request_as(&self, uid: Option<String>, method: &str, path: &str, body: Option<Value>) -> Answer {
         self.request_body_as(uid, method, path, body.map(Ok)).await
     }

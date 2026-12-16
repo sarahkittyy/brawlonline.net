@@ -1,10 +1,8 @@
-//! social/types.ts.
+//! The launcher's social features (docs/social-protocol.md), as the page sees them: who is
+//! online, direct message conversations, invites. The launcher (social_client.rs) holds the
+//! connection, the keys and this state, and sends the page the changes.
 //!
-//! The launcher's social features (docs/social-protocol.md), as the renderer sees them: who is
-//! online, direct message conversations, invites. The main process (social_client.rs) holds the
-//! connection, the keys and this state, and sends the renderer a fresh copy on every change.
-//!
-//! Fields are declared in the order the TypeScript writes them: the page sees the keys in it.
+//! Fields are declared in the order the page has always seen the keys in.
 
 use indexmap::IndexMap;
 use serde::ser::SerializeMap;
@@ -222,7 +220,7 @@ pub struct Friend {
     pub since: String,
 }
 
-/// `GET /v1/friends`, as the main process last read it.
+/// `GET /v1/friends`, as the launcher last read it.
 #[derive(Debug, Clone, PartialEq, Serialize, Default)]
 pub struct FriendsState {
     /// Read at least once since connecting.

@@ -1,4 +1,4 @@
-//! social/shared_files.ts.
+//! The chat files the launcher shares with the game: the ignore list and the identity key.
 //!
 //! The two chat files the launcher shares with the game, in Dolphin's online folder
 //! (`<User>/Online/`, docs/chat-protocol.md §1 and §6):
@@ -318,7 +318,7 @@ pub fn hidden_stamp(online_dir: &Path) -> String {
 
 #[cfg(test)]
 mod tests {
-    //! social/social_client.test.ts, "shared chat files".
+    //! The shared chat files.
     use super::*;
 
     const BOB: &str = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";

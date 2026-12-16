@@ -1,5 +1,5 @@
-//! The ignore list's write when it fails, against the original's (tests/golden/hidden_write.json,
-//! made by hidden_write.golden.ts): Node's error for each place it can fail, the files left, and
+//! The ignore list's write when it fails, against recorded writes (tests/golden/hidden_write.json):
+//! Node's error for each place it can fail, the files left, and
 //! what `social_setIgnored` answers and logs.
 #![cfg(windows)]
 
@@ -97,7 +97,7 @@ async fn a_failed_write_is_nodes_error() {
         .filter(|line| line.level == Level::Warn)
         .map(|line| format!("warn: {}", masked(&line.text, &dir)))
         .collect();
-    // (The "error" line is utils/ipc.ts's, of every endpoint that fails.)
+    // (The "error" line is the IPC layer's, of every endpoint that fails.)
     let expected: Vec<Value> =
         golden["endpoint"]["logged"].as_array().unwrap().iter().filter(|l| l.as_str().unwrap().starts_with("warn:")).cloned().collect();
     ppo_common::assert_json_eq!(json!(warned), json!(expected));

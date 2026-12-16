@@ -1,7 +1,5 @@
-//! social/discord/types.ts.
-//!
-//! The player's Discord activity (Settings > Social): the renderer builds it from what the launcher
-//! knows (renderer/lib/discord), the main process sends it to the Discord app on this computer
+//! The player's Discord activity (Settings > Social): the page builds it from what the launcher
+//! knows (renderer/lib/discord), the launcher sends it to the Discord app on this computer
 //! (discord_rpc.rs). Discord shows it as "Brawl Online", the name of the Discord application below.
 
 use serde::{Deserialize, Deserializer, Serialize};
@@ -120,7 +118,7 @@ pub struct DiscordReplayPlayer {
 #[serde(rename_all = "camelCase")]
 pub struct DiscordReplay {
     pub stage_id: Option<Number>,
-    /// The build it was played on (replay_format.ts `gameBuild`): whose stage `stageId` is. Null: Project+'s.
+    /// The build it was played on (the replay header's `gameBuild`): whose stage `stageId` is. Null: Project+'s.
     pub game_build: Option<String>,
     pub players: Vec<DiscordReplayPlayer>,
 }

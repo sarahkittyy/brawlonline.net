@@ -1,4 +1,4 @@
-//! social/discord/ipc.ts.
+//! The Discord activity's channels (launcher/src/social/discord/ipc.ts).
 
 /// Shows the activity on the player's Discord profile (null: none): `{ activity }` → `{ success: true }`
 pub const DISCORD_SET_ACTIVITY: &str = "discord_setActivity";

@@ -1,12 +1,12 @@
-//! The fake accounts server of social_client.test.ts, as a real HTTP/1.1 server on this computer:
+//! A fake accounts server, as a real HTTP/1.1 server on this computer:
 //! the stream is pushed by the test, the other requests are recorded and answered by `routes`.
 //!
 //! On Windows it listens on a named pipe, not on a port of 127.0.0.1 (`Server::http` is the client
-//! that reaches it): on the PC these tests are developed on, connections to 127.0.0.1 are at times
+//! that reaches it): on a busy PC, connections to 127.0.0.1 are at times
 //! held up for seconds, for every program at once (their first packet goes unanswered and is sent
 //! again after 1, 3, 7 and 15 s, or the connection is given up after 21 s). The client's requests
-//! give up after 10 s, as the TypeScript's, so no wait in a test can be long enough for that. The
-//! requests are the same over a pipe: the bytes are the HTTP library's either way (PORT_NOTES.md).
+//! give up after 10 s, so no wait in a test can be long enough for that. The requests are the same
+//! over a pipe: the bytes are the HTTP library's either way.
 
 #![allow(dead_code)]
 
@@ -20,7 +20,6 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::mpsc;
 
 /// How long a wait takes before it is a failure: a busy PC is slow, and only a hang is this slow.
-/// (The TypeScript's `until` gives up after 3 s.)
 pub const PATIENCE: Duration = Duration::from_secs(60);
 
 /// The pipe's instances kept waiting for a connection. A connection to a pipe with none waiting is

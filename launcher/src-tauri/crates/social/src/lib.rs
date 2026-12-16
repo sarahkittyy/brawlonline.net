@@ -1,6 +1,6 @@
-//! The launcher's social features (launcher/src/social): the stream from the accounts server, the
-//! chat crypto, history and shared files, and the Discord activity. One module per TypeScript file,
-//! with the file's name; see PORT_NOTES.md.
+//! The launcher's social features: the stream from the accounts server, the chat crypto, history and
+//! shared files, and the Discord activity. README.md has how the app sets it up, how the endpoints
+//! read their payloads, the requests' heads and the behaviours to know.
 
 pub mod chat_text;
 pub mod crypto;

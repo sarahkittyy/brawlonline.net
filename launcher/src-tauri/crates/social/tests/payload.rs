@@ -1,5 +1,5 @@
-//! Payload values as the original's endpoints took them (tests/golden/payload.json, made by
-//! payload.golden.ts): `!!v`, `===`, `String(v)` and `JSON.stringify` of every kind of value the
+//! Payload values as the endpoints take them, against recorded answers (tests/golden/payload.json):
+//! `!!v`, `===`, `String(v)` and `JSON.stringify` of every kind of value the
 //! page can send, and the endpoints' answers and rejections with payloads of every shape, the
 //! client not connected (the ignore list file after each step).
 
@@ -25,7 +25,7 @@ fn field(wire: &Value) -> Option<Value> {
 
 /// An object of the page's own with the tag's key: the bridge wraps it (`{ $ppo: "object", v }`),
 /// and ppo_ipc's `plain` unwraps it before a handler sees it, so it reads as the value its key
-/// names (PORT_NOTES.md, "Deviations"). The page sends none.
+/// names. The page sends none.
 fn wraps_an_object_with_the_tag_key(wire: &Value) -> bool {
     wire.to_string().contains(r#""$ppo":"object""#)
 }
@@ -83,7 +83,7 @@ fn values_are_taken_as_javascript_takes_them() {
 }
 
 #[tokio::test]
-async fn the_endpoints_take_any_payload_as_the_original_did() {
+async fn the_endpoints_take_any_payload() {
     let dir = temp_dir("social-payload-");
     let online = dir.join("Online");
     std::fs::create_dir_all(&online).unwrap();

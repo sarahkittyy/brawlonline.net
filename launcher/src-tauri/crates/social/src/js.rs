@@ -1,7 +1,10 @@
 //! JavaScript's own behaviour that this module's results depend on, beyond what `ppo_common::js`
-//! has. Not a file of the TypeScript.
+//! has: `JSON.stringify` of a value (numbers the JavaScript way, also indented), `String(value)`, a
+//! string cut at a UTF-16 length that says when it cut a character in half, `Number.isInteger` /
+//! `isSafeInteger` of a JSON value, `Math.random`. Checked through the golden files that go through
+//! it (stream, wire, discord, files).
 // `Number(string)`, `Date.parse` and `Date.now` are ppo-common's, given on here.
-// TODO(port): JSON.stringify of a value, String(value), a string cut at a UTF-16 length.
+// TODO: JSON.stringify of a value, String(value), a string cut at a UTF-16 length belong in ppo-common.
 
 use ppo_common::js::number_to_string;
 use serde_json::Value;
@@ -94,7 +97,7 @@ pub fn number(s: &str) -> f64 {
 }
 
 /// `s.slice(0, units)` where a lone surrogate would matter: `None` when the cut falls inside a
-/// surrogate pair (the TypeScript's string then ends in half a character, which the chat cleaner
+/// surrogate pair (in JavaScript the string then ends in half a character, which the chat cleaner
 /// refuses), else the cut string.
 pub fn slice_whole(s: &str, units: usize) -> Option<&str> {
     let mut seen = 0;

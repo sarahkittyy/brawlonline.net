@@ -1,4 +1,4 @@
-//! social/feeds.ts.
+//! The room and live feeds: the lists and the changes the page is sent (`diffFeed`).
 //!
 //! The lists the launcher used to poll, streamed on the social stream instead (docs/social-protocol.md §3.5): Home's
 //! room list (`rooms`, what `GET /v1/rooms` answers) and Spectate's live games (`live`, `GET /v1/live?builds=1`). The
@@ -12,10 +12,10 @@ pub type Obj = Map<String, Value>;
 
 /// The lists sent as changes by key: field -> the key field of its items.
 ///
-/// `KEYED[k]` in the TypeScript is a read of a plain object, so it also finds what every object
+/// `KEYED[k]` is a read of a plain object, so it also finds what every object
 /// inherits: for a field named `toString` (or `constructor`, `__proto__`, ...) with an object as its
 /// value the patch is applied as a keyed list too, by a key no item has (the function as a string).
-/// Kept, so that the same patch gives the same list.
+/// Kept, so that the same patch gives the same list as the page's launcher/src/social/feeds.ts.
 pub fn keyed(field: &str) -> Option<String> {
     match field {
         "rooms" | "modRooms" => Some("code".into()),
@@ -236,7 +236,7 @@ pub fn room_list_of(copy: &Obj) -> Obj {
 
 #[cfg(test)]
 mod tests {
-    //! social/feeds.test.ts
+    //! The feeds' lists and changes.
     use super::*;
     use serde_json::json;
 
@@ -285,7 +285,7 @@ mod tests {
         );
     }
 
-    /// A port of the server's diff_keyed, to check every kind of change applies back to the new list.
+    /// The server's diff_keyed, to check every kind of change applies back to the new list.
     fn diff_keyed(old: &[Value], next: &[Value]) -> Obj {
         let id = |i: &Value| i["id"].as_str().unwrap().to_owned();
         let mut d = Obj::new();

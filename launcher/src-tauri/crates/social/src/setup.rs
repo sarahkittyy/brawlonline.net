@@ -1,7 +1,7 @@
-//! social/setup.ts: the social client and its endpoints.
+//! The social client and its endpoints.
 //!
-//! A handler takes its payload as the page sent it (JSON) and reads the fields as the TypeScript's
-//! methods did: they check what they are given, so a field of another type is refused by the
+//! A handler takes its payload as the page sent it (JSON) and reads the fields as the client's
+//! methods do: they check what they are given, so a field of another type is refused by the
 //! method, not by the endpoint.
 
 use crate::chat_history::{ChatHistory, ChatHistoryOptions};
@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-/// What `setupSocialIpc` took from the rest of the main process.
+/// What the social client is set up with from the rest of the launcher.
 pub struct SocialSetup {
     /// The accounts server's address (`accountsApi`); slashes at its end are dropped.
     pub accounts_api: String,
@@ -52,7 +52,7 @@ fn destructure<'a>(payload: &'a Value, first: &str) -> IpcResult<&'a Value> {
     Ok(payload)
 }
 
-/// `ipc_x.main!.handle(handler)` as utils/ipc.ts wraps it: after the handler, the payload is
+/// A main endpoint's handler as the IPC wrapper (utils/ipc.ts) runs it: after the handler, the payload is
 /// written as JSON for its hash, which fails for a BigInt in it (the handler has run by then).
 fn handle<F, Fut>(registry: &mut Registry, channel: &str, handler: F)
 where

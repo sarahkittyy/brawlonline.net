@@ -1,4 +1,4 @@
-//! social/chat_text.ts.
+//! The chat cleaner: what text a chat line, a name or a message may hold.
 //!
 //! The chat text cleaner (docs/chat-protocol.md §5), the same steps as Dolphin's
 //! `Online::ChatText::Clean` and the server's `common::chat::clean_text`: applied to what is typed
@@ -66,7 +66,7 @@ pub fn clean_bytes(bytes: &[u8], max_code_points: usize) -> Option<String> {
     clean_text(std::str::from_utf8(bytes).ok()?, max_code_points)
 }
 
-/// Cleans a string. (The TypeScript also refuses a lone surrogate; a Rust string has none.)
+/// Cleans a string. (A lone surrogate is refused too; a Rust string cannot hold one.)
 pub fn clean_text(s: &str, max_code_points: usize) -> Option<String> {
     let mut cleaned: Vec<char> = Vec::new();
     let mut space = false;
@@ -115,7 +115,7 @@ pub fn clean_text(s: &str, max_code_points: usize) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    //! social/crypto.test.ts, "chat text".
+    //! The chat cleaner.
     use super::*;
 
     fn clean(s: &str) -> Option<String> {
@@ -140,7 +140,7 @@ mod tests {
         for c in cases {
             assert_eq!(clean_bytes(c, MAX_TEXT_CODE_POINTS), None);
         }
-        // `cleanText("a\ud800b")` is not ported: a Rust string cannot hold a lone surrogate.
+        // `cleanText("a\ud800b")` cannot be asked: a Rust string cannot hold a lone surrogate.
     }
 
     #[test]

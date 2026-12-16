@@ -1,4 +1,4 @@
-//! social/search_found.ts.
+//! The `search-found` event of a launcher search: the opponent the search found.
 
 use crate::types::{SearchFound, SearchOpponent};
 use serde_json::Value;

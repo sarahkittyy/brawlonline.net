@@ -1,5 +1,7 @@
-//! social/discord/discord_rpc.test.ts, case for case, the TypeScript's answers
-//! (tests/golden/discord.json) against this crate's, and the two endpoints of discord/setup.ts.
+//! The Discord client, the recorded answers (tests/golden/discord.json: 22 activities as Discord
+//! gets them, 6 frames written, 10 buffers read, the places looked at for 11 platforms and
+//! environments, 12 values of game-status.json's `game`) against this crate's, and the two
+//! endpoints.
 
 use ppo_common::js_value::JsValue;
 use ppo_ipc::Registry;
@@ -87,7 +89,7 @@ fn shows_the_details_in_the_member_list_and_keeps_discords_limits() {
     ppo_common::assert_json_eq!(w["buttons"], json!([{ "label": "Join their room", "url": "https://brawlonline.net/?join=KFQB" }]));
 }
 
-/// The numbers JSON has no word for come from the page tagged: they are taken as the TypeScript took the numbers.
+/// The numbers JSON has no word for come from the page tagged: they are taken as the numbers they are.
 #[test]
 fn takes_the_numbers_the_bridge_tags() {
     let tagged = |v: &str| json!({ "$ppo": "number", "v": v });
@@ -204,7 +206,7 @@ async fn connects_sets_the_activity_sends_a_change_only_once_and_clears_it() {
     assert_eq!(got[1].data["cmd"], "SET_ACTIVITY");
     assert_eq!(got[1].data["args"]["pid"], 42);
     assert_eq!(got[1].data["args"]["activity"]["details"], "In the launcher");
-    // The whole frame, as the TypeScript writes it.
+    // The whole frame, byte for byte.
     assert_eq!(
         json_stringify(&got[1].data),
         concat!(
@@ -235,7 +237,7 @@ async fn does_nothing_without_a_discord_app() {
     rpc.close();
 }
 
-// -------------------------------------------------------------------- the TypeScript's answers
+// -------------------------------------------------------------------- the recorded answers
 
 fn golden() -> Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/discord.json");
@@ -247,7 +249,7 @@ fn hex(v: &Value) -> Vec<u8> {
 }
 
 #[test]
-fn activities_go_to_discord_as_the_typescript_writes_them() {
+fn activities_go_to_discord_as_recorded() {
     let g = golden();
     let cases = g["activities"].as_array().unwrap();
     assert_eq!(cases.len(), 22);
@@ -258,7 +260,7 @@ fn activities_go_to_discord_as_the_typescript_writes_them() {
 }
 
 #[test]
-fn frames_are_the_typescripts_bytes() {
+fn frames_are_the_recorded_bytes() {
     let g = golden();
     let encoded = g["encoded"].as_array().unwrap();
     assert_eq!(encoded.len(), 6);
@@ -282,7 +284,7 @@ fn frames_are_the_typescripts_bytes() {
 }
 
 #[test]
-fn the_discord_app_is_looked_for_where_the_typescript_looks() {
+fn the_discord_app_is_looked_for_in_the_recorded_places() {
     let g = golden();
     let cases = g["paths"].as_array().unwrap();
     assert_eq!(cases.len(), 11);
@@ -294,7 +296,7 @@ fn the_discord_app_is_looked_for_where_the_typescript_looks() {
 }
 
 #[test]
-fn the_status_files_game_is_read_as_the_typescript_reads_it() {
+fn the_status_files_game_is_read_as_recorded() {
     let g = golden();
     let cases = g["games"].as_array().unwrap();
     assert_eq!(cases.len(), 12);
@@ -320,7 +322,7 @@ struct Dolphin {
 }
 
 #[tokio::test]
-async fn the_endpoints_answer_in_the_typescripts_shapes() {
+async fn the_endpoints_answer_in_the_pages_shapes() {
     let captured = ppo_core::log::capture();
     let dolphin: Arc<Mutex<Dolphin>> = Arc::default();
     let (pipe, frames) = fake_discord();
@@ -446,7 +448,7 @@ async fn the_endpoints_answer_in_the_typescripts_shapes() {
             r#""onlineGameName":null,"playbackOpen":true,"replay":null}}"#
         )
     );
-    // A player that is null in the status file: the TypeScript's error.
+    // A player that is null in the status file: a TypeError.
     {
         let mut d = dolphin.lock().unwrap();
         d.other_game = None;

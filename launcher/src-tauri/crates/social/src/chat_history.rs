@@ -1,6 +1,5 @@
-//! social/chat_history.ts.
-//!
-//! Direct message history on disk (docs/social-protocol.md §8), main process. Every line of a
+//! Direct message history on disk (docs/social-protocol.md §8), kept by the launcher (never the
+//! page). Every line of a
 //! conversation, sent or received, is appended to its file; the chat window reads it back a page at a
 //! time, newest first, as the player scrolls up.
 //!
@@ -219,7 +218,7 @@ impl ChatHistory {
     }
 
     /// Puts a job at the queue's end. The jobs run on a thread of their own, started when the queue
-    /// was idle (the TypeScript chained promises; the files were written in the same order).
+    /// was idle, so the files are written in the order of the jobs.
     fn enqueue_job(&self, job: Job) {
         let mut queue = self.queue.lock().unwrap();
         queue.jobs.push_back(job);
@@ -531,7 +530,7 @@ impl Disk {
 
 #[cfg(test)]
 mod tests {
-    //! social/chat_history.test.ts
+    //! The history's files: writes, evictions, pages, proofs.
     use super::*;
     use serde_json::json;
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -745,8 +744,7 @@ mod tests {
 
     /// The oldest chunk's unlink is libuv's (ppo-common's `node_fs::unlink_sync`): one another program
     /// holds open shared for delete is left pending and still listed, so the conversation keeps its
-    /// player.json and folder, as in the original (Rust's delete freed the chunk's name at once and
-    /// player.json went with it).
+    /// player.json and folder.
     #[cfg(windows)]
     #[tokio::test]
     async fn keeps_the_player_json_while_another_program_holds_the_last_chunk_open() {
