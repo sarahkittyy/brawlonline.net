@@ -1,5 +1,5 @@
-//! How EmissaryRecomp's programs are started, against the original (tests/golden/spawn.golden.ts): the
-//! stand-in program (ppo-common's node_probe, built as this crate's `ppo-emissary-probe`) in the place of
+//! How EmissaryRecomp's programs are started, against recorded starts (tests/golden/spawn.json, recorded
+//! on Windows from Node's `spawn` and `execFile`): the stand-in program (ppo-common's node_probe, built as this crate's `ppo-emissary-probe`) in the place of
 //! the system's tar, the game (its engine question and disc probe), DolphinTool's extract and taskkill
 //! sees the same command line, environment, working folder, start-up flags, handles, console and job,
 //! and each call answers the same. One test in its own binary: it changes SystemRoot and PATH for a while.

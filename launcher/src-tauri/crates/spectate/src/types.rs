@@ -1,12 +1,9 @@
-//! spectate/types.ts.
-//!
 //! Spectating (docs/design/spectating.md §3.3, §6; docs/spectate-protocol.md §3): the live games
 //! (`GET /v1/live`), and watching one in the playback Dolphin.
 //!
 //! A live game (`LiveGameEntry`) and the list of them (`LiveList`) are the server's JSON as it came:
-//! the TypeScript passes them to the page unread (`body as T`), so fields this launcher does not
-//! know, and their order, reach the page. They are `serde_json::Value`s here, read the way the
-//! TypeScript reads them.
+//! they reach the page unread, so fields this launcher does not know, and their order, reach the
+//! page. They are `serde_json::Value`s here, read loosely, as JavaScript reads them.
 
 use crate::js::truthy;
 use ppo_common::online_games::PPLUS_ONLINE_GAME;

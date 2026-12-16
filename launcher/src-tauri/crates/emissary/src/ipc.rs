@@ -1,4 +1,5 @@
-//! emissary/ipc.ts: the channels between the page (Settings > Add-ons' card, Play) and the add-on.
+//! The channels between the page (Settings > Add-ons' card, Play) and the add-on
+//! (launcher/src/dolphin/emissary/ipc.ts).
 //! What each takes and answers is in setup.rs, beside its handler.
 
 /// `{ refresh: boolean }` → `EmissaryState`

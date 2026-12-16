@@ -1,8 +1,8 @@
-//! types.ts. EmissaryRecomp (emissary.rs): Brawl as a native PC program, an add-on the launcher
-//! downloads, keeps up to date and plays Project+ with instead of Dolphin
-//! (docs/design/brawl-recompiled.md).
+//! The add-on's types (the page's are launcher/src/dolphin/emissary/types.ts). EmissaryRecomp
+//! (emissary.rs): Brawl as a native PC program, an add-on the launcher downloads, keeps up to date
+//! and plays Project+ with instead of Dolphin (docs/design/brawl-recompiled.md).
 //!
-//! Field order is the order the TypeScript's object literals write the keys (it reaches the page).
+//! Field order is the order the page has always been given the keys in.
 
 use serde::{Deserialize, Serialize};
 
@@ -73,7 +73,7 @@ impl EmissaryRelease {
 
 /// Why Play used Dolphin although Settings > Game says EmissaryRecomp (manager._launchEmissary):
 /// `status` the add-on is not ready (its state), `noOnline` the release can't play online with this
-/// launcher, `noMods` a mod of Project+ (mods/plus_family.ts) whose build the release's core can't
+/// launcher, `noMods` a mod of Project+ (ppo-dolphin-mods' plus_family) whose build the release's core can't
 /// name to mm, `updateFailed` the required update could not be downloaded (`message` says why).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "reason", rename_all = "camelCase")]

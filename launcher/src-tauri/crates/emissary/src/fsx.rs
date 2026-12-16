@@ -1,4 +1,4 @@
-//! Node's `fs` calls as this folder's TypeScript makes them, where Rust's own differ: a junction
+//! Node's `fs` calls as the add-on makes them, where Rust's own differ: a junction
 //! (`fs.symlink(target, path, "junction")`), `fs.unlink` of a link to a folder, `stat.mtimeMs`,
 //! `exists` (a stat that succeeds). Errors are Node's (`NodeError`: code, syscall, path).
 

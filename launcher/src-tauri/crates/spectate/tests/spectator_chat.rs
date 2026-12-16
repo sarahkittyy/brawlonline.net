@@ -1,5 +1,4 @@
-//! spectate/spectator_chat.test.ts, case for case. The TypeScript's tests gave the chat a `fetch`
-//! of their own; here it asks a small HTTP server on this computer (tests/common/mod.rs).
+//! The spectator chat. It asks a small HTTP server on this computer (tests/common/mod.rs).
 
 mod common;
 

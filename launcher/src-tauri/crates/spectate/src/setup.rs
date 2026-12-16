@@ -1,10 +1,9 @@
-//! spectate/setup.ts: the spectate client, its spectator chat and their endpoints.
+//! The spectate client, its spectator chat and their endpoints.
 //!
-//! What setup.ts took from the rest of the main process (the accounts manager, the Dolphin
-//! manager, the settings manager) is taken here as the calls it made of them: `SpectateSetup`'s
-//! closures and the `SpectateDolphin` and `SpectateSettings` traits, each with the TypeScript call
-//! it stands for (PORT_NOTES.md "Needs from others"). `readHidden` and `writeHidden`
-//! (social/shared_files.ts) are `ppo-social`'s.
+//! What this needs of the rest of the launcher (the accounts manager, the Dolphin manager, the
+//! settings manager) is taken as the calls it makes of them: `SpectateSetup`'s closures and the
+//! `SpectateDolphin` and `SpectateSettings` traits. `readHidden` and `writeHidden` are
+//! `ppo-social`'s `shared_files`.
 
 use crate::chain::detach;
 use crate::ipc::*;
@@ -26,19 +25,19 @@ use serde_json::{json, Value};
 use std::path::Path;
 use std::sync::Arc;
 
-/// `import log from "electron-log"`
+/// The unscoped log.
 const LOG: Scope = Scope::new("");
 
 /// The playback Dolphin's id in the Dolphin manager.
 const PLAYBACK: &str = "playback";
 
-/// dolphin/mods/plus_family.ts `MOD_RELEASE_PREFIX`.
+/// `MOD_RELEASE_PREFIX`: a mod's release key is "mod:<build>".
 const MOD_RELEASE_PREFIX: &str = "mod:";
 
-/// What the spectate module calls of the Dolphin manager (`dolphinManager.<call>` in setup.ts).
+/// What the spectate module calls of the Dolphin manager.
 pub trait SpectateDolphin: Send + Sync {
-    /// `dolphinManager.spectateDir()`: `<playback User folder>/Spectate`. Its error is the one the
-    /// TypeScript's call threw.
+    /// `dolphinManager.spectateDir()`: `<playback User folder>/Spectate`, or the error that there is
+    /// none.
     fn spectate_dir(&self) -> IpcResult<String>;
     /// `dolphinManager.netplayOnlineDir()`.
     fn netplay_online_dir(&self) -> IpcResult<String>;
@@ -93,7 +92,7 @@ fn destructure(payload: &Value, first: &str) -> IpcResult<()> {
     Ok(())
 }
 
-/// `ipc_x.main!.handle(handler)` as utils/ipc.ts wraps it: after the handler, the payload is
+/// A main endpoint's handler as the IPC wrapper (utils/ipc.ts) runs it: after the handler, the payload is
 /// written as JSON for its hash, which fails for a BigInt in it (the handler has run by then).
 fn handle<O, F, Fut>(registry: &mut Registry, channel: &str, handler: F)
 where
@@ -120,8 +119,8 @@ fn mod_release_key(build: &Value) -> String {
     format!("{MOD_RELEASE_PREFIX}{}", string_of(build))
 }
 
-/// setup.ts. Its error is the one `dolphinManager.spectateDir()` threw at its first line: nothing
-/// is registered then, as in the original.
+/// Sets the module up. Its error is `dolphinManager.spectateDir()`'s, asked first: nothing is
+/// registered then.
 pub fn setup(registry: &mut Registry, events: Events, deps: SpectateSetup) -> IpcResult<SpectateClient> {
     setup_with_http(registry, events, deps, None)
 }

@@ -1,4 +1,4 @@
-//! What the tests share: the values of the TypeScript's test files, and a folder of their own.
+//! What the tests share: their values, and a folder of their own.
 
 #![allow(dead_code)]
 
@@ -145,7 +145,7 @@ struct ServerState {
     requests: Vec<RawRequest>,
 }
 
-/// The fake accounts server of the TypeScript's tests, as a real HTTP/1.1 server on this computer:
+/// A fake accounts server, as a real HTTP/1.1 server on this computer:
 /// `/v1/live?builds=1` answers with `list`, a watch stream's events are pushed by the test, the
 /// other requests are recorded and answered by the test's handler.
 #[derive(Clone)]
@@ -185,8 +185,8 @@ fn answer(reply: Reply) -> Vec<u8> {
 
 impl Server {
     /// On Windows the server listens on a named pipe, not on a port of 127.0.0.1 (`Server::http` is
-    /// the client that reaches it), as PORTING.md asks: connections to 127.0.0.1 are at times held
-    /// up or refused on the PC this is developed on. The requests are the same over a pipe: the
+    /// the client that reaches it): connections to 127.0.0.1 are at times held up or refused on a
+    /// busy PC. The requests are the same over a pipe: the
     /// bytes are the HTTP library's either way.
     #[cfg(windows)]
     pub async fn start() -> Server {

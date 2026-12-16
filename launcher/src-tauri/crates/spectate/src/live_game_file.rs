@@ -1,5 +1,3 @@
-//! spectate/live_game_file.ts.
-//!
 //! A spectated game written as the replay it arrives as (docs/design/spectating.md §3.3): the
 //! .brep header, then each chunk exactly as mm relays it (the 20-byte chunk header and the stored
 //! bytes, docs/spectate-protocol.md), then, once the game has ended, the trailer. The playback
@@ -7,7 +5,7 @@
 //! check, so nothing here is trusted beyond what it takes to write the trailer. Once ended, the
 //! file is a whole replay (dolphin/Source/Core/Core/Rollback/ReplayFile.h).
 //!
-//! As in the TypeScript, every write is one write to the file with nothing held back here (the
+//! Every write is one write to the file with nothing held back here (the
 //! header, each chunk, the trailer), and nothing is synced: Dolphin reads what the system has.
 
 use crate::js::{out_of_range_u32, JsError};

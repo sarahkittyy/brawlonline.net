@@ -1,7 +1,6 @@
 //! A chain of promises (`queue = queue.then(job).catch(log)`): jobs run one at a time, in the order
-//! they were added, each to its end before the next starts. Not a file of the TypeScript: both the
-//! watch's writes (spectate_client.ts `enqueue`) and the chat file's (spectator_chat.ts `changed`)
-//! are such chains.
+//! they were added, each to its end before the next starts. Both the watch's writes
+//! (`SpectateClient`'s `enqueue`) and the chat file's (`SpectatorChat`'s `changed`) are such chains.
 
 use futures::future::BoxFuture;
 use std::future::Future;

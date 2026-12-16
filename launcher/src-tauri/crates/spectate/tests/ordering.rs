@@ -1,9 +1,8 @@
-//! What the TypeScript does without waiting comes before what waits for the disk.
+//! What runs without waiting comes before what waits for the disk.
 //!
-//! In Node an I/O completion is seen only after the microtasks queued before it. At a watch's first
-//! welcome, watch() goes on to the playback request with no await in between (spectate_client.ts:
-//! the welcome resolves `w.first`, its continuation enqueues writeComm, which calls `deps.play`),
-//! while the chat file for that welcome first reads the ignore list from disk (spectator_chat.ts
+//! At a watch's first welcome, watch() goes on to the playback request with no wait in between (the
+//! welcome resolves `w.first`, its continuation enqueues writeComm, which calls `deps.play`), while
+//! the chat file for that welcome first reads the ignore list from disk (`SpectatorChat`'s
 //! `file()`). So the playback Dolphin is asked for (and opened) before the chat file is written,
 //! and the file is written once, to an open Dolphin. Here the stretch before the request is made
 //! slow on purpose (the "Close Dolphin" setting is read in it) and the ignore list is read at once:

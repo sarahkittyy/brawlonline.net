@@ -1,6 +1,9 @@
-//! The run of tests/golden/chat.golden.ts, against this SpectatorChat: after each step the files it
+//! tests/golden/chat.json, a recorded run of 101 steps (start, stop, end, refresh, flush, watch
+//! events, Dolphin's outboxes, answers of the server that are refused, empty, no JSON or none at all,
+//! a Dolphin that is not open, files that cannot be written, an ignore list that cannot be read or
+//! written, Disable Chat, no session), against this SpectatorChat: after each step the files it
 //! wrote for Dolphin, the Spectators lists, the ignore list's changes, its requests as they arrived
-//! at a plain HTTP server on this computer, and its log lines, beside what the TypeScript's did.
+//! at a plain HTTP server on this computer (every head line, in order and case), and its log lines.
 
 mod common;
 

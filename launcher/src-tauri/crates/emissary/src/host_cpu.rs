@@ -1,4 +1,4 @@
-//! host_cpu.ts. Whether this computer's processor can run EmissaryRecomp's program (bug report #489).
+//! Whether this computer's processor can run EmissaryRecomp's program (bug report #489).
 //!
 //! Linux releases have one build, for x86-64-v3 (AVX2, FMA, BMI2...): on an older processor it
 //! writes "This build needs a processor that supports AVX2..." to its stderr, which the launcher

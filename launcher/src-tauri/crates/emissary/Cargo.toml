@@ -1,6 +1,6 @@
 [package]
 name = "ppo-emissary"
-description = "EmissaryRecomp, Brawl as a native PC program beside the emulator: its releases, downloads, files, settings, state, how it is started and closed, and the module's endpoints (src/dolphin/emissary)"
+description = "EmissaryRecomp, Brawl as a native PC program beside the emulator: its releases, downloads, files, settings, state, how it is started and closed, and the module's endpoints"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -29,8 +29,8 @@ sha2 = "0.11"
 memchr = "2"
 
 [[test]]
-name = "ported"
-path = "tests/ported/main.rs"
+name = "cases"
+path = "tests/cases/main.rs"
 
 [[test]]
 name = "golden"

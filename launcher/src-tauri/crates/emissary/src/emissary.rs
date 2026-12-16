@@ -1,4 +1,4 @@
-//! emissary.ts. EmissaryRecomp (https://github.com/kalomaze/EmissaryRecomp, GPLv3): Super Smash Bros.
+//! EmissaryRecomp (https://github.com/kalomaze/EmissaryRecomp, GPLv3): Super Smash Bros.
 //! Brawl statically recompiled into a native PC program, with Brawl Online's rollback. An add-on: the
 //! launcher downloads its release for this computer, keeps it up to date and removes it
 //! (docs/design/brawl-recompiled.md §5). It plays the player's own Brawl disc: the Settings disc
@@ -74,7 +74,7 @@ const TAG_PAGE_PREFIX: &str = "https://github.com/kalomaze/EmissaryRecomp/releas
 const MAX_ARCHIVE: f64 = 1024.0 * 1024.0 * 1024.0;
 const RELEASE_TTL_MS: f64 = 10.0 * 60.0 * 1000.0;
 /// Play asks for the latest release again when it was last asked longer ago than this (as the
-/// launcher's own update check before Dolphin starts, app_updater.ts), and waits for the answer at
+/// launcher's own update check before Dolphin starts), and waits for the answer at
 /// most PLAY_CHECK_TIMEOUT_MS: past it (offline, GitHub down) the installed release plays.
 pub const PLAY_CHECK_MAX_AGE_MS: f64 = 60.0 * 1000.0;
 pub const PLAY_CHECK_TIMEOUT_MS: f64 = 5000.0;
@@ -274,7 +274,7 @@ pub fn compare_tags(a: &str, b: &str) -> f64 {
             return d;
         }
     }
-    // (localeCompare in the original: see PORT_NOTES.md, Deviations.)
+    // (UTF-16 order, not ICU's localeCompare: tags differ only where a capital meets another letter.)
     match js::compare(a, b) {
         std::cmp::Ordering::Less => -1.0,
         std::cmp::Ordering::Equal => 0.0,
@@ -703,7 +703,7 @@ async fn rm_force(file: &str) -> EmissaryResult<()> {
     ppo_common::node_fs::rm(file, ppo_common::node_fs::RmOptions { force: true, ..Default::default() }).await.map_err(Into::into)
 }
 
-/// `err` as the player should read it (disk_space.ts asDiskSpaceError): a disk-full error becomes
+/// `err` as the player should read it (asDiskSpaceError): a disk-full error becomes
 /// a DiskSpaceError; others are returned as they are.
 async fn as_disk_space_error(err: EmissaryError, dir: &str, what: &str, need_bytes: Option<f64>) -> EmissaryError {
     if err.kind == Kind::DiskSpace || err.is_emissary() {
@@ -1201,7 +1201,7 @@ impl EmissaryRecomp {
     }
 
     /// Play with EmissaryRecomp (manager._launchEmissary), the way the launcher's own update gates a
-    /// Dolphin start (app_updater.ts assertUpToDate): the latest release is asked for again when the
+    /// Dolphin start (assertUpToDate): the latest release is asked for again when the
     /// last answer is older than a minute (waiting at most 5 s; offline, the installed release plays),
     /// a release downloaded while the game ran is switched to, and a newer one is downloaded now
     /// (`on_job`: its progress, for the Play button) before the game starts. Only ever before a start:
@@ -1209,7 +1209,7 @@ impl EmissaryRecomp {
     /// Resolves to the program to start, or to why Dolphin plays instead. `plus_family`: the game
     /// is a mod of Project+ (launchPlusFamilyDolphin), which only a release whose core names its build
     /// plays (EmissaryFeatures.plusFamily).
-    /// Fails only when a staged version can't be switched to (applyStaged's error, as the original's rejection).
+    /// Fails only when a staged version can't be switched to (applyStaged's error).
     pub async fn prepare_for_play(&self, on_job: Option<Arc<dyn Fn(&EmissaryJob) + Send + Sync>>, plus_family: bool) -> EmissaryResult<PlayPrepared> {
         if !self.supported() {
             return Ok(PlayPrepared::Fallback { fallback: EmissaryFallback::Status { status: self.unsupported_status() } });
@@ -2261,7 +2261,7 @@ impl EmissaryRecomp {
         Ok(())
     }
 
-    // ---- For the tests (the TypeScript's tests set these private members directly). ----
+    // ---- For the tests (they set these private members directly). ----
 
     #[doc(hidden)]
     pub fn test_set_release_at(&self, at: f64) {

@@ -1,8 +1,8 @@
-//! The errors this folder's TypeScript throws and passes on: `EmissaryError` and `EmissaryCancelled`
-//! (emissary.ts), disk_space.ts' `DiskSpaceError`, Node's file system errors (with `code` and
-//! `path`), fetch's errors (with their `cause`, which `fetchErrorMessage` reads) and plain `Error`s.
-//! One type, as the original's functions rethrow each other's errors unchanged and callers tell them
-//! apart by class (`instanceof EmissaryCancelled`) or by `err.code`.
+//! The errors the add-on's code fails with and passes on: `EmissaryError` and `EmissaryCancelled`,
+//! `DiskSpaceError`, Node's file system errors (with `code` and `path`), fetch's errors (with their
+//! `cause`, which `fetchErrorMessage` reads) and plain `Error`s. One type, as the functions pass each
+//! other's errors on unchanged and callers tell them apart by kind (`EmissaryCancelled`) or by
+//! `err.code`.
 
 use ppo_common::fetch_error::{fetch_error_message, ErrorClass, JsError, NoAnswer};
 use ppo_common::node_error::NodeError;
@@ -17,7 +17,7 @@ pub enum Kind {
     Emissary,
     /// `EmissaryCancelled` (an `EmissaryError` too).
     Cancelled,
-    /// disk_space.ts `DiskSpaceError`.
+    /// `DiskSpaceError`.
     DiskSpace,
     /// A `TypeError` (fetch's "fetch failed", "terminated").
     Type,
@@ -83,7 +83,7 @@ impl EmissaryError {
         fetch_error_message(&self.js)
     }
 
-    /// `err.name`, as Electron's IPC writes it in front of the message.
+    /// `err.name`, as the page's rejection writes it in front of the message.
     pub fn name(&self) -> &'static str {
         match self.kind {
             Kind::DiskSpace => "DiskSpaceError",

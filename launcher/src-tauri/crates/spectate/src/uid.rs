@@ -1,7 +1,7 @@
-//! The `uid` the page sends with `spectate_list` and `spectate_watch`, kept as the value it is: the
-//! TypeScript passes it on unchecked (typed `string`, but whatever the page sent), to the session
-//! store, to `===` with the players' uids, and into the chat file as `you`. Not a file of the
-//! TypeScript. What JavaScript does with a value of another kind is `ppo_social::payload`'s.
+//! The `uid` the page sends with `spectate_list` and `spectate_watch`, kept as the value it is: it
+//! is passed on unchecked (typed `string`, but whatever the page sent), to the session store, to
+//! `===` with the players' uids, and into the chat file as `you`. What JavaScript does with a value
+//! of another kind is `ppo_social::payload`'s.
 
 use ppo_social::payload;
 use serde_json::Value;

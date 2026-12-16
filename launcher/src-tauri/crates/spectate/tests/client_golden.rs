@@ -1,9 +1,14 @@
-//! The runs of tests/golden/client.golden.ts, against this SpectateClient: after each step its state
-//! and what the listeners were told, its requests as they arrived at a plain HTTP server on this
-//! computer, the playback requests, the games' files on disk, the waits between reconnects, the
-//! timers set, the chat's files and the log lines, beside what the TypeScript's did.
+//! tests/golden/client.json, 13 recorded runs (330 steps: the list and every kind of failed answer;
+//! a set watched from its first game to the stream's end with the chat; streams that drop, are
+//! refused and come back; a first connection that fails; what watch refuses and where it starts; a
+//! Spectate folder that is a file; games that are not the expected one; Auto play with and without
+//! the games filter; the playback Dolphin; a watch stopped while its token is asked for), against
+//! this SpectateClient: after each step its state and what the listeners were told, its requests as
+//! they arrived at a plain HTTP server on this computer (every head line, in order and case), the
+//! playback requests, the games' files on disk, the waits between reconnects, the timers set, the
+//! chat's files and the log lines.
 //!
-//! The clock is the test's, as it was the script's: the client's timers, its waits between
+//! The clock is the test's, as it was the recording's: the client's timers, its waits between
 //! reconnects and `Date.now()` are held here and let go by a step.
 
 mod common;
@@ -250,8 +255,8 @@ fn wanted(step: &Value) -> Value {
         .iter()
         .map(|r| json!({ "line": r["line"], "headers": headers(strings(&r["headers"]).into_iter(), None), "body": r["body"] }))
         .collect();
-    // A decided difference (PORTING.md, board card 2026-12-15): auto play watches the game it picked from the list it
-    // read, where the TypeScript's watch() reads the whole list again at once to find it.
+    // Decided 2026-12-15 (board card): auto play watches the game it picked from the list it read; the recording
+    // read the whole list again at once to find it, so its second list request is dropped here.
     let mut requests = requests;
     requests.dedup_by(|next, list| list["line"].as_str().is_some_and(|l| l.starts_with("GET /v1/live?")) && next == list);
     json!({

@@ -1,4 +1,4 @@
-//! `fetch` as emissary.ts uses it (its `Fetch` type): a GET or a HEAD, its own headers, a manual
+//! `fetch` as the add-on uses it (its [`Fetch`] type): a GET or a HEAD, its own headers, a manual
 //! redirect, a signal; the answer's status, headers, final URL and body. [`NodeLikeFetch`] is the
 //! launcher's (Node's fetch: `ppo_common::node_fetch`, byte for byte, with its error texts); tests and `PPO_EMISSARY_RELEASES` ([`local_releases_fetch`]) give their own.
 
@@ -22,7 +22,7 @@ pub struct FetchInit {
     pub signal: Option<AbortSignal>,
 }
 
-/// A `Response`, as far as emissary.ts reads it.
+/// A `Response`, as far as the add-on reads it.
 pub struct Response {
     pub status: u16,
     /// `res.url`: where the answer came from (after redirects).
@@ -78,7 +78,7 @@ impl Body for BytesBody {
     }
 }
 
-/// emissary.ts' `Fetch`.
+/// The add-on's `Fetch`.
 pub trait Fetch: Send + Sync {
     fn fetch(&self, url: String, init: FetchInit) -> BoxFuture<'static, Result<Response, JsError>>;
 }

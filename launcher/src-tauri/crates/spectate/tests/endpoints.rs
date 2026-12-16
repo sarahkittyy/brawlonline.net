@@ -1,6 +1,7 @@
-//! The module's endpoints as the page calls them, against what setup.ts answered
-//! (tests/golden/endpoints.golden.ts): setup with the accounts, Dolphin and settings managers stood
-//! in for; after each step the channel's answer as the bridge sends it or its rejection's text, the
+//! The module's endpoints as the page calls them, against recorded answers (tests/golden/endpoints.json):
+//! setup with the accounts, Dolphin and settings managers stood in for (a setup whose `spectateDir()`
+//! fails, the setup itself, then 72 steps through all 6 channels and the event, with odd `uid`s and
+//! payloads, a whole watch with the chat, a playback Dolphin that cannot start, `stop`); after each step the channel's answer as the bridge sends it or its rejection's text, the
 //! events, the stand-ins' calls, the requests as they arrived and the log's lines.
 //!
 //! The golden file's paths are Windows'.
@@ -292,9 +293,9 @@ impl T {
 
 /// The chat file's calls and the rest, each in its order: compared at every step. A step the script
 /// marks `race` is compared only so: there the chat's writes and the watch's are two chains of
-/// promises that both wait for the disk, so which reaches its call first is the disk's doing, in the
-/// TypeScript too (at the stream's end the game's file is closed before the last request to
-/// playback, while the chat file waits for the ignore list to be read).
+/// promises that both wait for the disk, so which reaches its call first is the disk's doing (at the
+/// stream's end the game's file is closed before the last request to playback, while the chat file
+/// waits for the ignore list to be read).
 fn by_chain(calls: &Value) -> Value {
     let chat = |c: &&Value| {
         matches!(c[0].as_str(), Some("getDisableChat" | "netplayOnlineDir" | "writePlaybackChat" | "writePlaybackSpectators"))
@@ -407,7 +408,7 @@ async fn the_endpoints_answer_as_the_typescripts_do() {
     };
     let mut diffs = Vec::new();
 
-    // setup.ts's first line, when the Dolphin manager has no playback install to name.
+    // The setup's first step, when the Dolphin manager has no playback install to name.
     let mut failed = Registry::new();
     let error = match make(&mut failed) {
         Ok(_) => Value::Null,
@@ -476,8 +477,8 @@ async fn the_endpoints_answer_as_the_typescripts_do() {
             check(&mut diffs, &format!("step {i} {} {}: {key}", step["op"], step.get("channel").unwrap_or(&Value::Null)), &ours[key], &step[key]);
         }
     }
-    // A payload of null (the golden file has none): V8's text for destructuring null, which the
-    // other crates' payload goldens record from the original ("of 'object null' as it is null.").
+    // A payload of null (the golden file has none): V8's text for destructuring null, as the other
+    // crates' payload goldens record it ("of 'object null' as it is null.").
     for (channel, first) in [("spectate_list", "uid"), ("spectate_watch", "uid"), ("spectate_setAutoPlay", "on"), ("spectate_setAutoPlayGames", "games")] {
         let ours = registry.invoke(channel, Value::Null).unwrap().await.unwrap_err().js_string();
         let theirs = format!("TypeError: Cannot destructure property '{first}' of 'object null' as it is null.");

@@ -1,5 +1,5 @@
-//! tests/golden/payload.json (made by golden/payload.golden.ts from setup.ts): the 4 endpoints given
-//! payloads of every odd shape, the releases from an empty folder: the same answers as the bridge
+//! tests/golden/payload.json, recorded reference data: the 4 endpoints given 75 payloads of every
+//! odd shape, the releases from an empty folder: the same answers as the bridge
 //! sends them or the rejection's text, emissary_state events, log lines and calls of the settings.
 //! A Date's text is compared without its zone's name (V8 writes ICU's long name).
 //!
@@ -74,7 +74,7 @@ impl EmissaryDolphin for Dolphin {
     }
 }
 
-/// Numbers as doubles (the golden's 5 and the port's 5.0 are one value).
+/// Numbers as doubles (the golden's 5 and the launcher's 5.0 are one value).
 fn norm(v: Value) -> Value {
     match v {
         Value::Number(n) => json!(n.as_f64().unwrap()),
@@ -85,7 +85,7 @@ fn norm(v: Value) -> Value {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_endpoints_take_any_payload_as_the_original_did() {
+async fn the_endpoints_take_any_payload() {
     let g: Value = serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/payload.json")).unwrap()).unwrap();
     std::env::set_var("TZ", g["zone"].as_str().unwrap());
     let log = ppo_core::log::capture();

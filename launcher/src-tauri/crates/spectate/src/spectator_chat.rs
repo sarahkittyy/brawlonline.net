@@ -1,5 +1,3 @@
-//! spectate/spectator_chat.ts.
-//!
 //! Spectator chat (docs/design/spectating.md §6.4; docs/spectate-protocol.md §3, §4.1): everyone watching a live
 //! game chats in the playback Dolphin's chat window. The players of that game never see it (accounts never sends it
 //! to a game), and spectators never see the players' chat. It isn't end-to-end encrypted, so the window has no
@@ -11,8 +9,8 @@
 //! in the file which it took (`done`). A refused line comes back as a notice with the server's message.
 //!
 //! The two files (`SpectatorChatFile`, `SpectatorListFile` of dolphin/types.ts) are given to `write` and
-//! `write_list` as the JSON values the TypeScript's objects are, keys in its order; Dolphin's outbox
-//! (`SpectatorChatOutbox`) is taken as the JSON it wrote, and read as the TypeScript reads it.
+//! `write_list` as JSON values, keys in the order Dolphin has always been given them; Dolphin's outbox
+//! (`SpectatorChatOutbox`) is taken as the JSON it wrote, and read loosely, as JavaScript reads it.
 
 use crate::chain::{detach, remember_runtime, Chain, Gate, Hold};
 use crate::js::{encode_uri_component, number_value, optional_member, to_number, truthy, JsError};
@@ -72,14 +70,14 @@ pub struct SpectatorChatDeps {
     /// Writes the Spectators window's list (null: none).
     pub write_list: Arc<dyn Fn(Option<Value>) -> BoxFuture<'static, IpcResult<bool>> + Send + Sync>,
     /// The ignore list shared with the game and the account (`chat-hidden.json` in the netplay User folder).
-    /// An error of the call itself is one the TypeScript's function threw before it had a promise
-    /// (the chat file is then not written); an error of the future is a rejected promise (no list).
+    /// An error of the call itself fails before anything is read (the chat file is then not
+    /// written); an error of the future is a failed read (no list).
     #[allow(clippy::type_complexity)]
     pub read_hidden: Arc<dyn Fn() -> IpcResult<BoxFuture<'static, IpcResult<Vec<String>>>> + Send + Sync>,
     pub set_hidden: Arc<dyn Fn(String, bool) -> BoxFuture<'static, IpcResult<()>> + Send + Sync>,
     /// The launcher's Disable Chat.
     pub disabled: Arc<dyn Fn() -> bool + Send + Sync>,
-    /// The TypeScript's `fetch`: the client the requests are made with (none: Node's fetch,
+    /// The client the requests are made with (none: the Node-fetch client,
     /// `ppo_common::node_fetch::global()`, whose connection pool every module's requests share).
     pub http: Option<Arc<Fetch>>,
 }
@@ -406,8 +404,8 @@ impl SpectatorChat {
         Ok(())
     }
 
-    /// Writes the file if it changed since (or couldn't be written yet). Runs to the TypeScript's
-    /// first `await` when called; the future it gives is done when the file is written.
+    /// Writes the file if it changed since (or couldn't be written yet). Runs up to its first wait
+    /// when called; the future it gives is done when the file is written.
     pub fn flush(&self) -> impl Future<Output = ()> + Send + 'static {
         if self.inner().dirty {
             self.changed();
@@ -420,7 +418,7 @@ impl SpectatorChat {
         self.shared.writing.hold()
     }
 
-    /// The ignore list's reading (which waits for the disk in the TypeScript) does not end until
+    /// The ignore list's reading (which waits for the disk) does not end until
     /// what this gives is dropped: a stretch of the client that ran without waiting comes first.
     pub(crate) fn hold_disk(&self) -> Hold {
         self.shared.disk.hold()
@@ -432,8 +430,8 @@ impl SpectatorChat {
     }
 
     /// Dolphin's outbox from its status: does what is new, in order, then says so in the file.
-    /// What it will do is decided when this is called (the TypeScript's method up to its first
-    /// `await`); the future it gives does it.
+    /// What it will do is decided when this is called (up to its first wait); the future it gives
+    /// does it.
     pub fn on_outbox(&self, outbox: Option<&Value>) -> impl Future<Output = ()> + Send + 'static {
         let plan = (|| {
             let outbox = outbox.filter(|o| truthy(Some(o)))?;

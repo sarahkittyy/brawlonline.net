@@ -1,5 +1,6 @@
-//! The answers of the TypeScript (tests/golden/*.json, each made by the `*.golden.ts` beside it)
-//! against this crate's.
+//! Recorded answers (tests/golden/*.json) against this crate's: files.json (24 runs of 191 steps of
+//! a live game's file, and 512 chunks read by `frmsLastFrame`), pick.json (318 lists, 41 entries for
+//! `startPlace`, 4 of `liveGameOf`) and js.json.
 
 mod common;
 
@@ -40,7 +41,7 @@ async fn a_live_game_file_is_written_as_the_typescript_writes_it() {
     for run in runs {
         let run_name = run["name"].as_str().unwrap();
         let mut f: Option<LiveGameFile> = None;
-        // A file made again: the TypeScript's first handle stays open (nothing closes it).
+        // A file made again: the recording's first handle stayed open (nothing closed it).
         let mut replaced: Vec<LiveGameFile> = Vec::new();
         let mut file = String::new();
         for (i, step) in run["steps"].as_array().unwrap().iter().enumerate() {

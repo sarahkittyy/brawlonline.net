@@ -1,7 +1,10 @@
 //! JavaScript's and Node's own behaviour that this module's results depend on, beyond what
-//! `ppo_common::js` and `ppo_social::js` have. Not a file of the TypeScript. Each is checked against
-//! the launcher's Node in tests/golden/js.json.
-// TODO(port): move to ppo_common (js, node_path) once it has these: path.join, Buffer.from(text,
+//! `ppo_common::js` and `ppo_social::js` have. Each is checked against Node's answers recorded in
+//! tests/golden/js.json: 45 `path.join`s (Windows and POSIX), 326 `Buffer.from(text, "base64")`, 12
+//! `encodeURIComponent`, 9 `toString(36)`, 8 range errors of `writeUInt32LE`, 304 sorts (300 with a
+//! comparator that is not consistent, on fewer than 64 items). It also has Node's
+//! `fs.mkdir(path, { recursive: true })`, whose error names the folder it stopped at.
+// TODO: move to ppo_common (js, node_path) once it has these: path.join, Buffer.from(text,
 // "base64"), encodeURIComponent, Number.prototype.toString(36), Array.prototype.sort's order for a
 // comparator that is not consistent, the texts of V8's TypeErrors.
 

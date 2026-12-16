@@ -1,4 +1,4 @@
-//! close.ts. Closing a running EmissaryRecomp for the launcher (docs/design/brawl-recompiled.md §8.4):
+//! Closing a running EmissaryRecomp for the launcher (docs/design/brawl-recompiled.md §8.4):
 //! for an Other Games room or Project Punch (they play in Dolphin), for an update downloaded while
 //! it ran, and when the launcher quits in its Launch Project+ mode.
 //!
@@ -121,7 +121,7 @@ pub struct CloseOptions {
 }
 
 /// The default `ask` threw synchronously (off Windows, `process.kill(pid, "SIGTERM")` of a process
-/// that is gone): closeEmissary rejects with it (see PORT_NOTES.md, "Looks wrong").
+/// that is gone): closeEmissary fails with it rather than logging that it could not ask.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CloseError(pub String);
 

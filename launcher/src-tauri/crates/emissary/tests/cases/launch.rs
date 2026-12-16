@@ -1,5 +1,5 @@
-//! launch.test.ts, and the cases of emissary.test.ts that test launch.ts ("launch config", "the
-//! Brawl save", "the playback program's UserData", "configIniOverrides").
+//! Starting EmissaryRecomp: the launch config, the Brawl save, the playback program's UserData and
+//! configIniOverrides.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -11,7 +11,7 @@ use ppo_dolphin_install::brawl_save::{brawl_save_dir, BRAWL_BANNER_SIZE};
 use ppo_emissary::launch::*;
 use ppo_emissary::test_support::Scratch;
 
-/// mods/plus_family.ts `codeFolders` (ppo-dolphin-mods' once committed).
+/// `codeFolders` as ppo-dolphin-mods' plus_family gives it.
 pub fn code_folders() -> CodeFolders {
     Arc::new(|folder: &str| {
         let parts: Vec<&str> = folder.split('/').collect();
@@ -218,8 +218,7 @@ mod prepare_emissary_launch {
 
     /// The card link's `unlink` is libuv's (ppo-common's `node_fs::unlink_path`): an old sd.raw
     /// another program holds open shared for delete stays pending, its name taken, so the new link
-    /// fails as in the original until that program closes it (Rust's delete freed the name at once
-    /// and the link was made).
+    /// fails until that program closes it.
     #[cfg(windows)]
     #[tokio::test]
     async fn cannot_link_the_card_over_an_old_one_another_program_holds_open() {
@@ -256,7 +255,7 @@ mod prepare_emissary_launch {
     }
 }
 
-// emissary.test.ts "launch config"
+// The launch config
 mod launch_config {
     use super::*;
 
@@ -297,7 +296,7 @@ mod launch_config {
     }
 }
 
-// emissary.test.ts "the Brawl save"
+// The Brawl save
 mod the_brawl_save {
     use super::*;
 
@@ -370,7 +369,7 @@ mod the_brawl_save {
     }
 }
 
-// emissary.test.ts "the playback program's UserData"
+// The playback program's UserData
 mod the_playback_programs_user_data {
     use super::*;
 

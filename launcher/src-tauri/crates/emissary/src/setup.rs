@@ -1,10 +1,9 @@
-//! emissary/setup.ts: Settings > Add-ons' card (the endpoints and the state event), the
-//! auto-update and the update watch.
+//! Settings > Add-ons' card (the endpoints and the state event), the auto-update and the update
+//! watch.
 //!
-//! What setup.ts took from the rest of the main process is taken as the calls it made of them:
-//! the [`EmissaryDolphin`] and [`EmissarySettings`] traits and the `check_iso` closure, each with
-//! the TypeScript call it stands for (PORT_NOTES.md "Needs from others"). `EmissarySettings` is
-//! implemented for ppo-settings' `SettingsManager`.
+//! What this needs of the rest of the launcher is taken as the calls it makes of them: the
+//! [`EmissaryDolphin`] and [`EmissarySettings`] traits and the `check_iso` closure.
+//! `EmissarySettings` is implemented for ppo-settings' `SettingsManager`.
 //!
 //! SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -26,7 +25,7 @@ use crate::ipc::*;
 use crate::types::EmissaryState;
 use crate::update_watch::{EmissaryUpdateWatch, UpdateWatchDeps, UPDATE_WATCH_MS};
 
-/// `electronLog.scope("dolphin/emissary")`
+/// The log's "dolphin/emissary" scope.
 const LOG: Scope = Scope::new("dolphin/emissary");
 
 const AUTO_UPDATE_FIRST_MS: u64 = 60 * 1000;
@@ -35,7 +34,7 @@ const AUTO_UPDATE_PLAYING_MS: f64 = 30.0 * 60.0 * 1000.0;
 /// ...and otherwise (installed, Dolphin chosen).
 const AUTO_UPDATE_EVERY_MS: f64 = 6.0 * 60.0 * 60.0 * 1000.0;
 
-/// What the add-on calls of the Dolphin manager (`dolphinManager.<call>` in setup.ts).
+/// What the add-on calls of the Dolphin manager.
 pub trait EmissaryDolphin: Send + Sync {
     /// `dolphinManager.netplayFolder()`
     fn netplay_folder(&self) -> String;
@@ -86,12 +85,12 @@ impl EmissarySettings for ppo_settings::SettingsManager {
     }
 }
 
-/// What `setupEmissaryIpc` took, and what it read of Electron.
+/// What the add-on's endpoints are set up with.
 pub struct EmissarySetup {
     pub dolphin: Arc<dyn EmissaryDolphin>,
     pub settings: Arc<dyn EmissarySettings>,
     /// `checkIso(isoPath)`: whether the image is a valid NTSC-U Brawl (`=== IsoValidity.VALID`; a
-    /// rejection is `false`, as the original's `.catch(() => UNVALIDATED)`).
+    /// rejection is `false`, as UNVALIDATED).
     pub check_iso: Arc<dyn Fn(String) -> BoxFuture<'static, bool> + Send + Sync>,
     /// `test.active || !app.isPackaged`: `PPO_EMISSARY_RELEASES` and `PPO_EMISSARY_TAG` are read.
     pub testing: bool,
@@ -164,7 +163,7 @@ impl EmissaryHandle {
     }
 }
 
-/// The update watch's calls (setup.ts' `new EmissaryUpdateWatch({...})`).
+/// The update watch's calls (`EmissaryUpdateWatch`'s deps).
 struct WatchDeps(EmissaryHandle);
 
 impl UpdateWatchDeps for WatchDeps {
@@ -209,7 +208,7 @@ impl UpdateWatchDeps for WatchDeps {
     }
 }
 
-/// setup.ts. Its timers (the auto-update a minute after start and every 30 minutes, the update
+/// Sets the add-on up. Its timers (the auto-update a minute after start and every 30 minutes, the update
 /// watch every 2 s) run on the Tokio runtime it is called on, as long as the app.
 pub fn setup(registry: &mut Registry, events: Events, deps: EmissarySetup) -> EmissaryHandle {
     // A Linux processor without AVX2 can't run the release (bug report #489): said once here, then the add-on says so.
@@ -252,7 +251,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: EmissarySetup) -> Em
 
     // The server's word while the game runs (update_watch.rs): a release the game heard of is looked
     // for at once (downloaded with "Update automatically"), and the game's Update Now closes it and
-    // starts the new version. (One tick at a time: the original's `watching` skips a tick while one runs.)
+    // starts the new version. (One tick at a time: a tick is skipped while one runs.)
     {
         let watch = EmissaryUpdateWatch::new(Arc::new(WatchDeps(handle.clone())));
         tokio::spawn(async move {
@@ -267,7 +266,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: EmissarySetup) -> Em
     handle
 }
 
-/// The auto-update, then the game files' tidying (setup.ts `tick`).
+/// The auto-update, then the game files' tidying.
 async fn tick(h: &EmissaryHandle, last_auto_update: &mut f64) {
     let run = async {
         auto_update(h, last_auto_update).await;
@@ -308,17 +307,17 @@ async fn auto_update(h: &EmissaryHandle, last_auto_update: &mut f64) {
     }
 }
 
-/// The four endpoints. Each takes its payload as the bridge sent it (`handle_wire`), any value, as
-/// the original's handler had it (ppo_common::js_payload): getState destructures `refresh` (no
-/// payload or null rejects with V8's TypeError before the add-on is made), and every endpoint
-/// rejects with utils/ipc.ts's hash error for a BigInt in its payload after what it did.
+/// The four endpoints. Each takes its payload as the bridge sent it (`handle_wire`), any value
+/// (ppo_common::js_payload): getState destructures `refresh` (no payload or null rejects with V8's
+/// TypeError before the add-on is made), and every endpoint rejects with the IPC hash's error
+/// (utils/ipc.ts) for a BigInt in its payload after what it did.
 fn register(registry: &mut Registry, handle: &EmissaryHandle) {
     let h = handle.clone();
     registry.handle_wire(EMISSARY_GET_STATE, move |raw: Value| {
         let h = h.clone();
         async move {
             let payload = js_payload::of(&raw);
-            // `async ({ refresh })`, then emissary.ts' `state({ refresh = false })`, which reads its truthiness.
+            // `async ({ refresh })`, then `state({ refresh = false })`, which reads its truthiness.
             let refresh = js_payload::truthy(&js_payload::destructure(&payload, "refresh")?);
             let state = h.emissary().state(refresh).await;
             js_payload::hashed(&payload, state)

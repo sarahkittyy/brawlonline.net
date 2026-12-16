@@ -1,4 +1,4 @@
-//! spectate/spectate_client.test.ts, case for case.
+//! The spectate client: choosing what to watch, and `SpectateClient` against an HTTP server.
 
 mod common;
 
@@ -343,7 +343,7 @@ async fn reconnects_from_the_chunk_after_the_newest_one() {
     t.finish().await;
 }
 
-// (Not in the TypeScript: the Rust launcher looks the game up in the live games feed first, board card 2026-12-15.)
+// (The launcher looks the game up in the live games feed first: board card 2026-12-15.)
 #[tokio::test(flavor = "multi_thread")]
 async fn looks_the_game_up_in_the_live_games_feeds_list_and_fetches_the_list_only_for_a_game_it_has_not() {
     let server = Server::start().await;

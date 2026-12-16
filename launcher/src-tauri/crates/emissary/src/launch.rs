@@ -1,4 +1,4 @@
-//! launch.ts. Starting EmissaryRecomp for Play (docs/design/brawl-recompiled.md §8.2): the same game
+//! Starting EmissaryRecomp for Play (docs/design/brawl-recompiled.md §8.2): the same game
 //! the netplay Dolphin boots, set up in the recomp's own UserData before each start.
 //!
 //! - the online SD card (the game's one card, our plugin written into it) as `UserData/sd.raw`, a hard
@@ -6,10 +6,10 @@
 //!   in memory, as Dolphin's WiiSDCardAllowWrites=False);
 //! - P+'s netplay codeset from that card (`/Project+/NETPLAY.GCT` + `gc.txt`) as
 //!   `UserData/Codes/RSBE01.gct`: the recomp installs codes itself, there is no launcher DOL. A mod
-//!   of P+ played online (mods/plus_family.ts) has its own card, and its codeset is its folder's
+//!   of P+ played online (ppo-dolphin-mods' plus_family) has its own card, and its codeset is its folder's
 //!   (`/Cobalt/NETPLAY.GCT`, the one P+'s Netplay Launcher loads for it in Dolphin), or the first
 //!   folder above it that has one (Combo Mode: files in `ComboMode+/rsbe`, codes in `ComboMode+`);
-//! - Project Punch (project_punch/project_punch.ts) is P+ offline on a card of its own: the Offline
+//! - Project Punch (ppo-project-punch) is P+ offline on a card of its own: the Offline
 //!   Launcher's codeset (`/Project+/RSBE01.GCT`), the card written to as Dolphin writes it (its
 //!   settings), and each picture shown at the game's XFB copy (BRAWL_EARLY_PRESENT=0): its training
 //!   menu is drawn after Brawl's frame-end token, so a picture shown at the token never has it, and the
@@ -34,10 +34,10 @@
 //!   recomp's in-process Brawl Online core reads as Dolphin does (docs/design/brawl-online-core.md
 //!   §10). Without it the recomp plays no one online. Its Config/GCPadNew.ini is the recomp's
 //!   controls too, and the launcher adds BRAWL_ONLINE_DOLPHIN (the netplay Dolphin's executable) for
-//!   Dolphin's Controllers window over the game (manager.ts).
+//!   Dolphin's Controllers window over the game (the Dolphin manager).
 //!
-//! `codeFolders` (mods/plus_family.ts, ppo-dolphin-mods) is taken as a parameter
-//! ([`CodeFolders`]) until that crate is committed.
+//! `codeFolders` (ppo-dolphin-mods' `plus_family::code_folders`) is taken as a parameter
+//! ([`CodeFolders`]).
 //!
 //! SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -53,7 +53,7 @@ use regex::Regex;
 use crate::error::{EmissaryError, EmissaryResult};
 use crate::fsx;
 
-/// `codeFolders(folder)` of mods/plus_family.ts.
+/// `codeFolders(folder)`: the folder and each folder above it, nearest first.
 pub type CodeFolders = Arc<dyn Fn(&str) -> Vec<String> + Send + Sync>;
 
 /// The card folder whose netplay codeset the recomp installs: P+'s, or a mod's own.
@@ -327,7 +327,7 @@ pub fn emissary_config(existing: &str, game_folder: &str) -> String {
     let mut text = without_nul.trim_start_matches(is_white_space).to_owned();
     text = set_toml_value(&text, "paths", "dvd_root", &toml_string(&game_folder.replace('\\', "/")));
     text = set_toml_value(&text, "video", "widescreen", "true");
-    // 0 is the original 4:3, which turns the game's widescreen mode off; any other shows 16:9 or more.
+    // 0 is the game's own 4:3, which turns the game's widescreen mode off; any other shows 16:9 or more.
     // /^\s*aspect_mode\s*=\s*0\s*$/m (JavaScript's `\s` spans lines, `^` and `$` are at any line terminator).
     static ASPECT: OnceLock<Regex> = OnceLock::new();
     let re = ASPECT.get_or_init(|| {
@@ -442,7 +442,7 @@ pub async fn seed_playback_user_data(play_user_data: &str, user_data: &str) -> E
 }
 
 /// Prepares `input.user_data` for a start; returns the environment the program needs (in the
-/// original object's key order).
+/// order the page has always been given its keys in).
 pub async fn prepare_emissary_launch(
     input: &EmissaryLaunchInput,
     code_folders: &CodeFolders,
@@ -471,7 +471,7 @@ pub async fn prepare_emissary_launch(
     let (image, folder) = (input.sd_card_image.clone(), input.folder.clone().unwrap_or_else(|| PPLUS_FOLDER.into()));
     let (codeset, boot) = (input.codeset.clone().unwrap_or_else(|| NETPLAY_CODESET.into()), input.boot_file.clone());
     let folders = code_folders.clone();
-    // The codeset is written before gc.txt is looked for, as the original does (a card without gc.txt
+    // The codeset is written before gc.txt is looked for (a card without gc.txt
     // still leaves RSBE01.gct); the card is closed whatever happens.
     let card = tokio::task::spawn_blocking(move || FatImage::open(&image)).await.expect("the card's thread")?;
     let card = Arc::new(std::sync::Mutex::new(card));

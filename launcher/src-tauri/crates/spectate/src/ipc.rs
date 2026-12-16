@@ -1,4 +1,4 @@
-//! spectate/ipc.ts: the channels between the page and the spectate client. What each takes and
+//! The channels between the page and the spectate client (launcher/src/spectate/ipc.ts). What each takes and
 //! answers is in setup.rs, beside its handler.
 
 /// `{ uid }` → `{ list: LiveList }`

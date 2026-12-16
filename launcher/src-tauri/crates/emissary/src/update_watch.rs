@@ -1,4 +1,4 @@
-//! update_watch.ts. A running EmissaryRecomp's update, as its game hears of it
+//! A running EmissaryRecomp's update, as its game hears of it
 //! (docs/design/brawl-recompiled.md §16). mm tells a recomp older than the latest release so as
 //! soon as it reads the release (`emissary-update`); the game shows "Update Available" and writes it
 //! into game-status.json (`emissaryUpdate: {version, requested}`). While the recomp runs, this reads
@@ -28,8 +28,8 @@ pub const REQUEST_MAX_AGE_MS: f64 = 2.0 * 60.0 * 1000.0;
 pub const UPDATE_NOW_WAIT_MS: f64 = 10.0 * 60.0 * 1000.0;
 const RETRY_MS: f64 = 5000.0;
 
-/// What the watch is given (`UpdateWatchDeps`). An `Err` is the TypeScript's promise rejecting, with
-/// the error's `message`.
+/// What the watch is given (`UpdateWatchDeps`). An `Err` is the call failing, with the error's
+/// `message`.
 pub trait UpdateWatchDeps: Send + Sync {
     fn running(&self) -> bool;
     fn status(&self) -> BoxFuture<'static, Option<GameStatus>>;
@@ -213,7 +213,7 @@ async fn update_now(deps: &dyn UpdateWatchDeps, version: &str) {
                 return;
             }
             Ok(false) => {}
-            // (A rejection ends the Update Now: the original's promise rejects, unhandled.)
+            // (A failure ends the Update Now, unhandled.)
             Err(_) => return,
         }
         if deps.now() >= deadline {

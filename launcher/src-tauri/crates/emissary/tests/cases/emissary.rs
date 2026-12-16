@@ -1,4 +1,4 @@
-//! emissary.test.ts' cases of emissary.ts (the launch ones are in launch.rs), same names and assertions.
+//! EmissaryRecomp's releases, downloads, files and state (the launch cases are in launch.rs).
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -373,7 +373,7 @@ fn published(tag: &str, zip: Vec<u8>) -> Published {
     Published { tag: tag.into(), zip, manifest: None, old_cpu: None }
 }
 
-/// emissary.test.ts' `describe("EmissaryRecomp")` and its beforeEach.
+/// The world each `EmissaryRecomp` case starts from.
 struct Env {
     dir: Scratch,
     iso: Mutex<String>,

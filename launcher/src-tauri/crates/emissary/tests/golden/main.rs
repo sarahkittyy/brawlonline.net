@@ -1,5 +1,5 @@
-//! The golden files (`<name>.json`, made by `<name>.golden.ts` from the TypeScript): the Rust gives
-//! the same. One test per file; this binary is its own, as the log is captured for the process.
+//! The golden files (`<name>.json`, recorded reference data): the add-on gives the same. One test
+//! per file; this binary is its own, as the log is captured for the process.
 // (The endpoints test is Windows' only: its helpers are unused elsewhere.)
 #![cfg_attr(not(windows), allow(dead_code, unused_imports))]
 
@@ -110,7 +110,9 @@ fn out<T: serde::Serialize>(r: Result<T, ppo_emissary::error::EmissaryError>) ->
     }
 }
 
-/// emissary.rs' functions of plain values, as pure.golden.ts runs emissary.ts'.
+/// emissary.rs' functions of plain values against pure.json: parseRelease (164 releases x 6
+/// platforms), releaseFromManifest (22), parseManifest (13), compareTags (225 pairs),
+/// parseExtractProgress (14).
 #[test]
 fn pure() {
     use ppo_emissary::emissary::*;
@@ -136,7 +138,8 @@ fn pure() {
         let got = compare_tags(a, b);
         let capitals = |t: &str| t.bytes().any(|c| c.is_ascii_uppercase());
         if (capitals(a) || capitals(b)) && ppo_emissary::js_number::value(got) != case["out"] {
-            // PORT_NOTES.md, Deviations: localeCompare orders letters case-insensitively first, UTF-16 puts capitals first.
+            // The recording used localeCompare, which orders letters case-insensitively first; compare_tags
+            // uses UTF-16 order, which puts capitals first.
             ppo_common::assert_json_eq!(ppo_emissary::js_number::value(-got), case["out"], "{a} {b}");
             count += 1;
             continue;
@@ -152,7 +155,8 @@ fn pure() {
     assert_eq!(count, 164 * 6 + 22 + 13 + 225 + 14);
 }
 
-/// The add-on's endpoints through setup.rs, as endpoints.golden.ts runs setup.ts.
+/// The add-on's endpoints through setup.rs against endpoints.json: setup and 7 calls over the 4
+/// channels (answers, state events, log, settings calls, current.json as written).
 // Windows' answer: the stand-in releases of the golden run hold Windows downloads only, so on macOS
 // and Linux the install finds no download for this computer and every later step differs; the
 // paths in the answers have Windows' separator too (UNIX_BUILD.md).

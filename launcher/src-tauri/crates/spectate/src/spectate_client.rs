@@ -1,5 +1,3 @@
-//! spectate/spectate_client.ts.
-//!
 //! Watching a live game (docs/design/spectating.md §3.3, §6.2; docs/spectate-protocol.md §3).
 //!
 //! The launcher holds the watch stream (server-sent events from accounts) and writes each game of
@@ -17,11 +15,11 @@
 //! Spectator chat (spectator_chat.rs) rides on the same watch stream: its events go to the playback Dolphin's chat
 //! window, and what the spectator does there comes back in playback's status.
 //!
-//! How the TypeScript's one thread is kept: every stretch of it that ran without an `await` runs
-//! here with the client's lock held (a [`Section`]), so no two of them mix; the state's listeners
-//! are told once the stretch is over, in the order of the updates, with no lock held. The comm
-//! (`ReplayCommunication`) and playback's status (`ReplayPlaybackStatus`) are the JSON values the
-//! TypeScript's objects are, the comm's keys in its order.
+//! The client works as one thread would: every stretch of work that runs without waiting holds the
+//! client's lock (a [`Section`]), so no two of them mix; the state's listeners are told once the
+//! stretch is over, in the order of the updates, with no lock held. The comm
+//! (`ReplayCommunication`) and playback's status (`ReplayPlaybackStatus`) are JSON values, the
+//! comm's keys in the order Dolphin has always been given them.
 
 use crate::chain::{detach, remember_runtime, Chain};
 use crate::js::{
@@ -86,7 +84,7 @@ pub struct SpectateClientDeps {
     pub close_on_end: Arc<dyn Fn() -> bool + Send + Sync>,
     /// Spectator chat in the playback Dolphin's window.
     pub chat: Option<SpectatorChat>,
-    /// The TypeScript's `fetch`: the client the requests are made with (none: Node's fetch,
+    /// The client the requests are made with (none: the Node-fetch client,
     /// `ppo_common::node_fetch::global()`, whose connection pool every module's requests share).
     pub http: Option<Arc<Fetch>>,
     pub sleep: Option<Sleep>,
@@ -335,9 +333,9 @@ fn tell(shared: &Shared) {
     }
 }
 
-/// A stretch of the TypeScript that ran without an `await`: the client's state, locked. When it is
-/// over, what the TypeScript did next without anything in between follows (watch() going on after
-/// its stream's welcome), and the state's listeners are told.
+/// A stretch of work that runs without waiting: the client's state, locked. When it is over, what
+/// comes next without anything in between follows (watch() going on after its stream's welcome),
+/// and the state's listeners are told.
 struct Section<'a> {
     inner: Option<MutexGuard<'a, Inner>>,
     shared: &'a Arc<Shared>,
@@ -821,7 +819,7 @@ impl SpectateClient {
         &self.shared.deps
     }
 
-    /// The TypeScript's `this.fetch`: the deps' one, or Node's.
+    /// The fetch the requests are made with: the deps' one, or the shared Node-fetch client.
     fn fetch(&self) -> &Fetch {
         self.shared.http.as_deref().unwrap_or_else(|| ppo_common::node_fetch::global())
     }
@@ -1141,8 +1139,8 @@ impl SpectateClient {
                 Some(game) => format!("?game={}&chunk={}&builds=1", string_of(game), string_of(&number_value(ws.chunk + 1.0))),
             }
         };
-        // A watch stopped before this point is not heard of here (the TypeScript listens for an
-        // abort that has already been): this connection then goes on to its own end.
+        // A watch stopped before this point is not heard of here (an abort listener added after the
+        // abort is never called): this connection then goes on to its own end.
         let listening = !w.run.aborted();
         let stopped = || {
             let run = w.run.clone();
@@ -1204,7 +1202,7 @@ impl SpectateClient {
             };
             idle = self.timer(Timer::Idle, IDLE_TIMEOUT_MS);
             buf.push_str(&decoder.decode(&chunk).replace("\r\n", "\n").replace('\r', "\n"));
-            // Everything this read brought is handled in one go, as one turn of the TypeScript's loop.
+            // Everything this read brought is handled in one go, as one turn of the read loop.
             let mut s = self.section();
             if listening && w.run.aborted() {
                 return Err(StreamEnd::aborted());
@@ -1343,7 +1341,7 @@ impl SpectateClient {
             match self.watch_known(&w.uid, next.get("id"), Some(next.clone())).await {
                 Ok(r) if r.ok() => return,
                 Ok(_) => {}
-                // (The TypeScript's promise is rejected here, and nobody hears of it.)
+                // (The failure ends this here, and nobody hears of it.)
                 Err(_) => return,
             }
         }
