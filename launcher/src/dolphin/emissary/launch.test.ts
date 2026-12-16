@@ -9,11 +9,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   bootFileGameConfig,
   configInterpolates,
+  emissaryConfig,
   getTomlValue,
   netplayGeckoConfigOf,
   OFFLINE_CODESET,
   prepareEmissaryLaunch,
   readNetplayCodeset,
+  seedPlaybackUserData,
 } from "./launch";
 
 let root: string;
@@ -176,5 +178,34 @@ describe("prepareEmissaryLaunch", () => {
     expect(codes).toBe("offline codes");
     expect(env.BRAWL_SD_VOLATILE_WRITES).toBeUndefined();
     expect(env.BRAWL_EARLY_PRESENT).toBe("0");
+  });
+});
+
+// Emissary's Graphics menu owns this choice; Play preserves it, replays and spectating inherit it.
+describe("Emissary outline settings", () => {
+  it.each([0, 1, 2])("keeps outline choice %i when preparing Play", (mode) => {
+    const existing = `[video]\noutlines = ${mode} # chosen in Emissary\nresolution_multiplier = 3\n`;
+    const prepared = emissaryConfig(existing, "D:/Brawl");
+    expect(getTomlValue(prepared, "video", "outlines")).toBe(String(mode));
+    expect(getTomlValue(prepared, "video", "resolution_multiplier")).toBe("3");
+  });
+
+  it("leaves outlines unset until the player enables them", () => {
+    expect(getTomlValue(emissaryConfig("", "D:/Brawl"), "video", "outlines")).toBeNull();
+  });
+
+  it("refreshes playback's outlines from Play without changing Play's choice", async () => {
+    const play = path.join(root, "outlines-play");
+    const playback = path.join(root, "outlines-playback");
+    await fs.promises.mkdir(play, { recursive: true });
+    for (const mode of [2, 0, 1]) {
+      const config = `[video]\noutlines = ${mode}\n`;
+      await fs.promises.writeFile(path.join(play, "Config.toml"), config);
+      await seedPlaybackUserData(play, playback);
+      const copied = await fs.promises.readFile(path.join(playback, "Config.toml"), "utf8");
+      expect(getTomlValue(emissaryConfig(copied, "D:/Brawl"), "video", "outlines")).toBe(String(mode));
+      await fs.promises.writeFile(path.join(playback, "Config.toml"), "[video]\noutlines = 99\n");
+      expect(await fs.promises.readFile(path.join(play, "Config.toml"), "utf8")).toBe(config);
+    }
   });
 });
