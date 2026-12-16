@@ -21,6 +21,7 @@
       "folder": "Cobalt",
       "codes": ["ddf5a650825fa98d7a81d83351f091aa", "76f206408cd31b2404112978161fe302"],
       "ladder": "cobalt-1.34",
+      "bannedCharacters": [71, 73, 74, 75, 76, 84, 90, 94, 96, 97, 106, 113, 122, 123, 124],
       "layout": {
         "sssLine": [276, -359, 596, -399, 0.8],
         "cardPlates": [-22.6, 14.5, 4.3],

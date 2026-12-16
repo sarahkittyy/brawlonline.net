@@ -346,6 +346,19 @@ draws its single games' random stages from too, as every game's do
 place (the strip along the top between BACK and "STAGE SELECT"), its bar's windows and its
 buttons as words; its cards are P+'s.
 
+### Cobalt's banned characters (2026-12-16)
+
+Cobalt 1.35's entry bans 15 characters online (`bannedCharacters`), as Giga Bowser and Wario-Man
+are banned on every build: a lock-in with L held on their slot plays the slot's own character.
+They are all off Cobalt's roster (`CSSRoster.dat`); each is a hold-L load or a hidden fighter. On
+Cobalt a BrawlEx kind is its CSS id and fighter id (`pf/BrawlEx/FighterXX.dat`, folder name):
+`0x47` royspecial, `0x49` hector, `0x4A` metalsonic, `0x4B` godzilla, `0x4C` falcospecial, `0x54`
+marisa, `0x5A` shulk, `0x5E` daisy, `0x60` knucklesc (its FighterConfig is on the card but its
+fighter folder is not, so it crashes), `0x61` ikeu, `0x6A` swordganon, `0x71` palutena, `0x7A`
+wolfspecial, `0x7B` terry, `0x7C` drmario. Kirby's L-load, Knuckle Joe (`0x5F`), is not on the
+list and still plays (`test_cobalt_l_loads_lock_in_with_l_held`). An old Dolphin or recomp core
+that does not pass the list on to the game plays them as before.
+
 ### Cobalt's stages (the user's Ranked list, 2026-12-10)
 
 Stage kinds as Cobalt's stage slots number them (launcher `common/game_stages.ts`):

@@ -890,9 +890,11 @@ def test_cobalt_l_loads_lock_in_with_l_held(backend: OnlineBackend, dolphin: Cal
                                             gpu_backend: str) -> None:
     """Bug report #631: no L-load of Cobalt was played online. Cobalt plays a slot's L-load when L
     is held as its CSS is left, which the online CSS never is. On the Unranked CSS, START with L
-    held locks Mario in as his L-load (the slot Cobalt's table has for him), START alone and START
-    with R held (Cobalt's AltR costume button, which its codeset takes out of the L-load check) as
-    Mario, and Bowser with L held as Bowser (his L-load is Giga Bowser, banned online)."""
+    held locks Kirby in as his L-load (the slot Cobalt's table has for him: Knuckle Joe), START
+    alone and START with R held (Cobalt's AltR costume button, which its codeset takes out of the
+    L-load check) as Kirby, and Bowser and Mario with L held as themselves: Bowser's L-load is
+    Giga Bowser, banned online everywhere, and Mario's Dr. Mario (0x7C) is one of the L-loads and
+    hidden fighters Cobalt's entry in mm's games table bans (`bannedCharacters`)."""
     u = backend.create_user("liza", "LIZA")
     g = _boot(dolphin, "cobalt-lload", backend, u, gpu_backend, "cobalt-l-loads", "record")
     _shots("cobalt-l-loads", g)
@@ -904,15 +906,17 @@ def test_cobalt_l_loads_lock_in_with_l_held(backend: OnlineBackend, dolphin: Cal
         pytest.skip("Cobalt's hold-shield L-loads")
     blk = ppom.find_block(g.c)
     kinds = _slot_kinds(g)
-    mario, bowser = B.CSS_ID["mario"], B.CSS_ID["bowser"]
-    alt = table[mario]
-    assert alt != mario and kinds[alt] in ppom.read_build(g.c, blk)["char_kinds"], (hex(alt), hex(kinds[alt]))
+    kirby, mario, bowser = B.CSS_ID["kirby"], B.CSS_ID["mario"], B.CSS_ID["bowser"]
+    alt = table[kirby]
+    assert alt != kirby and kinds[alt] in ppom.read_build(g.c, blk)["char_kinds"], (hex(alt), hex(kinds[alt]))
     assert kinds[table[bowser]] == 0x2C, hex(table[bowser])   # Giga Bowser
-    for name, slot, pads, want in (("mario-L", mario, HOLD_L_START, (alt, kinds[alt])),
-                                   ("mario", mario, [{"buttons": ["START"], "hold": 8}, {"hold": 30}],
-                                    (mario, B.CHAR_KIND["mario"])),
-                                   ("mario-R", mario, HOLD_R_START, (mario, B.CHAR_KIND["mario"])),
-                                   ("bowser-L", bowser, HOLD_L_START, (bowser, B.CHAR_KIND["bowser"]))):
+    assert table[mario] == 0x7C, hex(table[mario])            # Dr. Mario
+    for name, slot, pads, want in (("kirby-L", kirby, HOLD_L_START, (alt, kinds[alt])),
+                                   ("kirby", kirby, [{"buttons": ["START"], "hold": 8}, {"hold": 30}],
+                                    (kirby, B.CHAR_KIND["kirby"])),
+                                   ("kirby-R", kirby, HOLD_R_START, (kirby, B.CHAR_KIND["kirby"])),
+                                   ("bowser-L", bowser, HOLD_L_START, (bowser, B.CHAR_KIND["bowser"])),
+                                   ("mario-L", mario, HOLD_L_START, (mario, B.CHAR_KIND["mario"]))):
         B.css_pick_character(g.c, 0, slot)
         g.steps("wait 10")
         n = g.finds()

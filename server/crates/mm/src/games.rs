@@ -394,10 +394,15 @@ mod tests {
         assert_eq!(g.resolve("rex_:747b3fc31200c2aea36293fa91b2c657").unwrap().id, "rex-0.5");
         assert_eq!(g.resolve("rex_:2ca73eed0dbd9a83044d040a74bede71").unwrap().id, "rex-0.5");
         assert_eq!(g.get("rex-0.5").name, "REX 0.5");
-        // REX bans its Metal Mario (an L-load, 0xA1) online; Raturdays plays its rebalanced one, and
-        // the others ban nothing past the game code's own forms.
+        // REX bans its Metal Mario (an L-load, 0xA1) online; Raturdays plays its rebalanced one.
+        // Cobalt bans its L-loads and hidden fighters (Daisy, Palutena, Dr. Mario, the special
+        // Roy/Falco/Wolf, ...; Knuckles 0x60's fighter is not on the card), none on its roster.
         assert_eq!(g.get("rex-0.5").banned_characters, vec![0xA1]);
-        assert!(g.get("rplus").banned_characters.is_empty() && g.get("cobalt-1.35").banned_characters.is_empty());
+        assert!(g.get("rplus").banned_characters.is_empty());
+        assert_eq!(
+            g.get("cobalt-1.35").banned_characters,
+            vec![0x47, 0x49, 0x4A, 0x4B, 0x4C, 0x54, 0x5A, 0x5E, 0x60, 0x61, 0x6A, 0x71, 0x7A, 0x7B, 0x7C]
+        );
         // P+Ex's hash under Cobalt's folder is not Cobalt.
         assert!(g.resolve("Cobalt:812d2df3a26681ce57c335c54e675a8a").is_err());
         assert_eq!(g.resolve("nonsense"), Err(UnknownGame("nonsense".into())));
