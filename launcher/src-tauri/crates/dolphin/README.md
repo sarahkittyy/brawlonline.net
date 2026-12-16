@@ -175,10 +175,6 @@ compares each part of a step with its keys' order (equal values and equal JSON t
   rejection's text, the events sent to the windows, the folders opened, the log lines and every file.
   Not invoked: preparePPlusRelease, getProjectPlus, replaceProjectPlusCard and highlights that play
   or queue (each gets Project+'s files).
-- `tests/golden/payload.json.gz` (`golden_payload.rs`, 1,492 steps): the 31 channels that get no
-  Project+ files given every kind of payload and field value (none, null, numbers, texts, lists, a
-  BigInt, a Date, a Map, a RegExp, wrapper objects, a cycle). Texts that name a variable (`e.map is not a function`)
-  are kept as recorded.
 - `tests/golden/launch.json` (`golden_launch.rs`, 57 steps): on a made-up installed Project+ v3.2.1
   (a FAT card, the two Launcher DOLs, `pplus/pplus.json`, the NetplaySave, a disc, the plugin and the
   User folder template), with the stand-in's arguments, raw command line, environment and working

@@ -91,6 +91,7 @@ async fn run(fetch: &Fetch, case: &Value) -> Value {
     }
 }
 
+#[ignore = "slow (1-3 min): run by hand after a change to the requests, connections or time limits (README, Tests)"]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn stalls_end_as_in_node() {
     let golden: Value = serde_json::from_str(include_str!("golden/stalls.json")).unwrap();

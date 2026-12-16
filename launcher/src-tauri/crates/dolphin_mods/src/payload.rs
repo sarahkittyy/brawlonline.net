@@ -2,8 +2,7 @@
 //! which the endpoints' code takes as JavaScript takes it (a property of a number is `undefined`, a
 //! template literal writes a value's `String`, Node's path functions refuse what is no text): what
 //! setup.rs's handlers and the manager's methods they call do with a value of another shape than the
-//! page's ipc.ts names, with V8's and Node's texts. Checked by tests/golden_payload.rs against
-//! tests/golden/payload.json.
+//! page's ipc.ts names, with V8's and Node's texts.
 //!
 //! The texts that name a variable use esbuild's minified names (`e.trim is not a function`), as
 //! earlier launchers' bundles wrote them; the source's names would be `code.trim is not a function`.

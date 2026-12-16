@@ -1,0 +1,28 @@
+# cargo-nextest (CI runs `cargo nextest run --profile ci`): every test in a process of its own, as
+# many at once as the runner has CPUs, where `cargo test` ran the ~200 test programs one after
+# another (12 minutes on Linux, 23 on Windows). docs/ci.md, "Launcher tests".
+
+[profile.default]
+# A test still running after 10 minutes is stopped and fails (one waiting on something that never
+# comes would otherwise hold the job until its own timeout). Not shorter: a test that meets
+# connections of the computer to itself held up runs again once they get through
+# (ppo-common's testing::loopback), which on a PC that holds them up can take minutes.
+slow-timeout = { period = "60s", terminate-after = 10 }
+
+[profile.ci]
+fail-fast = false
+failure-output = "immediate-final"
+slow-timeout = { period = "60s", terminate-after = 10 }
+
+[test-groups]
+# ppo-http's stand-in servers listen on fixed ports (19240, 19250, 19400, 20410): one test of the
+# crate at a time, as its README asks of `cargo test -p ppo-http`.
+http-ports = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = "package(ppo-http)"
+test-group = "http-ports"
+
+[[profile.ci.overrides]]
+filter = "package(ppo-http)"
+test-group = "http-ports"

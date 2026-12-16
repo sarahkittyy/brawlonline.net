@@ -2,7 +2,7 @@
 //! which the endpoints' code takes as JavaScript takes it (a property of a number is `undefined`,
 //! `Math.max` converts its argument, Node's path functions refuse what is no text): what the
 //! handlers of setup.rs do with a value of another shape than the page's ipc.ts names, with V8's and
-//! Node's texts. Checked by tests/payload.rs against tests/golden/payload.json.
+//! Node's texts.
 //!
 //! The texts that name a variable use esbuild's minified names (`e.map is not a function`), as
 //! earlier launchers' bundles wrote them; the source's names would be `rootFolders.map is not a

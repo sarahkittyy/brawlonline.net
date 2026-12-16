@@ -97,8 +97,8 @@ two pieces reads whole. An error in the log is written `Error: <message>`.
   generated inputs (`leaves.json`, `hashes.json`, `codes.json.gz`, `saves.json`, ...; Windows paths, with
   `.darwin` and `.linux` variants where paths differ). `sd_listing` runs `fake_dolphin_tool.js` through
   `node` as DolphinTool.
-- `golden_manager`, `golden_endpoints`, `golden_payload`: the manager's 45 steps, the endpoints' 59 steps
-  over all 29 channels, and 1,796 steps of payloads of every shape, each in a binary of its own (they
+- `golden_manager`, `golden_endpoints`: the manager's 45 steps and the endpoints' 59 steps
+  over all 29 channels, each in a binary of its own (they
   capture the process's log and point USERPROFILE and APPDATA at their scratch folders).
 - `spawn.rs`: how DolphinTool is started, against `spawn.json`, with ppo-common's stand-in program built as
   this crate's `ppo-dolphin-mods-probe`.

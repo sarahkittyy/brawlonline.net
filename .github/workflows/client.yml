@@ -289,7 +289,15 @@ jobs:
         env:
           # Two tests' recorded reference data hold local times of this zone.
           TZ: America/New_York
-        run: nice -n 19 cargo test --workspace --no-fail-fast --locked -j "${JOBS:-$(nproc)}"
+          NEXTEST_VERSION: 0.9.154
+          NEXTEST_SHA256: 4168dffaa1d41dd9490c7027e4f59fe654d0a139cebcc96bf418d42c7c4b0e31
+        run: |
+          # cargo-nextest: the tests side by side, each in a process of its own
+          # (launcher/src-tauri/.config/nextest.toml; docs/ci.md, "Launcher tests").
+          curl -fsSL -o "$RUNNER_TEMP/nextest.tar.gz" "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-$NEXTEST_VERSION/cargo-nextest-$NEXTEST_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$NEXTEST_SHA256  $RUNNER_TEMP/nextest.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/nextest" && tar xzf "$RUNNER_TEMP/nextest.tar.gz" -C "$RUNNER_TEMP/nextest"
+          nice -n 19 "$RUNNER_TEMP/nextest/cargo-nextest" nextest run --workspace --locked --profile ci -j "${JOBS:-$(nproc)}"
       - name: Package (Tauri, AppImage)
         working-directory: client/launcher
         run: |
@@ -504,7 +512,7 @@ jobs:
       group: client-windows${{ needs.plugin.outputs.publish != 'true' && '-dry-run' || '' }}
       cancel-in-progress: false
     runs-on: windows-latest
-    # (A cold run builds Dolphin, the program and its tests in release: about two hours at most.)
+    # (A cold run builds Dolphin and the program in release: about two hours at most.)
     timeout-minutes: 240
     env:
       VERSION: ${{ needs.plugin.outputs.version }}
@@ -798,8 +806,79 @@ jobs:
           retention-days: ${{ env.DRY && 7 || 1 }}
           compression-level: 0
           if-no-files-found: error
-      # After the package is uploaded (a dry run's stays there to look at), still before anything is
-      # published: publish needs this job to succeed.
+
+  windows-tests:
+    # The launcher crates' Rust tests on Windows, on a runner of their own beside the windows job
+    # (they need neither Dolphin nor the package); publish needs both. cargo-nextest runs the tests
+    # side by side, each in a process of its own (launcher/src-tauri/.config/nextest.toml). Until
+    # 2026-12-16 they ran at the end of the windows job: `cargo test` built them in release (~14
+    # min, not cached) and ran the ~200 test programs one after another (~23 min).
+    if: ${{ !inputs.windows_from_run }}
+    needs: plugin
+    concurrency:
+      group: client-windows-tests${{ needs.plugin.outputs.publish != 'true' && '-dry-run' || '' }}
+      cancel-in-progress: false
+    runs-on: windows-latest
+    # (A cold run builds every crate and test program.)
+    timeout-minutes: 120
+    env:
+      DRY: ${{ needs.plugin.outputs.publish != 'true' && '-dry-run' || '' }}
+      # The dev profile without debug info or incremental files, so the target folder the cache
+      # keeps holds no .pdb files and no incremental folder (14 GB to ~5 GB on a developer's PC).
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      NEXTEST_VERSION: 0.9.154
+      NEXTEST_SHA256: f87b8ed439cdcee1a9d623a9535babf964ab02854904c8a25380d8bded267b40
+    steps:
+      - name: Long paths
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: actions/cache@v5
+        id: node-modules
+        with:
+          path: launcher/node_modules
+          key: win-node-modules-node${{ env.NODE_VERSION }}-${{ hashFiles('launcher/package-lock.json') }}
+      - name: Launcher dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        working-directory: launcher
+        run: npm ci --no-audit --no-fund
+      - name: Rust toolchain and cargo-nextest
+        id: rust
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          rustc -Vv
+          echo "id=$(rustc -Vv | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          curl -fsSL -o "$RUNNER_TEMP/nextest.tar.gz" "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-$NEXTEST_VERSION/cargo-nextest-$NEXTEST_VERSION-x86_64-pc-windows-msvc.tar.gz"
+          echo "$NEXTEST_SHA256  $RUNNER_TEMP/nextest.tar.gz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/nextest.tar.gz" -C "$HOME/.cargo/bin"
+          cargo nextest --version
+      # Restored from the newest entry of the same Cargo.lock, else of the toolchain; saved after
+      # the tests, also when they fail (the build is what the next run reuses); not by a dry run.
+      - uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            launcher/src-tauri/target
+          key: win-cargo-tests-${{ steps.rust.outputs.id }}-${{ hashFiles('launcher/src-tauri/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            win-cargo-tests-${{ steps.rust.outputs.id }}-${{ hashFiles('launcher/src-tauri/Cargo.lock') }}-
+            win-cargo-tests-${{ steps.rust.outputs.id }}-
+      - name: Build the tests
+        id: build
+        working-directory: launcher/src-tauri
+        shell: pwsh
+        run: |
+          cargo nextest run --workspace --locked --no-run
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Rust tests (the launcher's crates)
         working-directory: launcher/src-tauri
         shell: pwsh
@@ -807,10 +886,17 @@ jobs:
           # Two tests' recorded reference data hold local times of this zone; the runner is thrown
           # away after the job.
           tzutil /s "Eastern Standard Time"
-          # The release profile, whose dependencies the package's build just made (one profile in
-          # the cache instead of two).
-          cargo test --workspace --release --no-fail-fast --locked
+          cargo nextest run --workspace --locked --profile ci
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/cache/save@v5
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && !env.DRY }}
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            launcher/src-tauri/target
+          key: win-cargo-tests-${{ steps.rust.outputs.id }}-${{ hashFiles('launcher/src-tauri/Cargo.lock') }}-${{ github.run_id }}
 
   mac-runner:
     # Where the macOS build runs: Sarah's Mac when its runner answers, Namespace otherwise
@@ -1073,11 +1159,12 @@ jobs:
     # Linux (x86_64) and Windows. The arm64 Linux build is published by publish-linux-arm64, the
     # macOS build by client-mac-publish.yml once Apple
     # accepts it. Finishing another run (windows_from_run): that run's Windows build.
-    needs: [plugin, linux, windows]
+    needs: [plugin, linux, windows, windows-tests]
     # Not in a dry run (the header).
     if: >-
       ${{ !cancelled() && needs.plugin.outputs.publish == 'true' && needs.linux.result == 'success' &&
-      (needs.windows.result == 'success' || (inputs.windows_from_run && needs.windows.result == 'skipped')) }}
+      (needs.windows.result == 'success' || (inputs.windows_from_run && needs.windows.result == 'skipped')) &&
+      (needs.windows-tests.result == 'success' || (inputs.windows_from_run && needs.windows-tests.result == 'skipped')) }}
     concurrency:
       group: client-publish
       cancel-in-progress: false

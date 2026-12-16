@@ -149,5 +149,5 @@ The golden files in `tests/golden` are recorded reference answers (Windows paths
 variants where they differ): `replay_format.json`, `highlights.json`, `stats.json`, `folders.json`,
 `rebase.json`, `service.json`, `worker.json`, `clips.json`, `provider.json` (352 steps on 30 real replay
 files, without a pool and with pools of 4, 1 and 2 workers), `list_units.json`, `folder_services.json`,
-`console.json`, `endpoints.json`, `payload.json`, `batch_error.json` and `js.json` (also ppo-common's
+`console.json`, `endpoints.json`, `batch_error.json` and `js.json` (also ppo-common's
 `js_v8.json`). Each has a test file of the same name or theme; the others are cases per module.

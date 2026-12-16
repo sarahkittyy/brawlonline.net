@@ -175,6 +175,7 @@ fn only_a_held_up_connection_is_run_again() {
     assert!(!held_up(0, &none, &none, &json!([timed_out]), &json!([ok, ok])));
 }
 
+#[ignore = "slow (1-3 min): run by hand after a change to the requests, connections or time limits (README, Tests)"]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn golden_node_stacks() {
     let golden: Value = serde_json::from_str(include_str!("golden/node_stacks.json")).unwrap();

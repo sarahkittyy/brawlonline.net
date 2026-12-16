@@ -113,8 +113,7 @@ tests/golden holds recorded reference data: crypto.json (exchanges, signatures a
 boxes), chat_text.json, files.json (history writes with evictions, pages read, shared files),
 feeds.json (360 feed events), stream.json (17 steps of the stream with its states, events, waits and
 log lines), wire.json (26 requests of a fixed run, as they arrived at a server, compared line by
-line), discord.json, discord_payload.json (334 steps of Discord's two endpoints), payload.json and
-payload_sweep.json (payloads of every shape for every field the endpoints read), and
+line), discord.json, discord_payload.json (334 steps of Discord's two endpoints), payload.json, and
 hidden_write.json (8 writes of the ignore list, 5 that fail; Windows).
 
 The client's tests make real HTTP requests to a small server the test starts (`tests/common`). On

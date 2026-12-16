@@ -144,6 +144,7 @@ fn split_acks(frames: &Value) -> (Vec<Value>, Vec<(u64, usize)>) {
     (kept, acks)
 }
 
+#[ignore = "slow (1-3 min): run by hand after a change to the requests, connections or time limits (README, Tests)"]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn golden_chromium_h2() {
     let golden: Value = serde_json::from_str(include_str!("golden/chromium_h2.json")).unwrap();

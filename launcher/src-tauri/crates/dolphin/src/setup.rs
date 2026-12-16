@@ -279,8 +279,8 @@ fn version_states(m: DolphinManager) -> BoxFuture<'static, IpcResult<crate::mana
 }
 
 /// `setupDolphinIpc({ dolphinManager })`: registers the module's channels and sends the manager's events to the page.
-/// Returns the manager (`{ dolphinManager }`). Every handler takes its payload as the page sent it (any value:
-/// tests/golden_payload.rs); a text of V8's that names a variable has the short name the page has always been
+/// Returns the manager (`{ dolphinManager }`). Every handler takes its payload as the page sent it (any value);
+/// a text of V8's that names a variable has the short name the page has always been
 /// answered with (`e.map is not a function`).
 pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinManager, host: Arc<dyn DolphinIpcHost>) -> DolphinManager {
     let sent = events.clone();

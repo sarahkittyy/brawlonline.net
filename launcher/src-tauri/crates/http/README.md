@@ -203,6 +203,10 @@ again; the tests make the same calls through this crate against the same servers
   through each stack.
 - `socket_path` (Windows only): a request over a named pipe.
 
+`golden_node`, `golden_chromium`, `golden_h2` and `golden_stalls` are `#[ignore]` (each takes 1 to 3 minutes,
+together most of the launcher's test time): run them after a change to this crate's requests, connections or
+time limits, `cargo test -p ppo-http -- --ignored`.
+
 The stand-in servers listen from ports 19240, 19250, 19400 and 20410: run one `cargo test -p ppo-http` at a
 time.
 

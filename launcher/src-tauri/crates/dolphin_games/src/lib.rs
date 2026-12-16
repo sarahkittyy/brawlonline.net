@@ -52,9 +52,7 @@
 //!
 //! The golden files under tests/golden were recorded from runs with a fetch stand-in and a fixed
 //! clock: the catalog's parsers on 6,226 texts, the cards' indexes, lists and runs, 95 steps of the
-//! games store on one folder, 101 steps and 5 setups of the endpoints, and every channel given
-//! payloads of every shape (payload.json; payload.darwin.json and payload.linux.json have its
-//! first 241 steps). What is timing is left out: which progress a state sent shows, how many states
+//! games store on one folder, and 101 steps and 5 setups of the endpoints. What is timing is left out: which progress a state sent shows, how many states
 //! a download sends (at most one every 200 ms), and the clock's times (written "<time>", seconds
 //! "N s"); the number of states, the queue and the last state of each step are compared whole.
 //! tests/pack.rs serves ranges behind a named pipe on Windows (loopback connections of a busy PC

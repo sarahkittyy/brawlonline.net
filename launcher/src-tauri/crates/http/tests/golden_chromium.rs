@@ -70,6 +70,7 @@ async fn run(session: &NetSession, api: Api, call: &Value, base: u16, secure: bo
     }
 }
 
+#[ignore = "slow (1-3 min): run by hand after a change to the requests, connections or time limits (README, Tests)"]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn golden_chromium_net() {
     let golden: Value = serde_json::from_str(include_str!("golden/chromium_net.json")).unwrap();

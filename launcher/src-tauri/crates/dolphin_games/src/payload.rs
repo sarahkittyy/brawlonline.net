@@ -2,8 +2,7 @@
 //! which the endpoints take as JavaScript takes it (a property of a number is `undefined`, a
 //! template literal writes a value's `String`, a path function refuses what is no text). What the
 //! handlers and the games manager's methods they call do with a value of another shape than
-//! ipc.ts names, with V8's and Node's texts. Checked by tests/golden/payload.rs against
-//! tests/golden/payload.json. (The same reads as ppo-dolphin-mods' payload.rs, which depends on
+//! ipc.ts names, with V8's and Node's texts. (The same reads as ppo-dolphin-mods' payload.rs, which depends on
 //! this crate.)
 //!
 //! The texts that name a variable use the short names the page has always been answered with
