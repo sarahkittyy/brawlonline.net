@@ -234,8 +234,13 @@ pub async fn set_config_value(user_data: &str, section: &str, key: &str, value: 
 /// rectangle when it is known (`<comm>.window.json`'s x, y, width, height), not in the display mode of the
 /// player's Config.toml copied in (fullscreen by default), which showed the game over the whole screen until it
 /// placed itself in the cell.
+/// It renders at its window's size (`resolution_multiplier = 0`, which follows the window when its cell is
+/// zoomed) and without frame interpolation, not at the player's own settings: four cells at 1080 lines with
+/// 240 fps interpolation, each shown in about 640x360, loaded the PC heavily (board card, 2026-12-16; §2.7).
 pub fn multiview_window_config(text: &str, rect: Option<(i64, i64, u64, u64)>) -> String {
     let mut text = set_toml_value(text, "video", "display_mode", &toml_string("windowed"));
+    text = set_toml_value(&text, "video", "resolution_multiplier", "0");
+    text = set_toml_value(&text, "video", "frame_interpolation_fps", "0");
     if let Some((x, y, width, height)) = rect.filter(|r| r.2 > 0 && r.3 > 0) {
         text = set_toml_value(&text, "video", "window_x", &x.to_string());
         text = set_toml_value(&text, "video", "window_y", &y.to_string());

@@ -276,15 +276,16 @@ mod launch_config {
     }
 
     #[test]
-    fn a_multiview_cell_opens_as_a_window_at_its_cell() {
-        let text = "[video]\ndisplay_mode = \"borderless\"\nwindow_x = 5\nresolution_multiplier = 2.25\n";
+    fn a_multiview_cell_opens_as_a_window_at_its_cell_and_renders_at_its_size() {
+        let text = "[video]\ndisplay_mode = \"borderless\"\nwindow_x = 5\nresolution_multiplier = 2.25\nmsaa = 4\nframe_interpolation_fps = 240\n";
         assert_eq!(
             multiview_window_config(text, Some((-1270, 40, 634, 357))),
-            "[video]\ndisplay_mode = \"windowed\"\nwindow_x = -1270\nresolution_multiplier = 2.25\nwindow_y = 40\nwindow_width = 634\nwindow_height = 357\n"
+            "[video]\ndisplay_mode = \"windowed\"\nwindow_x = -1270\nresolution_multiplier = 0\nmsaa = 4\nframe_interpolation_fps = 0\nwindow_y = 40\nwindow_width = 634\nwindow_height = 357\n"
         );
-        // No rectangle yet (or an empty one): only out of fullscreen.
-        assert_eq!(multiview_window_config("", None), "[video]\ndisplay_mode = \"windowed\"\n");
-        assert_eq!(multiview_window_config("", Some((0, 0, 0, 10))), "[video]\ndisplay_mode = \"windowed\"\n");
+        // No rectangle yet (or an empty one): only out of fullscreen, at its window's size.
+        let only = "[video]\ndisplay_mode = \"windowed\"\nresolution_multiplier = 0\nframe_interpolation_fps = 0\n";
+        assert_eq!(multiview_window_config("", None), only);
+        assert_eq!(multiview_window_config("", Some((0, 0, 0, 10))), only);
     }
 
     #[test]

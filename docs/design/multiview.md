@@ -64,6 +64,14 @@ Each cell's game reads `<comm>.window.json` (`ReplayPlayback.h` `WindowPlacement
 
 Open (§7): a small scoreboard per cell (names, flags, set score, game number) drawn by the launcher from `/v1/live`.
 
+### 2.7 Load, and the recomp a cell needs
+
+Four games at once must not take the PC over (board card, 2026-12-16: four EmissaryRecomp cells, each at the player's 1080-line render, MSAA 4x and 240 fps frame interpolation in a ~640x360 window, while all four caught up to live at full speed; the launcher's own process got no CPU for 3 s).
+
+- A cell renders at its window's size, which follows a zoom: the recomp's cell Config.toml gets `resolution_multiplier = 0` and `frame_interpolation_fps = 0` (`multiview_window_config`); a Dolphin cell is started with `-C Graphics.Settings.InternalResolution=0` (Auto). MSAA and the rest stay the player's.
+- A cell's game process starts below normal priority (`SpawnOptions.below_normal`, both engines). The recomp raises itself above normal at its start unless it was started below normal, so the catch-ups no longer starve the launcher, the desktop or OBS; they still take every spare core.
+- Only an EmissaryRecomp that places itself in its cell plays one (feature `multiview`, its log line "Multiview: the window at", v0.7.25 on). An older one ignored `<comm>.window.json` and opened an ordinary framed window at the cell's rectangle (from its Config.toml), movable and at least 640x480; with it the cell plays in Dolphin ("Playing back in Dolphin, not EmissaryRecomp: ... can't play a Multiview cell"), and Play or Update brings the newer recomp. Playback never waits for a download (§1).
+
 ## 3. Sound and focus
 
 - **Background Audio** (§5) off: a game is silent while its window isn't in focus.

@@ -96,11 +96,12 @@ struct Ci {
     split: bool,
     images: bool,
     plus_family: bool,
+    multiview: bool,
 }
 
 impl Default for Ci {
     fn default() -> Self {
-        Ci { core: true, playback: true, split: false, images: false, plus_family: false }
+        Ci { core: true, playback: true, split: false, images: false, plus_family: false, multiview: false }
     }
 }
 
@@ -109,12 +110,13 @@ impl Default for Ci {
 /// since the older CPUs' engine has a download of its own (its loader answers --engine).
 fn ci_zip(marker: &str, o: Ci) -> Vec<u8> {
     let exe = format!(
-        "exe {marker} BRAWL_SD_VOLATILE_WRITES{}{}{}{}{}",
+        "exe {marker} BRAWL_SD_VOLATILE_WRITES{}{}{}{}{}{}",
         if o.core { " BRAWL_ONLINE_CORE" } else { "" },
         if o.core && o.playback { " BRAWL_ONLINE_REPLAY_COMM" } else { "" },
         if o.core && o.plus_family { " BRAWL_ONLINE_BOOT_FILE" } else { "" },
         if o.split { " --engine" } else { "" },
         if o.images { " --probe-disc" } else { "" },
+        if o.core && o.multiview { " Multiview: the window at {},{} {}x{}{}{}" } else { "" },
     );
     let v3 = format!("v3 {marker}");
     let mut files: Vec<(&str, &str)> = vec![("EmissaryRecomp/WiiCompiled.exe", &exe)];
@@ -1190,6 +1192,17 @@ mod emissary_recomp {
         e.set_latest(published("v0.7.3", ci_zip("0.7.3", Ci { plus_family: true, ..Ci::default() })));
         em.install().await.unwrap();
         assert_eq!(prepared_version(&em.prepare_for_playback(true).await.unwrap()), "v0.7.3");
+        // A Multiview cell: only a release that places itself in its cell (its log line, EmissaryRecomp v0.7.25);
+        // an older one opened a framed window there, so Dolphin plays the cell. Its replays still play in it.
+        assert_eq!(
+            em.prepare_for_playback_in(false, "multiview-1").await.unwrap(),
+            why("v0.7.3 can't play a Multiview cell (it opens a framed window there)")
+        );
+        assert_eq!(prepared_version(&em.prepare_for_playback(false).await.unwrap()), "v0.7.3");
+        e.set_latest(published("v0.7.4", ci_zip("0.7.4", Ci { multiview: true, ..Ci::default() })));
+        em.install().await.unwrap();
+        let cell = em.prepare_for_playback_in(false, "multiview-1").await.unwrap();
+        assert_eq!(cell, Prepared::Exe { exe: join(&[em.root(), "multiview-1", "program", "WiiCompiled.exe"]), version: "v0.7.4".into() });
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1449,6 +1462,7 @@ mod release_manifest_and_features {
             snapshot_maker: v["snapshotMaker"] == true,
             save_content: v["saveContent"] == true,
             switch_snapshots: v["switchSnapshots"] == true,
+            multiview: v["multiview"] == true,
         };
         ppo_common::assert_json_eq!(f.to_value(), v);
         f
@@ -1482,6 +1496,9 @@ mod release_manifest_and_features {
         // One that keeps game switch snapshots on its own platform (off Windows, makers run only with it).
         std::fs::write(join(&[&d, "WiiCompiled"]), "BRAWL_ONLINE_CORE BRAWL_ONLINE_SWITCH_SNAPSHOTS").unwrap();
         assert!(release_features(&d).await.switch_snapshots);
+        // One that places a Multiview cell's window (its log line, EmissaryRecomp v0.7.25).
+        std::fs::write(join(&[&d, "WiiCompiled"]), "BRAWL_ONLINE_CORE Multiview: the window at {},{} {}x{}{}{}").unwrap();
+        assert!(release_features(&d).await.multiview);
         // macOS: Emissary.app/Contents/MacOS/Emissary.
         let macos = join(&[&d, "MacOS"]);
         std::fs::create_dir(&macos).unwrap();

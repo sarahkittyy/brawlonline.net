@@ -295,7 +295,7 @@ impl DolphinManager {
             env_of(&env, "BRAWL_ONLINE_CORE").unwrap_or("undefined"),
             env_of(&env, "BRAWL_ONLINE_BOOT_FILE").unwrap_or("none"),
         ));
-        let instance = DolphinInstance::new(&exe, Vec::new(), SpawnOptions { env: Some(env), cwd: Some(node_path::dirname(&exe)), ignore_output: true });
+        let instance = DolphinInstance::new(&exe, Vec::new(), SpawnOptions { env: Some(env), cwd: Some(node_path::dirname(&exe)), ignore_output: true, below_normal: false });
         let weak = self.weak();
         let close_emissary = emissary.clone();
         let logs = node_path::join(&[installation.user_folder(), "Logs"]);

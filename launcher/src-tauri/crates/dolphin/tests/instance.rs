@@ -75,7 +75,7 @@ mod playback_dolphin_instance {
             &user,
             STAND_IN,
             reporter(&out),
-            SpawnOptions { env: Some(vec![("BRAWL_ONLINE_CORE".into(), "core".into())]), cwd: Some(user.clone()), ignore_output: false },
+            SpawnOptions { env: Some(vec![("BRAWL_ONLINE_CORE".into(), "core".into())]), cwd: Some(user.clone()), ignore_output: false, below_normal: false },
             Some("BRAWL_ONLINE_REPLAY_COMM".into()),
         );
         run(&instance).await;

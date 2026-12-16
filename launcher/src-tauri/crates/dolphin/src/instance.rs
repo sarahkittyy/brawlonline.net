@@ -86,6 +86,10 @@ pub struct SpawnOptions {
     pub cwd: Option<String>,
     /// No pipes for its output (EmissaryRecomp keeps its own console.log, and writes a lot).
     pub ignore_output: bool,
+    /// Started below normal priority (set_below_normal_priority): a Multiview cell's game, so four of them
+    /// catching up to live at full speed leave the rest of the PC its share (EmissaryRecomp raises itself
+    /// above normal unless it starts below it).
+    pub below_normal: bool,
 }
 
 /// A `close` listener: `(code, signal)`. Its future is started as an async listener is.
@@ -259,6 +263,9 @@ impl DolphinInstance {
             Ok(child) => child,
             Err(err) => return Err(self.spawn_failed(&err, &executable_path, platform)),
         };
+        if opts.below_normal {
+            set_below_normal_priority(&child);
+        }
         let pid = child.id();
         {
             let mut state = self.0.process.lock().unwrap();

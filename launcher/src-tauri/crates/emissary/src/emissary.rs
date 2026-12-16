@@ -318,10 +318,14 @@ pub struct EmissaryFeatures {
     /// Windows, no snapshot maker runs without it: one booted the game hidden, kept nothing and ran
     /// until it was ended 2 minutes later, every hour, with a Dock icon on macOS).
     pub switch_snapshots: bool,
+    /// It plays a Multiview cell: placed without a frame at its cell from `<comm>.window.json` (its log line
+    /// "Multiview: the window at", EmissaryRecomp 984aa3f, v0.7.25). An older one ignores that file and
+    /// opens an ordinary window there, framed and movable, so a cell plays in Dolphin instead.
+    pub multiview: bool,
 }
 
 /// The features' keys and the marker each is found by, in FEATURE_MARKERS' order.
-pub const FEATURE_MARKERS: [(&str, &str); 9] = [
+pub const FEATURE_MARKERS: [(&str, &str); 10] = [
     ("readOnlyCard", "BRAWL_SD_VOLATILE_WRITES"),
     ("core", "BRAWL_ONLINE_CORE"),
     ("playback", "BRAWL_ONLINE_REPLAY_COMM"),
@@ -331,6 +335,7 @@ pub const FEATURE_MARKERS: [(&str, &str); 9] = [
     ("snapshotMaker", "AURORA_HIDDEN_WINDOW"),
     ("saveContent", "save content {:016x}"),
     ("switchSnapshots", "BRAWL_ONLINE_SWITCH_SNAPSHOTS"),
+    ("multiview", "Multiview: the window at"),
 ];
 
 impl EmissaryFeatures {
@@ -346,6 +351,7 @@ impl EmissaryFeatures {
             "snapshotMaker" => self.snapshot_maker,
             "saveContent" => self.save_content,
             "switchSnapshots" => self.switch_snapshots,
+            "multiview" => self.multiview,
             _ => false,
         }
     }
@@ -361,6 +367,7 @@ impl EmissaryFeatures {
             "snapshotMaker" => self.snapshot_maker = true,
             "saveContent" => self.save_content = true,
             "switchSnapshots" => self.switch_snapshots = true,
+            "multiview" => self.multiview = true,
             _ => {}
         }
     }
@@ -1493,6 +1500,10 @@ impl EmissaryRecomp {
         }
         if plus_family && !self.plays_plus_family(&version, &exe).await {
             return Ok(Prepared::why(format!("{version} can't play mods of Project+")));
+        }
+        // Not waited for either: the cell plays in Dolphin, which places it, until Play (or Update) brings a newer one.
+        if EMISSARY_MULTIVIEW_FOLDERS.contains(&name) && !self.has_feature(&current, &exe, "multiview").await {
+            return Ok(Prepared::why(format!("{version} can't play a Multiview cell (it opens a framed window there)")));
         }
         let version_dir = self.version_dir(&version);
         let program = node_path::relative(&version_dir, &exe);

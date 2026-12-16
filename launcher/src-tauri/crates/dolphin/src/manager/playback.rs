@@ -531,6 +531,11 @@ impl DolphinManager {
             textures,
         })
         .map_err(from_dolphin)?;
+        // A Multiview cell renders at its window's size (Auto, which follows a zoom), not at the player's
+        // internal resolution: four games at it, each shown in a quarter of the window, loaded the PC (§2.7).
+        if id.starts_with("multiview-") {
+            params.extend(["-C".to_owned(), "Graphics.Settings.InternalResolution=0".to_owned()]);
+        }
         if let Some(render) = &render {
             params.extend(build_render_dolphin_args(*render));
             map_set(&mut self.state().render_settings, id, render_text(render));
@@ -547,6 +552,8 @@ impl DolphinManager {
             _ => None,
         };
         let user_data = self.user_data();
+        // A Multiview cell's game runs below normal priority (docs/design/multiview.md §2.7).
+        let below_normal = id.starts_with("multiview-");
         let playback_instance = match &recomp {
             Some(recomp) => {
                 let core = recomp.env.iter().find(|(k, _)| k == "BRAWL_ONLINE_CORE").map_or("undefined", |(_, v)| v.as_str());
@@ -555,13 +562,13 @@ impl DolphinManager {
                     &user_data,
                     &recomp.exe,
                     Vec::new(),
-                    SpawnOptions { env: Some(recomp.env.clone()), cwd: Some(node_path::dirname(&recomp.exe)), ignore_output: true },
+                    SpawnOptions { env: Some(recomp.env.clone()), cwd: Some(node_path::dirname(&recomp.exe)), ignore_output: true, below_normal },
                     Some("BRAWL_ONLINE_REPLAY_COMM".to_owned()),
                 )
             }
             None => {
                 LOG.info(format!("Launching playback dolphin at path: {dolphin_path} {}", params.join(" ")));
-                PlaybackDolphinInstance::new(&user_data, dolphin_path, params, SpawnOptions::default(), None)
+                PlaybackDolphinInstance::new(&user_data, dolphin_path, params, SpawnOptions { below_normal, ..Default::default() }, None)
             }
         };
         map_set(&mut self.state().playback_engines, id, engine);
