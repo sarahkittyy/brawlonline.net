@@ -1,4 +1,4 @@
-//! main/gpu_driver_events.ts: the graphics driver's errors and resets from the system's own log,
+//! The graphics driver's errors and resets from the system's own log,
 //! for gpu-driver-events.txt of a logs zip.
 
 use crate::js_regex::{is_space, DOT, NOT_S, S};
@@ -82,7 +82,7 @@ pub fn driver_event_lines_in(xml: &str, local: &dyn Fn(f64) -> [i64; 6]) -> Vec<
         let created = tag(event, regex(&CREATED, || r"<TimeCreated SystemTime='([^']*)'".into()));
         let when = match &created {
             Some(created) => {
-                // new Date(created): the time format of the event log (PORT_NOTES.md for other spellings).
+                // new Date(created): the time format of the event log (README.md for other spellings).
                 let ms = ppo_dolphin_base::js::date_parse(created);
                 if ms.is_nan() {
                     created.clone()

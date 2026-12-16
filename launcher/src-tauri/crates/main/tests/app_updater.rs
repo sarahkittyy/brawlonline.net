@@ -1,5 +1,5 @@
-//! The cases of main/app_updater.test.ts under the same names. electron-updater's autoUpdater is a
-//! stand-in whose checks the tests answer, as in the original; the clock is tokio's, stopped.
+//! The AppUpdater's cases. The update engine is a stand-in whose checks the tests answer; the clock
+//! is tokio's, stopped.
 
 mod common;
 
@@ -594,7 +594,7 @@ fn says_so_when_the_installer_left_none() {
 // What the constructor sets electron-updater up with.
 
 #[tokio::test(start_paused = true)]
-async fn the_engine_is_set_up_as_the_original_sets_electron_updater_up() {
+async fn the_engine_is_set_up_as_the_launcher_needs() {
     let rig = rig();
     let config = rig.engine.config.lock().unwrap().clone().unwrap();
     let mac_download_only = cfg!(target_os = "macos") && rig.updater.mode() == ppo_common::launcher_update::LauncherUpdateMode::Download;

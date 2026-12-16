@@ -1,5 +1,3 @@
-//! main/check_iso.ts.
-
 use crate::error::MainError;
 use crate::verify_iso::verify_iso_cached;
 use futures::future::{BoxFuture, FutureExt, Shared};

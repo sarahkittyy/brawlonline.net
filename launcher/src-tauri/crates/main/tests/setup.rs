@@ -1,5 +1,5 @@
-//! main/setup.ts has no test file. These run the endpoints `setup` registers with stand-ins for
-//! the other modules' managers, the app and the network (nothing here leaves the PC).
+//! The endpoints `setup` registers, run with stand-ins for the other modules' managers, the app and
+//! the network (nothing here leaves the PC).
 
 mod common;
 
@@ -325,7 +325,7 @@ async fn the_modules_endpoints_are_registered_and_the_apps_are_left() {
 }
 
 #[tokio::test]
-async fn system_txt_has_the_originals_lines_in_order() {
+async fn system_txt_has_its_lines_in_order() {
     let text = system_info(&rig("linux").deps_for_text).await;
     assert_eq!(
         text,
@@ -386,7 +386,7 @@ async fn an_update_is_told_to_the_page_kept_for_the_next_start_and_installed_onc
 }
 
 #[tokio::test]
-async fn the_update_endpoints_answer_as_the_originals() {
+async fn the_update_endpoints_answer() {
     let rig = rig("win32");
     assert_eq!(invoke(&rig, "installUpdate", json!({})).await, Ok(json!({ "success": false, "error": "No update has been downloaded." })));
     *rig.settings.pending.lock().unwrap() = Some("0.2.47".to_string());
@@ -418,8 +418,8 @@ async fn the_temporary_folder_is_emptied() {
 async fn no_disc_image_is_not_checked() {
     let rig = rig("win32");
     assert_eq!(invoke(&rig, "checkValidIso", json!({ "path": "" })).await, Ok(json!({ "path": "", "valid": "UNVALIDATED" })));
-    // setup.ts answers `{ path: isoPath, valid }` with the path as it came: no path is a `path`
-    // that is undefined (the bridge's tag; Electron's clone keeps the key), null stays null.
+    // The answer is `{ path: isoPath, valid }` with the path as it came: no path is a `path`
+    // that is undefined (the bridge's tag keeps the key), null stays null.
     ppo_common::assert_json_eq!(invoke(&rig, "checkValidIso", json!({})).await.unwrap(), json!({ "path": { "$ppo": "undefined" }, "valid": "UNVALIDATED" }));
     ppo_common::assert_json_eq!(invoke(&rig, "checkValidIso", json!({ "path": null })).await.unwrap(), json!({ "path": null, "valid": "UNVALIDATED" }));
 }

@@ -1,9 +1,10 @@
-//! electron-updater's `ElectronHttpExecutor` (builder-util-runtime's `HttpExecutor` over Electron's
-//! `net` in the session "electron-updater"): the feed's request (`request`, redirects followed as
+//! The update engine's requests, as electron-updater's `ElectronHttpExecutor` makes them
+//! (builder-util-runtime's `HttpExecutor` over Chromium's `net` in the session "electron-updater"):
+//! the feed's request (`request`, redirects followed as
 //! Chromium follows them) and the download (`download`, redirects taken by hand), with the headers
 //! Chromium adds, the response checks, the progress events, the checksum and the error texts.
-//! There is no time limit: electron-updater's 60 s one hooks a "socket" event that Electron's
-//! requests never emit.
+//! There is no time limit: electron-updater's 60 s one hooks a "socket" event that Chromium's
+//! `net` requests never emit.
 
 use super::rules::{create_http_error, safe_stringify_json, CodedError, DownloadProgress, ProgressCallbackTransform};
 use super::js_value::{JsObject, JsValue};
@@ -96,11 +97,11 @@ pub struct HttpExecutor {
 }
 
 fn new_session(accept_language: &str) -> Arc<NetSession> {
-    // The session's own User-Agent (Electron's default) never goes out: electron-updater sets its own.
+    // The session's own User-Agent never goes out: the requests set their own.
     Arc::new(NetSession::new("", accept_language, Trust::System { extra: Vec::new() }))
 }
 
-/// What Electron's `net` rejects with (`new Error("net::ERR_...")`, which has no `code`).
+/// What Chromium's `net` rejects with (`new Error("net::ERR_...")`, which has no `code`).
 fn net_error(e: HttpError) -> CodedError {
     CodedError::plain(e.message)
 }
@@ -127,7 +128,7 @@ fn options_url(url: &Url, with_port: bool) -> String {
     format!("{}//{}{}{}", url.scheme().to_string() + ":", hostname(url), port, path)
 }
 
-/// `response.headers` as Electron's `IncomingMessage` gives them: lower-case names in order of name,
+/// `response.headers` as `net.request`'s `IncomingMessage` gives them: lower-case names in order of name,
 /// `set-cookie` as a list, other repeated headers joined.
 fn response_headers(response: &NetResponse) -> JsValue {
     let mut names: Vec<String> = response.raw_headers.iter().map(|(k, _)| k.to_ascii_lowercase()).collect();
@@ -164,7 +165,7 @@ impl HttpExecutor {
     /// The headers electron-updater sets on the request (`setHeader`, in this order): the given ones, then
     /// `configureRequestOptions`' `User-Agent` (unless given) and `Cache-Control`. Chromium adds `Host`,
     /// `Connection`, the `Sec-Fetch-*` lines, `Accept-Encoding` and `Accept-Language` around them
-    /// (ppo_http::electron_net).
+    /// (ppo-http's Chromium net, `ppo_http::electron_net`).
     pub fn request_headers(&self, given: &[(String, String)]) -> Vec<(String, String)> {
         let mut headers: Vec<(String, String)> = given.to_vec();
         if !given.iter().any(|(k, _)| k == "User-Agent") {
@@ -266,7 +267,7 @@ impl HttpExecutor {
     async fn do_download(&self, url: &Url, destination: &str, options: &DownloadOptions) -> Result<(), CodedError> {
         let mut url = url.clone();
         loop {
-            // Electron's "redirect" event (redirect: "manual"): a new request each time. The count
+            // `net.request`'s "redirect" event (redirect: "manual"): a new request each time. The count
             // electron-updater keeps never grows, so there is no limit.
             let response = match self.get(false, &url, &options.headers).await? {
                 Got::Response(response) => response,

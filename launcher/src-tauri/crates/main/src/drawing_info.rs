@@ -1,4 +1,4 @@
-//! main/drawing_info.ts: how the launcher's window is drawn, for system.txt in bug reports (bug
+//! How the launcher's window is drawn, for system.txt in bug reports (bug
 //! report #626, launcher 0.2.45, Linux under Hyprland: the window lagged and the report could not
 //! say whether Chromium drew it on the GPU, on Wayland or X11, or at what scale).
 
@@ -71,8 +71,8 @@ pub fn describe_gpu_status(status: Option<&Value>) -> String {
     entries.into_iter().map(|(key, value)| format!("{key} {value}")).collect::<Vec<_>>().join(", ")
 }
 
-/// On Linux, what the window is shown through: the session and desktop, and the Electron switches and variable that
-/// pick Wayland or X11 (without them Electron 34 uses X11, through XWayland in a Wayland session).
+/// On Linux, what the window is shown through: the session and desktop, and the Chromium switches and the variable
+/// (ELECTRON_OZONE_PLATFORM_HINT) that pick Wayland or X11 for a Chromium-based window.
 pub fn describe_display_session(env: &dyn Fn(&str) -> Option<String>, switch_value: &dyn Fn(&str) -> String) -> String {
     let or = |v: Option<String>| v.filter(|v| !v.is_empty()).unwrap_or_else(|| "-".to_string());
     let set = |name: &str| if env(name).is_some_and(|v| !v.is_empty()) { "set" } else { "unset" };
@@ -88,7 +88,7 @@ pub fn describe_display_session(env: &dyn Fn(&str) -> Option<String>, switch_val
     .join(", ")
 }
 
-/// A screen as Electron's `Display` has it.
+/// A screen as the app gives it (id, size in DIPs, scale factor, refresh rate).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DisplayLike {
     pub id: f64,

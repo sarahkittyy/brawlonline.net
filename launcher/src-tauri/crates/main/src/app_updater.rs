@@ -1,10 +1,9 @@
-//! main/app_updater.ts: the launcher's own update. When the feed is asked, a failed or stalled
+//! The launcher's own update. When the feed is asked, a failed or stalled
 //! download tried again, the launch gate, the install by itself once nothing runs, and what the
 //! start says of the update before.
 //!
 //! electron-updater's `autoUpdater` is the [`UpdateEngine`] trait here: this file drives it and is
-//! told its events ([`AppUpdater::on_update_available`] and the others), as the original listens
-//! to them.
+//! told its events ([`AppUpdater::on_update_available`] and the others).
 
 use crate::error::{MainError, MainResult};
 use crate::node_stat::mtime_date_ms;
@@ -163,8 +162,8 @@ pub trait UpdateEngine: Send + Sync {
     /// Called by the watcher of download `download_id` once it has reacted to the download's end
     /// (watchDownload's `.then`/`.catch`): the engine then logs the rejections of that download that
     /// nobody handles (`checkForUpdatesAndNotify`'s `void downloadPromise.then(...)`), as Node reports
-    /// an unhandled rejection after the reactions queued with it and electron-log's
-    /// `errorHandler.startCatching()` (main.ts) logs it.
+    /// an unhandled rejection after the reactions queued with it and the log's error handler
+    /// (electron-log's `errorHandler.startCatching()`) logs it.
     fn report_unhandled_rejections(&self, _download_id: u64) {}
     /// `session.fromPartition("electron-updater", { cache: false }).closeAllConnections()`.
     fn close_connections(&self) -> BoxFuture<'static, Result<(), String>>;
@@ -181,7 +180,7 @@ pub struct InstallOptions {
 
 /// The step that replaces the program: electron-updater's `doInstall` per platform, which an
 /// [`UpdateEngine`] ends its `install()` with (after [`AppUpdater::mark_install_started`]). What
-/// it does on Windows, macOS and Linux is written out in PORT_NOTES.md ("The install step").
+/// it does on Windows, macOS and Linux is written out in README.md ("The install step").
 /// `installer_path` is the downloaded file in the updater's `pending` folder; the answer is
 /// `doInstall`'s (true: the installer was started, the app may quit).
 pub trait Installer: Send + Sync {
@@ -288,7 +287,7 @@ impl LauncherUpdateRequiredError {
 pub struct AppUpdater(Arc<Inner>);
 
 impl AppUpdater {
-    /// Sets the engine up as the original's constructor sets electron-updater up. On a packaged
+    /// Sets the engine up as electron-updater is set up for the launcher. On a packaged
     /// Windows launcher it also puts UPDATE_DIR_ENV into this process's environment.
     pub fn new(engine: Arc<dyn UpdateEngine>, settings: Arc<dyn UpdaterSettings>, env: UpdaterEnv) -> Self {
         // "download" on macOS while the build cannot update itself (MAC_SELF_UPDATE in @common/product).
@@ -709,14 +708,14 @@ impl AppUpdater {
         Ok(())
     }
 
-    /// The restart should happen at once. The original races this against a timer of
-    /// INSTALL_UPDATE_TIMEOUT_MS, which can never win: `_installUpdate` has settled by then.
+    /// The restart should happen at once. No timer of INSTALL_UPDATE_TIMEOUT_MS is raced against
+    /// it: it could never win, as the install has settled by then.
     pub async fn quit_and_install(&self) -> MainResult<()> {
         let _ = INSTALL_UPDATE_TIMEOUT_MS;
         self.install_update()
     }
 
-    /// Ends the timers (for a launcher that closes; the original's end with the process).
+    /// Ends the timers (for a launcher that closes).
     pub fn stop(&self) {
         let mut state = self.0.state.lock().unwrap();
         for timer in [state.check_timer.take(), state.install_timer.take(), state.stall_timer.take(), state.retry_timer.take()].into_iter().flatten() {

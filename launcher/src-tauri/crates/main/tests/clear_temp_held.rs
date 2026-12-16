@@ -1,7 +1,7 @@
-//! main.ts' start clears `<userData>/temp` with `rm(tmpDir, { recursive: true, force: true })`, libuv's
+//! The start clears `<userData>/temp` with `rm(tmpDir, { recursive: true, force: true })`, libuv's
 //! calls (ppo-common's `node_fs::rm_blocking`): a file another program holds open shared for delete is
-//! left pending, so the folder's rmdir fails with ENOTEMPTY and the call with it, as in the original.
-//! Rust's delete freed the file's name at once and the folder was cleared. Not in the original's tests.
+//! left pending, so the folder's rmdir fails with ENOTEMPTY and the call with it. Rust's own delete
+//! would free the file's name at once and clear the folder.
 
 #[cfg(windows)]
 #[test]

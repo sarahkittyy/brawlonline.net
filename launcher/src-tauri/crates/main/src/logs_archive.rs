@@ -1,6 +1,6 @@
-//! main/logs_archive.ts: which files a logs zip has, and the zip itself as yazl 3.3.1 writes it
+//! Which files a logs zip has, and the zip itself as yazl 3.3.1 writes it
 //! (the records, their fields and their order; the compressed bytes are a deflate stream of the
-//! same data, not zlib's own bytes: PORT_NOTES.md).
+//! same data, not zlib's own bytes: README.md).
 
 use crate::error::{MainError, MainResult};
 use crate::js_regex::is_space;
@@ -381,7 +381,7 @@ fn write_error(err: std::io::Error) -> MainError {
 }
 
 fn too_large() -> MainError {
-    // (yazl goes on in the ZIP64 format: PORT_NOTES.md.)
+    // (yazl would go on in the ZIP64 format: README.md.)
     MainError::new("the logs are too large for a zip without ZIP64")
 }
 

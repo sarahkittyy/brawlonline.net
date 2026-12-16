@@ -1,5 +1,3 @@
-//! main/netplay_networks.ts.
-
 use crate::node_os::{network_interfaces, NetworkInterfaceInfo};
 use serde::Serialize;
 

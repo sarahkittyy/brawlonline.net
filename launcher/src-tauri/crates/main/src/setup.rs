@@ -1,6 +1,6 @@
-//! main/setup.ts and main/ipc.ts: the main module's endpoints and events, apart from the window's
+//! The main module's endpoints and events (their contract is launcher/src/main/ipc.ts), apart from the window's
 //! (`showOpenDialog`, `openInNewBrowserWindow`, `onDragStart`) and the app's life's
-//! (`takeBrawlLinks`, `getAppBootstrapSync`), which the app has (PORT_NOTES.md). main/util.ts's
+//! (`takeBrawlLinks`, `getAppBootstrapSync`), which the app has ([`LEFT_TO_THE_APP`]).
 //! `clearTempFolder` is here too.
 //!
 //! The managers of other modules, the app and its dialogs are traits and closures of [`MainSetup`].
@@ -52,7 +52,7 @@ pub const LAUNCHER_UPDATE_FAILED_EVENT: &str = "launcherupdate_failed";
 pub const LEFT_TO_THE_APP: [&str; 5] = ["showOpenDialog", "openInNewBrowserWindow", "onDragStart", "takeBrawlLinks", "getAppBootstrapSync"];
 
 /// The Dolphin manager, as the logs zip and system.txt read it. A folder that cannot be told is an
-/// error with the message the original's exception has.
+/// error with the Dolphin manager's own message.
 pub trait DolphinManagerForMain: GameDataDolphin {
     /// `getInstallation(launchType).userFolder`.
     fn user_folder(&self, launch_type: DolphinLaunchType) -> MainResult<String>;
@@ -101,9 +101,9 @@ pub trait AccountsForMain: Send + Sync {
     /// `accountsManager.sendBugReport(uid, req, logs)`: the `AccountsResult<BugReportSent>` as the page gets it.
     fn send_bug_report(&self, uid: Option<String>, req: BugReportRequest, logs: LogsZip) -> BoxFuture<'static, Value>;
 
-    /// The same with `uid` and `description` as the page sent them (setup.ts passes them on
-    /// unchecked). By default the typed call: a uid that is no text is none, a description that is
-    /// no text its `String` (PORT_NOTES.md: the accounts manager is to take the values as they are).
+    /// The same with `uid` and `description` as the page sent them (passed on unchecked). By
+    /// default the typed call: a uid that is no text is none, a description that is no text its
+    /// `String` (the accounts manager is to take the values as they are).
     fn send_bug_report_values(&self, uid: JsValue, req: BugReportRequestValues, logs: LogsZip) -> BoxFuture<'static, Value> {
         let uid = match uid {
             JsValue::String(uid) => Some(uid),
@@ -136,7 +136,7 @@ pub struct SaveDialogResult {
     pub file_path: Option<String>,
 }
 
-/// What Electron's `app`, `dialog`, `shell`, `screen` and Node's `os` and `process` give this file.
+/// What the app, its dialogs, the shell, the screens and the OS and process give this file.
 pub trait AppForMain: Send + Sync {
     /// `process.platform`.
     fn platform(&self) -> String;
@@ -192,8 +192,8 @@ pub struct MainSetup {
     pub network: Arc<NetworkEnv>,
 }
 
-/// electron-updater's events as setup.ts hears them, after the AppUpdater's own listeners: the
-/// engine calls these (PORT_NOTES.md, "What the app must feed").
+/// The update engine's events as the endpoints hear them, after the AppUpdater's own listeners: the
+/// engine calls these (README.md, "What the app must feed").
 #[derive(Clone)]
 pub struct UpdateEvents {
     events: Events,
@@ -275,8 +275,8 @@ fn js_string(value: &Value) -> String {
 pub fn setup(registry: &mut Registry, events: Events, deps: MainSetup) -> UpdateEvents {
     let deps = Arc::new(deps);
 
-    // Every endpoint takes the bridge's value (handle_wire), any payload, as the original's handler
-    // had it, and rejects with utils/ipc.ts's BigInt error after the handler (js_payload::hashed).
+    // Every endpoint takes the bridge's value (handle_wire), any payload, and rejects with
+    // utils/ipc.ts's BigInt error after the handler (js_payload::hashed).
     let d = deps.clone();
     registry.handle_wire(CHECK_VALID_ISO, move |raw: Value| {
         let d = d.clone();
@@ -430,7 +430,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: MainSetup) -> Update
     UpdateEvents { events, settings: deps.settings.clone(), app_updater: deps.app_updater.clone() }
 }
 
-/// main/util.ts `clearTempFolder`: `<userData>/temp` emptied.
+/// `clearTempFolder`: `<userData>/temp` emptied.
 pub fn clear_temp_folder(user_data: &str) -> MainResult<()> {
     let tmp_dir = node_path::join(&[user_data, "temp"]);
     let node_error = |err: std::io::Error, call: &str| {
@@ -450,7 +450,7 @@ async fn bug_report_network_text(network: Arc<NetworkEnv>) -> String {
     // What the check has found so far, written as it is if the timeout comes first.
     let found = Arc::new(Mutex::new(PartialNetworkDiagnostics::default()));
     let seen = found.clone();
-    // (The check goes on when the wait for it is over, as the original's promise does.)
+    // (The check goes on when the wait for it is over.)
     let check = tokio::spawn(async move { get_network_diagnostics(&network, seen).await });
     match tokio::time::timeout(Duration::from_millis(BUG_REPORT_NETWORK_TIMEOUT_MS), check).await {
         Ok(Ok(result)) => network_report_text(Some(&PartialNetworkDiagnostics::from(result)), None),

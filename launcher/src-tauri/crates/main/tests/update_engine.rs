@@ -1,5 +1,5 @@
-//! The update engine's rules against electron-updater 6.8.9's own (golden/update_engine.json, made
-//! by update_engine.golden.js): semver, js-yaml, the staging id, the decision, the feed's URLs and
+//! The update engine's rules against electron-updater 6.8.9's own (golden/update_engine.json,
+//! recorded from its code): semver, js-yaml, the staging id, the decision, the feed's URLs and
 //! files, the error texts, the progress events and the install commands.
 
 use ppo_main::app_updater::{EngineConfig, UpdateEngine, UpdaterLog};
@@ -429,7 +429,7 @@ impl InstallOps for Record {
 fn nsis_install_commands() {
     let g = golden();
     let rows = g["installs"]["nsis"].as_array().unwrap();
-    // The script could not move process.resourcesPath: its elevate.exe is in Electron's resources.
+    // The recording's elevate.exe is in the resources folder of the runtime it ran in.
     let elevate = rows.iter().find_map(|r| r["spawned"][0][0].as_str().filter(|c| c.ends_with("elevate.exe"))).unwrap();
     let resources = elevate.trim_end_matches("\\elevate.exe");
     for row in rows {

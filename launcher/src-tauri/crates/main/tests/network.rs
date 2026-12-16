@@ -1,6 +1,6 @@
-//! The network check against tests/golden/network.json (made from the TypeScript and the packages
-//! it uses by network.golden.ts), and against stand-ins on this PC for the STUN servers and the
-//! router. Nothing here leaves the PC.
+//! The network check against tests/golden/network.json (recorded from the network check and the
+//! packages it follows), and against stand-ins on this PC for the STUN servers and the router.
+//! Nothing here leaves the PC.
 
 mod common;
 
@@ -112,7 +112,7 @@ fn golden_stun_messages() {
     assert!(decoded > 100);
 }
 
-/// The golden file's calls, given back in order to the port, which has to make the same ones.
+/// The golden file's calls, given back in order to the network check, which has to make the same ones.
 struct Replay {
     calls: Mutex<std::collections::VecDeque<Value>>,
 }
@@ -179,7 +179,7 @@ fn golden_nat_pmp() {
 /// Whether a router case's run that did not get its answer is run again: when a connection of this
 /// computer to itself did not get through while it ran (ppo_common::testing::loopback's watcher), or
 /// fewer requests reached the router than the case's record has. Connections of the PC these tests are
-/// developed on to itself stop getting through for minutes at a time (the golden script's own
+/// developed on to itself stop getting through for minutes at a time (the recording's own
 /// connections met the same). Says why, and waits until connections get through.
 async fn again(what: &str, began: std::time::Instant, arrived: usize, want: usize, again: usize) -> bool {
     if again >= loopback::AGAIN {
@@ -295,7 +295,7 @@ async fn golden_upnp() {
                 let (ssdp_address, searched) = ssdp(answers).await;
                 let targets = NatTargets { ssdp: ssdp_address, ..NatTargets::default() };
                 let client = UpnpClient::create(&[Ipv4Addr::LOCALHOST], targets.clone()).await;
-                // (Longer than the golden script waits: a name with an IPv6 address that nothing
+                // (Longer than the recording waited: a name with an IPv6 address that nothing
                 // listens on takes Windows 2 s to give up on.)
                 let outcome = match tokio::time::timeout(Duration::from_millis(6000), client.external_ip()).await {
                     Err(_) => "pending".to_string(),

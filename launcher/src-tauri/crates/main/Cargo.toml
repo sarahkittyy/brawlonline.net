@@ -1,6 +1,6 @@
 [package]
 name = "ppo-main"
-description = "The main module's services (src/main): the disc image check, network diagnostics, the logs zip, the GPU and hang watchers, the launcher's own update, and the module's endpoints"
+description = "The main module's services: the disc image check, network diagnostics, the logs zip, the GPU and hang watchers, the launcher's own update, and the module's endpoints"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -25,8 +25,8 @@ getrandom = "0.3"
 regex = "1"
 socket2 = "0.6"
 url = "2"
-# The update engine (electron-updater): the feed and the download as Electron's net makes them (net.request in
-# the session "electron-updater").
+# The update engine (electron-updater's rules): the feed and the download as Chromium's net writes them
+# (net.request in the session "electron-updater").
 ppo-http = { path = "../http" }
 sha1 = "0.10"
 sha2 = "0.10"

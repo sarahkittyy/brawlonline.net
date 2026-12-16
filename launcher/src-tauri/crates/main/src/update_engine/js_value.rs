@@ -98,7 +98,7 @@ impl JsValue {
     }
 
     /// `String(value)`, as a template literal writes it. A date is written as its ISO text
-    /// (JavaScript writes the local time's long form: see PORT_NOTES.md).
+    /// (JavaScript writes the local time's long form; the launcher's feeds quote `releaseDate`).
     pub fn to_js_string(&self) -> String {
         match self {
             JsValue::Undefined => "undefined".into(),

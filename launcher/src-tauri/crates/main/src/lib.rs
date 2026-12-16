@@ -1,6 +1,6 @@
-//! The main module's services: `launcher/src/main` of the TypeScript, apart from what the app
-//! itself (the window, the app's life) and `ppo-platform` (who and where the app is, the log) have.
-//! One module per TypeScript file, with the file's name; see PORT_NOTES.md.
+//! The main module's services, apart from what the app itself (the window, the app's life) and
+//! `ppo-platform` (who and where the app is, the log) have. README.md says what the app must feed
+//! them, how the update engine works and what packaging must keep.
 
 pub mod error;
 pub mod js_regex;

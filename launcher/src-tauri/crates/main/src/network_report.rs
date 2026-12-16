@@ -1,5 +1,3 @@
-//! main/network_report.ts.
-
 use ppo_common::types::{NatType, PortMapping, Presence};
 use serde::Serialize;
 

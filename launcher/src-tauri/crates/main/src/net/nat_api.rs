@@ -1,7 +1,7 @@
-//! `@xmcl/nat-api` 0.4.3 as main/network_diagnostics.ts uses it: `createUpnpClient()` and its
+//! `@xmcl/nat-api` 0.4.3 as network_diagnostics.rs uses it: `createUpnpClient()` and its
 //! `externalIp()` (SSDP search, the device's description, the GetExternalIPAddress SOAP call), and
 //! `createPmpClient(gateway)` and its `externalIp()` (NAT-PMP). The datagrams, the HTTP requests
-//! and what counts as an answer are the package's (lib/ssdp.ts, lib/device.ts, lib/upnp.ts, lib/pmp.ts).
+//! and what counts as an answer are the package's (its ssdp, device, upnp and pmp modules).
 
 use super::http1;
 use super::xml::{self, Node};
@@ -345,7 +345,7 @@ impl UpnpClient {
     /// the future it returns waits for the answers.
     ///
     /// As in the package, an answer to the search whose `location` is not an http(s) address leaves
-    /// the call unanswered for good (PORT_NOTES.md, "Looks wrong in the original").
+    /// the call unanswered for good (README.md, "Behaviours to know").
     pub fn external_ip(self) -> impl std::future::Future<Output = Result<(), NatError>> + Send + 'static {
         let query = search_query(self.targets.ssdp, GATEWAY_DEVICE);
         for socket in &self.sockets {
@@ -421,7 +421,7 @@ pub enum PmpAnswer {
     Rejected,
     /// Not an answer to this request, or too short to read: the package listens to one datagram
     /// only, so the request is then never answered (a datagram too short is an exception thrown in
-    /// Node's event handler: PORT_NOTES.md).
+    /// Node's event handler: README.md).
     Unanswered,
 }
 

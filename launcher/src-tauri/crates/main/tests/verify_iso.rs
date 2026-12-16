@@ -1,4 +1,4 @@
-//! main/verify_iso.test.ts, and the golden file made from main/verify_iso.ts.
+//! The disc image check's cases, and its recorded golden files.
 
 mod common;
 
@@ -284,7 +284,7 @@ async fn accepts_real_brawl_images_in_any_format_by_their_game_data() {
     }
 }
 
-// ---- The golden file (tests/golden/verify_iso.golden.ts) ----
+// ---- The golden file (tests/golden/verify_iso.json) ----
 
 fn unhex(text: &str) -> Vec<u8> {
     (0..text.len()).step_by(2).map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap()).collect()
@@ -376,7 +376,7 @@ async fn golden_checks_of_files() {
     }
 }
 
-/// An image that cannot be read (tests/golden/verify_iso_unreadable.golden.ts, made on Windows): a
+/// An image that cannot be read (tests/golden/verify_iso_unreadable.json, recorded on Windows): a
 /// folder (Node opens it and its read fails: `EISDIR: illegal operation on a directory, read`, with
 /// no path), a missing file, and a file another handle holds with no sharing.
 #[cfg(windows)]
@@ -412,7 +412,7 @@ async fn golden_images_that_cannot_be_read() {
                 .map(|c| json!({ "valid": c.valid.as_str(), "detail": c.detail, "cached": c.cached })),
         );
         ppo_common::assert_json_eq!(cached, expected(&case["verifyIsoCached"]), "verifyIsoCached {name}");
-        // The stack's first line is "Error: " and the message (check_iso.ts logs the stack).
+        // The stack's first line is "Error: " and the message (check_iso.rs logs the stack).
         for call in ["checkIsoHeader", "verifyIsoDetailed", "verifyIsoCached"] {
             if let Some(message) = case[call]["message"].as_str() {
                 assert_eq!(case[call]["stack"], json!(format!("Error: {message}")));

@@ -1,6 +1,6 @@
 //! Node's `os.networkInterfaces()` (libuv's `uv_interface_addresses` and lib/os.js), as far as the
 //! main module reads it: each address's interface name, family, `internal` and, for IPv4, its
-//! netmask and `cidr`. Not a file of the TypeScript.
+//! netmask and `cidr`.
 
 /// One address of `os.networkInterfaces()`.
 #[derive(Debug, Clone, PartialEq, Eq)]

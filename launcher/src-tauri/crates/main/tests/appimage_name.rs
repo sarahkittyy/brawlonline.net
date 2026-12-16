@@ -1,4 +1,4 @@
-//! appimage_name.test.ts's cases against `keep_appimage_name`: the downloaded AppImage takes the
+//! `keep_appimage_name`'s cases: the downloaded AppImage takes the
 //! running one's name before electron-updater's install step, so the update replaces that file.
 
 use ppo_dolphin_base::node_path;

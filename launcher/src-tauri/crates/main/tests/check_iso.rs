@@ -1,5 +1,4 @@
-//! main/check_iso.ts has no test file: this checks its sharing of a running check, its progress
-//! events and its log lines.
+//! The ISO check's sharing of a running check, its progress events and its log lines.
 
 mod common;
 

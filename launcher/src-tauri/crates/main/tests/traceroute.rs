@@ -1,4 +1,4 @@
-//! main/traceroute.test.ts, case by case.
+//! The traceroute's cases.
 
 mod common;
 

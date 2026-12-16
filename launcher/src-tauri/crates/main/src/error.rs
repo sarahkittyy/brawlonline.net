@@ -1,6 +1,5 @@
 //! A thrown JavaScript `Error` of the main module: its `message`, and Node's `code` when it came
-//! from the file system or a child process (`err.code`: "ENOENT", "EPERM", ...). Not a file of the
-//! TypeScript.
+//! from the file system or a child process (`err.code`: "ENOENT", "EPERM", ...).
 
 use ppo_common::node_error::NodeError;
 use ppo_common::preconditions::PreconditionError;
@@ -24,7 +23,7 @@ impl MainError {
     }
 
     /// What stands for `err.stack` in a log line: its first line, `Error: <message>` (a Rust error
-    /// has no JavaScript frames; ppo-platform's PORT_NOTES.md, "Differences that remain").
+    /// has no JavaScript frames).
     pub fn stack(&self) -> String {
         if self.message.is_empty() {
             "Error".to_string()

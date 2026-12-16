@@ -1,6 +1,6 @@
 //! The install step: `NsisUpdater.doInstall` (Windows), `AppImageUpdater.doInstall` with
-//! appimage_name.ts's `keepAppImageName` around it (Linux), and `BaseUpdater.spawnLog`. macOS's
-//! step is Squirrel.Mac's and is not here (PORT_NOTES.md, "The install step").
+//! `keep_appimage_name` around it (Linux), and `BaseUpdater.spawnLog`. macOS's
+//! step is mac.rs' (README.md, "The install step").
 
 use super::rules::CodedError;
 
@@ -155,7 +155,7 @@ pub fn appimage_do_install(ops: &dyn InstallOps, events: &InstallEvents, install
     let mut child_env = env.clone();
     child_env.push(("APPIMAGE_SILENT_INSTALL".into(), "true".into()));
     if is_force_run_after {
-        // (Not awaited: a failed start is an unhandled rejection in the original.)
+        // (Not awaited: a failed start is an unhandled rejection in electron-updater.)
         let _ = spawn_log(ops, events, &destination, &[], Some(child_env));
     } else {
         child_env.push(("APPIMAGE_EXIT_AFTER_INSTALL".into(), "true".into()));
@@ -164,7 +164,7 @@ pub fn appimage_do_install(ops: &dyn InstallOps, events: &InstallEvents, install
     Ok(true)
 }
 
-/// appimage_name.ts's `keepAppImageName` around `install` (the AppImage step): gives the downloaded
+/// `keep_appimage_name` around `install` (the AppImage step): gives the downloaded
 /// file the running AppImage's name first, so the update replaces that file in place. `install`
 /// gets the installer's path to use.
 pub fn keep_appimage_name<T>(
@@ -212,7 +212,7 @@ fn spawn_error(e: &std::io::Error, cmd: &str) -> CodedError {
 pub fn exec_file_sync(cmd: &str, args: &[String], env: Option<Vec<(String, String)>>) -> Result<(), CodedError> {
     use ppo_common::node_spawn::{self, NodeSpawnOptions, NodeStdio};
     use tokio::io::AsyncReadExt;
-    let options = NodeSpawnOptions { env: env.map(electron_child_env), stdio: [NodeStdio::Pipe; 3], ..Default::default() };
+    let options = NodeSpawnOptions { env: env.map(child_process_env), stdio: [NodeStdio::Pipe; 3], ..Default::default() };
     let (file, argv) = (cmd.to_owned(), args.to_vec());
     // execFileSync blocks its caller: the child is run on a thread of its own with a runtime of its own.
     let ran = std::thread::spawn(move || {
@@ -260,9 +260,9 @@ pub fn exec_file_sync(cmd: &str, args: &[String], env: Option<Vec<(String, Strin
     Err(CodedError { name: "Error".into(), message, code: None })
 }
 
-/// The environment of a child of the Electron launcher: Electron's main process sets
-/// ORIGINAL_XDG_CURRENT_DESKTOP (to "undefined" where there is none) in its own environment.
-pub fn electron_child_env(mut env: Vec<(String, String)>) -> Vec<(String, String)> {
+/// The environment of a child of the launcher: ORIGINAL_XDG_CURRENT_DESKTOP is set (to "undefined"
+/// where there is none), as earlier launchers' children had it.
+pub fn child_process_env(mut env: Vec<(String, String)>) -> Vec<(String, String)> {
     if !env.iter().any(|(k, _)| k == "ORIGINAL_XDG_CURRENT_DESKTOP") {
         let value = env.iter().find(|(k, _)| k == "XDG_CURRENT_DESKTOP").map(|(_, v)| v.clone()).unwrap_or_else(|| "undefined".into());
         env.push(("ORIGINAL_XDG_CURRENT_DESKTOP".into(), value));
@@ -276,7 +276,7 @@ impl InstallOps for SystemOps {
         // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP and out of libuv's job on Windows, setsid() elsewhere.
         use ppo_common::node_spawn::{self, NodeSpawnOptions, NodeStdio};
         let options = NodeSpawnOptions {
-            env: Some(electron_child_env(env.unwrap_or_else(|| self.env()))),
+            env: Some(child_process_env(env.unwrap_or_else(|| self.env()))),
             stdio: [NodeStdio::Ignore; 3],
             detached: true,
             ..Default::default()

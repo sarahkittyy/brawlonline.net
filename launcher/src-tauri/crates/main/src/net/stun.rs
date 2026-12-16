@@ -1,4 +1,4 @@
-//! The `stun` package (2.1.0) as main/network_diagnostics.ts uses it: a binding request sent from
+//! The `stun` package (2.1.0) as network_diagnostics.rs uses it: a binding request sent from
 //! one UDP socket with the package's retries, and the answer's XOR-MAPPED-ADDRESS. The request's
 //! bytes, the resend times and which answers are taken, refused or passed over are the package's.
 

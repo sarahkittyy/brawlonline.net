@@ -1,10 +1,10 @@
-//! main/update_signature.ts: electron-updater's check that a downloaded Windows installer is signed
+//! electron-updater's check that a downloaded Windows installer is signed
 //! by us (its windowsExecutableCodeSignatureVerifier: the same PowerShell command, the same
 //! verdicts), with longer waits and without blocking the launcher.
 //!
 //! electron-updater gives Get-AuthenticodeSignature 20 s, and when that fails it tests PowerShell
-//! with a synchronous `ConvertTo-Json test` of up to 10 s, which blocks the launcher's main process
-//! for that long. On a PC where PowerShell got slow (bug report #434, Windows 11 26300: 2 s per
+//! with a synchronous `ConvertTo-Json test` of up to 10 s, which blocks the launcher for that long.
+//! On a PC where PowerShell got slow (bug report #434, Windows 11 26300: 2 s per
 //! update in November, 19 s, 3 s and more than 20 s on 2026-12-02) the first attempt failed the
 //! download (the 105 MB installer downloaded again) and a later one froze the launcher for 10 s at
 //! 100% after 20 s with no change. The player closed it and opened it again.

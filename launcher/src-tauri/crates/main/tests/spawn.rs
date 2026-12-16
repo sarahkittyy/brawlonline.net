@@ -1,4 +1,4 @@
-//! How the main module starts programs, against the original (tests/golden/spawn.golden.ts): the stand-in
+//! How the main module starts programs, against tests/golden/spawn.json (recorded from Node's spawn): the stand-in
 //! program (ppo-common's node_probe, built as this crate's `ppo-main-probe`) as wevtutil.exe, powershell.exe
 //! (under cmd.exe) and tracert.exe in a folder put first in PATH sees the same command line, environment,
 //! working folder, start-up flags, handles, console and job, and driver_events_text, verify_update_signature

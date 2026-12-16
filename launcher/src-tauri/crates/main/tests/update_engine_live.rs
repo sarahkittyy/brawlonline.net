@@ -1,10 +1,10 @@
-//! The update engine against what electron-updater 6.8.9 did in the launcher's Electron 34
-//! (golden/update_engine_live.json, made by update_engine_live.golden.js): the same raw server on
+//! The update engine against what electron-updater 6.8.9 did in an earlier launcher build
+//! (golden/update_engine_live.json, recorded on Windows): the same raw server on
 //! 127.0.0.1 answers the same routes, and the Rust engine must send the same requests, emit the
 //! same events, write the same log lines, leave the same files in its cache folder (update-info.json
 //! byte for byte) and start the installer (examples/installer_stand_in.rs, never a real one) as
-//! Electron did. What cannot be the same is listed in PORT_NOTES.md ("Deviations") and handled
-//! below where it is compared: the number of throttled progress events, stack frames and the
+//! the recording did. What cannot be the same is handled below where it is compared (README.md,
+//! "Tests"): the number of throttled progress events, stack frames and the
 //! temporary file a cancelled download leaves. The requests are compared as they arrived, line by
 //! line (names in their case and order).
 // (Windows' only: on macOS and Linux nothing here runs.)
@@ -322,7 +322,7 @@ fn logger(rec: &Arc<Record>) -> UpdaterLog {
     let at = |level: &'static str| {
         let rec = rec.clone();
         Arc::new(move |m: &str| {
-            // app_updater.ts sends the install lines to warn; the golden's logger is electron-updater's own (info).
+            // app_updater.rs sends the install lines to warn; the golden's logger is electron-updater's own (info).
             let level = if level == "warn" && is_install_line(m) { "info" } else { level };
             rec.logs.lock().unwrap().push((level.to_string(), m.to_string()))
         }) as Arc<dyn Fn(&str) + Send + Sync>
@@ -446,7 +446,7 @@ fn new_updater(dir: &str, cache_root: &str, resources: &str, rec: &Arc<Record>, 
         arch: "x64".into(),
         version: "0.2.40".into(),
         app_name: "Brawl Online".into(),
-        // The golden's Electron ran unpackaged with forceDevUpdateConfig, as here.
+        // The recording ran unpackaged with forceDevUpdateConfig, as here.
         is_packaged: false,
         user_data: format!("{dir}\\userData"),
         base_cache_path: cache_root.into(),
@@ -499,7 +499,7 @@ fn norm_text(text: &str, n: &Norm) -> String {
     // The share of a staging id (each run makes its own id).
     let share = regex::Regex::new(r"percentage: 0\.[0-9]+").unwrap();
     t = share.replace_all(&t, "percentage: <share>").into_owned();
-    // js-yaml's messages (with their snippets) are not ported, only that it fails; with the stack
+    // js-yaml's messages (with their snippets) are not compared, only that it fails; with the stack
     // of the YAMLException after it (frames, then ", rawData: ...").
     let yaml = regex::Regex::new(r"YAMLException: [\s\S]*$").unwrap();
     t = yaml.replace_all(&t, "YAMLException: <message>").into_owned();
@@ -554,7 +554,7 @@ fn logs_json(rec: &Record) -> Value {
 
 fn check_eq(differ: &mut Vec<String>, what: &str, mine: &Value, expected: &Value) {
     if !ppo_common::testing::same_json(mine, expected) {
-        differ.push(format!("{what}:\n  rust:     {mine}\n  electron: {expected}"));
+        differ.push(format!("{what}:\n  rust:     {mine}\n  recorded: {expected}"));
     }
 }
 
@@ -703,8 +703,8 @@ async fn the_checks(scratch: &str, differ: &mut Vec<String>) {
         // The log.
         check_eq(differ, &what("log"), &norm(&logs_json(&rec), &mine_norm), &norm(&gs["logs"], &golden_norm));
 
-        // The cache folder and update-info.json (a cancelled download's temporary file: Electron's
-        // was deleted but still open when listed, delete pending; the Rust's is gone).
+        // The cache folder and update-info.json (a cancelled download's temporary file: the
+        // recording's was deleted but still open when listed, delete pending; the engine's is gone).
         let cache = list_files(&cache_root);
         let golden_cache: Vec<Value> = gs["cache"].as_array().unwrap().iter().filter(|f| f[1] != "EPERM").cloned().collect();
         let golden_cache = json!(golden_cache);
@@ -722,7 +722,7 @@ async fn the_checks(scratch: &str, differ: &mut Vec<String>) {
     }
 }
 
-/// The install runs: the stand-in downloaded as the installer and started as Electron started it.
+/// The install runs: the stand-in downloaded as the installer and started as the recording started it.
 async fn an_install(scratch: &str, run_name: &str, differ: &mut Vec<String>) {
     let g = golden();
     let run = &g["runs"][if run_name == "elevate-present" { "elevate" } else { run_name }];
@@ -733,8 +733,8 @@ async fn an_install(scratch: &str, run_name: &str, differ: &mut Vec<String>) {
     std::fs::write(format!("{dir}\\dev-app-update.yml"), "provider: generic\nurl: https://example.invalid/unused\nupdaterCacheDirName: brawl-online-launcher-updater\n").unwrap();
     let stand_in = stand_in_path();
     assert!(std::path::Path::new(&stand_in).exists(), "{stand_in}: cargo test builds the examples");
-    // Electron could not move process.resourcesPath: its elevate.exe was looked for in Electron's
-    // own resources, where there is none. "elevate-present" is the run with elevate.exe there.
+    // The recording could not move its resources folder: its elevate.exe was looked for in the
+    // runtime's own resources, where there is none. "elevate-present" is the run with elevate.exe there.
     let resources = format!("{dir}\\resources");
     std::fs::create_dir_all(&resources).unwrap();
     if run_name == "elevate-present" {
@@ -757,9 +757,9 @@ async fn an_install(scratch: &str, run_name: &str, differ: &mut Vec<String>) {
     let updater = new_updater(&dir, &cache_root, &resources, &rec, format!("http://127.0.0.1:{}/s/install", server.port), run_name == "install-on-quit");
     let check = updater.check().await.unwrap().unwrap();
     let files = check.download.unwrap().1.await.unwrap();
-    let electron_resources = r"D:\code\pm_rollback\.claude\worktrees\tauri-launcher\launcher\node_modules\electron\dist\resources".to_string();
+    let recorded_resources = r"D:\code\pm_rollback\.claude\worktrees\tauri-launcher\launcher\node_modules\electron\dist\resources".to_string();
     let mine_norm = Norm { dir: dir.clone(), port: server.port.to_string(), resources: Some(resources.clone()) };
-    let golden_norm = Norm { dir: "\u{0}".into(), port: gs["port"].to_string(), resources: Some(electron_resources) };
+    let golden_norm = Norm { dir: "\u{0}".into(), port: gs["port"].to_string(), resources: Some(recorded_resources) };
     let what = |k: &str| format!("{run_name}: {k}");
     check_eq(differ, &what("download log"), &norm(&logs_json(&rec), &mine_norm), &norm(&gs["logs"], &golden_norm));
     rec.events.lock().unwrap().clear();
@@ -799,7 +799,7 @@ async fn an_install(scratch: &str, run_name: &str, differ: &mut Vec<String>) {
             break;
         }
     }
-    // process.env (without Windows' hidden `=C:`-like names), as the Electron run's is.
+    // process.env (without Windows' hidden `=C:`-like names), as the recorded run's is.
     let own_env: HashMap<String, String> = ppo_common::node_spawn::process_env().into_iter().collect();
     let cwd = std::env::current_dir().unwrap().to_string_lossy().into_owned();
     let mine_started: Vec<Value> = started
@@ -817,7 +817,7 @@ async fn an_install(scratch: &str, run_name: &str, differ: &mut Vec<String>) {
         })
         .collect();
     let golden_started: Vec<Value> = if run_name == "elevate-present" {
-        // Not in the golden (Electron's elevate.exe could not be put there): elevate.exe started with
+        // Not in the golden (the recording's elevate.exe could not be put there): elevate.exe started with
         // the installer and its switches, as the elevate run's log line says.
         vec![json!({ "exe": "<resources>\\elevate.exe", "args": ["<dir>\\cache\\install\\brawl-online-launcher-updater\\pending\\Brawl-Online-Setup-0.2.41.exe", "--updated", "--force-run"], "cwdIsRunners": true, "envAdded": [["ORIGINAL_XDG_CURRENT_DESKTOP", "undefined"]], "envMissing": [] })]
     } else {
@@ -827,7 +827,7 @@ async fn an_install(scratch: &str, run_name: &str, differ: &mut Vec<String>) {
             .iter()
             .map(|s| {
                 let mut s = norm(s, &golden_norm);
-                // The runner set these two in Electron's own process; this test's process is the runner here.
+                // The runner set these two in the recorded process; this test's process is the runner here.
                 let added: Vec<Value> = s["envAdded"].as_array().unwrap().iter().filter(|e| e[0] != "BRAWL_ONLINE_UPDATE_DIR" && e[0] != "LOCALAPPDATA").cloned().collect();
                 s["envAdded"] = json!(added);
                 s
@@ -836,9 +836,9 @@ async fn an_install(scratch: &str, run_name: &str, differ: &mut Vec<String>) {
     };
     check_eq(differ, &what("started"), &json!(mine_started), &json!(golden_started));
 
-    // An installer that does not start: its lines and "error" event come before the quit steps, as in
-    // Electron (tests/golden/install_order.probe.js: the spawn's error is in the next tick, the quit
-    // in a setImmediate after it; 3 runs of 3 for each case).
+    // An installer that does not start: its lines and "error" event come before the quit steps, as
+    // recorded (the spawn's error is in the next tick, the quit in a setImmediate after it; 3 runs of
+    // 3 for each case).
     if run_name == "elevate" || run_name == "enoent" {
         let at_quit = *rec.at_quit.lock().unwrap();
         let all = (rec.logs.lock().unwrap().len(), rec.events.lock().unwrap().len());
@@ -863,14 +863,14 @@ async fn an_install(scratch: &str, run_name: &str, differ: &mut Vec<String>) {
 }
 
 // Windows' answer: the golden file is what electron-updater's Windows updater (NsisUpdater, latest.yml,
-// the Setup .exe) did in the launcher's Electron on Windows. macOS and Linux run other updater
-// classes, and nothing recorded them (UNIX_BUILD.md).
+// the Setup .exe) did in an earlier launcher build on Windows. macOS and Linux run other updater
+// classes, and nothing recorded them.
 #[cfg(windows)]
 #[test]
-fn the_engine_does_what_electron_updater_did_in_electron() {
-    // The engine reaches the feed over TCP (Electron's net, which has no socketPath): run again only when
+fn the_engine_does_what_was_recorded() {
+    // The engine reaches the feed over TCP (Chromium's net, which has no socketPath): run again only when
     // connections of this computer to itself did not get through while it ran (ppo_common::testing::loopback).
-    ppo_common::testing::loopback::again_when_held_up_blocking("the_engine_does_what_electron_updater_did_in_electron", the_engine_once);
+    ppo_common::testing::loopback::again_when_held_up_blocking("the_engine_does_what_was_recorded", the_engine_once);
 }
 
 #[cfg(windows)]
@@ -915,14 +915,14 @@ impl ppo_main::app_updater::UpdaterSettings for Settings {
     }
 }
 
-/// app_updater.ts' `checkForUpdates(true)` (the start's and the header button's check) through the
-/// engine, whose download fails: dev-app-update.yml is missing, as in the end-to-end run of both
-/// launchers on 2026-12-15, whose Electron main.log has, after "Downloading update from ...",
-/// electron-updater's "Error: Error: ENOENT: ..." line, app_updater.ts' retry line and then
+/// app_updater.rs' `check_for_updates(true)` (the start's and the header button's check) through the
+/// engine, whose download fails: dev-app-update.yml is missing, as in an end-to-end run on
+/// 2026-12-15, whose earlier launcher's main.log has, after "Downloading update from ...",
+/// electron-updater's "Error: Error: ENOENT: ..." line, the AppUpdater's retry line and then
 /// `[error] Unhandled rejection Error: ENOENT: ...` (unscoped): `checkForUpdatesAndNotify` leaves
 /// `void it.downloadPromise.then(...)` unhandled, Node reports it once the reactions queued with
 /// the rejection (watchDownload's `.catch`) have run, and electron-log's
-/// `errorHandler.startCatching()` (main.ts) logs it with `log.error("Unhandled rejection", error)`.
+/// `errorHandler.startCatching()` logs it with `log.error("Unhandled rejection", error)`.
 #[cfg(windows)]
 #[test]
 fn a_download_that_fails_after_a_check_with_the_notification_is_an_unhandled_rejection() {

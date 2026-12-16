@@ -1,5 +1,4 @@
-//! The cases of main/update_signature.test.ts under the same names, and the answers of
-//! tests/golden/update_signature.json, which the TypeScript gave.
+//! The signature check's cases, and the recorded answers of tests/golden/update_signature.json.
 
 mod common;
 
@@ -192,7 +191,7 @@ async fn a_command_is_run_in_the_shell_and_its_failure_told_as_node_does() {
         vec![("X= echo \"quoted text\" 'single'; echo done", 0), ("echo out; echo err 1>&2; exit 2", 5000), ("ppo-main-no-such-program -a \"b c\"", 5000)]
     };
     let shown: Vec<Value> = commands.iter().map(|(command, timeout)| json!([command, timeout])).collect();
-    // The command as update_signature.ts gives it: a file and arguments, joined by Node.
+    // The command as the signature check gives it: a file and arguments, joined by Node.
     let script = "const { execFile } = require('child_process'); const cases = JSON.parse(process.argv[1]); const out = []; \
                   const next = (i) => { if (i === cases.length) { process.stdout.write(JSON.stringify(out)); return; } \
                   const [command, timeout] = cases[i]; const [file, ...args] = command.split(' '); \

@@ -1,8 +1,10 @@
-//! electron-updater 6.8.9's `autoUpdater` as the launcher sets it up (app_updater.ts): the
+//! The launcher's update engine, which follows electron-updater 6.8.9's `autoUpdater` as the
+//! launcher sets it up (app_updater.rs), so the feed, the cache folder and the installers stay those
+//! of earlier launchers: the
 //! [`UpdateEngine`] and the install step. `AppUpdater.js` (the check, the decision, the download),
 //! `BaseUpdater.js` (install, the install on quit), `NsisUpdater.js` / `AppImageUpdater.js` (the
 //! file of the feed, the install), `DownloadedUpdateHelper.js` (the `pending` folder) and
-//! `providers/GenericProvider.js` (the feed's request). See PORT_NOTES.md, "The update engine".
+//! `providers/GenericProvider.js` (the feed's request). See README.md, "The update engine".
 
 pub mod http;
 pub mod install;
@@ -56,7 +58,7 @@ pub struct EngineEnv {
     pub now: Arc<dyn Fn() -> f64 + Send + Sync>,
     /// `crypto.randomBytes(n)`.
     pub random_bytes: Arc<dyn Fn(usize) -> Vec<u8> + Send + Sync>,
-    /// electron-log through app_updater.ts's logger (`autoUpdater.logger`).
+    /// electron-log through app_updater.rs's logger (`autoUpdater.logger`).
     pub log: UpdaterLog,
 }
 
@@ -71,7 +73,7 @@ pub fn app_cache_dir(platform: &str, env: &dyn Fn(&str) -> Option<String>, home:
 
 /// What the app does for the engine.
 pub trait EngineApp: Send + Sync {
-    /// `require("electron").autoUpdater.emit("before-quit-for-update")` (main.ts listens).
+    /// The `before-quit-for-update` event (the app listens).
     fn before_quit_for_update(&self);
     /// `app.quit()`.
     fn quit(&self);
@@ -109,7 +111,7 @@ impl EngineListener for crate::setup::UpdateEvents {
     }
 }
 
-/// update_signature.ts's check: (publisher names, file) to the reason it fails, if it does.
+/// update_signature.rs's check: (publisher names, file) to the reason it fails, if it does.
 pub type SignatureCheck = Arc<dyn Fn(Vec<String>, String) -> BoxFuture<'static, MainResult<Option<String>>> + Send + Sync>;
 
 type DownloadFuture = Shared<BoxFuture<'static, Result<Vec<String>, CodedError>>>;
@@ -265,7 +267,7 @@ fn hash_file(file: &str) -> std::io::Result<String> {
 
 impl AutoUpdater {
     /// `ops`: the system's ([`install::SystemOps`]) or a test's; `signature`: None for
-    /// update_signature.ts's check through PowerShell.
+    /// update_signature.rs's check through PowerShell.
     pub fn new(env: EngineEnv, app: Arc<dyn EngineApp>, ops: Arc<dyn InstallOps>, signature: Option<SignatureCheck>) -> Self {
         let signature = signature.unwrap_or_else(|| {
             let (log, now) = (env.log.clone(), env.now.clone());
@@ -299,13 +301,13 @@ impl AutoUpdater {
         *self.0.listener.lock().unwrap() = Some(listener);
     }
 
-    /// app_updater.ts's wrapper of `install`: called first in every install (AppUpdater's
+    /// app_updater.rs's wrapper of `install`: called first in every install (AppUpdater's
     /// `mark_install_started`).
     pub fn set_install_hook(&self, hook: impl Fn() + Send + Sync + 'static) {
         *self.0.install_hook.lock().unwrap() = Some(Arc::new(hook));
     }
 
-    /// `autoUpdater.autoInstallOnAppQuit = value` (settings/setup.ts).
+    /// `autoUpdater.autoInstallOnAppQuit = value` (ppo-settings' setup.rs).
     pub fn set_auto_install_on_app_quit(&self, value: bool) {
         self.0.state.lock().unwrap().auto_install_on_app_quit = value;
     }
@@ -453,7 +455,7 @@ impl AutoUpdater {
         let staging_id = self.get_or_create_staging_user_id();
         let (file, url) = self.channel_url()?;
         let headers = vec![("x-user-staging-id".to_string(), staging_id)];
-        // GenericProvider tries ECONNREFUSED again up to 3 times, but Electron's errors have no
+        // GenericProvider tries ECONNREFUSED again up to 3 times, but Chromium's net errors have no
         // `code`: it never does.
         let raw = match self.0.http.request(&url, &headers, &CancellationToken::default()).await {
             Ok(raw) => raw,
@@ -1144,7 +1146,7 @@ impl AutoUpdater {
         self.install(true, false);
     }
 
-    /// `install(isSilent, isForceRunAfter)` (with app_updater.ts's mark first).
+    /// `install(isSilent, isForceRunAfter)` (with app_updater.rs's mark first).
     pub fn install(&self, is_silent: bool, is_force_run_after: bool) -> bool {
         if let Some(hook) = self.0.install_hook.lock().unwrap().clone() {
             hook();
@@ -1218,7 +1220,7 @@ impl UpdateEngine for AutoUpdater {
                 Some((id, download)) => {
                     let version = result.as_ref().map(|r| r.update_info.get("version").to_js_string()).unwrap_or_default();
                     // `void it.downloadPromise.then(notify)`: a rejection of the download rejects a
-                    // promise nobody handles, which electron-log logs once the download's watcher
+                    // promise nobody handles, which the log's error handler logs once the download's watcher
                     // has reacted (`report_unhandled_rejections`, called by app_updater.rs' watcher
                     // of this download, which every download the launcher's checks get has).
                     this.0.unhandled.lock().unwrap().push((id, download.clone()));
@@ -1295,7 +1297,7 @@ impl UpdateEngine for AutoUpdater {
 
 impl AutoUpdater {
     /// The unhandled rejections of download `id` that have come (its `.then`s of
-    /// `checkForUpdatesAndNotify` once it failed): electron-log's errorHandler (main.ts'
+    /// `checkForUpdatesAndNotify` once it failed): the log's error handler (electron-log's
     /// `log.errorHandler.startCatching()`) writes `logFn("Unhandled rejection", error)` with the
     /// default logger's `error`, unscoped, the Error as its stack. Those of a download that ended well
     /// are dropped, those of one still running kept.

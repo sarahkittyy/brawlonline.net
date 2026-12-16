@@ -1,12 +1,12 @@
-//! main/hang_watch.ts: what the launcher logs when its window freezes (bug report #602, launcher
+//! What the launcher logs when its window freezes (bug report #602, launcher
 //! 0.2.43, Windows 11: a player's window stopped updating a few minutes after each start and they
 //! restarted it, and main.log said nothing). The web view tells the app when the page stops
 //! answering input and again when it answers; the page's running JavaScript stack is read then,
-//! where the web view can give it. A crashed page or GPU process, and the main process itself not
+//! where the web view can give it. A crashed page or GPU process, and the app itself not
 //! running its timers, are logged too. Everything goes to main.log at warn, which bug reports send.
 //!
-//! Electron's events are calls here: the app calls [`WindowWatch::unresponsive`] and the others
-//! when its web view reports them (PORT_NOTES.md, "What the app must feed").
+//! The app calls [`WindowWatch::unresponsive`] and the others when its web view reports them
+//! (README.md, "What the app must feed").
 
 use futures::future::BoxFuture;
 use ppo_common::js;
@@ -14,10 +14,10 @@ use regex::Regex;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-/// The Chromium feature that lets the main process read a frozen page's JavaScript stack.
+/// The Chromium feature that lets the app read a frozen page's JavaScript stack.
 pub const JS_CALL_STACKS_FEATURE: &str = "DocumentPolicyIncludeJSCallStacksInCrashReports";
 
-/// The header the page's document is served with so its stack can be read (app_scheme.ts).
+/// The header the page's document is served with so its stack can be read.
 pub const JS_CALL_STACKS_POLICY: (&str, &str) = ("Document-Policy", "include-js-call-stacks-in-crash-reports");
 
 /// How long the page's stack is waited for: none comes while no script runs (a hang in layout, paint or the GPU).
@@ -53,7 +53,7 @@ pub async fn page_stack(window: &dyn WatchedWindow, wait_ms: f64) -> Option<Stri
     stack_of(window.collect_javascript_call_stack(), wait_ms).await
 }
 
-/// [`page_stack`] of a call already made (the original makes it as the event arrives).
+/// [`page_stack`] of a call already made (made as the event arrives).
 async fn stack_of(collect: Option<BoxFuture<'static, Result<Option<String>, ()>>>, wait_ms: f64) -> Option<String> {
     match tokio::time::timeout(js::timeout_duration(wait_ms), collect?).await {
         Err(_) => Some(String::new()),
@@ -181,7 +181,7 @@ impl StopMainLoopWatch {
     }
 }
 
-/// Logs the main process not running its timers for `logOverMs` or more (blocked by its own work; the computer sleeping
+/// Logs the app not running its timers for `logOverMs` or more (blocked by its own work; the computer sleeping
 /// looks the same). Every IPC answer and window event waits for it, so the window freezes meanwhile.
 ///
 /// Here the timer is a task of the runtime this is called in: it is that runtime's being kept

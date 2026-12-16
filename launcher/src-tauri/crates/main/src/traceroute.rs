@@ -1,5 +1,3 @@
-//! main/traceroute.ts.
-
 use crate::error::MainError;
 use crate::js_regex::{D, NOT_S, S};
 use crate::node_net::is_ip;

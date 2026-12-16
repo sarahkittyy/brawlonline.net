@@ -1,4 +1,4 @@
-//! main/network_diagnostics.ts: the network check of Help > Network Diagnostics and of a bug
+//! The network check of Help > Network Diagnostics and of a bug
 //! report. The NAT type from two STUN servers, UPnP and NAT-PMP at the router, and a traceroute to
 //! the PC's own public address for a NAT above the router.
 

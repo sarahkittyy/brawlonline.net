@@ -1,6 +1,5 @@
-//! The cases of main/gpu_driver_events.test.ts and main/hang_watch.test.ts under the same names
-//! (drawing_info.test.ts's are beside the code), and the answers of tests/golden/watchers.json,
-//! which the TypeScript gave.
+//! The cases of gpu_driver_events.rs and hang_watch.rs (drawing_info.rs' are beside the code), and
+//! the recorded answers of tests/golden/watchers.json.
 
 mod common;
 
@@ -142,7 +141,7 @@ fn asks_for_the_display_drivers_sources_in_the_last_14_days() {
     assert!(query.contains("timediff(@SystemTime) <= 1209600000"));
 }
 
-// hang_watch.test.ts
+// hang_watch.rs
 
 #[derive(Clone)]
 enum Frame {
@@ -268,7 +267,7 @@ async fn says_when_no_script_runs_and_when_the_stack_cant_be_read() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn reads_no_stack_without_electrons_call() {
+async fn reads_no_stack_where_the_web_view_cannot_give_it() {
     let win = FakeWindow::new(Frame::None, true, false, true);
     assert_eq!(page_stack(win.as_ref(), ppo_main::hang_watch::STACK_WAIT_MS).await, None);
 }
@@ -350,7 +349,7 @@ fn golden_kernel_gpu_event_lines() {
         if ours != theirs {
             let extra: Vec<_> = ours.iter().filter(|line| !theirs.contains(line)).collect();
             let missing: Vec<_> = theirs.iter().filter(|line| !ours.contains(line)).collect();
-            panic!("kept and not by the original: {extra:?}\nnot kept: {missing:?}");
+            panic!("kept and not in the recording: {extra:?}\nnot kept: {missing:?}");
         }
     }
     assert_eq!(driver_events_query(), golden["query"].as_str().unwrap());

@@ -40,7 +40,7 @@ impl Drop for Scratch {
     }
 }
 
-/// `tests/golden/<name>.json`, made from the TypeScript by `<name>.golden.ts` beside it.
+/// `tests/golden/<name>.json`, the recorded answers.
 pub fn golden(name: &str) -> serde_json::Value {
     let file = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("golden").join(format!("{name}.json"));
     let text = std::fs::read_to_string(&file).unwrap_or_else(|err| panic!("{}: {err}", file.display()));

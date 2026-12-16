@@ -1,4 +1,4 @@
-//! `network-default-gateway` 2.0.2's `v4DefaultGateway()`, of which main/network_diagnostics.ts
+//! `network-default-gateway` 2.0.2's `v4DefaultGateway()`, of which network_diagnostics.rs
 //! reads `gateway`: the programs it runs on each OS and what it makes of their output
 //! (dist/src/platforms/*, dist/src/runtimes/node.js).
 
@@ -30,7 +30,7 @@ impl Spawner for NodeSpawner {
         Box::pin(async move {
             let failed = || GatewayError("Error while parsing node command".into());
             // spawn(cmds[0], cmds.slice(1), { stdio: ["pipe", "pipe", "ignore"] }), as Node starts it.
-            // (No windowsHide: PORT_NOTES.md, "Looks wrong in the original".)
+            // (No windowsHide: README.md, "Behaviours to know".)
             let options = NodeSpawnOptions { stdio: [NodeStdio::Pipe, NodeStdio::Pipe, NodeStdio::Ignore], ..Default::default() };
             let mut child = node_spawn::spawn(&cmds[0], &cmds[1..], &options).map_err(|_| failed())?;
             let mut stdin = child.stdin.take();

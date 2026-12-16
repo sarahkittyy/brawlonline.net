@@ -1,5 +1,3 @@
-//! main/verify_iso.ts.
-
 use crate::error::MainError;
 use crate::node_stat::mtime_ms;
 use ppo_common::copy_file::{hash_file_with_progress, HASH_CHUNK_SIZE};
@@ -365,7 +363,7 @@ pub async fn verify_iso_cached_at(
             && hit.get("size").and_then(Value::as_f64) == Some(size)
             && hit.get("mtimeMs").and_then(Value::as_f64) == Some(mtime)
         {
-            // (An entry whose `valid` is none of IsoValidity's values is checked again: PORT_NOTES.md.)
+            // (An entry whose `valid` is none of IsoValidity's values is checked again.)
             if let Some(valid) = validity_of(hit.get("valid")) {
                 let checked_at = or_else(hit.get("checkedAt")).map_or("result".to_string(), template_text);
                 let detail = match or_else(hit.get("detail")) {

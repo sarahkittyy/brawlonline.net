@@ -1,5 +1,4 @@
 //! Node 20's `net.isIP`, `net.isIPv4` and `net.isIPv6` (lib/internal/net.js): the same patterns.
-//! Not a file of the TypeScript.
 
 use regex::Regex;
 use std::sync::OnceLock;

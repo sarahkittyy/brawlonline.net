@@ -3,7 +3,7 @@
 //! document markers, anchors and aliases, `!!str`; scalars typed as js-yaml types them (null,
 //! booleans, integers in four bases, floats, timestamps as dates). A document js-yaml refuses is
 //! refused here too, with this reader's own message (js-yaml's names the place and quotes the
-//! lines: see PORT_NOTES.md, "Deviations"). Tags other than `!!str`, directives and merge keys are
+//! lines: see README.md). Tags other than `!!str`, directives and merge keys are
 //! not read.
 
 use super::js_value::{JsObject, JsValue};

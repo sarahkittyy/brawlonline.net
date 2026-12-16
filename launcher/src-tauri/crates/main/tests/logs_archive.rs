@@ -1,5 +1,5 @@
-//! main/logs_archive.test.ts, case by case, and tests/golden/logs_archive.json (made from the
-//! TypeScript by logs_archive.golden.ts).
+//! The logs zip's cases, and tests/golden/logs_archive.json (the recorded Dolphin.ini texts, folder
+//! listings, zips and refused names).
 
 mod common;
 
@@ -90,7 +90,7 @@ fn entries(zip: &[u8]) -> Vec<Entry> {
     out
 }
 
-/// The original test's `readZip`: each entry's text by its name.
+/// Each entry's text by its name.
 fn read_zip(path: &str) -> BTreeMap<String, String> {
     entries(&std::fs::read(path).unwrap()).iter().map(|e| (e.name.clone(), String::from_utf8(e.data()).unwrap())).collect()
 }
@@ -272,7 +272,7 @@ fn golden_dolphin_ini_without_the_analytics_id() {
     }
 }
 
-/// The golden script's `build`: the files with their times, then the folders, then the folders' times.
+/// The recording's `build`: the files with their times, then the folders, then the folders' times.
 fn build(dir: &Scratch, files: &Value, dirs: &Value) {
     for f in files.as_array().unwrap() {
         let path = dir.write(f["rel"].as_str().unwrap(), f["text"].as_str().unwrap().as_bytes());
@@ -286,7 +286,7 @@ fn build(dir: &Scratch, files: &Value, dirs: &Value) {
     }
 }
 
-/// The golden script's `shown`.
+/// The recording's `shown`.
 /// The listed files ordered by name, for systems whose listing order the golden file does not hold.
 #[cfg_attr(windows, allow(dead_code))]
 fn by_name(mut files: Value) -> Value {
@@ -296,7 +296,7 @@ fn by_name(mut files: Value) -> Value {
 
 /// A folder's files are listed in the order the launcher's Node lists them (`fs.readdir`): on macOS
 /// and Linux sorted by the names' bytes (libuv's scandir), on Windows as the system gives them.
-/// Skipped where the launcher's Electron is not installed.
+/// Skipped where `node` is not on PATH.
 #[test]
 fn a_folders_files_come_in_nodes_readdir_order() {
     let dir = Scratch::new("logs-archive-order-");
@@ -385,7 +385,7 @@ fn unbase64(text: &str) -> Vec<u8> {
     out
 }
 
-/// The golden script's stopped clock and its time zone; `deflate`: the compressor.
+/// The recording's stopped clock and its time zone; `deflate`: the compressor.
 fn golden_env(zips: &Value, deflate: Option<Arc<dyn Fn(usize, &[u8]) -> Vec<u8> + Send + Sync>>) -> ZipEnv {
     let now = zips["now"].as_f64().unwrap();
     let local: Vec<(f64, [i64; 6])> = zips["local"]

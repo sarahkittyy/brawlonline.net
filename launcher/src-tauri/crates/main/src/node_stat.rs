@@ -1,6 +1,5 @@
-//! Node's `fs.Stats` numbers, as the main module's files compare and store them. Not a file of the
-//! TypeScript.
-// TODO(port): use ppo_common::... once it has Node's stat times (see PORT_NOTES.md, "Needs from others").
+//! Node's `fs.Stats` numbers, as the main module's files compare and store them (ppo-common has no
+//! stat times of its own yet).
 
 use std::fs::Metadata;
 use std::time::{SystemTime, UNIX_EPOCH};

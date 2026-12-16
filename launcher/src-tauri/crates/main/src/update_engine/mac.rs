@@ -1,5 +1,5 @@
 //! The macOS install step: what electron-updater's MacUpdater hands to Squirrel.Mac, done by the
-//! launcher itself (PORT_NOTES.md, "The install step", macOS).
+//! launcher itself (README.md, "The install step", macOS).
 //!
 //! MacUpdater downloads the feed's zip and serves it to Squirrel.Mac, which unpacks it, checks the
 //! new app's code signature against the running app's designated requirement, and has its ShipIt
