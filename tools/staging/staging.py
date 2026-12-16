@@ -121,8 +121,8 @@ SHARED_GAMES = ROOT / "run" / "staging-shared" / "games"
 # feed the stage's launchers install from (PPO_EMISSARY_RELEASES).
 EMISSARY = STAGE / "emissary"
 EMISSARY_RELEASES = EMISSARY / "releases"
-# The launcher's pinned P+ release (PPLUS_RELEASE), in the commit a build is made from.
-PPLUS_RELEASE_TS = Path("launcher") / "src" / "dolphin" / "install" / "pplus_release.ts"
+# The launcher's pinned P+ release (`pplus_release()`), in the commit a build is made from.
+PPLUS_RELEASE_RS = Path("launcher") / "src-tauri" / "crates" / "dolphin_install" / "src" / "pplus_release.rs"
 PG_BIN = ROOT / "run" / "postgres-portable" / "pgsql" / "bin"
 IS_WINDOWS = os.name == "nt"
 EXE = ".exe" if IS_WINDOWS else ""
@@ -964,14 +964,14 @@ def resolve_ref(ref: str) -> str:
 # after the first, no profile downloads P+ again, and the install is still the launcher's own.
 
 
-def pinned_pplus(ts: str) -> dict | None:
-    """PPLUS_RELEASE's version, url, size and sha256 from pplus_release.ts's text (None if absent)."""
-    m = re.search(r"PPLUS_RELEASE\b[^=]*=\s*\{(.*?)\n\};", ts, re.S)
+def pinned_pplus(rs: str) -> dict | None:
+    """The pinned release's version, url, size and sha256 from pplus_release.rs's text (None if absent)."""
+    m = re.search(r"PPlusRelease\s*\{(.*?)\n\s*\}\)", rs, re.S)
     if not m:
         return None
     rel = {}
     for key in ("version", "url", "size", "sha256"):
-        f = re.search(rf'^\s*{key}:\s*"?([^",\n]+)"?,', m.group(1), re.M)
+        f = re.search(rf'^\s*{key}:\s*"?([^",\n]+?)"?(?:\.to_owned\(\))?,', m.group(1), re.M)
         if not f:
             return None
         rel[key] = f.group(1).strip()
@@ -1018,10 +1018,10 @@ def download_pplus(rel: dict, dest: Path) -> None:
 
 def seed_pplus_win(profile: Path) -> None:
     """Gives a Windows profile without P+ (new, or --fresh) the kept release zip (see above)."""
-    ts = SRC / PPLUS_RELEASE_TS
-    rel = pinned_pplus(ts.read_text(encoding="utf-8")) if ts.exists() else None
+    rs = SRC / PPLUS_RELEASE_RS
+    rel = pinned_pplus(rs.read_text(encoding="utf-8")) if rs.exists() else None
     if not rel:
-        say(f"warning: no PPLUS_RELEASE in {ts}: the launcher downloads P+ itself")
+        say(f"warning: no pinned P+ release in {rs}: the launcher downloads P+ itself")
         return
     try:
         if json.loads((profile / "netplay" / "pplus" / "pplus.json").read_text()).get("version") == rel["version"]:
@@ -2024,11 +2024,11 @@ def mac_run(args: argparse.Namespace) -> None:
         env["PPO_REMOTE_DEBUGGING_PORT"] = os.environ["PPO_REMOTE_DEBUGGING_PORT"]
     envs = " ".join(f"--env {shlex.quote(f'{k}={v}')}" for k, v in env.items() if k != "PPO_USER_DATA_DIR")
     # The P+ release the Mac's build pins (its src/ is the commit it was built from).
-    ts = subprocess.run([*mac_target(cfg), f'cat "{MAC_HOME}/src/{PPLUS_RELEASE_TS.as_posix()}"'],
+    rs = subprocess.run([*mac_target(cfg), f'cat "{MAC_HOME}/src/{PPLUS_RELEASE_RS.as_posix()}"'],
                         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60).stdout
-    rel = pinned_pplus(ts)
+    rel = pinned_pplus(rs)
     if not rel:
-        say("warning: no PPLUS_RELEASE in the Mac's src/: the launcher downloads P+ itself")
+        say("warning: no pinned P+ release in the Mac's src/: the launcher downloads P+ itself")
     def read(path: str) -> str:
         return subprocess.run([*mac_target(cfg), f'cat "{path}" 2>/dev/null || true'], capture_output=True,
                               text=True, encoding="utf-8", errors="replace", timeout=60).stdout

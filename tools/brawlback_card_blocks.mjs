@@ -1,6 +1,6 @@
-// Writes launcher/src/dolphin/brawlback/pplus_card_blocks.ts: the block list of Project+'s
-// unchanged sd.raw that the launcher builds Brawlback's card with (card_build.ts), from a player's
-// own card and only the blocks that differ.
+// Writes launcher/src-tauri/crates/brawlback/src/pplus_card_blocks.bin and pplus_card_blocks.rs: the
+// block list of Project+'s unchanged sd.raw that the launcher builds Brawlback's card with
+// (card_build.rs), from a player's own card and only the blocks that differ.
 //
 //   node tools/brawlback_card_blocks.mjs <Project+'s unchanged sd.raw> <its download address>
 //
@@ -8,7 +8,7 @@
 // https://github.com/Project-Plus-Development-Team/PPlusReleases/releases, readable in parts), e.g.
 // https://github.com/Project-Plus-Development-Team/PPlusReleases/releases/download/v3.2.1/sd.raw
 //
-// Run it again when Brawlback moves to another Project+ card (protocol.ts BRAWLBACK_PPLUS_CARD).
+// Run it again when Brawlback moves to another Project+ card (the brawlback crate's protocol.rs).
 
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -35,38 +35,36 @@ for (let at = 0; at < size; at += BLOCK) {
 }
 fs.closeSync(handle);
 const sha256 = whole.digest("hex");
-const base64 = Buffer.concat(hashes).toString("base64");
-const lines = base64.match(/.{1,112}/g).map((line) => `  "${line}",`);
-const out = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "launcher",
-  "src",
-  "dolphin",
-  "brawlback",
-  "pplus_card_blocks.ts",
-);
+const all = Buffer.concat(hashes);
+const allSha256 = createHash("sha256").update(all).digest("hex");
+const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "launcher", "src-tauri", "crates", "brawlback", "src");
+const group = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "_");
+const comma = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+fs.writeFileSync(path.join(dir, "pplus_card_blocks.bin"), all);
 fs.writeFileSync(
-  out,
+  path.join(dir, "pplus_card_blocks.rs"),
   [
-    "// Written by tools/brawlback_card_blocks.mjs: do not edit. The block list of Project+'s unchanged",
-    "// sd.raw (card_build.ts): the first 8 bytes of each 256 KiB block's SHA-256, in order.",
+    "//! The block list of Project+'s unchanged sd.raw (card_build.rs), the first 8 bytes of each 256 KiB",
+    `//! block's SHA-256 in order. pplus_card_blocks.bin holds them (${comma(all.length)} bytes, SHA-256`,
+    `//! ${allSha256}).`,
+    "//! Written by tools/brawlback_card_blocks.mjs.",
     "",
-    'import type { CardBlocks } from "./card_build";',
+    "use crate::card_build::CardBlocks;",
+    "use std::borrow::Cow;",
     "",
-    "const HASHES = [",
-    ...lines,
-    "];",
+    'static HASHES: &[u8] = include_bytes!("pplus_card_blocks.bin");',
     "",
-    "export const PPLUS_CARD_BLOCKS: CardBlocks = {",
-    `  sha256: "${sha256}",`,
-    `  bytes: ${size},`,
-    `  blockBytes: ${BLOCK},`,
-    `  hashBytes: ${HASH_BYTES},`,
-    `  url: ${JSON.stringify(url)},`,
-    '  hashes: Buffer.from(HASHES.join(""), "base64"),',
-    "};",
+    "pub fn pplus_card_blocks() -> CardBlocks {",
+    "    CardBlocks {",
+    `        sha256: Cow::Borrowed("${sha256}"),`,
+    `        bytes: ${group(size)},`,
+    `        block_bytes: ${group(BLOCK)},`,
+    `        hash_bytes: ${HASH_BYTES},`,
+    `        url: Cow::Borrowed(${JSON.stringify(url)}),`,
+    "        hashes: Cow::Borrowed(HASHES),",
+    "    }",
+    "}",
     "",
   ].join("\n"),
 );
-console.log(`${out}: ${hashes.length} blocks of ${sha256}`);
+console.log(`${dir}: ${hashes.length} blocks of ${sha256}`);
