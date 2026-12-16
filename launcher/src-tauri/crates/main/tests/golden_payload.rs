@@ -241,6 +241,9 @@ async fn the_endpoints_take_any_payload() {
     std::env::set_var("TZ", g["zone"].as_str().unwrap());
     // The golden ran in the launcher folder: a relative path is stat'ed there.
     std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../..")).unwrap();
+    // That folder is `<launcher>` in the golden file (recorded in a worktree; CI's is another).
+    let launcher = serde_json::to_string(&format!("{}\\", std::env::current_dir().unwrap().display())).unwrap();
+    let launcher = launcher[1..launcher.len() - 1].to_owned();
     let captured = ppo_core::log::capture();
     let scratch = common::Scratch::new("main-payload-");
     let dir = scratch.0.to_string_lossy().into_owned();
@@ -323,7 +326,7 @@ async fn the_endpoints_take_any_payload() {
             }
             (got, want)
         };
-        let got = without_zone_names(&norm(got).to_string().replace(&escaped, "<dir>"));
+        let got = without_zone_names(&norm(got).to_string().replace(&escaped, "<dir>").replace(&launcher, "<launcher>\\\\"));
         let want = without_zone_names(&norm(want).to_string());
         if got != want {
             wrong.push(format!("step {i} {channel} {}:\n   got: {got}\n  want: {want}", step["name"]));

@@ -335,7 +335,7 @@
    "asked": [],
    "temp": false,
    "log": [
-    "warn (main/check_iso): ISO check of x failed (ENOENT), treating the image as invalid: Error: ENOENT: no such file or directory, stat 'D:\\code\\pm_rollback\\.claude\\worktrees\\tauri-launcher\\launcher\\x'"
+    "warn (main/check_iso): ISO check of x failed (ENOENT), treating the image as invalid: Error: ENOENT: no such file or directory, stat '<launcher>\\x'"
    ]
   },
   {
@@ -365,7 +365,7 @@
    "asked": [],
    "temp": false,
    "log": [
-    "warn (main/check_iso): ISO check of 5 failed (ENOENT), treating the image as invalid: Error: ENOENT: no such file or directory, stat 'D:\\code\\pm_rollback\\.claude\\worktrees\\tauri-launcher\\launcher\\5'"
+    "warn (main/check_iso): ISO check of 5 failed (ENOENT), treating the image as invalid: Error: ENOENT: no such file or directory, stat '<launcher>\\5'"
    ]
   },
   {

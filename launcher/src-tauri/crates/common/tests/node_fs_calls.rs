@@ -37,7 +37,12 @@ fn scratch() -> Scratch {
     let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos();
     let dir = std::env::temp_dir().join(format!("ppo-node-fs-calls-{}-{nanos:x}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    Scratch(dir)
+    // Its long name: a GitHub runner's TEMP is a short (8.3) one, C:\Users\RUNNER~1\..., while
+    // write-file-atomic reports the path it resolved (C:\Users\runneradmin\...), which `<tmp>`
+    // would not mask.
+    let long = std::fs::canonicalize(&dir).unwrap();
+    let long = long.to_string_lossy();
+    Scratch(PathBuf::from(long.strip_prefix(r"\\?\").unwrap_or(&long)))
 }
 
 /// As the golden file is masked: the scratch folder as `<tmp>`, write-file-atomic's number as `<n>`.

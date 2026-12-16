@@ -249,7 +249,17 @@ async fn golden_starts_and_collects_as_node() {
             tokio::time::sleep(std::time::Duration::from_millis(200)).await;
         }
         let seen = if which == "missing" || which == "batch" { Value::Null } else { node_probe::take_seen(&file) };
-        let ours = json!({ "result": mask(&result, &masks), "seen": node_probe::normalize(&seen, &parent, &masks, detached || shell) });
+        // A name the case's own block gives is compared with its value whatever the parent has: the
+        // recording's parent had SystemRoot=C:\WINDOWS, unlike the case's C:\Windows, while a
+        // GitHub runner's has C:\Windows, which alone would show the name without its value.
+        let compared_parent: Vec<(String, String)> = match case.get("env").and_then(Value::as_array) {
+            Some(given) if !name.contains("one more") => {
+                let given: Vec<String> = given.iter().map(|e| e[0].as_str().unwrap().to_uppercase()).collect();
+                parent.iter().filter(|(k, _)| !given.contains(&k.to_uppercase())).cloned().collect()
+            }
+            _ => parent.clone(),
+        };
+        let ours = json!({ "result": mask(&result, &masks), "seen": node_probe::normalize(&seen, &compared_parent, &masks, detached || shell) });
         let theirs = json!({ "result": case["result"], "seen": case["seen"] });
         if let Some(difference) = ppo_common::testing::json_difference(&ours, &theirs) {
             failures.push(format!("{name}: {difference}\n  ours   {ours}\n  theirs {theirs}"));

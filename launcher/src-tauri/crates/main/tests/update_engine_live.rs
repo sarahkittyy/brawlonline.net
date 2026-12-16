@@ -559,8 +559,12 @@ fn check_eq(differ: &mut Vec<String>, what: &str, mine: &Value, expected: &Value
 }
 
 fn stand_in_path() -> String {
+    // The profile's folder (target\<profile>) holds examples\. A test program is in its deps\ up to
+    // Rust 1.98, and deeper since cargo's build-dir layout (CI's 1.100: build\<crate>\<hash>\out\).
     let exe = std::env::current_exe().unwrap();
-    exe.parent().unwrap().parent().unwrap().join("examples").join("installer_stand_in.exe").to_string_lossy().into_owned()
+    let path = |dir: &std::path::Path| dir.join("examples").join("installer_stand_in.exe");
+    let found = exe.ancestors().skip(1).map(path).find(|p| p.exists());
+    found.unwrap_or_else(|| path(exe.parent().unwrap().parent().unwrap())).to_string_lossy().into_owned()
 }
 
 /// The feed's check, the decision and the download: the 46 scenarios of the golden's "checks" run.

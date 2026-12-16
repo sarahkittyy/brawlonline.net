@@ -274,7 +274,13 @@ impl T {
         let requests: Vec<Value> = self.server.requests()[self.seen.requests..]
             .iter()
             // The head's lines as they arrived: every header's name, case, value and place.
-            .map(|r| json!({ "line": r.line, "headers": r.headers, "body": r.body }))
+            // The user agent names the release/app/package.json version, 0.1.0 when the golden was
+            // recorded; CI stamps the release's into it.
+            .map(|r| {
+                let ours = format!("brawl-online-launcher/{}", ppo_common::constants::app_version());
+                let headers: Vec<String> = r.headers.iter().map(|h| h.replace(&ours, "brawl-online-launcher/0.1.0")).collect();
+                json!({ "line": r.line, "headers": headers, "body": r.body })
+            })
             .collect();
         self.seen.requests += requests.len();
         let log = self.seen.logs[self.seen.logs_seen..].to_vec();

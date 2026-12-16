@@ -1111,16 +1111,14 @@ async fn the_launch_paths_once() {
     other_build(&mut run).await;
 
     let want = golden["steps"].as_array().unwrap();
-    // Off Windows the golden was made with one build of the stand-in, and a workspace build links it with other
-    // features unified, so it can differ in size: the run's sizes are told as the golden's build had them.
-    #[cfg(not(windows))]
+    // The golden was made with one build of the stand-in, and another can differ in size (off Windows a
+    // workspace build links it with other features unified; CI tests a release build, with its own
+    // compiler): the run's sizes are told as the golden's build had them.
     let steps: Vec<Value> = {
         let got_size = std::fs::metadata(env!("CARGO_BIN_EXE_ppo-dolphin-stand-in")).unwrap().len();
         let want_size = golden_stand_in_size(want);
         run.steps.iter().map(|s| stand_in_size_as_golden(s, got_size, want_size)).collect()
     };
-    #[cfg(windows)]
-    let steps = &run.steps;
     let mut wrong = Vec::new();
     for (got, want) in steps.iter().zip(want) {
         for key in ["step", "result", "error", "events", "log", "dialogs", "calls", "settings", "tree"] {
@@ -1139,7 +1137,6 @@ async fn the_launch_paths_once() {
 }
 
 /// The stand-in's size when the golden was made: the bundled dolphin.json's `size` in its tree.
-#[cfg(not(windows))]
 fn golden_stand_in_size(steps: &[Value]) -> u64 {
     let step = steps.iter().find(|s| s["step"] == "bundled: installed at start").expect("the bundled install step");
     let manifest = step["tree"].as_array().unwrap().iter().find(|e| e[0].as_str().is_some_and(|p| p.ends_with("dolphin.json"))).expect("dolphin.json in the tree");
@@ -1148,7 +1145,6 @@ fn golden_stand_in_size(steps: &[Value]) -> u64 {
 
 /// `value` with the stand-in's size as the golden's: a number from the run's size up to 1 MiB over it (the bundled
 /// install's total adds the other files) moved by the difference, and the size's digits in a text replaced.
-#[cfg(not(windows))]
 fn stand_in_size_as_golden(value: &Value, got: u64, want: u64) -> Value {
     match value {
         Value::Number(n) if n.as_u64().is_some_and(|n| n >= got && n < got + (1 << 20)) => json!(n.as_u64().unwrap() - got + want),
