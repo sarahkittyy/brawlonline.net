@@ -1,4 +1,4 @@
-# The launcher in Rust (Tauri). See PORTING.md.
+# The launcher's Rust workspace: the app (app/) and its crates (crates/). See README.md.
 [workspace]
 resolver = "2"
 members = ["app", "crates/*"]

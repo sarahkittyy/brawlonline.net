@@ -1,12 +1,10 @@
-// The Tauri launcher packaged for Linux: an AppImage per architecture, as electron-builder makes the
-// Electron launcher's (packaging/linux/README.md).
+// The launcher packaged for Linux: an AppImage per architecture (packaging/linux/README.md).
 //
-// What the player gets is what electron-builder makes of the Electron launcher: the same AppImage
-// (electron-builder's own AppImage target, its AppRun, desktop entry, icons, runtime and embedded
-// block map), the same file name (Brawl-Online-<version>-x86_64.AppImage / -arm64.AppImage), the same
-// latest-linux.yml / latest-linux-arm64.yml, the same app-update.yml. Only the folder inside differs:
-// the Tauri program in place of Electron's, behind the same Steam wrapper
-// (.erb/scripts/linux-steam-wrapper.js), and the page in resources/dist in place of app.asar.
+// electron-builder is the packaging tool: its own AppImage target (its AppRun, desktop entry, icons,
+// runtime and embedded block map) around the folder this script lays out, which makes
+// Brawl-Online-<version>-x86_64.AppImage / -arm64.AppImage and latest-linux.yml /
+// latest-linux-arm64.yml. The folder holds the program behind the Steam wrapper
+// (.erb/scripts/linux-steam-wrapper.js), the page in resources/dist and app-update.yml.
 //
 //   node src-tauri/packaging/linux/package.mjs [--build] [--folder | --appimage] [options]
 //
@@ -456,8 +454,8 @@ function bundleWebKit() {
   log(`WebKitGTK copy: ${libraries.size} libraries in ${target}`);
 }
 
-// The program behind electron-builder's executable name: the Steam wrapper of the Electron build
-// (linux-steam-wrapper.js's own text, unchanged) with wrapperSelect's lines before its last line.
+// The program behind electron-builder's executable name: the Steam wrapper (linux-steam-wrapper.js's
+// own text, unchanged) with wrapperSelect's lines before its last line.
 function writeProgram() {
   const realName = EXECUTABLE + REAL_SUFFIX;
   const { wrapperScript } = require(path.join(launcherDir, ".erb", "scripts", "linux-steam-wrapper.js"));
@@ -513,7 +511,7 @@ async function makeFolder() {
 
 // The AppImage and its feed file, by electron-builder's AppImage target around the prepackaged folder
 // (as the Windows package's NSIS installer): its AppRun (which honours APPIMAGE_EXIT_AFTER_INSTALL, as
-// electron-updater's install on quit needs), desktop entry (StartupWMClass, the brawlonline scheme),
+// the update engine's install on quit needs), desktop entry (StartupWMClass, the brawlonline scheme),
 // icons, the static runtime of toolset 1.0.3, the embedded block map, and latest-linux.yml / latest-linux-arm64.yml.
 async function makeAppImage() {
   if (!fs.existsSync(path.join(unpacked, EXECUTABLE + REAL_SUFFIX))) {

@@ -1,10 +1,18 @@
-//! The pages the window loads from this process: the launcher's own page (app://, main/app_scheme.ts
-//! in the Electron launcher), the extracted game assets (game-asset://cache/, game_assets/protocol.ts)
-//! and the answers of `ipcRenderer.sendSync` (ppo-sync://, which the page's bridge fetches synchronously).
+//! The pages the window loads from this process: the launcher's own page (app://launcher/), the
+//! extracted game assets (game-asset://cache/) and the answers of the bridge's `sendSync`
+//! (ppo-sync://, which the page's bridge fetches synchronously).
 //!
-//! On Windows the first two are schemes registered with WebView2 (webview_windows.rs), so the page's
-//! address is app://launcher/ and its asset URLs are game-asset://cache/ as under Electron. Tauri's
-//! own way there would be `http://app.localhost/`, which only ppo-sync uses (`http://ppo-sync.localhost/`).
+//! The page's address is app://launcher/index.html and its origin `app://launcher` on every
+//! system: the page's localStorage belongs to that origin (legacy_storage.rs), and its asset URLs
+//! are game-asset://cache/. On Windows the two are schemes registered with WebView2
+//! (webview_windows.rs); Tauri's own way there would be `http://app.localhost/`, which only ppo-sync
+//! uses (`http://ppo-sync.localhost/`). WKWebView and WebKitGTK keep the schemes as they are.
+//!
+//! Answers: a file with the type Chromium gives it by its name (`content_type`) and its
+//! `Last-Modified`; the page's document also with `Document-Policy` (JavaScript stacks in crash
+//! reports); the assets with `Access-Control-Allow-Origin: *`; no `Cache-Control`, so a changed
+//! file is read again. A missing file, or a path that leaves the folder, is a 404 with the body
+//! "Not found" (`text/plain;charset=UTF-8`).
 
 use crate::host::Host;
 use http::{header, Request, Response, StatusCode};
@@ -16,19 +24,19 @@ use tauri::UriSchemeResponder;
 
 type Body = Cow<'static, [u8]>;
 
-/// The page's own scheme and host (main/app_scheme.ts APP_SCHEME, APP_HOST) and the asset cache's
-/// (game_assets/types.ts GAME_ASSET_SCHEME, GAME_ASSET_BASE_URL).
+/// The page's own scheme and host and the asset cache's (the page builds asset URLs from the same
+/// names).
 pub const APP_SCHEME: &str = "app";
 pub const APP_HOST: &str = "launcher";
 pub const GAME_ASSET_SCHEME: &str = "game-asset";
 pub const GAME_ASSET_HOST: &str = "cache";
 
-/// main/hang_watch.ts JS_CALL_STACKS_POLICY: the header the page's document is served with.
+/// The header the page's document is served with, so its JavaScript stack can be read when it
+/// freezes.
 const JS_CALL_STACKS_POLICY: (&str, &str) = ("Document-Policy", "include-js-call-stacks-in-crash-reports");
 
-/// What a request to app:// or game-asset:// is answered with. The headers are the ones Electron's
-/// handlers give (`net.fetch` of the file: its type and the file's time; else a plain 404), in the
-/// order a page's `fetch` lists them.
+/// What a request to app:// or game-asset:// is answered with: the file's type and time, else a
+/// plain 404, the headers in the order a page's `fetch` lists them.
 pub struct Served {
     pub status: u16,
     pub reason: &'static str,
@@ -37,7 +45,7 @@ pub struct Served {
 }
 
 fn not_found() -> Served {
-    // `new Response("Not found", { status: 404 })`
+    // A plain 404, as a page's `new Response("Not found", { status: 404 })` would be.
     Served {
         status: 404,
         reason: "Not Found",
@@ -47,7 +55,7 @@ fn not_found() -> Served {
 }
 
 /// `<scheme>://<host>/<rel>` inside `root`, or None for another host or a path that leaves `root`
-/// (game_assets/protocol.ts `resolveSchemePath`: `path.resolve(root, rel)` must stay under `root`).
+/// (the resolved path must stay under `root`).
 pub fn resolve_scheme_path(root: &Path, request_host: Option<&str>, request_path: &str, host: &str) -> Option<PathBuf> {
     if request_host != Some(host) {
         return None;
@@ -104,10 +112,10 @@ fn http_date(time: std::time::SystemTime) -> String {
     )
 }
 
-/// The type Chromium gives a file it loads from disk, which is what Electron's handlers passed on:
-/// by the name's ending where Chromium knows it (net/base/mime_util.cc), else by a look at the
-/// bytes. So a .ttf of the asset cache is "application/octet-stream", as the Electron launcher
-/// served it. Only endings the page and the asset cache have, and their near relations, are listed.
+/// The type Chromium gives a file it loads from disk: by the name's ending where Chromium knows it
+/// (net/base/mime_util.cc), else by a look at the bytes. So a .ttf of the asset cache is
+/// "application/octet-stream", as the launcher has always served it. Only endings the page and the
+/// asset cache have, and their near relations, are listed.
 fn content_type(file: &Path, body: &[u8]) -> &'static str {
     let ending = file.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
     match ending.as_str() {
@@ -145,14 +153,14 @@ fn content_type(file: &Path, body: &[u8]) -> &'static str {
     }
 }
 
-/// The file as `net.fetch(pathToFileURL(file))` answers it, or the 404 its failure becomes.
+/// The file as a fetch of its file:// URL answers it, or the 404 its failure becomes.
 fn serve_file(file: Option<PathBuf>, document: bool) -> Served {
     let Some(file) = file else { return not_found() };
     // A folder fails to read, as it fails to fetch.
     let (Ok(body), Ok(meta)) = (std::fs::read(&file), std::fs::metadata(&file)) else { return not_found() };
     let mut headers = vec![("Content-Type", content_type(&file, &body).to_string())];
     if document && file.extension().is_some_and(|e| e.eq_ignore_ascii_case("html")) {
-        // The page's JavaScript stack can then be read when it freezes (hang_watch.ts).
+        // The page's JavaScript stack can then be read when it freezes (ppo_main::hang_watch).
         headers.push((JS_CALL_STACKS_POLICY.0, JS_CALL_STACKS_POLICY.1.to_string()));
     }
     if let Ok(modified) = meta.modified() {
@@ -165,13 +173,13 @@ fn serve_file(file: Option<PathBuf>, document: bool) -> Served {
 /// gives it), for the two schemes the page loads files from; None for any other scheme, and for a
 /// request that fails as a network error. (Blocking: a local file read.)
 pub fn serve(host: &Host, url: &str, scheme: &str, request_host: Option<&str>, request_path: &str) -> Option<Served> {
-    // game-asset:// once the game assets module is this process's: its own handler
-    // (game_assets/setup.ts `handleGameAssetProtocol(() => cacheDir)`), with its cache folder.
+    // game-asset:// once the modules are installed: the game assets module's own handler, with its
+    // cache folder.
     if let (GAME_ASSET_SCHEME, Some(modules)) = (scheme, host.modules()) {
         return match modules.game_assets.handle_game_asset_protocol(url) {
             ppo_game_assets::protocol::Answer::Response(r) => {
                 let mut headers = r.headers;
-                // Electron's `corsEnabled` privilege, which a web view does not have (below).
+                // The page reads the assets cross-origin (below).
                 headers.push(("access-control-allow-origin", "*".to_string()));
                 Some(Served { status: r.status, reason: r.status_text, headers, body: r.body })
             }
@@ -180,20 +188,20 @@ pub fn serve(host: &Host, url: &str, scheme: &str, request_host: Option<&str>, r
         };
     }
     match scheme {
-        // app://launcher/<file>: dist/renderer (main/app_scheme.ts handleAppScheme).
+        // app://launcher/<file>: dist/renderer.
         APP_SCHEME => Some(serve_file(
             resolve_scheme_path(&host.env.renderer_dir, request_host, request_path, APP_HOST),
             true,
         )),
-        // game-asset://cache/<rel>: the extracted asset cache (game_assets/protocol.ts).
+        // game-asset://cache/<rel>: the extracted asset cache.
         GAME_ASSET_SCHEME => {
             let mut served = serve_file(
                 resolve_scheme_path(&host.env.asset_cache_root.join("theme"), request_host, request_path, GAME_ASSET_HOST),
                 false,
             );
-            // Electron's `corsEnabled` scheme lets the page at app://launcher/ read these (fetch, fonts,
-            // pictures drawn to a canvas) with no header; a web view wants the header. A page script
-            // cannot see it: it is not among the headers a cross-origin answer shows.
+            // The page at app://launcher/ reads these (fetch, fonts, pictures drawn to a canvas): a
+            // web view wants the header for that. A page script cannot see it: it is not among the
+            // headers a cross-origin answer shows.
             served.headers.push(("Access-Control-Allow-Origin", "*".to_string()));
             Some(served)
         }
@@ -283,7 +291,7 @@ mod tests {
     #[test]
     fn a_file_has_the_type_chromium_gives_it() {
         let of = |name: &str, body: &[u8]| content_type(Path::new(name), body);
-        // As the Electron launcher answers a fetch of each (tools/parity/probes/webview.js, game_asset.js).
+        // The types the page has always been served (recorded reference).
         assert_eq!(of("index.html", b"<!doctype html>"), "text/html");
         assert_eq!(of("renderer.js", b"(()=>{})()"), "text/javascript");
         assert_eq!(of("style.css", b"a{}"), "text/css");

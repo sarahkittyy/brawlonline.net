@@ -1,7 +1,6 @@
-//! What Electron asks of the desktop over D-Bus on Linux: a notification (Electron's
-//! `Notification`, libnotify's `Notify` call) and `shell.showItemInFolder` (Chromium's
-//! platform_util_linux.cc: the file manager's `ShowItems`, else the portal's `OpenDirectory`, else
-//! the folder opened). Both through GIO's D-Bus, synchronously, on the caller's thread (never the
+//! What the launcher asks of the desktop over D-Bus on Linux: a notification (libnotify's `Notify`
+//! call) and "show in folder" (as Chromium's platform_util_linux.cc does it: the file manager's
+//! `ShowItems`, else the portal's `OpenDirectory`, else the folder opened). Both through GIO's D-Bus, synchronously, on the caller's thread (never the
 //! GTK one).
 
 use gio::prelude::*;
@@ -21,7 +20,7 @@ fn session_bus() -> Result<gio::DBusConnection, String> {
 /// as electron-builder names it.
 pub const DESKTOP_ENTRY: &str = "brawl-online-launcher";
 
-/// Electron's libnotify notification: `Notify(app_name, 0, "", title, body, [], hints, -1)`, the
+/// A notification as libnotify sends it: `Notify(app_name, 0, "", title, body, [], hints, -1)`, the
 /// app's name as `notify_init` was given it, `append` (or `x-canonical-append`) when the server
 /// has it, and the desktop entry. When no notification server answers, the desktop portal's
 /// `AddNotification` (a sandboxed session has only that).
@@ -93,7 +92,7 @@ pub fn file_uri(path: &Path) -> String {
     gio::File::for_path(path).uri().to_string()
 }
 
-/// Chromium's `ShowItemInFolder` on Linux: `org.freedesktop.FileManager1.ShowItems([uri], "")`;
+/// "Show in folder", as Chromium's `ShowItemInFolder` does it on Linux: `org.freedesktop.FileManager1.ShowItems([uri], "")`;
 /// when no file manager takes it, the portal's `OpenURI.OpenDirectory` with the file opened
 /// read-only; when that fails too, the folder opened as `shell.openPath` would (`xdg-open`).
 pub fn show_item_in_folder(path: &str) {

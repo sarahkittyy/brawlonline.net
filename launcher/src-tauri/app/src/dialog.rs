@@ -1,15 +1,17 @@
-//! The file dialog (`dialog.showOpenDialog` in the Electron launcher: main/setup.ts
-//! `ipc_showOpenDialog`, and the menu's Open).
+//! The file dialog (the `showOpenDialog` endpoint, and the menu's Open).
 //!
-//! Electron's options in, `{ canceled, filePaths }` out. As in the Electron launcher the dialog
-//! is given no window: it is a window of its own, and the launcher's stays usable behind it.
+//! The page's `OpenDialogOptions` in (src/main/types.ts, the type the endpoint is declared with in
+//! src/main/ipc.ts), `{ canceled, filePaths }` out. The dialog is given no window:
+//! it is a window of its own, and the launcher's stays usable behind it. On Windows it is the
+//! system's `IFileOpenDialog`, set up as Chromium's file_dialog_win.cc sets it up; on Linux GTK's
+//! chooser (linux/dialogs.rs); on macOS `rfd`'s.
 
 use ppo_common::js_payload;
 use ppo_common::js_value::JsValue;
 use ppo_ipc::IpcError;
 use serde::{Deserialize, Serialize};
 
-/// Electron's `FileFilter`.
+/// A filter of the options: a name and its endings.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct FileFilter {
     #[serde(default)]
@@ -18,7 +20,7 @@ pub struct FileFilter {
     pub extensions: Vec<String>,
 }
 
-/// Electron's `OpenDialogOptions`, the fields its Windows, macOS and Linux dialogs read.
+/// The options, the fields the Windows, macOS and Linux dialogs read.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct OpenDialogOptions {
@@ -39,8 +41,8 @@ impl OpenDialogOptions {
     }
 }
 
-/// The bit of each name in `properties`, in Electron 34's lib/browser/api/dialog.ts
-/// `openFileDialogProperties` (its own properties only: "constructor" is none of them).
+/// The bit of each name in `properties` (matched as the table's own keys only: "constructor" is
+/// none of them).
 const OPEN_FILE_PROPERTIES: &[(&str, u32)] = &[
     ("openFile", 1),
     ("openDirectory", 2),
@@ -53,8 +55,8 @@ const OPEN_FILE_PROPERTIES: &[(&str, u32)] = &[
     ("dontAddToRecent", 256),
 ];
 
-/// What Electron's dialog.ts hands its native side for `dialog.showOpenDialog(options)` given any
-/// value at all (the page's, as the structured clone gave it to main/setup.ts' handler).
+/// The dialog's settings worked out from any value at all as options (the page's payload, as the
+/// structured clone gave it).
 #[derive(Debug, Clone)]
 pub struct DialogSettings {
     pub title: String,
@@ -71,10 +73,13 @@ pub struct DialogSettings {
     pub properties: u32,
 }
 
-/// dialog.ts `openDialog(false, window, options)` as `dialog.showOpenDialog(options)` calls it: a
-/// truthy first argument that is not a BrowserWindow is the options; options that are null or
-/// undefined are `{ title: 'Open', properties: ['openFile'] }`; the fields are destructured with
-/// their defaults and checked in this order, with Electron's TypeErrors.
+/// The endpoint's rules for its payload: a truthy payload is the options whatever its type (a
+/// number or a text is options with every field at its default, title ""); a falsy one (none,
+/// null, NaN, 0n) is `{ title: 'Open', properties: ['openFile'] }`; the fields are destructured with
+/// their defaults and checked in this order, each failure a TypeError: `properties` not a list,
+/// then title, button label, default path, message not text. `filters` and
+/// `securityScopedBookmarks` are passed on as they came. (tests/golden/own_channels.json holds the
+/// answers for every odd payload: `shell.rs` tests.)
 pub fn settings_of(payload: &JsValue) -> Result<DialogSettings, IpcError> {
     let (window, options) = if js_payload::truthy(payload) { (JsValue::Null, Some(payload)) } else { (payload.clone(), None) };
     let window = if window.is_undefined() { JsValue::Null } else { window };
@@ -97,7 +102,7 @@ pub fn settings_of(payload: &JsValue) -> Result<DialogSettings, IpcError> {
     };
     let mut bits = 0;
     for item in items {
-        // `openFileDialogProperties.hasOwnProperty(prop)`: the item as a property key.
+        // The item as a property key.
         let key = js_payload::string_of(item);
         if let Some((_, bit)) = OPEN_FILE_PROPERTIES.iter().find(|(name, _)| *name == key) {
             bits |= bit;
@@ -120,10 +125,9 @@ pub fn settings_of(payload: &JsValue) -> Result<DialogSettings, IpcError> {
 }
 
 impl DialogSettings {
-    /// What the native side reads of them. Electron's converters (gin) take what converts and leave
-    /// the rest at its default: `filters` that are not a list of objects are none, a filter's
-    /// `name` that is not text is "" and its `extensions` that are not a list of texts none (not
-    /// compared with Electron: only a real dialog would show it).
+    /// What the native side reads of them: what converts is taken and the rest left at its
+    /// default: `filters` that are not a list of objects are none, a filter's `name` that is not
+    /// text is "" and its `extensions` that are not a list of texts none.
     pub fn options(&self) -> OpenDialogOptions {
         let filters = match &self.filters {
             JsValue::Array(items) if items.iter().all(|item| matches!(item, JsValue::Object(_))) => items
@@ -154,7 +158,7 @@ impl DialogSettings {
         }
     }
 
-    /// The settings object as dialog.ts writes it, in the bridge's form (for the golden test).
+    /// The settings in the bridge's form (for the tests against the recorded answers).
     #[cfg(test)]
     pub fn to_wire(&self) -> serde_json::Value {
         serde_json::json!({
@@ -170,7 +174,7 @@ impl DialogSettings {
     }
 }
 
-/// Electron's `OpenDialogReturnValue`, as main/setup.ts answers it: `{ canceled, filePaths }`.
+/// The endpoint's answer: `{ canceled, filePaths }`.
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenDialogReturn {
@@ -184,15 +188,15 @@ impl OpenDialogReturn {
     }
 }
 
-/// A filter's endings as the dialog's pattern: `["zip", "7z"]` is "*.zip;*.7z" (Electron's
-/// `ConvertFilters`; an ending of "*" is "*.*", every file).
+/// A filter's endings as the dialog's pattern: `["zip", "7z"]` is "*.zip;*.7z" (an ending of "*" is
+/// "*.*", every file).
 #[cfg_attr(not(windows), allow(dead_code))]
 fn filter_spec(filter: &FileFilter) -> String {
     filter.extensions.iter().map(|ending| format!("*.{ending}")).collect::<Vec<_>>().join(";")
 }
 
 /// Shows the dialog and waits for the player. Never fails: a dialog that cannot be shown is a
-/// cancelled one, as in Electron.
+/// cancelled one.
 pub async fn show_open_dialog(options: OpenDialogOptions) -> OpenDialogReturn {
     // Linux: GTK's chooser on its own thread's loop (linux/dialogs.rs).
     #[cfg(target_os = "linux")]
@@ -210,7 +214,7 @@ pub async fn show_open_dialog(options: OpenDialogOptions) -> OpenDialogReturn {
     }
     #[allow(unreachable_code)]
     let (tx, rx) = tokio::sync::oneshot::channel();
-    // A thread of its own, as Electron gives each dialog: it runs the dialog's own message loop.
+    // A thread of its own for each dialog: it runs the dialog's own message loop.
     let started = std::thread::Builder::new().name("file-dialog".into()).spawn(move || {
         let _ = tx.send(platform::show(&options));
     });
@@ -220,7 +224,8 @@ pub async fn show_open_dialog(options: OpenDialogOptions) -> OpenDialogReturn {
     }
 }
 
-/// Electron's shell/browser/ui/file_dialog_win.cc `ShowOpenDialogSync`, call for call.
+/// Windows: `IFileOpenDialog`, set up call for call as Chromium's file_dialog_win.cc
+/// `ShowOpenDialogSync` sets it up.
 #[cfg(windows)]
 mod platform {
     use super::{filter_spec, OpenDialogOptions, OpenDialogReturn};
@@ -307,7 +312,7 @@ mod platform {
             }
         }
 
-        // No window given: `dialog.showOpenDialog(options)`.
+        // No owner window.
         dialog.Show(None)?;
         let chosen = dialog.GetResults()?;
         let mut paths = Vec::new();
@@ -320,7 +325,7 @@ mod platform {
     }
 }
 
-/// macOS and Linux: the system's dialog through `rfd`. Not run yet on either (PORT_NOTES.md).
+/// macOS: the system's dialog through `rfd` (Linux has returned above, through GTK).
 #[cfg(not(windows))]
 mod platform {
     use super::{OpenDialogOptions, OpenDialogReturn};
@@ -364,7 +369,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn options_read_as_electron_writes_them() {
+    fn options_are_read_from_the_pages_payload() {
         let options: OpenDialogOptions = serde_json::from_value(serde_json::json!({
             "title": "Pick a disc",
             "defaultPath": "C:\\Games",
@@ -386,7 +391,7 @@ mod tests {
     }
 
     #[test]
-    fn the_answer_reads_as_setup_ts_writes_it() {
+    fn the_answer_is_canceled_and_file_paths() {
         let cancelled = serde_json::to_string(&OpenDialogReturn::chosen(Vec::new())).unwrap();
         assert_eq!(cancelled, r#"{"canceled":true,"filePaths":[]}"#);
         let picked = serde_json::to_string(&OpenDialogReturn::chosen(vec!["C:\\a.iso".into()])).unwrap();

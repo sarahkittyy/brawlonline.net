@@ -1,25 +1,21 @@
-//! Electron's `dialog.showMessageBox(window?, options)`, for `ppo-dolphin`'s two questions
-//! (`confirmAdoptGameFiles` on the launcher's window, the replay's play-anyway question with no
-//! window).
+//! A message box, for `ppo-dolphin`'s two questions (the adopt-game-files question on the
+//! launcher's window, the replay's play-anyway question with no window).
 //!
-//! On Windows Electron shows a task dialog (shell/browser/ui/message_box_win.cc), and so does this,
-//! built the same way: the title is the app's name when none is given (a task dialog cannot have
+//! On Windows a task dialog, built as Chromium's message_box_win.cc builds one: the title is the app's name when none is given (a task dialog cannot have
 //! none); "question" and "info" show the information icon; with a `detail` the message is the main
 //! instruction and the detail the content, without one the message is the content; buttons whose
 //! label is OK, Yes, No, Cancel, Retry or Close (any case) are the dialog's own buttons, the others
 //! its custom buttons (ids from 100), shown as command links (`noLink` is false); `defaultId`
 //! above 0 asks for button `100 + defaultId`, which names no button when that one is a common
-//! button (the dialog then defaults to its first button, as Electron's does: seen with the replay
-//! question, whose "Play anyway" is the default although `defaultId` is Cancel); the answer is the
-//! pressed button's index, and `cancelId` when the dialog was closed otherwise. With a window the
-//! box is owned by it (the window is disabled while it shows). Seen with Electron 34 on this PC
-//! (PORT_NOTES.md, "Host services (22a)"): the same window class, title, buttons, button styles and
-//! answers.
+//! button (the dialog then defaults to its first button: the replay question's "Play anyway" is
+//! the default although `defaultId` is Cancel); the answer is the pressed button's index, and
+//! `cancelId` when the dialog was closed otherwise. With a window the box is owned by it (the
+//! window is disabled while it shows).
 //!
-//! macOS and Linux: `rfd`'s message dialog (NSAlert, GTK), whose button layout is not Electron's
-//! there. Not built.
+//! macOS: an NSAlert as Chromium's message_box_mac.mm makes it (mac/dialogs.rs). Linux: a
+//! GtkMessageDialog as message_box_gtk.cc makes it (linux/dialogs.rs).
 
-/// `MessageBoxOptions` as the crates give it (Electron's names).
+/// `MessageBoxOptions` as the crates give it (the field names of the page's message box options).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MessageBox {
     /// `type`: "none", "info", "error", "question" or "warning".
@@ -115,12 +111,11 @@ pub struct DialogPlan {
 }
 
 impl DialogPlan {
-    /// `app_name`: `app.getName()`.
+    /// `app_name`: the app's name (env.rs `app_name`).
     pub fn new(options: &MessageBox, app_name: &str) -> Self {
         let title = match options.title.as_deref() {
             Some(title) if !title.is_empty() => title.to_string(),
-            // "TaskDialogIndirect doesn't allow empty name, if we set empty title it will show
-            // "electron.exe" in title."
+            // TaskDialogIndirect allows no empty title: it would show the program's file name.
             _ => app_name.to_string(),
         };
         let icon = match options.kind.as_str() {
@@ -137,7 +132,7 @@ impl DialogPlan {
         let mut common_buttons = 0;
         let mut custom_buttons = Vec::new();
         let mut common_answers = Vec::new();
-        // Electron's lib/browser/api/dialog.ts: no buttons is one "OK" on Windows.
+        // No buttons is one "OK" on Windows.
         let buttons: Vec<String> = if options.buttons.is_empty() { vec!["OK".to_string()] } else { options.buttons.clone() };
         for (index, label) in buttons.iter().enumerate() {
             match Common::of(label) {
@@ -167,16 +162,16 @@ impl DialogPlan {
     }
 }
 
-/// `dialog.showMessageBox`: the index of the button pressed. `owner`: the window that owns the box
-/// (its native handle), `None` for a free box. Runs on a thread of its own, as Electron's does.
+/// The message box: the index of the button pressed. `owner`: the window that owns the box
+/// (its native handle), `None` for a free box. Runs on a thread of its own.
 pub async fn show_message_box(options: MessageBox, app_name: String, owner: Option<isize>) -> u32 {
-    // Linux: message_box_gtk.cc's GtkMessageDialog (linux/dialogs.rs).
+    // Linux: a GtkMessageDialog (linux/dialogs.rs).
     #[cfg(target_os = "linux")]
     {
         let _ = app_name;
         return crate::linux::dialogs::message_box(options, owner.is_some()).await;
     }
-    // macOS: message_box_mac.mm's NSAlert (mac/dialogs.rs).
+    // macOS: an NSAlert (mac/dialogs.rs).
     #[cfg(target_os = "macos")]
     {
         let _ = app_name;
@@ -204,7 +199,7 @@ fn show(plan: &DialogPlan, owner: Option<isize>) -> u32 {
 
 #[cfg(not(windows))]
 fn show(plan: &DialogPlan, _owner: Option<isize>) -> u32 {
-    // Not built: rfd's dialog has up to three buttons named by a fixed set, so the labels are put
+    // Other systems: rfd's dialog has up to three buttons named by a fixed set, so the labels are put
     // on Ok/Cancel in order; the answer is the index of the one pressed.
     let mut dialog = rfd::MessageDialog::new().set_title(&plan.title).set_description(match &plan.main_instruction {
         Some(main) => format!("{main}\n\n{}", plan.content),
@@ -340,13 +335,13 @@ mod tests {
         assert_eq!(plan.common_buttons, 0x8);
         assert!(plan.command_links);
         assert_eq!(plan.default_button, 0);
-        // Seen with Electron: Cancel (IDCANCEL), the box closed (IDCANCEL too) and the link.
+        // Cancel (IDCANCEL), the box closed (IDCANCEL too) and the link.
         assert_eq!(plan.response(2), 1);
         assert_eq!(plan.response(100), 0);
     }
 
     #[test]
-    fn the_replay_question_asks_for_a_default_button_that_does_not_exist_as_electron_does() {
+    fn the_replay_question_asks_for_a_default_button_that_does_not_exist() {
         let options = MessageBox {
             buttons: vec!["Play anyway".into(), "Cancel".into()],
             default_id: 1,

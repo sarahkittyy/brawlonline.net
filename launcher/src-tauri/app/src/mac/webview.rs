@@ -1,21 +1,20 @@
-//! WKWebView told to be the window Electron's Chromium was on macOS (webview_windows.rs and
-//! linux/webview.rs are the other systems'). What Tauri and wry leave at WebKit's defaults and
-//! Electron did otherwise is set here:
+//! The launcher's WKWebView on macOS, set up to act as the launcher does on every platform
+//! (webview_windows.rs and linux/webview.rs are the other systems'). What Tauri and wry leave at
+//! WebKit's defaults and the launcher wants otherwise is set here:
 //!
-//! - The data store: Electron keeps the page's storage (localStorage, IndexedDB, cookies) in the
-//!   profile folder; WKWebView ignores Tauri's `data_directory` and keeps one store per app in
+//! - The data store: the page's storage (localStorage, IndexedDB, cookies) belongs to the profile;
+//!   WKWebView ignores Tauri's `data_directory` and keeps one store per app in
 //!   ~/Library/WebKit/<bundle id>. On macOS 14 and later each profile gets a store of its own
 //!   (`dataStoreForIdentifier`, its id made from the profile's path: [`store_identifier`]), so a
 //!   test profile never sees a player's storage; macOS 11 to 13 have the app's one store.
-//! - No context menu: Electron's page shows none (menu.ts gives development builds "Inspect
-//!   element"); WebKit's own (Reload, Back...) is emptied before it opens, development builds keep
-//!   its "Inspect Element" item.
-//! - Files dropped on the page: the page cannot read a dropped File's path (Electron's
-//!   `webUtils.getPathForFile`); the drop's file URLs are kept here so the bridge's question can be
-//!   answered ([`file_posted`], as on Linux).
+//! - No context menu: WebKit's own (Reload, Back...) is emptied before it opens; development builds
+//!   keep its "Inspect Element" item.
+//! - Files dropped on the page: the page cannot read a dropped File's path
+//!   (`window.launcher.utils.getFilePath`); the drop's file URLs are kept here so the bridge's
+//!   question can be answered ([`file_posted`], as on Linux).
 //! - A test run's look into the page (`PPO_TEST_PAGE_PROBE`), which has no DevTools protocol here.
 //!
-//! What WKWebView already does as Electron did: it grants the camera and microphone without asking
+//! What WKWebView already does as the launcher wants: it grants the camera and microphone without asking
 //! the player (wry's UI delegate grants media capture when no handler is set; macOS asks once for
 //! the app, with the bundle's usage texts), plays sound without a click (on macOS no media type
 //! needs a user action by default), has no pinch zoom (`allowsMagnification` off) and no back or
@@ -86,7 +85,7 @@ pub fn attach(window: &WebviewWindow, host: Arc<Host>, kind: Kind) -> anyhow::Re
         .map_err(|err| anyhow::anyhow!("the web view: {err}"))
 }
 
-/// The original `performDragOperation:` of wry's web view class.
+/// wry's own `performDragOperation:` of its web view class, called through.
 static PERFORM_DRAG: OnceLock<usize> = OnceLock::new();
 
 /// Puts this module's methods on the web view's class (wry's WryWebView), once.
@@ -95,7 +94,7 @@ fn hook_class(view: &AnyObject) {
     HOOKED.call_once(|| {
         let class = view.class();
         // SAFETY: methods added to and swapped on wry's subclass with the signatures AppKit calls
-        // them with; the originals are called through.
+        // them with; wry's own methods are called through.
         unsafe {
             // willOpenMenu:withEvent: (NSView's), on the subclass: WKWebView's own is called first.
             let added = objc2::ffi::class_addMethod(
@@ -211,10 +210,10 @@ pub fn file_posted(args: &[serde_json::Value], host: &Host) {
 }
 
 /// What the page needs before the bridge so that a dropped File can be handed over as on Windows:
-/// the line `bridge/host.ts` `sendWithObjects` looks for (WebView2's `postMessageWithAdditionalObjects`),
-/// which here posts the same call through Tauri's own line with the File's name, size and time.
-/// The page sees `window.chrome` as in Electron (an object, there an empty one). (The same as
-/// linux/webview.rs's.)
+/// the line the page's bridge (src/tauri/bridge/host.ts, `sendWithObjects`) looks for (WebView2's
+/// `postMessageWithAdditionalObjects`), which here posts the same call through Tauri's own line
+/// with the File's name, size and time. The page sees `window.chrome` as an object, as on Windows.
+/// (The same as linux/webview.rs's.)
 pub const DROPPED_FILE_SHIM: &str = r#"(function () {
   if (window.chrome && window.chrome.webview) return;
   var line = {
@@ -240,7 +239,7 @@ pub const DROPPED_FILE_SHIM: &str = r#"(function () {
 /// A test run's look into the page (`PPO_TEST_PAGE_PROBE`: a file with the body of an async
 /// function): run `PPO_TEST_PAGE_PROBE_DELAY_MS` (3000) after the window is made, and again every
 /// `PPO_TEST_PAGE_PROBE_EVERY_MS` when that is set, its answer printed on stderr as
-/// "[page-probe] <JSON>". Test mode only; how the macOS checks of UNIX_BUILD.md were made.
+/// "[page-probe] <JSON>". Test mode only; how packaging/mac/README.md's checks were made.
 fn page_probe(view: &AnyObject, host: &Host) {
     if !host.env.test_mode {
         return;

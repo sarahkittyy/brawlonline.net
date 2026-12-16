@@ -1,5 +1,5 @@
-//! The launcher on Linux: what Electron's Chromium did there that Tauri's GTK window and WebKitGTK
-//! web view do not do by themselves (UNIX_BUILD.md, "What is missing for macOS and Linux").
+//! The launcher on Linux: what the launcher needs there that Tauri's GTK window and the WebKitGTK
+//! web view do not do by themselves (the build and its open gaps: packaging/linux/README.md).
 //!
 //! - `prepare`: what has to be in place before GTK and WebKit start (the program's name, the
 //!   renderer's switches, the portal for file dialogs, a test run's page debugging);
@@ -18,7 +18,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 /// The class of the launcher's windows (X11's WM_CLASS, Wayland's app id), which the AppImage's
-/// desktop entry names (`StartupWMClass=Brawl Online`, electron-builder.json): what Electron sets.
+/// desktop entry names (`StartupWMClass=Brawl Online`, electron-builder.json).
 pub const WINDOW_CLASS: &str = "Brawl Online";
 /// The program's name to GLib (WM_CLASS's first half): electron-builder's executable name.
 pub const PROGRAM_NAME: &str = "brawl-online-launcher";
@@ -27,12 +27,11 @@ pub const PROGRAM_NAME: &str = "brawl-online-launcher";
 ///
 /// The renderer: WebKitGTK draws through DMA-BUF buffers shared with the GPU process since 2.42,
 /// which leaves the window blank or crashes it on NVIDIA's own driver (Tauri's and WebKit's bug
-/// trackers; Electron's Chromium is not affected): `WEBKIT_DISABLE_DMABUF_RENDERER=1` there. A
+/// trackers): `WEBKIT_DISABLE_DMABUF_RENDERER=1` there. A
 /// value the player set is kept. Without a GPU the program may use (no DRM render node it can open:
 /// a virtual machine, a container, WSL), Mesa's llvmpipe draws, and WebKit's Skia painting through
 /// it takes 40 to 70 ms a frame for the page's shadows (Settings scrolled at 14 to 24 frames a
-/// second in WSLg, UNIX_BUILD.md); Skia's CPU painting (`WEBKIT_SKIA_ENABLE_CPU_RENDERING=1`) keeps
-/// it near 60, as Electron's software path does. `PPO_WEBKIT_RENDERER` can force a choice for a
+/// second in WSLg); Skia's CPU painting (`WEBKIT_SKIA_ENABLE_CPU_RENDERING=1`) keeps it near 60. `PPO_WEBKIT_RENDERER` can force a choice for a
 /// test: "default" (nothing set), "no-dmabuf", "no-compositing" (WEBKIT_DISABLE_COMPOSITING_MODE=1),
 /// "software" (both, and LIBGL_ALWAYS_SOFTWARE=1), "cpu" (Skia's CPU painting).
 pub fn prepare(test_mode: bool, remote_debugging_port: Option<u16>) {
@@ -42,8 +41,8 @@ pub fn prepare(test_mode: bool, remote_debugging_port: Option<u16>) {
             unsafe { std::env::set_var(name, value) };
         }
     };
-    // Electron 34's file dialogs use the desktop's portal (the KDE or GNOME chooser) whenever one
-    // runs; GTK's native dialog does only when told to.
+    // The file dialogs use the desktop's portal (the KDE or GNOME chooser) whenever one runs; GTK's
+    // native dialog does only when told to.
     set_if_unset("GTK_USE_PORTAL", "1");
     match std::env::var("PPO_WEBKIT_RENDERER").ok().filter(|_| test_mode).as_deref() {
         Some("default") => {}
@@ -64,14 +63,13 @@ pub fn prepare(test_mode: bool, remote_debugging_port: Option<u16>) {
             }
         }
     }
-    // A test run's page debugging (Electron's `--remote-debugging-port`): WebKit's inspector server,
-    // which Chromium's and Firefox's tools open at http://127.0.0.1:<port>.
+    // A test run's page debugging (`--remote-debugging-port`): WebKit's inspector server, which
+    // Chromium's and Firefox's tools open at http://127.0.0.1:<port>.
     if let Some(port) = remote_debugging_port.filter(|_| test_mode) {
         set_if_unset("WEBKIT_INSPECTOR_HTTP_SERVER", &format!("127.0.0.1:{port}"));
     }
-    // Electron 34 draws through X11 in a Wayland session too (XWayland; Chromium's
-    // `--ozone-platform-hint` is not "auto" there), where the hand-over window can be placed and
-    // kept above: GTK is told the same, Wayland when there is no X server. Not through
+    // The launcher draws through X11 in a Wayland session too (XWayland), where the hand-over
+    // window can be placed and kept above; Wayland when there is no X server. Not through
     // GDK_BACKEND, which Dolphin and the programs the launcher opens would inherit; a GDK_BACKEND
     // the player set is GTK's to follow.
     // (gtk-rs's own functions for these two insist on GTK being started; GDK's own are for before.)
@@ -141,7 +139,7 @@ pub fn place_hand_over(window: &tauri::WebviewWindow, x: f64, y: f64, width: u32
     gtk_window.move_(x.round() as i32, y.round() as i32);
 }
 
-/// Electron's `showInactive()`: shown without taking the keyboard.
+/// Shown without taking the keyboard.
 pub fn show_inactive(window: &tauri::WebviewWindow) {
     use gtk::prelude::*;
     if let Ok(gtk_window) = window.gtk_window() {

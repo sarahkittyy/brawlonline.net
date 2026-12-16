@@ -1,8 +1,9 @@
 //! A LevelDB folder read without opening it as a database: Chromium keeps a profile's localStorage
-//! in one (`<profile>/Local Storage/leveldb`), and the Electron launcher's profile has to be read by
-//! this launcher while that Electron may run and hold its `LOCK`, and without writing a byte into it
-//! (the player may go back to the Electron launcher). A database library would take the lock, turn
-//! the log into a table and write a new manifest; this reads the files as they are.
+//! in one (`<profile>/Local Storage/leveldb`), and the profile's storage that earlier launcher
+//! versions left (legacy_storage.rs) has to be read while such a launcher may run and hold its
+//! `LOCK`, and without writing a byte into it (the player may go back to that version). A database
+//! library would take the lock, turn the log into a table and write a new manifest; this reads the
+//! files as they are.
 //!
 //! What is read, as leveldb's own `DB::Open` would see it (leveldb's `doc/log_format.md`,
 //! `doc/table_format.md`, `db/version_edit.cc`, `db/write_batch.cc`):

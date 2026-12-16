@@ -1,17 +1,18 @@
-//! What ending the launcher waits for, in order: main.ts's `before-quit`, `will-quit` and `quit`.
+//! What ending the launcher waits for, in three phases.
 //!
-//! In the Electron launcher `app.quit()` raised three events, and each module hung its own work on
-//! one of them (`app.on("will-quit", ...)` in its setup). Here each of those is a step in one list,
-//! added by whoever wires the module in (main.rs); the quit runs the list. PORT_NOTES.md, "Life of
-//! the app", lists what each crate adds when its module moves to Rust.
+//! Each module's work at the quit is a step in one list, added by whoever wires the module in
+//! (install_modules.rs `add_quit_steps`); the quit (life.rs) runs the list.
 //!
 //! - [`Phase::BeforeQuit`], with the windows still open: the game's Dolphin of the Launch Project+
-//!   mode closes with the launcher (main.ts `before-quit`). Skipped when the quit is an update's
-//!   install (`before-quit-for-update`).
-//! - the windows close (Electron closed them between the two events);
-//! - [`Phase::WillQuit`]: the modules' own (`will-quit`), then the settings save still on its way.
-//! - [`Phase::Quit`]: what Electron's `quit` event started (the replay workers end, an update
-//!   downloaded with "install on quit" is installed). They are told the exit code.
+//!   mode closes with the launcher. Skipped when the quit is an update's install.
+//! - the windows close;
+//! - [`Phase::WillQuit`]: the modules' own (Discord, Brawlback), then the settings save still on
+//!   its way (5 s at most).
+//! - [`Phase::Quit`]: the replay workers end, an update downloaded with "install on quit" is
+//!   installed. They are told the exit code.
+//!
+//! A quit asked for again while one runs changes nothing, except that it ends the wait for the
+//! settings save (`add_ending_at_second_quit`).
 //!
 //! Steps of one phase run in the order they were added, one after the other.
 
@@ -30,10 +31,9 @@ pub enum Phase {
 /// What a step is told about the quit it is part of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct QuitInfo {
-    /// The process's exit code (Electron's `quit` event carried it; electron-updater installs on
-    /// quit only when it is 0).
+    /// The process's exit code (the update engine installs on quit only when it is 0).
     pub exit_code: i32,
-    /// The updater's install asked for the quit (`before-quit-for-update`).
+    /// The updater's install asked for the quit.
     pub for_update: bool,
 }
 
@@ -42,9 +42,8 @@ type Run = Box<dyn Fn(QuitInfo) -> BoxFuture<'static, ()> + Send + Sync>;
 struct Step {
     phase: Phase,
     name: &'static str,
-    /// A quit asked for again while this step waits ends the wait. main.ts's wait for the settings
-    /// save is one: its `will-quit` handler lets the second `app.quit()` through
-    /// (`settingsSavedForQuit` is already set), so the launcher ends without the save.
+    /// A quit asked for again while this step waits ends the wait. The wait for the settings save
+    /// is one: a player who quits twice gets a launcher that ends without the save.
     ends_at_second_quit: bool,
     run: Run,
 }
@@ -52,7 +51,7 @@ struct Step {
 #[derive(Default)]
 pub struct Shutdown {
     steps: Mutex<Vec<std::sync::Arc<Step>>>,
-    /// A quit has started (main.ts `closingNetplayForQuit` and Electron's own "is quitting").
+    /// A quit has started.
     started: AtomicBool,
     /// A quit was asked for again while one runs.
     asked_again: Notify,
@@ -114,7 +113,7 @@ impl Shutdown {
 
     /// Runs one phase's steps.
     pub async fn run(&self, phase: Phase, info: QuitInfo) {
-        // An update's install does not wait for the game's Dolphin (main.ts `netplayClosedForQuit`).
+        // An update's install does not wait for the game's Dolphin.
         if phase == Phase::BeforeQuit && info.for_update {
             return;
         }
@@ -161,7 +160,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_phases_run_in_electrons_order_and_their_steps_in_the_order_added() {
+    async fn the_phases_run_in_order_and_their_steps_in_the_order_added() {
         let shutdown = Shutdown::new();
         let (ran, step) = recorder();
         // Added as the modules are installed, whatever their phase.
@@ -205,7 +204,7 @@ mod tests {
         let shutdown = Arc::new(Shutdown::new());
         let ran = Arc::new(Mutex::new(Vec::<&str>::new()));
         let (for_dolphin, for_settings, for_last) = (ran.clone(), ran.clone(), ran.clone());
-        // main.ts: a quit asked for again while the game's Dolphin closes changes nothing.
+        // A quit asked for again while the game's Dolphin closes changes nothing.
         shutdown.add(Phase::BeforeQuit, "dolphin", move |_| {
             let ran = for_dolphin.clone();
             async move {
@@ -213,7 +212,7 @@ mod tests {
                 ran.lock().unwrap().push("dolphin closed");
             }
         });
-        // A save that never ends (main.ts waits 5 s for it; here the second quit ends the wait).
+        // A save that never ends (the launcher waits 5 s for it; the second quit ends the wait).
         shutdown.add_ending_at_second_quit(Phase::WillQuit, "settings", move |_| {
             let ran = for_settings.clone();
             async move {

@@ -1,7 +1,7 @@
-//! Work package 23 (PORT_NOTES.md, "Packaging (23)"): the update engine (electron-updater's, ported in
-//! ppo-main) against the feed and installer that packaging/win/package.mjs made, served from 127.0.0.1 (run
-//! again only when connections of this computer to itself did not get through: ppo_common::testing::loopback).
-//! It runs as a launcher of the version before (0.2.48, the Electron launcher's last) would: the check,
+//! The update engine (ppo-main's) against the feed and installer that packaging/win/package.mjs made,
+//! served from 127.0.0.1 (run again only when connections of this computer to itself did not get through:
+//! ppo_common::testing::loopback). It runs as an installed launcher of an earlier version (0.2.48)
+//! updating to this one would: the check,
 //! the download into the pending folder with its SHA-512, and the installer's signature check, once
 //! with the package's own app-update.yml and once with the installed signed launcher's (a publisher
 //! named). The installer is never started.
@@ -9,7 +9,7 @@
 //! Not part of `cargo test`: it needs a made package. With PSModulePath unset (Windows PowerShell,
 //! which the signature check runs, cannot load its Security module with PowerShell 7's) and a short
 //! PATH (System32, Windows, Wbem, WindowsPowerShell\v1.0: through a very long one, cmd.exe finds
-//! neither chcp nor powershell.exe, and the check is skipped as electron-updater skips it), and in the
+//! neither chcp nor powershell.exe, and the check is skipped), and in the
 //! release profile with package.mjs' build settings so the packaged build is reused:
 //!   PPO_PACKAGED=1 NODE_ENV=production cargo test --release -p brawl-online-launcher \
 //!     --test package_update_feed --no-run
@@ -28,7 +28,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// The launcher the update comes to: the Electron launcher's last version.
+/// The installed launcher the update comes to: an earlier version.
 const RUNNING_VERSION: &str = "0.2.48";
 
 #[derive(Default)]
@@ -140,7 +140,7 @@ struct Outcome {
 }
 
 /// One launcher of RUNNING_VERSION, packaged, with `app_update_yml` as its resources\app-update.yml,
-/// checking the feed at `feed` and downloading what it offers (electron-updater's autoDownload).
+/// checking the feed at `feed` and downloading what it offers (the engine's automatic download).
 async fn update_once(scratch: &Path, name: &str, app_update_yml: &str, resources: &Path, feed: String) -> Outcome {
     let dir = scratch.join(name);
     // (what a run that failed left)
@@ -204,10 +204,10 @@ fn show(name: &str, o: &Outcome) {
 
 #[test]
 #[ignore = "needs a package made by packaging/win/package.mjs (PPO_PACKAGE_OUT) and PPO_PACKAGE_SCRATCH"]
-fn the_electron_launchers_updater_takes_the_tauri_installer_from_the_feed() {
-    // The engine reaches the feed over TCP (Electron's net, which has no socketPath): run again only when
+fn an_installed_launchers_updater_takes_the_installer_from_the_feed() {
+    // The engine reaches the feed over TCP: run again only when
     // connections of this computer to itself did not get through while it ran (ppo_common::testing::loopback).
-    ppo_common::testing::loopback::again_when_held_up_blocking("the_electron_launchers_updater_takes_the_tauri_installer_from_the_feed", the_updater_takes_it_once);
+    ppo_common::testing::loopback::again_when_held_up_blocking("an_installed_launchers_updater_takes_the_installer_from_the_feed", the_updater_takes_it_once);
 }
 
 fn the_updater_takes_it_once() {
@@ -236,8 +236,8 @@ fn the_updater_takes_it_once() {
             assert_eq!(std::fs::read(&files[0]).unwrap(), installer, "the pending installer is the served one");
             assert!(!built_yml.contains("publisherName"), "an unsigned build names no publisher, so the signature check is skipped");
 
-            // 2. The installed Electron launcher's app-update.yml (signed: its publisher named). The
-            // installer here is unsigned, so the check must refuse it as electron-updater does.
+            // 2. An installed signed launcher's app-update.yml (its publisher named). The installer
+            // here is unsigned, so the check must refuse it.
             let signed_yml = format!("{built_yml}publisherName:\n  - Sarah Ohlin\n");
             let signed = update_once(&scratch, "as-installed", &signed_yml, &resources, feed.clone()).await;
             show("app-update.yml with publisherName", &signed);

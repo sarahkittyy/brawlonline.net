@@ -1,5 +1,4 @@
-//! Files dragged out of the window on macOS (file_drag.rs), as Electron's `startDrag` does there
-//! (shell/browser/ui/drag_util_mac.mm `DragFileItems`): one dragging item per file (its file URL
+//! Files dragged out of the window on macOS (file_drag.rs): one dragging item per file (its file URL
 //! on the pasteboard), each drawn with the picture given (a transparent one: nothing under the
 //! pointer) centred on the pointer; the drag starts from the window's view with a mouse-dragged
 //! event made at the pointer ("we don't have access to the actual event that initiated a drag"),
@@ -52,7 +51,7 @@ pub fn drag(app: &AppHandle, files: &[String]) -> Result<()> {
     // SAFETY: AppKit calls on the main thread with objects made here.
     unsafe {
         let position: NSPoint = msg_send![ns_window, mouseLocationOutsideOfEventStream];
-        // The picture: a transparent one, as main/setup.ts gives Electron.
+        // The picture: a transparent one.
         let image: Retained<AnyObject> = msg_send![msg_send![objc2::class!(NSImage), alloc], initWithSize: NSSize::new(1.0, 1.0)];
         let frame = NSRect::new(NSPoint::new(position.x - 0.5, position.y - 0.5), NSSize::new(1.0, 1.0));
         let mut items: Vec<Retained<AnyObject>> = Vec::new();

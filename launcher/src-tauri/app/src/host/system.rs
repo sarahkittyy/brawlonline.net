@@ -1,23 +1,19 @@
-//! What main/setup.ts's system.txt (the bug report's and the logs zip's) reads of the PC through
-//! Node's `os` and Electron's `screen`: `os.cpus()`, `os.totalmem()`, `new Date().toString()`'s zone
-//! name, `screen.getAllDisplays()`, and what stands for `process.versions.electron`.
+//! What system.txt (the bug report's and the logs zip's) reads of the PC: the CPUs, the memory, the
+//! date's zone name and the screens.
 //!
-//! Windows, compared with Electron 34 on this PC (tests/golden/host_services.probe.js `answers`):
-//! the CPU's name is the registry's ProcessorNameString as it is (trailing spaces kept, as libuv
-//! reads it) and the count Windows' processors (16 here, the same); the memory is
-//! GlobalMemoryStatusEx's total (68,274,200,576 bytes here, the same); the screens are Windows'
-//! monitors in their order, each with its DIP size (pixels over the scale, rounded up: Chromium's
-//! enclosing rectangle), its scale and its refresh rate (the same four screens, sizes, scales and
-//! rates here). The zone name is Windows' (the same as ICU's for this PC's Eastern time; not for
-//! every zone: PORT_NOTES.md, "Differences that remain").
+//! Windows: the CPU's name is the registry's ProcessorNameString as it is (trailing spaces kept,
+//! as libuv reads it) and the count Windows' processors; the memory is GlobalMemoryStatusEx's
+//! total; the screens are Windows' monitors in their order, each with its DIP size (pixels over
+//! the scale, rounded up: Chromium's enclosing rectangle), its scale and its refresh rate. The
+//! zone name is Windows' (ICU, which a JavaScript date uses, names some zones otherwise).
 
 /// A screen as `ppo-main`'s `DisplayLike` takes it.
 pub use ppo_main::drawing_info::DisplayLike;
 
 /// A length in DIPs, as Chromium's ScreenWin gets it: the pixel span `[origin, origin + pixels)` in
 /// the virtual screen scaled down and enclosed (`gfx::ScaleToEnclosingRect`), so the length
-/// depends on where the span starts. Electron, on this PC: a 1920 x 1080 screen at pixel
-/// (3640, 139) at 150 % is 1281 x 721 DIPs, its 1020 high work area 681.
+/// depends on where the span starts: a 1920 x 1080 screen at pixel (3640, 139) at 150 % is
+/// 1281 x 721 DIPs, its 1020 high work area 681.
 pub fn dip_length(origin: i32, pixels: i32, scale: f64) -> f64 {
     let snap = |v: f64, up: bool| {
         // (A quotient a hair off a whole number by rounding is that number.)
@@ -108,7 +104,7 @@ mod platform {
             let mut mode = DEVMODEW { dmSize: std::mem::size_of::<DEVMODEW>() as u16, ..Default::default() };
             let frequency = EnumDisplaySettingsW(PCWSTR(info.szDevice.as_ptr()), ENUM_CURRENT_SETTINGS, &mut mode).as_bool().then(|| f64::from(mode.dmDisplayFrequency));
             let r: RECT = info.monitorInfo.rcMonitor;
-            // An id of the screen's device name (Electron hashes it too; the id is only compared).
+            // An id of the screen's device name (a hash: the id is only compared).
             let device_len = info.szDevice.iter().position(|c| *c == 0).unwrap_or(info.szDevice.len());
             let id = info.szDevice[..device_len].iter().fold(2_166_136_261u32, |h, c| (h ^ u32::from(*c)).wrapping_mul(16_777_619));
             Some(DisplayLike { id: f64::from(id), width: dip_length(r.left, r.right - r.left, scale), height: dip_length(r.top, r.bottom - r.top, scale), scale_factor: scale, display_frequency: frequency })
@@ -121,7 +117,7 @@ mod platform {
         true.into()
     }
 
-    /// `screen.getAllDisplays()` and the display of `window` (the first visible window's).
+    /// Every display, and the display of `window` (the first visible window's).
     pub fn displays(window: Option<isize>) -> Option<(Vec<DisplayLike>, Option<DisplayLike>)> {
         let mut monitors: Vec<HMONITOR> = Vec::new();
         // SAFETY: the callback fills the list given as its LPARAM, during the call.
@@ -186,8 +182,8 @@ mod tests {
 
     #[test]
     fn a_dip_length_is_the_enclosing_span_of_the_scaled_pixels() {
-        // The 150 % screen of this PC at pixel (3640, 139), 1920 x 1080, its work area 1020 high:
-        // Electron says 1281 x 721, work area height 681.
+        // A 150 % screen at pixel (3640, 139), 1920 x 1080, its work area 1020 high: 1281 x 721,
+        // work area height 681 (recorded reference).
         assert_eq!(dip_length(3640, 1920, 1.5), 1281.0);
         assert_eq!(dip_length(139, 1080, 1.5), 721.0);
         assert_eq!(dip_length(139, 1020, 1.5), 681.0);
@@ -197,11 +193,11 @@ mod tests {
         assert_eq!(dip_length(0, 2560, 1.0), 2560.0);
     }
 
-    /// What Electron 34 answered on this PC (tests/golden/host_services.probe.js `answers`).
+    /// The answers recorded on one PC (four screens, one at 150 %), as reference.
     #[cfg(windows)]
     #[test]
     #[ignore = "answers of one PC: run by hand on it"]
-    fn the_pc_s_answers_are_electron_s_on_the_pc_they_were_taken_on() {
+    fn the_pc_s_answers_are_the_ones_recorded_on_it() {
         assert_eq!(cpus(), (Some("AMD Ryzen 7 9800X3D 8-Core Processor           ".to_string()), 16));
         assert_eq!(total_memory(), 68_274_200_576.0);
         // The launcher is per-monitor DPI aware (Tauri's manifest); a test program is not, and

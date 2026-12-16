@@ -1,16 +1,22 @@
-// The Tauri launcher packaged for Windows (work package 23; app/PORT_NOTES.md, "Packaging (23)").
+// The launcher packaged for Windows: the install folder (<out>\win-unpacked), the NSIS installer
+// around it and latest.yml.
 //
-// What the player gets is what electron-builder makes of the Electron launcher: the same install
-// folder, the same NSIS installer (electron-builder's own template, the same electron-builder.json
-// and .erb/scripts/installer.nsh), the same latest.yml. Only the folder that is installed differs:
-// the Tauri program in place of Electron's, and the page in resources\dist in place of app.asar.
+// electron-builder is the packaging tool: it makes the installer from its own NSIS template,
+// electron-builder.json and .erb/scripts/installer.nsh (with installer.nsh here, which adds the
+// WebView2 runtime check), around the folder this script lays out (`prepackaged`): Brawl Online.exe,
+// and in resources\ the page (dist\renderer), its bridge (dist\tauri\bridge.js), electron-builder.json's
+// extraResources (LICENSE, NOTICE, the icons, the bundled Dolphin, the plugin) and app-update.yml.
+// The installer installs per user by default (all users on request) into
+// %LOCALAPPDATA%\Programs\Brawl Online, registers .brep files and makes the shortcuts; brawlonline:
+// links are registered by the launcher when it runs. latest.yml has the update feed's fields
+// (version, files, path, sha512, releaseDate; no blockmap: nsis.differentialPackage is false).
 //
 //   node src-tauri/packaging/win/package.mjs [--build] [--folder | --installer] [options]
 //
 //   --build               first build the page, its bridge and the program (production, packaged)
 //   --folder              only make <out>\win-unpacked (to sign its programs before --installer)
 //   --installer           only make the installer and latest.yml from an existing <out>\win-unpacked
-//   --out <dir>           default release\build\tauri (git-ignored, beside the Electron build's files)
+//   --out <dir>           default release\build\tauri (git-ignored)
 //   --exe <file>          the program; default <CARGO_TARGET_DIR or src-tauri\target>\release\brawl-online.exe
 //   --dist <dir>          the page's build (renderer\, tauri\bridge.js); default <out>\dist with --build,
 //                         else release\app\dist
@@ -24,10 +30,14 @@
 //                         <out>\cache once
 //
 // Signing (CI only): with WIN_SIGN_ACCOUNT, WIN_SIGN_ENDPOINT, WIN_SIGN_PROFILE and WIN_SIGN_PUBLISHER
-// set, as the Electron build's CI step sets them, electron-builder signs the installer, its
-// uninstaller and elevate.exe, and app-update.yml names the publisher. The programs of the folder
-// (Brawl Online.exe, resources\**\*.exe) are not signed by electron-builder for a prepackaged folder:
-// sign them between --folder and --installer.
+// set, as CI's packaging step sets them, electron-builder signs the installer, its uninstaller and
+// elevate.exe, and app-update.yml names the publisher. The programs of the folder (Brawl Online.exe,
+// resources\**\*.exe) are not signed by electron-builder for a prepackaged folder: sign them between
+// --folder and --installer. An installed signed launcher refuses an update whose installer is not
+// signed by that publisher ("not signed by the application owner"): the certificate's subject CN
+// must be exactly WIN_SIGN_PUBLISHER, and an unsigned local build is for installing by hand only.
+// (The signature check runs Windows PowerShell's Get-AuthenticodeSignature through cmd.exe; through
+// a very long PATH cmd.exe finds neither chcp nor powershell.exe and the check is skipped.)
 //
 // The version: the launcher refuses a bundled Dolphin of another release (bundled_dolphin.rs, "The
 // bundled Dolphin (...) is X, not the launcher's Y"). CI stamps the same version into
@@ -253,11 +263,10 @@ function writeAppUpdateYml(resources) {
   fs.writeFileSync(path.join(resources, "app-update.yml"), serializeToYaml(config));
 }
 
-// The application manifest of Electron 34's program (what Brawl Online.exe of the Electron build
-// carries), without its <dpiAware>true/pm</dpiAware>: the Tauri program makes itself per-monitor
-// (v2) aware as it starts, which a manifest's setting would prevent. The rest makes Windows treat
-// both programs alike: run as the invoker, Windows 10 and 11 known (supportedOS: GetVersionEx and
-// other version-dependent behaviour), common controls 6, no window filtering.
+// The program's application manifest. No <dpiAware>: the program makes itself per-monitor (v2)
+// aware as it starts, which a manifest's setting would prevent. The rest: run as the invoker,
+// Windows 10 and 11 known (supportedOS: GetVersionEx and other version-dependent behaviour), common
+// controls 6, no window filtering.
 const APP_MANIFEST =
   '<?xml version="1.0" encoding="UTF-8"?>\n<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">\n' +
   '<asmv3:application xmlns:asmv3="urn:schemas-microsoft-com:asm.v3"><asmv3:windowsSettings xmlns="http://schemas.microsoft.com/SMI/2005/WindowsSettings">' +
@@ -273,11 +282,10 @@ const RT_GROUP_ICON = 14;
 const RT_VERSION = 16;
 const RT_MANIFEST = 24;
 
-// Makes the Tauri program's resources start where electron.exe's do before electron-builder edits
-// them: the version resource in English (United States) with nothing in it yet, Electron's manifest,
-// and no icon (tauri-build's icon group 32512, which nothing loads: the window's icon comes from
-// resources\assets\icon.ico), so electron-builder's edit below gives the same resources as on the
-// Electron program: icon group 1 and its icons, the version strings, all in en-US.
+// Readies the program's resources for electron-builder's edit: the version resource in English
+// (United States) with nothing in it yet, the manifest above, and no icon (tauri-build's icon group
+// 32512, which nothing loads: the window's icon comes from resources\assets\icon.ico), so the edit
+// below gives icon group 1 and its icons and the version strings, all in en-US.
 function prepareResources(file) {
   const resedit = require("resedit");
   const executable = resedit.NtExecutable.from(fs.readFileSync(file));
@@ -292,8 +300,8 @@ function prepareResources(file) {
   fs.writeFileSync(file, Buffer.from(executable.generate()));
 }
 
-// The program's version resource and icon, as electron-builder's WinPackager.signAndEditResources
-// writes them on Electron's program (same strings, same resedit code).
+// The program's version resource and icon, written by electron-builder's own code
+// (WinPackager.signAndEditResources' strings, the same resedit calls).
 async function editExecutable(file) {
   prepareResources(file);
   const { editWindowsResources } = require("app-builder-lib/out/util/resEdit");
@@ -382,12 +390,12 @@ async function makeInstaller() {
   // again listed every protocol and extraResources entry twice).
   const config = {
     extraMetadata: { version },
-    // Hooks of the Electron build's packing step (Linux's Steam wrapper, macOS notarizing): a
+    // electron-builder.json's packing hooks (Linux's Steam wrapper, macOS notarizing): a
     // prepackaged folder is not packed. null, not undefined: the merge skips undefined values.
     afterPack: null,
     afterSign: null,
     directories: { output: out },
-    // The original installer.nsh, plus the WebView2 runtime check.
+    // .erb/scripts/installer.nsh, plus the WebView2 runtime check (installer.nsh here).
     nsis: { include: path.relative(launcherDir, path.join(here, "installer.nsh")) },
     ...(signing && {
       win: {

@@ -1,17 +1,14 @@
-// The Tauri launcher packaged for macOS: the app bundle, signed, then the DMG, the updater zip and
-// latest-mac.yml, as .github/scripts/package-launcher-macos.sh makes them of the Electron launcher
-// (packaging/mac/README.md).
+// The launcher packaged for macOS: the app bundle, signed, then the DMG, the updater zip and
+// latest-mac.yml (packaging/mac/README.md).
 //
-// What the player and the update feed get has the Electron package's names and shape: `Brawl
-// Online.app` with the bundle id net.brawlonline.launcher, the brawlonline: scheme and the .brep
+// What the player and the update feed get: `Brawl Online.app` with the bundle id net.brawlonline.launcher, the brawlonline: scheme and the .brep
 // document type, Resources laid out as electron-builder.json's extraResources (LICENSE, NOTICE,
 // assets, dolphin/Dolphin.app with its own signature, plugins) plus the page in Resources/dist and
-// app-update.yml, and the stand-in for Squirrel.Mac's ShipIt that opens the app after the Electron
+// app-update.yml, and the stand-in for Squirrel.Mac's ShipIt that opens the app after an installed
 // launcher's update installed it (README.md); signed inside out with the hardened runtime, a secure
-// timestamp and the launcher's entitlements; then electron-builder itself (`--prepackaged`, the
-// same electron-builder.json) makes Brawl-Online-<version>-<arch>.dmg,
-// Brawl-Online-<version>-<arch>-mac.zip, their blockmaps and latest-mac.yml from the signed bundle,
-// exactly as the Electron pipeline's second step does.
+// timestamp and the launcher's entitlements; then electron-builder, the packaging tool
+// (`--prepackaged`, electron-builder.json), makes Brawl-Online-<version>-<arch>.dmg,
+// Brawl-Online-<version>-<arch>-mac.zip, their blockmaps and latest-mac.yml from the signed bundle.
 //
 //   node src-tauri/packaging/mac/package.mjs [--build] [--app-only] [options]
 //
@@ -243,8 +240,8 @@ function copyExtraResources(resources) {
         continue;
       }
       if (entry.isDirectory() && entry.name.endsWith(".app")) {
-        // A signed bundle: whole, as it is (the md filter never reaches inside it on the Electron
-        // build either: its signature would break).
+        // A signed bundle: whole, as it is (the md filter must not reach inside it: its signature
+        // would break).
         run("ditto", [from1, path.join(target, entry.name)]);
       } else if (entry.isDirectory()) {
         copyTree(
@@ -274,8 +271,8 @@ function copyPage(resources) {
   fs.copyFileSync(bridge, path.join(resources, "dist", "tauri", "bridge.js"));
 }
 
-// app-update.yml as today's script writes it for the Electron app (no publisherName on macOS: the
-// code signature is what Squirrel.Mac and the Tauri launcher's own install step check).
+// app-update.yml: the publish configuration and the updater's cache folder (no publisherName on
+// macOS: the code signature is what Squirrel.Mac and the launcher's own install step check).
 function writeAppUpdateYml(resources) {
   const text = `provider: ${baseConfig.publish.provider}\nurl: ${baseConfig.publish.url}\nupdaterCacheDirName: ${
     args["updater-cache-dir"] ?? `${appPackage.name}-updater`
@@ -283,12 +280,12 @@ function writeAppUpdateYml(resources) {
   fs.writeFileSync(path.join(resources, "app-update.yml"), text);
 }
 
-// The app's Info.plist, with the keys electron-builder writes for the Electron app that mean
+// The app's Info.plist, with the keys an app bundle made by electron-builder has that mean
 // something to macOS (electronMac.js, applyCommonInfo and configureLocalhostAts): its names and
-// version, the brawlonline: scheme and the .brep document types (both entries, as the Electron
-// app has them: the top-level association as Editor, the mac one as Viewer), the category, the
-// minimum system, App Transport Security, the copyright. Electron's own keys are left out
-// (ElectronAsarIntegrity, NSPrincipalClass AtomApplication, NSMainNibFile, MallocNanoZone).
+// version, the brawlonline: scheme and the .brep document types (both of electron-builder.json's
+// entries: the top-level association as Editor, the mac one as Viewer), the category, the minimum
+// system, App Transport Security, the copyright. The keys electron-builder adds for an Electron
+// runtime are left out (ElectronAsarIntegrity, NSPrincipalClass AtomApplication, NSMainNibFile, MallocNanoZone).
 function infoPlist() {
   const fileAssociations = [baseConfig.fileAssociations, baseConfig.mac.fileAssociations].flat().filter(Boolean);
   const companyName = appPackage.author?.name ?? null;
@@ -333,7 +330,7 @@ function infoPlist() {
       NSExceptionDomains: { "127.0.0.1": allowHttp, localhost: allowHttp },
     },
     // The page may ask for the camera or microphone (getUserMedia): the system asks the player with
-    // these texts, the ones the Electron app carries.
+    // these texts.
     NSBluetoothAlwaysUsageDescription: "This app needs access to Bluetooth",
     NSBluetoothPeripheralUsageDescription: "This app needs access to Bluetooth",
     NSCameraUsageDescription: "This app needs access to the camera",
@@ -354,15 +351,15 @@ function infoPlist() {
   return require("plist").build(plist);
 }
 
-// The Electron launcher's Squirrel.Mac installs this bundle in its place and then, on macOS 11 and
+// An installed launcher's Squirrel.Mac installs this bundle in its place and then, on macOS 11 and
 // later, has its ShipIt start "<app>/Contents/Frameworks/Squirrel.framework/Resources/ShipIt
 // ___launch___ <app's file URL>" to open the app it installed: the path of its own program in the
 // bundle it has just replaced. Without a file there the update is installed and the launcher never
 // comes back ("posix_spawn: No such file or directory" in ShipIt_stderr.log; README.md, "Taking
-// over from the Electron launcher"). This is that file, in a framework of resources only (no code
+// over from an installed launcher"). This is that file, in a framework of resources only (no code
 // of its own), signed before the app as nested code is: it opens the app, nothing else.
 const SHIPIT_SHIM = `#!/bin/sh
-# Squirrel.Mac's ShipIt (the Electron launcher's updater) starts this to open the app it installed.
+# Squirrel.Mac's ShipIt (an installed launcher's updater) starts this to open the app it installed.
 if [ "$1" = "___launch___" ] && [ -n "$2" ]; then
   echo "Opening $2"
   exec /usr/bin/open "$2"
@@ -492,8 +489,8 @@ function codesign(target, extra) {
   run("codesign", ["--force", "--sign", identity, ...keychainArgs, ...extra, target]);
 }
 
-// Inside out. The bundle's only own code is its program (the Tauri app is one Mach-O file: no
-// helpers or native modules) and the ShipIt stand-in's framework, signed first; Resources/dolphin/
+// Inside out. The bundle's only own code is its program (one Mach-O file: no helpers or native
+// modules) and the ShipIt stand-in's framework, signed first; Resources/dolphin/
 // Dolphin.app is skipped and keeps the signature and entitlements build-dolphin-macos.sh gave it.
 // The program is signed as part of the bundle (its Info.plist and resources sealed with it).
 function sign() {
@@ -557,7 +554,7 @@ async function makeDistributables() {
   const config = {
     ...baseConfig,
     extraMetadata: { ...baseConfig.extraMetadata, version },
-    // Packing hooks of the Electron build (Linux's Steam wrapper, macOS notarizing): nothing is packed.
+    // electron-builder.json's packing hooks (Linux's Steam wrapper, macOS notarizing): nothing is packed.
     afterPack: undefined,
     afterSign: undefined,
     directories: { ...baseConfig.directories, output: out },

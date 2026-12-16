@@ -1,10 +1,9 @@
-//! Electron's `dialog.showMessageBox` on macOS (shell/browser/ui/message_box_mac.mm): an NSAlert
-//! with the message as its text and the detail as its informative text; "warning" and "error" are
+//! The launcher's message box on macOS: an NSAlert with the message as its text and the detail as its informative text; "warning" and "error" are
 //! the critical style, "info" the informational one, others NSAlert's own; the buttons are added in
 //! order, each tagged with its index (the answer), the first one the default (Return) unless
 //! `defaultId` names another, and `cancelId`'s answering Escape. With a window the alert is a sheet
 //! on it; without one it is a modal alert of its own. The title is not shown on macOS (an NSAlert
-//! has none), as in Electron.
+//! has none).
 
 use crate::host::message_box::MessageBox;
 use block2::RcBlock;
@@ -14,27 +13,26 @@ use objc2_app_kit::{NSAlert, NSAlertStyle, NSButton, NSModalResponse};
 use objc2_foundation::NSString;
 use std::sync::{Arc, Mutex};
 
-/// The alert for `options`, made as message_box_mac.mm `CreateNSAlert` makes it.
+/// The alert for `options`.
 fn alert(options: &MessageBox, mtm: MainThreadMarker) -> Retained<NSAlert> {
     let alert = NSAlert::new(mtm);
     alert.setMessageText(&NSString::from_str(&options.message));
     alert.setInformativeText(&NSString::from_str(&options.detail));
     match options.kind.as_str() {
         "info" => alert.setAlertStyle(NSAlertStyle::Informational),
-        // "NSWarningAlertStyle shows the app icon while NSAlertStyleCritical shows a warning icon
-        // with an app icon badge. Since there is no error variant, lets just use
-        // NSAlertStyleCritical."
+        // The warning style shows only the app's icon; the critical one shows a warning icon with
+        // the app's icon as a badge, and there is no error style: both are critical.
         "warning" | "error" => alert.setAlertStyle(NSAlertStyle::Critical),
         _ => {}
     }
-    // An NSAlert with no buttons has its own OK (answering 1000); Electron's callers always give
+    // An NSAlert with no buttons has its own OK (answering 1000); the launcher's callers always give
     // some, and the other systems' boxes answer 0 for their OK.
     let labels: Vec<String> = if options.buttons.is_empty() { vec!["OK".to_string()] } else { options.buttons.clone() };
     let buttons: Vec<Retained<NSButton>> = labels
         .iter()
         .enumerate()
         .map(|(index, label)| {
-            // "An empty title causes crash on macOS."
+            // A button with an empty title crashes AppKit.
             let title = if label.is_empty() { "(empty)" } else { label.as_str() };
             let button = alert.addButtonWithTitle(&NSString::from_str(title));
             button.setTag(index as isize);
@@ -43,8 +41,7 @@ fn alert(options: &MessageBox, mtm: MainThreadMarker) -> Retained<NSAlert> {
         .collect();
     let count = buttons.len() as u32;
     if options.default_id < count {
-        // "The first button added gets set as the default selected. So remove that default, and make
-        // the requested button the default."
+        // The first button added is the default: that is taken off it and given to the one asked for.
         buttons[0].setKeyEquivalent(&NSString::from_str(""));
         buttons[options.default_id as usize].setKeyEquivalent(&NSString::from_str("\r"));
     }
@@ -67,7 +64,7 @@ fn answer(response: NSModalResponse, options: &MessageBox) -> u32 {
     }
 }
 
-/// `dialog.showMessageBox([window], options)`: the index of the button pressed. `owned`: on the
+/// The message box: the index of the button pressed. `owned`: on the
 /// launcher's window (a sheet), else an alert of its own.
 pub async fn message_box(options: MessageBox, owned: bool) -> u32 {
     let cancel_id = options.cancel_id;

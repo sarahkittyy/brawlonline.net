@@ -1,6 +1,6 @@
-//! Electron's dialogs on Linux, on GTK's thread: the message box (shell/browser/ui/message_box_gtk.cc,
-//! a GtkMessageDialog with the buttons' own labels) and the file dialogs (a GtkFileChooserNative,
-//! which uses the desktop portal's chooser where there is one, as Electron 34's dialogs do since
+//! The launcher's dialogs on Linux, on GTK's thread: the message box (a GtkMessageDialog with the
+//! buttons' own labels, as Chromium's message_box_gtk.cc makes it) and the file dialogs (a
+//! GtkFileChooserNative, which uses the desktop portal's chooser where there is one, since
 //! `linux::prepare` sets GTK_USE_PORTAL, and GTK's own dialog elsewhere).
 
 use crate::host::message_box::MessageBox;
@@ -19,7 +19,7 @@ pub fn button_label(label: &str) -> String {
     }
 }
 
-/// `dialog.showMessageBox`: the index of the button pressed, `cancel_id` when the box was closed.
+/// The message box: the index of the button pressed, `cancel_id` when the box was closed.
 pub async fn message_box(options: MessageBox, owned: bool) -> u32 {
     let (tx, rx) = tokio::sync::oneshot::channel();
     let cancel_id = options.cancel_id;
@@ -68,7 +68,7 @@ pub fn main_gtk_window() -> Option<gtk::Window> {
     crate::window::main_window(app)?.gtk_window().ok().map(|window| window.upcast())
 }
 
-/// What the open dialog is asked for (dialog.rs `OpenDialogOptions`, Electron's properties).
+/// What the open dialog is asked for (dialog.rs `OpenDialogOptions`).
 pub struct OpenRequest {
     pub title: Option<String>,
     pub default_path: Option<String>,
@@ -79,7 +79,7 @@ pub struct OpenRequest {
     pub show_hidden: bool,
 }
 
-/// Electron's `dialog.showOpenDialog`: the chosen paths, none when cancelled.
+/// The open dialog: the chosen paths, none when cancelled.
 pub async fn open_dialog(request: OpenRequest) -> Vec<String> {
     let (tx, rx) = tokio::sync::oneshot::channel();
     glib::MainContext::default().invoke(move || {
@@ -104,8 +104,8 @@ pub async fn open_dialog(request: OpenRequest) -> Vec<String> {
     rx.await.unwrap_or_default()
 }
 
-/// Electron's `dialog.showSaveDialog`: the chosen path, None when cancelled. Asks before writing
-/// over a file (Electron's `FOS_OVERWRITEPROMPT` counterpart, `do_overwrite_confirmation`).
+/// The save dialog: the chosen path, None when cancelled. Asks before writing over a file
+/// (`do_overwrite_confirmation`, as Windows' dialog does with `FOS_OVERWRITEPROMPT`).
 pub async fn save_dialog(options: &ppo_main::setup::SaveDialogOptions, title: Option<&str>) -> Option<String> {
     let (tx, rx) = tokio::sync::oneshot::channel();
     let (default_path, filters, title) = (options.default_path.clone(), options.filters.clone(), title.map(str::to_string));
@@ -131,7 +131,7 @@ fn add_filters(dialog: &gtk::FileChooserNative, filters: &[(String, Vec<String>)
         let filter = gtk::FileFilter::new();
         filter.set_name(Some(name));
         for extension in extensions {
-            // "*" is every file (Electron's `ConvertFilters`); others are case-insensitive endings.
+            // "*" is every file; others are case-insensitive endings.
             if extension == "*" {
                 filter.add_pattern("*");
             } else {

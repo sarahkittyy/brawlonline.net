@@ -16,14 +16,13 @@ tauri-build = { version = "2.5", features = [] }
 [dependencies]
 ppo-ipc.workspace = true
 ppo-core.workspace = true
-# Who and where the app is, main.ts's first steps, main.log (the calls its PORT_NOTES.md asks of the app).
+# Who and where the app is, the start's first steps, main.log.
 ppo-platform = { path = "../crates/platform" }
 # brawlonline:// links, the product's names.
 ppo-common = { path = "../crates/common" }
-# The freeze and process watch (main/hang_watch.ts), which the app feeds.
+# The freeze and process watch, which the app feeds.
 ppo-main = { path = "../crates/main" }
-# What the crates' setups ask of the app (src/host/, PORT_NOTES.md "Host services (22a)"): the traits
-# and types they are given in.
+# What the crates' setups ask of the app (src/host/): the traits and types they are given in.
 ppo-accounts = { path = "../crates/accounts" }
 ppo-brawlback = { path = "../crates/brawlback" }
 ppo-dolphin = { path = "../crates/dolphin" }
@@ -31,7 +30,7 @@ ppo-dolphin-base = { path = "../crates/dolphin_base" }
 ppo-replays = { path = "../crates/replays" }
 # When the replay database's opening goes on (its `start` gates): main.rs, install_modules.rs.
 ppo-database = { path = "../crates/database" }
-# Every module of the old main process, called from install_modules.rs (main/install_modules.ts).
+# Every module of the launcher, set up from install_modules.rs.
 ppo-settings = { path = "../crates/settings" }
 ppo-social = { path = "../crates/social" }
 ppo-spectate = { path = "../crates/spectate" }
@@ -41,11 +40,11 @@ ppo-dolphin-games = { path = "../crates/dolphin_games" }
 ppo-project-punch = { path = "../crates/project_punch" }
 ppo-emissary = { path = "../crates/emissary" }
 ppo-game-assets = { path = "../crates/game_assets" }
-# `crypto.randomBytes` for the update engine (the version ppo-main uses).
+# Random bytes for the update engine (the version ppo-main uses).
 getrandom = "0.3"
-# Electron's `net` (the search game pictures' download, src/host/art.rs).
+# HTTP (the search game pictures' download, src/host/art.rs).
 ppo-http = { path = "../crates/http" }
-# `nativeImage`: PNG and JPEG read, scaled and written (src/host/art.rs).
+# Pictures: PNG and JPEG read, scaled and written (src/host/art.rs).
 image = { version = "0.25", default-features = false, features = ["png"] }
 # JPEG as Chromium reads it: libjpeg-turbo's decoder (mozjpeg's copy, C only, no NASM).
 mozjpeg = { version = "0.10", default-features = false }
@@ -61,7 +60,7 @@ http = "1"
 interprocess = { version = "2", features = ["tokio"] }
 open = "5"
 percent-encoding = "2"
-# The Electron profile's localStorage, a LevelDB read as files (src/leveldb.rs): its checksums
+# The profile's Chromium localStorage, a LevelDB read as files (src/leveldb.rs): its checksums
 # (CRC-32C) and its snappy-compressed table blocks.
 crc = "3"
 snap = "1"
@@ -99,7 +98,7 @@ windows = { version = "0.62", features = [
 [target.'cfg(not(windows))'.dependencies]
 rfd = "0.15"
 
-# Electron's `shell` on macOS (src/host/shell_ops.rs): NSWorkspace and NSFileManager; and what
+# The shell's calls on macOS (src/host/shell_ops.rs): NSWorkspace and NSFileManager; and what
 # src/mac/ sets up: the web view, alerts, notifications, drags, screens. In the versions tauri's own
 # window layer (tao, wry) uses.
 [target.'cfg(target_os = "macos")'.dependencies]

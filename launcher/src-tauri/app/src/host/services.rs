@@ -1,10 +1,10 @@
-//! Everything the crates' setups ask of the app, in the shapes they take (PORT_NOTES.md, "Host
-//! services (22a)"): the values of Electron's `app` and Node's `process`, `app.whenReady()`,
-//! `shell`, `safeStorage`, the hand-over windows, the message box, the search pictures, and the
+//! Everything the crates' setups ask of the app, in the shapes they take: who the app is and its
+//! folders, the process's values, the app's readiness, opening paths and addresses, the trash, the
+//! stored sessions' cipher, the hand-over windows, the message box, the search pictures, and the
 //! traits `ppo-main` asks for (`AppForMain`, `EngineApp`, `InstallOps`).
 //!
 //! Made once with the `Host` (host.rs `Host::services`); the app handle is given when Tauri has
-//! made the app (`set_app`). Work package 22b hands these to the crates' `setup` calls.
+//! made the app (`set_app`). install_modules.rs hands these to the crates' `setup` calls.
 
 use crate::host::art::AppArtHost;
 use crate::host::hand_over::AppHandOverWindows;
@@ -27,29 +27,29 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock, Weak};
 use tauri::{AppHandle, Manager};
 
-/// main.ts logs with electron-log's default logger: no scope.
+/// The launcher's own lines: no scope.
 const LOG: Scope = Scope::new("");
 
-/// `shell.openPath(path)` as `ppo-dolphin-mods` and `ppo-dolphin-games` take it.
+/// Opening a path, as `ppo-dolphin-mods` and `ppo-dolphin-games` take it.
 pub type OpenPath = Arc<dyn Fn(String) -> BoxFuture<'static, String> + Send + Sync>;
 
 pub struct HostServices {
-    /// Electron's `app` as the modules read it (`ppo_platform::startup`'s).
+    /// Who the app is, as the modules read it (`ppo_platform::startup`'s).
     pub app_info: AppInfo,
-    /// `process.argv` (for `app.commandLine`).
+    /// The command line (for its switches' values).
     pub argv: Vec<String>,
-    /// `readTestMode(process.env, app.isPackaged).active`.
+    /// Test mode is on (an unpackaged run, or PPO_TEST_MODE=1).
     pub test_mode_active: bool,
     /// The checkout's `launcher` folder (a run from the checkout).
     pub launcher_dir: PathBuf,
-    /// `process.env.NODE_ENV === "production"` as the build has it.
+    /// NODE_ENV is "production", as the build has it (env.rs).
     pub node_env_production: bool,
-    /// `app.whenReady()`.
+    /// The app's readiness.
     pub ready: WhenReady,
     app: OnceLock<AppHandle>,
     host: OnceLock<Weak<Host>>,
     art: OnceLock<Arc<AppArtHost>>,
-    /// electron-updater emitted `before-quit-for-update`: the next quit is the update's.
+    /// The update engine is about to quit for its install: the next quit is the update's.
     quit_for_update: AtomicBool,
 }
 
@@ -69,7 +69,7 @@ impl HostServices {
         }
     }
 
-    /// Tauri has made the app: windows can be made from now on. (Not yet `whenReady`.)
+    /// Tauri has made the app: windows can be made from now on. (Not yet ready.)
     pub fn set_app(&self, app: AppHandle, host: &Arc<Host>) {
         let _ = self.app.set(app);
         let _ = self.host.set(Arc::downgrade(host));
@@ -83,75 +83,76 @@ impl HostServices {
         self.host.get().and_then(Weak::upgrade)
     }
 
-    /// `process.env`.
+    /// The process's environment.
     pub fn env(&self) -> Env {
         process::process_env()
     }
 
-    /// `process.platform`.
+    /// The platform in Node's names ("win32", "darwin", "linux").
     pub fn platform(&self) -> String {
         process::platform().to_string()
     }
 
-    /// `app.getPath("userData")`.
+    /// The profile folder.
     pub fn user_data(&self) -> String {
         self.app_info.paths.user_data.to_string_lossy().into_owned()
     }
 
-    /// `app.isPackaged`.
+    /// An installed launcher (env.rs `is_packaged`).
     pub fn is_packaged(&self) -> bool {
         self.app_info.packaged
     }
 
-    /// `app.getLocale()`.
+    /// The launcher's locale (ppo_platform `locale::app_locale`).
     pub fn locale(&self) -> String {
         self.app_info.locale.clone()
     }
 
-    /// `process.cwd()`.
+    /// The working folder.
     pub fn cwd(&self) -> String {
         self.app_info.paths.cwd.to_string_lossy().into_owned()
     }
 
-    /// `process.env.NODE_ENV === "development"` (`ppo-replays`' in-memory database): webpack's
-    /// constant in a packaged build, the variable in a run from the checkout (env.rs).
+    /// NODE_ENV is "development" (`ppo-replays`' in-memory database): the build's value in a
+    /// packaged build, the variable in a run from the checkout (env.rs).
     pub fn is_development(&self) -> bool {
         crate::env::development_settings(self.app_info.packaged).0
     }
 
-    /// emissary/setup.ts `test.active || !app.isPackaged`.
+    /// EmissaryRecomp's test switches apply: test mode, or a run from the checkout.
     pub fn emissary_testing(&self) -> bool {
         self.test_mode_active || !self.app_info.packaged
     }
 
-    /// `app.runningUnderARM64Translation`.
+    /// An x64 launcher under Arm64 translation (process.rs).
     pub fn under_arm64_translation(&self) -> bool {
         process::running_under_arm64_translation()
     }
 
-    /// What `createDatabase` names in "Running migrations in ...".
+    /// What the replay database names in "Running migrations in ..." (process.rs).
     pub fn migrations_folder(&self) -> PathBuf {
         process::migrations_folder(self.app_info.packaged, self.node_env_production, &self.app_info.paths.resources, &self.launcher_dir)
     }
 
-    /// `shell.openPath`.
+    /// Opening a path with the system's program for it.
     pub fn open_path(&self) -> OpenPath {
         Arc::new(|path| crate::host::shell_ops::open_path(path).boxed())
     }
 
-    /// `shell.openExternal` (`ppo-brawlback`'s `OpenUrl`).
+    /// An address in the player's browser (`ppo-brawlback`'s `OpenUrl`).
     pub fn open_external(&self) -> ppo_brawlback::auth::OpenUrl {
         Arc::new(|url| crate::host::shell_ops::open_external(url).boxed())
     }
 
-    /// `shell.trashItem` (`ppo-replays`' `TrashItem`).
+    /// A file to the Recycle Bin or trash (`ppo-replays`' `TrashItem`).
     pub fn trash_item(&self) -> ppo_replays::database_replay_provider::database_replay_provider::TrashItem {
         Arc::new(|path| crate::host::shell_ops::trash_item(path).boxed())
     }
 
-    /// Electron's `safeStorage` for `ppo-brawlback`: none on macOS in test mode (setup.ts: Chromium's
-    /// mock keychain there), else the profile's os_crypt key (`ppo-accounts`' `SafeStorage`, which
-    /// on Windows reads or makes the key in `Local State`, as Electron).
+    /// The stored sessions' cipher for `ppo-brawlback`: none on macOS in test mode (no keychain
+    /// there), else the profile's os_crypt key (`ppo-accounts`' `SafeStorage`, which on Windows
+    /// reads or makes the key in `Local State`, in the format Chromium's safeStorage keeps it, so
+    /// the sessions earlier launcher versions stored stay readable).
     pub fn safe_storage(&self) -> Option<Arc<dyn ppo_accounts::session_store::Cipher>> {
         if self.test_mode_active && self.app_info.platform == Platform::Mac {
             return None;
@@ -165,7 +166,7 @@ impl HostServices {
         Some(Arc::new(AppHandOverWindows::new(app.clone(), &host)))
     }
 
-    /// `net.fetch` and `nativeImage` for `ppo-dolphin`'s search game pictures.
+    /// The download and pictures of `ppo-dolphin`'s search game art.
     pub fn art_host(&self) -> Arc<AppArtHost> {
         self.art
             .get_or_init(|| {
@@ -175,16 +176,15 @@ impl HostServices {
             .clone()
     }
 
-    /// `dialog.showMessageBox(window?, options)`. `on_window`: on the launcher's window (the focused
-    /// one, else the first: `BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]`),
+    /// A message box. `on_window`: on the launcher's window (the focused one, else the first),
     /// else a box of its own.
     pub fn show_message_box(&self, options: MessageBox, on_window: bool) -> BoxFuture<'static, u32> {
         let owner = if on_window { self.app.get().and_then(owner_window) } else { None };
         crate::host::message_box::show_message_box(options, self.app_info.name.clone(), owner).boxed()
     }
 
-    /// main.ts: `log.warn("Hardware acceleration is off (Settings > Advanced)")`, before the start
-    /// lines, when the setting is off. (The web view's own `--disable-gpu` is set by
+    /// "Hardware acceleration is off (Settings > Advanced)", a warning before the start lines, when
+    /// the setting is off. (The web view's own `--disable-gpu` is set by
     /// webview_windows.rs.)
     pub fn log_hardware_acceleration(&self, hardware_acceleration: bool) {
         if !hardware_acceleration {
@@ -202,8 +202,8 @@ impl HostServices {
         Arc::new(UpdaterApp(self.clone()))
     }
 
-    /// `ppo-main`'s update engine's `InstallOps`: the real system's, with Electron's
-    /// `shell.openPath` for a missing installer.
+    /// `ppo-main`'s update engine's `InstallOps`: the real system's, with the shell's open of a
+    /// path for a missing installer.
     pub fn install_ops(&self) -> Arc<dyn InstallOps> {
         Arc::new(AppInstallOps)
     }
@@ -267,7 +267,7 @@ impl AppForMain for MainApp {
     fn date_string(&self) -> String {
         crate::host::system::date_string()
     }
-    /// What stands for Electron's version: the web view's (PORT_NOTES.md, "Differences that remain").
+    /// The web view's engine and version, for system.txt.
     fn webview_version(&self) -> String {
         webview_version().unwrap_or_else(|| "unknown".to_string())
     }
@@ -277,8 +277,7 @@ impl AppForMain for MainApp {
     fn total_memory(&self) -> f64 {
         crate::host::system::total_memory()
     }
-    /// Chromium's GPU list has no counterpart here: null, which system.txt writes as it writes a
-    /// failed `getGPUInfo`.
+    /// No GPU list (the web view tells none): null, which system.txt writes as an unknown GPU.
     fn gpu_device(&self) -> BoxFuture<'static, Value> {
         async { Value::Null }.boxed()
     }
@@ -303,7 +302,7 @@ impl AppForMain for MainApp {
     }
 }
 
-/// The WebView2 runtime's version ("158.0.3418.4"), where Electron's version stood.
+/// The web view's version: the WebView2 runtime's ("158.0.3418.4").
 fn webview_version() -> Option<String> {
     #[cfg(windows)]
     {
@@ -332,12 +331,12 @@ fn webview_version() -> Option<String> {
 struct UpdaterApp(Arc<HostServices>);
 
 impl EngineApp for UpdaterApp {
-    /// main.ts's listener: the quit that follows does not wait for the game's Dolphin.
+    /// The quit that follows does not wait for the game's Dolphin.
     fn before_quit_for_update(&self) {
         self.0.quit_for_update.store(true, Ordering::SeqCst);
     }
 
-    /// `app.quit()`.
+    /// The launcher's quit.
     fn quit(&self) {
         let (Some(app), Some(host)) = (self.0.app.get(), self.0.host()) else { return };
         let for_update = self.0.quit_for_update.load(Ordering::SeqCst);
@@ -364,7 +363,7 @@ impl InstallOps for AppInstallOps {
     fn exec_file_sync(&self, cmd: &str, args: &[String], env: Option<Vec<(String, String)>>) -> Result<(), CodedError> {
         SystemOps.exec_file_sync(cmd, args, env)
     }
-    /// Electron's `shell.openPath` (its answer is not looked at).
+    /// The shell's open of a path (its answer is not looked at).
     fn open_path(&self, path: &str) {
         let path = path.to_string();
         std::thread::spawn(move || crate::host::shell_ops::open_path_now(&path));
@@ -379,7 +378,7 @@ mod tests {
     use super::*;
 
     fn services(packaged: bool, test_mode: bool) -> Arc<HostServices> {
-        let mut info = AppInfo::for_tests(std::env::temp_dir().join("ppo-host22a-services"));
+        let mut info = AppInfo::for_tests(std::env::temp_dir().join("ppo-host-services"));
         info.packaged = packaged;
         Arc::new(HostServices::new(info, vec!["brawl-online.exe".into(), "--x=1".into()], test_mode, PathBuf::from("L"), false))
     }

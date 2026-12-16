@@ -1,9 +1,8 @@
-//! One launcher per profile folder: Electron's `app.requestSingleInstanceLock()` and its
-//! `second-instance` event, as main.ts uses them.
+//! One launcher per profile folder, for an installed launcher (a run from the checkout takes no
+//! lock, so it can run beside one).
 //!
-//! The lock belongs to the userData folder, as Electron's does (Chromium keeps it per profile
-//! folder): a development launcher, a staging build and an installed one have a folder each and so
-//! do not see each other. The first launcher listens on a local socket named after the folder; a
+//! The lock belongs to the userData folder: a development launcher, a staging build and an
+//! installed one have a folder each and so do not see each other. The first launcher listens on a local socket named after the folder; a
 //! later start connects to it, hands over its command line and working folder, and ends.
 
 use interprocess::local_socket::prelude::*;
@@ -13,7 +12,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::time::Duration;
 
-/// What a later start hands to the first (Electron's `second-instance` arguments).
+/// What a later start hands to the first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SecondInstance {
     pub argv: Vec<String>,
@@ -80,7 +79,8 @@ pub struct Lock {
 pub enum Outcome {
     /// This is the profile's only launcher. `on_second_instance` is called for every later start.
     Obtained(Lock),
-    /// Another launcher has the profile and has been handed this one's command line: main.ts quits.
+    /// Another launcher has the profile and has been handed this one's command line: this start
+    /// ends (main.rs).
     HandedOver,
 }
 
@@ -140,7 +140,7 @@ fn serve(stream: Stream, on_second_instance: &(dyn Fn(SecondInstance) + Send + S
     Ok(())
 }
 
-/// `app.requestSingleInstanceLock()` for the profile at `user_data`.
+/// The single instance lock for the profile at `user_data`.
 pub fn request(
     user_data: &Path,
     second: &SecondInstance,

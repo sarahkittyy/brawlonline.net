@@ -1,21 +1,21 @@
-//! `ppo-brawlback`'s hand-over window (transition_window.ts): the windows and screens the crate's
-//! `HandOverWindows` asks for.
+//! `ppo-brawlback`'s hand-over window (the small window shown while Brawlback hands the player to
+//! Dolphin): the windows and screens the crate's `HandOverWindows` asks for.
 //!
-//! The original's `new BrowserWindow({...})`: hidden at first, no frame, not resizable, movable,
-//! minimizable, maximizable or fullscreenable, never focusable, not in the taskbar, always on top
-//! ("screen-saver", which on Windows is the topmost band like any other level), no menu bar,
-//! background `#171a2e`, a page without JavaScript, titled with the app's name (Electron's default
-//! title; the page has no `<title>`), shown with `showInactive()` once its page is ready to show.
-//! Its place and size are DIPs: on Windows, a screen's DIP rectangle keeps the screen's own
-//! origin, and its lengths are its pixel span scaled down and enclosed (Chromium's ScreenWin; seen
-//! with Electron's `screen.getAllDisplays()` on a 150 % screen), and the window is put there in
-//! pixels by hand.
+//! The window: hidden at first, no frame, not resizable, movable, minimizable, maximizable or
+//! fullscreenable, never focusable, not in the taskbar, always on top (on Windows the topmost
+//! band), no menu bar, background `#171a2e`, a page without JavaScript, titled with the app's name
+//! (the page has no `<title>`), shown without taking the keyboard once its page has loaded, where
+//! the crate places it (`WindowPlace`). Its place and size are DIPs: on
+//! Windows, a screen's DIP rectangle keeps the screen's own origin, and its lengths are its pixel
+//! span scaled down and enclosed (as Chromium's ScreenWin gives it: a 1920 x 1080 screen at 150 %
+//! is 1281 x 721 DIPs, not 1280 x 720), and the window is put there in pixels by hand.
 //!
-//! `loadURL`: resolves when the page has loaded; a window destroyed while loading rejects with
-//! Electron's "Error: ERR_FAILED (-2) loading '<url>'" (seen with Electron 34). On Windows the end
-//! of the load is WebView2's own `NavigationCompleted` for that navigation: wry's page-load event
-//! never comes for this page, because WebView2 gives an empty `Source` for a data: URL this long
-//! (seen: a 5 KB one) and wry drops an event whose address does not parse.
+//! `load_url`: resolves when the page has loaded; a window destroyed while loading rejects with
+//! "Error: ERR_FAILED (-2) loading '<url>'" and a load replaced by another with ERR_ABORTED (-3),
+//! Chromium's net error texts, which the crate logs. On Windows the end of the load is WebView2's
+//! own `NavigationCompleted` for that navigation: wry's page-load event never comes for this page,
+//! because WebView2 gives an empty `Source` for a data: URL this long (seen: a 5 KB one) and wry
+//! drops an event whose address does not parse.
 
 use crate::host::Host;
 use ppo_brawlback::transition_window::{HandOverWindow, HandOverWindows, WindowPlace, WorkArea};
@@ -23,7 +23,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 use tauri::{AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
-/// transition_window.ts `backgroundColor`.
+/// The page's own background, until it draws.
 const BACKGROUND: (u8, u8, u8) = (0x17, 0x1a, 0x2e);
 
 static NEXT: AtomicU32 = AtomicU32::new(1);
@@ -57,7 +57,7 @@ pub struct AppHandOverWindow {
     pending: Arc<Mutex<PendingLoad>>,
 }
 
-/// Electron's text for a load that ended because the window went away.
+/// The text of a load that ended because the window went away.
 fn load_failed(url: &str) -> String {
     format!("Error: ERR_FAILED (-2) loading '{url}'")
 }
@@ -69,7 +69,7 @@ fn fail_pending(pending: &Mutex<PendingLoad>) {
 }
 
 /// The page finished loading (`ok`) or failed: the waiting `loadURL` is answered, and the first
-/// load shows the window (`once("ready-to-show", () => window.showInactive())`).
+/// load shows the window without activating it.
 fn load_ended(window: &WebviewWindow, state: &Mutex<PendingLoad>, ok: bool) {
     let mut state = state.lock().unwrap();
     state.navigation = None;
@@ -95,7 +95,7 @@ impl HandOverWindow for AppHandOverWindow {
             let parsed: tauri::Url = url.parse().map_err(|err| format!("Error: {err}"))?;
             let (tx, rx) = tokio::sync::oneshot::channel();
             // A load still on its way is replaced, as Chromium's next navigation cancels it
-            // (`ERR_ABORTED (-3)`: the original only logs it).
+            // (`ERR_ABORTED (-3)`: the crate only logs it).
             {
                 let mut state = self.pending.lock().unwrap();
                 state.navigation = None;
@@ -153,7 +153,7 @@ fn is_main_thread() -> bool {
     MAIN_THREAD.get() == Some(&std::thread::current().id())
 }
 
-/// `new BrowserWindow({...})`, on the main thread.
+/// Makes the window, on the main thread.
 fn build(app: &AppHandle, host: &Arc<Host>, place: WindowPlace) -> Result<AppHandOverWindow, String> {
     let label = format!("hand-over-{}", NEXT.fetch_add(1, Ordering::SeqCst));
     let destroyed = Arc::new(AtomicBool::new(false));
@@ -174,7 +174,7 @@ fn build(app: &AppHandle, host: &Arc<Host>, place: WindowPlace) -> Result<AppHan
         .background_color(tauri::window::Color(BACKGROUND.0, BACKGROUND.1, BACKGROUND.2, 255))
         .disable_javascript()
         .data_directory(host.env.user_data_dir.join("webview"))
-        // A file dropped on it is Chromium's to handle, as in Electron (no WS_EX_ACCEPTFILES).
+        // A file dropped on it is the web view's to handle (no WS_EX_ACCEPTFILES).
         .disable_drag_drop_handler();
     #[cfg(windows)]
     {
@@ -269,7 +269,7 @@ mod platform {
         }
     }
 
-    /// `screen.getDisplayNearestPoint(point ?? screen.getCursorScreenPoint()).workArea`. A DIP
+    /// The work area of the screen nearest the point (else the pointer), in DIPs. A DIP
     /// point is taken as pixels to find its screen: the same screen wherever it is not one at
     /// another scale beside a scaled one (DIP and pixel origins are the same).
     pub fn work_area_near(_app: &AppHandle, point: Option<(f64, f64)>) -> Result<WorkArea, String> {
@@ -295,9 +295,9 @@ mod platform {
         let (width, height) = ((f64::from(place.width) * scale).round() as i32, (f64::from(place.height) * scale).round() as i32);
         // SAFETY: a window of this process.
         unsafe {
-            // Electron's window styles (seen: 0x14C00000, ex 0x08000108): tao adds a system menu,
-            // WS_EX_APPWINDOW (it keeps the window off the taskbar through ITaskbarList) and
-            // WS_EX_ACCEPTFILES.
+            // The window's styles are 0x14C00000, ex 0x08000108 (NOACTIVATE, TOPMOST, WINDOWEDGE):
+            // tao adds a system menu, WS_EX_APPWINDOW (it keeps the window off the taskbar through
+            // ITaskbarList) and WS_EX_ACCEPTFILES, which are taken off.
             let style = GetWindowLongPtrW(hwnd, GWL_STYLE) & !(WS_SYSMENU.0 as isize);
             SetWindowLongPtrW(hwnd, GWL_STYLE, style);
             let ex_style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & !((WS_EX_APPWINDOW.0 | WS_EX_ACCEPTFILES.0) as isize);
@@ -306,7 +306,7 @@ mod platform {
         }
     }
 
-    /// `window.showInactive()`.
+    /// Shown without activating.
     pub fn show_inactive(window: &WebviewWindow) {
         let Ok(hwnd) = window.hwnd() else { return };
         // SAFETY: a window of this process.
@@ -376,8 +376,7 @@ mod platform {
 
 #[cfg(not(windows))]
 mod platform {
-    // Not built. Tauri's own screens and window calls; `show()` may take the keyboard where
-    // Electron's `showInactive()` does not.
+    // Tauri's own screens and window calls; `show()` may take the keyboard.
     use super::dip_work_area;
     use ppo_brawlback::transition_window::{WindowPlace, WorkArea};
     use tauri::{AppHandle, WebviewWindow};
@@ -425,9 +424,9 @@ mod platform {
 mod tests {
     use super::*;
 
-    /// Electron's `screen.getAllDisplays()` on this PC: a 150 % screen at pixel (3640, 139) of
-    /// 1920 x 1080 pixels, its taskbar 60 pixels high, is { x: 3640, y: 139, width: 1281, height:
-    /// 681 } (the pixel span scaled and enclosed, as Chromium's ScreenWin).
+    /// A 150 % screen at pixel (3640, 139) of 1920 x 1080 pixels, its taskbar 60 pixels high, is
+    /// { x: 3640, y: 139, width: 1281, height: 681 } (the pixel span scaled and enclosed, as
+    /// Chromium's ScreenWin gives it: recorded on a PC with that screen).
     #[test]
     fn a_screen_s_work_area_in_dips_keeps_its_origin_and_scales_its_size() {
         let area = dip_work_area((3640, 139, 3640 + 1920, 139 + 1080), (3640, 139, 3640 + 1920, 139 + 1020), 1.5);
@@ -445,7 +444,7 @@ mod tests {
     }
 
     #[test]
-    fn a_load_that_ends_with_the_window_has_electron_s_text() {
+    fn a_load_that_ends_with_the_window_has_chromium_s_text() {
         assert_eq!(load_failed("data:text/html;charset=utf-8,x"), "Error: ERR_FAILED (-2) loading 'data:text/html;charset=utf-8,x'");
     }
 }

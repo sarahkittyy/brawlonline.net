@@ -9,7 +9,7 @@ for building and running.
 ```
 launcher/
   src/renderer/         the page (React)
-  src/main/preload.ts   the API the page calls (window.electron)
+  src/main/preload.ts   the API the page calls (window.launcher)
   src/*/ipc.ts          the endpoints' names and payloads: the contract between page and app
   src/*/api.ts          the page's half of each endpoint
   src/tauri/bridge/     the script run in the page before its own: preload.ts over Tauri's IPC

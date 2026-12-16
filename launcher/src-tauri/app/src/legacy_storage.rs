@@ -1,23 +1,27 @@
-//! main/app_scheme.ts `LegacyLocalStorage`, and the carrying over of the Electron launcher's page
-//! storage (work package 24; PORT_NOTES.md "Carrying the page's storage over").
+//! The page's localStorage as earlier launcher versions left it in the profile, handed to the page
+//! at its first start on that profile (`takeLegacyLocalStorage`).
 //!
-//! The page keeps its state (panes, tabs, what it has shown) in the localStorage of
-//! `app://launcher`. The Electron launcher's Chromium keeps it in `<userData>/Local Storage/leveldb`;
-//! this launcher's WebView2 in `<userData>/webview/EBWebView/Default/Local Storage/leveldb`, empty
-//! at its first start. The page's preload (main/preload.ts, run unchanged by the bridge) asks
+//! The page keeps its state (panes, tabs, what it has shown: keys such as `SIDEBAR`,
+//! `OTHER_GAMES_ORDER`, `SPECTATE_SORT`) in the localStorage of `app://launcher`, the only storage
+//! it uses (no cookies, IndexedDB, sessionStorage or caches). Earlier launcher versions ran the page
+//! in Chromium, which kept it in `<userData>/Local Storage/leveldb`; the web view keeps it in its
+//! own profile (WebView2: `<userData>/webview/EBWebView/Default/Local Storage/leveldb`), empty at
+//! its first start. The page's preload (src/main/preload.ts, run by the bridge) asks
 //! `takeLegacyLocalStorage` once, at app://launcher, before any page script, and writes what it gets
 //! into its localStorage if that is still empty. This answers it with:
 //!
-//! - once per web view profile: the Electron profile's `app://launcher` entries, read from its
-//!   LevelDB without opening it as a database (leveldb.rs: no lock, nothing written). Done when
-//!   `<userData>/webview/` has the marker file [`MARKER`].
-//! - while the Settings' `rendererStorageMoved` is not set (a profile of a launcher from before
-//!   app://), what app_scheme.ts hands over: the `file://` page's entries, from the same LevelDB, with
-//!   its log line and its setting. The Electron launcher's preload writes them only into an empty
-//!   app:// storage, so where the Electron profile has app:// entries those are what that launcher
-//!   showed, and they win here too.
+//! - once per web view profile: the `app://launcher` entries of the profile's Chromium LevelDB,
+//!   read without opening it as a database (leveldb.rs: no lock, nothing written, so an earlier
+//!   launcher version may still be running on it). Done when `<userData>/webview/` has the marker
+//!   file [`MARKER`]. A player who deletes `webview/` gets those entries again.
+//! - while the Settings' `rendererStorageMoved` is not set (a profile of a launcher version that
+//!   served its page from file://): the `file://` page's entries, from the same LevelDB, with their
+//!   log line, and the setting set afterwards. They are handed over only when there are no
+//!   app://launcher entries: those would be what the player last saw.
 //!
-//! The answer is given once per run: a later load of the page (or another window) gets `null`.
+//! A read that fails, or takes more than 5 s, hands over `null`, logs a warning and still counts as
+//! done (both markers are set), so a damaged profile never stops the launcher from starting. The
+//! answer is given once per run: a later load of the page (or another window) gets `null`.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -27,11 +31,12 @@ use serde_json::Value;
 
 const LOG: ppo_core::Scope = ppo_core::Scope::new("app_scheme");
 
-/// The file whose presence says this web view profile has had the Electron profile's entries.
+/// The file whose presence says this web view profile has had the Chromium profile's entries.
 /// It lives in the web view's own folder, so a web view profile that is deleted is filled again.
+/// (Its name is fixed: profiles have it.)
 pub const MARKER: &str = "electron-local-storage-moved";
 
-/// main/app_scheme.ts `LEGACY_STORAGE_TIMEOUT_MS`.
+/// How long the read may take.
 const READ_TIMEOUT: Duration = Duration::from_millis(5000);
 
 /// Chromium's origin keys: what `app://launcher` and file:// pages are stored under.
@@ -45,15 +50,15 @@ pub struct HandOver {
     pub entries: Option<Vec<(String, String)>>,
     /// Write [`MARKER`] once handed over.
     pub mark_web_view: bool,
-    /// Set `rendererStorageMoved` once handed over (app_scheme.ts `handOver`).
+    /// Set `rendererStorageMoved` once handed over.
     pub mark_setting: bool,
 }
 
 static PENDING: Mutex<Option<HandOver>> = Mutex::new(None);
 
-/// The read's log lines, written when the page takes the entries: in Electron the hidden window's
-/// read ends while the main window's page is already loading, so the page's console gets them too
-/// (electron-log's `ipc` transport); here the read ends before the window exists.
+/// The read's log lines, written when the page takes the entries, so that they come after the URL
+/// scheme's line and before the page's first line in main.log, and the page's console gets them
+/// too (the log's `ipc` transport): the read itself ends before the window exists.
 static PENDING_LINES: Mutex<Vec<(log::Level, String)>> = Mutex::new(Vec::new());
 
 fn log_line(level: log::Level, text: String) {
@@ -64,8 +69,8 @@ fn log_line(level: log::Level, text: String) {
     }
 }
 
-/// The Electron profile's localStorage folder.
-pub fn electron_storage_dir(user_data: &Path) -> PathBuf {
+/// The localStorage folder of the profile's Chromium storage.
+pub fn chromium_storage_dir(user_data: &Path) -> PathBuf {
     user_data.join("Local Storage").join("leveldb")
 }
 
@@ -73,7 +78,7 @@ fn marker_path(user_data: &Path) -> PathBuf {
     user_data.join("webview").join(MARKER)
 }
 
-/// app_scheme.ts `start()`: before the main window's page loads. Reads the old entries unless every
+/// Before the main window's page loads: reads the old entries unless every
 /// move is done already, or a hand-over is still waiting to be taken.
 pub async fn start(user_data: &Path, renderer_storage_moved: bool) {
     if PENDING.lock().unwrap().is_some() {
@@ -83,7 +88,7 @@ pub async fn start(user_data: &Path, renderer_storage_moved: bool) {
     if web_view_moved && renderer_storage_moved {
         return;
     }
-    let dir = electron_storage_dir(user_data);
+    let dir = chromium_storage_dir(user_data);
     let read = tokio::time::timeout(READ_TIMEOUT, tokio::task::spawn_blocking(move || read_origins(&dir)));
     let origins = match read.await {
         Ok(Ok(Ok(origins))) => Ok(origins),
@@ -120,26 +125,25 @@ pub fn decide(
     let origins = match origins {
         Ok(origins) => origins,
         Err(err) => {
-            // app_scheme.ts: a failed read hands over `null` and still counts as moved.
+            // A failed read hands over `null` and still counts as moved.
             if !renderer_storage_moved {
                 log(log::Level::Warn, format!("Could not read the file:// page's localStorage: {err}"));
             } else {
-                log(log::Level::Warn, format!("Could not read the Electron launcher's localStorage: {err}"));
+                log(log::Level::Warn, format!("Could not read the profile's Chromium localStorage: {err}"));
             }
             return HandOver { entries: None, mark_web_view, mark_setting };
         }
     };
     let mut entries = None;
     if !web_view_moved {
-        // This launcher's own line (the Electron launcher has no such move): at debug level, below
-        // every level main.log is written at (info in test mode and development, else warn), so
-        // main.log stays the Electron launcher's line for line (open decision 15, 22d).
-        log(log::Level::Debug, format!("Moving {} localStorage entries from the Electron launcher's profile", origins.app.len()));
+        // At debug level, below every level main.log is written at (info in test mode and
+        // development, else warn): on the console of a run from the checkout only.
+        log(log::Level::Debug, format!("Moving {} localStorage entries from the profile's Chromium storage", origins.app.len()));
         entries = Some(origins.app);
     }
     if !renderer_storage_moved {
         log(log::Level::Info, format!("Moving {} localStorage entries from file:// to {}", origins.file.len(), crate::window::app_scheme_url("")));
-        // The Electron launcher's preload writes these only into an empty app:// storage.
+        // Only into an empty app:// storage: app:// entries are what the player last saw.
         if entries.as_ref().is_none_or(|app| app.is_empty()) {
             entries = Some(origins.file);
         }
@@ -147,7 +151,7 @@ pub fn decide(
     HandOver { entries, mark_web_view, mark_setting }
 }
 
-/// The preload's `ipcRenderer.sendSync("takeLegacyLocalStorage")`: the entries once, then `null`.
+/// The preload's `takeLegacyLocalStorage` (a synchronous call): the entries once, then `null`.
 pub fn take(user_data: &Path) -> Value {
     let Some(hand_over) = PENDING.lock().unwrap().take() else {
         return Value::Null;
@@ -167,7 +171,7 @@ pub fn take(user_data: &Path) -> Value {
         }
     }
     if hand_over.mark_setting {
-        // `await this.settingsManager.updateSetting("rendererStorageMoved", true)`, after the answer.
+        // `rendererStorageMoved` set, after the answer.
         if let Some((_, host)) = crate::window::app() {
             let host = host.clone();
             tauri::async_runtime::spawn(async move { host.update_setting("rendererStorageMoved", Value::Bool(true)).await });
@@ -212,10 +216,11 @@ mod tests {
     use std::collections::BTreeMap;
 
     fn fixture(name: &str) -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/electron_local_storage").join(name)
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/legacy_local_storage").join(name)
     }
 
-    /// expected.json: what the Electron page read back, per origin, as `Object.entries` pairs.
+    /// expected.json: what the page read back from that storage in Chromium, per origin, as
+    /// `Object.entries` pairs (recorded with the fixture).
     fn expected(name: &str) -> BTreeMap<String, BTreeMap<String, String>> {
         let text = std::fs::read_to_string(fixture(name).join("expected.json")).unwrap();
         let value: BTreeMap<String, Vec<(String, String)>> = serde_json::from_str(&text).unwrap();
@@ -233,12 +238,12 @@ mod tests {
     }
 
     #[test]
-    fn a_profile_ended_cleanly_reads_as_the_electron_page_read_it() {
+    fn a_profile_ended_cleanly_reads_as_the_page_read_it() {
         check_fixture("clean");
     }
 
     #[test]
-    fn a_profile_ended_without_a_quit_reads_as_the_electron_page_read_it() {
+    fn a_profile_ended_without_a_quit_reads_as_the_page_read_it() {
         check_fixture("crashed");
     }
 
@@ -375,11 +380,11 @@ mod tests {
     }
 
     #[test]
-    fn the_first_start_hands_over_the_electron_profiles_entries() {
+    fn the_first_start_hands_over_the_chromium_profiles_entries() {
         let (h, lines) = run(Ok(Origins { app: pairs(&[("SIDEBAR", "x")]), file: pairs(&[("old", "y")]) }), false, true);
         assert_eq!(h, HandOver { entries: Some(pairs(&[("SIDEBAR", "x")])), mark_web_view: true, mark_setting: false });
-        assert_eq!(lines, ["DEBUG Moving 1 localStorage entries from the Electron launcher's profile"]);
-        // An Electron profile with no entries: an empty list, and the move is done.
+        assert_eq!(lines, ["DEBUG Moving 1 localStorage entries from the profile's Chromium storage"]);
+        // A Chromium profile with no entries: an empty list, and the move is done.
         let (h, _) = run(Ok(Origins { app: vec![], file: vec![] }), false, true);
         assert_eq!(h.entries, Some(vec![]));
     }
@@ -391,14 +396,14 @@ mod tests {
         assert_eq!(
             lines,
             [
-                "DEBUG Moving 0 localStorage entries from the Electron launcher's profile",
+                "DEBUG Moving 0 localStorage entries from the profile's Chromium storage",
                 "INFO Moving 1 localStorage entries from file:// to app://launcher/"
             ]
         );
-        // Electron's app:// storage has entries: the Electron launcher showed those, not file://'s.
+        // The app:// storage has entries: the player last saw those, not file://'s.
         let (h, _) = run(Ok(Origins { app: pairs(&[("a", "1")]), file: pairs(&[("language", "fr")]) }), false, false);
         assert_eq!(h.entries, Some(pairs(&[("a", "1")])));
-        // The web view had its move: only file://'s, as app_scheme.ts (the preload writes them if empty).
+        // The web view had its move: only file://'s (the preload writes them if its storage is empty).
         let (h, lines) = run(Ok(Origins { app: pairs(&[("a", "1")]), file: pairs(&[("language", "fr")]) }), true, false);
         assert_eq!(h, HandOver { entries: Some(pairs(&[("language", "fr")])), mark_web_view: false, mark_setting: true });
         assert_eq!(lines, ["INFO Moving 1 localStorage entries from file:// to app://launcher/"]);
@@ -411,7 +416,7 @@ mod tests {
         assert_eq!(lines, ["WARN Could not read the file:// page's localStorage: Error: no answer in 5000 ms"]);
         let (h, lines) = run(Err("Error: block checksum mismatch".into()), false, true);
         assert_eq!(h, HandOver { entries: None, mark_web_view: true, mark_setting: false });
-        assert_eq!(lines, ["WARN Could not read the Electron launcher's localStorage: Error: block checksum mismatch"]);
+        assert_eq!(lines, ["WARN Could not read the profile's Chromium localStorage: Error: block checksum mismatch"]);
     }
 
     #[test]

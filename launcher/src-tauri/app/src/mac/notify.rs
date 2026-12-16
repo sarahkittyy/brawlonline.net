@@ -1,9 +1,9 @@
-//! Electron's `new Notification({ title, body }).show()` on macOS: a notification of the system's
-//! (Notification Center), with its default sound, shown also while the launcher is the active app
-//! (Electron's presenter answers "present" for its own notifications).
+//! A notification on macOS: one of the system's (Notification Center), with its default sound,
+//! shown also while the launcher is the active app (the delegate answers "present" for the
+//! launcher's own notifications).
 //!
-//! Electron 34 still uses the old NSUserNotificationCenter, which needs no permission; this uses
-//! its successor, UNUserNotificationCenter, which asks the player once ("Brawl Online would like to
+//! It uses UNUserNotificationCenter (the old NSUserNotificationCenter needed no permission but is
+//! deprecated), which asks the player once ("Brawl Online would like to
 //! send you notifications") before the first one. The center exists only for a program in an app
 //! bundle with a bundle id: a development build run from target/ shows none and says why.
 

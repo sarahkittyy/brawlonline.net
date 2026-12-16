@@ -1,6 +1,6 @@
-//! What the crates took from Node's `process` and Electron's `app` as plain values: `process.env`,
-//! `process.platform`, `process.arch`, `app.runningUnderARM64Translation`,
-//! `app.commandLine.getSwitchValue`, and the folder `createDatabase` names for its migrations.
+//! Plain values of the process the crates' setups take: the environment, the platform and
+//! architecture in Node's names, whether an x64 launcher runs under Arm64 translation, a switch's
+//! value on the command line, and the folder the replay database names for its migrations.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -30,7 +30,7 @@ pub fn arch() -> &'static str {
     ppo_core::node_arch()
 }
 
-/// `app.runningUnderARM64Translation`: an x64 launcher on an Arm64 PC (Windows' x64 emulation,
+/// An x64 launcher on an Arm64 PC (Windows' x64 emulation,
 /// macOS' Rosetta 2). False for a launcher built for Arm64, and on Linux.
 pub fn running_under_arm64_translation() -> bool {
     if cfg!(target_arch = "aarch64") {
@@ -47,7 +47,7 @@ pub fn running_under_arm64_translation() -> bool {
     }
     #[cfg(target_os = "macos")]
     {
-        // Electron (and Chromium's base::mac::GetCPUType) ask `sysctl.proc_translated`. Not run.
+        // `sysctl.proc_translated`, as Chromium's base::mac::GetCPUType asks.
         extern "C" {
             fn sysctlbyname(name: *const std::ffi::c_char, old: *mut std::ffi::c_void, old_len: *mut usize, new: *mut std::ffi::c_void, new_len: usize) -> i32;
         }
@@ -63,8 +63,8 @@ pub fn running_under_arm64_translation() -> bool {
     }
 }
 
-/// `app.commandLine.getSwitchValue(name)`: the value of `--name=value` on the launcher's command
-/// line ("" when the switch is absent or has no value). Chromium reads switches up to a lone `--`;
+/// The value of `--name=value` on the launcher's command line ("" when the switch is absent or
+/// has no value), read as Chromium reads its command line. Chromium reads switches up to a lone `--`;
 /// a later one of the same name wins. (On Windows Chromium also takes `-name` and `/name`; the
 /// launcher is never started so, and they are read here as Chromium reads them.)
 pub fn switch_value(argv: &[String], name: &str) -> String {
@@ -93,12 +93,11 @@ pub fn switch_value(argv: &[String], name: &str) -> String {
     value
 }
 
-/// database/create_database.ts: `app.isPackaged || process.env.NODE_ENV === "production" ?
-/// path.join(app.getAppPath(), "dist", "migrations") : path.join(__dirname, "./migrations")`. The
-/// app path is the packaged launcher's `resources/app.asar`, or the checkout's `release/app` (what
-/// `electron release/app` runs); a development run's `__dirname` is `src/database` (ts-node). Only
-/// the log line "Running migrations in ..." shows it: the port's migrations are in the database
-/// crate.
+/// The folder the replay database's log line "Running migrations in ..." names: an installed
+/// launcher's `resources/app.asar/dist/migrations`, a production build from the checkout's
+/// `release/app/dist/migrations`, else `src/database/migrations`. Only that line shows it (the
+/// names main.log has always had, which bug reports are read with): the migrations themselves are
+/// built into the database crate.
 pub fn migrations_folder(packaged: bool, node_env_production: bool, resources: &Path, launcher_dir: &Path) -> PathBuf {
     if packaged {
         resources.join("app.asar").join("dist").join("migrations")

@@ -21,10 +21,10 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock, Weak};
 use std::time::Duration;
 
-/// `import log from "electron-log"`: no scope.
+/// The unscoped log.
 const LOG: Scope = Scope::new("");
 
-/// What `installModules` returns, and what main.ts and the quit use of the modules afterwards.
+/// The modules [`install`] made: what the app and the quit use afterwards.
 pub struct Modules {
     pub settings: SettingsManager,
     pub dolphin: DolphinManager,
@@ -37,7 +37,7 @@ pub struct Modules {
 }
 
 /// The page's events (`ipc_x.main!.trigger(payload)`): to every window of the launcher's, once
-/// the app has them. An event sent before there is a window reaches nobody, as in Electron.
+/// the app has them. An event sent before there is a window reaches nobody.
 #[derive(Default)]
 pub struct AppEvents(OnceLock<Weak<Host>>);
 
@@ -56,7 +56,7 @@ impl EventSink for AppEvents {
 }
 
 /// The hand-over windows ppo-brawlback opens, made from the app once it exists (the setups run
-/// before it, as `installModules` runs before `app.whenReady()`).
+/// before the app is ready).
 struct LateHandOverWindows(Arc<HostServices>);
 
 impl ppo_brawlback::transition_window::HandOverWindows for LateHandOverWindows {
@@ -71,19 +71,19 @@ impl ppo_brawlback::transition_window::HandOverWindows for LateHandOverWindows {
 
 impl LateHandOverWindows {
     fn windows(&self) -> Result<Arc<dyn ppo_brawlback::transition_window::HandOverWindows>, String> {
-        // Electron's text for a window asked for before the app is ready.
+        // The error text of a window asked for before the app is ready.
         self.0.hand_over_windows().ok_or_else(|| "Cannot create BrowserWindow before app is ready".to_owned())
     }
 }
 
-/// `crypto.randomBytes(n)`.
+/// `n` random bytes from the system.
 fn random_bytes(n: usize) -> Vec<u8> {
     let mut bytes = vec![0; n];
     getrandom::fill(&mut bytes).expect("the system's random bytes");
     bytes
 }
 
-/// electron-log's levels, unscoped, as app_updater.ts's logger and main.ts write them.
+/// The updater's log: the unscoped log's levels.
 fn updater_log() -> ppo_main::app_updater::UpdaterLog {
     ppo_main::app_updater::UpdaterLog {
         debug: Arc::new(|m| LOG.debug(m)),
@@ -93,41 +93,32 @@ fn updater_log() -> ppo_main::app_updater::UpdaterLog {
     }
 }
 
-/// A promise nobody awaited that rejected: electron-log's line for it.
+/// A failed task nobody waited for: the log's line for it.
 fn unhandled_rejection(error: &str) {
     LOG.error(format!("Unhandled rejection {error}"));
 }
 
-/// What a second start of the launcher (main.rs, `!lock_obtained`) never gets to, because the
-/// original's process ends first.
+/// Whether this is the launcher's first start or a second one (main.rs, `!lock_obtained`), which
+/// sets the modules up and then ends while another launcher runs.
 ///
-/// The original's second start runs `installModules`, and its modules' asynchronous work goes on
-/// only from `ready` (Node's loop turns once Chromium is ready) until the loop's first idle moment,
-/// when the `app.quit()` asked before `ready` ends the process; file calls still on libuv's thread
-/// pool then never answer. Measured (ten second starts of the Electron launcher, packaged-like,
-/// against a first launcher on a profile with a disc set, the bundled Dolphin and Project+
-/// installed; PORT_NOTES.md, "Closing (22d)", section 7): every run got as far as the game asset
-/// cache's line and the games' card migration up to the EmissaryRecomp store (9 of 10), none
-/// further on the three paths below. This process's runtime runs the same work before `ready` and
-/// its blocking file calls answer within milliseconds, so those paths are stopped where the
-/// original's stop, at their first wait for the event loop:
-/// - the ISO check (`checkIso`, its `stat` and the cache's `readFile`): its line came in 2 of 10;
-/// - the mods' DolphinTool (`toolPath`, the bundled Dolphin's check first): never "Bundled Dolphin
-///   ...: unchanged", never a game's disc read for Other Games, its hash or its "is in Other
-///   Games" (the original's first launcher does those);
-/// - electron-settings' asynchronous `set` (a load, then write-file-atomic): the Settings file is
-///   never written, so a line such as "... starts with the codes" comes again at the next start,
-///   as it does in every one of the original's (a synchronous `setSync` still writes, as there);
-/// - the games catalog's fetch (undici's socket answers through Node's loop, which Chromium's idle
-///   check does not wait for): never "the list of games could not be read", not even from a closed
-///   local port, which refuses at once since ppo-http's fast refused connect.
+/// A second start's modules get as far as the game asset cache's line and the games' card
+/// migration, and stop at the first wait on each of these paths, so the second start leaves the
+/// first launcher's work and files alone:
+/// - the ISO check (`checkIso`: the disc's details and the cache's file) never answers;
+/// - the mods' DolphinTool waits for the bundled Dolphin's check forever: no "Bundled Dolphin
+///   ...: unchanged", no game's disc read for Other Games, its hash or its "is in Other Games"
+///   (the first launcher does those);
+/// - the Settings file's asynchronous save is never done, so a line such as "... starts with the
+///   codes" comes again at the next start (a synchronous save still writes);
+/// - the games catalog's fetch never answers: no "the list of games could not be read", not even
+///   from a closed local port.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Start {
     First,
     Second,
 }
 
-/// A wait the original's second start never sees the end of (above).
+/// A wait a second start never sees the end of (above).
 fn never<T: Send + 'static>() -> BoxFuture<'static, T> {
     futures::future::pending().boxed()
 }
@@ -179,7 +170,7 @@ impl ppo_dolphin_install::fetch::Fetch for SecondStartFetch {
     }
 }
 
-/// `installModules(flags)`. Called inside the async runtime, before the app is ready.
+/// Makes and sets up every module, in order. Called inside the async runtime, before the app is ready.
 pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, flags: ppo_platform::flags::ConfigFlags, start: Start) -> Result<Modules, ppo_settings::SettingsError> {
     let app = s.app_info.clone();
     let env = s.env();
@@ -187,7 +178,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     let is_packaged = s.is_packaged();
     let dolphin_host = Arc::new(AppDolphinHost(s.clone()));
 
-    // const settingsManager = new SettingsManager();
+    // The settings.
     let settings = match start {
         Start::First => SettingsManager::new(&app, events.clone())?,
         Start::Second => SettingsManager::with_store(
@@ -197,7 +188,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
         )?,
     };
 
-    // const appUpdater = new AppUpdater(settingsManager);
+    // The update engine, and the app updater over it.
     let urls = ppo_accounts::config::resolve_service_urls(&*env);
     let engine = ppo_main::update_engine::AutoUpdater::new(
         ppo_main::update_engine::EngineEnv {
@@ -211,7 +202,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             app_update_config_path: if is_packaged {
                 app.paths.resources.join("app-update.yml").to_string_lossy().into_owned()
             } else {
-                // `app.getAppPath()`: release/app, as `electron release/app` runs it.
+                // Not packaged: the development update config in release/app.
                 s.launcher_dir.join("release").join("app").join("dev-app-update.yml").to_string_lossy().into_owned()
             },
             resources_path: app.paths.resources.to_string_lossy().into_owned(),
@@ -247,9 +238,9 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
         engine.set_install_hook(move || updater.mark_install_started());
     }
 
-    // const dolphinManager = new DolphinManager(settingsManager);
+    // The Dolphin manager.
     let dolphin = DolphinManager::new(settings.clone(), app.clone(), dolphin_host.clone());
-    // dolphinManager.setLaunchGate(() => appUpdater.assertUpToDate());
+    // A game starts only while the launcher is up to date.
     {
         let updater = updater.clone();
         dolphin.set_launch_gate(Arc::new(move || {
@@ -257,20 +248,20 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             async move { updater.assert_up_to_date().await.map_err(adapters::launch_gate_error) }.boxed()
         }));
     }
-    // appUpdater.setBusyCheck(() => dolphinManager.isBusy());
+    // The updater asks the Dolphin manager whether it is busy.
     {
         let dolphin = dolphin.clone();
         updater.set_busy_check(move || dolphin.is_busy());
     }
-    // setupDolphinIpc({ dolphinManager });
+    // Dolphin's endpoints.
     let dolphin = ppo_dolphin::setup::setup(registry, events.clone(), dolphin, dolphin_host);
-    // setupProjectPunchIpc({ dolphinManager });
+    // Project Punch.
     ppo_project_punch::setup::setup(
         registry,
         events.clone(),
         ppo_project_punch::setup::PunchSetup { dolphin: Arc::new(dolphin.clone()), env: env.clone(), is_packaged, fetch: None, other_pplus_build: None },
     );
-    // const { accountsManager, serviceUrls } = setupAccountsIpc();
+    // Accounts, and the services' addresses.
     let accounts = ppo_accounts::setup::setup(
         registry,
         events.clone(),
@@ -279,7 +270,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     let accounts_manager = accounts.accounts_manager.clone();
     let accounts_api = accounts.service_urls.accounts_api.clone();
     // The page's start waits for the account's record and ranked profile: asked for now, not when it
-    // gets there (AccountsManager.prefetchAtStart). After ready: Linux decrypts the stored session only then.
+    // gets there (`AccountsManager::prefetch_at_start`). After ready: Linux decrypts the stored session only then.
     {
         let (ready, settings, accounts_manager) = (s.ready.wait(), settings.clone(), accounts_manager.clone());
         tokio::spawn(async move {
@@ -300,7 +291,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
         let dolphin = dolphin.clone();
         Arc::new(move || Ok(PathBuf::from(dolphin.netplay_online_dir())))
     };
-    // const socialClient = setupSocialIpc({ accountsManager, accountsApi: serviceUrls.accountsApi, dolphinManager });
+    // Social.
     let social = ppo_social::setup::setup(
         registry,
         events.clone(),
@@ -311,9 +302,9 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             netplay_online_dir: netplay_online_dir.clone(),
         },
     );
-    // setupDiscordIpc({ dolphinManager });
+    // Discord's activity.
     let discord = ppo_social::discord::setup::setup(registry, discord_setup(&dolphin, netplay_online_dir));
-    // setupSpectateIpc({ accountsManager, accountsApi: serviceUrls.accountsApi, dolphinManager, settingsManager });
+    // Spectating.
     match ppo_spectate::setup::setup(
         registry,
         events.clone(),
@@ -329,19 +320,17 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             let social = social.clone();
             spectate.set_live_list(Arc::new(move |uid: &str| social.live_feed_list(uid)));
         }
-        // (The original's setup threw out of installModules: an uncaught exception of the main process.)
+        // (A setup that fails is logged as an uncaught exception; the other modules go on.)
         Err(err) => LOG.error(format!("Uncaught Exception: {}", err.js_string())),
     }
-    // setupReplaysIpc({ settingsManager, dolphinManager });
-    // Its `createDatabase(...)` took its first steps before it returned (the database's lines, up
-    // to its first `await`, on the main thread): ppo-database opens on a thread of its own, so the
-    // start waits for those steps here, before the next module's lines (ppo_database::start).
+    // Replays. The replay database opens on a thread of its own; the start waits for its first
+    // steps here, so their lines come before the next module's (ppo_database::start).
     let database_started = ppo_database::start::expect_create();
     let replays = install_replays(registry, &events, s, &settings, &dolphin);
     if !database_started.wait(Duration::from_secs(60)) {
         log::warn!("The replay database's first steps did not come in 60 s");
     }
-    // setupSettingsIpc({ settingsManager, dolphinManager });
+    // Settings' endpoints.
     {
         let engine = engine.clone();
         ppo_settings::setup(
@@ -355,7 +344,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             },
         );
     }
-    // const mods = setupModsIpc({ settingsManager, dolphinManager, accountsManager });
+    // Mods.
     let mods = ppo_dolphin_mods::setup::setup(
         registry,
         events.clone(),
@@ -371,7 +360,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             base: None,
         },
     );
-    // setupGamesIpc({ dolphinManager, mods, site: serviceUrls.accountsApi });
+    // Games.
     let games = ppo_dolphin_games::setup::setup(
         registry,
         events.clone(),
@@ -399,7 +388,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             games.when_ready();
         });
     }
-    // Game switch snapshots made ahead in the background (dolphin/snapshot_makers.ts), a minute after the start.
+    // Game switch snapshots made ahead in the background, a minute after the start.
     {
         let (ready, dolphin) = (s.ready.wait(), dolphin.clone());
         tokio::spawn(async move {
@@ -408,7 +397,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             dolphin.start_snapshot_makers();
         });
     }
-    // const isoGameData = isoGameDataReader(dolphinManager);
+    // The disc check.
     let iso_game_data = ppo_main::check_iso::iso_game_data_reader(Arc::new(dolphin.clone()));
     let iso_checker = Arc::new(ppo_main::check_iso::IsoChecker::new(user_data.clone(), events.clone()));
     let check_iso = {
@@ -418,9 +407,9 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             Start::Second => never(),
         }
     };
-    // setupGameAssetsIpc({ settingsManager, dolphinManager, checkIso, findGameCard });
+    // Game assets.
     let game_assets = install_game_assets(registry, &events, s, &settings, &dolphin, &mods, Arc::new(check_iso.clone()));
-    // const emissary = setupEmissaryIpc({ dolphinManager, settingsManager, checkIso });
+    // EmissaryRecomp.
     let emissary = ppo_emissary::setup::setup(
         registry,
         events.clone(),
@@ -435,9 +424,9 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             under_arm64_translation: s.under_arm64_translation(),
         },
     );
-    // dolphinManager.setEmissary(emissary);
+    // The Dolphin manager reaches EmissaryRecomp through it.
     dolphin.set_emissary(Arc::new(move || emissary.emissary()));
-    // setupBrawlbackIpc({ dolphinManager, settingsManager, socialClient });
+    // Brawlback.
     let brawlback = ppo_brawlback::setup::setup(
         registry,
         events.clone(),
@@ -455,8 +444,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             platform: s.platform(),
         },
     );
-    // const browserWindowManager = new BrowserWindowManager(); (the app's own: browser_windows.rs)
-    // setupMainIpc({ dolphinManager, settingsManager, flags, browserWindowManager, appUpdater, accountsManager });
+    // ppo-main's endpoints (the browser windows are the app's own: browser_windows.rs).
     let update_events = ppo_main::setup::setup(
         registry,
         events.clone(),
@@ -471,8 +459,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
         },
     );
     engine.set_listener(Arc::new(update_events));
-    // main/setup.ts `ipcMain.on("getAppBootstrapSync", ...)`: left to the app by ppo-main
-    // (`LEFT_TO_THE_APP`), at setupMainIpc's place.
+    // `getAppBootstrapSync`: ppo-main leaves it to the app (`LEFT_TO_THE_APP`).
     {
         let (app, updater, test_mode, is_development) = (app.clone(), updater.clone(), s.test_mode_active, !s.node_env_production);
         registry.handle_sync("getAppBootstrapSync", move || {
@@ -485,8 +472,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     Ok(Modules { settings, dolphin, updater, engine, discord, brawlback, replays, game_assets })
 }
 
-/// The installer's signature check (main/app_updater.ts `verifyUpdateCodeSignature`), with
-/// update_signature.ts's lines on the unscoped log.
+/// The downloaded installer's signature check, its lines on the unscoped log.
 fn signature_check() -> ppo_main::update_engine::SignatureCheck {
     Arc::new(|publisher_names: Vec<String>, file: String| {
         async move {
@@ -498,8 +484,7 @@ fn signature_check() -> ppo_main::update_engine::SignatureCheck {
     })
 }
 
-/// social/discord/setup.ts's calls of the Dolphin manager and of `readGameStatus` and
-/// `readReplayHeader`.
+/// Discord's calls of the Dolphin manager, of the game status read and of the replay header read.
 fn discord_setup(dolphin: &DolphinManager, netplay_online_dir: Arc<dyn Fn() -> IpcResult<PathBuf> + Send + Sync>) -> ppo_social::discord::setup::DiscordSetup {
     let (d1, d2, d3, d4, d5) = (dolphin.clone(), dolphin.clone(), dolphin.clone(), dolphin.clone(), dolphin.clone());
     ppo_social::discord::setup::DiscordSetup {
@@ -507,7 +492,7 @@ fn discord_setup(dolphin: &DolphinManager, netplay_online_dir: Arc<dyn Fn() -> I
         running_plus_family: Arc::new(move || d2.running_plus_family()),
         running_other_game: Arc::new(move || d3.running_other_game()),
         netplay_online_dir,
-        // dolphinManager.isPlaybackOpen() / playbackStatus(): the instance "playback".
+        // The playback Dolphin: the instance "playback".
         is_playback_open: Arc::new(move || d4.is_playback_open("playback")),
         playback_status: Arc::new(move || {
             let dolphin = d5.clone();
@@ -523,7 +508,7 @@ fn discord_setup(dolphin: &DolphinManager, netplay_online_dir: Arc<dyn Fn() -> I
             }
             .boxed()
         }),
-        // readGameStatus(onlineDir): the status when it is fresh.
+        // The online folder's game status, when it is fresh.
         read_game_status: Arc::new(|online_dir: PathBuf| {
             async move {
                 let now = ppo_common::js::date_now() as i64;
@@ -534,7 +519,7 @@ fn discord_setup(dolphin: &DolphinManager, netplay_online_dir: Arc<dyn Fn() -> I
             }
             .boxed()
         }),
-        // readReplayHeader(file): the header's stage, build and players.
+        // A replay's header: its stage, build and players.
         read_replay_header: Arc::new(|file: String| {
             async move {
                 let read = tokio::task::spawn_blocking(move || ppo_replays::replay_format::read_replay_header(&file)).await;
@@ -564,7 +549,7 @@ fn discord_setup(dolphin: &DolphinManager, netplay_online_dir: Arc<dyn Fn() -> I
     }
 }
 
-/// replays/setup.ts: the module, and what it gives the Dolphin manager.
+/// The replays module, and what it gives the Dolphin manager.
 fn install_replays(registry: &mut Registry, events: &Events, s: &Arc<HostServices>, settings: &SettingsManager, dolphin: &DolphinManager) -> ppo_replays::setup::Replays {
     let (s1, s2, s3, s4, s5) = (settings.clone(), settings.clone(), settings.clone(), settings.clone(), settings.clone());
     let (d1, d2) = (dolphin.clone(), dolphin.clone());
@@ -634,8 +619,8 @@ fn install_replays(registry: &mut Registry, events: &Events, s: &Arc<HostService
     replays
 }
 
-/// game_assets/setup.ts with install_modules.ts's `checkIso` and `findGameCard`, and what it hangs
-/// on the settings and the Dolphin manager.
+/// The game assets module with the disc check and [`find_game_card`], and what it hangs on the
+/// settings and the Dolphin manager.
 fn install_game_assets(
     registry: &mut Registry,
     events: &Events,
@@ -700,9 +685,8 @@ fn install_game_assets(
     game_assets
 }
 
-/// install_modules.ts `findGameCard`: the first build that is there, has a card, and whose card
-/// `identifyPlusFamilyCard` says is `game`.
-/// (`game` as the page sent it: `card?.build.id === game` is never true of one that is no text.)
+/// The game's card: the first build that is there, has a card, and whose card the card check
+/// says is `game`. (`game` as the page sent it: one that is no text matches no card.)
 async fn find_game_card(builds: Vec<serde_json::Map<String, Value>>, boot: &str, game: &Value) -> Option<ppo_game_assets::game_stage_icons::GameCard> {
     for build in builds {
         if adapters::truthy(build.get("missing").unwrap_or(&Value::Null)) || !adapters::truthy(build.get("sdPath").unwrap_or(&Value::Null)) {
@@ -718,11 +702,10 @@ async fn find_game_card(builds: Vec<serde_json::Map<String, Value>>, boot: &str,
     None
 }
 
-/// What the modules hung on Electron's quit events (main.ts and the setups), in the order the
-/// original added them.
+/// What the modules do at quit, phase by phase, in the order they run.
 pub fn add_quit_steps(host: &Arc<Host>, modules: &Arc<Modules>) {
-    // main.ts `before-quit`: in the Launch Project+ mode the game's Dolphin closes with the
-    // launcher. (An update's quit skips the phase: `before-quit-for-update`.)
+    // In the Launch Project+ mode the game's Dolphin closes with the launcher. (An update's quit
+    // skips this phase.)
     let m = modules.clone();
     host.shutdown.add(Phase::BeforeQuit, "the netplay Dolphin of Launch Project+", move |_| {
         let dolphin = m.dolphin.clone();
@@ -739,20 +722,20 @@ pub fn add_quit_steps(host: &Arc<Host>, modules: &Arc<Modules>) {
             }
         }
     });
-    // social/discord/setup.ts `app.on("will-quit", () => rpc.close())`.
+    // Discord's connection closes.
     let m = modules.clone();
     host.shutdown.add(Phase::WillQuit, "Discord's connection", move |_| {
         m.discord.close();
         async {}
     });
-    // dolphin/brawlback/setup.ts `app.on("will-quit", ...)`.
+    // Brawlback's quit.
     let m = modules.clone();
     host.shutdown.add(Phase::WillQuit, "Brawlback", move |_| {
         m.brawlback.quit();
         async {}
     });
-    // main.ts `will-quit`: a settings save still on its way is waited for, 5 s at most; a second
-    // quit goes on without it.
+    // A settings save still on its way is waited for, 5 s at most; a second quit goes on without
+    // it.
     let m = modules.clone();
     host.shutdown.add_ending_at_second_quit(Phase::WillQuit, "the settings save on its way", move |_| {
         let settings = m.settings.clone();
@@ -762,21 +745,20 @@ pub fn add_quit_steps(host: &Arc<Host>, modules: &Arc<Modules>) {
             }
         }
     });
-    // main.ts `app.on("quit", () => killMakersNow())`: the hidden game switch snapshot makers end
-    // with the launcher (a maker left running runs unseen until the PC shuts down). main.ts adds
-    // it when it loads, before any module's setup adds its own, so it is the phase's first step.
-    // (main.rs calls it again at `RunEvent::Exit`, main.ts's `process.on("exit")`.)
+    // The hidden game switch snapshot makers end with the launcher (a maker left running runs
+    // unseen until the PC shuts down). It is the phase's first step. (main.rs calls it again at
+    // `RunEvent::Exit`.)
     host.shutdown.add(Phase::Quit, "the game switch snapshot makers", move |_| {
         ppo_dolphin::maker_process::kill_makers_now();
         async {}
     });
-    // replays/setup.ts `app.on("quit", ...)`: the indexing workers end with the launcher.
+    // The replay indexing workers end with the launcher.
     let m = modules.clone();
     host.shutdown.add(Phase::Quit, "the replay indexing workers", move |_| {
         let replays = m.replays.clone();
         async move { replays.quit().await }
     });
-    // electron-updater's `quit` listener: a downloaded update installs on quit.
+    // A downloaded update installs on quit.
     let m = modules.clone();
     host.shutdown.add(Phase::Quit, "the update's install on quit", move |info| {
         m.engine.on_app_quit(info.exit_code);
@@ -784,8 +766,9 @@ pub fn add_quit_steps(host: &Arc<Host>, modules: &Arc<Modules>) {
     });
 }
 
-/// main.ts `playReplayAndShowStats`, up to "Show the stats page": the playback Dolphin installed,
-/// the replay's release decided, the replay played when it can be here. Answers whether it plays.
+/// A replay file opened with the launcher, up to showing its stats (host.rs): the playback
+/// Dolphin installed, the replay's release decided, the replay played when it can be here.
+/// Answers whether it plays.
 pub async fn play_replay(modules: &Modules, file_path: &str) -> Result<bool, ppo_dolphin_install::error::InstallError> {
     let dolphin = &modules.dolphin;
     // Ensure playback dolphin is actually installed
@@ -796,7 +779,7 @@ pub async fn play_replay(modules: &Modules, file_path: &str) -> Result<bool, ppo
         let mut comm = serde_json::Map::new();
         comm.insert("mode".into(), Value::from("normal"));
         comm.insert("replay".into(), Value::from(file_path));
-        // (startFrame: undefined, playAnyway: `d.playAnyway || undefined`: absent when not set.)
+        // (No startFrame; playAnyway only when it is set.)
         if d.play_anyway {
             comm.insert("playAnyway".into(), Value::Bool(true));
         }

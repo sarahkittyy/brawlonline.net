@@ -1,6 +1,6 @@
-; The Tauri launcher's installer (work package 23; app/PORT_NOTES.md, "Packaging (23)"): the Electron
-; launcher's installer.nsh as it is, plus the WebView2 runtime the Tauri window needs. electron-builder
-; builds the rest from its own template and electron-builder.json, as for the Electron launcher.
+; The launcher's installer script: .erb/scripts/installer.nsh as it is, plus the WebView2 runtime the
+; launcher's window needs. electron-builder builds the rest from its own template and
+; electron-builder.json (package.mjs).
 
 !include "${__FILEDIR__}\..\..\..\.erb\scripts\installer.nsh"
 !include LogicLib.nsh
@@ -37,7 +37,7 @@
 
 ; Before anything is installed or removed: without the runtime the new launcher could not open its
 ; window, so an update stops here and leaves the installed launcher as it is (it comes back on the
-; old version and copies the update's log into its own, app_updater.ts). A wizard install runs
+; old version and copies the update's log into main.log). A wizard install runs
 ; Microsoft's bootstrapper with its own progress window; a silent one (/S, an update) silently,
 ; an update under the banner the update shows anyway.
 !macro ensureWebView2

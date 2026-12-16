@@ -1,10 +1,10 @@
-"""Makes the input pictures of the nativeImage golden (native_image.probe.js, src/host/art.rs).
+"""Makes the input pictures of the search game art's reference (src/host/art.rs tests).
 
     python -I make_inputs.py <folder>
 
-Each is a kind of file a search game's picture could be (search_game_art.ts reads whatever the
+Each is a kind of file a search game's picture could be (the search game art reads whatever the
 server's `look.art` points at): PNG of each colour type, JPEG of each kind, other formats Chromium
-can decode in a page but nativeImage may not, and damaged files. Pillow 10.4. The output is
+can decode in a page but the art does not take, and damaged files. Pillow 10.4. The output is
 deterministic (fixed seed, no timestamps).
 """
 

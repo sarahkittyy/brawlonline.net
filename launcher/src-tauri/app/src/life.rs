@@ -1,10 +1,12 @@
-//! The life of the app: what main.ts does around its window. PORT_NOTES.md, "Life of the app", has
-//! every step of main.ts with who does it here.
+//! The life of the app around its window.
 //!
-//! - [`register`]: the endpoints main.ts itself answers (`takeBrawlLinks`), and the page's log
-//!   lines when this process writes main.log.
-//! - [`after_ready`]: main.ts `main()` from `app.whenReady()` on.
-//! - [`quit`]: `app.quit()`.
+//! - [`register`]: the endpoints the app answers itself (`takeBrawlLinks`), and the page's log
+//!   lines (electron-log's renderer side in the page), written to main.log.
+//! - [`after_ready`]: from the moment the app is ready: the pending update's check, the launch
+//!   version, the `brawlonline:` scheme's registration, the window, the periodic update checks, the
+//!   links and files of this start and of later ones.
+//! - [`quit`]: the quit, in the phases of shutdown.rs.
+//! - [`end_when_idle`]: the end of a second start (main.rs).
 
 use crate::host::Host;
 use crate::links::PendingLinks;
@@ -22,15 +24,15 @@ const LOG: Scope = Scope::new("");
 /// Every step of the quit has run: the exit that follows is let through (main.rs).
 pub static READY_TO_EXIT: AtomicBool = AtomicBool::new(false);
 
-/// The endpoints of main.ts's own.
+/// The endpoints the app answers itself.
 pub fn register(registry: &mut ppo_ipc::Registry, links: Arc<PendingLinks>, log: Arc<ppo_platform::log::Log>) {
-    // main.ts `ipc_takeBrawlLinks`: the links that arrived, each handed out once.
+    // The links that arrived, each handed out once.
     registry.handle("takeBrawlLinks", move |_: Value| {
         let links = links.clone();
         async move { Ok(json!({ "links": links.take() })) }
     });
 
-    // electron-log's main side (`log.initialize()`): the page's log calls go to main.log.
+    // The main side of electron-log's channel: the page's log calls go to main.log.
     let for_messages = log.clone();
     registry.on_send(ppo_platform::log::renderer::CHANNEL, move |args| {
         let Some(message) = args.first() else { return };
@@ -45,7 +47,7 @@ pub fn register(registry: &mut ppo_ipc::Registry, links: Arc<PendingLinks>, log:
     });
 }
 
-/// Electron's `app.quit()` as main.ts has it. See shutdown.rs for the order.
+/// The launcher's quit. See shutdown.rs for the order.
 pub fn quit(app: &AppHandle, host: &Arc<Host>, info: QuitInfo) {
     if !host.shutdown.begin() {
         return;
@@ -57,7 +59,7 @@ pub fn quit(app: &AppHandle, host: &Arc<Host>, info: QuitInfo) {
     let (app, host) = (app.clone(), host.clone());
     tauri::async_runtime::spawn(async move {
         host.shutdown.run(Phase::BeforeQuit, info).await;
-        // Electron closes every window once `before-quit` lets the quit through.
+        // Every window closes once the BeforeQuit phase lets the quit through.
         let on_main = app.clone();
         let _ = app.run_on_main_thread(move || {
             for window in on_main.webview_windows().into_values() {
@@ -73,9 +75,8 @@ pub fn quit(app: &AppHandle, host: &Arc<Host>, info: QuitInfo) {
     });
 }
 
-/// electron-log's `log.initialize()` at `ready`, before main.ts's own listeners: its preload file
-/// written into the profile, in every start (ppo_platform::log::preload). A failure is logged as
-/// electron-log's `logger.warn(err)` does.
+/// At `ready`, before anything else: electron-log's preload file written into the profile
+/// (`electron-log-preload.js`), in every start (ppo_platform::log::preload). A failure is a warning.
 pub fn write_log_preload(user_data: &std::path::Path) {
     if let Err(err) = ppo_platform::log::preload::write(user_data) {
         let path = user_data.join(ppo_platform::log::preload::FILE_NAME);
@@ -90,15 +91,13 @@ const IDLE_LOOKS: u32 = 4;
 /// A runtime that never rests (a module that polls in a loop) does not keep a second start alive.
 const IDLE_AT_MOST: Duration = Duration::from_secs(10);
 
-/// The end of a second start, after `ready`: Electron's quit asked before the app was ready posts
-/// the run loop's QuitWhenIdleClosure once it is ready, so the process ends at the first moment its
-/// loop has nothing to run. What the modules do here runs on the async runtime: this ends the
-/// process once every worker of `runtime` has been waiting for work (`worker_park_unpark_count` odd)
-/// with nothing run between, for [`IDLE_LOOKS`] looks [`IDLE_LOOK`] apart; work handed to a blocking
-/// thread wakes a worker when it is done, so a file call under way that ends within that time is
-/// waited for, as the original's thread pool's answers were. `log` is ended first (whole lines
-/// only: ppo-platform `Log::end`). The looks are made from a thread of their own, so they wake no
-/// worker.
+/// The end of a second start, after `ready`: the process ends at the first moment it has nothing
+/// to run. What the modules do here runs on the async runtime: this ends the process once every
+/// worker of `runtime` has been waiting for work (`worker_park_unpark_count` odd) with nothing run
+/// between, for [`IDLE_LOOKS`] looks [`IDLE_LOOK`] apart; work handed to a blocking thread wakes a
+/// worker when it is done, so a file call under way that ends within that time is waited for.
+/// `log` is ended first (whole lines only: ppo-platform `Log::end`). The looks are made from a
+/// thread of their own, so they wake no worker.
 pub fn end_when_idle(runtime: tokio::runtime::Handle, log: Arc<ppo_platform::log::Log>) {
     std::thread::spawn(move || {
         let metrics = runtime.metrics();
@@ -118,18 +117,18 @@ pub fn end_when_idle(runtime: tokio::runtime::Handle, log: Arc<ppo_platform::log
     });
 }
 
-/// main.ts `main()`, from `app.whenReady()` on. `argv`: this start's command line. `second`: the
+/// The launcher from the moment the app is ready. `argv`: this start's command line. `second`: the
 /// command lines of later starts (single_instance.rs), each with what to tell once it is handled.
 pub fn after_ready(app: AppHandle, host: Arc<Host>, argv: Vec<String>, mut second: tokio::sync::mpsc::UnboundedReceiver<(SecondInstance, std::sync::mpsc::Sender<()>)>) {
-    // main.ts `watchMainLoop`: main.log says when this process ran nothing for seconds.
+    // main.log says when this process's runtime ran nothing for seconds.
     {
         let _runtime = tauri::async_runtime::handle().inner().enter();
         let _ = ppo_main::hang_watch::watch_main_loop(Arc::new(|message: &str| LOG.warn(message)), Default::default());
     }
     tauri::async_runtime::spawn(async move {
-        // `await appUpdater.verifyPendingUpdate(); await noteLaunchVersion(settingsManager, app.getVersion());`
+        // The pending update's check, then the launch version (for the changelog), before the window.
         if let Some(modules) = host.modules() {
-            // `main().catch(log.error)`: a failure ends main() here, before the window.
+            // A failure is logged and ends the start here, before the window.
             if let Err(err) = modules.updater.verify_pending_update().await {
                 LOG.error(ppo_platform::log::format_text(&[ppo_platform::log::Arg::Error(format!("Error: {}", err.message))]));
                 return;
@@ -139,7 +138,7 @@ pub fn after_ready(app: AppHandle, host: Arc<Host>, argv: Vec<String>, mut secon
                 return;
             }
         }
-        // `void registerUrlScheme(...)`: not waited for.
+        // The `brawlonline:` scheme's registration: not waited for.
         let options = ppo_platform::url_scheme::RegisterOptions { packaged: host.env.packaged, test_mode: host.env.test_mode, exe: host.env.exe.clone() };
         std::thread::spawn(move || ppo_platform::url_scheme::register_url_scheme(&options));
         crate::window::create_window(&app, &host).await;
@@ -151,7 +150,7 @@ pub fn after_ready(app: AppHandle, host: Arc<Host>, argv: Vec<String>, mut secon
         }
         // Handle a link or a replay file if provided.
         crate::links::at_start(&app, &host, &argv);
-        // main.ts `second-instance`.
+        // The command lines of later starts, as they come.
         while let Some((second, handled)) = second.recv().await {
             crate::links::second_instance(&app, &host, &second.argv);
             let _ = handled.send(());

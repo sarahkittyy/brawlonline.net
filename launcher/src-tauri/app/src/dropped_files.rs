@@ -1,10 +1,11 @@
-//! Where on the disk a file dropped on the page is (Electron's `webUtils.getPathForFile`, which the
-//! page reaches as `window.electron.utils.getFilePath(file)`).
+//! Where on the disk a file dropped on the page is (the page asks with
+//! `window.launcher.utils.getFilePath(file)`, a synchronous call).
 //!
-//! A page has no way to read a dropped file's path, so the bridge (launcher/src/tauri/bridge/electron.ts)
-//! hands the File itself to the web view, which knows its path (webview_windows.rs puts it here
-//! under the id the bridge gave it), then asks for that id and waits for the answer, as the page
-//! waited under Electron. Windows only so far: PORT_NOTES.md.
+//! A page has no way to read a dropped file's path, so the bridge (src/tauri/bridge) hands the File
+//! itself to the web view, which knows its path (webview_windows.rs puts it here under the id the
+//! bridge gave it; on macOS and Linux the drop's file URLs kept by mac/webview.rs and
+//! linux/webview.rs), then asks for that id and waits for the answer. A File the page made itself
+//! answers "", as does a Blob.
 
 use serde_json::Value;
 use std::collections::HashMap;
@@ -39,7 +40,7 @@ impl DroppedFiles {
         self.arrived.notify_waiters();
     }
 
-    /// "" when the file is not one from the disk, as Electron answers.
+    /// "" when the file is not one from the disk.
     pub async fn path_for(&self, args: &[Value]) -> String {
         if let Some(id) = args.first().and_then(Value::as_str) {
             let deadline = tokio::time::Instant::now() + WAIT;

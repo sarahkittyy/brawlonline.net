@@ -38,17 +38,17 @@ pub struct Host {
     modules: OnceLock<Arc<crate::install_modules::Modules>>,
 }
 
-/// Why main.ts `playReplayAndShowStats` failed, as its caller logs it.
+/// Why a replay opened from outside could not be played and shown, as its caller logs it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReplayOpenError {
     /// An `Error`: its text is `Error: <message>` (its stack's first line).
     Error(String),
-    /// A text that was thrown as it is (`waitForMainWindow`'s).
+    /// A plain text (the wait for the main window's).
     Thrown(String),
 }
 
 impl ReplayOpenError {
-    /// `log.error(err)`.
+    /// The error line, as main.log writes an error.
     pub fn as_logged(&self) -> String {
         match self {
             ReplayOpenError::Error(stack) => ppo_platform::log::format_text(&[ppo_platform::log::Arg::Error(stack.clone())]),
@@ -56,8 +56,8 @@ impl ReplayOpenError {
         }
     }
 
-    /// electron-log's line for a promise nobody caught: `Unhandled rejection` and the Error (one
-    /// made of the thrown value's JSON when it is not an Error).
+    /// The line for a failure nobody waited on: `Unhandled rejection` and the Error (one made of
+    /// the text's JSON when it is a plain text).
     pub fn as_unhandled_rejection(&self) -> String {
         let stack = match self {
             ReplayOpenError::Error(stack) => stack.clone(),
@@ -67,15 +67,15 @@ impl ReplayOpenError {
     }
 }
 
-/// The settings the window itself needs (settings/types.ts AppSettings `settings`), as the settings
-/// module has them now.
+/// The settings the window itself needs (src/settings/types.ts AppSettings `settings`), as the
+/// settings module has them now.
 #[derive(Debug, Clone)]
 pub struct AppSettings {
     /// `interfaceZoom`, as stored (any JSON value: interface_zoom.rs snaps it to a level).
     pub interface_zoom: Value,
     /// `hardwareAcceleration` (Settings > Advanced).
     pub hardware_acceleration: bool,
-    /// The root `rendererStorageMoved` (main/app_scheme.ts), as JavaScript tests it (truthy).
+    /// The root `rendererStorageMoved` (legacy_storage.rs), as JavaScript tests it (truthy).
     pub renderer_storage_moved: bool,
 }
 
@@ -107,13 +107,12 @@ fn truthy(value: &Value) -> bool {
     }
 }
 
-/// utils/ipc.ts's log: `electronLog.scope("ipc")`.
+/// The log of the endpoints' failures: the "ipc" scope.
 const IPC_LOG: ppo_core::Scope = ppo_core::Scope::new("ipc");
 
-/// `log.error(err)` of what an endpoint's handler threw (ppo-platform's, proved against
-/// utils/ipc.ts in Electron): an object or array as electron-log's util.inspect writes it
-/// ("{ code: 'SQLITE_MISMATCH' }"), an Error as its stack's first line (a Rust error has no
-/// JavaScript stack), any other value as its text.
+/// The error line of what an endpoint's handler threw (ppo-platform's): an object or array as
+/// Node's util.inspect writes it ("{ code: 'SQLITE_MISMATCH' }"), an Error as its stack's first
+/// line, any other value as its text.
 fn endpoint_error_line(err: &IpcError) -> String {
     ppo_platform::log::ipc_rejection_line(err)
 }
@@ -162,7 +161,7 @@ impl Host {
         // The arguments go in as JSON text that the page parses (JSON.parse), not as a JavaScript
         // literal that it compiles: V8 parses JSON about 2.5 times faster than the same object as
         // code (a 105 KB list of 250 live games: 0.84 ms against 2.17 ms per event), and a
-        // "__proto__" key stays an own property, as in Electron's structured clone.
+        // "__proto__" key stays an own property, as in a structured clone.
         let args = serde_json::to_string(args).expect("JSON values serialize");
         let script = format!(
             "(window.__TAURI_INTERNALS__||{{}}).ppoIpc&&window.__TAURI_INTERNALS__.ppoIpc.deliver({},JSON.parse({}))",
@@ -179,14 +178,13 @@ impl Host {
     }
 
     pub async fn invoke(&self, channel: &str, payload: Value) -> Result<Value, String> {
-        // (electron-log's own question is no endpoint of utils/ipc.ts: its answer goes back as it is.)
+        // (electron-log's channel is not an endpoint: its answer goes back as it is.)
         let endpoint = channel != ppo_platform::log::renderer::CHANNEL;
         match self.registry.invoke(channel, payload) {
             Some(answer) => match answer.await {
                 Ok(value) => Ok(json!({ "native": endpoint, "value": value })),
                 Err(err) => {
-                    // utils/ipc.ts: every endpoint's handler logs what it threw (`log.error(err)`
-                    // on the "ipc" scope) before the page gets it.
+                    // Every endpoint's failure is logged on the "ipc" scope before the page gets it.
                     if endpoint && !is_bridge_channel(channel) {
                         IPC_LOG.error(endpoint_error_line(&err));
                     }
@@ -223,14 +221,14 @@ impl Host {
         }
     }
 
-    /// Electron's `shell.openExternal`: the address in the player's browser.
+    /// The address in the player's browser.
     pub fn open_external(&self, url: &str) {
         if let Err(err) = open::that_detached(url) {
             log::warn!("{url} could not be opened: {err}");
         }
     }
 
-    /// main.ts `playReplayAndShowStats`: plays a replay file (File > Open; a file opened with the
+    /// Plays a replay file (File > Open; a file opened with the
     /// launcher from the system) and has the page show its stats.
     /// The playing is the Dolphin manager's (install_modules.rs `play_replay`).
     pub async fn open_replay_file(&self, file: &str) -> Result<(), ReplayOpenError> {
@@ -249,7 +247,7 @@ impl Host {
         Ok(())
     }
 
-    /// `ipcRenderer.sendSync`: the page waits for this.
+    /// The bridge's `sendSync`: the page waits for this.
     pub async fn send_sync(&self, channel: &str, args: Vec<Value>) -> Result<Value, String> {
         // The bridge's own question, which takes an argument and waits (dropped_files.rs).
         if channel == crate::dropped_files::CHANNEL {
@@ -277,10 +275,10 @@ pub fn ipc_send(host: State<'_, Arc<Host>>, channel: String, args: Vec<Value>) {
 mod tests {
     use super::*;
 
-    /// The "(ipc)" line of an endpoint's rejection, as Electron's main.log has it (utils/ipc.ts's
-    /// `log.error(err)`; the lines of ppo-platform's golden ipc_rejection.json).
+    /// The "(ipc)" line of an endpoint's rejection in main.log (the lines of ppo-platform's
+    /// recorded ipc_rejection.json).
     #[test]
-    fn rejection_lines_are_electron_logs() {
+    fn rejection_lines_are_main_logs() {
         // The replay database worker's error: a plain object (the end-to-end run of 2026-12-15).
         let worker = IpcError::thrown_value("[object Object]", json!({ "code": "SQLITE_MISMATCH" }));
         assert_eq!(endpoint_error_line(&worker), "{ code: 'SQLITE_MISMATCH' }");

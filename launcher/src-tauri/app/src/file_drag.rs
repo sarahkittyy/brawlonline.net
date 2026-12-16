@@ -1,10 +1,9 @@
-//! Files dragged out of the window (Electron's `webContents.startDrag({ files, icon })`, which
-//! main/setup.ts runs for the page's `onDragStart`: a replay dragged from the Replays list to a
-//! folder, a chat, a video editor).
+//! Files dragged out of the window (the page's `onDragStart`: a replay dragged from the Replays list
+//! to a folder, a chat, a video editor).
 //!
 //! The page has stopped its own drag and the mouse button is still down: the system's drag of files
 //! starts here, and whatever it is dropped on takes them as files dropped from a file manager.
-//! Electron is given a transparent picture, so nothing is drawn under the pointer; nor is here.
+//! Nothing is drawn under the pointer. The page it left sees neither `mouseup` nor `dragend`.
 
 use tauri::AppHandle;
 
@@ -78,9 +77,9 @@ mod platform {
             }
             let source: IDropSource = DropSource.into();
             let mut effect = DROPEFFECT::default();
-            // What Electron allows the target (a page it is dropped on reads `effectAllowed`
-            // "copyLink"): a copy or a link, never a move, so a file manager on the same drive
-            // copies the replay and leaves the launcher's own where it is.
+            // A copy or a link, never a move (a page it is dropped on reads `effectAllowed`
+            // "copyLink"), so a file manager on the same drive copies the replay and leaves the
+            // launcher's own where it is.
             DoDragDrop(&data?, &source, DROPEFFECT_COPY | DROPEFFECT_LINK, &mut effect).ok()?;
             Ok(())
         }

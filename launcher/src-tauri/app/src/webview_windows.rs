@@ -1,7 +1,32 @@
-//! WebView2 told to be the window Electron's was (Windows). What Tauri and wry leave at a
-//! browser's defaults is set here: the schemes the page is served from, the browser's own keys,
-//! menus and prompts, and what the page is allowed. See ../PORT_NOTES.md for each behaviour and how
-//! it was compared with the Electron launcher.
+//! The launcher's WebView2 windows (Windows). What Tauri and wry leave at a browser's defaults is
+//! set here: the schemes the page is served from, the browser's own keys, menus and prompts, and
+//! what the page is allowed. The launcher is an app, not a browser:
+//!
+//! - No context menu on a right click (the page gets `contextmenu`); in development, the web view's
+//!   "Inspect" item alone. Developer tools in development only.
+//! - None of the browser's keys: reload, print, find, downloads, caret browsing, history (Alt+Left,
+//!   Alt+Right), zoom; the page sees those keys. Ctrl with + = - _ 0 and Ctrl + wheel are the
+//!   Interface Size setting (interface_zoom.rs). The mouse's back button still goes back.
+//! - No pinch zoom or swipe navigation, no status bar, no autofill or "save password?", no
+//!   SmartScreen, no Edge error page (a failed load leaves the window empty).
+//! - Every permission the page asks for is granted without a prompt; sounds play before the first
+//!   click (the chat and invite sounds of a launcher left in the background).
+//! - A download asks where to save with a save dialog (`save_downloads`), not Edge's bubble.
+//! - `window.close()` closes the window; an element made fullscreen fills the screen.
+//! - The page's user agent, `Sec-CH-UA` brands and `Accept-Language` are fixed by the launcher
+//!   (`name_to_servers`).
+//! - Text and colours: two Chromium features are off (`DISABLED_FEATURES`), so the page looks the
+//!   same whatever WebView2 runtime the system has updated to.
+//! - The Edge component updater is off (`--disable-component-update`), so a launcher whose servers
+//!   do not answer makes no connection to the internet of its own.
+//! - A minimized or hidden window's page is hidden (`document.hidden`, no frames, timers slowed).
+//!
+//! Quirks worked around here: tao answers `WM_WINDOWPOSCHANGING` itself, so the smallest size is
+//! held here; the web view hands a lone Alt and F10 to the window as a `WM_SYSCOMMAND` it waits on
+//! (the page's calls stop while a menu is open), so the window follows Alt itself (`chrome_proc`);
+//! wry's `WebMessageReceived` handler ends a message that is not one of Tauri's calls
+//! (`tell_dropped_files`); and the web view's browser process ends only once every controller is
+//! closed and every handler that holds a web view object is removed (`let_go_of_web_views`).
 
 use crate::host::{AppSettings, Host};
 use crate::protocols::{self, APP_HOST, APP_SCHEME, GAME_ASSET_SCHEME};
@@ -35,12 +60,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 type EventRegistrationToken = i64;
 
-/// main/hang_watch.ts JS_CALL_STACKS_FEATURE, which main.ts switches on in Chromium.
+/// The feature that lets the page's document ask for JavaScript stacks in crash reports
+/// (protocols.rs serves the document with its `Document-Policy`).
 const JS_CALL_STACKS_FEATURE: &str = "DocumentPolicyIncludeJSCallStacksInCrashReports";
 
 /// The browser's command line.
 fn browser_arguments(host: &Host, hardware_acceleration: bool, debugging_port: bool) -> String {
-    // A test run can add to each list (text rendering comparisons: PORT_NOTES.md). Never an
+    // A run from the checkout can add to each list (PPO_WEBVIEW_DISABLE_FEATURES,
+    // PPO_WEBVIEW_ENABLE_FEATURES, PPO_WEBVIEW_ARGS), for trials of the engine's switches. Never an
     // installed launcher.
     let extra = |name: &str| {
         std::env::var(name).ok().filter(|value| !host.env.packaged && !value.trim().is_empty())
@@ -52,21 +79,21 @@ fn browser_arguments(host: &Host, hardware_acceleration: bool, debugging_port: b
     };
     let mut args = vec![
         features("disable-features", DISABLED_FEATURES, extra("PPO_WEBVIEW_DISABLE_FEATURES")),
-        // Electron plays a page's sounds whether or not the player has clicked in it yet (the chat
-        // and invite sounds of a launcher left in the background); a browser waits for a click.
+        // The page's sounds play whether or not the player has clicked in it yet (the chat and
+        // invite sounds of a launcher left in the background); a browser waits for a click.
         "--autoplay-policy=no-user-gesture-required".to_string(),
         features("enable-features", &[JS_CALL_STACKS_FEATURE], extra("PPO_WEBVIEW_ENABLE_FEATURES")),
-        // Electron has no component updater. WebView2's asks edge.microsoft.com
-        // (componentupdater/api/v1/update) for ten Edge components within seconds of each start and
-        // again later, the only connection to the internet a launcher on closed servers made
-        // (PORT_NOTES.md "Closing (22d)" section 7). Chromium's switch; not on Microsoft's list of
-        // WebView2 flags, so a runtime may drop it (PORTING.md, open questions).
+        // No component updater. WebView2's asks edge.microsoft.com (componentupdater/api/v1/update)
+        // for ten Edge components within seconds of each start and again later, the only connection
+        // to the internet a launcher on closed servers made (seen in a net-log of the web view;
+        // turning tracking prevention off does not stop it). Chromium's switch; not on Microsoft's
+        // list of WebView2 flags, so a later runtime may stop honouring it.
         "--disable-component-update".to_string(),
     ];
     if let Some(port) = host.env.remote_debugging_port.filter(|_| debugging_port) {
         args.push(format!("--remote-debugging-port={port}"));
     }
-    // Settings > Advanced > Hardware Acceleration (main.ts `app.disableHardwareAcceleration()`).
+    // Settings > Advanced > Hardware Acceleration off.
     if !hardware_acceleration {
         args.push("--disable-gpu".to_string());
     }
@@ -81,10 +108,12 @@ const DISABLED_FEATURES: &[&str] = &[
     "msWebOOUI",
     "msPdfOOUI",
     "msSmartScreenProtection",
-    // The page drawn as Electron 34 (Chromium 132) drew it (PORT_NOTES.md "Text and pixels"):
-    // text with Chromium's own contrast and gamma, not the ones of Windows' ClearType settings,
-    // which Chromium reads since; and the drawing code of that Chromium (Ganesh), whose
-    // successor (Graphite) blends translucent fills to slightly other colours.
+    // The page drawn as Chromium 132 drew it, the look it was made for: text with Chromium's own
+    // contrast and gamma, not the ones of Windows' ClearType settings, which later Chromium reads;
+    // and that Chromium's drawing code (Ganesh), whose successor (Graphite) blends translucent
+    // fills to slightly other colours. With both off, what is left is rounding (at most 6 of 255
+    // in a channel, at the edges of text and in translucent fills). A later runtime may drop
+    // either switch.
     "UseGammaContrastRegistrySettings",
     "SkiaGraphite",
 ];
@@ -100,9 +129,9 @@ fn system_language() -> String {
 static HARDWARE_ACCELERATION: AtomicBool = AtomicBool::new(true);
 
 /// The WebView2 environment of the launcher's own window. Made here, not by wry, for the one thing
-/// wry's cannot do: app:// and game-asset:// registered as schemes of their own
-/// (main/app_scheme.ts APP_SCHEME_PRIVILEGES, game_assets/protocol.ts GAME_ASSET_SCHEME_PRIVILEGES),
-/// so the page's address, its storage's origin and the asset URLs it builds are Electron's.
+/// wry's cannot do: app:// and game-asset:// registered as schemes of their own (standard, secure,
+/// fetch and CORS for the page), so the page's address is app://launcher/, its storage's origin is
+/// `app://launcher` (legacy_storage.rs) and the asset URLs it builds are game-asset://cache/.
 pub fn environment(host: &Host, settings: &AppSettings) -> Result<ICoreWebView2Environment> {
     HARDWARE_ACCELERATION.store(settings.hardware_acceleration, Ordering::SeqCst);
     if !settings.hardware_acceleration {
@@ -120,9 +149,9 @@ thread_local! {
     static LAUNCHER_ENVIRONMENT: RefCell<Option<ICoreWebView2Environment>> = const { RefCell::new(None) };
 }
 
-/// The environment of the launcher's own windows other than the main one (Electron: the default
-/// session). The main window's when it was made, else one made with the same options. On the
-/// main thread.
+/// The environment of the launcher's own windows other than the main one (they share the page's
+/// profile). The main window's when it was made, else one made with the same options. On the main
+/// thread.
 pub fn launcher_environment(host: &Host) -> Result<ICoreWebView2Environment> {
     if let Some(kept) = LAUNCHER_ENVIRONMENT.with(|kept| kept.borrow().clone()) {
         return Ok(kept);
@@ -134,7 +163,7 @@ pub fn launcher_environment(host: &Host) -> Result<ICoreWebView2Environment> {
 }
 
 /// A window of the launcher's own that shows a page of its making and nothing else (the hand-over
-/// window): none of the browser's menus, keys, developer tools or prompts, as an Electron window.
+/// window): none of the browser's menus, keys, developer tools or prompts.
 pub fn attach_plain(window: &WebviewWindow, host: Arc<Host>) -> Result<()> {
     window
         .with_webview(move |webview| {
@@ -156,8 +185,8 @@ thread_local! {
 }
 
 /// The environment of a window that shows a web page (browser_windows.rs): one per site, so that
-/// one site's cookies and storage are never another's or the launcher's (Electron:
-/// `partition: "temp:<hostname>"`). The windows are private ones, so nothing is kept in the folder.
+/// one site's cookies and storage are never another's or the launcher's. The windows are private
+/// ones, so nothing is kept in the folder (`<userData>/webview-external/<host>`).
 /// Neither app:// nor game-asset:// exists there.
 pub fn external_environment(host: &Host, hostname: &str) -> Result<ICoreWebView2Environment> {
     if let Some(known) = EXTERNAL.with(|all| all.borrow().get(hostname).cloned()) {
@@ -184,10 +213,10 @@ fn make_environment(data_directory: &std::path::Path, arguments: String, launche
                 .into_iter()
                 .map(|name| {
                     let scheme = CoreWebView2CustomSchemeRegistration::new(name.to_string());
-                    // `standard: true, secure: true`: a host and a path, and a secure context.
+                    // Standard and secure: a host and a path, and a secure context.
                     scheme.set_has_authority_component(true);
                     scheme.set_treat_as_secure(true);
-                    // Only the launcher's own page asks for these (`supportFetchAPI`, `corsEnabled`).
+                    // Only the launcher's own page asks for these (with fetch and CORS).
                     scheme.set_allowed_origins(vec![page_origin.clone()]);
                     Some(ICoreWebView2CustomSchemeRegistration::from(scheme))
                 })
@@ -230,7 +259,7 @@ pub fn attach(window: &WebviewWindow, host: Arc<Host>, page: String) -> Result<(
 }
 
 /// The same for a window that shows a web page. `loaded` hears how its load ended; the window is
-/// shown when it ended well (Electron: `ready-to-show`).
+/// shown when it ended well.
 pub fn attach_external(window: &WebviewWindow, host: Arc<Host>, url: String, loaded: Loaded) -> Result<()> {
     attach_as(Kind::External, window, host, url, Some(loaded))
 }
@@ -282,7 +311,7 @@ fn attach_as(kind: Kind, window: &WebviewWindow, host: Arc<Host>, page: String, 
         .context("the web view")
 }
 
-/// The window's own icon (util.ts `getWindowIcon`: assets/icon.ico, whose title bar and taskbar
+/// The window's own icon (assets/icon.ico, whose title bar and taskbar
 /// sizes are the ball alone). Left as the program's where the assets are not next to the build.
 unsafe fn set_icon(hwnd: HWND, host: &Host) {
     let file = host.env.assets_dir.join("icon.ico");
@@ -298,8 +327,7 @@ unsafe fn set_icon(hwnd: HWND, host: &Host) {
     }
 }
 
-/// Electron's `win.restore()` for a minimized window, then `win.focus()`: nothing for a window that
-/// is hidden; else on top of the others and to the foreground (which Windows grants when the
+/// A minimized window restored, then focused: nothing for a window that is hidden; else on top of the others and to the foreground (which Windows grants when the
 /// process may take it: the second start of the launcher has allowed it, single_instance.rs).
 pub fn restore_and_focus(hwnd: HWND) {
     use windows::Win32::UI::WindowsAndMessaging::{IsWindowVisible, SetForegroundWindow, SetWindowPos, ShowWindow, HWND_TOP, SWP_NOMOVE, SW_RESTORE};
@@ -317,8 +345,8 @@ pub fn restore_and_focus(hwnd: HWND) {
 }
 
 /// The launcher's page left Alt alone (`letter` None: pressed and let go with nothing between) or
-/// Alt with a letter: the page window's menu bar opens as Electron's does (`Chrome::key`), with the
-/// menu of that letter when it has one.
+/// Alt with a letter: the page window's menu bar opens (`Chrome::key`), with the menu of that letter
+/// when it has one.
 pub fn page_alt_key(hwnd: HWND, letter: Option<char>) {
     if letter.is_some_and(|letter| !crate::menu::MNEMONICS.contains(&letter)) {
         return;
@@ -344,16 +372,16 @@ fn later(app: &AppHandle, work: impl FnOnce() + Send + 'static) {
     });
 }
 
-/// What the window itself does with the keyboard and its frame, where Electron's did it and
-/// Tauri's does not: the menu bar that Alt shows (`autoHideMenuBar`), the menu's accelerators and
-/// the zoom keys while the page has the keyboard, the end of a move of the window.
+/// What the window itself does with the keyboard and its frame, which Tauri's does not: the menu
+/// bar that Alt shows (hidden otherwise), the menu's accelerators and the zoom keys while the page
+/// has the keyboard, the end of a move of the window.
 struct Chrome {
     kind: Kind,
     hwnd: HWND,
     window: WebviewWindow,
     host: Arc<Host>,
     controller: ICoreWebView2Controller,
-    /// Alt went down and nothing else has happened since (Electron's `menu_bar_alt_pressed_`).
+    /// Alt went down and nothing else has happened since.
     alt_alone: Cell<bool>,
     /// The menu bar is showing, opened from the keyboard, until its menu closes.
     menu_bar_shown: Cell<bool>,
@@ -402,7 +430,7 @@ impl Chrome {
     /// Shows the hidden menu bar and gives it the keyboard, as Alt does in a window with a menu:
     /// alone, the bar with its first menu marked; with a menu's letter, that menu open. The bar
     /// hides again when the menu closes (a choice made, Escape, Alt, a click elsewhere).
-    /// (Once the key that asked for it has gone on to the page, which saw it under Electron too.)
+    /// (Once the key that asked for it has gone on to the page, which sees it too.)
     unsafe fn open_menu_bar(&self, letter: Option<char>) {
         let key = letter.map(|letter| letter.to_ascii_lowercase() as isize).unwrap_or(0);
         let _ = PostMessageW(Some(self.hwnd), OPEN_MENU_BAR, WPARAM(0), LPARAM(key));
@@ -440,9 +468,9 @@ impl Chrome {
     unsafe fn key(&self, key: u32, down: bool, status: &COREWEBVIEW2_PHYSICAL_KEY_STATUS) -> bool {
         let held = |key: u16| GetKeyState(i32::from(key)) < 0;
         let (control, alt, shift) = (held(VK_CONTROL.0), held(VK_MENU.0), held(VK_SHIFT.0));
-        // Electron hands its window only the keys the page left alone (root_view.cc
-        // `HandleKeyEvent`, from `HandleKeyboardEvent`): in the launcher's page the bridge says
-        // which (`ppo:menuKey`, `page_key`); a page without the bridge (one navigated to) cannot.
+        // The window acts only on the keys the page left alone: in the launcher's page the bridge
+        // says which (`ppo:menuKey`, window.rs `menu_key`); a page without the bridge (one
+        // navigated to) cannot, so the window acts on every key there.
         let bridge_decides = self.kind == Kind::Page && self.shows_the_launchers_page();
         // Alt pressed and let go with nothing between shows the menu bar. (AltGr is Ctrl with the
         // right Alt: not that.)
@@ -469,15 +497,14 @@ impl Chrome {
         if self.kind != Kind::Page {
             return false;
         }
-        // interface_zoom.ts `before-input-event`: Ctrl with + = - _ or 0 changes the Interface Size,
-        // and the page never sees the key.
+        // Ctrl with + = - _ or 0 changes the Interface Size, and the page never sees the key.
         let input = KeyInput { key_down: true, key: typed(key, status.ScanCode, shift), control, meta: false, alt, shift };
         if let Some(zoom) = interface_zoom_key(&input, false) {
             crate::window::zoom_key(zoom);
             return true;
         }
-        // The menu's accelerators (menu.ts). The page sees the key too, as it did. electron-debug's
-        // keys come before the page.
+        // The menu's accelerators (menu.rs). The page sees the key too. Development's own keys
+        // come before the page.
         let Some(name) = crate::menu::key_name(key) else { return false };
         if let Some(action) = crate::menu::accelerator(self.host.env.development, &name, control, alt, shift) {
             if !bridge_decides || crate::menu::before_the_page(&name, control, alt, shift) {
@@ -525,8 +552,8 @@ unsafe extern "system" fn chrome_proc(hwnd: HWND, message: u32, wparam: WPARAM, 
         }
         // Close from outside the window (the taskbar's "Close window", Alt+F4, the system menu)
         // while Alt has the menu bar in the system's menu mode: Windows' own handling ignores it
-        // there, so the window stayed open where Electron's (its bar is Chromium's) closes. The
-        // menu mode is ended and the window closes as `SC_CLOSE` closes it.
+        // there, so the window would stay open. The menu mode is ended and the window closes as
+        // `SC_CLOSE` closes it.
         WM_SYSCOMMAND if (wparam.0 & 0xfff0) == SC_CLOSE as usize && chrome.menu_bar_shown.get() => {
             let _ = EndMenu();
             let _ = PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
@@ -542,7 +569,7 @@ unsafe extern "system" fn chrome_proc(hwnd: HWND, message: u32, wparam: WPARAM, 
         }
         // A size some other program gives the window (a snap tool, a window manager) is held to the
         // window's smallest size, as one the player drags is. Windows does that itself where the
-        // window passes this message on, as Electron's does; tao answers it instead.
+        // window passes this message on; tao answers it instead.
         WM_WINDOWPOSCHANGING => {
             let place = &mut *(lparam.0 as *mut WINDOWPOS);
             if !place.flags.contains(SWP_NOSIZE) && !IsIconic(hwnd).as_bool() {
@@ -552,7 +579,7 @@ unsafe extern "system" fn chrome_proc(hwnd: HWND, message: u32, wparam: WPARAM, 
                 place.cy = place.cy.max(sizes.ptMinTrackSize.y);
             }
         }
-        // A minimized or hidden window's page is hidden, as Electron's is (`backgroundThrottling`):
+        // A minimized or hidden window's page is hidden:
         // `document.hidden`, no frames drawn, timers slowed, react-query's polls and the launcher's
         // quiet (launcher_quiet.ts) stopped. WebView2 does not do it by itself (Microsoft's samples
         // set IsVisible on minimize); without it, a minimized launcher drew its page at the screen's
@@ -573,7 +600,7 @@ unsafe extern "system" fn chrome_proc(hwnd: HWND, message: u32, wparam: WPARAM, 
             }
         }
         WM_MOVING => chrome.moving.set(true),
-        // interface_zoom.ts `moved`: the window may be on another screen now, which may not fit its size.
+        // The window may be on another screen now, which may not fit its size.
         WM_EXITSIZEMOVE => {
             if chrome.moving.replace(false) && chrome.kind == Kind::Page {
                 later(chrome.window.app_handle(), crate::window::apply_zoom);
@@ -618,9 +645,8 @@ unsafe fn follow_keys(controller: &ICoreWebView2Controller, chrome: Rc<Chrome>) 
     Ok(())
 }
 
-/// menu.ts `setupDevelopmentEnvironment`: in development a right click offers to inspect what is
-/// under the pointer, and nothing else. (The item is the web view's own, so it reads "Inspect",
-/// not "Inspect element".)
+/// In development a right click offers to inspect what is under the pointer, and nothing else.
+/// (The item is the web view's own, so it reads "Inspect".)
 unsafe fn development_menu(core: &ICoreWebView2) -> Result<()> {
     let Ok(core) = core.cast::<ICoreWebView2_11>() else { return Ok(()) };
     let mut token = EventRegistrationToken::default();
@@ -694,7 +720,7 @@ unsafe fn tell_dropped_files(core: &ICoreWebView2, host: Arc<Host>) -> Result<()
 }
 
 /// A web page's window: shown when its page has loaded, and the one that opened it told how the
-/// load ended (browser_window_manager.ts `await win.loadURL(url)`).
+/// load ended (browser_windows.rs).
 unsafe fn tell_load(core: &ICoreWebView2, window: &WebviewWindow, loaded: Loaded) -> Result<()> {
     let mut token = EventRegistrationToken::default();
     let window = window.clone();
@@ -726,15 +752,14 @@ unsafe fn tell_load(core: &ICoreWebView2, window: &WebviewWindow, loaded: Loaded
     Ok(())
 }
 
-/// The browser features Electron's window does not have, off.
+/// The browser features an app's window does not have, off.
 unsafe fn apply_settings(core: &ICoreWebView2, host: &Host, kind: Kind) -> Result<()> {
     let settings = core.Settings()?;
     let development = host.env.development && kind == Kind::Page;
-    // No menu on a right click: Electron shows none unless the app builds one, and the launcher
-    // builds one in development only ("Inspect element", menu.ts): see `development_menu`.
+    // No menu on a right click, but in development: see `development_menu`.
     settings.SetAreDefaultContextMenusEnabled(development)?;
-    // Developer tools exist in development only (electron-debug's F12 and Ctrl+Shift+I, the View
-    // menu's item). The debugging port of a test run does not need them.
+    // Developer tools exist in development only (F12, Ctrl+Shift+I, the View menu's item). The
+    // debugging port of a test run does not need them.
     settings.SetAreDevToolsEnabled(development)?;
     // No link address shown at the window's edge when a link is pointed at.
     settings.SetIsStatusBarEnabled(false)?;
@@ -746,8 +771,8 @@ unsafe fn apply_settings(core: &ICoreWebView2, host: &Host, kind: Kind) -> Resul
     settings.SetAreHostObjectsAllowed(false)?;
     if let Ok(settings) = settings.cast::<ICoreWebView2Settings3>() {
         // F5/Ctrl+R (reload), Ctrl+P (print), Ctrl+F/F3 (find), Ctrl+J, Ctrl+U, Ctrl+G, F7 (caret
-        // browsing), F12, Alt+Left/Right and the mouse's back and forward buttons: none of them
-        // does anything in Electron's window. Editing keys (Ctrl+C/V/X/A/Z/Y) are not among these.
+        // browsing), F12, Alt+Left/Right: none of them does anything in the launcher's window.
+        // Editing keys (Ctrl+C/V/X/A/Z/Y) are not among these.
         settings.SetAreBrowserAcceleratorKeysEnabled(false)?;
     }
     if let Ok(settings) = settings.cast::<ICoreWebView2Settings4>() {
@@ -768,8 +793,7 @@ unsafe fn apply_settings(core: &ICoreWebView2, host: &Host, kind: Kind) -> Resul
     Ok(())
 }
 
-/// Answers app://launcher/ and game-asset://cache/ (protocols.rs), where Electron's
-/// `protocol.handle` did.
+/// Answers app://launcher/ and game-asset://cache/ (protocols.rs).
 unsafe fn serve_schemes(core: &ICoreWebView2, environment: &ICoreWebView2Environment, host: Arc<Host>) -> Result<()> {
     for scheme in [APP_SCHEME, GAME_ASSET_SCHEME] {
         let filter = HSTRING::from(format!("{scheme}://*"));
@@ -814,11 +838,10 @@ unsafe fn serve_schemes(core: &ICoreWebView2, environment: &ICoreWebView2Environ
     Ok(())
 }
 
-/// Electron grants a page every permission it asks for unless the app installs a handler, and the
-/// launcher installs none: no prompt is ever shown. (A page that asks first, with
-/// `navigator.permissions.query` or `Notification.permission`, is told "granted" there; WebView2
+/// The page gets every permission it asks for: no prompt is ever shown. (A page that asks first,
+/// with `navigator.permissions.query` or `Notification.permission`, is told "granted"; WebView2
 /// keeps such answers per http(s) origin only, `SetPermissionState` fails for app://launcher, so the
-/// bridge gives the launcher's page that answer: launcher/src/tauri/bridge/like_electron.ts.)
+/// bridge gives the launcher's page that answer: src/tauri/bridge.)
 unsafe fn allow_permissions(core: &ICoreWebView2) -> Result<()> {
     let mut token = EventRegistrationToken::default();
     core.add_PermissionRequested(
@@ -836,10 +859,10 @@ thread_local! {
     static DOWNLOADS: RefCell<HashMap<u64, (ICoreWebView2DownloadStartingEventArgs, ICoreWebView2Deferral)>> = RefCell::new(HashMap::new());
 }
 
-/// Electron with no `will-download` handler (the launcher installs none) asks where to save a
-/// download with a save dialog, the suggested file in the downloads folder, and cancels the download
-/// when the dialog is; nothing else shows. WebView2 would save at once and show Edge's download
-/// bubble: the dialog (host/save_dialog.rs) is asked here instead, and the bubble kept hidden.
+/// A download asks where to save with a save dialog over the window (titled with the download's
+/// address), the suggested file in the downloads folder, and is cancelled when the dialog is;
+/// nothing else shows. WebView2 would save at once and show Edge's download bubble: the dialog
+/// (host/save_dialog.rs) is asked here instead, and the bubble kept hidden.
 unsafe fn save_downloads(core: &ICoreWebView2, window: &WebviewWindow) -> Result<()> {
     use std::sync::atomic::AtomicU64;
     static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -885,8 +908,9 @@ unsafe fn save_downloads(core: &ICoreWebView2, window: &WebviewWindow) -> Result
 
 /// How the page names itself to servers. The `User-Agent` is the window's (window.rs
 /// `user_agent`); this adds what a setting cannot reach: the `Sec-CH-UA` brands (WebView2's own
-/// name Microsoft Edge and WebView2) and `Accept-Language` with `navigator.languages` (the app's
-/// one locale; WebView2 would add the bare language).
+/// name Microsoft Edge and WebView2; the launcher's name Chromium 132, as its user agent does, so
+/// servers see the same brands whatever runtime the system has) and `Accept-Language` with
+/// `navigator.languages` (the app's one locale; WebView2 would add the bare language).
 unsafe fn name_to_servers(core: &ICoreWebView2, host: &Host, window: &WebviewWindow) -> Result<()> {
     let version = window.app_handle().package_info().version.to_string();
     let chrome = crate::window::CHROME_VERSION;
@@ -943,7 +967,7 @@ fn windows_platform_version() -> &'static str {
 }
 
 /// The locale Chromium runs in for a system language (ui/base/l10n `CheckAndResolveLocale`): the
-/// one Electron's `app.getLocale()` answers, and so the page's language under Electron.
+/// launcher's locale (as the modules are given it) and the page's `Accept-Language`.
 pub fn chromium_locale(system: &str) -> String {
     const LOCALES: &[&str] = &[
         "af", "am", "ar", "bg", "bn", "ca", "cs", "da", "de", "el", "en-GB", "en-US", "es", "es-419", "et", "fa", "fi",
@@ -975,7 +999,7 @@ pub fn chromium_locale(system: &str) -> String {
 }
 
 /// What the page can ask of its window: `window.close()` closes it, and an element made
-/// fullscreen makes the window fullscreen, as in Electron.
+/// fullscreen makes the window fullscreen.
 unsafe fn follow_page_requests(core: &ICoreWebView2, window: &WebviewWindow) -> Result<()> {
     let mut token = EventRegistrationToken::default();
     let closing = window.clone();
@@ -1000,8 +1024,8 @@ unsafe fn follow_page_requests(core: &ICoreWebView2, window: &WebviewWindow) -> 
     Ok(())
 }
 
-/// main.ts `watchWindow` and `watchChildProcesses` (main/hang_watch.ts, in `ppo_main`): main.log
-/// says when the page freezes, answers again, and when its process or another of the web view's
+/// The page and the web view's processes watched (`ppo_main::hang_watch`): main.log says when the
+/// page freezes, answers again, and when its process or another of the web view's
 /// ends. WebView2 tells all of it in one event, `ProcessFailed`, and has no word for "answers
 /// again": a script is sent to the frozen page, and its answer is the page answering.
 unsafe fn watch_processes(core: &ICoreWebView2, window: &WebviewWindow) -> Result<()> {
@@ -1019,7 +1043,7 @@ unsafe fn watch_processes(core: &ICoreWebView2, window: &WebviewWindow) -> Resul
         fn is_focused(&self) -> bool {
             self.0.is_focused().unwrap_or(false)
         }
-        // WebView2 cannot read a frozen page's JavaScript stack (Electron's collectJavaScriptCallStack).
+        // WebView2 cannot read a frozen page's JavaScript stack.
         fn collect_javascript_call_stack(&self) -> Option<futures::future::BoxFuture<'static, Result<Option<String>, ()>>> {
             None
         }
@@ -1079,7 +1103,7 @@ unsafe fn watch_processes(core: &ICoreWebView2, window: &WebviewWindow) -> Resul
     Ok(())
 }
 
-/// Electron's `reason` of a process that ended, for what WebView2 says of it.
+/// The `reason` main.log gives for a process that ended, for what WebView2 says of it.
 fn process_gone_reason(reason: COREWEBVIEW2_PROCESS_FAILED_REASON) -> &'static str {
     match reason {
         COREWEBVIEW2_PROCESS_FAILED_REASON_TERMINATED => "killed",
@@ -1091,7 +1115,7 @@ fn process_gone_reason(reason: COREWEBVIEW2_PROCESS_FAILED_REASON) -> &'static s
     }
 }
 
-/// Electron's `type` of a child process, for WebView2's kind of failure.
+/// The `type` main.log gives for a child process, for WebView2's kind of failure.
 fn child_process_type(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> &'static str {
     match kind {
         COREWEBVIEW2_PROCESS_FAILED_KIND_GPU_PROCESS_EXITED => "GPU",
@@ -1099,7 +1123,7 @@ fn child_process_type(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> &'static str {
         COREWEBVIEW2_PROCESS_FAILED_KIND_SANDBOX_HELPER_PROCESS_EXITED => "Sandbox helper",
         COREWEBVIEW2_PROCESS_FAILED_KIND_PPAPI_PLUGIN_PROCESS_EXITED => "Pepper Plugin",
         COREWEBVIEW2_PROCESS_FAILED_KIND_PPAPI_BROKER_PROCESS_EXITED => "Pepper Plugin Broker",
-        // No process of Electron's own: the web view's browser process, a frame's renderer.
+        // WebView2's own kinds: the web view's browser process, a frame's renderer.
         COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED => "Browser",
         COREWEBVIEW2_PROCESS_FAILED_KIND_FRAME_RENDER_PROCESS_EXITED => "Frame renderer",
         _ => "Unknown",
@@ -1108,10 +1132,10 @@ fn child_process_type(kind: COREWEBVIEW2_PROCESS_FAILED_KIND) -> &'static str {
 
 /// The browser processes of the web views made (one per WebView2 environment), each held open
 /// from the moment its web view was set up, so a number reused later is never taken for it.
-/// Electron's browser process is the launcher's own, and its children (GPU, renderers, network
-/// service) end before it does; WebView2's browser process is a process of its own, which ends
-/// after its last web view has closed and its environment has been let go, and its children with
-/// it. [`wait_for_browser_processes`] makes the launcher end after them, as Electron's does.
+/// WebView2's browser process is a process of its own, which ends after its last web view has
+/// closed and its environment has been let go, and its children (GPU, renderers, network service)
+/// with it. [`wait_for_browser_processes`] makes the launcher end after them, so nothing of it is
+/// left running once its process has ended.
 static BROWSER_PROCESSES: Mutex<Vec<(u32, isize)>> = Mutex::new(Vec::new());
 
 thread_local! {
@@ -1141,9 +1165,8 @@ unsafe fn note_browser_process(core: &ICoreWebView2) {
 }
 
 /// The quit has destroyed the windows (life.rs; on the main thread): every web view object this
-/// module holds is let go, so that the browser processes can end while the quit goes on (Electron
-/// closes its windows' web contents at the same point). Run again at the end: a window made after
-/// it (none is) is let go then.
+/// module holds is let go, so that the browser processes can end while the quit goes on. Run again
+/// at the end: a window made after it (none is) is let go then.
 pub fn let_go_of_web_views() {
     for let_go in AT_THE_END.with(|all| std::mem::take(&mut *all.borrow_mut())) {
         let_go();

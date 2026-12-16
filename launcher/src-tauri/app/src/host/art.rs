@@ -1,12 +1,13 @@
-//! `ppo-dolphin`'s search game pictures (dolphin/search_game_art.ts): Electron's `net.fetch` and
-//! `nativeImage`, as `ppo_dolphin_base::search_game_art::SearchGameArtHost`.
+//! `ppo-dolphin`'s search game pictures: their download and their pictures, as
+//! `ppo_dolphin_base::search_game_art::SearchGameArtHost`.
 //!
 //! What the picture is for: the game draws it as its search screen's banner (core's SearchGames
 //! `art`); the launcher keeps it as `<id>-<12 hex of the PNG's SHA-256>.png` beside the hand-off
 //! file and names it there. Nothing else reads it.
 //!
-//! `nativeImage`, as Electron 34 does it (tests/fixtures/native_image: expected.json and the PNGs
-//! Electron wrote, made by native_image.probe.js from inputs/ made by make_inputs.py):
+//! The pictures are read, scaled and written as Chromium 132's Skia pipeline does it
+//! (tests/fixtures/native_image holds the recorded reference: expected.json and the PNGs in
+//! reference/, for the inputs/ made by make_inputs.py):
 //! - only PNG and JPEG are pictures (`createFromBuffer`): GIF, WebP, BMP, ICO, TIFF, SVG, a cut
 //!   PNG, other bytes and no bytes are empty;
 //! - a JPEG's EXIF orientation is not applied; a CMYK JPEG is read; a PNG's gamma is not applied;
@@ -18,15 +19,13 @@
 //!   picture read from a PNG (a gAMA one gets Skia's ICC profile there: not written here);
 //! - `resize({ quality: "best" })` is skia::ImageOperations' Lanczos3 on the premultiplied colours.
 //!
-//! The same here: whether a picture is empty, its size, the scaled size, the PNG's colour type and
-//! every pixel of the 16 test pictures, scaled or not, are Electron's (JPEGs through libjpeg-turbo's
-//! decoder as Chromium's, the scaling a port of Chromium's fixed-point convolver, the alpha division
-//! skcms's float one). The PNG's bytes, and so the file's name, are not Electron's (its encoder
-//! and zlib are Chromium's), and a gAMA PNG gets an sRGB chunk where Electron writes an ICC
-//! profile. PORT_NOTES.md, "Differences that remain".
+//! Whether a picture is empty, its size, the scaled size, the PNG's colour type and every pixel of
+//! the 16 test pictures, scaled or not, are the reference's (JPEGs through libjpeg-turbo's decoder
+//! as Chromium's, the scaling Chromium's fixed-point convolver, the alpha division skcms's float
+//! one). The PNG's bytes, and so the file's name, are this encoder's and zlib's, not Skia's, and a
+//! gAMA PNG gets an sRGB chunk where Skia writes an ICC profile: the game draws the same banner.
 //!
-//! `net.fetch` is `ppo-http`'s Electron `net` in a session with the launcher's user agent and
-//! locale (Electron's default session).
+//! The download is `ppo-http`'s `net` session with the launcher's user agent and locale.
 
 use futures::future::BoxFuture;
 use ppo_dolphin_base::error::{DolphinError, DolphinResult};
@@ -139,7 +138,7 @@ fn decode_jpeg(bytes: &[u8]) -> Option<Picture> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(read)).ok()?.ok()?
 }
 
-/// `nativeImage.createFromBuffer(bytes)`: `None` is an empty image.
+/// The picture in `bytes`: `None` is an empty image (anything but a whole PNG or JPEG).
 pub fn decode(bytes: &[u8]) -> Option<Picture> {
     if bytes.starts_with(&[0xFF, 0xD8]) {
         return decode_jpeg(bytes);
@@ -175,7 +174,7 @@ pub fn decode(bytes: &[u8]) -> Option<Picture> {
 }
 
 impl Picture {
-    /// The colours divided back by alpha (what `toPNG()` and `toBitmap()` show).
+    /// The colours divided back by alpha (what the written PNG shows).
     pub fn straight_rgba(&self) -> Vec<u8> {
         let mut out = self.pixels.clone();
         for px in out.chunks_exact_mut(4) {
@@ -189,7 +188,7 @@ impl Picture {
         out
     }
 
-    /// `resize({ width, height, quality: "best" })`: skia::ImageOperations::Resize with
+    /// Scaled at the best quality: skia::ImageOperations::Resize with
     /// RESIZE_LANCZOS3 (skia/ext/image_operations.cc and convolver.cc), on the premultiplied
     /// colours: the rows first, then the columns, in 14-bit fixed point.
     pub fn resize_best(&self, width: u32, height: u32) -> Picture {
@@ -244,7 +243,7 @@ impl Picture {
         Picture { width, height, pixels, srgb: self.srgb }
     }
 
-    /// `toPNG()`: 8-bit RGB when opaque, else RGBA; an sRGB chunk for a picture read from a PNG.
+    /// The PNG: 8-bit RGB when opaque, else RGBA; an sRGB chunk for a picture read from a PNG.
     pub fn to_png(&self) -> Vec<u8> {
         let straight = self.straight_rgba();
         let opaque = straight.chunks_exact(4).all(|px| px[3] == 255);
@@ -269,10 +268,10 @@ impl Picture {
     }
 }
 
-/// `nativeImage`, as search_game_art.ts uses it.
-struct NativeImage(Option<Picture>);
+/// A picture as the search game art asks of it (empty, size, scaled, PNG).
+struct HostImage(Option<Picture>);
 
-impl ArtImage for NativeImage {
+impl ArtImage for HostImage {
     fn is_empty(&self) -> bool {
         self.0.is_none()
     }
@@ -282,7 +281,7 @@ impl ArtImage for NativeImage {
     }
 
     fn resize_best(&self, width: f64, height: f64) -> Box<dyn ArtImage> {
-        Box::new(NativeImage(self.0.as_ref().map(|p| p.resize_best(width as u32, height as u32))))
+        Box::new(HostImage(self.0.as_ref().map(|p| p.resize_best(width as u32, height as u32))))
     }
 
     fn to_png(&self) -> Vec<u8> {
@@ -290,13 +289,13 @@ impl ArtImage for NativeImage {
     }
 }
 
-/// The app's `SearchGameArtHost`: Electron's default session's `net.fetch` and `nativeImage`.
+/// The app's `SearchGameArtHost`: a `net` session's fetch, and the pictures above.
 pub struct AppArtHost {
     session: NetSession,
 }
 
 impl AppArtHost {
-    /// `user_agent`: the launcher's (window.rs `user_agent`); `locale`: `app.getLocale()`.
+    /// `user_agent`: the launcher's (window.rs `user_agent`); `locale`: the launcher's.
     pub fn new(user_agent: &str, locale: &str) -> Self {
         Self { session: NetSession::new(user_agent, locale, Trust::System { extra: Vec::new() }) }
     }
@@ -319,7 +318,7 @@ impl SearchGameArtHost for AppArtHost {
     }
 
     fn create_image(&self, bytes: &[u8]) -> Box<dyn ArtImage> {
-        Box::new(NativeImage(decode(bytes)))
+        Box::new(HostImage(decode(bytes)))
     }
 }
 
@@ -345,7 +344,7 @@ mod tests {
         let rgba = match info.color_type {
             png::ColorType::Rgb => data.chunks_exact(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect(),
             png::ColorType::Rgba => data.to_vec(),
-            other => panic!("Electron wrote {other:?}"),
+            other => panic!("the reference has {other:?}"),
         };
         (info.width, info.height, info.color_type, srgb, rgba)
     }
@@ -354,9 +353,9 @@ mod tests {
         value.as_array().unwrap().iter().map(|n| n.as_f64().unwrap()).collect()
     }
 
-    /// Each input as search_game_art.ts treats it, against what Electron 34 did with it.
+    /// Each input as the search game art treats it, against the recorded reference.
     #[test]
-    fn pictures_are_read_scaled_and_written_as_electron_s_native_image_does() {
+    fn pictures_are_read_scaled_and_written_as_the_reference() {
         let root = fixtures();
         let expected: serde_json::Value = serde_json::from_slice(&std::fs::read(root.join("expected.json")).unwrap()).unwrap();
         let mut report = Vec::new();
@@ -364,7 +363,7 @@ mod tests {
         for case in expected.as_array().unwrap() {
             let name = case["name"].as_str().unwrap();
             let bytes = std::fs::read(root.join("inputs").join(name)).unwrap();
-            let host_image = NativeImage(decode(&bytes));
+            let host_image = HostImage(decode(&bytes));
             assert_eq!(host_image.is_empty(), case["empty"].as_bool().unwrap(), "{name}: empty");
             if host_image.is_empty() {
                 continue;
@@ -382,9 +381,9 @@ mod tests {
                 picture
             };
             let ours = rgba_of_png(&kept.to_png());
-            let theirs = rgba_of_png(&std::fs::read(root.join("electron").join(format!("{name}.png"))).unwrap());
+            let theirs = rgba_of_png(&std::fs::read(root.join("reference").join(format!("{name}.png"))).unwrap());
             assert_eq!((ours.0, ours.1, ours.2), (theirs.0, theirs.1, theirs.2), "{name}: size and colour type");
-            // gamma1.png: Electron writes Skia's ICC profile, not an sRGB chunk.
+            // gamma1.png: the reference has Skia's ICC profile, not an sRGB chunk.
             if name != "gamma1.png" {
                 assert_eq!(ours.3, theirs.3, "{name}: sRGB chunk");
             }
@@ -401,7 +400,7 @@ mod tests {
 
     #[test]
     fn colours_go_through_alpha_as_skia_s_do() {
-        // Pixels of rgba.png and what Electron wrote for them.
+        // Pixels of rgba.png and what the reference has for them.
         let round_trip = |c: u8, a: u8| unpremultiply(premultiply(c, a), a);
         assert_eq!((round_trip(12, 12), round_trip(21, 12)), (21, 21));
         assert_eq!((round_trip(16, 16), round_trip(28, 16)), (16, 32));

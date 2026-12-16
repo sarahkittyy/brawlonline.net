@@ -1,6 +1,5 @@
-//! `ppo-dolphin`'s `DolphinHost`: what the Dolphin manager took from Electron besides `app`'s
-//! values. Kept to this one file: the dolphin crate is still being finished (PORT_NOTES.md, "Host
-//! services (22a)").
+//! `ppo-dolphin`'s `DolphinHost` and `DolphinIpcHost`: what the Dolphin manager asks of the app
+//! (the environment, message boxes, the search game art, opening a path).
 
 use crate::host::message_box::MessageBox;
 use crate::host::services::HostServices;
@@ -13,12 +12,12 @@ use std::sync::Arc;
 pub struct AppDolphinHost(pub Arc<HostServices>);
 
 impl DolphinHost for AppDolphinHost {
-    /// `process.env[name]`.
+    /// The process's environment variable.
     fn env(&self, name: &str) -> Option<String> {
         (self.0.env())(name)
     }
 
-    /// `dialog.showMessageBox`: `confirmAdoptGameFiles`' box on the launcher's window, the replay's
+    /// A message box: the adopt-game-files question on the launcher's window, the replay's
     /// play-anyway question with no window, as the manager's `on_window` says.
     fn show_message_box(&self, options: MessageBoxOptions) -> BoxFuture<'static, u32> {
         let on_window = options.on_window;
@@ -34,14 +33,14 @@ impl DolphinHost for AppDolphinHost {
         self.0.show_message_box(options, on_window)
     }
 
-    /// Electron's `net.fetch` and `nativeImage` (host/art.rs).
+    /// The pictures' download and decoding (host/art.rs).
     fn search_game_art_host(&self) -> Option<Arc<dyn ppo_dolphin_base::search_game_art::SearchGameArtHost>> {
         Some(self.0.art_host())
     }
 }
 
 impl DolphinIpcHost for AppDolphinHost {
-    /// `shell.openPath(path)` (host/shell_ops.rs): "" when it opened, else Electron's error text.
+    /// The path opened (host/shell_ops.rs): "" when it opened, else the error text.
     fn open_path(&self, path: String) -> BoxFuture<'static, String> {
         let open = self.0.open_path();
         open(path)

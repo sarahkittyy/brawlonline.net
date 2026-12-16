@@ -1,4 +1,5 @@
-//! What system.txt reads of the PC on Linux (host/system.rs), as Node and Electron read it there.
+//! What system.txt reads of the PC on Linux (host/system.rs), read as Node's `os` and V8's `Date`
+//! read it, so system.txt's lines keep their form:
 //!
 //! - `os.cpus()`: libuv 1.46 (`uv_cpu_info`, src/unix/linux.c) counts the `cpuN` lines of
 //!   /proc/stat and takes each one's model from /proc/cpuinfo: the text after "model name\t: "
@@ -9,7 +10,7 @@
 //!   standard or daylight ("Eastern Standard Time", "Central European Summer Time"). There is no ICU
 //!   here: the common zones' names are CLDR's, below; any other zone is ICU's fallback, the offset
 //!   ("GMT+05:45").
-//! - `screen.getAllDisplays()`: the monitors as GDK gives them (their size in DIPs and their
+//! - The displays: the monitors as GDK gives them (their size in DIPs and their
 //!   scale), in GDK's order; the refresh rate is GDK's (mHz). Read on the GTK thread.
 
 use crate::host::system::DisplayLike;
@@ -201,7 +202,7 @@ pub fn long_zone_name(zone: &str, daylight: bool) -> Option<&'static str> {
     Some(if daylight { names.1 } else { names.0 })
 }
 
-/// `screen.getAllDisplays()` and the display of the window: GDK's monitors, on the GTK thread.
+/// Every display, and the display of the window: GDK's monitors, on the GTK thread.
 /// `window` is not used: the window's display is the one under its middle (GDK's
 /// `get_monitor_at_window` of the first visible window), found on the GTK thread.
 pub fn displays(_window: Option<isize>) -> Option<(Vec<DisplayLike>, Option<DisplayLike>)> {
@@ -238,7 +239,7 @@ pub fn displays(_window: Option<isize>) -> Option<(Vec<DisplayLike>, Option<Disp
     .flatten()
 }
 
-/// The WebKitGTK version, where Electron's stood in system.txt.
+/// The WebKitGTK version, system.txt's web view version.
 pub fn webkit_version() -> String {
     // SAFETY: webkit_get_*_version read constants of the library and may be called from any thread.
     let (major, minor, micro) = unsafe { (webkit2gtk::ffi::webkit_get_major_version(), webkit2gtk::ffi::webkit_get_minor_version(), webkit2gtk::ffi::webkit_get_micro_version()) };

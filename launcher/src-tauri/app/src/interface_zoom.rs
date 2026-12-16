@@ -1,14 +1,16 @@
-//! The launcher sized by the `interfaceZoom` setting (main/interface_zoom.ts in the Electron launcher).
+//! The launcher sized by the `interfaceZoom` setting (Settings > Interface Size).
 //!
-//! Sizes are JavaScript numbers there, and stay doubles here, with JavaScript's rounding, so a
-//! window comes out the same pixel for pixel.
+//! The window grows or shrinks around the same page room, so the page keeps its layout at every
+//! size (1406 x 821 at 110 %, 1154 x 679 at 90 % on Windows 11, the page 1264 x 711 CSS px
+//! throughout); the size used is the setting's or the biggest level that fits the screen's work
+//! area. Ctrl (Cmd on macOS) with + = - _ 0 and Ctrl + wheel change the setting, never the
+//! browser's own zoom. Sizes are doubles with JavaScript's rounding (`js_round`), as the page
+//! measures them, so a window comes out the same pixel for pixel at every level.
 
 use serde_json::Value;
 
-/// common/interface_zoom.ts: the setting's sizes in percent, as Chrome's zoom steps.
-// TODO(port): from ppo-common (interface_zoom.rs has the same two constants).
-pub const INTERFACE_ZOOM_LEVELS: [u32; 8] = [80, 90, 100, 110, 125, 150, 175, 200];
-pub const DEFAULT_INTERFACE_ZOOM: u32 = 100;
+// The setting's sizes in percent, as Chrome's zoom steps, and its default (shared with the page).
+use ppo_common::interface_zoom::{DEFAULT_INTERFACE_ZOOM, INTERFACE_ZOOM_LEVELS};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Size {
@@ -69,7 +71,7 @@ pub enum ZoomKey {
     Reset,
 }
 
-/// A key press as Electron's `before-input-event` gives it: `key` is the character the key types
+/// A key press before the page gets it: `key` is the character the key types
 /// with the modifiers held ("=", "+", "0"), as `KeyboardEvent.key`.
 #[derive(Debug, Clone, Default)]
 pub struct KeyInput {
@@ -123,7 +125,7 @@ pub fn page_size(bounds: Size, frame: Size, zoom: u32) -> Size {
 /// The window's bounds for a page of `page` CSS px at `zoom`, no smaller than `min`: centred where the window is now
 /// (`bounds`), and as big as the screen's work area at most, inside it.
 pub fn window_bounds_for(bounds: Rectangle, frame: Size, page: Size, zoom: u32, min: Size, work_area: Rectangle) -> Rectangle {
-    // (JavaScript's Math.min and Math.max, in the original's order: a minimum bigger than the room loses to the room.)
+    // (The minimum first, then the room: a minimum bigger than the room loses to the room.)
     let size = |page_side: f64, frame_side: f64, min_side: f64, room: f64| {
         (js_round(page_side * f64::from(zoom) / 100.0) + frame_side).max(min_side).min(room)
     };
@@ -140,18 +142,18 @@ pub fn window_bounds_for(bounds: Rectangle, frame: Size, page: Size, zoom: u32, 
     }
 }
 
-/// What `attachInterfaceZoom` asks of the window it sizes: Electron's BrowserWindow, in DIPs.
+/// What the zoom asks of the window it sizes, in DIPs.
 pub trait ZoomWindow {
-    /// The window's outer size minus its page's: `getSize()` minus `getContentSize()`.
+    /// The window's outer size minus its page's.
     fn frame(&self) -> Size;
     fn bounds(&self) -> Rectangle;
     fn set_bounds(&self, bounds: Rectangle);
-    /// `screen.getDisplayMatching(window.getBounds()).workArea`.
+    /// The work area of the screen the window is on.
     fn work_area(&self) -> Rectangle;
     fn set_minimum_size(&self, size: Size);
     fn is_maximized(&self) -> bool;
     fn is_full_screen(&self) -> bool;
-    /// `webContents.setZoomFactor`.
+    /// The page's zoom factor.
     fn set_zoom_factor(&self, factor: f64);
 }
 
@@ -174,7 +176,7 @@ pub struct InterfaceZoom {
 }
 
 impl InterfaceZoom {
-    /// `attachInterfaceZoom` up to its first `apply()`.
+    /// The zoom of a window just made, applied once.
     pub fn attach(window: &dyn ZoomWindow, setting: Value, enforce_minimum: bool) -> Self {
         let mut zoom = Self { enforce_minimum, setting, sized_for: DEFAULT_INTERFACE_ZOOM, sized: None };
         if enforce_minimum {
@@ -260,7 +262,7 @@ mod tests {
         KeyInput { key_down: true, key: k.to_string(), control, meta, alt, shift }
     }
 
-    // main/interface_zoom.test.ts, case for case.
+    // The setting's values, keys and sizes.
 
     #[test]
     fn snaps_a_stored_value_to_the_nearest_level_or_100_for_junk() {
@@ -372,7 +374,7 @@ mod tests {
         assert_eq!((small.width, small.height), (min.width, min.height));
     }
 
-    // attachInterfaceZoom itself, which the TypeScript has no test of: a window that records.
+    // The zoom on a window that records what it is told.
     struct FakeWindow {
         bounds: Cell<Rectangle>,
         work_area: Cell<Rectangle>,

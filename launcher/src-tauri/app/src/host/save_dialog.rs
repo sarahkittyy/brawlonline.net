@@ -1,12 +1,11 @@
-//! Electron's `dialog.showSaveDialog({ defaultPath, filters })` with no window, as main/setup.ts's
-//! `downloadLogs` asks it (`ppo-main`'s `AppForMain::show_save_dialog`).
+//! The save dialog (a default path and filters) with no window, as the logs' download asks it
+//! (`ppo-main`'s `AppForMain::show_save_dialog`), and the one a download of the page asks with.
 //!
-//! Windows: shell/browser/ui/file_dialog_win.cc `ShowSaveDialogSync` call for call (an
-//! IFileSaveDialog with FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST and FOS_OVERWRITEPROMPT; the default
-//! path's name typed in and its folder opened; the filters, the first that is not "every file"
-//! picked with its ending as the default one), as dialog.rs does for the open dialog. Not compared
-//! with Electron's on screen (the open dialog was, `tools/parity/dialog.mjs`). macOS and Linux:
-//! `rfd` (not built).
+//! Windows: an IFileSaveDialog set up as Chromium's file_dialog_win.cc `ShowSaveDialogSync` sets
+//! it up, call for call (FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST and FOS_OVERWRITEPROMPT; the
+//! default path's name typed in and its folder opened; the filters, the first that is not "every
+//! file" picked with its ending as the default one), as dialog.rs does for the open dialog. Linux:
+//! GTK's chooser (linux/dialogs.rs); macOS: `rfd`.
 
 use ppo_main::setup::{SaveDialogOptions, SaveDialogResult};
 
@@ -15,7 +14,7 @@ pub async fn show_save_dialog(options: SaveDialogOptions) -> SaveDialogResult {
     show(options, None, 0).await
 }
 
-/// The dialog Electron asks where a download goes with (webview_windows.rs `save_downloads`): its
+/// The dialog that asks where a download goes (webview_windows.rs `save_downloads`): its
 /// title the download's address, over the window `owner` (an HWND), which it holds until closed.
 #[cfg(windows)]
 pub async fn show_download_dialog(options: SaveDialogOptions, title: String, owner: isize) -> SaveDialogResult {

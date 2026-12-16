@@ -10,33 +10,34 @@ pub struct AppEnv {
     pub renderer_dir: PathBuf,
     /// The page bridge: dist/tauri/bridge.js.
     pub bridge_script: PathBuf,
-    /// util.ts `getAssetPath()`: the window's icons. The checkout's `assets`, or the install's
-    /// `resources\assets` (electron-builder.json's extraResources) in a build for the installer.
+    /// The window's icons. The checkout's `assets`, or the install's `resources\assets`
+    /// (electron-builder.json's extraResources) in a build for the installer.
     pub assets_dir: PathBuf,
-    /// Electron's `userData`: settings, sessions, the replay database, logs.
+    /// The profile folder (`userData`): settings, sessions, the replay database, logs.
     pub user_data_dir: PathBuf,
-    /// The extracted game assets the page shows as game-asset://cache/ (game_assets/setup.ts cacheRoot).
+    /// The extracted game assets the page shows as game-asset://cache/ (`<userData>/game-assets`,
+    /// or PPO_ASSET_CACHE).
     pub asset_cache_root: PathBuf,
     /// `--remote-debugging-port` for the page: PPO_REMOTE_DEBUGGING_PORT in test mode, else 9222 in
-    /// development (main.ts).
+    /// development.
     pub remote_debugging_port: Option<u16>,
-    /// main.ts `isDevelopment`: NODE_ENV=development or DEBUG_PROD=true (see `read` for when they
-    /// are read). Developer tools, the
-    /// "Inspect element" menu, Reload in the View menu, no minimum window size.
+    /// NODE_ENV=development or DEBUG_PROD=true (see `build_setting` for when they are read).
+    /// Developer tools, the "Inspect" menu, Reload in the View menu, no minimum window size.
     pub development: bool,
     /// START_MINIMIZED (any value): the window starts minimized instead of shown.
     pub start_minimized: bool,
-    /// Electron's `app.isPackaged`: an installed launcher, not a run from the checkout (`is_packaged`).
+    /// An installed launcher, not a run from the checkout (`is_packaged`).
     pub packaged: bool,
-    /// Electron's `app.getName()`.
+    /// The app's name (`app_name`).
     app_name: String,
-    /// common/test_mode.ts `active`: an unpackaged run, or PPO_TEST_MODE=1.
+    /// Test mode: an unpackaged run, or PPO_TEST_MODE=1.
     pub test_mode: bool,
-    /// electron-log's file level as main.ts sets it ("info" in development and test mode, else "warn").
+    /// main.log's level ("info" in development and test mode, else "warn").
     pub file_log_level: &'static str,
-    /// Electron's `app.getPath("exe")`.
+    /// The launcher's program.
     pub exe: PathBuf,
-    /// Electron's `app` as the modules read it (folders, locale, platform), from main.ts's first steps.
+    /// Who the app is, as the modules read it (folders, locale, platform), from the first steps
+    /// (`ppo_platform::startup`).
     pub app_info: ppo_core::AppInfo,
     /// `process.env.NODE_ENV === "production"` (see `development_settings` for when it is read).
     pub node_env_production: bool,
@@ -46,9 +47,8 @@ fn env_path(name: &str) -> Option<PathBuf> {
     std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
 }
 
-/// Electron's `app.isPackaged`: an installed launcher, not a run from the checkout. Electron tells
-/// by its program's name ("electron" when run from a checkout); here the build says it
-/// (`PPO_PACKAGED=1` when the installer's build is made: work package 23). A build that is not one
+/// An installed launcher, not a run from the checkout. The build says it (`PPO_PACKAGED=1` when the
+/// installer's build is made: packaging/*/package.mjs). A build that is not one
 /// can be told to behave as one (`PPO_PRETEND_PACKAGED=1`), to try what only an installed launcher
 /// does: the single instance lock, the profile folder's name.
 pub fn is_packaged() -> bool {
@@ -63,11 +63,10 @@ pub fn is_packaged_build() -> bool {
     option_env!("PPO_PACKAGED") == Some("1")
 }
 
-/// What the Electron launcher's build wrote into its code as it was when built
-/// (.erb/configs/webpack.config.main.prod.ts EnvironmentPlugin): NODE_ENV, DEBUG_PROD and
-/// START_MINIMIZED. An installed launcher does not read them from the player's environment, and
-/// its release build has none of them set. So here: a packaged build has what it was built with,
-/// a run from the checkout reads them as `npm start` does.
+/// NODE_ENV, DEBUG_PROD and START_MINIMIZED. An installed launcher does not read them from the
+/// player's environment: a packaged build has what it was built with (the release build sets
+/// NODE_ENV=production and none of the others), a run from the checkout reads them from its
+/// environment.
 fn build_setting(packaged: bool, at_run: &str, at_build: Option<&'static str>) -> Option<String> {
     if packaged {
         at_build.map(str::to_string)
@@ -76,7 +75,7 @@ fn build_setting(packaged: bool, at_run: &str, at_build: Option<&'static str>) -
     }
 }
 
-/// `process.env.NODE_ENV === "development"` and `process.env.DEBUG_PROD === "true"`, for
+/// NODE_ENV is "development", and DEBUG_PROD is "true", for
 /// `ppo_platform::startup::StartInput`.
 pub fn development_settings(packaged: bool) -> (bool, bool) {
     (
@@ -86,7 +85,7 @@ pub fn development_settings(packaged: bool) -> (bool, bool) {
 }
 
 impl AppEnv {
-    /// `prepared`: what main.ts's first steps worked out (`ppo_platform::startup`): who the app is,
+    /// `prepared`: what the first steps worked out (`ppo_platform::startup`): who the app is,
     /// its profile folder, test mode.
     pub fn read(prepared: &ppo_platform::startup::Prepared) -> Self {
         let launcher_dir = env_path("PPO_LAUNCHER_DIR")
@@ -122,13 +121,13 @@ impl AppEnv {
         }
     }
 
-    /// Electron's `app.getName()`: the product's name, with "-dev" when run from the checkout
-    /// (main.ts `app.setName`). It is the window's title and part of the page's user agent.
+    /// The product's name, with "-dev" when run from the checkout. It is the window's title and
+    /// part of the page's user agent.
     pub fn app_name(&self) -> String {
         self.app_name.clone()
     }
 }
 
-/// common/product.ts PRODUCT_NAME.
+/// The product's name (the page's is src/common/product.ts PRODUCT_NAME).
 #[cfg(target_os = "macos")]
 pub const PRODUCT_NAME: &str = "Brawl Online";

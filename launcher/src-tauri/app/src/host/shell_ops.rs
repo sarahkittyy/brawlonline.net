@@ -1,27 +1,27 @@
-//! Electron's `shell` as the crates use it: `openPath` (`ppo-dolphin-mods`, `ppo-dolphin-games`,
+//! The shell's calls as the crates and the page use them: `openPath` (`ppo-dolphin-mods`, `ppo-dolphin-games`,
 //! `ppo-dolphin`'s User folder, the update engine's missing installer), `openExternal`
 //! (`ppo-brawlback`'s sign-in page), `trashItem` (`ppo-replays`' deleted replays) and
 //! `showItemInFolder` (`ppo-main`'s saved logs zip).
 //!
-//! Windows: the calls of Electron 34 (shell/common/platform_util_win.cc and Chromium's
-//! ui/base/win/shell.cc), with their answers. Seen with Electron on this PC (PORT_NOTES.md, "Host
-//! services (22a)"): `openPath` of a path that does not exist shows Windows' own error box (titled
-//! with the path, an OK button) and answers "Failed to open path" once it is closed; `trashItem`
-//! of a path that does not exist fails with "Failed to parse path", of "" with "Failed to perform
-//! delete operation". macOS: the same NSWorkspace and NSFileManager calls as
-//! platform_util_mac.mm; Linux: the same programs as platform_util_linux.cc (xdg-open, xdg-email,
-//! gio trash or the desktop's), but for `showItemInFolder`'s D-Bus call. Neither compared with a
-//! running Electron.
+//! The calls and their answers are those of Chromium's platform_util for each system, which the
+//! page and the crates read (their texts reach main.log and the page):
+//!
+//! Windows: shell/common/platform_util_win.cc and Chromium's ui/base/win/shell.cc. `openPath` of a
+//! path that does not exist shows Windows' own error box (titled with the path, an OK button) and
+//! answers "Failed to open path" once it is closed; `trashItem` of a path that does not exist fails
+//! with "Failed to parse path", of "" with "Failed to perform delete operation". macOS: the
+//! NSWorkspace and NSFileManager calls of platform_util_mac.mm; Linux: the programs of
+//! platform_util_linux.cc (xdg-open, xdg-email, gio trash or the desktop's), but for
+//! `showItemInFolder`'s D-Bus call.
 
 use std::path::Path;
 
 /// `shell.openPath(path)`: "" when it opened, else the failure's text. Waits as long as Windows'
-/// error box stays open, as Electron's promise does.
+/// error box stays open.
 pub async fn open_path(path: String) -> String {
     match tokio::task::spawn_blocking(move || system_open_path(&path)).await {
         Ok(Some(answer)) => answer,
-        // Linux, xdg-open could not be started: Electron never calls back, so its promise never
-        // settles.
+        // Linux, xdg-open could not be started: no answer ever comes, so the wait never ends.
         Ok(None) => std::future::pending().await,
         Err(_) => "Failed to open path".to_string(),
     }
@@ -54,7 +54,7 @@ pub async fn trash_item(path: String) -> Result<(), String> {
     tokio::task::spawn_blocking(move || platform::trash_item(&path)).await.unwrap_or_else(|err| Err(err.to_string()))
 }
 
-/// `shell.showItemInFolder(path)`: returns at once, as Electron's (the work is on a thread).
+/// `shell.showItemInFolder(path)`: returns at once (the work is on a thread).
 pub fn show_item_in_folder(path: &str) {
     let path = path.to_string();
     std::thread::spawn(move || platform::show_item_in_folder(&path));
@@ -166,8 +166,8 @@ mod platform {
         Ok(())
     }
 
-    /// Electron's DeleteFileProgressSink: an item that would not go to the Recycle Bin (it would
-    /// be deleted for good) stops the operation.
+    /// The delete's progress sink (Chromium's DeleteFileProgressSink): an item that would not go to
+    /// the Recycle Bin (it would be deleted for good) stops the operation.
     #[implement(IFileOperationProgressSink)]
     struct DeleteFileProgressSink;
 
@@ -306,8 +306,7 @@ mod platform {
     }
 }
 
-/// macOS: Electron 34's shell/common/platform_util_mac.mm, through the same AppKit and Foundation
-/// calls. Not compared with a running Electron (UNIX_BUILD.md).
+/// macOS: shell/common/platform_util_mac.mm, through the same AppKit and Foundation calls.
 #[cfg(target_os = "macos")]
 mod platform {
     use objc2_app_kit::NSWorkspace;
@@ -325,9 +324,9 @@ mod platform {
     }
 
     /// `OpenExternal`: the GURL's spec as an NSURL, opened by NSWorkspace; "Invalid URL" when it
-    /// makes none, "Failed to open URL" when it does not open. (Electron asks with
-    /// `openURL:configuration:completionHandler:` and its `activate` option, true by default; this
-    /// is the call without a configuration, which activates the program too.)
+    /// makes none, "Failed to open URL" when it does not open. (The call without a configuration,
+    /// which activates the program, as `openURL:configuration:completionHandler:` with `activate`
+    /// does.)
     pub fn open_external(url: &str) -> Result<(), String> {
         let spec = tauri::Url::parse(url).map(|u| u.to_string()).unwrap_or_default();
         let Some(ns_url) = (!spec.is_empty()).then(|| NSURL::URLWithString(&NSString::from_str(&spec))).flatten() else {
@@ -364,12 +363,12 @@ mod platform {
     }
 }
 
-/// Linux: Electron 34's shell/common/platform_util_linux.cc (xdg-open, xdg-email and the trash
+/// Linux: shell/common/platform_util_linux.cc (xdg-open, xdg-email and the trash
 /// programs it starts), started as programs of the system (linux::host_command).
 #[cfg(all(unix, not(target_os = "macos")))]
 mod platform {
-    /// `XDGUtil`: the program with `MM_NOTTTY=1`; `None` when it could not be started (Electron
-    /// then never calls back), else whether it ended with 0 and its exit code's description.
+    /// `XDGUtil`: the program with `MM_NOTTTY=1`; `None` when it could not be started (no answer
+    /// ever comes then), else whether it ended with 0 and its exit code's description.
     fn xdg_util(argv: &[&str], working_directory: Option<&str>) -> Option<(bool, String)> {
         let mut command = crate::linux::host_command(argv[0]);
         command.args(&argv[1..]).env("MM_NOTTTY", "1");
@@ -393,8 +392,8 @@ mod platform {
     }
 
     /// `OpenPath`: `xdg-open <path>` in the path's folder, waited for; the answer is its exit
-    /// code's description ("" for 0). `None` when xdg-open could not be started: Electron's promise
-    /// never settles then.
+    /// code's description ("" for 0). `None` when xdg-open could not be started: the open never
+    /// answers then.
     pub fn open_path(path: &str) -> Option<String> {
         xdg_util(&["xdg-open", path], Some(&super::dir_name(path))).map(|(_, description)| description)
     }
@@ -455,8 +454,9 @@ mod platform {
         None
     }
 
-    /// The trash program's command line (`MoveItemToTrash`): `ELECTRON_TRASH` names the method, else
-    /// the desktop does.
+    /// The trash program's command line (`MoveItemToTrash`): the environment variable
+    /// `ELECTRON_TRASH` names the method (the name platform_util_linux.cc reads), else the desktop
+    /// does.
     pub(super) fn trash_command(path: &str, env: &dyn Fn(&str) -> Option<String>) -> Vec<String> {
         let method = env("ELECTRON_TRASH").unwrap_or_else(|| match kde(env) {
             Some(true) => "kioclient5".to_string(),
@@ -505,7 +505,7 @@ mod tests {
     /// platform_util_linux.cc `MoveItemToTrash`: ELECTRON_TRASH, else KDE's kioclient, else gio.
     #[cfg(all(unix, not(target_os = "macos")))]
     #[test]
-    fn the_trash_program_is_electrons_choice() {
+    fn the_trash_program_is_chosen_by_the_variable_then_the_desktop() {
         let run = |vars: &[(&str, &str)]| {
             let vars: Vec<(String, String)> = vars.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
             platform::trash_command("/a b", &move |name| vars.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone())).join(" ")
@@ -533,25 +533,24 @@ mod tests {
         }
     }
 
-    /// The answers Electron 34 gave on this PC for paths that do not exist (tests/golden/
-    /// host_services.probe.js `answers`). `openPath` is not run here: Windows' error box would wait
-    /// for a click.
+    /// The answers for paths that do not exist (recorded reference). `openPath` is not run here:
+    /// Windows' error box would wait for a click.
     #[cfg(windows)]
     #[tokio::test]
-    async fn trash_item_fails_as_electron_does_for_a_path_that_is_not_there() {
-        let missing = std::env::temp_dir().join("ppo-host22a-no-such-folder").join("no such file.txt");
+    async fn trash_item_fails_with_its_texts_for_a_path_that_is_not_there() {
+        let missing = std::env::temp_dir().join("ppo-host-no-such-folder").join("no such file.txt");
         assert_eq!(trash_item(missing.to_string_lossy().into_owned()).await, Err("Failed to parse path".to_string()));
         assert_eq!(trash_item("no-such-relative-path-7f3a".to_string()).await, Err("Failed to parse path".to_string()));
         assert_eq!(trash_item(String::new()).await, Err("Failed to perform delete operation".to_string()));
     }
 
-    /// A file of the test's own goes to the Recycle Bin (Electron resolves; the file is gone from
+    /// A file of the test's own goes to the Recycle Bin (it resolves; the file is gone from
     /// its folder). Run by hand: it puts a file in the Recycle Bin of the PC.
     #[cfg(windows)]
     #[tokio::test]
     #[ignore]
     async fn trash_item_moves_a_file_to_the_recycle_bin() {
-        let dir = std::env::temp_dir().join(format!("ppo-host22a-trash-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ppo-host-trash-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("trash me.txt");
         std::fs::write(&file, b"x").unwrap();

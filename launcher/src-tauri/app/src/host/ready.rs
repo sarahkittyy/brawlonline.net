@@ -1,15 +1,15 @@
-//! Electron's `app.whenReady()`: a promise every module may wait on, kept once the app is ready.
+//! The app's readiness: a wait every module may take, ended once the app is ready.
 //! Several crates take it (`ppo-brawlback`'s `when_ready`, `ppo-game-assets`' `when_ready`), and
 //! `ppo-dolphin-games` and `ppo-accounts` have work the app starts at that moment
-//! (`GamesHandle::when_ready()`, `prefetch_at_start`). [`WhenReady::set`] is called once, where
-//! main.ts's `await app.whenReady()` returns: Tauri's `setup` (main.rs).
+//! (`GamesHandle::when_ready()`, `prefetch_at_start`). [`WhenReady::set`] is called once, in
+//! Tauri's `setup` (main.rs), after the modules are installed and before the window is made.
 
 use futures::future::BoxFuture;
 use futures::FutureExt;
 use std::sync::Arc;
 use tokio::sync::watch;
 
-/// `app.whenReady()`, shared.
+/// The readiness, shared.
 #[derive(Clone)]
 pub struct WhenReady {
     tx: Arc<watch::Sender<bool>>,
@@ -27,17 +27,17 @@ impl WhenReady {
     }
 
     /// The app is ready: every wait ends, and every later one ends at once. A second call does
-    /// nothing (Electron's `ready` comes once).
+    /// nothing (the app is ready once).
     pub fn set(&self) {
         self.tx.send_if_modified(|ready| !std::mem::replace(ready, true));
     }
 
-    /// `app.isReady()`.
+    /// Whether the app is ready.
     pub fn is_ready(&self) -> bool {
         *self.tx.borrow()
     }
 
-    /// `app.whenReady()`: a future that ends once the app is ready.
+    /// A future that ends once the app is ready.
     pub fn wait(&self) -> BoxFuture<'static, ()> {
         let mut rx = self.tx.subscribe();
         async move {
@@ -48,7 +48,7 @@ impl WhenReady {
         .boxed()
     }
 
-    /// `() => app.whenReady()`, as `ppo-brawlback`'s `BrawlbackSetup::when_ready` takes it.
+    /// The wait as a function, as `ppo-brawlback`'s `BrawlbackSetup::when_ready` takes it.
     pub fn as_fn(&self) -> Arc<dyn Fn() -> BoxFuture<'static, ()> + Send + Sync> {
         let this = self.clone();
         Arc::new(move || this.wait())

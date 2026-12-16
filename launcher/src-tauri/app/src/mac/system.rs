@@ -1,4 +1,5 @@
-//! What system.txt reads of the Mac (host/system.rs), as Node and Electron read it there.
+//! What system.txt reads of the Mac (host/system.rs), read as Node's `os` and V8's `Date` read it,
+//! so system.txt's lines keep their form:
 //!
 //! - `os.cpus()`: libuv 1.46 (`uv_cpu_info`, src/unix/darwin.c) takes the model from the sysctl
 //!   `machdep.cpu.brand_string` ("Apple M4 Max") and one entry per processor the kernel counts
@@ -7,7 +8,7 @@
 //! - The zone's name in `new Date().toString()`: V8 asks ICU for the zone's long name in English,
 //!   standard or daylight ("Eastern Standard Time"). Foundation's `NSTimeZone` reads the same CLDR
 //!   names (through the system's ICU) for the same zone (`TZ` first, as V8 reads it).
-//! - `screen.getAllDisplays()`: `NSScreen.screens` in their order, each its frame in points (DIPs),
+//! - The displays: `NSScreen.screens` in their order, each its frame in points (DIPs),
 //!   its backing scale and its refresh rate (`maximumFramesPerSecond`, macOS 12+), its id the
 //!   display's `NSScreenNumber` (Chromium's display id on macOS). The window's own screen is its
 //!   NSWindow's.
@@ -77,7 +78,7 @@ pub fn zone_name() -> String {
     zone.localizedName_locale(style, Some(&locale)).map(|name| name.to_string()).unwrap_or_else(|| zone.name().to_string())
 }
 
-/// A screen as Electron gives it.
+/// A screen as system.txt lists it.
 fn display_like(screen: &NSScreen) -> DisplayLike {
     let frame = screen.frame();
     let description = screen.deviceDescription();
@@ -104,7 +105,7 @@ fn display_like(screen: &NSScreen) -> DisplayLike {
     }
 }
 
-/// `screen.getAllDisplays()` and the main window's screen. Read on the main thread.
+/// Every display, and the main window's screen. Read on the main thread.
 pub fn displays(_window: Option<isize>) -> Option<(Vec<DisplayLike>, Option<DisplayLike>)> {
     super::on_main(|mtm| {
         let all: Vec<DisplayLike> = NSScreen::screens(mtm).iter().map(|screen| display_like(&screen)).collect();
@@ -118,7 +119,7 @@ pub fn displays(_window: Option<isize>) -> Option<(Vec<DisplayLike>, Option<Disp
     })
 }
 
-/// The WebKit the page runs in, where Electron's version stood in system.txt ("WebKit 621.1.15").
+/// The WebKit the page runs in, system.txt's web view version ("WebKit 621.1.15").
 pub fn webkit_version() -> Option<String> {
     // SAFETY: NSBundle's class methods and an Info.plist value read as a string.
     unsafe {

@@ -1,5 +1,5 @@
-//! Where this process's log lines go (main.log, as electron-log wrote it: `ppo_platform::log`), and
-//! the error box electron-log showed for an error nothing caught.
+//! Where this process's log lines go (main.log, in electron-log's line format: `ppo_platform::log`),
+//! and the error box shown for an error nothing caught.
 
 use ppo_core::log::{Line, Sink};
 use ppo_platform::log::Log;
@@ -17,7 +17,7 @@ impl AppLog {
         let app_log = Arc::new(Self { log });
         ppo_core::log::set_sink(app_log.clone());
         let _ = APP_LOG.set(app_log.clone());
-        // electron-log: `showErrorBox("A JavaScript error occurred in the browser process", error.stack)`.
+        // A panic: its stack in the error box, under the title this box has always had.
         let previous = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
             previous(info);
@@ -33,8 +33,7 @@ impl Sink for AppLog {
     }
 }
 
-/// Electron's `dialog.showErrorBox(title, content)`: a box with an error mark and an OK button,
-/// which the caller waits in.
+/// An error box: an error mark, the title, the content and an OK button, which the caller waits in.
 pub fn error_box(title: &str, content: &str) {
     #[cfg(windows)]
     windows_error_box(title, content);
@@ -44,8 +43,8 @@ pub fn error_box(title: &str, content: &str) {
     }
 }
 
-/// Electron on Windows: a task dialog titled "Error" with the title as its text and the content
-/// under it (shell/browser/ui/message_box_win.cc `ShowErrorBox`). The call is looked up when it is
+/// Windows: a task dialog titled "Error" with the title as its text and the content under it (the
+/// layout of Chromium's message_box_win.cc `ShowErrorBox`). The call is looked up when it is
 /// needed: it is in version 6 of the common controls only, which a test program is not built for.
 #[cfg(windows)]
 fn windows_error_box(title: &str, content: &str) {
@@ -83,7 +82,7 @@ fn windows_error_box(title: &str, content: &str) {
         width: u32,
     }
     const TDF_SIZE_TO_CONTENT: u32 = 0x0100_0000;
-    // Electron's box closes with Escape, its X button and WM_CLOSE (seen with the Electron launcher).
+    // The box closes with Escape, its X button and WM_CLOSE.
     const TDF_ALLOW_DIALOG_CANCELLATION: u32 = 0x0008;
     const TDCBF_OK_BUTTON: u32 = 1;
     // TD_ERROR_ICON: MAKEINTRESOURCEW(-2).

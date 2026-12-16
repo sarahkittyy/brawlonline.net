@@ -1,7 +1,13 @@
-//! The launcher's menus (main/menu.ts `MenuBuilder` in the Electron launcher) and what their items do.
+//! The launcher's menus and what their items do.
 //!
-//! Windows and Linux: File, View and Window in a menu bar that is hidden until Alt is pressed
-//! (`autoHideMenuBar`); its accelerators work all the same. macOS: the application menu.
+//! Windows and Linux: File (Open Ctrl+O, Close Ctrl+W), View (Toggle Full Screen F11; in development
+//! Reload Ctrl+R and Toggle Developer Tools Alt+Ctrl+I) and Window (Always on Top for Streams), in a
+//! menu bar that is hidden until Alt is pressed and hides again when its menu closes; its
+//! accelerators work all the same. macOS: the application menu, File, Edit, View and Window.
+//!
+//! The page sees every key first: an accelerator, Alt alone or Alt with a menu's letter acts only
+//! when the page did not `preventDefault` it (`PageKey`). F10 does nothing. In development F12,
+//! Ctrl+Shift+I and F5 (developer tools, reload) are taken before the page (`before_the_page`).
 
 #[cfg(target_os = "macos")]
 use crate::env::PRODUCT_NAME;
@@ -66,7 +72,7 @@ impl Action {
             Action::Preferences => "app-preferences",
             Action::OpenAppSettingsFolder => "app-settings-folder",
             Action::Quit => "app-quit",
-            // menu.ts gives this one its id.
+            // The id the item has always had.
             Action::ReopenWindow => "macos-window-toggle",
         }
     }
@@ -87,16 +93,15 @@ pub fn accelerator(development: bool, key: &str, control: bool, alt: bool, shift
         ("F11", false, false, false) => Some(Action::ToggleFullScreen),
         ("R", true, false, false) if development => Some(Action::Reload),
         ("I", true, true, false) if development => Some(Action::ToggleDevTools),
-        // electron-debug, which main.ts loads in development: F12 and Ctrl+Shift+I open the
-        // developer tools, F5 reloads.
+        // Development's own keys: F12 and Ctrl+Shift+I open the developer tools, F5 reloads.
         ("F12", false, false, false) | ("I", true, false, true) if development => Some(Action::ToggleDevTools),
         ("F5", false, false, false) if development => Some(Action::Reload),
         _ => None,
     }
 }
 
-/// electron-debug's keys (development: F12, Ctrl+Shift+I, F5), which it takes in `before-input-event`,
-/// before the page sees them. The menu's own accelerators wait for the page (`PageKey`).
+/// Development's own keys (F12, Ctrl+Shift+I, F5), taken before the page sees them. The menu's own
+/// accelerators wait for the page (`PageKey`).
 pub fn before_the_page(key: &str, control: bool, alt: bool, shift: bool) -> bool {
     matches!((key, control, alt, shift), ("F12", false, false, false) | ("I", true, false, true) | ("F5", false, false, false))
 }
@@ -111,9 +116,9 @@ pub fn key_name(key_code: u32) -> Option<String> {
     }
 }
 
-/// A key the page did not `preventDefault` (launcher/src/tauri/bridge/like_electron.ts): Chromium then
-/// hands it to the window (Electron's root_view.cc `HandleKeyEvent`), whose menu bar opens for Alt
-/// alone or Alt with a menu's letter, and whose menu runs the item the key is the accelerator of.
+/// A key the page did not `preventDefault`, told by the bridge (`ppo:menuKey`) after the page's
+/// listeners: the window's menu bar opens for Alt alone or Alt with a menu's letter, and its menu
+/// runs the item the key is the accelerator of. So a page that handles a key itself keeps it.
 #[derive(Debug, Clone, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PageKey {
@@ -147,7 +152,7 @@ impl PageKey {
     }
 }
 
-/// The letters that open a menu with Alt held (the `&` of each label in `buildDefaultTemplate`).
+/// The letters that open a menu with Alt held (the `&` of each label in [`build`]).
 pub const MNEMONICS: [char; 3] = ['F', 'V', 'W'];
 
 fn item(app: &AppHandle, action: Action, label: &str, accelerator: Option<&str>) -> Result<MenuItem<tauri::Wry>> {
@@ -165,7 +170,7 @@ fn always_on_top(app: &AppHandle, host: &Host) -> Result<CheckMenuItem<tauri::Wr
     )?)
 }
 
-/// `buildDefaultTemplate`: the menu bar of the main window on Windows and Linux.
+/// The menu bar of the main window on Windows and Linux.
 #[cfg(not(target_os = "macos"))]
 pub fn build(app: &AppHandle, host: &Arc<Host>) -> Result<Menu<tauri::Wry>> {
     let file = Submenu::with_items(
@@ -250,7 +255,7 @@ pub fn build(app: &AppHandle, host: &Arc<Host>) -> Result<Menu<tauri::Wry>> {
     } else {
         Submenu::with_items(app, "View", true, &[&full_screen])?
     };
-    // Hidden and disabled until every window is closed (main.ts `window-all-closed`): Tauri's
+    // Hidden and disabled until every window is closed: Tauri's
     // items cannot be hidden, so it is added to the menu then and taken out when it is used.
     let window = Submenu::with_id_and_items(
         app,
@@ -274,7 +279,7 @@ pub fn build(app: &AppHandle, host: &Arc<Host>) -> Result<Menu<tauri::Wry>> {
 const WINDOW_MENU: &str = "window-menu";
 
 /// macOS, every window closed: the Window menu gets the item that opens the window again
-/// (main.ts `window-all-closed`: `macos-window-toggle` made visible and enabled).
+/// (`macos-window-toggle`).
 #[cfg(target_os = "macos")]
 pub fn offer_window_again(app: &AppHandle, offered: bool) {
     let Some(menu) = app.menu() else { return };
@@ -298,13 +303,13 @@ pub fn run(app: &AppHandle, host: &Arc<Host>, action: Action) {
     let main = crate::window::main_window(app);
     match action {
         Action::OpenReplay => {
-            // `dialog.showOpenDialog({ properties: ["openFile"] })`, then main.ts `playReplayAndShowStats`.
+            // The open dialog for one file, then the replay plays and its stats page shows.
             let host = host.clone();
             tauri::async_runtime::spawn(async move {
                 let options = crate::dialog::OpenDialogOptions { properties: vec!["openFile".into()], ..Default::default() };
                 let answer = crate::dialog::show_open_dialog(options).await;
                 if let Some(file) = answer.file_paths.first().filter(|_| !answer.canceled) {
-                    // menu.ts leaves the promise to itself: a failure is electron-log's "Unhandled rejection".
+                    // Nobody waits on the answer: a failure is logged as an "Unhandled rejection".
                     if let Err(err) = host.open_replay_file(file).await {
                         LOG.error(err.as_unhandled_rejection());
                     }
@@ -346,13 +351,13 @@ pub fn run(app: &AppHandle, host: &Arc<Host>, action: Action) {
             host.browser_windows.set_always_on_top(app, checked);
         }
         Action::Preferences => {
-            // main.ts `openPreferences`: the window again if it was closed, then the page's Settings
-            // (told at once, as in the original: a page that is still loading does not hear it).
+            // The window again if it was closed, then the page's Settings (told at once: a page that
+            // is still loading does not hear it).
             crate::window::reopen_main();
             host.deliver("openSettingsModal", &[json!({})]);
         }
         Action::OpenAppSettingsFolder => {
-            // `shell.openPath(app.getPath("userData"))`
+            // The profile folder in the system's file manager.
             let folder = host.env.user_data_dir.to_string_lossy().into_owned();
             tauri::async_runtime::spawn(crate::host::shell_ops::open_path(folder));
         }
@@ -376,8 +381,8 @@ fn find_check_item(menu: &Menu<tauri::Wry>, id: &str) -> Option<CheckMenuItem<ta
     None
 }
 
-/// main.ts `waitForMainWindow`: until the window's page has loaded, for 20 s at most; a wait of
-/// 10 s or more counts as failed even when the page did load.
+/// Waits until the window's page has loaded, for 20 s at most; a wait of 10 s or more counts as
+/// failed even when the page did load (its callers then log the timeout line).
 pub async fn wait_for_main_window() -> Result<(), &'static str> {
     let mut tries = 0;
     while !crate::window::did_finish_load() && tries < 200 {
@@ -414,7 +419,7 @@ mod tests {
     }
 
     #[test]
-    fn a_key_the_page_left_alone_runs_the_menus_item_but_not_electron_debugs() {
+    fn a_key_the_page_left_alone_runs_the_menus_item_but_not_the_development_keys() {
         let key = |key_code, control, alt, shift| PageKey { key_code, control, alt, shift, alt_alone: false };
         assert_eq!(key(70, false, true, false).menu_bar(), Some(Some('F')));
         assert_eq!(key(87, false, true, false).menu_bar(), Some(Some('W')));
@@ -427,7 +432,7 @@ mod tests {
         assert_eq!(key(122, false, false, false).action(false), Some(Action::ToggleFullScreen));
         assert_eq!(key(82, true, false, false).action(true), Some(Action::Reload));
         assert_eq!(key(73, true, true, false).action(true), Some(Action::ToggleDevTools));
-        // electron-debug's, taken before the page: not the page's to give.
+        // Development's own keys, taken before the page: not the page's to give.
         assert_eq!(key(123, false, false, false).action(true), None);
         assert_eq!(key(116, false, false, false).action(true), None);
         assert_eq!(key(73, true, false, true).action(true), None);

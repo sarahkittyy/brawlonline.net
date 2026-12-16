@@ -1,8 +1,8 @@
-//! A run from the checkout can show the window-level host services by themselves, to compare them
-//! with Electron's by hand (PORT_NOTES.md, "Host services (22a)", how each was checked):
+//! A run from the checkout can show the window-level host services by themselves, to check them
+//! by hand (the windows' class, owner, styles and size, the boxes' buttons and answers):
 //! `PPO_TRY_HOST_SERVICES=message-box,hand-over,open-path`. Never in an installed launcher. What
 //! each answered goes to stderr. `open-path` opens a path that does not exist (Windows shows its
-//! error box, as for Electron's `shell.openPath`); `PPO_TRY_OPEN_PATH` names it.
+//! error box, then the answer is "Failed to open path"); `PPO_TRY_OPEN_PATH` names it.
 
 use crate::host::message_box::MessageBox;
 use crate::host::Host;
@@ -32,8 +32,8 @@ pub fn run(host: &Arc<Host>) {
     });
 }
 
-/// `confirmAdoptGameFiles`' box on the window, then the replay question's without one: the same
-/// options as tests/golden/host_services.probe.js `message-box`.
+/// The adopt-game-files box on the window, then the replay question's without one, with the
+/// options `ppo-dolphin` gives them.
 async fn message_boxes(host: &Arc<Host>) {
     let adopt = MessageBox {
         kind: "question".into(),

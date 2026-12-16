@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# CI's entry to the Tauri launcher's macOS package (the macos job of .github/workflows/client.yml):
+# CI's entry to the launcher's macOS package (the macos job of .github/workflows/client.yml):
 # builds the page, its bridge and the program, then makes the signed app, the DMG, the updater zip
 # and latest-mac.yml (package.mjs; README.md says what each step does). <out dir> gets what is
-# published and nothing else, as with package-launcher-macos.sh: the DMG, the zip, their blockmaps
+# published and nothing else: the DMG, the zip, their blockmaps
 # and latest-mac.yml (the app bundle and the page's build stay in launcher/release/build/tauri-mac).
 #
 #   launcher/src-tauri/packaging/mac/package.sh <out dir> [arm64|x64]
 #
 # Run after `npm ci`, the rank badges, `npm run stage:plugin` and stamp-version.sh, with the Dolphin
 # bundle in launcher/release/dolphin (build-dolphin-macos.sh, signed with the same identity). The
-# environment is today's script's: MAC_SIGN_IDENTITY, MAC_SIGN_KEYCHAIN, APPLE_API_KEY_PATH,
+# environment: MAC_SIGN_IDENTITY, MAC_SIGN_KEYCHAIN, APPLE_API_KEY_PATH,
 # APPLE_API_KEY_ID, APPLE_API_ISSUER, MAC_NOTARY_SUBMIT.
 set -euo pipefail
 out="${1:?out dir}"

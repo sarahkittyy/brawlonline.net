@@ -1,4 +1,23 @@
-//! The launcher's main window (main/main.ts `createWindow` in the Electron launcher).
+//! The launcher's main window.
+//!
+//! The rules it keeps (players and the page rely on them):
+//! - Size: 1280 x 750 outer at start, in the middle of the primary screen's work area; neither size
+//!   nor place is remembered between runs. The Interface Size setting (interface_zoom.rs) grows the
+//!   window around the same page room (1264 x 711 on Windows 11) and sets its smallest size
+//!   (980 x 450 at 100 %; none in development). It is applied again after every load and at the end
+//!   of a move (Windows: `WM_EXITSIZEMOVE`; elsewhere 300 ms after the last move), as another screen
+//!   may not fit the size.
+//! - Shown at the page's first contentful paint (the bridge's `ppo:firstPaint`; at most 5 s after
+//!   the load), never white or empty; minimized instead with START_MINIMIZED.
+//! - Background `#1c1c1c` until the page applies its theme; the title is the app's name ("Brawl
+//!   Online-dev" from a checkout) and the page's `<title>` never changes it.
+//! - The menu bar of Windows and Linux is hidden and shown by Alt (menu.rs); macOS has the app's
+//!   menu and an overlay title bar (the page up to the window's top, the three buttons inset).
+//! - Closing the window quits the launcher on Windows and Linux; on macOS the launcher stays and the
+//!   Dock icon or the Window menu opens the window again (main.rs).
+//! - A link that would open a window (`window.open`, `target=_blank`) opens in the player's browser.
+//! - The user agent is fixed (`user_agent`), so servers and their logs see the same strings
+//!   whatever engine version the system's web view has.
 
 use crate::host::Host;
 use crate::interface_zoom::{InterfaceZoom, Rectangle, Size, ZoomKey, ZoomWindow};
@@ -14,7 +33,7 @@ const LOG: ppo_core::Scope = ppo_core::Scope::new("");
 
 pub const MAIN_WINDOW: &str = "main";
 
-// Neutral until the page applies the theme (main.ts BACKGROUND_COLOR).
+// Neutral until the page applies the theme.
 const BACKGROUND_COLOR: (u8, u8, u8) = (0x1c, 0x1c, 0x1c);
 
 /// The Chromium version the page names in its user agent and `Sec-CH-UA` brands. See `user_agent`.
@@ -35,7 +54,7 @@ pub fn scheme_url(scheme: &str, host: &str) -> String {
     }
 }
 
-/// The page `file` (in dist/renderer) as an app:// URL (main/app_scheme.ts `appSchemeUrl`).
+/// The page `file` (in dist/renderer) as an app:// URL.
 pub fn app_scheme_url(file: &str) -> String {
     format!("{APP_SCHEME}://{APP_HOST}/{file}")
 }
@@ -58,7 +77,7 @@ pub fn user_agent(app_name: &str, app_version: &str) -> String {
     )
 }
 
-/// What runs in the page before its own scripts: the bridge, where Electron ran the preload.
+/// What runs in the page before its own scripts: the bridge.
 fn initialization_script(app: &AppHandle, host: &Host) -> Result<String> {
     let bridge = std::fs::read_to_string(&host.env.bridge_script)
         .with_context(|| format!("the page bridge {}", host.env.bridge_script.display()))?;
@@ -86,7 +105,7 @@ fn initialization_script(app: &AppHandle, host: &Host) -> Result<String> {
         "driveCwds": drive_cwds,
         "syncUrl": scheme_url("ppo-sync", "localhost"),
         // For the one call the bridge writes out itself (a dropped File handed to the web view:
-        // bridge/electron.ts). The bridge keeps it to itself.
+        // src/tauri/bridge). The bridge keeps it to itself.
         "invokeKey": app.invoke_key(),
     });
     let page = app_scheme_url("");
@@ -107,15 +126,15 @@ static ZOOM: Mutex<Option<InterfaceZoom>> = Mutex::new(None);
 /// Counts the main window's moves, so that only the last of a run of them is acted on.
 static MOVES: AtomicU64 = AtomicU64::new(0);
 
-/// main.ts `didFinishLoad`: a main window's page has loaded once. Never cleared, as in main.ts: on
-/// macOS a window opened again counts as loaded from the start.
+/// A main window's page has loaded once. Never cleared: on macOS a window opened again counts as
+/// loaded from the start.
 static DID_FINISH_LOAD: AtomicBool = AtomicBool::new(false);
 
 pub fn app() -> Option<&'static (AppHandle, Arc<Host>)> {
     APP.get()
 }
 
-/// A main window is open or on its way (main.ts `mainWindow` is set as `createWindow` makes it).
+/// A main window is open or on its way (set as `create_window` starts).
 static OPENING: AtomicBool = AtomicBool::new(false);
 
 /// What the app and its host are, for what reaches the window from outside it.
@@ -123,13 +142,13 @@ pub fn set_app(app: &AppHandle, host: &Arc<Host>) {
     let _ = APP.set((app.clone(), host.clone()));
 }
 
-/// main.ts `clearTempFolder` as `createWindow` calls it: `<userData>/temp` emptied before the app
-/// has fully started and replays are being loaded for playback.
+/// `<userData>/temp` emptied before the app has fully started and replays are being loaded for
+/// playback.
 async fn clear_temp_folder_at_start(host: &Host) {
     let tmp_dir = host.env.user_data_dir.join("temp");
     let cleared = async {
-        // `rm(tmpDir, { recursive: true, force: true })`: a folder that is not there is fine. libuv's
-        // calls (ppo-common's `node_fs::rm`): a file another program holds open is left pending or EBUSY.
+        // Recursive and forced: a folder that is not there is fine. A file another program holds
+        // open is left pending or EBUSY (ppo-common's `node_fs::rm`).
         let options = ppo_common::node_fs::RmOptions { recursive: true, force: true, ..Default::default() };
         ppo_common::node_fs::rm(&tmp_dir, options).await.map_err(|err| err.message)?;
         tokio::fs::create_dir_all(&tmp_dir).await.map_err(|err| ppo_platform::node_error::message(&err, "mkdir", &tmp_dir, None))
@@ -140,14 +159,12 @@ async fn clear_temp_folder_at_start(host: &Host) {
     }
 }
 
-/// main.ts `createWindow`: resolves once the window is made (its page still loads). The settings
-/// it starts with live in the settings module, which the old main process still has: the window
-/// waits for it, as the page itself does (its first call, `getAppBootstrapSync`, is answered there
-/// too).
+/// Makes the main window: resolves once the window is made (its page still loads). It waits for
+/// the settings module's settings (the zoom, hardware acceleration, the page storage's marker).
 pub async fn create_window(app: &AppHandle, host: &Arc<Host>) {
     OPENING.store(true, Ordering::SeqCst);
     let settings = host.app_settings().await;
-    // main.ts `legacyLocalStorage.start()` before the page loads (this launcher always serves app://).
+    // The page storage of earlier launcher versions is read before the page loads (legacy_storage.rs).
     crate::legacy_storage::start(&host.env.user_data_dir, settings.renderer_storage_moved).await;
     // clear temp files safely before the app has fully started and replays are being loaded for playback
     clear_temp_folder_at_start(host).await;
@@ -168,7 +185,7 @@ pub async fn create_window(app: &AppHandle, host: &Arc<Host>) {
     }
 }
 
-/// main.ts `createWindow`. On the main thread.
+/// Makes the main window. On the main thread.
 fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSettings) -> Result<()> {
     let page = app_scheme_url("index.html");
     let title = host.env.app_name();
@@ -184,7 +201,7 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
     let for_links = host.clone();
     let page_prefix = app_scheme_url("");
     let mut builder = WebviewWindowBuilder::new(app, MAIN_WINDOW, start)
-        // Electron's window is titled with the app's name, and main.ts keeps the page from changing it.
+        // Titled with the app's name; the page's own title never replaces it.
         .title(&title)
         // Sized and placed below, once the frame around the page can be measured.
         .inner_size(1264.0, 711.0)
@@ -193,11 +210,11 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
         .background_color(tauri::window::Color(BACKGROUND_COLOR.0, BACKGROUND_COLOR.1, BACKGROUND_COLOR.2, 255))
         .user_agent(&user_agent(&title, &version))
         .data_directory(host.env.user_data_dir.join("webview"))
-        // The page handles what is dragged over it itself, as in Electron (react-dropzone); Tauri's
-        // own handler would keep those events from it.
+        // The page handles what is dragged over it itself (react-dropzone); Tauri's own handler
+        // would keep those events from it.
         .disable_drag_drop_handler()
         .initialization_script(&initialization_script(app, host)?)
-        // main.ts setWindowOpenHandler: a link that would open a window opens in the player's browser.
+        // A link that would open a window opens in the player's browser.
         .on_new_window(move |url, _features| {
             for_links.open_external(url.as_str());
             NewWindowResponse::Deny
@@ -206,12 +223,12 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
             if payload.event() != PageLoadEvent::Finished || !payload.url().as_str().starts_with(&page_prefix) {
                 return;
             }
-            // interface_zoom.ts `did-finish-load`: the zoom is set again on every load.
+            // The zoom is set again on every load.
             apply_zoom();
             DID_FINISH_LOAD.store(true, Ordering::SeqCst);
-            // main.ts `ready-to-show` is the page's first paint with something in it, which the
-            // bridge tells (`first_paint`). Should it never come (no bridge), the window is shown
-            // all the same a while after the load, rather than never.
+            // The window shows at the page's first paint with something in it, which the bridge
+            // tells (`first_paint`). Should it never come (no bridge), the window is shown all the
+            // same a while after the load, rather than never.
             tauri::async_runtime::spawn(async {
                 tokio::time::sleep(FIRST_PAINT_WAIT).await;
                 if !SHOWN.load(Ordering::SeqCst) {
@@ -220,19 +237,18 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
                 }
             });
         });
-    // menu.ts: the menu bar of Windows and Linux belongs to the window (hidden: `autoHideMenuBar`);
-    // the macOS one is the app's (main.rs).
+    // The menu bar of Windows and Linux belongs to the window (hidden until Alt); the macOS one is
+    // the app's (main.rs).
     #[cfg(not(target_os = "macos"))]
     {
         builder = builder.menu(crate::menu::build(app, host)?);
     }
     #[cfg(target_os = "macos")]
     {
-        // `titleBarStyle: "hiddenInset"`: no title bar, the page up to the window's top, the three
-        // buttons inset over it.
+        // No title bar: the page up to the window's top, the three buttons inset over it.
         builder = builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
         // The page's storage in a store of the profile's own (macOS 14+; mac/webview.rs), and
-        // WebKit's inspector only where Electron had DevTools (development).
+        // WebKit's inspector in development only.
         builder = builder
             .profile_identifier(crate::mac::webview::store_identifier(&host.env.user_data_dir))
             .devtools(host.env.development);
@@ -248,21 +264,21 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
     let window = builder.build().context("the main window")?;
     #[cfg(not(target_os = "macos"))]
     {
-        // `autoHideMenuBar: true`.
+        // Hidden until Alt.
         let _ = window.hide_menu();
     }
     place_at_start(app, &window, 1280.0, 750.0);
-    // attachInterfaceZoom: the window was made at its 100 % size and hidden; this sizes it before it shows.
+    // The window was made at its 100 % size and hidden; the zoom sizes it before it shows.
     *ZOOM.lock().unwrap() = Some(InterfaceZoom::attach(
         &Dips(&window),
         settings.interface_zoom.clone(),
         !host.env.development,
     ));
     window.on_window_event(|event| match event {
-        // The page's `screenX`, `outerWidth`... (bridge/like_electron.ts) follow the window.
+        // The page's `screenX`, `outerWidth`... (answered by the bridge) follow the window.
         WindowEvent::Moved(_) | WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
             tell_window_rect();
-            // interface_zoom.ts `moved`: another screen may not fit this size. Windows tells the end
+            // Another screen may not fit this size. Windows tells the end
             // of a move itself (webview_windows.rs); elsewhere it is the last of a run of moves.
             if matches!(event, WindowEvent::Moved(_)) && !cfg!(windows) {
                 let mine = MOVES.fetch_add(1, Ordering::SeqCst) + 1;
@@ -274,7 +290,7 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
                 });
             }
         }
-        // main.ts `closed`: `mainWindow = null`. (`didFinishLoad` stays set, as there.)
+        // The window is gone. (`DID_FINISH_LOAD` stays set.)
         WindowEvent::Destroyed => {
             *ZOOM.lock().unwrap() = None;
             OPENING.store(false, Ordering::SeqCst);
@@ -295,7 +311,7 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
     Ok(())
 }
 
-/// The window icon on Linux (util.ts `getWindowIcon`: assets/icon.png; Windows has the .ico's own
+/// The window icon on Linux (assets/icon.png; Windows has the .ico's own
 /// sizes, set in webview_windows.rs; macOS uses the bundle's icon). None where the assets aren't
 /// next to the build.
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -304,9 +320,9 @@ pub fn window_icon(host: &Host) -> Option<tauri::image::Image<'static>> {
     tauri::image::Image::from_bytes(&bytes).ok()
 }
 
-/// Electron makes a window of the size asked (its outer size, frame and all: the main window's is
-/// 1280 x 750) in the middle of the primary screen's work area. It keeps neither size nor place
-/// from one run to the next.
+/// Places a window of the size asked (its outer size, frame and all: the main window's is
+/// 1280 x 750) in the middle of the primary screen's work area. Neither size nor place is kept from
+/// one run to the next.
 pub fn place_at_start(app: &AppHandle, window: &WebviewWindow, width: f64, height: f64) {
     let area = app
         .primary_monitor()
@@ -332,8 +348,8 @@ pub fn place_at_start(app: &AppHandle, window: &WebviewWindow, width: f64, heigh
     });
 }
 
-/// The window as Electron's BrowserWindow measures it: in DIPs (pixels divided by the screen's
-/// scale), its bounds the outer ones.
+/// The window as the zoom measures it: in DIPs (pixels divided by the screen's scale), its bounds
+/// the outer ones.
 struct Dips<'a>(&'a WebviewWindow);
 
 impl Dips<'_> {
@@ -432,7 +448,7 @@ fn with_zoom(change: impl FnOnce(&mut InterfaceZoom, &dyn ZoomWindow) -> Option<
     });
 }
 
-/// interface_zoom.ts `apply`: after a page load, a move of the window.
+/// Applies the zoom: after a page load, a move of the window.
 pub fn apply_zoom() {
     with_zoom(|zoom, window| {
         zoom.apply(window);
@@ -440,12 +456,12 @@ pub fn apply_zoom() {
     });
 }
 
-/// Ctrl (Cmd on macOS) with + = - _ or 0 (interface_zoom.ts `before-input-event`).
+/// Ctrl (Cmd on macOS) with + = - _ or 0.
 pub fn zoom_key(key: ZoomKey) {
     with_zoom(move |zoom, window| Some(zoom.key(window, key)));
 }
 
-/// Ctrl + mouse wheel (interface_zoom.ts `zoom-changed`).
+/// Ctrl + mouse wheel.
 pub fn zoom_wheel(zoom_in: bool) {
     zoom_key(if zoom_in { ZoomKey::In } else { ZoomKey::Out });
 }
@@ -464,7 +480,7 @@ pub fn control_is_held() -> bool {
 }
 
 /// An event on its way to the page that the window acts on too: a change of the Interface Size
-/// setting (interface_zoom.ts `onSettingChange("interfaceZoom")`).
+/// setting.
 pub fn on_page_event(channel: &str, args: &[Value]) {
     if channel != "settings_settingChanged" {
         return;
@@ -478,15 +494,15 @@ pub fn on_page_event(channel: &str, args: &[Value]) {
     }
 }
 
-/// The main window has been shown (`ready-to-show` has come) since it was made.
+/// The main window has been shown (its page's first paint has come) since it was made.
 static SHOWN: AtomicBool = AtomicBool::new(false);
 
 /// How long after the page's load the window waits for its first paint, at most (`first_paint`).
 const FIRST_PAINT_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// main.ts `ready-to-show` (Electron emits it at the page's first visually non-empty paint): shown,
-/// or minimized with START_MINIMIZED. The bridge tells the page's first contentful paint
-/// (`ppo:firstPaint`), which WebView2 makes while the window is still hidden.
+/// The page's first paint with something in it: the window is shown, or minimized with
+/// START_MINIMIZED. The bridge tells the page's first contentful paint (`ppo:firstPaint`), which the
+/// web view makes while the window is still hidden (WebView2 tells the program nothing of a paint).
 pub fn first_paint() {
     let Some((app, host)) = APP.get() else { return };
     let (on_main, host) = (app.clone(), host.clone());
@@ -498,14 +514,14 @@ pub fn first_paint() {
     });
 }
 
-/// The main window's rectangle as Chromium gives it to its page in Electron (`screenX`, `screenY`,
-/// `outerWidth`, `outerHeight`): the window's outer bounds in DIPs.
+/// The main window's rectangle as the page reads it (`screenX`, `screenY`, `outerWidth`,
+/// `outerHeight`, answered by the bridge): the window's outer bounds in DIPs.
 pub fn main_window_rect() -> Option<[f64; 4]> {
     let (app, _) = APP.get()?;
     let window = main_window(app)?;
     let dips = Dips(&window);
-    // Maximized, Chromium's window is its screen's work area; Windows' own frame reaches past it
-    // by the width of the invisible borders.
+    // Maximized, the window is its screen's work area; Windows' own frame reaches past it by the
+    // width of the invisible borders.
     let bounds = if dips.is_maximized() && !dips.is_full_screen() { dips.work_area() } else { dips.bounds() };
     Some([bounds.x, bounds.y, bounds.width, bounds.height])
 }
@@ -551,14 +567,13 @@ pub fn main_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(MAIN_WINDOW)
 }
 
-/// main.ts `waitForMainWindow`'s condition.
+/// The main window's page has loaded once (what menu.rs waits for).
 pub fn did_finish_load() -> bool {
     DID_FINISH_LOAD.load(Ordering::SeqCst)
 }
 
 /// Opens the main window again after it was closed with the app still running (macOS: the Dock
-/// icon, the Window menu's item, Preferences, a link or a file opened): main.ts `createWindow`
-/// where `mainWindow` is null.
+/// icon, the Window menu's item, Preferences, a link or a file opened).
 pub fn reopen_main() {
     let Some((app, host)) = APP.get() else { return };
     if !OPENING.swap(true, Ordering::SeqCst) {
@@ -570,8 +585,8 @@ pub fn reopen_main() {
     }
 }
 
-/// main.ts, where a link or a file arrives while the window is there:
-/// `if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.focus();`
+/// A link or a file arrived while the window is there: the window is restored if minimized, and
+/// focused.
 pub fn restore_and_focus(app: &AppHandle) {
     let on_main = app.clone();
     let _ = app.run_on_main_thread(move || {
@@ -585,7 +600,7 @@ pub fn restore_and_focus(app: &AppHandle) {
             if window.is_minimized().unwrap_or(false) {
                 let _ = window.unminimize();
             }
-            // Electron: a window that is hidden is not focused.
+            // A window that is hidden is not focused.
             if window.is_visible().unwrap_or(false) {
                 let _ = window.set_focus();
             }
@@ -598,8 +613,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_user_agent_is_electrons() {
-        // What the Electron launcher's page answers for navigator.userAgent, run from the checkout.
+    fn the_user_agent_names_the_app_and_chrome_132() {
+        // The page's navigator.userAgent in a run from the checkout (recorded reference).
         if cfg!(windows) {
             assert_eq!(
                 user_agent("Brawl Online-dev", "0.1.0"),

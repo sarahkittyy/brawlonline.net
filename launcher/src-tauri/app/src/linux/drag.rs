@@ -1,8 +1,7 @@
-//! Files dragged out of the window on Linux (file_drag.rs): Electron's `webContents.startDrag`
-//! there (Chromium's GTK/X11 drag source) offers the files as `text/uri-list`, lets the target copy
-//! or link them, and draws the transparent picture it is given. Here a GTK drag of the window
-//! itself, started with the mouse press the page's drag began with (Wayland and X11 both want the
-//! event that started it).
+//! Files dragged out of the window on Linux (file_drag.rs): the files are offered as
+//! `text/uri-list`, the target may copy or link them, and nothing is drawn under the pointer. It
+//! is a GTK drag of the window itself, started with the mouse press the page's drag began with
+//! (Wayland and X11 both want the event that started it).
 
 use gtk::prelude::*;
 use std::cell::RefCell;
@@ -31,7 +30,7 @@ fn prepare(window: &gtk::Window) {
     }
     READY.with(|ready| ready.borrow_mut().push(window.clone()));
     window.connect_drag_begin(|_, context| {
-        // Electron is given a transparent picture: nothing is drawn under the pointer.
+        // A transparent picture: nothing is drawn under the pointer.
         if let Some(pixbuf) = gtk::gdk_pixbuf::Pixbuf::new(gtk::gdk_pixbuf::Colorspace::Rgb, true, 8, 1, 1) {
             pixbuf.fill(0);
             context.drag_set_icon_pixbuf(&pixbuf, 0, 0);

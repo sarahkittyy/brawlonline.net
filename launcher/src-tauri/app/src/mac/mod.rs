@@ -1,6 +1,6 @@
-//! The launcher on macOS: what Electron did there that Tauri's window and the system's WKWebView do
-//! not do by themselves (UNIX_BUILD.md, "What is missing for macOS and Linux"; linux/ is the Linux
-//! side, webview_windows.rs the Windows one).
+//! The launcher on macOS: what the launcher needs there that Tauri's window and the system's
+//! WKWebView do not do by themselves (the build and its open gaps: packaging/mac/README.md; linux/
+//! is the Linux side, webview_windows.rs the Windows one).
 //!
 //! - webview.rs: the web view's settings and events (its data store per profile, no context menu,
 //!   the paths of files dropped on the page, a test run's look into the page).
@@ -42,15 +42,14 @@ pub fn ns_window(window: &WebviewWindow, _mtm: MainThreadMarker) -> Option<&'sta
     unsafe { (pointer as *const NSWindow).as_ref() }
 }
 
-/// Electron's `win.setBounds({ x, y, width, height })` of the hand-over window, in DIPs (points
-/// from the top left of the main screen, as Electron's macOS screens are).
+/// The hand-over window's place and size, in DIPs (points from the top left of the main screen,
+/// as host/hand_over.rs gives them).
 pub fn place_hand_over(window: &WebviewWindow, x: f64, y: f64, width: f64, height: f64) {
     let _ = window.set_size(tauri::LogicalSize::new(width, height));
     let _ = window.set_position(tauri::LogicalPosition::new(x, y));
 }
 
-/// Electron's `win.showInactive()`: `[window orderFrontRegardless]` (native_window_mac.mm
-/// `ShowInactive`), in front of the others without making the launcher the active app or the window
+/// Shown without taking the keyboard: `[window orderFrontRegardless]`, in front of the others without making the launcher the active app or the window
 /// the key one, so the game keeps the keyboard.
 pub fn show_inactive(window: &WebviewWindow) {
     let window = window.clone();

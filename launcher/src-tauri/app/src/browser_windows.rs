@@ -1,6 +1,7 @@
-//! Web pages opened in windows of their own (main/browser_window_manager.ts `BrowserWindowManager`
-//! in the Electron launcher; the `openInNewBrowserWindow` endpoint). Made for a tournament's stream
-//! kept over the game: each has a "Window > Always on Top" item, and the main window's menu has one
+//! Web pages opened in windows of their own (the `openInNewBrowserWindow` endpoint). Made for a
+//! tournament's stream kept over the game: one window of 960 x 540 per address, titled as its page,
+//! with its own site profile (webview_windows.rs `external_environment`); links in it open in the
+//! player's browser; each has a "Window > Always on Top" item, and the main window's menu has one
 //! for all of them.
 
 use crate::host::Host;
@@ -13,7 +14,7 @@ use tauri::menu::{CheckMenuItem, Menu, Submenu};
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
-// browser_window_manager.ts BACKGROUND_COLOR "#1B0B28".
+// The launcher's dark purple, until the page draws.
 const BACKGROUND_COLOR: (u8, u8, u8) = (0x1b, 0x0b, 0x28);
 
 /// The windows' labels start with this.
@@ -106,7 +107,7 @@ impl BrowserWindows {
         .map_err(|err| format!("Error: {err}"))?;
         let item = built_rx.await.map_err(|_| "Error: the window was not made".to_string())??;
 
-        // `await win.loadURL(url)`, and only then is the window one that is asked for again.
+        // The load is waited for, and only then is the window one that is asked for again.
         match loaded_rx.await {
             Ok(Ok(())) => {
                 if let (Some(key), Some(_)) = (key, app.get_webview_window(&label)) {
@@ -116,8 +117,9 @@ impl BrowserWindows {
             }
             Ok(Err(err)) => {
                 log::error!("{err}");
-                // (Electron leaves the window that failed open and hidden; here it is closed, so
-                // that it does not keep the launcher running with no window to see.)
+                // The window that failed is closed, not left hidden: a hidden window would count
+                // as an open one and keep the launcher running after the main window is closed,
+                // with no window to see.
                 if let Some(window) = app.get_webview_window(&label) {
                     let _ = window.destroy();
                 }

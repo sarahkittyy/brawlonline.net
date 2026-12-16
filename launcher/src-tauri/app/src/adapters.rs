@@ -1,9 +1,8 @@
-//! The managers as the other crates take them (work package 22b): main/install_modules.ts hands
-//! the TypeScript objects themselves to each module's setup, and each crate asks for the calls it
-//! makes as a trait of its own. Each newtype here does what the original's call does; the
-//! TypeScript line each method stands for is written above it. (They belong in the crates that
-//! define the traits, as ppo-brawlback's `BrawlbackSettings` for `SettingsManager` is: PORT_NOTES.md
-//! "Needs from others".)
+//! The managers as the other crates take them: each crate asks for the calls it makes on the
+//! settings or accounts manager as a trait of its own, and each newtype here answers that trait
+//! from the manager. Each method's doc names the setting or the manager call it reads, in the
+//! page's names. (They could live in the crates that define the traits, as ppo-brawlback's
+//! `BrawlbackSettings` for `SettingsManager` does.)
 
 use futures::future::BoxFuture;
 use futures::FutureExt;
@@ -18,13 +17,12 @@ use ppo_settings::{SettingsError, SettingsManager};
 use ppo_spectate::setup::SpectateSettings;
 use serde_json::Value;
 
-/// A failed settings save as the error the original's `await settingsManager.updateSetting(...)`
-/// rejects with.
+/// A failed settings save as the error the caller is given.
 fn main_error(err: SettingsError) -> MainError {
     MainError { message: err.message.clone(), code: (!err.code.is_empty()).then(|| err.code.clone()) }
 }
 
-/// The settings manager as main/app_updater.ts uses it.
+/// The settings manager as ppo-main's app updater uses it.
 pub struct UpdaterSettingsOf(pub SettingsManager);
 
 impl UpdaterSettings for UpdaterSettingsOf {
@@ -45,7 +43,7 @@ impl UpdaterSettings for UpdaterSettingsOf {
     }
 }
 
-/// The settings as main/setup.ts reads them for system.txt, and the update's version it keeps.
+/// The settings as ppo-main's setup reads them for system.txt, and the update's version it keeps.
 pub struct SettingsForMainOf(pub SettingsManager);
 
 impl SettingsForMainOf {
@@ -67,7 +65,7 @@ impl SettingsForMain for SettingsForMainOf {
         match self.stored("interfaceZoom") {
             Value::Null => None,
             Value::Number(n) => n.as_f64(),
-            // (Not a number: the typed read's value; the original would write the text as it is.)
+            // (Not a number: the typed read's value.)
             _ => Some(self.0.get().settings.interface_zoom),
         }
     }
@@ -89,7 +87,7 @@ impl SettingsForMain for SettingsForMainOf {
     }
 }
 
-/// The settings manager as spectate/setup.ts uses it.
+/// The settings manager as ppo-spectate's setup uses it.
 pub struct SpectateSettingsOf(pub SettingsManager);
 
 impl SpectateSettings for SpectateSettingsOf {
@@ -110,8 +108,8 @@ impl SpectateSettings for SpectateSettingsOf {
     }
 }
 
-/// `result.error` of the accounts manager as dolphin/mods/setup.ts reads it: `code`, `status`
-/// (`=== 404`; 0 stands for none) and `message`.
+/// The accounts manager's error as ppo-dolphin-mods' setup reads it: `code`, `status` (it looks for
+/// 404; 0 stands for none) and `message`.
 fn failure(error: AccountsErrorBody) -> AccountsFailure {
     AccountsFailure { code: error.code, status: error.status.flatten().map_or(0.0, f64::from), message: error.message }
 }
@@ -121,7 +119,7 @@ fn value_of(result: AccountsResult<Js>) -> Result<Value, AccountsFailure> {
     result.map(|value| value.0.unwrap_or(Value::Null)).map_err(failure)
 }
 
-/// The accounts manager as dolphin/mods/setup.ts uses it.
+/// The accounts manager as ppo-dolphin-mods' setup uses it.
 pub struct ModsAccountsOf(pub AccountsManager);
 
 impl ModsAccounts for ModsAccountsOf {
@@ -165,7 +163,7 @@ impl ModsAccounts for ModsAccountsOf {
 /// ppo-dolphin-mods' result type (its `AccountsResult`).
 type AccountsResult2<T> = ppo_dolphin_mods::setup::AccountsResult<T>;
 
-/// The accounts manager as main/setup.ts uses it.
+/// The accounts manager as ppo-main's setup uses it.
 pub struct AccountsForMainOf(pub AccountsManager);
 
 impl AccountsForMain for AccountsForMainOf {
@@ -208,13 +206,13 @@ fn js_string(value: &Value) -> String {
 }
 
 /// A rejection of another crate's call as the Dolphin manager's error. (The manager's error has no
-/// free name: a name other than "Error" is lost; PORT_NOTES.md, "Found at the switch-over".)
+/// free name: a name other than "Error" is lost.)
 pub fn install_error(err: IpcError) -> ppo_dolphin_install::error::InstallError {
     ppo_dolphin_install::error::InstallError::new(err.message)
 }
 
-/// The launch gate's rejection (app_updater.ts `assertUpToDate` throws a
-/// `LauncherUpdateRequiredError`) as the Dolphin manager's error, keeping the class's name: the
+/// The launch gate's rejection (the app updater's up-to-date check fails with a
+/// `LauncherUpdateRequiredError`) as the Dolphin manager's error, keeping the error's name: the
 /// page's rejection reads `LauncherUpdateRequiredError: Version ... of the launcher is out. ...`.
 pub fn launch_gate_error(err: ppo_main::app_updater::LauncherUpdateRequiredError) -> ppo_dolphin_install::error::InstallError {
     ppo_dolphin_install::error::InstallError::named(ppo_main::app_updater::LauncherUpdateRequiredError::NAME, err.message())
@@ -251,13 +249,12 @@ fn stored_manual_clips(settings: &SettingsManager) -> Vec<Value> {
     }
 }
 
-/// One stored clip as the replays module's type. The original hands the stored objects on as they
-/// are, so a clip that lacks a field (one saved by an older launcher, or edited by hand) is still
-/// a clip there: its `path`, `startFrame` and `endFrame` still mark the seek bar and count as
-/// "already saved". Here such a field gets the value that compares as the original's `undefined`
-/// does (a NaN frame, an empty text, no players). An entry that is no object (null, a text) has no
-/// `path` to read: the original's `c.path` would throw there; it is left out of the list read
-/// (and kept in the file, see `manual_clips_to_save`).
+/// One stored clip as the replays module's type. A clip that lacks a field (one saved by an older
+/// launcher, or edited by hand) is still a clip: its `path`, `startFrame` and `endFrame` still mark
+/// the seek bar and count as "already saved", and a missing field gets the value that compares as
+/// an absent one (a NaN frame, an empty text, no players). An entry that is no object (null, a
+/// text) has no `path` to read: it is left out of the list read (and kept in the file, see
+/// `manual_clips_to_save`).
 fn lenient_manual_clip(value: &Value) -> Option<ManualClip> {
     let object = value.as_object()?;
     if let Ok(clip) = serde_json::from_value::<ManualClip>(value.clone()) {
@@ -290,10 +287,9 @@ pub fn manual_clips(settings: &SettingsManager) -> Vec<ManualClip> {
     stored_manual_clips(settings).iter().filter_map(lenient_manual_clip).collect()
 }
 
-/// The list `settingsManager.updateSetting("manualClips", clips)` writes, for the replays module's
-/// `clips`: the original pushes its new clip onto the stored array itself, so every stored entry
-/// stays as it was (also one this port reads leniently or not at all, above), in its place, and
-/// the module's new clips follow.
+/// The `manualClips` list to save for the replays module's `clips`: every stored entry stays as it
+/// was (also one read leniently or not at all, above), in its place, and the module's new clips
+/// follow.
 pub fn manual_clips_to_save(settings: &SettingsManager, clips: Vec<ManualClip>) -> Value {
     let stored = stored_manual_clips(settings);
     let mut clips = clips.into_iter();
@@ -330,7 +326,7 @@ mod tests {
     }
 
     fn scratch(name: &str) -> Scratch {
-        let dir = std::env::temp_dir().join(format!("ppo-switch22b-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("ppo-adapters-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let info = ppo_core::AppInfo::for_tests(dir.clone());
