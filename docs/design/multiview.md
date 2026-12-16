@@ -68,7 +68,7 @@ Open (§7): a small scoreboard per cell (names, flags, set score, game number) d
 - **Background Audio** (§5) off: a game is silent while its window isn't in focus.
 - A Multiview cell is silent while its window isn't in focus whatever the setting: the game in focus is the one heard, the others are silent.
 - Volume (Windows): a cell's new game takes the Volume mixer level (its per-app volume) of the last opened game still playing, as soon as its sound starts, once per process. With no other game playing it takes the level the last one had as it closed; the first game of all keeps the one Windows gives it. The launcher reads and sets it on the game process's audio sessions on every playing output device (`multiview_window.rs` `audio`, `Multiview::match_volume`). macOS and Linux: not done (no per-app volume on macOS).
-- In every playback window (not only Multiview), a click that brings the window into focus doesn't pause it; the next click does (`ReplayOverlayUI.cpp`, `UI::Hooks::window_focused`).
+- In every playback window (not only Multiview), a click that brings the window into focus doesn't pause it; the next click does (`ReplayOverlayUI.cpp`, `UI::Hooks::window_focused`). The overlay reads the focus as it draws, but ImGui took the click in at its NewFrame, which Dolphin runs right after the previous present: the window is seen focused a frame before its click shows. So any click within 250 ms of the window first being seen in focus is the focusing one (`FOCUS_CLICK`), not only a click on the frame focus arrives.
 
 ## 4. Replays
 

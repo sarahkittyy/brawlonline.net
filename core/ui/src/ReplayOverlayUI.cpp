@@ -32,8 +32,10 @@ std::atomic<bool> s_hidden{false};
 ImFont* s_font = nullptr;
 ImVec2 s_last_mouse{-1, -1};
 Clock::time_point s_mouse_moved{};
-// The engine's window had the focus at the last frame drawn (UI::Hooks::window_focused).
+// The engine's window had the focus at the last frame drawn (UI::Hooks::window_focused), and the
+// first frame it was seen with it after being seen without it.
 bool s_was_focused = true;
+Clock::time_point s_focused_at{};
 // A drag on the bar: where it would seek (the seek happens on release).
 bool s_dragging = false;
 float s_drag_at = 0;
@@ -67,6 +69,8 @@ std::chrono::steady_clock::time_point s_pending_since{};
 constexpr auto PENDING_FOR = std::chrono::seconds(10);
 
 constexpr auto SHOW_AFTER_MOUSE = std::chrono::seconds(3);
+// How long after the game's window gets the focus a click is still the one that focused it.
+constexpr auto FOCUS_CLICK = std::chrono::milliseconds(250);
 // A clip starts this long before the frame Clip was clicked on (as L+R+Z's, the launcher's
 // CLIP_BEFORE_SECONDS) and is at least MIN_CLIP_FRAMES long.
 constexpr s64 CLIP_BEFORE_FRAMES = 20 * 60;
@@ -738,13 +742,18 @@ void Display(float scale)
     s_last_mouse = io.MousePos;
     s_mouse_moved = now;
   }
-  // A click that brought the window to the front (the engine's window was not focused the frame
-  // before) only focuses it: a Multiview cell's game takes the sound then, and pauses at the next
-  // click (Sarah's board, 2026-12-16).
+  // A click that brought the window to the front only focuses it: a Multiview cell's game takes
+  // the sound then, and pauses at the next click (board card, 2026-12-16). The focus is read now
+  // but the click is ImGui's input from its NewFrame, which can be a frame older or newer: Dolphin
+  // starts the next ImGui frame right after a present and draws it at the following one, so the
+  // window gets the focus (and is read as focused here) a frame before that click shows. Any click
+  // within FOCUS_CLICK of the window first being seen with the focus is the one that gave it.
   const auto& hooks = BrawlOnline::UI::GetHooks();
   const bool focused = !hooks.window_focused || hooks.window_focused();
-  const bool focus_click = io.MouseClicked[0] && !s_was_focused;
+  if (focused && !s_was_focused)
+    s_focused_at = now;
   s_was_focused = focused;
+  const bool focus_click = io.MouseClicked[0] && (!focused || now - s_focused_at < FOCUS_CLICK);
   MultiviewButtons(scale, now);
   if (!info.active)
   {
