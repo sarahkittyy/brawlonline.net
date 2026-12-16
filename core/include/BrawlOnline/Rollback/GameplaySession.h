@@ -897,4 +897,8 @@ void OnStageCreate(const Core::CPUThreadGuard& guard);
 // HLE hook at the stage file's load (sora_melee 0x80949C20, where P+'s stage file hook branches
 // off): a stage whose substage P+ picks at random gets the session's agreed one (PinSubstage).
 void OnStageFileLoad(const Core::CPUThreadGuard& guard);
+// Pure slack/gain predicate for high-FPS subframe visual corrections (unit-testable):
+// returns true when re-running `frames` and rendering the corrected current frame will finish
+// early enough before the next frame's due time (`remaining_ms`) to beat frame F+1 cleanly.
+bool SubframeCorrectionWorthwhile(int frames, double remaining_ms, double burst_ms_per_frame);
 }  // namespace Gprb::Session

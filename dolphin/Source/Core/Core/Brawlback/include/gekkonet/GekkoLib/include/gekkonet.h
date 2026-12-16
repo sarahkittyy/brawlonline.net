@@ -319,6 +319,10 @@ GEKKONET_API void gekko_set_advantage_delay_bias(GekkoSession* session, int fram
 // advances the session and returns the events the game has to handle in order.
 GEKKONET_API GekkoGameEvent** gekko_update_session(GekkoSession* session, int* count);
 
+// runs only a pending rollback (load + resimulate up to the last advanced frame) without polling,
+// sending local inputs, or advancing to the next frame.
+GEKKONET_API GekkoGameEvent** gekko_update_rollback_only(GekkoSession* session, int* count);
+
 // returns the events the last update raised, like actors connecting or a replay finishing.
 GEKKONET_API GekkoSessionEvent** gekko_session_events(GekkoSession* session, int* count);
 

@@ -33,6 +33,7 @@
 
 #include "Core/Core.h"
 #include "Core/CoreTiming.h"
+#include "Core/Rollback/ClipRecorder.h"
 #include "BrawlOnline/Rollback/GameplaySession.h"
 #include "Core/Rollback/InputTrace.h"
 #include "Core/Rollback/MachineSession.h"
@@ -68,6 +69,7 @@ struct CopyDecision
   DT slack{};     // paced: the throttle's sleep since the previous presented copy
   bool redraw = false;  // not presented: the last frame shown again (a replay's seek)
   bool shows = false;   // a picture shown: an XFB copy or an end-of-render token
+  bool subframe_correction = false;  // mid-sleep corrected picture of the current frame
   TimePoint made = Clock::now();  // when the CPU thread made it (SkipBackloggedPresent)
 };
 std::mutex s_copy_decisions_mutex;
@@ -81,6 +83,60 @@ std::atomic<u64> s_backlog_skipped{0};  // SkipBackloggedPresent
 // Video thread: SkipBackloggedPresent skipped the picture of the Present() in progress, so
 // OnPresent counts it as skipped, not shown (Stats::presents, the cadence's intervals and hitches).
 bool s_present_skipped = false;
+// Video thread: whether the Present() in progress is a subframe visual correction.
+bool s_gpu_present_is_subframe = false;
+// CPU thread: final pass of a subframe visual correction burst.
+std::atomic<bool> s_subframe_correction_pass{false};
+// Host render window refresh rate in milli-Hz (0 = unknown), updated by Qt / host UI.
+std::atomic<u32> s_display_refresh_mhz{0};
+// Subframe correction counters and runtime swap-blocking backpressure state.
+std::atomic<u64> s_subframe_presents{0};
+std::atomic<u64> s_subframe_skipped{0};
+std::atomic<u64> s_subframe_backoffs{0};
+std::atomic<s64> s_subframe_paused_until_ns{0};
+constexpr double SUBFRAME_MIN_REFRESH_HZ = 115.0;
+constexpr double SUBFRAME_GPU_STALL_MS = 9.0;
+constexpr double SUBFRAME_BACKLOG_SKIP_MS = 6.0;
+constexpr u64 SUBFRAME_MAX_BACKOFFS = 3;
+
+void TripSubframeBackoff(const char* why, double ms)
+{
+  const u64 trips = s_subframe_backoffs.fetch_add(1, std::memory_order_relaxed) + 1;
+  const auto pause_until = Clock::now() + std::chrono::seconds(5);
+  s_subframe_paused_until_ns.store(
+      std::chrono::duration_cast<std::chrono::nanoseconds>(pause_until.time_since_epoch()).count(),
+      std::memory_order_release);
+  NOTICE_LOG_FMT(CORE, "Subframe visual correction: {} ({:.1f} ms, {}/{}); {}", why, ms, trips,
+                 SUBFRAME_MAX_BACKOFFS,
+                 trips >= SUBFRAME_MAX_BACKOFFS ? "disabled for the rest of the session" :
+                                                  "paused for 5 s");
+}
+
+double TestPresentHz()
+{
+  static const double hz = [] {
+    const char* env = std::getenv("PPR_TEST_PRESENT_HZ");
+    double v = 0;
+    int q = 2;
+    return (env && std::sscanf(env, "%lf,%d", &v, &q) >= 1 && v > 0) ? v : 0.0;
+  }();
+  return hz;
+}
+
+int SubframeVisualEnvOverride()
+{
+  static const int mode = [] {
+    const char* env = std::getenv("PPR_SUBFRAME_VISUAL");
+    if (!env || !*env)
+      return -1;
+    if (std::strcmp(env, "0") == 0)
+      return 0;
+    if (std::strcmp(env, "1") == 0)
+      return 1;
+    return -1;
+  }();
+  return mode;
+}
 // Video thread: the deadline of the latest Present()'s present hold (0 before the first). The CPU
 // thread checks it so PacedSleepLead does not wake early into a LoadFrame wait behind that hold.
 std::atomic<s64> s_gpu_present_hold_until_ns{0};
@@ -133,6 +189,8 @@ bool IsResimulating()
 bool DecideXFBCopy()
 {
   s_xfb_copies.fetch_add(1, std::memory_order_relaxed);
+  if (s_subframe_correction_pass.load(std::memory_order_relaxed) && FrameEndShows())
+    return true;
   if (IsResimulating() && !PresentResimulated())
   {
     s_xfb_copies_skipped.fetch_add(1, std::memory_order_relaxed);
@@ -149,6 +207,7 @@ struct FrameEndDecider
 {
   bool awaits = false;
   bool token_shows = false;  // that pass is shown (not a re-run)
+  bool subframe_correction = false;
 };
 FrameEndDecider s_frame_end;
 // Deterministic dual core: the tokens' decisions, taken by the GPU thread in command order.
@@ -177,7 +236,9 @@ bool FrameEndCopy(bool shown_pass)
     s_frame_end_fallbacks.fetch_add(1, std::memory_order_relaxed);
   s_frame_end.awaits = true;
   s_frame_end.token_shows = shown_pass;
-  return shown_pass && fallback;
+  s_frame_end.subframe_correction =
+      shown_pass && s_subframe_correction_pass.load(std::memory_order_relaxed);
+  return shown_pass && fallback && !s_frame_end.subframe_correction;
 }
 
 // CPU thread, a presented XFB copy or frame-end token (PresentTraceEnabled): its stamp.
@@ -217,11 +278,12 @@ CpuStamp TakeCpuStamp()
 // A frame-end token's decision (`present`), with the hold's due time: the loop top's, which the
 // frame that drew the picture was paced to (the token comes at the next loop top, before its own
 // pacing).
-CopyDecision TokenDecision(bool present)
+CopyDecision TokenDecision(bool present, bool subframe_correction)
 {
   CopyDecision decision{present, false, {}};
   decision.shows = present;
-  if (!present)
+  decision.subframe_correction = present && subframe_correction;
+  if (!present || subframe_correction)
     return decision;
   auto& core_timing = Core::System::GetInstance().GetCoreTiming();
   const DT slack = core_timing.TakeThrottleSleep();
@@ -321,11 +383,15 @@ void OnXFBCopyRun()
 void OnFrameEndTokenPreprocess()
 {
   bool present = false;
+  bool subframe = false;
   if (std::exchange(s_frame_end.awaits, false))
+  {
     present = s_frame_end.token_shows;
+    subframe = std::exchange(s_frame_end.subframe_correction, false);
+  }
   if (present)
     StampFrameEndToken(true);
-  const CopyDecision decision = TokenDecision(present);
+  const CopyDecision decision = TokenDecision(present, subframe);
   std::lock_guard lk(s_copy_decisions_mutex);
   s_token_decisions.push_back(decision);
 }
@@ -336,16 +402,21 @@ bool OnFrameEndToken(bool preprocessed)
   bool present = false;
   if (!preprocessed)
   {
+    bool subframe = false;
     if (std::exchange(s_frame_end.awaits, false))
+    {
       present = s_frame_end.token_shows;
+      subframe = std::exchange(s_frame_end.subframe_correction, false);
+    }
     if (!present)
       return false;
     // Single core: the present follows on this thread. (Free-running dual core: approximate.)
     if (!Core::System::GetInstance().IsDualCoreMode())
       StampFrameEndToken(false);
-    const CopyDecision decision = TokenDecision(true);
+    const CopyDecision decision = TokenDecision(true, subframe);
     s_gpu_copy = decision;
     s_gpu_copy_pending = true;
+    s_gpu_present_is_subframe = decision.subframe_correction;
     s_frame_end_presents.fetch_add(1, std::memory_order_relaxed);
     return true;
   }
@@ -360,6 +431,7 @@ bool OnFrameEndToken(bool preprocessed)
     {
       s_gpu_copy = decision;
       s_gpu_copy_pending = true;
+      s_gpu_present_is_subframe = decision.subframe_correction;
     }
   }
   if (present && PresentTraceEnabled())
@@ -520,6 +592,61 @@ void TagDisplayedFrame(s64 pass_frame, s64 picture_frame, s64 picture_confirmed,
   s_cpu_pending.picture_frame = picture_frame;
   s_cpu_pending.picture_confirmed = picture_confirmed;
   s_cpu_pending.after_resim = after_resimulation;
+}
+
+void SetDisplayRefreshHz(double hz)
+{
+  if (hz > 1.0 && hz < 10000.0)
+    s_display_refresh_mhz.store(static_cast<u32>(std::lround(hz * 1000.0)),
+                                std::memory_order_relaxed);
+}
+
+bool SubframeCorrectionAllowedFor(double display_hz, bool vsync_active, int env_override,
+                                  bool backpressure_active)
+{
+  if (env_override == 0 || backpressure_active)
+    return false;
+  if (env_override == 1)
+    return true;
+  if (display_hz > 0.0)
+    return display_hz >= SUBFRAME_MIN_REFRESH_HZ;
+  return !vsync_active;
+}
+
+bool SubframeCorrectionAllowed()
+{
+  if (!FrameEndShows() || Gprb::Clip::WantsFrames())
+    return false;
+  const s64 paused_until = s_subframe_paused_until_ns.load(std::memory_order_acquire);
+  const bool backpressure =
+      s_subframe_backoffs.load(std::memory_order_relaxed) >= SUBFRAME_MAX_BACKOFFS ||
+      (paused_until != 0 && Clock::now().time_since_epoch() < std::chrono::nanoseconds(paused_until));
+  const double test_hz = TestPresentHz();
+  const double display_hz =
+      static_cast<double>(s_display_refresh_mhz.load(std::memory_order_relaxed)) / 1000.0;
+  const double hz = test_hz > 0.0 ? test_hz : display_hz;
+  const bool vsync = test_hz > 0.0 ? true : g_ActiveConfig.bVSyncActive;
+  return SubframeCorrectionAllowedFor(hz, vsync, SubframeVisualEnvOverride(), backpressure);
+}
+
+void SetSubframeCorrectionPass(bool on)
+{
+  s_subframe_correction_pass.store(on, std::memory_order_relaxed);
+}
+
+void TagSubframeCorrection(s64 pass_frame, s64 confirmed)
+{
+  if (!PresentTraceEnabled())
+    return;
+  s_cpu_pending.pass_frame = pass_frame;
+  s_cpu_pending.picture_frame = pass_frame;
+  s_cpu_pending.picture_confirmed = confirmed;
+  s_cpu_pending.after_resim = true;
+}
+
+bool IsCurrentPresentSubframeCorrection()
+{
+  return s_gpu_present_is_subframe;
 }
 
 namespace
@@ -699,8 +826,14 @@ std::optional<double> HoldOffsetMs(const double* arrivals_ms, size_t n, double s
 
 TimePoint PresentHoldUntil(TimePoint now)
 {
-  if (!std::exchange(s_gpu_copy_pending, false) || !s_gpu_copy.paced ||
-      Machine::PacedAtBoundary())
+  if (!std::exchange(s_gpu_copy_pending, false))
+  {
+    s_hold_count = 0;
+    return now;
+  }
+  if (s_gpu_copy.subframe_correction)
+    return now;
+  if (!s_gpu_copy.paced || Machine::PacedAtBoundary())
   {
     s_hold_count = 0;
     return now;
@@ -796,6 +929,29 @@ void EndBacklogRun()
 
 bool SkipBackloggedPresent()
 {
+  if (s_gpu_copy_pending && s_gpu_copy.subframe_correction)
+  {
+    const double behind_ms =
+        std::chrono::duration<double, std::milli>(Clock::now() - s_gpu_copy.made).count();
+    bool newer_queued = false;
+    {
+      std::lock_guard lk(s_copy_decisions_mutex);
+      const auto shows = [](const CopyDecision& d) { return d.shows; };
+      newer_queued = std::ranges::any_of(s_copy_decisions, shows) ||
+                     std::ranges::any_of(s_token_decisions, shows);
+    }
+    if (newer_queued || behind_ms >= SUBFRAME_BACKLOG_SKIP_MS)
+    {
+      s_gpu_copy_pending = false;
+      s_present_skipped = true;
+      s_gpu_present_is_subframe = false;
+      s_subframe_skipped.fetch_add(1, std::memory_order_relaxed);
+      if (behind_ms >= SUBFRAME_BACKLOG_SKIP_MS)
+        TripSubframeBackoff("GPU backlog skip", behind_ms);
+      return true;
+    }
+    return false;
+  }
   const double skip_ms = BacklogSkipMs();
   if (skip_ms <= 0 || !s_gpu_copy_pending || !s_gpu_copy.paced || Machine::PacedAtBoundary())
   {
@@ -840,6 +996,7 @@ bool SkipBackloggedPresent()
   s_present_skipped = true;
   ++s_backlog_skips;
   s_backlog_skipped.fetch_add(1, std::memory_order_relaxed);
+  TripSubframeBackoff("video thread behind", behind_ms);
   return true;
 }
 
@@ -998,8 +1155,20 @@ void TracePresentTarget(TimePoint intended, TimePoint target)
 
 void OnPresent(bool duplicate)
 {
+  const bool subframe = std::exchange(s_gpu_present_is_subframe, false);
   if (std::exchange(s_present_skipped, false))
-    return;  // not shown: counted in backlog_skipped
+    return;  // not shown: counted in backlog_skipped / subframe_skipped
+  if (subframe)
+  {
+    const double gpu_ms =
+        std::chrono::duration<double, std::milli>(Clock::now() - s_gpu_copy.made).count();
+    if (gpu_ms >= SUBFRAME_GPU_STALL_MS)
+      TripSubframeBackoff("GPU/swap stalled", gpu_ms);
+    s_subframe_presents.fetch_add(1, std::memory_order_relaxed);
+    if (PresentTraceEnabled())
+      TracePresent();
+    return;
+  }
   s_presents.fetch_add(1, std::memory_order_relaxed);
   if (duplicate)
     s_duplicate_presents.fetch_add(1, std::memory_order_relaxed);
@@ -1033,6 +1202,9 @@ Stats Get()
   stats.duplicate_presents = s_duplicate_presents.load(std::memory_order_relaxed);
   stats.frame_end_presents = s_frame_end_presents.load(std::memory_order_relaxed);
   stats.frame_end_fallbacks = s_frame_end_fallbacks.load(std::memory_order_relaxed);
+  stats.subframe_presents = s_subframe_presents.load(std::memory_order_relaxed);
+  stats.subframe_skipped = s_subframe_skipped.load(std::memory_order_relaxed);
+  stats.subframe_backoffs = s_subframe_backoffs.load(std::memory_order_relaxed);
   stats.displayed_frames = s_displayed_frames.load(std::memory_order_relaxed);
   stats.displayed_frames_after_resim =
       s_displayed_frames_after_resim.load(std::memory_order_relaxed);
@@ -1241,6 +1413,12 @@ void Reset()
   s_seen_displayed_frame = false;
   s_frame_end_presents = 0;
   s_frame_end_fallbacks = 0;
+  s_subframe_presents = 0;
+  s_subframe_skipped = 0;
+  s_subframe_backoffs = 0;
+  s_subframe_paused_until_ns = 0;
+  s_subframe_correction_pass = false;
+  s_gpu_present_is_subframe = false;
   std::lock_guard lk(s_copy_decisions_mutex);
   s_copy_decisions.clear();
   s_token_decisions.clear();
