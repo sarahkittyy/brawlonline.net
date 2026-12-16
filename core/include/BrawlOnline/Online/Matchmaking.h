@@ -188,6 +188,9 @@ private:
   // LAN address is on it are reached there (matchmaking thread only).
   Config::ChosenNetwork m_chosen_network;
   u64 m_ticket_sent_ms = 0;  // when the last create-ticket was sent (matchmaking thread only)
+  // When HandleMatchmaking sent its router openers (0: none); the P2P connect's first packets
+  // wait OPEN_LEAD_MS after it (matchmaking thread only).
+  u64 m_opened_ms = 0;
   std::atomic<int> m_ticket_count{0};
   std::atomic<int> m_connect_attempts{0};
 

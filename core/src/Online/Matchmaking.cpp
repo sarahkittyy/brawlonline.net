@@ -116,6 +116,19 @@ size_t RemotePlayer(const Match& match, size_t i)
 // How often a peer that has not connected gets Common::ENet::PunchLowPorts.
 constexpr u64 PUNCH_INTERVAL_MS = 1000;
 
+// How long after its router openers (Common::ENet::OpenOurRouter) a connect's first packet
+// leaves. Until 0.2.49 the mm disconnect's round trip kept that gap (about 60-110 ms for the
+// pair below); d23ec4a80 dropped the wait so both sides start as the match arrives, and the
+// connect then left a fraction of a millisecond after the opener. One pair that played 90 room
+// games on 12-12/13 (about 1 try in 3 failing, a retry getting through) failed all 14 tries on
+// 12-15 with 0.2.49, on the same addresses: "theirs arrive but ours do not reach them" every time
+// (bug report #739, TXCK#969 on AT&T vs NUTS#746). Every other pair on 0.2.49 connected as well
+// as before or better. Which device is upset by the opener and the connect back to back is
+// unknown (no log from the other side); a likely one answers the opener's expiry (the ICMP Time
+// Exceeded from hop 2) by dropping the mapping the connect is already using. The gap is the same
+// for every player, so which side's packets leave first stays as d23ec4a80 made it (#734/#735).
+constexpr u64 OPEN_LEAD_MS = 100;
+
 // IPv6 (Online/Ipv6.h): a player reached over IPv6 is used only if IPv4 has not connected to it
 // this long into the connect. Prod's IPv4 connects (1680 in bug reports up to #276): half within
 // 72 ms, 99% within 552 ms, 4 over 1.5 s (the longest 4.1 s); an IPv4 path that comes up later
@@ -1498,6 +1511,7 @@ void Matchmaking::HandleMatchmaking()
   // mm learns of the match first and its connect leaves first: a router that shuts a pair of ports
   // when the peer's packet comes in before its own went out lost 20 of one pair's 23 room games to
   // that race (bug report #325). Not to this machine (the tests), where nothing is in the way.
+  m_opened_ms = 0;
   if (m_client)
   {
     size_t opened = 0;
@@ -1515,6 +1529,7 @@ void Matchmaking::HandleMatchmaking()
     }
     if (opened > 0)
     {
+      m_opened_ms = Common::Timer::NowMs();
       INFO_LOG_FMT(NETPLAY, "[Matchmaking] Opened our router toward {} player(s) before the connect",
                    opened);
     }
@@ -1588,6 +1603,21 @@ void Matchmaking::HandleConnecting()
     m_state = State::ErrorEncountered;
     SetError(ErrorSource::Client, "Couldn't Create Client");
     return;
+  }
+
+  // The host is bound already, so a peer's early packets wait in its socket instead of meeting a
+  // closed port; ours leave OPEN_LEAD_MS after the openers (see there).
+  if (m_opened_ms != 0)
+  {
+    const u64 until = m_opened_ms + OPEN_LEAD_MS;
+    m_opened_ms = 0;
+    while (Common::Timer::NowMs() < until && m_state == State::OpponentConnecting &&
+           !m_is_mm_terminated)
+    {
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    if (m_state != State::OpponentConnecting || m_is_mm_terminated)
+      return;
   }
 
   u32 own_token = 0;
