@@ -1,6 +1,6 @@
 [package]
 name = "ppo-http"
-description = "Requests written byte for byte as the original launcher's stacks write them: Node's fetch (undici), Node's http/https, Electron's net (Chromium)"
+description = "The launcher's HTTP client: requests written byte for byte as Node's fetch (undici), Node's http/https and Chromium's network stack write them"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,10 +12,10 @@ publish.workspace = true
 testing = []
 
 [dependencies]
-# (no crate of the port: ppo-common is to be built on this one)
+# (no other crate of the launcher: ppo-common is built on this one)
 tokio.workspace = true
 # The request is written here, over TCP or TLS: hyper and reqwest lower-case and reorder header names and add
-# their own (PORT_NOTES.md, "Why not hyper").
+# their own (README.md, "Why not hyper").
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "aws_lc_rs", "tls12", "logging"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "aws_lc_rs", "std", "tls12", "logging"] }
 # Node's fetch and http trust Node's bundled Mozilla roots; Chromium trusts the system's.

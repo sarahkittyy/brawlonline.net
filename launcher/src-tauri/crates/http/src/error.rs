@@ -1,9 +1,8 @@
-//! What the original's stacks throw, as far as a caller can read it: `name`, `message`, `code` (a text such
-//! as `ECONNREFUSED`, or a DOMException's number) and `cause`, each text the original's.
+//! What each stack throws, as far as a caller can read it: `name`, `message`, `code` (a text such as
+//! `ECONNREFUSED`, or a DOMException's number) and `cause`, each text the stack's own.
 //!
-//! `ppo_common::fetch_error::JsError` (what the ported crates read) is made from one by `ppo-common` when it
-//! is built on this crate: the class is TypeError when `name` is "TypeError", else Error; `message`, a text
-//! `code` and `cause` carry over (PORT_NOTES.md, "How each client switches").
+//! `ppo_common::fetch_error::JsError` (what the other crates read) is made from one by `ppo-common`: the
+//! class is TypeError when `name` is "TypeError", else Error; `message`, a text `code` and `cause` carry over.
 
 use std::fmt;
 

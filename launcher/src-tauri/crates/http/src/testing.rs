@@ -1,7 +1,7 @@
 //! For tests (of this crate and of the crates that make requests through it); nothing of the launcher calls it.
 //!
 //! **A listener's first connection.** This PC at times drops the first TCP connection to a 127.0.0.1 listener that
-//! was just opened, for every program (PORTING.md, the test gotchas: plain Python saw 2 of 40 new listeners time
+//! was just opened, for every program (README.md, "Tests": plain Python saw 2 of 40 new listeners time
 //! out after 21 s, one take 2 s, and minutes later 0 of 750). [`warm`] and [`warm_std`] make that first connection
 //! themselves before a test's stand-in server takes any: each try waits [`WARM_TRY`] and is given up when it did
 //! not get through, then after [`WARM_PAUSE`] the next try is a new connection. What they answer is how many tries

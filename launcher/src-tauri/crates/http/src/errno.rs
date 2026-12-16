@@ -1,7 +1,6 @@
 //! The `code` Node gives a socket's error (`ECONNREFUSED`, ...): the socket part of
-//! `ppo_common::node_error::code_of`, here so that this crate depends on no other of the port and
-//! `ppo-common` can be built on it (PORT_NOTES.md, "How each client switches"). The names must stay those
-//! of that table (libuv's).
+//! `ppo_common::node_error::code_of`, here so that this crate depends on no other crate of the launcher and
+//! `ppo-common` can be built on it. The names must stay those of that table (libuv's).
 
 use std::io;
 

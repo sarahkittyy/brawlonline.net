@@ -1,5 +1,5 @@
-//! Connections: TCP, or TLS over it with the ALPN list the original stack offers, and a pool of idle
-//! connections kept for as long as the original keeps them.
+//! Connections: TCP, or TLS over it with the ALPN list each stack offers, and a pool of idle connections
+//! kept for as long as that stack keeps them.
 
 use crate::parse::Reader;
 use rustls::pki_types::{CertificateDer, ServerName};
@@ -64,7 +64,7 @@ pub fn tls_config(trust: &Trust, alpn: &[&[u8]]) -> Arc<ClientConfig> {
             match verifier {
                 Ok(verifier) => builder.dangerous().with_custom_certificate_verifier(Arc::new(verifier)).with_no_client_auth(),
                 // A system without a certificate store (a Linux with no CA certificates installed): the
-                // Mozilla roots, as Chromium's own root store keeps Electron's requests working there,
+                // Mozilla roots, as Chromium's own root store keeps its requests working there,
                 // rather than failing every request (or, as before, panicking at the first).
                 Err(_) => builder.with_root_certificates(mozilla(extra)).with_no_client_auth(),
             }
@@ -78,7 +78,7 @@ pub fn tls_config(trust: &Trust, alpn: &[&[u8]]) -> Arc<ClientConfig> {
 pub enum Stream {
     Tcp(TcpStream),
     Tls(Box<tokio_rustls::client::TlsStream<TcpStream>>),
-    /// A named pipe (undici's `connect: { socketPath }`): what the ported crates' tests reach their stand-in
+    /// A named pipe (undici's `connect: { socketPath }`): what the other crates' tests reach their stand-in
     /// servers through, as connections to 127.0.0.1 are held up at times on this PC.
     #[cfg(windows)]
     Pipe(tokio::net::windows::named_pipe::NamedPipeClient),
@@ -201,7 +201,7 @@ pub fn connected_host(host: &str, address: &std::net::SocketAddr) -> String {
 pub enum Connector {
     /// libuv's (Node's `net`, undici, `http`): see [`libuv_tcp_connect`].
     Libuv,
-    /// Chromium's (Electron's `net`): a plain connect, so Windows sends the SYN again after a refusal, also to
+    /// Chromium's: a plain connect, so Windows sends the SYN again after a refusal, also to
     /// this computer (about 2 s; Chromium 132 sets nothing: its first refused request to 127.0.0.1 took 2.1 s).
     Chromium,
 }
@@ -426,7 +426,8 @@ impl Pool {
         let list = idle.get_mut(origin)?;
         let now = Instant::now();
         list.retain(|idle| idle.until > now);
-        // A connection the server has closed meanwhile is dropped, as the original drops it when it hears the end.
+        // A connection the server has closed meanwhile is dropped, as undici and Chromium drop it when they hear
+        // the end.
         while let Some(at) = list.iter().rposition(|idle| idle.from <= now) {
             let mut idle = list.remove(at);
             if still_open(&mut idle.conn) {

@@ -1,5 +1,5 @@
 //! tests/golden/timeouts.json: undici's time limits as Node's fetch meets them (`headersTimeout` and `bodyTimeout`
-//! 300 s, `keepAliveMaxTimeout` 600 s), and Node's http and Electron's net against the same stalled servers (no
+//! 300 s, `keepAliveMaxTimeout` 600 s), and Node's http and Chromium's net against the same stalled servers (no
 //! limit in the 640 s of the run), every case at once. Here the same calls through ppo-http against the same servers
 //! in Rust: the same results, requests and closes, the seconds within a tolerance.
 //!
@@ -89,7 +89,7 @@ async fn answer<S: AsyncWrite + Unpin>(socket: &mut S, clock: Clock, behaviour: 
     true
 }
 
-/// One connection of the servers (`timeouts.golden.ts`'s `onSocket`): each request recorded under its case, answered
+/// One connection of the servers (the recording's `onSocket`): each request recorded under its case, answered
 /// as its behaviour says; the close recorded when the client ends the connection.
 async fn serve<S: AsyncRead + AsyncWrite + Unpin>(mut socket: S, id: usize, clock: Clock, record: Arc<Mutex<Record>>) {
     let mut got: Vec<u8> = Vec::new();
@@ -306,7 +306,7 @@ fn close_enough(got: &Value, want: &Value, tolerance: u64, timed: bool) -> bool 
     }
 }
 
-/// A case whose connection this PC held up (PORT_NOTES.md): its call failed to connect to 127.0.0.1 and no request
+/// A case whose connection this PC held up (README.md): its call failed to connect to 127.0.0.1 and no request
 /// of it reached the servers.
 fn held_up(got: &Value) -> bool {
     let text = got["result"].to_string();

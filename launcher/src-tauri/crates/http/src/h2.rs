@@ -1,4 +1,4 @@
-//! HTTP/2 as Chromium 132's `SpdySession` speaks it, written frame by frame (PORT_NOTES.md, "HTTP/2"): the
+//! HTTP/2 as Chromium 132's `SpdySession` speaks it, written frame by frame (README.md, "Chromium net over HTTP/2"): the
 //! connection preface with Chromium's SETTINGS and connection WINDOW_UPDATE, each request's HEADERS with its
 //! priority, its body in DATA frames within the peer's windows, the answers' frames read back per stream, and
 //! the connection's end (GOAWAY, a reset, the socket closing) handed to every stream it touches.
@@ -245,7 +245,7 @@ struct StreamState {
 }
 
 /// The size of Chromium's upload reads: a DATA frame of 16384 bytes less the frame head's 9
-/// (tests/golden/electron_h2.json, "POST of 100000 bytes": 16375 x 4, 35 when the window has 35 left, 16340).
+/// (tests/golden/chromium_h2.json, "POST of 100000 bytes": 16375 x 4, 35 when the window has 35 left, 16340).
 const UPLOAD_CHUNK: usize = 16384 - 9;
 
 struct Writer {
@@ -334,7 +334,7 @@ async fn run(read: ReadHalf<Stream>, write: WriteHalf<Stream>, mut commands: mps
             next = frames.recv() => failed = session.read(next),
         }
         // A body held up by the peer's window: Chromium reads only once its writes are done, so the window
-        // updates the server sent meanwhile all count at once (tests/golden/electron_h2.json, "POST of 100000
+        // updates the server sent meanwhile all count at once (tests/golden/chromium_h2.json, "POST of 100000
         // bytes"). Here the updates that come within 20 ms are taken together.
         if !failed && session.blocked() {
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
@@ -390,7 +390,7 @@ impl Session {
             }
             Some(Err(ReadFail::TooBig)) => {
                 // Chromium's framer takes a frame longer than its limit as an invalid control frame
-                // (tests/golden/electron_h2.json, "not HTTP/2").
+                // (tests/golden/chromium_h2.json, "not HTTP/2").
                 self.goaway_debug = "Framer error: 2 (INVALID_CONTROL_FRAME).";
                 self.fail_all(Failure::Protocol(code::PROTOCOL_ERROR), code::PROTOCOL_ERROR);
                 true

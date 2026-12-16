@@ -1,4 +1,4 @@
-//! tests/golden/_h2_server.ts in Rust: a TLS server on 127.0.0.1 that picks h2 through ALPN and records every
+//! The recording's HTTP/2 server in Rust: a TLS server on 127.0.0.1 that picks h2 through ALPN and records every
 //! frame a client sends, decoded the same way (its own HPACK decoder, with what each field's representation
 //! was), and answers each request (a stream whose END_STREAM has come) with the case's next scripted answer. A
 //! connection on which h2 was not picked is served as HTTP/1.1 from the same answers (`raw`).
@@ -282,7 +282,7 @@ fn answer_bytes(answer: &Value, stream: u32) -> Option<Vec<u8>> {
 
 async fn serve_h2<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(mut socket: S, conn: usize, port: usize, state: Arc<Mutex<State>>) {
     let record = |entry: Map<String, Value>| {
-        // `{ conn, port, ...entry }`, as _h2_server.ts records it.
+        // `{ conn, port, ...entry }`, as the recording has it.
         let mut out = Map::new();
         out.insert("conn".into(), json!(conn));
         out.insert("port".into(), json!(port));

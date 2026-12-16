@@ -1,4 +1,4 @@
-//! The tests' raw server: tests/golden/_raw_server.ts in Rust. It records every request's bytes as they
+//! The tests' raw server, the recording's in Rust. It records every request's bytes as they
 //! arrive (by connection and port) and the ALPN protocols offered over TLS, and answers with the scripted
 //! bytes. The TLS certificate is made here, fresh for each run.
 #![allow(dead_code)]
@@ -362,7 +362,7 @@ pub fn describe(err: &ppo_http::HttpError) -> Value {
     Value::Object(out)
 }
 
-/// The errors a connection to 127.0.0.1 gets on this PC when the system holds it up (PORTING.md): for
+/// The errors a connection to 127.0.0.1 gets on this PC when the system holds it up (README.md): for
 /// stretches of seconds to minutes, every program's connections there time out or are reset (a Node
 /// process with its own listener, run beside these tests, failed to connect at the same times).
 const HELD_UP_CODES: &[&str] = &["ETIMEDOUT", "ECONNRESET", "UND_ERR_CONNECT_TIMEOUT"];

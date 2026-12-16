@@ -1,4 +1,4 @@
-//! Content codings of an answer, unpacked piece by piece as the original unpacks them.
+//! Content codings of an answer, unpacked piece by piece as each stack unpacks them.
 //!
 //! undici: `gzip`/`x-gzip` with zlib's gunzip, `deflate` with inflate or raw inflate by the first byte, `br`,
 //! each with `Z_SYNC_FLUSH` as its finishing flush (a stream cut short ends without an error); a coding it

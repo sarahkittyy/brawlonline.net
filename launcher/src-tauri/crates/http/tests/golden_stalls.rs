@@ -14,7 +14,7 @@ use std::time::Instant;
 
 const PORT: u16 = 20410;
 
-/// This PC sometimes holds up connections to 127.0.0.1 (PORT_NOTES.md, "Connections this PC holds up"): the
+/// This PC sometimes holds up connections to 127.0.0.1 (README.md, "Connections this PC holds up"): the
 /// connect fails at once with ETIMEDOUT or ECONNRESET, in Node as here. Such a case is run again after a pause.
 const HELD_UP_PAUSES: [u64; 4] = [5, 15, 30, 60];
 

@@ -1,6 +1,6 @@
-//! tests/golden/electron_net.json: Electron 34's `net.fetch` (default session) and `net.request`
-//! (electron-updater's session) against a raw server; here the same calls through ppo-http's NetSession.
-//! The cases run in order on one pair of sessions, as in Electron (a cookie set in one is sent in the next).
+//! tests/golden/chromium_net.json: Chromium 132's `net.fetch` (default session) and `net.request` (the
+//! updater's session), recorded against a raw server; here the same calls through ppo-http's NetSession.
+//! The cases run in order on one pair of sessions, as in the recording (a cookie set in one is sent in the next).
 
 mod common;
 
@@ -71,8 +71,8 @@ async fn run(session: &NetSession, api: Api, call: &Value, base: u16, secure: bo
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn golden_electron_net() {
-    let golden: Value = serde_json::from_str(include_str!("golden/electron_net.json")).unwrap();
+async fn golden_chromium_net() {
+    let golden: Value = serde_json::from_str(include_str!("golden/chromium_net.json")).unwrap();
     let base = free_ports(19250, 3).await;
     let (cert, key) = test_certificate();
     let user_agent = golden["userAgent"].as_str().unwrap();
@@ -126,6 +126,6 @@ async fn golden_electron_net() {
         };
         failures.extend(retried.run(name, &case["requests"], &case["results"], attempt).await);
     }
-    println!("{}", retried.report("golden_electron_net"));
-    assert!(failures.is_empty(), "{} of {} cases differ ({}):\n{}", failures.len(), golden["cases"].as_array().unwrap().len(), retried.report("golden_electron_net"), failures.join("\n"));
+    println!("{}", retried.report("golden_chromium_net"));
+    assert!(failures.is_empty(), "{} of {} cases differ ({}):\n{}", failures.len(), golden["cases"].as_array().unwrap().len(), retried.report("golden_chromium_net"), failures.join("\n"));
 }

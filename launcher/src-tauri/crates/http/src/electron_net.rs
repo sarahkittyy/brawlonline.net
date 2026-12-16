@@ -1,7 +1,7 @@
-//! Electron's `net` (Chromium's network stack, Electron 34 / Chromium 132) as the launcher uses it:
-//! `net.fetch` in the default session (search_game_art.ts) and `net.request` in electron-updater's session.
+//! Chromium 132's network stack with its two request APIs, as the launcher uses them: `net.fetch` in the
+//! default session (the game art search) and `net.request` in the update engine's session.
 //!
-//! The request (tests/golden/electron_net.json): `Host`, `Connection: keep-alive`, `Content-Length` for a
+//! The request (tests/golden/chromium_net.json): `Host`, `Connection: keep-alive`, `Content-Length` for a
 //! body (and 0 for a POST or PUT without one), the caller's headers (`net.fetch`: lower case, sorted, repeats
 //! joined; `net.request`: in `setHeader` order, a name set again keeps its place and takes the new case and
 //! value), `Sec-Fetch-Site: none`, `Sec-Fetch-Mode: no-cors`, `Sec-Fetch-Dest: empty`, then each the caller did
@@ -10,11 +10,11 @@
 //! cookies last (`net.request` neither sends nor keeps cookies: `useSessionCookies` is off).
 //!
 //! Over TLS, ALPN offers `h2, http/1.1`; when the server picks h2 the request goes over HTTP/2 (`h2.rs`,
-//! tests/golden/electron_h2.json): the same lines lower-cased after `:method`, `:authority`, `:scheme`,
+//! tests/golden/chromium_h2.json): the same lines lower-cased after `:method`, `:authority`, `:scheme`,
 //! `:path`, then `priority: u=4, i`, on one connection per origin with concurrent streams. A server that
 //! answers HTTP_1_1_REQUIRED is asked over HTTP/1.1, with ALPN `http/1.1` only, from then on.
 //!
-//! Not as Chromium: no proxy, no HTTP cache, cookies kept in memory only (PORT_NOTES.md, "Deviations").
+//! Unlike Chromium: no proxy, no HTTP cache, cookies kept in memory only (README.md).
 
 use crate::conn::{connect, tls_config, ConnectError, Connector, Pool, Stream, Trust};
 use crate::decode::{Codings, Decoders};
@@ -157,7 +157,7 @@ fn latin1(bytes: &[u8]) -> String {
 }
 
 /// Chromium 132's restricted ports (`net/base/port_util.cc` `kRestrictedPorts`): the Fetch standard's bad ports
-/// without 4190 and 6679, which this Chromium still lets through (tests/golden/electron_net.json, "restricted
+/// without 4190 and 6679, which this Chromium still lets through (tests/golden/chromium_net.json, "restricted
 /// port"). No switch or policy of the launcher allows one again.
 pub const RESTRICTED_PORTS: [u16; 80] = [
     1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102, 103, 104, 109, 110, 111, 113, 115, 117, 119, 123, 135, 137, 139, 143, 161, 179, 389, 427, 465,
@@ -169,7 +169,7 @@ fn net_error(name: &str) -> HttpError {
     HttpError::error(format!("net::{name}"))
 }
 
-/// A stream's end as Chromium reports it (tests/golden/electron_h2.json): any reset, and any break of the
+/// A stream's end as Chromium reports it (tests/golden/chromium_h2.json): any reset, and any break of the
 /// protocol, is ERR_HTTP2_PROTOCOL_ERROR; the connection's end is CLOSED when it ended cleanly, RESET when not.
 fn h2_error(failure: &h2::Failure) -> HttpError {
     match failure {
@@ -181,7 +181,7 @@ fn h2_error(failure: &h2::Failure) -> HttpError {
 }
 
 /// `net.fetch`'s headers of an HTTP/2 answer: by lower-case name, sorted, repeats joined with ", " (Set-Cookie
-/// too, where an HTTP/1.1 answer keeps each Set-Cookie apart: tests/golden/electron_h2.json, "cookies").
+/// too, where an HTTP/1.1 answer keeps each Set-Cookie apart: tests/golden/chromium_h2.json, "cookies").
 fn h2_fetch_headers(head: &Head) -> Vec<(String, String)> {
     let mut list: Vec<(String, String)> = Vec::new();
     for (name, value) in &head.headers {
@@ -401,7 +401,7 @@ impl NetSession {
             None => {}
         }
         let mut given = headers.to_vec();
-        // The Fetch API types a text body that has no Content-Type (tests/golden/electron_h2.json, "PATCH with a body").
+        // The Fetch API types a text body that has no Content-Type (tests/golden/chromium_h2.json, "PATCH with a body").
         if api == Api::Fetch && text && body.is_some() && !given.iter().any(|(n, _)| n.eq_ignore_ascii_case("content-type")) {
             given.push(("content-type".into(), "text/plain;charset=UTF-8".into()));
         }
@@ -650,7 +650,7 @@ impl NetSession {
             };
             // The network service sniffs the type of an answer whose type is missing or text/plain (and a few
             // more) before it hands the answer on: up to 1024 bytes, or the body's end or failure, are read
-            // first. An abort meanwhile rejects the fetch itself (tests/golden/electron_h2.json, "aborted in the
+            // first. An abort meanwhile rejects the fetch itself (tests/golden/chromium_h2.json, "aborted in the
             // body" with and without a type).
             if api == Api::Fetch && !null_body && sniffed_type(&head) {
                 let mut have = 0;

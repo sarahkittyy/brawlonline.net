@@ -1,5 +1,5 @@
-//! HPACK (RFC 7541) as Chromium writes it: the encoder is a port of quiche's `HpackEncoder` with its default
-//! policy, which is what Chromium 132's HTTP/2 sessions use (tests/golden/electron_h2.json compares the raw
+//! HPACK (RFC 7541) as Chromium writes it: the encoder follows quiche's `HpackEncoder` with its default
+//! policy, which is what Chromium 132's HTTP/2 sessions use (tests/golden/chromium_h2.json compares the raw
 //! header blocks):
 //! - a field whose name and value are in the static or dynamic table is sent as its index (static table first);
 //! - pseudo-headers other than `:authority` are literals without indexing; every other field is a literal with

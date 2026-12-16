@@ -1,8 +1,8 @@
-//! One HTTP client that writes a request exactly as the original launcher's runtime writes it (work
-//! package 27): Node's global `fetch` (undici), Node's `http`/`https` modules, and Electron's `net`
-//! (Chromium). Each stack's request line and headers (names' case, order, the defaults it adds), body
-//! framing, redirects, content codings, connection reuse and error texts are its own, proved byte for byte
-//! against the real stacks by tests/golden (PORT_NOTES.md).
+//! The launcher's HTTP client. Each request is written exactly as one of three client stacks writes it:
+//! Node's global `fetch` (undici), Node's `http`/`https` modules, and Chromium's network stack (`net.fetch`
+//! and `net.request`). Each stack's request line and headers (names' case, order, the defaults it adds), body
+//! framing, redirects, content codings, connection reuse and error texts are its own, compared byte for byte
+//! with recordings of the real stacks in tests/golden (README.md).
 //!
 //! The request is written by hand over tokio's TCP and rustls rather than through hyper or reqwest: both
 //! lower-case header names, put them in their own order and add headers of their own (reqwest's

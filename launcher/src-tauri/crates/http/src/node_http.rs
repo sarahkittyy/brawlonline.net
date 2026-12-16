@@ -43,7 +43,8 @@ pub struct Options {
     /// `request.end(body)`.
     pub body: Option<Vec<u8>>,
     /// The caller is done at the `response` event (it calls `response.resume()` and destroys the request, as
-    /// ws_client.ts does for an answer that is no upgrade): the answer is handed on at its head, with no body.
+    /// the WebSocket handshake does for an answer that is no upgrade): the answer is handed on at its head, with
+    /// no body.
     pub head_only: bool,
 }
 

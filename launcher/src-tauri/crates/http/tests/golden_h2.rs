@@ -1,5 +1,5 @@
-//! tests/golden/electron_h2.json: Electron 34's `net.fetch` (default session) and `net.request`
-//! (electron-updater's session) against a raw HTTP/2 server that records every frame decoded; here the same
+//! tests/golden/chromium_h2.json: Chromium 132's `net.fetch` (default session) and `net.request` (the
+//! updater's session), recorded against a raw HTTP/2 server that records every frame decoded; here the same
 //! calls through ppo-http's NetSession against the same server in Rust (tests/common/h2_server.rs). Compared:
 //! every frame the client sent (type, flags, stream, SETTINGS pairs, WINDOW_UPDATE increments, HEADERS as
 //! decoded fields, how HPACK sent each field and the header block's raw bytes, priorities, DATA lengths and
@@ -145,10 +145,10 @@ fn split_acks(frames: &Value) -> (Vec<Value>, Vec<(u64, usize)>) {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn golden_electron_h2() {
-    let golden: Value = serde_json::from_str(include_str!("golden/electron_h2.json")).unwrap();
+async fn golden_chromium_h2() {
+    let golden: Value = serde_json::from_str(include_str!("golden/chromium_h2.json")).unwrap();
     let base = free_ports(19400, 3).await;
-    // The raw header blocks hold the port in `:authority`: they are compared when the port is the script's.
+    // The raw header blocks hold the port in `:authority`: they are compared when the port is the recording's.
     let same_port = base == 19400;
     let (cert, key) = test_certificate();
     let user_agent = golden["userAgent"].as_str().unwrap();
@@ -301,6 +301,6 @@ async fn golden_electron_h2() {
         };
         failures.extend(retried.run(name, &want_record, &case["results"], attempt).await);
     }
-    println!("{}", retried.report("golden_electron_h2"));
-    assert!(failures.is_empty(), "{} differences in {ran} cases ({}):\n{}", failures.len(), retried.report("golden_electron_h2"), failures.join("\n"));
+    println!("{}", retried.report("golden_chromium_h2"));
+    assert!(failures.is_empty(), "{} differences in {ran} cases ({}):\n{}", failures.len(), retried.report("golden_chromium_h2"), failures.join("\n"));
 }

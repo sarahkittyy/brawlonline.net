@@ -1,12 +1,12 @@
 //! How long a connection to a port nothing listens on takes to fail, against tests/golden/refused_connect.json
-//! (made by refused_connect.golden.ts with the launcher's Node 20.19.1 and its Electron 34's `net` on Windows
+//! (recorded with Node 20.19.1 and Chromium 132's network stack, through Electron 34's `net`, on Windows
 //! 10.0.22631). Windows sends the SYN again after a refusal, about 2 s in all, unless the socket was told not to;
 //! libuv tells it so for a loopback address (`conn::libuv_tcp_connect`), Chromium does not. So Node's fetch and
 //! http fail at once (0.3-17 ms) at 127.0.0.0/8, ::1 and 0.0.0.0, and after 2 s at an IPv4-mapped 127.0.0.1;
-//! Electron's `net` after about 2 s (its first request: the later ones share Chromium's pending connect jobs).
+//! Chromium's `net` after about 2 s (its first request: the later ones share Chromium's pending connect jobs).
 //!
 //! A handful of connections only (thousands to closed ports hold this PC's loopback up), and a case is run again
-//! only when a connection to a listener of the test's own did not get through around it (PORTING.md).
+//! only when a connection to a listener of the test's own did not get through around it (README.md).
 #![cfg(windows)]
 
 mod common;
@@ -153,7 +153,7 @@ async fn one_run() -> Vec<String> {
                 }
                 let node = ms(theirs);
                 if node < 100.0 {
-                    // Node: 0.1 to 17 ms; the port before libuv's rule: 2 s.
+                    // Node: 0.1 to 17 ms; a plain connect without libuv's rule: 2 s.
                     if took > 250.0 {
                         differ.push(format!("{what}: {took:.1} ms where Node took {node} ms"));
                     }
@@ -163,7 +163,7 @@ async fn one_run() -> Vec<String> {
             }
         }
     }
-    // Electron's net: Chromium sends the SYN again (2.0-2.1 s for the first request).
+    // Chromium's net: it sends the SYN again (2.0-2.1 s for the first request).
     let net = NetSession::new("ua", "en-US", Trust::System { extra: Vec::new() });
     let theirs = &tries(&golden, "electronTries", "fetch", "127.0.0.1")[0];
     let began = Instant::now();
@@ -171,17 +171,17 @@ async fn one_run() -> Vec<String> {
     let took = began.elapsed().as_secs_f64() * 1000.0;
     match result {
         Err(err) if err.message == theirs["error"].as_str().unwrap() => {}
-        Err(err) => differ.push(format!("net.fetch: {} where Electron had {}", err.message, theirs["error"])),
+        Err(err) => differ.push(format!("net.fetch: {} where Chromium had {}", err.message, theirs["error"])),
         Ok(_) => differ.push("net.fetch: answered".into()),
     }
     if !(ms(theirs) - 500.0..ms(theirs) + 1500.0).contains(&took) {
-        differ.push(format!("net.fetch 127.0.0.1: {took:.1} ms where Electron took {} ms", ms(theirs)));
+        differ.push(format!("net.fetch 127.0.0.1: {took:.1} ms where Chromium took {} ms", ms(theirs)));
     }
     differ
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_refused_connection_to_this_computer_fails_as_fast_as_in_the_original() {
+async fn a_refused_connection_to_this_computer_fails_as_fast_as_recorded() {
     let own = TcpListener::bind("127.0.0.1:0").unwrap();
     std::thread::spawn({
         let own = own.try_clone().unwrap();

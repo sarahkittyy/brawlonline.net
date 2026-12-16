@@ -1,4 +1,4 @@
-//! Node's global `fetch` (undici 6, Node 20.19.1 in Electron 34) as a server sees it and as a caller reads it.
+//! Node's global `fetch` (undici 6, Node 20.19.1) as a server sees it and as a caller reads it.
 //!
 //! The request (tests/golden/node_stacks.json): `host`, `connection: keep-alive` (`close` for HEAD or when the
 //! caller says so), the caller's headers in their order with the case of the first of each name and repeats
