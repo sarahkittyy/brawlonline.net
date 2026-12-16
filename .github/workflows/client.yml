@@ -1046,6 +1046,12 @@ jobs:
           path: ${{ runner.temp }}/notary/notary.json
           retention-days: ${{ env.DRY && 7 || 90 }}
           if-no-files-found: error
+      # On Sarah's Mac the workspace stays until the next run: the built Brawl Online.app left in
+      # release/build is a second launcher that Spotlight, Launchpad and Open With list next to
+      # the installed one.
+      - name: Clean up
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/out-mac" "$RUNNER_TEMP/check-mac" client/launcher/release/build client/launcher/release/dolphin
 
   start-mac-publish:
     # Starts client-mac-publish.yml as soon as the macOS build is uploaded. Its workflow_run
