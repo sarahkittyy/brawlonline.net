@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // ClipEncoder on Windows: Media Foundation's sink writer writes the MP4 with the system's H.264
-// encoder (the graphics card's when it has one, else Microsoft's software one) and AAC encoder,
-// converting the BGRA frames to the encoder's format itself. Nothing ships for it: the encoders
-// are part of Windows (an "N" edition needs the Media Feature Pack). mfplat.dll and mfreadwrite.dll
-// are delay-loaded (Core/CMakeLists.txt): an N edition without the pack has neither, and as plain
-// imports they kept Dolphin from starting at all ("Required DLLs ... are missing").
+// encoder (the graphics card's when it has one and it isn't AMD's, else Microsoft's software one)
+// and AAC encoder, converting the BGRA frames to the encoder's format itself. Nothing ships for
+// it: the encoders are part of Windows (an "N" edition needs the Media Feature Pack). mfplat.dll
+// and mfreadwrite.dll are delay-loaded (Core/CMakeLists.txt): an N edition without the pack has
+// neither, and as plain imports they kept Dolphin from starting at all ("Required DLLs ...
+// are missing").
 
 #ifdef _WIN32
 
@@ -38,6 +39,50 @@ constexpr UINT32 AUDIO_BYTES_PER_SECOND = 24'000;  // 192 kbit/s AAC
 std::string HrText(HRESULT hr)
 {
   return fmt::format("0x{:08X}", static_cast<u32>(hr));
+}
+
+// The first hardware H.264 encoder in Media Foundation's sorted list, the one the sink writer takes:
+// its vendor ("VEN_1002") and name, both empty when there is none.
+struct HardwareEncoder
+{
+  std::string vendor;
+  std::string name;
+};
+
+HardwareEncoder FirstHardwareH264Encoder()
+{
+  HardwareEncoder result;
+  MFT_REGISTER_TYPE_INFO output{MFMediaType_Video, MFVideoFormat_H264};
+  IMFActivate** activates = nullptr;
+  UINT32 count = 0;
+  if (FAILED(MFTEnumEx(MFT_CATEGORY_VIDEO_ENCODER,
+                       MFT_ENUM_FLAG_HARDWARE | MFT_ENUM_FLAG_SORTANDFILTER, nullptr, &output,
+                       &activates, &count)))
+  {
+    return result;
+  }
+  for (UINT32 i = 0; i < count; ++i)
+  {
+    if (i == 0)
+    {
+      const auto read = [&](const GUID& key) {
+        LPWSTR text = nullptr;
+        UINT32 length = 0;
+        std::string value;
+        if (SUCCEEDED(activates[i]->GetAllocatedString(key, &text, &length)))
+        {
+          value = WStringToUTF8(text);
+          CoTaskMemFree(text);
+        }
+        return value;
+      };
+      result.vendor = read(MFT_ENUM_HARDWARE_VENDOR_ID_Attribute);
+      result.name = read(MFT_FRIENDLY_NAME_Attribute);
+    }
+    activates[i]->Release();
+  }
+  CoTaskMemFree(activates);
+  return result;
 }
 
 class MFEncoder final : public Encoder
@@ -77,9 +122,21 @@ public:
       return false;
     }
     m_started = true;
-    // The graphics card's encoder first, then Windows' software one.
+    // The graphics card's encoder first, then Windows' software one. Not AMD's: through the sink
+    // writer it has written all-green pictures (bug report #305, RX 9070 XT) and taken a frame every
+    // second or two while the memory filled until the render crashed out of memory (#757, RX 7900
+    // with a Ryzen 9600X's graphics); Microsoft's encoder keeps up on the CPU.
+    const HardwareEncoder card = FirstHardwareH264Encoder();
+    const bool amd = _stricmp(card.vendor.c_str(), "VEN_1002") == 0;
+    if (!card.vendor.empty())
+    {
+      INFO_LOG_FMT(BRAWLBACK, "clip: the graphics card's H.264 encoder: {} ({}){}", card.name,
+                   card.vendor, amd ? ", not used (AMD's)" : "");
+    }
     for (const bool hardware : {true, false})
     {
+      if (hardware && amd)
+        continue;
       hr = Create(path, hardware);
       if (SUCCEEDED(hr))
       {

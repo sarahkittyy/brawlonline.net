@@ -263,11 +263,13 @@ Encoders are the operating system's, so rendering adds nothing to the download:
 
 | | Encoder | Where |
 |---|---|---|
-| Windows | Media Foundation's sink writer: the GPU's H.264 encoder, else Microsoft's software one (told to make no B-frames); its AAC encoder ("N" editions need the Media Feature Pack) | `ClipEncoderMF.cpp` (mfplat, mfreadwrite, mfuuid; the two DLLs delay-loaded and looked for first, so Dolphin starts without them) |
+| Windows | Media Foundation's sink writer: the GPU's H.264 encoder unless it is AMD's (vendor VEN_1002 on the first hardware encoder Media Foundation lists), else Microsoft's software one (told to make no B-frames); its AAC encoder ("N" editions need the Media Feature Pack) | `ClipEncoderMF.cpp` (mfplat, mfreadwrite, mfuuid; the two DLLs delay-loaded and looked for first, so Dolphin starts without them) |
 | macOS | AVFoundation's asset writer (VideoToolbox H.264, Apple's AAC) | `ClipEncoderAVF.mm` (ARC; AVFoundation, CoreMedia, CoreVideo) |
 | Linux | FFmpeg as Dolphin links it (the AppImage's): libx264, OpenH264 or MPEG-4 Part 2, FFmpeg's AAC | `ClipEncoderFFmpeg.cpp` |
 
 Dolphin's own Windows FFmpeg (FFmpeg-bin) has neither H.264 nor MP4, and our macOS build has none.
+
+AMD's hardware encoder is passed over because through the sink writer it failed twice in ways the render can't see coming: all-green pictures with no error (bug report #305, RX 9070 XT) and a frame taken every 1-2 s, the emulation idle and waiting on it, while the process's memory grew until the render crashed out of memory 34 minutes into a 2.5-minute game (#757, RX 7900 beside a Ryzen 9600X's graphics; the shorter clips sat at the same pace until cancelled). Microsoft's encoder on the CPU wrote 600 frames in 0.7 s at 720p and 2.4 s at 1440p on the 9800X3D here, as fast as the RTX 4070's. The log names the hardware encoder ("clip: the graphics card's H.264 encoder: <name> (<vendor>)") and says when it is not used. Not checked on an AMD card (none here).
 
 Qt `--render` (with `--batch`): MainWindow never shows the render widget and boots with an empty
 WindowSystemInfo: D3D11 and Metal run without a swap chain, and no window appears at all; on macOS
