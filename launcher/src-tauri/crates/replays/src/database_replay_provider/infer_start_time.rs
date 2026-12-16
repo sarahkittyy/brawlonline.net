@@ -1,5 +1,3 @@
-//! (launcher/src/replays/database_replay_provider/infer_start_time.ts)
-//!
 //! A game's start time: the replay's own, else the time in the file's name
 //! (`Game_20261012T211400.brep`, local time), else when the file was made.
 
@@ -9,7 +7,7 @@ use ppo_common::js_date::{self, make_day, make_time, time_clip, MS_PER_DAY};
 
 /// `toISOString()` of a date that is not one: "RangeError: Invalid time value". A start time that
 /// is no date, a name with a time that does not exist (`20261301T000000`), a file time that is no
-/// date: the original throws at each, before it looks at the next.
+/// date: each throws, before the next is looked at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InvalidTimeValue;
 

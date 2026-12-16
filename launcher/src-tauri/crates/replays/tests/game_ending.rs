@@ -1,4 +1,4 @@
-//! launcher/src/replays/database_replay_provider/tests/game_ending.test.ts
+//! The cases of a game's ending (`game_ending_of`).
 
 use ppo_replays::database_replay_provider::game_ending_of;
 use ppo_replays::replay_format::ReplayEnd;

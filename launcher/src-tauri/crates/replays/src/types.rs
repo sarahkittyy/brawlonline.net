@@ -1,13 +1,7 @@
-//! (launcher/src/replays/types.ts)
-//!
-//! What crosses to the page keeps the TypeScript's field names and order. A field typed
-//! `T | undefined` is written with the value `undefined` when it has none; a field typed `name?: T`
-//! is left out. Part 2 makes these values (database_replay_provider): it checks each against the
-//! object literal that the TypeScript writes.
-//!
-//! Left for part 2, with what they need of it: `ReplayProvider`, `ReplayService` (the interfaces of
-//! the replay list and of the page's API), `SearchGamesOptions` and `SearchGamesResult` (they hold
-//! `ReplayFilter`, ppo-database's).
+//! What crosses to the page keeps the field names and order of the page's types
+//! (launcher/src/replays/types.ts). A field typed `T | undefined` is written with the value
+//! `undefined` when it has none; a field typed `name?: T` is left out. The replay list makes these
+//! values (database_replay_provider), each in its object literal's key order.
 
 use ppo_ipc::js::undefined_if_none;
 use serde::{Deserialize, Serialize};
@@ -94,7 +88,7 @@ pub struct GameInfo {
     #[serde(serialize_with = "undefined_if_none")]
     pub starting_timer_seconds: Option<i64>,
     /// Ours: the Project+ release the replay was recorded on (common/pplus_releases.ts); undefined when unknown.
-    /// (record_mapper.ts writes both of these keys, with `undefined` for none.)
+    /// (record_mapper.rs writes both of these keys, with `undefined` for none.)
     #[serde(serialize_with = "undefined_if_none")]
     pub pplus_release: Option<String>,
     /// Ours: the build it was played on ("<folder>:<hash>", common/game_stages.ts gameOfBuild); undefined from
@@ -109,7 +103,7 @@ pub struct FolderResult {
     pub name: String,
     pub full_path: String,
     pub subdirectories: Vec<FolderResult>,
-    /// `false` on the replay folders themselves (folder_tree_service.ts `init` writes it; nothing
+    /// `false` on the replay folders themselves (folder_tree_service.rs `init` writes it; nothing
     /// reads it), not there on the folders under them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub collapsed: Option<bool>,

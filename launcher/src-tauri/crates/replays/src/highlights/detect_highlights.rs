@@ -21,8 +21,6 @@
 //! hit. Since detector version 2 (2026-10-20) it also rewards using different moves: a move of a
 //! kind the string already used (the same motion) counts half, and every kind past the second adds a
 //! bonus. Chain grabs and other repeated strings are kept, ranked below varied ones.
-//!
-//! (launcher/src/replays/highlights/detect_highlights.ts)
 
 use super::replay_frames::{Timeline, PAD_KEPT};
 use crate::js::{self, math_hypot, math_round};

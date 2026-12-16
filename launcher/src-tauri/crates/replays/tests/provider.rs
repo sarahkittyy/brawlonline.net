@@ -1,5 +1,5 @@
-//! The replay list on real folders of replay files against what the TypeScript did with the same
-//! folders (tests/golden/provider.golden.ts): for every step the answer, every statement the
+//! The replay list on real folders of replay files against what was recorded on the same
+//! folders (tests/golden/provider.json): for every step the answer, every statement the
 //! database was given with its values, the progress events and the log's lines, without a worker
 //! pool and with pools of 4, 1 and 2 workers.
 //!
@@ -26,9 +26,9 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-/// `String(err)` of what the original's call rejected with. (The golden script's database is
-/// better-sqlite3 in the script's own thread, whose errors are SqliteError; the launcher's is behind
-/// kysely's worker, which this crate's `Database` stands for.)
+/// `String(err)` of what the call rejected with. (The recording's database is better-sqlite3 on its
+/// own thread, whose errors are SqliteError; the launcher's is behind a database worker, which
+/// ppo-database's `Database` stands for.)
 fn error_text(err: &ProviderError) -> String {
     match err {
         ProviderError::Database(err) => match err.sqlite_message() {
@@ -41,7 +41,7 @@ fn error_text(err: &ProviderError) -> String {
 
 fn order_of(step: &Value) -> (OrderField, Option<Direction>) {
     match step.get("orderBy") {
-        // (The original's default.)
+        // (The default order.)
         None => (OrderField::StartTime, Some(Direction::Desc)),
         Some(order) => (
             serde_json::from_value(order["field"].clone()).unwrap(),
@@ -92,7 +92,7 @@ impl Run {
 
     /// A replay without a start time of its own is listed by its file's creation time: no two
     /// files are made in the same millisecond, so the lists' order is the order the files were made
-    /// in, as in the golden script. (The file system's clock is coarser than the system's: a file
+    /// in, as in the recording. (The file system's clock is coarser than the system's: a file
     /// made beside the tree says when it has moved on.)
     fn wait_for_a_later_birth(&mut self) {
         loop {
@@ -396,7 +396,7 @@ impl Run {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_replay_list_does_what_the_typescript_does_on_the_same_folders() {
+async fn the_replay_list_does_what_was_recorded_on_the_same_folders() {
     let captured = ppo_core::log::capture();
     let file = golden("provider");
     let zone: chrono_tz::Tz = file["zone"].as_str().unwrap().parse().unwrap();

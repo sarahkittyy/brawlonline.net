@@ -1,8 +1,6 @@
-//! (launcher/src/replays/streaming_folder_service.ts)
-//!
-//! A folder's subfolders and replay files, read entry by entry. The original's generators are
-//! iterators here (each `next` is a `yield`), and what it awaited is read on the caller's thread:
-//! a caller on the async runtime runs these on a blocking thread.
+//! A folder's subfolders and replay files, read entry by entry. Each is an iterator that reads the
+//! folder as it is advanced, on the caller's thread: a caller on the async runtime runs these on a
+//! blocking thread.
 
 use std::cmp::Ordering;
 
@@ -71,8 +69,8 @@ pub(crate) fn read_dir(folder: &str) -> Result<Vec<(String, Kind)>, NodeFsError>
     Ok(list)
 }
 
-/// The console of the main process (stdout and stderr), not the log. A write that fails (the
-/// stream is closed) is dropped, as main.ts's stream error listener has it.
+/// The process's console (stdout and stderr), not the log. A write that fails (the stream is
+/// closed) is dropped.
 static CONSOLE_KEPT: std::sync::Mutex<Option<Vec<(&'static str, String)>>> = std::sync::Mutex::new(None);
 
 /// `console.log(text)` (`stdout`) or `console.warn(text)` (`stderr`): the text and a line end.
@@ -190,7 +188,7 @@ fn folder_result(folder: &str, name: String) -> FolderResult {
 /// This yields progress updates that can be sent to the renderer to keep the UI responsive.
 ///
 /// - `folder`: The folder path to scan
-/// - `chunk_size`: How many folders to discover before yielding progress (the original's default: 50)
+/// - `chunk_size`: How many folders to discover before yielding progress (for example 50)
 /// - `locale`: the launcher's locale ([`sort_folders`])
 ///
 /// Yields progress updates with discovered folders
@@ -283,7 +281,7 @@ pub fn list_sub_folders_async(folder: &str, locale: &str) -> Vec<FolderResult> {
 /// Streams replay files (see replay_format.rs) from a folder for database sync.
 ///
 /// - `folder`: The folder path to scan for .slp files
-/// - `chunk_size`: How many entries to scan before yielding progress (the original's default: 200)
+/// - `chunk_size`: How many entries to scan before yielding progress (the replay list gives 200)
 ///
 /// Yields progress updates with discovered .slp filenames
 pub fn stream_slp_files(folder: &str, chunk_size: usize) -> impl Iterator<Item = FileScanProgress> {
@@ -354,7 +352,7 @@ fn collator(locale: &str) -> Option<Collator> {
 }
 
 /// `a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })`, where `undefined` is
-/// the launcher's locale (Electron's main process has the app's locale as V8's default).
+/// the locale given (setup gives the system's, `ppo_database::collation::default_locale()`).
 pub fn compare_names(a: &str, b: &str, locale: &str) -> Ordering {
     match collator(locale) {
         Some(collator) => collator.compare(a, b),

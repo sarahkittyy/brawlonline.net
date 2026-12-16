@@ -1,4 +1,4 @@
-//! launcher/src/replays/own_replay_folder.test.ts, case by case.
+//! The cases of own_replay_folder.
 
 mod common;
 
@@ -66,7 +66,7 @@ fn changes_nothing_when_the_folder_is_already_listed_or_is_the_replay_folder_or_
     assert_eq!(with_own_replay_folder(&f.user, &f.tmp.root(), &[]), None);
 }
 
-/// tests/golden/folders.golden.ts `folders`: 15 trees, each with the replay folders listed 21 ways.
+/// tests/golden/folders.json `folders`: 15 trees, each with the replay folders listed 21 ways.
 /// The answers are Windows' (a path's case does not matter there), so this runs there only.
 #[cfg(windows)]
 #[test]

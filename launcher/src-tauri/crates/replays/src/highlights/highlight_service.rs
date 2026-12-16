@@ -2,8 +2,6 @@
 //! the async tasks, one replay at a time, and kept in replays.sqlite (`highlight_cache`) by file
 //! (path, size, modification time), detector version and what was looked for (the clip hotkey of
 //! the game's time included, common/clip_hotkey).
-//!
-//! Port of launcher/src/replays/highlights/highlight_service.ts.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -68,7 +66,7 @@ fn mode_key(o: &AnalyzeOptions) -> String {
     key
 }
 
-/// What `get_highlights` and `get_stats` fail with (the original's rejections).
+/// What `get_highlights` and `get_stats` fail with (their rejections).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HighlightsError {
     /// The replay's file could not be looked at (`stat`).
@@ -106,7 +104,7 @@ impl std::fmt::Display for HighlightsError {
 
 impl std::error::Error for HighlightsError {}
 
-/// The replay database once it is open (the original's `Promise<Kysely<Database>>`).
+/// The replay database once it is open (a shared future).
 pub type DatabasePromise = Shared<BoxFuture<'static, Result<Database, DatabaseError>>>;
 
 /// A database that is open already, as a [`DatabasePromise`].
@@ -164,7 +162,7 @@ async fn read_meta(full_path: &str) -> Option<ReplayMeta> {
     tokio::task::spawn_blocking(move || read_replay_header(&path).ok().map(|header| header.meta)).await.ok().flatten()
 }
 
-/// What a cached row's `result` is to the original: a result, nothing (`null` and the other values
+/// What a cached row's `result` is: a result, nothing (`null` and the other values
 /// that are false to JavaScript, or a result of a detector version that is not taken), or the text
 /// of what it throws on.
 enum Stored {
@@ -174,12 +172,11 @@ enum Stored {
 }
 
 /// `JSON.parse(row.result)`, `sameAsCurrent(row.detector_version, result)` and the recorder's and
-/// build's assignment of the original's `fromCache`, for a row of this file, size, time and mode.
-/// What they throw is V8's text: the SyntaxError of JSON.parse; reading `players` of a version 6
-/// result that has none, or a player that is null; and the assignment to a result that is a number,
-/// a text or `true` (the module is strict). The name in "... is not a function" is the one the
-/// shipped bundle gives the function's parameter (release/app/dist/main/app.js: `e`; `result` in
-/// the TypeScript).
+/// build's assignment of `fromCache`, for a row of this file, size, time and mode. What they throw
+/// is V8's text: the SyntaxError of JSON.parse; reading `players` of a version 6 result that has
+/// none, or a player that is null; and the assignment to a result that is a number, a text or
+/// `true` (the module is strict). The name in "... is not a function" is the minified one of the
+/// function's parameter (`e`; the source's is `result`).
 fn stored_result(text: &str, detector_version: i64) -> Stored {
     use ppo_common::js_value::JsValue;
     let value = match ppo_common::js_json::parse(text) {
@@ -236,8 +233,8 @@ fn stored_result(text: &str, detector_version: i64) -> Stored {
     }
     match ReplayHighlights::from_stored(text) {
         Some(result) => Stored::Result(Box::new(result)),
-        // An object or a list that is no result: the original returns it (see PORT_NOTES.md); here
-        // it is found again.
+        // An object or a list that is no result (only a row changed by hand): logged and found again,
+        // as `ReplayHighlights` cannot carry it.
         None => Stored::Unreadable("TypeError: the stored result is not a replay's highlights".into()),
     }
 }
@@ -384,7 +381,7 @@ impl HighlightService {
         }
     }
 
-    /// The original's `try` block: what it throws is the text of the log line.
+    /// The cache read's `try` block: what it throws is the text of the log line.
     async fn read_cache(&self, db: &Database, full_path: &str, size: f64, mtime: f64, mode: &str) -> Result<Option<ReplayHighlights>, String> {
         let path = full_path.to_string();
         let rows = db
@@ -572,7 +569,7 @@ mod tests {
             Stored::Unreadable(text) => text,
             _ => String::new(),
         };
-        // (Run from the TypeScript the name is `result`: the golden file leaves this case out.)
+        // (The source's name is `result`: the golden file leaves this case out.)
         assert_eq!(text(stored_result(r#"{"players":"x"}"#, 6)), "TypeError: e.players.some is not a function");
         assert_eq!(text(stored_result(r#"{"players":{}}"#, 6)), "TypeError: e.players.some is not a function");
         // A player with a form ends `some` before a null after it.

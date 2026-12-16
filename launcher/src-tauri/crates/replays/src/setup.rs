@@ -1,5 +1,4 @@
-//! (launcher/src/replays/setup.ts) The replay database and its provider, the highlights and clips,
-//! and the module's endpoints.
+//! The replay database and its provider, the highlights and clips, and the module's endpoints.
 
 use std::fmt::Display;
 use std::future::Future;
@@ -35,21 +34,20 @@ use crate::replay_format::is_replay_file_name;
 use crate::replay_indexing_pool::{create_managed_replay_indexing_pool, ReplayIndexingPoolManager};
 use crate::types::Progress;
 
-/// `import log from "electron-log"`: no scope.
+/// The log, without a scope.
 const LOG: Scope = Scope::new("");
 
 const REPLAY_DATABASE_NAME: &str = "replays.sqlite";
 
-/// What `setupReplaysIpc` took from the rest of the main process: Electron's `app` and `shell`,
-/// the settings manager and the Dolphin manager.
+/// What [`setup`] takes from the rest of the app: its folders and locale, the shell's bin, the
+/// settings manager and the Dolphin manager.
 pub struct ReplaysSetup {
-    /// `app.getPath("userData")`: the replay database is its `replays.sqlite`.
+    /// The user data folder: the replay database is its `replays.sqlite`.
     pub user_data: String,
-    /// `app.getLocale()`. Not used for the order of folder names: `localeCompare` without a locale
-    /// in the original's main process is V8's default locale, which is the system's, not the app's
-    /// (Electron 34 started with `--lang=sv` on an en-US Windows: `app.getLocale()` "sv",
-    /// `new Intl.Collator().resolvedOptions().locale` "en-US"); that is
-    /// `ppo_database::collation::default_locale()`.
+    /// The app's locale. Not used for the order of folder names: `localeCompare` without a locale
+    /// is V8's default locale, which is the system's, not the app's (an app started with
+    /// `--lang=sv` on an en-US Windows has the locale "sv" and `new Intl.Collator()` "en-US"); that
+    /// is `ppo_database::collation::default_locale()`.
     pub locale: String,
     /// `process.env.NODE_ENV === "development"`: the database is in memory.
     pub is_development: bool,
@@ -76,7 +74,7 @@ pub struct ReplaysSetup {
 
 type Created = Shared<BoxFuture<'static, Result<(Database, DatabaseReplayProvider), DatabaseError>>>;
 
-/// What `setupReplaysIpc` gave the Dolphin manager and Electron's `app`: the caller hands each on.
+/// What the Dolphin manager and the app's quit need of the module: the caller hands each on.
 #[derive(Clone)]
 pub struct Replays {
     created: Created,
@@ -133,7 +131,7 @@ impl Replays {
         Ok(self.created.clone().await?.1)
     }
 
-    /// The database the list and the highlights are kept in, once it is open. (The original never
+    /// The database the list and the highlights are kept in, once it is open. (The launcher never
     /// closes it; a test does, to remove the folder its file is in.)
     #[doc(hidden)]
     pub async fn database(&self) -> Result<Database, DatabaseError> {
@@ -143,7 +141,7 @@ impl Replays {
 
 /// A rejection as the page's `invoke` has it: the thrown value's `String`.
 fn thrown<E: Display + 'static>(err: E) -> IpcError {
-    // The database worker's plain object `{ code }` keeps its value for utils/ipc.ts' log line.
+    // The database worker's plain object `{ code }` keeps its value for the rejection's log line.
     let any: &dyn std::any::Any = &err;
     let worker = match (any.downcast_ref::<ProviderError>(), any.downcast_ref::<DatabaseError>()) {
         (Some(ProviderError::Database(DatabaseError::Worker(e))), _) | (_, Some(DatabaseError::Worker(e))) => Some(e),
@@ -203,11 +201,11 @@ async fn create_replay_provider(
     Ok((database, provider))
 }
 
-/// `setupReplaysIpc`. Called on the async runtime: the database is opened by a task that starts
-/// now, as the original's `createReplayProvider()` did.
+/// Registers the endpoints. Called on the async runtime: the database is opened by a task that
+/// starts now.
 ///
-/// The original also called `dolphinManager.followRoomWatchClips()`, and gave the Dolphin manager
-/// and `app` what [`Replays`] has: those are the caller's to do.
+/// The caller also has the Dolphin manager follow the room watch's clips, and hands the Dolphin
+/// manager and the app's quit what [`Replays`] has.
 pub fn setup(registry: &mut Registry, events: Events, deps: ReplaysSetup) -> Replays {
     // Create the managed replay indexing pool (lazy initialization + idle timeout)
     // Workers will be created on-demand and automatically shut down after 5 minutes of inactivity
@@ -246,7 +244,7 @@ pub fn setup_with_pool(
         Arc::new(AllHighlights::new(highlight_service.clone(), move || replay_folders(), move |event| to_page.emit(ALL_HIGHLIGHTS_EVENT, event)));
 
     // The playback Dolphin's seek bar clips (Clip, then "Save as highlight"): Replays > Highlights > Manual Clips.
-    // Room watch's in the netplay game too (dolphin/room_watch_files.ts), as statuses of its own.
+    // Room watch's in the netplay game too (ppo-dolphin-base's room_watch_files.rs), as statuses of its own.
     let (clips, save, spectate_dir, room_watch_dir, replay_dir) =
         (deps.manual_clips.clone(), deps.save_manual_clips, deps.spectate_dir, deps.room_watch_dir, deps.root_slp_path);
     let manual_clips = Arc::new(ManualClips::new(ManualClipsDeps {
@@ -269,9 +267,9 @@ pub fn setup_with_pool(
         async move { created.await.map(|(_, provider)| provider).map_err(thrown) }
     };
 
-    // The handlers take their payload as the original's did, whatever its shape (payload.rs): a
-    // structured clone of what the page sent, read as JavaScript reads it; after a handler,
-    // utils/ipc.ts's hash of the payload fails for a BigInt in it (`payload::hashed`).
+    // The handlers take their payload whatever its shape (payload.rs): a structured clone of what
+    // the page sent, read as JavaScript reads it; after a handler, the payload's hash fails for a
+    // BigInt in it (`payload::hashed`).
     registry.handle_wire(GET_ALL_HIGHLIGHTS, move |raw: Value| {
         let all_highlights = all_highlights.clone();
         async move {
@@ -608,7 +606,7 @@ fn filters_arg(v: &JsValue) -> FiltersArg {
                     JsValue::Null => return Err(type_error("Cannot read properties of null (reading 'type')".into())),
                     JsValue::Object(object) if matches!(object.get("type"), Some(JsValue::String(_))) => {
                         // (A filter of a type the launcher knows whose fields are not what it reads is
-                        // refused here: PORT_NOTES.md.)
+                        // refused here: ppo-database's filters are typed.)
                         let filter: ReplayFilter = serde_json::from_value(item.to_plain())
                             .map_err(|err| type_error(format!("the filter is not what the launcher reads: {err}")))?;
                         filters.push(filter);
@@ -652,10 +650,10 @@ mod tests {
     use super::*;
     use ppo_database::SqliteError;
 
-    /// A SQLite failure in the launcher's database reaches the main thread as the worker's plain
-    /// object `{ code }`: the page gets "[object Object]" and utils/ipc.ts' log line the object as
-    /// electron-log prints it (`{ code: 'SQLITE_MISMATCH' }`, the Electron launcher's main.log in the
-    /// end-to-end run of 2026-12-15; ppo-platform's tests/golden/ipc_rejection.json).
+    /// A SQLite failure in the launcher's database comes as the worker's plain object `{ code }`:
+    /// the page gets "[object Object]" and the rejection's log line the object as main.log's format
+    /// prints it (`{ code: 'SQLITE_MISMATCH' }`, as recorded in ppo-platform's
+    /// tests/golden/ipc_rejection.json).
     #[test]
     fn a_rejection_with_the_database_workers_object_is_logged_as_the_object() {
         let worker = || DatabaseError::Worker(SqliteError { code: "SQLITE_MISMATCH".into(), message: "datatype mismatch".into() });

@@ -1,4 +1,4 @@
-//! The small parts of the replay list against what the TypeScript gave (tests/golden/list_units.golden.ts):
+//! The small parts of the replay list against what was recorded (tests/golden/list_units.json):
 //! a page's token, the truncation of a page, a game's start time, a row as the page's FileResult, a
 //! game's ending; and what they take from JavaScript and Node (`parseInt`, `path.dirname`, the order
 //! of an object's keys).
@@ -30,7 +30,7 @@ fn strings(value: &Value) -> Vec<String> {
 }
 
 #[test]
-fn a_pages_token_reads_as_the_typescript_reads_it() {
+fn a_pages_token_reads_as_recorded() {
     let file = golden("list_units");
     let mut diffs = Diffs::default();
     for case in file["continuation"].as_array().unwrap() {
@@ -46,7 +46,7 @@ fn a_pages_token_reads_as_the_typescript_reads_it() {
 }
 
 #[test]
-fn a_page_is_cut_and_its_token_made_as_the_typescript_does() {
+fn a_page_is_cut_and_its_token_made_as_recorded() {
     let file = golden("list_units");
     let mut diffs = Diffs::default();
     for case in file["truncate"].as_array().unwrap() {
@@ -88,7 +88,7 @@ fn parse_int_is_javascripts() {
 }
 
 #[test]
-fn a_games_start_time_is_inferred_as_the_typescript_infers_it() {
+fn a_games_start_time_is_inferred_as_recorded() {
     let file = golden("list_units");
     let mut diffs = Diffs::default();
     let now = ppo_common::js::date_now();
@@ -111,7 +111,7 @@ fn a_games_start_time_is_inferred_as_the_typescript_infers_it() {
 /// (The golden file's paths are Windows': the page's `fullPath` is `path.resolve` of the row's folder and name.)
 #[cfg(windows)]
 #[test]
-fn a_row_is_the_pages_file_result_as_the_typescript_maps_it() {
+fn a_row_is_the_pages_file_result_as_recorded() {
     let file = golden("list_units");
     ppo_common::assert_json_eq!(file["mapper"]["sep"], json!("\\"));
     let cwd = std::env::current_dir().unwrap().to_string_lossy().into_owned();
@@ -130,7 +130,7 @@ fn a_row_is_the_pages_file_result_as_the_typescript_maps_it() {
 }
 
 #[test]
-fn a_games_ending_is_counted_as_the_typescript_counts_it() {
+fn a_games_ending_is_counted_as_recorded() {
     let file = golden("list_units");
     let mut diffs = Diffs::default();
     for case in file["ending"].as_array().unwrap() {

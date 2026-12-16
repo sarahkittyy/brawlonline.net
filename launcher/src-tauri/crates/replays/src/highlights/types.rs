@@ -2,7 +2,7 @@
 //! and caches them). Frames are the replay's (session frames, as playback seeks): `startFrame` to
 //! `endFrame` is what plays.
 //!
-//! (launcher/src/replays/highlights/types.ts)
+//! The page's copy of these types is launcher/src/replays/highlights/types.ts.
 
 use crate::js;
 use serde::ser::SerializeMap;
@@ -88,8 +88,8 @@ pub struct StockChange {
 
 /// A replay's highlights and clips.
 ///
-/// It reaches the page and the highlight cache as JSON with its keys in the order the TypeScript
-/// wrote them, and the two places that make one write them in different orders: a replay that was
+/// It reaches the page and the highlight cache as JSON with its keys in a fixed order (the stored
+/// cache has it), and the two places that make one write them in different orders: a replay that was
 /// looked at ([`Keys::Analyzed`]), and "nothing here" or "could not be read" ([`Keys::Empty`]). One
 /// read back from the cache is passed on as it was stored (`stored`), with whatever an older launcher
 /// wrote in it.
@@ -131,17 +131,17 @@ pub struct ReplayHighlights {
 /// The order of a [`ReplayHighlights`]'s keys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Keys {
-    /// analyze_replay.ts `analyzeTimeline`: detectorVersion, stageId, gameBuild, stocks, players,
+    /// analyze_replay.rs `analyze_timeline`: detectorVersion, stageId, gameBuild, stocks, players,
     /// isTeams, recorderPort, highlights, clips.
     #[default]
     Analyzed,
-    /// highlight_service.ts `empty`: detectorVersion, players, isTeams, highlights, clips, then
+    /// highlight_service.rs `empty`: detectorVersion, players, isTeams, highlights, clips, then
     /// `error` when there is one.
     Empty,
 }
 
 impl ReplayHighlights {
-    /// highlight_service.ts `empty`.
+    /// A result with nothing found.
     pub fn empty(detector_version: i64) -> Self {
         ReplayHighlights {
             detector_version,
@@ -296,7 +296,7 @@ pub struct HighlightListNav {
     pub clips: Option<bool>,
 }
 
-/// What the playback Dolphin shows of the launcher's list (highlight_playlist.ts, ReplayPlayback.h):
+/// What the playback Dolphin shows of the launcher's list (the page's highlight_playlist.ts, ReplayPlayback.h):
 /// the list's highlights of the replay playing, as stars on the seek bar with their place in the list
 /// (1-based), and "position/total  << < > >>" (whether there is a replay before or after this one).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

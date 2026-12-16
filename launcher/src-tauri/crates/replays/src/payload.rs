@@ -1,13 +1,12 @@
-//! A payload as the Electron launcher's main process had it: a structured clone of what the page
-//! sent, any value at all, which the endpoints' code takes as JavaScript takes it (a property of a
-//! number is `undefined`, `Math.max` converts its argument, Node's path functions refuse what is no
-//! text). Not a file of the TypeScript: what the handlers of setup.ts do with a value of another
-//! shape than ipc.ts names, with V8's and Node's texts. Checked by tests/payload.rs against
-//! tests/golden/payload.json.
+//! A payload as the endpoints take it: a structured clone of what the page sent, any value at all,
+//! which the endpoints' code takes as JavaScript takes it (a property of a number is `undefined`,
+//! `Math.max` converts its argument, Node's path functions refuse what is no text): what the
+//! handlers of setup.rs do with a value of another shape than the page's ipc.ts names, with V8's and
+//! Node's texts. Checked by tests/payload.rs against tests/golden/payload.json.
 //!
-//! The texts that name a variable are those of the launcher's bundle (release/app/dist/main/app.js,
-//! esbuild's minified names: `e.map is not a function`), which the Electron launcher runs; run from
-//! the TypeScript the names are the source's (`rootFolders.map is not a function`).
+//! The texts that name a variable use esbuild's minified names (`e.map is not a function`), as
+//! earlier launchers' bundles wrote them; the source's names would be `rootFolders.map is not a
+//! function`.
 
 use ppo_common::js::{number_to_string, string_to_number};
 use ppo_common::js_date;
@@ -17,7 +16,7 @@ use ppo_ipc::IpcError;
 use serde_json::Value;
 
 /// The payload as a handler's code had it: the handlers are registered with `handle_wire`, so this
-/// is the bridge's value, where no payload (undefined) and null are two things, as in Electron.
+/// is the bridge's value, where no payload (undefined) and null are two things.
 pub fn of(payload: &Value) -> JsValue {
     JsValue::from_wire(payload)
 }
@@ -73,7 +72,7 @@ pub fn destructure(v: &JsValue, key: &str) -> Result<JsValue, IpcError> {
 }
 
 /// `new Date(ms).toString()` with the zone's IANA name in the parentheses (V8 writes ICU's long
-/// name there, "Central European Standard Time", which is not made here: PORT_NOTES.md).
+/// name there, "Central European Standard Time", which is not made here).
 pub fn date_text(ms: f64) -> String {
     let tz = js_date::local_zone();
     let Some(f) = js_date::local_fields(ms, &tz) else {

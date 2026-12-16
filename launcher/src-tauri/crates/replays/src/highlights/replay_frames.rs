@@ -15,8 +15,6 @@
 //!
 //! A replay is a file anyone can share: sizes are checked before anything is read, every chunk's
 //! CRC is checked and nothing is inflated past its stated (bounded) size.
-//!
-//! (launcher/src/replays/highlights/replay_frames.ts)
 
 use crate::js::{self, integer_in, Json};
 use ppo_common::node_error::NodeError as NodeFsError;
@@ -46,7 +44,7 @@ const CHUNK_AFTR: u32 = four_cc(b"AFTR");
 /// Frames of buttons after the end a file may hold (Dolphin's AFTER_MAX_FRAMES).
 const MAX_AFTER_FRAMES: usize = 30 * 60;
 
-/// The TypeScript's `ReplayFramesError`: its message.
+/// A `ReplayFramesError`: its message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReplayFramesError(pub String);
 
@@ -147,8 +145,8 @@ pub struct Timeline {
     /// damage from no one, such as the 1% a second of Brawl's off-screen bubble.
     pub hit_record: Option<Vec<Vec<u32>>>,
     /// PAD_KEPT bytes a frame: pad bytes 0x0-0x3, then 0x30-0x35. (Always `frames * PAD_KEPT` long:
-    /// where the TypeScript's array is shorter, a port with fighter memory and no pads in a game of
-    /// over 64 seconds, its readers get `undefined` and count it as 0.)
+    /// a port with fighter memory and no pads in a game of over 64 seconds reads as 0 past what the
+    /// file has.)
     pub pads: Vec<Vec<u8>>,
     /// The recording player's buttons (the low 16 bits of the pad's +0x0) a frame from the frame
     /// after the last, while the game still showed the match's end (GAME!), or None: the file's

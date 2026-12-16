@@ -1,5 +1,4 @@
-//! highlight_service.ts has no tests of its own: this replays the steps of the golden file
-//! (tests/golden/service.golden.ts) on the Rust service and compares every answer, every row of
+//! The steps of the golden file (tests/golden/service.json) on the highlight service: every answer, every row of
 //! the cache and the log.
 //!
 //! One test, as the log's sink is one for the whole process.
@@ -133,7 +132,7 @@ async fn golden_service() {
             }
             other => panic!("step {other}"),
         };
-        // (The script's worker cannot start and its lines are left out; the worker's own lines are
+        // (The recording's worker cannot start and its lines are left out; the worker's own lines are
         // tests/highlights_worker.rs'.)
         let log: Vec<String> = captured
             .take()

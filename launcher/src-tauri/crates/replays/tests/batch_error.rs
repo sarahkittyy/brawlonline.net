@@ -1,6 +1,6 @@
 //! A batch of new replays with files SQLite refuses, against the launcher's own database and log
-//! (tests/golden/batch_error.golden.ts): the log line names the error as kysely-sqlite-worker hands
-//! it to the main thread and electron-log writes it.
+//! (tests/golden/batch_error.json): the log line names the error as the database worker hands it
+//! over (a plain object with only `code`) and main.log's format writes it.
 
 mod common;
 
@@ -13,7 +13,7 @@ use ppo_replays::database_replay_provider::database_replay_provider::{DatabaseRe
 use serde_json::Value;
 use std::sync::Arc;
 
-/// The script's `/\d+ ?ms\b|files\/sec/`.
+/// The recording's mask of times: `/\d+ ?ms\b|files\/sec/`.
 fn has_a_duration(line: &str) -> bool {
     let bytes = line.as_bytes();
     line.contains("files/sec")
@@ -31,7 +31,7 @@ async fn a_batchs_refused_files_are_logged_as_the_launcher_logged_them() {
     for file in golden["files"].as_array().unwrap() {
         std::fs::write(dir.path(file["name"].as_str().unwrap()), base64(file["base64"].as_str().unwrap())).unwrap();
         // The files are listed newest first: written in one clock tick (macOS, Linux) they would
-        // have no order. The script wrote them as far apart as its own steps took.
+        // have no order. The recording wrote them as far apart as its own steps took.
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
     let captured = ppo_core::log::capture();

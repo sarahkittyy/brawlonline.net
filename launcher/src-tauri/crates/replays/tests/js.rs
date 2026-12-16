@@ -1,4 +1,4 @@
-//! JavaScript's and Node's own answers (tests/golden/js.golden.ts) against src/js.rs, js_date.rs and
+//! JavaScript's and Node's own answers (tests/golden/js.json) against src/js.rs, js_date.rs and
 //! node_path.rs: Date.parse and local time, path.*, JSON.parse, numbers as text, Math.round,
 //! Math.hypot, Array.prototype.sort.
 
@@ -95,7 +95,7 @@ fn golden_paths() {
     diffs.finish("paths");
 }
 
-/// A parsed value as the golden script writes it: numbers as `{ n: text }`, what is 6 levels down as "[...]".
+/// A parsed value as the recording writes it: numbers as `{ n: text }`, what is 6 levels down as "[...]".
 fn shallow(v: &Json, depth: usize) -> Value {
     match v {
         Json::Null => Value::Null,

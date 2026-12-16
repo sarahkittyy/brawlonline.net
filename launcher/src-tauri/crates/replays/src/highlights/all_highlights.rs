@@ -2,8 +2,6 @@
 //! .brep files in the replay folders (and below), those already in the highlight cache at once, the
 //! others found afterwards, one replay at a time (a first run with a thousand replays must never
 //! bog the PC down), each one sent as it is found.
-//!
-//! Port of launcher/src/replays/highlights/all_highlights.ts.
 
 use std::collections::HashSet;
 use std::future::Future;

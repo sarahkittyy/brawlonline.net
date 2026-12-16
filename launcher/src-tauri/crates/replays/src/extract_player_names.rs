@@ -1,5 +1,3 @@
-//! (launcher/src/replays/extract_player_names.ts)
-
 use crate::replay_format::GameStartType;
 use serde::Serialize;
 use serde_json::Value;
@@ -75,7 +73,7 @@ mod tests {
         }
     }
 
-    // (The TypeScript has no test of its own for this file: these are the cases of its three lines.)
+    // (The cases of the function's three lines.)
     #[test]
     fn takes_the_settings_names_then_the_metadata_names() {
         let s = settings(vec![(0, "Alice", "ALIC#1", "AL"), (1, "", "", "")]);

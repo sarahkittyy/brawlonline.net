@@ -10,8 +10,6 @@
 //!
 //! The indexer stores Slippi's `ParsedFileInfo` shape (GameStartType/MetadataType); ours fills the
 //! fields the browser and the database use.
-//!
-//! (launcher/src/replays/replay_format.ts)
 
 use crate::js::{self, Json};
 use ppo_common::js_date;

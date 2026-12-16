@@ -1,5 +1,5 @@
-//! The module's endpoints as the page calls them, against what setup.ts answered on the same
-//! folder of replays (tests/golden/endpoints.golden.ts): each channel's answer as the bridge sends
+//! The module's endpoints as the page calls them, against the recorded answers on the same
+//! folder of replays (tests/golden/endpoints.json): each channel's answer as the bridge sends
 //! it or its rejection's text, the events and the log's lines; and what `setup` gives the caller
 //! for the Dolphin manager and the app.
 //!
@@ -148,7 +148,7 @@ fn wire(folder: &Folder, user_data: String, is_development: bool) -> Wired {
     let (root, folders) = (folder.real("replays"), vec![folder.real("replays"), folder.real("missing")]);
     let (spectate, room_watch) = (folder.real("Spectate"), folder.real("Online/RoomWatch"));
     let mut registry = Registry::new();
-    // (The golden script's computer has 8 cores: 4 indexing workers.)
+    // (The recording's computer has 8 cores: 4 indexing workers.)
     let replays = setup_with_pool(
         &mut registry,
         Events::new(recorded.clone()),
@@ -178,7 +178,7 @@ fn wire(folder: &Folder, user_data: String, is_development: bool) -> Wired {
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_endpoints_answer_as_the_typescripts_do() {
+async fn the_endpoints_answer_as_recorded() {
     let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let captured = ppo_core::log::capture();
     let file = golden("endpoints");
@@ -189,7 +189,7 @@ async fn the_endpoints_answer_as_the_typescripts_do() {
     std::fs::create_dir_all(folder.real("replays/empty")).unwrap();
     std::fs::create_dir_all(folder.real("moved")).unwrap();
 
-    // (The golden script's database is in memory, as a development run's is.)
+    // (The recording's database is in memory, as a development run's is.)
     let Wired { registry, recorded, replays, trashed } = wire(&folder, folder.real("userData"), true);
     let mut channels = registry.channels();
     let mut theirs: Vec<String> = file["channels"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_string()).collect();
@@ -197,7 +197,7 @@ async fn the_endpoints_answer_as_the_typescripts_do() {
     theirs.sort();
     assert_eq!(channels, theirs);
     replays.provider().await.unwrap();
-    // (The first line is setup's; the database's own lines follow, which the script's stand-in for it has not.)
+    // (The first line is setup's; the database's own lines follow, which the recording's stand-in for it has not.)
     let setup_log = captured.take();
     ppo_common::assert_json_eq!(json!([format!("{} ({}): {}", setup_log[0].level.name(), setup_log[0].scope, setup_log[0].text)]), file["setupLog"]);
 
@@ -222,8 +222,8 @@ async fn the_endpoints_answer_as_the_typescripts_do() {
                         answer
                     }
                     Err(err) => {
-                        // (The script's database is better-sqlite3 on its own thread, whose errors are
-                        // SqliteError; the launcher's is behind kysely's worker, from which an error
+                        // (The recording's database is better-sqlite3 on its own thread, whose errors are
+                        // SqliteError; the launcher's is behind a database worker, from which an error
                         // arrives as an object without a text.)
                         let theirs = step["output"]["error"].as_str().unwrap_or("");
                         if err.js_string() == "[object Object]" && theirs.starts_with("SqliteError: ") {
@@ -268,7 +268,7 @@ async fn the_endpoints_answer_as_the_typescripts_do() {
         };
         sent.extend(recorded.take());
         let events: Vec<Value> = sent.into_iter().map(|(channel, payload)| json!([channel, payload])).collect();
-        // (The golden script's highlights worker cannot start and its lines are left out; the
+        // (The recording's highlights worker cannot start and its lines are left out; the
         // worker's own lines are tests/highlights_worker.rs'.)
         let log: Vec<String> = captured
             .take()
@@ -291,7 +291,7 @@ async fn the_endpoints_answer_as_the_typescripts_do() {
     diffs.finish("endpoints");
 }
 
-/// setup.ts's other way: the database is `<userData>/replays.sqlite`, and where that cannot be
+/// setup's other way: the database is `<userData>/replays.sqlite`, and where that cannot be
 /// opened the launcher says so in its log and lists replays from a database in memory.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_database_is_in_the_user_data_folder_or_in_memory_when_it_cannot_be() {

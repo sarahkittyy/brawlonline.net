@@ -1,5 +1,5 @@
-//! What the ported tests share: a replay's chunks as Dolphin writes them, a folder of their own,
-//! and the golden files (answers the TypeScript gave: src-tauri/PORTING.md "Golden files").
+//! What the tests share: a replay's chunks as Dolphin writes them, a folder of their own, and the
+//! golden files (recorded reference answers).
 #![allow(dead_code)]
 
 use flate2::write::ZlibEncoder;
@@ -133,7 +133,7 @@ pub fn without_times(line: &str) -> String {
     out
 }
 
-/// Compares what Rust computed with what the TypeScript computed, both written as the page's bridge
+/// Compares what the crate computed with the recorded answer, both written as the page's bridge
 /// writes values (`ipc_stringify`: numbers JavaScript's way, `undefined` and NaN tagged), so a
 /// difference in a digit, a key or the order of keys fails. Collects the failures of a file's cases.
 #[derive(Default)]
@@ -158,9 +158,9 @@ impl Diffs {
         }
     }
 
-    /// As `check`, for a case whose expected answer may be Windows' (the golden files were made by
-    /// running the TypeScript on Windows): on macOS and Linux a difference in such a case is not a
-    /// failure, and the case is printed (UNIX_BUILD.md lists them).
+    /// As `check`, for a case whose expected answer may be Windows' (the golden files were recorded
+    /// on Windows): on macOS and Linux a difference in such a case is not a failure, and the case is
+    /// printed.
     #[allow(dead_code)]
     pub fn check_unless_windows_answer(&mut self, case: &str, ours: &Value, theirs: &Value, windows_answer: bool) {
         if cfg!(not(windows)) && windows_answer {
@@ -176,7 +176,7 @@ impl Diffs {
     pub fn finish(self, what: &str) {
         if !self.failed.is_empty() {
             let shown: Vec<&String> = self.failed.iter().take(12).collect();
-            panic!("{what}: {} of {} cases differ from the TypeScript:\n{}", self.failed.len(), self.cases, shown.iter().map(|s| s.as_str()).collect::<Vec<_>>().join("\n"));
+            panic!("{what}: {} of {} cases differ from the recorded answers:\n{}", self.failed.len(), self.cases, shown.iter().map(|s| s.as_str()).collect::<Vec<_>>().join("\n"));
         }
         assert!(self.cases > 0, "{what}: no cases");
     }
@@ -191,7 +191,7 @@ fn floor_char(s: &str, mut at: usize) -> usize {
 }
 
 // ---------------------------------------------------------------------------------------------
-// A replay with fighter memory, as highlights.test.ts builds one
+// A replay with fighter memory
 // ---------------------------------------------------------------------------------------------
 
 // A replay as Dolphin writes it (ReplayFile.cpp, ReplayRecorder.cpp): header, INFO, FTSP, then
@@ -378,9 +378,9 @@ pub fn game(moves: &[i32]) -> Vec<Frame> {
     game_pressing(moves, 0, L_R_Z)
 }
 
-/// A log line of the golden file as the launcher wrote it: a batch's failed file there has the
-/// error kysely-sqlite-worker hands over, `{ code: ... }` (tests/golden/batch_error.golden.ts runs the
-/// launcher's database), where the script's database had better-sqlite3's SqliteError. Every such
+/// A log line of the golden file as the launcher writes it: a batch's failed file there has the
+/// error the database worker hands over, `{ code: ... }` (tests/golden/batch_error.json), where the
+/// recording's database had better-sqlite3's SqliteError. Every such
 /// line of the golden files is the players' insert of a file without players, SQLITE_ERROR.
 pub fn as_in_the_launcher(line: String) -> String {
     match line.split_once("replay(s):  SqliteError: ") {

@@ -25,8 +25,8 @@
 //! (the page reads none). Like slippi-js, everything is for singles: a game of 3 or 4 players gets
 //! empty lists.
 //!
-//! (launcher/src/replays/stats/brawl_stats.ts, and slippi-js 's `generateOverallStats`:
-//! node_modules/@slippi/slippi-js/dist/common/stats/overall.esm.js)
+//! The overall stats follow slippi-js's `generateOverallStats` (its
+//! `dist/common/stats/overall.esm.js`).
 
 use crate::highlights::detect_highlights::move_starts;
 use crate::highlights::replay_frames::{read_timeline, ReadTimelineError, Timeline, PAD_KEPT};

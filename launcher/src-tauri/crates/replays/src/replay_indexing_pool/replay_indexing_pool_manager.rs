@@ -1,5 +1,3 @@
-//! (launcher/src/replays/replay_indexing_pool/replay_indexing_pool_manager.ts)
-
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 

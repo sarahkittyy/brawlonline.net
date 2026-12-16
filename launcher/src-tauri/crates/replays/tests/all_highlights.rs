@@ -1,5 +1,5 @@
-//! launcher/src/replays/highlights/all_highlights.test.ts, case by case, and the golden file of
-//! the dates and the files found (tests/golden/clips.golden.ts).
+//! The cases of all_highlights, and the golden file of
+//! the dates and the files found (tests/golden/clips.json).
 
 mod common;
 
@@ -126,7 +126,7 @@ async fn lists_the_cached_ones_at_once_and_sends_the_others_as_they_are_found() 
     assert_eq!(events.iter().map(|e| e.done).collect::<Vec<_>>(), [2, 3]);
 }
 
-/// tests/golden/clips.golden.ts: `dates` (a replay's date from its name, in four time zones, and
+/// tests/golden/clips.json: `dates` (a replay's date from its name, in four time zones, and
 /// from its file's time) and `found` (the replays of a tree of folders).
 #[test]
 fn golden_dates_and_files() {

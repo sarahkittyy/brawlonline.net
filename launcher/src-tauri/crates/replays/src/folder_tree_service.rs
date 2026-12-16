@@ -1,5 +1,3 @@
-//! (launcher/src/replays/folder_tree_service.ts)
-
 use std::sync::{Arc, Mutex};
 
 use ppo_common::is_subdirectory::is_subdirectory;

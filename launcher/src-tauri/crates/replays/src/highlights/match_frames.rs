@@ -1,6 +1,4 @@
 //! A whole match as one clip (the replays list's Render to video).
-//!
-//! (launcher/src/replays/highlights/match_frames.ts)
 
 use super::replay_frames::read_timeline;
 use super::types::HighlightPlayItem;
@@ -8,7 +6,7 @@ use crate::replay_format::read_replay_header;
 
 /// A whole match as one clip: from its first frame recorded to its last, the frames playback seeks.
 /// From ENDG, else (a game that crashed has none) from the frames themselves. The error is the
-/// message of what the TypeScript throws.
+/// message of what JavaScript would throw.
 pub fn match_frames(full_path: &str) -> Result<HighlightPlayItem, String> {
     let header = read_replay_header(full_path).map_err(|e| e.message().to_string())?;
     if let Some(end) = &header.end {

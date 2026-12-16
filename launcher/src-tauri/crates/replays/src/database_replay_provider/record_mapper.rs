@@ -1,5 +1,3 @@
-//! (launcher/src/replays/database_replay_provider/record_mapper.ts)
-
 use ppo_database::repositories::GameAndFileRecord;
 use ppo_database::schema::PlayerRecord;
 

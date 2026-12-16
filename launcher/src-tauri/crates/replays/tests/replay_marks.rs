@@ -1,4 +1,4 @@
-//! launcher/src/replays/highlights/replay_marks.test.ts, case by case.
+//! The cases of replay_marks.
 
 mod common;
 
@@ -114,7 +114,7 @@ fn number(text: &str) -> f64 {
     }
 }
 
-/// tests/golden/folders.golden.ts `marks`: 120 seeded sets of highlights, clips and manual clips
+/// tests/golden/folders.json `marks`: 120 seeded sets of highlights, clips and manual clips
 /// (frames that are not a clip, the same clip several times, more than Dolphin takes, replays whose
 /// highlights can't be read), each through `replay_marks` with and without highlights and through
 /// `request_marks`.

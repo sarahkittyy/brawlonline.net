@@ -1,4 +1,4 @@
-//! brawl_stats.test.ts, case for case, and the TypeScript's answers (tests/golden/stats.golden.ts).
+//! The cases of brawl_stats, and the recorded answers (tests/golden/stats.json).
 
 mod common;
 
@@ -404,7 +404,7 @@ fn has_nothing_for_3_or_4_players_as_slippi_js_singles_only() {
     assert!(s.action_counts.is_empty());
 }
 
-// ---- the TypeScript's answers ----
+// ---- the recorded answers ----
 
 #[test]
 fn golden_stats() {

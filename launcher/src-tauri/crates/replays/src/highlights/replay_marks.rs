@@ -2,8 +2,6 @@
 //! highlights list): every highlight found in it, every hotkey (L+R+Z) clip and every manual clip
 //! of it. A star plays its clip in the running match and pauses at its end
 //! (Core/Rollback/ReplayPlayback.h, `marks`).
-//!
-//! Port of launcher/src/replays/highlights/replay_marks.ts.
 
 use std::collections::HashSet;
 use std::future::Future;
@@ -16,11 +14,10 @@ use crate::js;
 /// As many as Dolphin takes (ReplayPlayback.cpp MAX_MARKS).
 pub const MAX_REPLAY_MARKS: usize = 500;
 
-/// A star on the playback Dolphin's seek bar, of the replay `path` (dolphin/types.ts
-/// `PlaybackMark`), with its keys in the order this file writes them: it goes to Dolphin's request
-/// file as it is.
-// TODO(port): ppo_dolphin_base::types::PlaybackMark is the same type with `path` written last (and
-// optional): the request file's bytes need this order for a replay's marks.
+/// A star on the playback Dolphin's seek bar, of the replay `path`, with its keys in the order this
+/// file writes them: it goes to Dolphin's request file as it is.
+// ppo_dolphin_base::types::PlaybackMark is the same type with `path` written last (and optional):
+// the request file's bytes need this order for a replay's marks.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaybackMark {

@@ -1,5 +1,5 @@
-//! (launcher/src/replays/ipc.ts) The channels between the page and the replays module, and what
-//! each takes and answers. The handlers are in setup.rs.
+//! The channels between the page and the replays module, and what each takes and answers (the
+//! page's side is launcher/src/replays/ipc.ts). The handlers are in setup.rs.
 
 use serde::{Deserialize, Serialize};
 
@@ -47,7 +47,7 @@ pub const STATS_PAGE_REQUESTED_EVENT: &str = "replays_showStatsPage";
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SearchPlayers {
     pub query: String,
-    /// (Left out: `undefined`, which the original's `Math.max` makes NaN.)
+    /// (Left out: `undefined`, which the endpoint's `Math.max` makes NaN.)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<f64>,
 }

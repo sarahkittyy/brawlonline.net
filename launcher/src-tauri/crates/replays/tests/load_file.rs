@@ -1,4 +1,4 @@
-//! launcher/src/replays/database_replay_provider/tests/load_file.test.ts
+//! The cases of the provider's `load_file`.
 
 mod common;
 
@@ -9,7 +9,7 @@ use ppo_replays::database_replay_provider::{DatabaseReplayProvider, TrashItem};
 use ppo_common::node_path;
 use std::sync::Arc;
 
-/// init_test_db.ts: a database in memory with every migration.
+/// A database in memory with every migration.
 async fn init_test_db() -> Database {
     let db = Database::open(":memory:");
     db.call(|db| migrate_to_latest(db, std::path::Path::new("migrations"), None).map(|_| ())).await.unwrap();

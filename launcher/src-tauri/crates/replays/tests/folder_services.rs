@@ -1,5 +1,5 @@
-//! The folder scans and the Replays page's folder tree against what the TypeScript gave on the same
-//! tree of folders (tests/golden/folder_services.golden.ts), and the order of names in 30 of the
+//! The folder scans and the Replays page's folder tree against what was recorded on the same
+//! tree of folders (tests/golden/folder_services.json), and the order of names in 30 of the
 //! launcher's languages.
 
 mod common;
@@ -43,7 +43,7 @@ fn names_are_in_the_order_of_locale_compare_in_the_launchers_languages() {
 /// (The golden file's paths are Windows'.)
 #[cfg(windows)]
 #[test]
-fn the_scans_and_the_tree_are_the_typescripts_on_the_same_folders() {
+fn the_scans_and_the_tree_are_the_recorded_ones() {
     let file = golden("folder_services");
     ppo_common::assert_json_eq!(file["sep"], json!("\\"));
     let default_locale = file["defaultLocale"].as_str().unwrap().to_string();
@@ -90,7 +90,7 @@ fn the_scans_and_the_tree_are_the_typescripts_on_the_same_folders() {
             "list" => json!(list_sub_folders_async(path, locale)),
             #[allow(deprecated)]
             "generate" => json!(ppo_replays::folder_tree_service::generate_sub_folder_tree(path, locale)),
-            // (The original's default chunks: 50 folders, 200 entries.)
+            // (The usual chunks: 50 folders, 200 entries.)
             "folders" => json!(stream_sub_folders_chunked(path, chunk.unwrap_or(50), locale).collect::<Vec<_>>()),
             "files" => json!(stream_slp_files(path, chunk.unwrap_or(200)).collect::<Vec<_>>()),
             "newService" => {

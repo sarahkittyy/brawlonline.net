@@ -1,5 +1,5 @@
-//! launcher/src/replays/replay_format.test.ts, case by case, and the golden file of the format
-//! (tests/golden/replay_format.golden.ts).
+//! The cases of replay_format, and the golden file of the format
+//! (tests/golden/replay_format.json).
 
 mod common;
 
@@ -177,10 +177,10 @@ fn reads_a_file_from_the_disk_and_lists_a_damaged_one_by_name() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Golden: the TypeScript's answers for the same bytes
+// Golden: the recorded answers for the same bytes
 // ---------------------------------------------------------------------------------------------
 
-/// A case's answer as the golden script writes it: `{ header, slippi }` or `{ error }`.
+/// A case's answer as the recording writes it: `{ header, slippi }` or `{ error }`.
 fn answer(result: Result<ReplayHeaderInfo, String>) -> Value {
     match result {
         Ok(h) => json!({ "header": serde_json::to_value(&h).unwrap(), "slippi": serde_json::to_value(to_slippi_shapes(&h)).unwrap() }),
@@ -218,7 +218,7 @@ fn golden_replay_format() {
         let mut theirs = case["output"].clone();
         if name == "info text minus zero" {
             // INFO's whole numbers are integers here: a "-0" in the file is 0, where JavaScript keeps
-            // -0 (PORT_NOTES.md "Differences"). (A result's `damage` is a double and keeps it: the
+            // -0. (A result's `damage` is a double and keeps it: the
             // case "endg damage minus zero".)
             minus_zero_is_zero(&mut theirs);
         }

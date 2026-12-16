@@ -1,6 +1,6 @@
 [package]
 name = "ppo-replays"
-description = "Replays: the .brep file format, a replay's stats, highlights and clips, the replay list and its indexing, the folder tree, and the module's endpoints (src/replays)"
+description = "Replays: the .brep file format, a replay's stats, highlights and clips, the replay list and its indexing, the folder tree, and the module's endpoints"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,7 +14,7 @@ futures.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
-# Node's zlib is zlib: zlib-rs is its port to Rust and takes and refuses the same streams (a replay
+# Node's zlib is zlib: zlib-rs is zlib in Rust and takes and refuses the same streams (a replay
 # is a file anyone can share; miniz_oxide is more lenient with damaged ones).
 flate2 = { version = "1", features = ["zlib-rs"] }
 # replays.sqlite: rebase_replay_paths, the highlight cache.
@@ -32,5 +32,5 @@ icu_locid_transform = "~1.4.0"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
-# utils/ipc.ts' log line of a rejection (setup.rs' tests).
+# The log line of a rejection (setup.rs' tests).
 ppo-platform = { path = "../platform" }

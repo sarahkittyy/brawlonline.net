@@ -1,4 +1,4 @@
-//! highlights.test.ts ("replay highlights"), case for case.
+//! The cases of the replay highlights.
 
 mod common;
 
@@ -145,7 +145,7 @@ fn clips_the_matchs_end_for_a_press_after_it_while_the_game_shows_game() {
     );
     // Another hotkey: only its buttons count.
     assert_eq!(find_lrz_clips(&t, &[0, 1], Some(0x0260)).len(), 0);
-    // They are the port's that AFTR names: never another player's.
+    // They are the player's that AFTR names: never another player's.
     assert_eq!(find_lrz_clips(&with_after(&game(&[1, 2, 3, 4]), &[after_of(&[(0, L_R_Z)], 2, 180)]), &[0], None).len(), 0);
     // A hold over the end, or a press right after a clip near it (the lockout), is no second clip.
     let mut late = game(&[1, 2, 3, 4]);
@@ -291,7 +291,7 @@ fn refuses_a_file_without_fighter_memory_and_damaged_chunks() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The TypeScript's answers (tests/golden/highlights.golden.ts)
+// The recorded answers (tests/golden/highlights.json)
 // ---------------------------------------------------------------------------------------------
 
 mod golden {
@@ -306,7 +306,7 @@ mod golden {
     use serde_json::{json, Value};
 
     fn crc_f32(column: &[f32]) -> u32 {
-        // (One NaN for all, as the golden script: which NaN a number is does not survive a JavaScript number.)
+        // (One NaN for all, as in the recording: which NaN a number is does not survive a JavaScript number.)
         let bytes: Vec<u8> =
             column.iter().flat_map(|v| if v.is_nan() { 0x7fc0_0000u32.to_le_bytes() } else { v.to_le_bytes() }).collect();
         crc32(&bytes)
@@ -440,7 +440,7 @@ mod golden {
             // (The file's path, which is another at each run, is written as <path>.)
             let escaped = serde_json::to_string(&full).unwrap();
             let text = serde_json::to_string(&ours).unwrap().replace(&escaped[1..escaped.len() - 1], "<path>");
-            // A folder: Windows says its size is 0, so the original reads nothing of it and finds no
+            // A folder: Windows says its size is 0, so the recording reads nothing of it and finds no
             // replay; on macOS and Linux it has a size and the read fails (EISDIR).
             let name = case["name"].as_str().unwrap();
             diffs.check_unless_windows_answer(name, &serde_json::from_str(&text).unwrap(), &case["output"], name == "a folder");

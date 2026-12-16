@@ -1,5 +1,3 @@
-//! (launcher/src/replays/database_replay_provider/database_replay_provider.ts)
-
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -32,7 +30,7 @@ use crate::replay_indexing_pool::{ParsedFileInfo, ReplayIndexingPoolManager};
 use crate::streaming_folder_service::{read_dir, stream_slp_files};
 use crate::types::{FileResult, GameEnding, MatchReplay, Progress, ReplayPlayer, ReplayVersionCount, SearchGamesResult, STATS_NOT_AVAILABLE};
 
-/// `import log from "electron-log"`: no scope.
+/// The log, without a scope.
 const LOG: Scope = Scope::new("");
 
 // A folder's view includes its subfolders (the replay folder's YYYY-MM folders): how deep and how
@@ -47,8 +45,8 @@ const INSERT_REPLAY_BATCH_SIZE: i64 = 500;
 // We use a conservative batch size to stay well under this limit for DELETE and IN operations
 const SQLITE_PARAM_LIMIT_BATCH_SIZE: i64 = 500;
 
-/// What a call of the provider fails with: the database's error, or an error the original threw
-/// itself (`Error`, `TypeError`, `RangeError`).
+/// What a call of the provider fails with: the database's error, or an error of the provider's own
+/// (`Error`, `TypeError`, `RangeError`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProviderError {
     Database(DatabaseError),
@@ -95,14 +93,14 @@ impl From<ProviderError> for IpcError {
             ProviderError::Database(DatabaseError::Sqlite(e)) => IpcError::named("SqliteError", e.message),
             ProviderError::Database(DatabaseError::Error(message)) => IpcError::new(message),
             ProviderError::Database(DatabaseError::TypeError(message)) => IpcError::named("TypeError", message),
-            // (The worker's plain object `{ code }`: "[object Object]" to the page, and utils/ipc.ts'
+            // (The worker's plain object `{ code }`: "[object Object]" to the page, and the rejection's
             // log line prints the object.)
             ProviderError::Database(DatabaseError::Worker(e)) => IpcError::thrown_value("[object Object]", serde_json::json!({ "code": e.code })),
         }
     }
 }
 
-/// A step of the transaction of a file: the database's failure or one of the original's own
+/// A step of the transaction of a file: the database's failure or one of the provider's own
 /// (a start time that is no date). Inside the transaction SQLite's errors are the ones of the
 /// connection, with their text.
 enum InsertError {
@@ -125,11 +123,10 @@ impl InsertError {
     }
 
     /// The error of a file of a batch as the log line has it (`log.warn("Failed to add N
-    /// replay(s): ", err)`, electron-log formatting the error as an argument of its own). SQLite's
-    /// error comes from kysely-sqlite-worker's thread as a structured clone of better-sqlite3's
-    /// SqliteError, which is a plain object with only `code` (its message is not an own enumerable
-    /// field): `{ code: 'SQLITE_ERROR' }`. An Error of the original's own was written with its stack,
-    /// of which this is the first line.
+    /// replay(s): ", err)`, main.log's format writing the error as an argument of its own). SQLite's
+    /// error is the database worker's plain object with only `code` (better-sqlite3's message is not
+    /// an own enumerable field): `{ code: 'SQLITE_ERROR' }`. An Error of the provider's own is its
+    /// first line (`RangeError: Invalid time value`).
     fn batch_text(self) -> String {
         match self {
             InsertError::Database(DatabaseError::Sqlite(e) | DatabaseError::Worker(e)) => format!("{{ code: '{}' }}", e.code),
@@ -141,7 +138,7 @@ impl InsertError {
 /// `onProgress`.
 pub type OnProgress = Arc<dyn Fn(Progress) + Send + Sync>;
 
-/// Electron's `shell.trashItem(path)`: `Err` is the rejection's text.
+/// The shell's `trashItem(path)` (to the Recycle Bin): `Err` is the rejection's text.
 pub type TrashItem = Arc<dyn Fn(String) -> BoxFuture<'static, Result<(), String>> + Send + Sync>;
 
 type Loading = Shared<BoxFuture<'static, Result<FileResult, ProviderError>>>;
@@ -195,7 +192,7 @@ async fn path_exists(path: &str) -> bool {
     blocking(move || std::fs::metadata(path).is_ok()).await
 }
 
-/// A search's folder as the page gave it (setup.ts passes the payload's `folderPath` on as it is).
+/// A search's folder as the page gave it (setup.rs passes the payload's `folderPath` on as it is).
 #[derive(Debug, Clone, PartialEq)]
 pub enum FolderArg {
     Undefined,
@@ -220,7 +217,7 @@ impl FolderArg {
     }
 
     /// `folder ?? null` as the repository takes it: a value that is no text fails in
-    /// `inFolderTree` (file_repository.ts), as the launcher's bundle names it.
+    /// `inFolderTree` (ppo-database's file_repository.rs), with the minified name.
     fn query(&self) -> Result<Option<String>, ProviderError> {
         match self {
             FolderArg::Undefined | FolderArg::Null => Ok(None),
@@ -377,7 +374,7 @@ impl DatabaseReplayProvider {
         }
     }
 
-    /// One call of the database (in the original: one awaited query, or one transaction).
+    /// One call of the database (one query, or one transaction).
     async fn call<T, F>(&self, f: F) -> Result<T, DatabaseError>
     where
         T: Send + 'static,
@@ -404,8 +401,8 @@ impl DatabaseReplayProvider {
         request_id.is_some_and(|id| self.inner.current_search_request_id.load(Ordering::SeqCst) != id)
     }
 
-    /// `limit` and the order are the caller's (the original's defaults, `startTime` descending and
-    /// no filters, are the endpoint's).
+    /// `limit` and the order are the caller's (the defaults, `startTime` descending and no filters,
+    /// are the endpoint's).
     pub async fn search_replays(
         &self,
         folder: Option<&str>,
@@ -430,7 +427,7 @@ impl DatabaseReplayProvider {
     }
 
     /// [`DatabaseReplayProvider::search_replays`] with its arguments as the page gave them
-    /// (setup.ts passes them on as they are).
+    /// (setup.rs passes them on as they are).
     pub async fn search_replays_js(&self, args: SearchArgs, on_progress: Option<OnProgress>) -> Result<SearchGamesResult, ProviderError> {
         let SearchArgs { folder, limit, continuation, order, filters } = args;
         // Increment request ID for this search
@@ -550,7 +547,8 @@ impl DatabaseReplayProvider {
         Ok(SearchGamesResult { files, continuation: new_continuation, total_count, game_builds })
     }
 
-    /// The matches' replays, in the order `Object.keys` gives the original's answer.
+    /// The matches' replays, in the order `Object.keys` gives an object keyed by match id (whole
+    /// numbers first).
     pub async fn find_replays_for_matches(
         &self,
         match_ids: &[String],
@@ -1183,7 +1181,8 @@ impl DatabaseReplayProvider {
     /// parsing on the calling thread. The pool will be created on-demand and automatically shut
     /// down after idle timeout.
     ///
-    /// (Called on the database's thread, inside a transaction, where the original awaited it.)
+    /// (Called on the database's thread, inside a transaction, which holds the only connection while
+    /// it waits.)
     fn parse_replay_file(&self, runtime: &tokio::runtime::Handle, folder: &str, filename: &str) -> Result<ParsedFileInfo, ProviderError> {
         if let Some(worker_pool) = &self.inner.worker_pool {
             let result = runtime.block_on(worker_pool.parse_replay_file(folder, filename)).map_err(js_error)?;
@@ -1205,7 +1204,7 @@ impl DatabaseReplayProvider {
     async fn insert_new_replay_file(&self, folder: &str, filename: &str) -> Result<InsertedReplay, ProviderError> {
         let (this, folder, filename) = (self.clone(), folder.to_string(), filename.to_string());
         let runtime = tokio::runtime::Handle::current();
-        // (An error of the original's own leaves the transaction as the database's would: rolled back.)
+        // (An error of the provider's own leaves the transaction as the database's would: rolled back.)
         let failure: Arc<Mutex<Option<ProviderError>>> = Arc::new(Mutex::new(None));
         let failed = failure.clone();
         let inserted = self

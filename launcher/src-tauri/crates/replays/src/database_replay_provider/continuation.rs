@@ -1,5 +1,3 @@
-//! (launcher/src/replays/database_replay_provider/continuation.ts)
-
 use crate::js;
 
 /// Responsible for encoding all necessary continuation information into a string to be sent
@@ -43,13 +41,13 @@ impl Continuation {
     }
 
     /// Takes the last element of the list of records to be used as the next value to be returned.
-    /// The original list of records is truncated to the required size, and the continuation token
+    /// The list of records is truncated to the required size, and the continuation token
     /// is generated based on the values in the last record.
     ///
     /// - `records`: The list of records returned from the database. Should be of length `limit` + 1.
     /// - `limit`: The desired limit of the records
     /// - `mapper`: A function that extracts the required continuation fields from the last record
-    ///   (`None`: the list is empty and `limit` is -1, where the original reads a field of
+    ///   (`None`: the list is empty and `limit` is -1, where JavaScript would read a field of
     ///   `undefined`, which is the mapper's failure).
     ///
     /// Returns the correctly sized record list, and the encoded continuation token.

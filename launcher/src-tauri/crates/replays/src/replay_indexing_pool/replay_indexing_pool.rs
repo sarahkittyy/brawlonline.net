@@ -1,5 +1,3 @@
-//! (launcher/src/replays/replay_indexing_pool/replay_indexing_pool.ts)
-
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

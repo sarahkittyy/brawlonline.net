@@ -1,5 +1,5 @@
-//! launcher/src/replays/highlights/manual_clips.test.ts, case by case, and the golden file of the
-//! names and lengths (tests/golden/clips.golden.ts).
+//! The cases of manual_clips, and the golden file of the
+//! names and lengths (tests/golden/clips.json).
 
 mod common;
 
@@ -179,7 +179,7 @@ mod manual_clips_cases {
         assert_eq!(stored[0].recorder_port, Some(2));
         assert_eq!(stored[0].spectated, None);
         assert_eq!(stored[0].players.iter().map(|p| p.display_name.as_str()).collect::<Vec<_>>(), ["Alice", "Bob"]);
-        // The clip as the settings file has it: the keys in the original's order, nothing for `spectated` and `source`.
+        // The clip as the settings file has it: the keys in their order, nothing for `spectated` and `source`.
         let keys: Vec<String> = serde_json::to_value(&stored[0]).unwrap().as_object().unwrap().keys().cloned().collect();
         assert_eq!(keys, ["path", "startFrame", "endFrame", "savedAt", "date", "players", "isTeams", "recorderPort", "stageId", "gameBuild"]);
 
@@ -225,8 +225,7 @@ mod manual_clips_cases {
         assert_eq!(f.stored.lock().unwrap().iter().map(|c| c.path.clone()).collect::<Vec<_>>(), [dest.clone(), dest]);
     }
 
-    // (Not in the TypeScript: the Rust launcher adds what came instead of writing the whole file again, board card
-    // 2026-12-15.)
+    // (The launcher adds what came instead of writing the whole file again, board card 2026-12-15.)
     #[tokio::test]
     async fn adds_only_the_whole_chunks_that_came_to_a_spectated_games_copy_and_copies_another_game_in_its_place_whole() {
         let f = folders();
@@ -313,7 +312,7 @@ mod manual_clips_cases {
     }
 }
 
-/// tests/golden/clips.golden.ts: `names` (a kept game's name for seeded metadata, in four time
+/// tests/golden/clips.json: `names` (a kept game's name for seeded metadata, in four time
 /// zones) and `lengths` (how much of seeded files is whole).
 #[test]
 fn golden_clips() {

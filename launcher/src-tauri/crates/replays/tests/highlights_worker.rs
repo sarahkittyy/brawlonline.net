@@ -1,5 +1,4 @@
-//! The highlights worker's life against highlight_service.ts and utils/register_worker.ts
-//! (tests/golden/worker.golden.ts): made at the first call, ended by the idle timer and at the
+//! The highlights worker's life against the recording (tests/golden/worker.json): made at the first call, ended by the idle timer and at the
 //! quit, and the work done without it when it cannot start; each step's answer and log lines.
 
 mod common;
@@ -25,7 +24,7 @@ fn log_line(line: &str) -> String {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_worker_lives_as_the_originals_did() {
+async fn the_worker_lives_as_recorded() {
     let _lock = LOG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     // The log names the replay by its path: Windows' file on Windows, the one made there elsewhere.
     let golden = golden(&ppo_common::testing::platform_golden("worker"));

@@ -1,12 +1,12 @@
-//! The 12 endpoints given payloads of every wrong shape, against what setup.ts answered with the
-//! same payloads on the same folder (tests/golden/payload.golden.ts): the answer as the bridge
+//! The 12 endpoints given payloads of every wrong shape, against the recorded answers to the same
+//! payloads on the same folder (tests/golden/payload.json): the answer as the bridge
 //! sends it or the rejection's text, the events, the log's lines, and the files given to the bin.
 //!
-//! Two things the golden file has that the port cannot give, each compared as named here (a null
-//! payload and an `undefined` in a list are compared with the original's own steps: the handlers
-//! take the bridge's value, where undefined and null are two things):
-//! - texts that name a variable are the launcher's bundle's (`e.map is not a function`), where the
-//!   golden script ran the TypeScript (`rootFolders.map is not a function`);
+//! Two things the golden file has otherwise than the launcher, each compared as named here (a null
+//! payload and an `undefined` in a list are compared step by step: the handlers take the bridge's
+//! value, where undefined and null are two things):
+//! - texts that name a variable are esbuild's minified names in the launcher (`e.map is not a
+//!   function`), the source's in the recording (`rootFolders.map is not a function`);
 //! - a Date's text names its zone by the IANA name (V8: ICU's long name).
 //!
 //! The golden file's paths are Windows'.
@@ -32,7 +32,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-/// The TypeScript's names in V8's texts, and the launcher's bundle's (release/app/dist/main/app.js).
+/// The source's names in V8's texts, and the minified ones the launcher writes.
 const BUNDLE_NAMES: [(&str, &str); 7] = [
     ("rootFolders.map", "e.map"),
     ("fileIds.map", "e.map"),
@@ -89,7 +89,7 @@ fn without_zone_names(text: &str) -> String {
 }
 
 /// A game listed for the working folder itself (a stats call given "" indexes it) is dated by the
-/// folder's creation time, which is the test's working folder's here and the script's there.
+/// folder's creation time, which is the test's working folder's here and the recording's there.
 fn without_working_folder_dates(value: &mut Value) {
     match value {
         Value::Array(items) => items.iter_mut().for_each(without_working_folder_dates),
@@ -179,7 +179,7 @@ impl Folder {
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_endpoints_take_any_payload_as_the_original_did() {
+async fn the_endpoints_take_any_payload() {
     let _alone = ONE_AT_A_TIME.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let file = golden("payload");
     // (The golden file's dates are in its zone.)

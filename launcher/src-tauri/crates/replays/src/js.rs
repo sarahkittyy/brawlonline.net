@@ -1,12 +1,12 @@
 //! JavaScript's own behaviour where Rust's differs and a replay's results depend on it: `JSON.parse`
 //! of a stranger's bytes, `JSON.stringify`'s numbers, `Math.round`, `Math.hypot`, `Array.prototype.sort`
-//! with a function that answers NaN. Not a file of the TypeScript: what its ports here share.
+//! with a function that answers NaN, shared by the crate's modules.
 //!
 //! Numbers as text, `Math.round`, `Math.hypot`, `parseInt`, the order of an object's keys and V8's
 //! sort are ppo-common's (`ppo_common::js`), given on from here.
 //!
-//! TODO(port): the JSON reader (`Json`, which keeps only 8 levels) and the writers of tagged values
-//! (`json_stringify`, `ipc_stringify`, `ser_f64`) are this crate's still.
+//! The JSON reader (`Json`, which keeps only 8 levels) and the writers of tagged values
+//! (`json_stringify`, `ipc_stringify`, `ser_f64`) are this crate's own.
 
 use serde::ser::SerializeMap;
 use serde::Serializer;
@@ -101,7 +101,7 @@ pub fn utf8_to_string(bytes: &[u8]) -> String {
 /// `JSON.parse(text)`, or `None` where it throws (a SyntaxError).
 ///
 /// A lone surrogate escape (`"\ud800"`), which a JavaScript string can hold and a Rust one cannot,
-/// becomes U+FFFD (PORT_NOTES.md).
+/// becomes U+FFFD.
 pub fn json_parse(text: &str) -> Option<Json> {
     let mut parser = Parser { s: text.as_bytes(), i: 0 };
     parser.ws();
@@ -408,8 +408,7 @@ pub fn integer_in(v: &Json, min: f64, max: f64) -> Option<i64> {
 // ---------------------------------------------------------------------------------------------
 
 /// A number field of an answer: NaN, the infinities and -0 travel tagged, as the page's bridge
-/// writes them (launcher/src/tauri/codec.ts), since JSON has no word for them and Electron's IPC
-/// carried them.
+/// writes them (launcher/src/tauri/codec.ts), since JSON has no word for them.
 pub fn ser_f64<S: Serializer>(value: &f64, serializer: S) -> Result<S::Ok, S::Error> {
     let tagged = if value.is_nan() {
         Some("NaN")

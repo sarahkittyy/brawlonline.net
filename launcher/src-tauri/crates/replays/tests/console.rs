@@ -1,4 +1,4 @@
-//! What the folder services write on the console (tests/golden/console.golden.ts): Node's text of
+//! What the folder services write on the console (tests/golden/console.json): Node's text of
 //! console.warn with a file system error, and generateSubFolderTree's console.log.
 #![cfg(windows)]
 

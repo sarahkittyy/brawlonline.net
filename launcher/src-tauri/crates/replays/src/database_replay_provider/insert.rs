@@ -100,7 +100,7 @@ pub fn insert_game(db: &Connection, game: Row) -> Result<GameRecord, DatabaseErr
 }
 
 /// `PlayerRepository.insertPlayer(db, ...players)`. (Of no players it is SQLite's syntax error,
-/// as in the original.)
+/// as kysely compiles it.)
 pub fn insert_player(db: &Connection, players: &[Row]) -> Result<Vec<PlayerRecord>, DatabaseError> {
     sqlite::all(db, &insert_returning_all("player", players), |columns, row| {
         Ok(PlayerRecord {

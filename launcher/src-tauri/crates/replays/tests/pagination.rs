@@ -1,4 +1,4 @@
-//! launcher/src/replays/database_replay_provider/tests/pagination.test.ts
+//! The cases of the replay list's pages.
 //! (replay pagination integration tests)
 
 use futures::FutureExt;
@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 type Order = (OrderField, Option<Direction>);
 
-/// The original's default: `{ field: "startTime", direction: "desc" }`.
+/// The default order: `{ field: "startTime", direction: "desc" }`.
 const DEFAULT: Order = (OrderField::StartTime, Some(Direction::Desc));
 
 struct Fixture {
@@ -20,7 +20,7 @@ struct Fixture {
     provider: DatabaseReplayProvider,
 }
 
-/// `beforeEach`: init_test_db.ts (a database in memory with every migration) and a provider on it.
+/// A database in memory with every migration and a provider on it.
 async fn fixture() -> Fixture {
     let db = Database::open(":memory:");
     db.call(|db| migrate_to_latest(db, std::path::Path::new("migrations"), None).map(|_| ())).await.unwrap();
@@ -40,7 +40,7 @@ enum Game {
 }
 
 impl Fixture {
-    /// `addMockGame({ folder, name }, gameOpts)`: mocks.ts `aMockFileWith` and `aMockGameWith`.
+    /// A file and its game in the database.
     async fn add_mock_game(&self, folder: &str, name: &str, game: Game) {
         let file = NewFile { _id: None, folder: folder.into(), name: name.into(), size_bytes: Some(123), birth_time: None };
         self.db

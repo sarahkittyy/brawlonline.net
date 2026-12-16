@@ -9,10 +9,8 @@
 //! replay that ended there) and copied again as the game goes on, until its trailer is there.
 //!
 //! A room's game watched while sitting out (the netplay game's room watch,
-//! dolphin/room_watch_files.ts) is kept the same way: the game writes a clipped game to
+//! ppo-dolphin-base's room_watch_files.rs) is kept the same way: the game writes a clipped game to
 //! `<Online>/RoomWatch/` (cleared at its next start), and its clips come as a status too.
-//!
-//! Port of launcher/src/replays/highlights/manual_clips.ts.
 
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
@@ -57,8 +55,8 @@ pub struct ManualClipsDeps {
 }
 
 /// A clip of a playback Dolphin's status (`ReplayPlaybackStatus["savedClips"][number]`).
-// TODO(port): ppo_dolphin_base::types::SavedClip is this type; that crate has copies of this
-// crate's types, so it is the one to depend on the other.
+// ppo_dolphin_base::types::SavedClip is the same type; that crate has copies of this crate's types,
+// so it is the one that would depend on this one.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SavedClip {
     pub path: String,
@@ -269,9 +267,8 @@ fn mode_label(mode: &str) -> String {
     }
 }
 
-/// dolphin/render_queue.ts `safeFileName`: a name usable as a file name on every OS (no reserved
-/// characters, no trailing dot or space, not too long).
-// TODO(port): use the dolphin crate's `render_queue::safe_file_name` once it is ported.
+/// A name usable as a file name on every OS (no reserved characters, no trailing dot or space, not
+/// too long): ppo-dolphin-base's `render_queue::safe_file_name`, which this crate does not depend on.
 fn safe_file_name(name: &str) -> String {
     const MAX_NAME: i64 = 150;
     let mut cleaned = String::with_capacity(name.len());

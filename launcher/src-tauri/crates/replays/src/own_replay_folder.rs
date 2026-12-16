@@ -3,7 +3,7 @@
 //! Controlled folder access or an antivirus guarding Documents). Its replays are listed once there
 //! are any, as an extra folder.
 //!
-//! Port of launcher/src/replays/own_replay_folder.ts. The folders are read on the calling thread
+//! The folders are read on the calling thread
 //! (an async caller uses `spawn_blocking`).
 
 use ppo_common::node_path;

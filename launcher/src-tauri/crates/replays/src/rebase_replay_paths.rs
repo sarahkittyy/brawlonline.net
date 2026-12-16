@@ -1,8 +1,6 @@
-//! A moved replay folder (DolphinManager.moveMainFolder, main_folder.ts) keeps its rows in
+//! A moved replay folder (the Dolphin manager's main folder move, ppo-dolphin-install's main_folder.rs) keeps its rows in
 //! replays.sqlite: the files' folders and the highlight cache's paths get the new path, so nothing
 //! is read again (the move keeps sizes and modification times, which the highlight cache checks).
-//!
-//! Port of launcher/src/replays/rebase_replay_paths.ts.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -12,7 +10,7 @@ use ppo_database::{Connection, Database, DatabaseError};
 use ppo_common::node_path;
 
 /// A move of a folder: everything at or under `from` is now under `to`.
-// TODO(port): use the dolphin crate's `install::main_folder::FolderMove` once it is ported.
+// ppo-dolphin-install's `main_folder::FolderMove` is the same; this crate does not depend on it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FolderMove {
     pub from: String,

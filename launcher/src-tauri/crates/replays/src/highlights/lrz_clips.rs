@@ -17,13 +17,11 @@
 //! after the end and adds them to the file (Timeline.after, the AFTR chunk). The hold and the
 //! lockout run on across the end, so a press held over it or right after a clip near the end makes
 //! no second clip.
-//!
-//! (launcher/src/replays/highlights/lrz_clips.ts)
 
 use super::replay_frames::{Timeline, PAD_KEPT};
 use super::types::CLIP_BEFORE_SECONDS;
 
-/// L+R+Z (GameCube pad bits), the hotkey of a player who set none (common/clip_hotkey.ts).
+/// L+R+Z (GameCube pad bits), the hotkey of a player who set none (ppo-common's clip_hotkey).
 pub use ppo_common::clip_hotkey::DEFAULT_CLIP_BUTTONS;
 
 // gfPadStatus +0x0 (u32, big-endian): L, R and Z are in the low byte. Since 2026-11-03 the player

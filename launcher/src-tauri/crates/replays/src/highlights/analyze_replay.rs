@@ -1,6 +1,4 @@
 //! A replay's highlights and clips, from its timeline.
-//!
-//! (launcher/src/replays/highlights/analyze_replay.ts)
 
 use super::detect_highlights::{find_conversions, is_highlight, DetectOptions, DETECTOR_VERSION};
 use super::lrz_clips::find_lrz_clips;

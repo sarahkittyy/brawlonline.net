@@ -1,5 +1,5 @@
-//! (launcher/src/replays/replay_indexing_pool/replay_indexing.worker.ts and
-//! replay_indexing.worker.interface.ts, with what utils/register_worker.ts does for a worker)
+//! A worker of the indexing pool: a thread that parses the replay files it is given, with a
+//! worker's log lines (`registerWorker`'s).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Mutex};
@@ -11,7 +11,7 @@ use tokio::sync::oneshot;
 
 use crate::replay_format::{read_replay_file_info, ReplayFileInfo};
 
-/// utils/register_worker.ts logs without a scope.
+/// A worker's lines are logged without a scope.
 const LOG: Scope = Scope::new("");
 
 /// Parsed file information returned from worker

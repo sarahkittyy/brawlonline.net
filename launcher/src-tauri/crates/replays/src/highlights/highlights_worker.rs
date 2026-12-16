@@ -1,9 +1,8 @@
 //! The highlight detector and the replay stats off the launcher's async tasks (DESIGN.md §1).
 //!
-//! Port of launcher/src/replays/highlights/highlights.worker.ts and highlights.worker.interface.ts,
-//! with what utils/register_worker.ts does for a worker: a thread of its own ("highlights") that
-//! runs the calls it is given one after the other, made on demand by the highlight service and
-//! ended after two idle minutes or at the quit, with register_worker's log lines.
+//! A thread of its own ("highlights") that runs the calls it is given one after the other, made on
+//! demand by the highlight service and ended after two idle minutes or at the quit, with a worker's
+//! log lines (`registerWorker`'s).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Mutex};
@@ -17,14 +16,13 @@ use super::replay_frames::ReadTimelineError;
 use super::types::ReplayHighlights;
 use crate::stats::brawl_stats::{read_stats, Stats};
 
-/// utils/register_worker.ts logs without a scope.
+/// A worker's lines are logged without a scope.
 const LOG: Scope = Scope::new("");
 
 /// The worker's name (`registerWorker("highlights", ...)`).
 pub const WORKER_NAME: &str = "highlights";
 
-/// What a call fails with: the worker's error as it reached the main thread (its message), or that
-/// the call itself broke (a panic of the port).
+/// What a call fails with: the worker's error (its message), or that the call itself broke (a panic).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WorkerError {
     Read(ReadTimelineError),
@@ -149,8 +147,8 @@ impl Drop for HighlightsWorker {
     }
 }
 
-/// What the original's service does without a worker ("finding them on the main thread"): here on
-/// one of the runtime's blocking threads.
+/// What the service does without a worker ("finding them on the main thread"): the work on one of
+/// the runtime's blocking threads.
 async fn on_this_side<T: Send + 'static>(job: impl FnOnce() -> Result<T, ReadTimelineError> + Send + 'static) -> Result<T, WorkerError> {
     match tokio::task::spawn_blocking(job).await {
         Ok(result) => result.map_err(WorkerError::Read),
