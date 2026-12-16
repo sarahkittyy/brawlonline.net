@@ -83,16 +83,26 @@ pub fn patch_boot_to_training(data: &[u8]) -> Option<Vec<u8>> {
 // The controller that plays Training (bug report #613): Gecko codes, run each frame from the
 // codeset, give the menu decision pad to the first GameCube port with a controller while the
 // decision pad's own port has none (gfPadStatus at 0x805BAD00 + 0x40 * port, +0x38 0xFF: no
-// controller). `first_port_codes` writes the codes.
+// controller). `first_port_codes` writes the codes, for the first `pads` system pads.
+//
+// Wii controllers (bug report #749, KURO#805, launcher 0.2.49: a controller set up as a Wii Remote's
+// Classic Controller, port 1 None, did nothing in Training, while set up as a GameCube controller it
+// played): the system pads are 8, GameCube ports 0-3 and Wii Remotes 0-3 in pads 4-7, and the
+// select reads a Wii Remote's pad as Versus does (its port 4-7, the match's controller pad + 1). The
+// codes before covered pads 0-3 only (`LEGACY_PADS`); they now cover all 8. A GameCube port still
+// comes first: the lowest pad is written last.
 const PAD_ERROR: u32 = 0x805bad38;
+const SYSTEM_PADS: u32 = 8;
+const LEGACY_PADS: u32 = 4;
 
-fn first_port_codes() -> Vec<u32> {
+fn first_port_codes(pads: u32) -> Vec<u32> {
     let mut words: Vec<u32> = Vec::new();
     let at = |port: u32| (PAD_ERROR + 0x40 * port) & 0x01ff_ffff;
+    // The decision pad starts on a GameCube port (0 at boot); one a Wii Remote took keeps it.
     for d in 0..4u32 {
         words.extend([0x48000000, 0x805a00e0, 0xde000000, 0x80009400, 0x58010000, 0x1c, 0xde000000, 0x80009400]);
         words.extend([0x30000024, d, 0x28000000 | at(d), 0x00ffff00]);
-        for n in (0..4u32).rev() {
+        for n in (0..pads).rev() {
             if n != d {
                 words.extend([0x2a000000 | at(n), 0x00ffff00, 0x14000024, n, 0xe2000001, 0]);
             }
@@ -109,13 +119,14 @@ fn first_port_codes() -> Vec<u32> {
 // -> muSelCharTask, +0x44) reads the port in its +0x1DC, which it takes from the decision pad when
 // it opens and which goes on to the match (gmPlayerInitData's controller); written there, the hand
 // follows the new port from the next frame. So, on the character select of sqTraining only (the
-// scene manager's sequence and scene names), the first GameCube port holding a button (gfPadStatus
-// +0x2: what the system pads keep of the buttons, 0xE080 not buttons) gets area 0 and the decision
-// pad, which a later visit opens with. `take_over_codes` writes the codes.
+// scene manager's sequence and scene names), the first port holding a button (gfPadStatus +0x2: what
+// the system pads keep of the buttons, 0xE080 not buttons; a Wii Remote's pad is in the game's bits
+// too) gets area 0 and the decision pad, which a later visit opens with. `take_over_codes` writes the
+// codes, for the first `pads` system pads.
 const PAD_BUTTONS: u32 = 0x805bad02;
 const IS_POINTER: [u32; 2] = [0xde000000, 0x80009400];
 
-fn take_over_codes() -> Vec<u32> {
+fn take_over_codes(pads: u32) -> Vec<u32> {
     // A pointer check is an if of its own: in a port's branch, which one endif closes, the pointers
     // checked before are loaded again without one.
     let load = |offset: u32, check: bool| {
@@ -136,7 +147,7 @@ fn take_over_codes() -> Vec<u32> {
     let mut words = [scene_manager(true), load(0x10, true), load(0, true), vec![0x30000000, 0x73715472, 0x30000004, 0x61696e69]].concat();
     words.extend([scene_manager(true), load(0x4, true), load(0, true), vec![0x30000000, 0x73635365, 0x30000004, 0x6c637443]].concat());
     words.extend(area(true));
-    for n in (0..4u32).rev() {
+    for n in (0..pads).rev() {
         let at = (PAD_BUTTONS + 0x40 * n) & 0x01ff_ffff;
         words.extend([0x2a000000 | at, 0xe0800000, 0x140001dc, n]);
         words.extend([vec![0x48000000, 0x805a00e0], load(0x1c, false), vec![0x14000024, n], area(false), vec![0xe2000001, 0]].concat());
@@ -152,14 +163,17 @@ fn to_bytes(words: &[u32]) -> Vec<u8> {
 /// The Training controller codes (MENU_PAD_CODES).
 pub fn menu_pad_codes_bytes() -> &'static [u8] {
     static CODES: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
-    CODES.get_or_init(|| to_bytes(&[first_port_codes(), take_over_codes()].concat()))
+    CODES.get_or_init(|| to_bytes(&[first_port_codes(SYSTEM_PADS), take_over_codes(SYSTEM_PADS)].concat()))
 }
 
-/// What older launchers put before the codeset's end (since bug report #613 until #727: the first
-/// port only): OLDER_MENU_PAD_CODES.
+/// What older launchers put before the codeset's end, newest first (from bug report #727 until #749:
+/// the take-over, GameCube ports only; from #613 until #727: the first port only):
+/// OLDER_MENU_PAD_CODES.
 pub fn older_menu_pad_codes() -> &'static [Vec<u8>] {
     static CODES: std::sync::OnceLock<Vec<Vec<u8>>> = std::sync::OnceLock::new();
-    CODES.get_or_init(|| vec![to_bytes(&first_port_codes())])
+    CODES.get_or_init(|| {
+        vec![to_bytes(&[first_port_codes(LEGACY_PADS), take_over_codes(LEGACY_PADS)].concat()), to_bytes(&first_port_codes(LEGACY_PADS))]
+    })
 }
 
 const GCT_END: [u8; 8] = [0xf0, 0, 0, 0, 0, 0, 0, 0];
