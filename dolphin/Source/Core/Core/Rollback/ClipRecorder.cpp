@@ -58,7 +58,7 @@ struct Job
 // Names the finished `part` `path`. On Windows a program that has the just-closed file open without
 // letting it be deleted, as an antivirus scanning a new file does, makes the rename fail for a while
 // (bug report #499: every render failed with "could not be named"; the launcher waits these out
-// too, utils/move_tree.ts). Tried again for about 10 s, then copied (a scan doesn't stop a read).
+// too, common/src/move_tree.rs). Tried again for about 10 s, then copied (a scan doesn't stop a read).
 std::optional<std::string> NameFinished(const std::string& part, const std::string& path)
 {
   const auto from = StringToPath(part);

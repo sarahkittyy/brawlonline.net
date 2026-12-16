@@ -1,6 +1,6 @@
 # Client: the game plugin, our Dolphin (Linux, Windows, macOS) and the launcher packages (AppImage
 # for x86_64 and arm64, NSIS installer, DMG), published to https://brawlonline.net/downloads/ and to the launcher's
-# update feed https://brawlonline.net/updates/launcher/ (electron-updater's generic layout). Installed
+# update feed https://brawlonline.net/updates/launcher/ (electron-builder's generic layout). Installed
 # launchers update themselves from that feed; the bundled Dolphin and plugin update with them.
 #
 # The launcher (launcher/src-tauri) is packaged by each platform's script under
@@ -204,7 +204,7 @@ jobs:
         if: startsWith(runner.name, 'nsc-runner-') || runner.environment == 'github-hosted'
         run: |
           # Dolphin's Linux build dependencies (dolphin/Tools/docker/linux-build.Dockerfile) and
-          # qmake6 for linuxdeploy's Qt plugin; the Tauri launcher's (WebKitGTK 4.1, GTK 3, libsoup 3,
+          # qmake6 for linuxdeploy's Qt plugin; the launcher's (WebKitGTK 4.1, GTK 3, libsoup 3,
           # src-tauri/UNIX_BUILD.md) and what packaging/linux copies into the AppImage for a system without
           # WebKitGTK (its README.md, "Building"). Our own self-hosted runners have them in their image.
           sudo apt-get update -q
@@ -289,7 +289,7 @@ jobs:
       - name: Rust tests (the launcher's crates)
         working-directory: client/launcher/src-tauri
         env:
-          # Two golden files were made in this zone (src-tauri/PORTING.md, "Work packages").
+          # Two tests' recorded reference data hold local times of this zone.
           TZ: America/New_York
         run: nice -n 19 cargo test --workspace --no-fail-fast --locked -j "${JOBS:-$(nproc)}"
       - name: Package (Tauri, AppImage)
@@ -370,7 +370,7 @@ jobs:
         if: startsWith(runner.name, 'nsc-runner-') || runner.environment == 'github-hosted'
         run: |
           # Dolphin's Linux build dependencies (dolphin/Tools/docker/linux-build.Dockerfile) and
-          # qmake6 for linuxdeploy's Qt plugin; the Tauri launcher's (WebKitGTK 4.1, GTK 3, libsoup 3,
+          # qmake6 for linuxdeploy's Qt plugin; the launcher's (WebKitGTK 4.1, GTK 3, libsoup 3,
           # src-tauri/UNIX_BUILD.md) and what packaging/linux copies into the AppImage for a system without
           # WebKitGTK (its README.md, "Building"). Our own self-hosted runners have them in their image.
           sudo apt-get update -q
@@ -685,7 +685,7 @@ jobs:
         run: |
           if [ -n "$WIN_SIGN_ACCOUNT" ]; then
             # Once a signed launcher is out it only installs updates signed by the same publisher
-            # (electron-updater's check of app-update.yml's publisherName, which package.mjs writes),
+            # (the launcher's updater checks app-update.yml's publisherName, which package.mjs writes),
             # so a half-configured run fails here instead of publishing an unsigned build that every
             # signed launcher would refuse.
             for v in WIN_SIGN_ENDPOINT WIN_SIGN_PROFILE WIN_SIGN_PUBLISHER AZURE_TENANT_ID AZURE_CLIENT_ID AZURE_CLIENT_SECRET; do
@@ -716,7 +716,7 @@ jobs:
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
         run: |
-          # What electron-builder signs in an Electron folder and not in a prepackaged one: Brawl
+          # What electron-builder does not sign in a prepackaged folder: Brawl
           # Online.exe and every .exe under resources (Dolphin.exe, DolphinTool.exe; elevate.exe is
           # electron-builder's own, signed by it in the next step). The same Artifact Signing account
           # and profile, through the TrustedSigning module electron-builder uses, one file a call as
@@ -759,7 +759,7 @@ jobs:
       - name: Check the program
         shell: pwsh
         run: |
-          # The program's own version and name, as Windows shows them (package.mjs writes Electron's
+          # The program's own version and name, as Windows shows them (package.mjs writes the
           # version resource), and its manifest's execution level.
           $exe = Get-Item "launcher\release\build\tauri\win-unpacked\Brawl Online.exe"
           $v = $exe.VersionInfo
@@ -773,7 +773,7 @@ jobs:
         run: |
           $files = @(Get-ChildItem "$env:RUNNER_TEMP\out-win\*.exe") +
             @(Get-ChildItem "launcher\release\build\tauri\win-unpacked" -Recurse -File -Filter *.exe)
-          # As electron-updater checks an update: valid, and the subject's CN exactly the publisher name.
+          # As the launcher's updater checks an update: valid, and the subject's CN exactly the publisher name.
           $bad = 0
           foreach ($f in $files) {
             $s = Get-AuthenticodeSignature -LiteralPath $f.FullName
@@ -806,8 +806,8 @@ jobs:
         working-directory: launcher/src-tauri
         shell: pwsh
         run: |
-          # Two golden files were made in this zone (src-tauri/PORTING.md, "Work packages"); the
-          # runner is thrown away after the job.
+          # Two tests' recorded reference data hold local times of this zone; the runner is thrown
+          # away after the job.
           tzutil /s "Eastern Standard Time"
           # The release profile, whose dependencies the package's build just made (one profile in
           # the cache instead of two).

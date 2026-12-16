@@ -41,23 +41,23 @@ So a player with "only an sd.raw" usually has the whole mod; what is missing is 
 
 ## 4. Launcher
 
-- `card_codes.ts` (the same rules as `tools/sdcard/card_codes.py`): `findCardCodesets`, `extractCardCodes`, `activeCardCodes` (no launcher, a card, a pick).
-- `ModBuild.cardCodes`: the pick (`null`: none on the card; absent: not looked yet, looked for when the game is hashed). Its key (`<gct>|<config>`) is `parts.codes` and a `codes:` line of the build hash, only when there is one, so every other build keeps its hash; a new pick recombines the hash without reading the disc again (`withCardCodes`).
-- `manager.ts` copies the codeset out of the card at each start; `mods_args.ts` passes the two `-C`s, never with a launcher.
+- `card_codes.rs` (the same rules as `tools/sdcard/card_codes.py`): `find_card_codesets`, `extract_card_codes`, `active_card_codes` (no launcher, a card, a pick).
+- `ModBuild.cardCodes`: the pick (`null`: none on the card; absent: not looked yet, looked for when the game is hashed). Its key (`<gct>|<config>`) is `parts.codes` and a `codes:` line of the build hash, only when there is one, so every other build keeps its hash; a new pick recombines the hash without reading the disc again (`with_card_codes`).
+- `DolphinManager` copies the codeset out of the card at each start; `mods_args.rs` passes the two `-C`s, never with a launcher.
 - Add a game: `CardCodesLine` under the SD card field; `mods_cardCodesets` (the disc's game ID, then the card).
 
 ### 4.1 The catalog
 
 - **The entry:** no `launcher`, and `cardCodes: { gct, config }` (paths in the card, absolute, no `..`). Launchers from before this leave such a game out (they need a launcher). Our store's pack is its only download: `sources` are not read for it, since the makers' card still has the homebrew ours does not.
 - **Publish:** `games.py publish ... --card <sd.raw>` without `--launcher` finds the card's codesets (`--codes N`, default the first), copies the card, takes `/apps` and a root `boot.elf` / `boot.dol` off it (Gecko OS, USB Loader GX, a launcher's own `boot.elf`) with their clusters zeroed (`card_codes.py strip_homebrew`), packs and roots that copy, and refuses to publish without `--sync-tested "<the run>"`, which it keeps as the release's `sync-test.txt`. `source` and `mirror` refuse a game without a launcher; `fetch --no-launcher` takes the card alone.
-- **The launcher:** `games.ts` installs the card alone (no launcher file, `installed.json` `launcherName: null` and the codes); the installed game becomes a build with `launcherPath: null` and the catalog's `cardCodes`; `game_items.ts` knows its rooms by the card's root, and its search hash is the disc, no launcher, a card and the codes (`cardCodesPart` in `build_hash_text.ts`, shared with the main process). A player's own copy is taken as the game only when it is the stripped card (its root), so in practice never.
+- **The launcher:** `dolphin_games/src/games.rs` installs the card alone (no launcher file, `installed.json` `launcherName: null` and the codes); the installed game becomes a build with `launcherPath: null` and the catalog's `cardCodes`; `game_items.ts` knows its rooms by the card's root, and its search hash is the disc, no launcher, a card and the codes (`cardCodesPart` in `build_hash_text.ts`, and `card_codes_part` in the app's `build_hash_text.rs`). A player's own copy is taken as the game only when it is the stripped card (its root), so in practice never.
 
 ## 5. Checked
 
 - `harness/tests/test_card_codes.py` (cards not in the repo, skipped when absent): the Universe card (Gecko OS layout) and REX Raturdays' card without its launcher boot from the plain Rev 1 disc with writes off; the game reads its IOS as `36, 0xFFFF`, the handler reads the card's list, no "not memory", 930 / 31 files read from the card by 900 frames; REX's at its character select (its netplay codes boot there), Universe's at its title. With a Gecko code on in Dolphin as well, the code runs after the card's (`rex-no-launcher-True`). Run with a build of this Dolphin (`PPHARNESS_DOLPHIN`).
 - Two machines (`harness/tools/machine_pace.py --mode pair --sd <card> --cfg Dolphin.Core.CardCodes=... --cfg ...Config=... --rtt 60 --synctest 6`, random inputs): REX's card without its launcher 6,816 frames, 0 desyncs, 58.8 fps mean, `NETBOOST.GCT` read by its codes; Universe 4,810 frames, 0 desyncs, 55.1 fps mean (59.6 median), about 1,360 files read from the card on each machine.
-- Launcher: `card_codes.test.ts`, `mods_args.test.ts`, `add_build_dialog.test.tsx`; `src/dolphin/mods`, `src/dolphin/games` and the home page's tests pass.
-- Catalog, end to end: `games.py publish` of the Universe card (no launcher) into a scratch store: `/APPS` (11.1 MB) and `/boot.elf` (0.5 MB) taken off, 8.59 GB packed to 5.85 GB in 34 s; `games.store.e2e.test.ts` against it over `games.py serve` installed it in 85 s with the catalog's card root; `test_card_codes.py` on that installed card: 930 files read, its title. Unit: `games.test.ts` (a card-only entry read, bad ones left out; installed without a launcher file), `mods_manager.test.ts` (the build has the catalog's codes, in its hash).
+- Launcher: the `card_codes` and `mods_args` tests, `add_build_dialog.test.tsx`; the dolphin_mods and dolphin_games crates' tests and the home page's tests pass.
+- Catalog, end to end: `games.py publish` of the Universe card (no launcher) into a scratch store: `/APPS` (11.1 MB) and `/boot.elf` (0.5 MB) taken off, 8.59 GB packed to 5.85 GB in 34 s; the launcher's own download code against it over `games.py serve` installed it in 85 s with the catalog's card root; `test_card_codes.py` on that installed card: 930 files read, its title. Unit: the `games` tests (a card-only entry read, bad ones left out; installed without a launcher file), the `mods_manager` tests (the build has the catalog's codes, in its hash).
 
 ## 6. Not done
 

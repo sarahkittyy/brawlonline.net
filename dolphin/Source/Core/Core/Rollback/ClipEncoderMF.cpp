@@ -184,7 +184,7 @@ private:
     MFSetAttributeRatio(in.Get(), MF_MT_FRAME_RATE, 60000, 1001);
     MFSetAttributeRatio(in.Get(), MF_MT_PIXEL_ASPECT_RATIO, 1, 1);
     // No B-frames from Microsoft's software encoder (it makes them otherwise): the files have no
-    // edit list for the delay they add, which mp4_concat.ts counts on (docs/design/highlights.md).
+    // edit list for the delay they add, which mp4_concat.rs counts on (docs/design/highlights.md).
     ComPtr<IMFAttributes> params;
     if (!hardware)
     {

@@ -20,7 +20,7 @@ Everything is in `D:\code\pm_rollback\run\design\launcher-mockups\` (gitignored,
 - `index.html?s=<screen>` with `app.js` (screens), `mockup.css` (values copied from the components named in its comments), `data.js` (made-up players) and `theme.js`.
   - `theme.js` is a copy of `prepareTheme`/`buildThemeCss` from `src/renderer/styles/game_theme.tsx`. It reads the local extraction cache `launcher/.asset-cache/theme` by relative path, so the screens show the real tinted frames, fonts and stock icons without copying any asset.
 - `icons.js` holds path data from `@mui/icons-material`, the same glyphs the launcher uses. `avatars.js` holds jdenticon identicons, the launcher's default display pictures.
-- `render.sh` renders every screen with headless Edge at 1100x750 (the `BrowserWindow` size in `src/main/main.ts`).
+- `render.sh` renders every screen with headless Edge at 1100x750 (the launcher window's size then).
   - On Windows the real content area is a little smaller, because the 750 includes the frame.
   - At this height the launcher's `height <= 850px` rule applies, so the rank widget is 130 px tall.
 
@@ -251,13 +251,13 @@ This is what the replay format and the Dolphin recorder have to provide so the s
 ```
 
 - Dolphin writes the file when a game ends, if `enableNetplayReplays` is on (the `[Online]` section of Dolphin.ini). Writing is Dolphin fork issue 5.
-- The name format `Game_YYYYMMDDTHHMMSS.rep` is the one `replay_format.ts` already parses for the date.
+- The name format `Game_YYYYMMDDTHHMMSS.rep` is the one `replay_format.rs` already parses for the date.
 - Files are never renamed or moved by the launcher. The link to the set lives **inside** the file, so a moved or renamed file still matches once its folder is indexed.
 - One game per file, including tiebreak games.
 
 **Metadata per file.** It must be readable without decoding the whole replay, from a fixed header block like Slippi's metadata, because the indexer reads thousands of files.
 
-| Field | Fills | DB column (`src/database/schema.ts`) |
+| Field | Fills | DB column (`src-tauri/crates/database/src/schema.rs`) |
 |---|---|---|
 | format version, build hash, disc revision | compatibility check before "Launch replay" | (new column or file table) |
 | `startTime` (UTC, ISO 8601) | date, sort | `game.start_time` |

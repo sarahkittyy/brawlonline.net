@@ -12,7 +12,7 @@ Needs Pillow and NumPy. Drawn by this script, not generated:
      wrapped onto the sphere, in the cross's near-black.
 
 Outputs:
-  launcher/assets/icon.png   1024x1024 (Linux, BrowserWindow)
+  launcher/assets/icon.png   1024x1024 (Linux, the window icon)
   launcher/assets/icon.ico   16-256 (Windows exe, installer; up to 48 the ball alone)
   launcher/assets/icon.icns  16-1024 (macOS app, DMG; 16 and 32 the ball alone)
   website/favicon.ico        16, 32, 48 (the ball alone, no glow)

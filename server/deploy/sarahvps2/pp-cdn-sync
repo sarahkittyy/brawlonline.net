@@ -22,7 +22,7 @@
 # the bucket holds it at the right size and (for a new entry) the public CDN answers 200 with that
 # size, so a file still uploading, or a bucket/domain that is not set up, keeps coming from here.
 # The address carries ?v=<mtime> so a file published again under the same name is a new cache key.
-# Launchers follow the redirect: electron-updater, and Node's fetch for game packs (Range kept).
+# Launchers follow the redirect: their updater, and their game pack downloads (Range kept).
 #
 # Credentials: /etc/pp-cdn/r2.env (root 0600): R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
 # R2_SECRET_ACCESS_KEY (an R2 API token with Object Read & Write on the bucket), R2_BUCKET,

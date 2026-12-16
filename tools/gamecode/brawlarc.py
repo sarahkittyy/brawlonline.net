@@ -1,6 +1,6 @@
 """Brawl ARC (.pac) reader with LZ10/LZ11 decompression (stdlib only).
 
-Format notes ported from BrawlLib (BrawlCrate, GPL-3.0) via launcher/src/brawl_assets/formats/arc.ts.
+Format notes ported from BrawlLib (BrawlCrate, GPL-3.0) via launcher/src-tauri/crates/brawl_assets/src/formats/arc.rs.
 """
 from __future__ import annotations
 import struct

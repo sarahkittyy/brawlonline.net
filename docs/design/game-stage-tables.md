@@ -103,7 +103,7 @@ stages' places on, which are other stages on Cobalt's pages (Bowser's Castle, Wa
 Stadium and Castle Siege off). vBrawl's had its first five stages on, REX's and Raturdays' nearly every stage.
 
 Our copy of a mod's card now gets that file with the mod's **casual list** on (`netplayStageSwitchFix`,
-`launcher/src/dolphin/mods/netplay_stages.ts`): mm's games table's Unranked stages (`gameCasualStages`), the list
+`launcher/src-tauri/crates/dolphin_mods/src/netplay_stages.rs`): mm's games table's Unranked stages (`game_casual_stages`), the list
 P+'s own SwitchFF.rss is for P+ and a room's random stages are drawn from, each at its place on the mod's pages
 (`gameStagePages`: the page sizes of the tables above, which match Cobalt's and vBrawl's own page tables). The rest of
 the file stays the card's: the pages' toggle bytes, the hazard switch after them (online, `applyRules` sets the

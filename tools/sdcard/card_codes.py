@@ -1,5 +1,5 @@
 """The Gecko codesets on a game's SD card (docs/design/sd-only-mods.md), as the launcher finds them
-(launcher/src/dolphin/mods/card_codes.ts): what Dolphin's CardCodes installs at boot when a game
+(launcher/src-tauri/crates/dolphin_mods/src/card_codes.rs): what Dolphin's CardCodes installs at boot when a game
 has no launcher.
 
     python tools/sdcard/card_codes.py <sd.raw> [--game RSBE01] [--extract DIR [--pick N]]

@@ -230,7 +230,7 @@ Spectator chat lives only in accounts' memory: the last 200 lines per stream, dr
 
 ## 4. Playback (launcher ↔ the playback Dolphin)
 
-The launcher (`launcher/src/spectate/spectate_client.ts`) writes each game of the watched stream to `<playback User folder>/Spectate/<stream>/<place>.brep` as it comes: the 32-byte `.brep` header with the game's `uid`, every chunk exactly as relayed, and at `end` the trailer, which makes it a whole replay (`live_game_file.ts`). `Spectate/` is cleared at every launcher start.
+The launcher (`launcher/src-tauri/crates/spectate/src/spectate_client.rs`) writes each game of the watched stream to `<playback User folder>/Spectate/<stream>/<place>.brep` as it comes: the 32-byte `.brep` header with the game's `uid`, every chunk exactly as relayed, and at `end` the trailer, which makes it a whole replay (`live_game_file.rs`). `Spectate/` is cleared at every launcher start.
 
 The playback Dolphin follows those files through Slippi's comm file (`-i`, `Rollback/ReplayPlayback.h`) in `mirror` mode:
 
@@ -252,7 +252,7 @@ Dolphin re-reads a game's file when its size changes (every 200 ms) and adds the
 
 ### 4.1 Spectator chat (2026-11-15, bug report #299)
 
-The chat of §3 is drawn in the playback Dolphin's chat window (`Online/SpectatorChat.h`, `VideoCommon/OnlineChatUI.cpp`), which has neither an account nor an internet connection, so the launcher (`launcher/src/spectate/spectator_chat.ts`) is its client, over two files next to the comm file:
+The chat of §3 is drawn in the playback Dolphin's chat window (`Online/SpectatorChat.h`, `VideoCommon/OnlineChatUI.cpp`), which has neither an account nor an internet connection, so the launcher (`launcher/src-tauri/crates/spectate/src/spectator_chat.rs`) is its client, over two files next to the comm file:
 
 - **Launcher → Dolphin, `<comm>.chat.json`**, written whole (a temporary file renamed over it) whenever the chat changes. Dolphin re-reads it when its time or size changes (every 200 ms):
 

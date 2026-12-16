@@ -8,7 +8,7 @@
 //!   stored, 200 when the server already had it.
 //! - `GET /v1/room-saves/{key}` (logged in): the pack, or 404.
 //!
-//! A pack (the launcher's `room_save.ts`): `BOSV`, a version byte, a file count, then per file a
+//! A pack (the launcher's `room_save.rs`): `BOSV`, a version byte, a file count, then per file a
 //! name length, the name and its size (u32 LE), then the files' bytes one after another,
 //! raw-deflated. Version 1: 1 to [`MAX_FILES`] files, names of 1 to 12 lowercase letters, digits,
 //! `.`, `_`, `-`. Version 2 (2026-12-05, every game's save, bug report #485: a Wii save's

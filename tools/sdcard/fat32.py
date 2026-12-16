@@ -6,7 +6,8 @@ creates, and MBR images with one FAT32 partition. Long file names (VFAT) are rea
 Writing covers what the SD patcher needs: create directories, add or replace files, delete
 files. Both FAT copies are updated, and the FSInfo free-cluster hint is kept accurate.
 
-The read side mirrors ``launcher/src/brawl_assets/fat32.ts`` (the launcher's read-only reader).
+The read side mirrors ``launcher/src-tauri/crates/brawl_assets/src/fat32.rs`` (the launcher's
+read-only reader).
 """
 
 from __future__ import annotations

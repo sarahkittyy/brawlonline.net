@@ -77,7 +77,7 @@ std::string Stamp(const std::string& path)
 }
 
 // What of the Brawl save a snapshot holds (it holds the save the game read at its boot), as the launcher reckons it
-// too (snapshot_makers.ts saveStamp). autosv0/1.bin by their bytes, without those every session changes: the record's
+// too (snapshot_makers.rs save_stamp). autosv0/1.bin by their bytes, without those every session changes: the record's
 // counters (0x2A0..0x320: the boots, play time), the play time at 0x7F0..0x810, the Versus rules and items the online
 // games set (0x81C..0x82C, the record's menu data), and from 0xC660 the padding (zeros from Dolphin, 0xCC from
 // EmissaryRecomp) and the checksum after it. Name tags, controls, options,

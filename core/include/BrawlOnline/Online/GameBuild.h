@@ -101,7 +101,8 @@ std::string MakeKey(std::string_view folder, std::string_view boot_sha256,
 // ("ComboMode+/rsbe", "ComboMode+"). The key takes the first that has any of CODESETS: P+ and the
 // mods before Combo Mode keep their codes in the folder their files load from; Combo Mode loads its
 // files from "/ComboMode+/rsbe/" and its codes from "/ComboMode+/". The launcher
-// (mods/plus_family.ts codeFolder) and tools/gamecode/game_key.py follow the same rule.
+// (dolphin_mods/src/plus_family.rs code_folders) and tools/gamecode/game_key.py follow the same
+// rule.
 std::vector<std::string> CodeFolders(std::string_view folder);
 // SHA-256 as lowercase hex.
 std::string Sha256Hex(const unsigned char* data, size_t size);

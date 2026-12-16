@@ -32,7 +32,7 @@
 //      "showRender"?: {"seq", "id"}}
 //   (as the playback Dolphin's status says them, ReplayPlayback.h; seq from 1 for each run). It
 //   keeps a clip's game as a spectated game's, a copy in <Root Replay Folder>/Spectated, and lists
-//   the clip in Highlights > Manual Clips (launcher/src/replays/highlights/manual_clips.ts). Its
+//   the clip in Highlights > Manual Clips (launcher replays/src/highlights/manual_clips.rs). Its
 //   side of the seek bar (its colour, the renders' progress) is <Online>/room-watch-overlay.json,
 //   the playback Dolphin's <comm>.overlay.json. The RoomWatch folder and the clips file are cleared
 //   at the next start (the launcher has its copies by then).

@@ -14,9 +14,9 @@ program), Project+'s unchanged v3.2.1 card, no game plugin. So a match between a
 one of theirs is played in **Brawlback's Dolphin**, found by **Brawlback's matchmaking**, with the
 player's **Brawlback account**. The launcher does what Brawlback's own client does, beside ours.
 
-Code: `launcher/src/dolphin/brawlback/` (main), `launcher/src/renderer/lib/brawlback/`,
+Code: `launcher/src-tauri/crates/brawlback/`, `launcher/src/renderer/lib/brawlback/`,
 Settings > Add-ons' card, the sidebar's queue box. Everything about Brawlback's side was read from
-its client's source (`protocol.ts` names the files) and checked against its released programs.
+its client's source (`protocol.rs` names the files) and checked against its released programs.
 
 ## 1. What the player sees
 
@@ -100,8 +100,8 @@ EmissaryRecomp sentence, and "Updating Brawlback" (§9).
 ## 2. The two searches
 
 Our own search is the game's: the game talks to our matchmaking, the launcher only learns of it
-through the social link's `queue` (`ourSearchOf`: mode `unranked`, and only while the game is open).
-`Brawlback` (brawlback.ts) follows that:
+through the social link's `queue` (`our_search_of`: mode `unranked`, and only while the game is open).
+`Brawlback` (brawlback.rs) follows that:
 
 | Our search | Brawlback's side |
 |---|---|
@@ -139,10 +139,10 @@ is: the launcher and the game have written to it. So Brawlback gets a card of it
 `<netplay>/brawlback/sd.raw`, and it is **built on the player's PC**, not downloaded whole (2026-12-01:
 the player already has the card Brawlback wants, so a 1.8 GB download of it is a waste):
 
-1. From the card in the netplay User folder (`card_build.ts`). A card that was played on differs
+1. From the card in the netplay User folder (`card_build.rs`). A card that was played on differs
    from the unchanged one in about 80 MB of its 2 GB (the file tables, the files added or
-   replaced). The launcher carries the unchanged card's block list (`pplus_card_blocks.ts`: 8,000
-   blocks of 256 KiB, the first 8 bytes of each one's SHA-256, 64 KB; written by
+   replaced). The launcher carries the unchanged card's block list (`pplus_card_blocks.rs` and `.bin`:
+   8,000 blocks of 256 KiB, the first 8 bytes of each one's SHA-256, 64 KB; computed by
    `tools/brawlback_card_blocks.mjs`). The player's card is copied block by block and each block
    compared; only the blocks that differ are fetched, by their offsets, out of the plain `sd.raw`
    that Project+'s own release has as a file of its own (`PPlusReleases/releases/download/v3.2.1/
@@ -151,7 +151,7 @@ the player already has the card Brawlback wants, so a 1.8 GB download of it is a
    fetches nothing. The player's card is only read.
 2. When that can't be done (no card of that size here, one that is mostly different such as
    another build's, or a download that is no longer the listed card): the `user/Wii/sd.raw` entry
-   of Project+'s release zip, read out of the zip on GitHub by itself (`remote_zip.ts`, 1.8 GB),
+   of Project+'s release zip, read out of the zip on GitHub by itself (`remote_zip.rs`, 1.8 GB),
    continued where a broken download stopped; and after that Project+'s current `sd.raw`.
 3. A card Brawlback moves to later has no block list in this launcher: the card here is used when
    it is that card exactly, else it is downloaded (2), until the list is written again.
@@ -191,8 +191,8 @@ A match's Dolphin is started as Brawlback's client starts it: `--user <User> --b
 launcher DOL, the card, the disc, an empty NAND folder of its own (every player starts from
 Dolphin's bundled save) and the **session fingerprint**: a SHA-256 over what both players must
 share. Brawlback's Dolphin refuses a peer whose fingerprint differs, so ours must be exactly what
-Brawlback's client computes; `protocol.test.ts` holds a ticket that client wrote. The Gecko codes
-file goes in as Brawlback's client in the installed release hashes it (`codesHashing`): v1.0.0
+Brawlback's client computes; the `protocol` tests hold a ticket that client wrote. The Gecko codes
+file goes in as Brawlback's client in the installed release hashes it (`codes_hashing`): v1.0.0
 hashes the file as it lies and ships Project+'s with CRLF on Windows, LF on Linux, so Windows and
 Linux players never matched ("This player is not part of the managed match roster.", bug #435);
 ours hash the Windows file on every system with v1.0.0, and every CRLF as LF after it, as their
@@ -227,24 +227,25 @@ Unranked choice says. Opening a room from the launcher is not built: a player of
 Brawlback's rooms, not host one.
 
 For vanilla Brawl the ticket names the config's own NAND folder and SD card; its session
-fingerprint carries the card's size rather than an exact image (`protocol.test.ts` holds that
+fingerprint carries the card's size rather than an exact image (the `protocol` tests hold that
 fingerprint too, from Brawlback's client).
 
 ## 7. Tests and staging
 
-- Unit tests beside the code. `brawlback.test.ts` runs the whole class against
-  `tools/staging/fake_brawlback.mjs`, a stand-in for Brawlback's server (HTTP, WebSocket, the UDP
-  rendezvous), with the connection check made for real over loopback.
-- `brawlback.e2e.test.ts` (off unless `BRAWLBACK_E2E=1`, see its head) is the real thing on this
-  PC: Brawlback's release zip, its Dolphin, Project+'s card, a Brawl disc; the other player is
-  driven by Brawlback's own client program, which writes that player's ticket. Both Dolphins must
-  start the game: once from the Unranked queue on Project+, once from a vanilla Brawl room. Our
+- Tests in `launcher/src-tauri/crates/brawlback/tests/`. The `brawlback` tests run the whole
+  manager against `FakeBrawlback` (`src/testing.rs`), a stand-in for Brawlback's server (HTTP,
+  WebSocket, the UDP rendezvous), with the connection check made for real over loopback.
+  `tools/staging/fake_brawlback.mjs` answers the same way, for staging.
+- The end-to-end check (run on this PC when the feature was built; there is no automated test of
+  it now) was the real thing: Brawlback's release zip, its Dolphin, Project+'s card, a Brawl disc;
+  the other player driven by Brawlback's own client program, which writes that player's ticket.
+  Both Dolphins had to start the game: once from the Unranked queue on Project+, once from a vanilla Brawl room. Our
   player there is set up as one who plays ours on port 2 with a keyboard mapping and a name tag of
   their own (§11): pressing the mapped keys (F13 to F15, which nothing else listens to) moved that
   player's hand in Brawlback's Dolphin, and the tag with its controls was in both players' saves of
   the match (`User/WiiSession`), the other player's being on Brawlback's own client.
 - Sound: Brawlback's Dolphin does not take settings as arguments the way ours does, so tests and
-  staging silence it through its Dolphin.ini (`dolphinIni` / `PPO_BRAWLBACK_DOLPHIN_INI`:
+  staging silence it through its Dolphin.ini (`dolphin_ini` / `PPO_BRAWLBACK_DOLPHIN_INI`:
   `[DSP] Backend = No Audio Output`). Checked with Windows' audio sessions: none for either Dolphin.
 - Staging: docs/staging.md "Brawlback".
 - Never tried here: Brawlback's real server (sign-in, queue and rooms need a real account), a
@@ -277,7 +278,7 @@ by itself:
   "Updating Brawlback", with its bar on the card and in Other Games' section and as a line under
   Home's Unranked row (`job.kind` `update`); nothing asks the player anything.
 - **What that release's own client is built with** is read from its source at the release's tag
-  (`releaseSettings`): its server's address (`src/app-model.ts`), its sign-in client id
+  (`release_settings`): its server's address (`src/app-model.ts`), its sign-in client id
   (`src-tauri/src/lib.rs`) and the Project+ card it requires
   (`src-tauri/resources/project-plus-sd.json`). So a release that moves its server, or moves to
   the next Project+ card, is followed without a launcher update: the new card is taken from the
@@ -325,7 +326,7 @@ that is no longer WorkOS, and source files that move (then the three settings ab
 ## 11. The player's controls
 
 Both Dolphins use the same controller setup. The player sets nothing up for Brawlback: what they
-play ours with is what plays there (`controls.ts`).
+play ours with is what plays there (`controls.rs`).
 
 - **Which controller.** Our game plays whichever controller the player presses with. Brawlback's
   Dolphin reads **port 1 only** (tried with its real Dolphin: a keyboard mapping on port 1 moves
@@ -343,7 +344,7 @@ play ours with is what plays there (`controls.ts`).
   only since e4f25d9, 2026-12-04; v1.0.2's zips carry a Dolphin of 12-02), so a controller our
   Dolphin reads as `SDL/0/...` did nothing there (bug reports #484, #502, both Linux; about one
   bug-report player in six maps port 1 through SDL, on Windows too). For those releases the SDL
-  section is moved (`sdl_mapping.ts`): on Linux to evdev, the pad found in `/sys/class/input`
+  section is moved (`sdl_mapping.rs`): on Linux to evdev, the pad found in `/sys/class/input`
   (its codes and axes as Dolphin's evdev backend numbers them, each SDL control as SDL's own
   guess for a kernel-gamepad-API pad takes it: Xbox X/Y = BTN_X/BTN_Y, Sony and Nintendo by
   position, triggers as the axis's full range); on Windows an Xbox or XInput pad becomes
@@ -419,7 +420,7 @@ seconds with every step of both Dolphins slow, while this PC was busy with other
   Switch Pro Controller through SDL and a Brawlback without SDL, see the controls above). Its
   settings are written by rename, so an ended Dolphin leaves no half-written file; the place of
   its window in that session is not kept.
-- *The hand-over window* (`transition_window.ts`). From the moment of the match until Brawlback's
+- *The hand-over window* (`transition_window.rs`). From the moment of the match until Brawlback's
   game runs, a small window sits where the game was: Brawlback's mark in a turning ring,
   "Brawlback", "vs <the opponent>", and "Starting Dolphin…" then "Connecting...": the sidebar's
   Brawlback match box on its own, in its words, as the installer's "Updating Brawl Online..." box
@@ -430,7 +431,7 @@ seconds with every step of both Dolphins slow, while this PC was busy with other
   window the game played in (`Config/Qt.ini`: `[renderwidget]`, or `[mainwindow]` only with
   Dolphin.ini `[Display] RenderToMain = True`; otherwise the main window is the game list, which
   bug report #442 had on a second screen) is written into Brawlback's as its game window's
-  (`[renderwidget]`, `qt_geometry.ts`), so its window opens exactly where ours was, at its size,
+  (`[renderwidget]`, `qt_geometry.rs`), so its window opens exactly where ours was, at its size,
   and its fullscreen goes to that screen. None kept: Brawlback's own stays.
   Brawlback's Dolphin does not read a window's place from Dolphin.ini's `[Display]` (tried).
 
@@ -456,7 +457,7 @@ seconds in all, then every one got through; started again, none failed. At the m
 try the same launcher could not reach the staging account server on the same PC either. Her
 browser could not make the one connection the sign-in ends with, so it never arrived.
 
-What the launcher does about it (`auth.ts`):
+What the launcher does about it (`auth.rs`):
 
 - **One listener, open from the launcher's start** (`SignInListener`), not one per click. The
   launcher tries it from this computer every two seconds until a connection gets through

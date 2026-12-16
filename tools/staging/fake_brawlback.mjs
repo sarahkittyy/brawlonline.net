@@ -1,5 +1,6 @@
-// A stand-in for Brawlback's matchmaking server, for staging and the launcher's tests
-// (docs/design/brawlback-crossplay.md). It speaks what Brawlback's client v1.0.0 speaks:
+// A stand-in for Brawlback's matchmaking server, for staging (docs/design/brawlback-crossplay.md;
+// the launcher's tests have one that answers the same way, FakeBrawlback in
+// launcher/src-tauri/crates/brawlback/src/testing.rs). It speaks what Brawlback's client v1.0.0 speaks:
 //
 //   HTTP   POST /v1/test/session {player, name?} -> {token, user}   (numbered test players)
 //          POST /v1/accounts/session {code, ...}  -> {token, user}   (any code: test player 1)

@@ -190,7 +190,7 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
   - Play unranked / ranked with several plugin games ticked (every-game.md §6's row) no longer starts the
     launcher-side search: DolphinManager.prepareSearchGames sets up each game's card with the plugin (a mod's
     first copy can take a while), writes search-games.json (key, name, card, boot; the name is the game's without its
-    release, plus_family.ts plainBuildName: "Cobalt", "REX Raturdays", which the games line, the banner, "Opponent
+    release, plus_family.rs plain_build_name: "Cobalt", "REX Raturdays", which the games line, the banner, "Opponent
     found in" and the switch's card all show), and the Launch menu's game (else
     the first of them) goes to that mode's character select (the `queue` hand-off). A Play of one game, and Launch,
     clear the list.
@@ -201,7 +201,7 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
     the paired Play. That game's Dolphin then keeps its snapshot at its menus for next time.
   - Not done: the hand-off switching an open Dolphin of another game to the Launch menu's game (it still says
     "Close <game> first"), the games' pictures in the queue box.
-- **Snapshots made ahead (built 2026-12-08, dolphin/snapshot_makers.ts).** Checked every 30 s; a maker starts once no
+- **Snapshots made ahead (built 2026-12-08, dolphin_base/src/snapshot_makers.rs).** Checked every 30 s; a maker starts once no
   game, replay, render or Brawlback match has run for 2 minutes (and 3 minutes after the launcher starts): Project+
   and each installed mod that plays online (their cards set up as Play does: the plugin added, a mod's online copy
   made the first time) get a snapshot each, one at a time, at below-normal priority. The maker is the netplay Dolphin
@@ -214,7 +214,7 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
   snapshot is made again when what went into it changes (launcher record `game-switch/made.json`: the engine's file,
   the card and boot file, the settings of Dolphin.ini and GFX.ini a state holds, the Brawl save as below; since bug
   report #629 not [Online] but its Music, nor the game list, the drawing settings or what the maker sets itself:
-  snapshot_makers.ts `snapshotSettings`); one that failed waits an hour for the
+  snapshot_makers.rs `snapshot_settings`); one that failed waits an hour for the
   same inputs, and no snapshot is made more often than every 10 minutes, whatever changes. Each maker's start, end and
   failure is a warning in the launcher's log, which a bug report sends. **The save in the fingerprint (2026-12-09).**
   Core `GameSwitchKept` SaveStamp and the launcher's `saveStamp` reckon the save the same way: `autosv0/1.bin` by
@@ -229,7 +229,7 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
   and Brawl writes it back from the snapshot's memory: a switched game can set the boot count and play time back by
   the sessions since its snapshot was made. An EmissaryRecomp whose core is from before (no `saveContent` marker) is
   still reckoned by the save's newest time. Measured: Cobalt's from start to exit 5.2 s with the Qt Dolphin (2.6 s of
-  game in NoGUI). Tests: snapshot_makers.test.ts (12); test_a_snapshot_made_ahead_switches (a signed-out Null-video
+  game in NoGUI). Tests: the snapshot_makers tests (12); test_a_snapshot_made_ahead_switches (a signed-out Null-video
   maker's Cobalt snapshot, then A on Project+ switches to it in place and plays the match). EmissaryRecomp's makers:
   §4.7.
 
@@ -360,7 +360,7 @@ The same flow in the recomp, with its own switch from a snapshot (§6). **Built 
   accessory app (SDL_HINT_MAC_BACKGROUND_APP + NSApplicationActivationPolicyAccessory): no Dock icon, never the focus.
   That comes once SDL has made NSApp, ~60 ms after the bundle made it a regular app (lsappinfo: type "Foreground"),
   so the launcher also gives the maker's linked copy of Emissary.app its own Info.plist with LSUIElement
-  (emissary.ts backgroundApp, written anew, never through the link to the installed app's): then it is a background
+  (emissary.rs background_app, written anew, never through the link to the installed app's): then it is a background
   app from its start. The copy's ad-hoc seal no longer matches; macOS 27 still starts the program the launcher spawns.
 - **No maker outlives its launcher** (board card, 2026-12-15): a Linux player's
   `snapshot-maker/UserData/Logs/<run>/console.log` was 56 GiB. Their v0.7.18 maker (no Linux snapshots yet, so it
@@ -368,7 +368,7 @@ The same flow in the recomp, with its own switch from a snapshot (§6). **Built 
   found the file on 12-15 at 04:24 UTC (56 GiB is about 160 KB/s over those 4 days). The launcher ended a maker only
   with SIGTERM, from its own 2-minute timer or a launch, and took it as ended at once; EmissaryRecomp takes SIGTERM as
   its window's close, which the game's thread handles, and nothing at all ended a maker when the launcher quit. Now
-  the launcher kills every maker still running when it quits (dolphin/maker_process.ts killMakersNow, on app `quit`
+  the launcher kills every maker still running when it quits (dolphin/src/maker_process.rs kill_makers_now, on app `quit`
   and process `exit`), and a maker still running 5 s after its SIGTERM gets SIGKILL. The recomp
   (brawlonline/windows-build, runtime main.cpp, recomp 1ebfbf2) ends a maker itself 150 s after its start (exit 0x4e, from a thread
   of its own), and every run's console.log goes on in a new file every 64 MiB: a run keeps console-start.log,
@@ -378,7 +378,7 @@ The same flow in the recomp, with its own switch from a snapshot (§6). **Built 
   players in speed_reports, 29 of them active since 12-13) and quit the launcher during a maker's 2 minutes; it runs
   until the PC restarts. Twelve Linux bug reports from 0.2.46-0.2.48 show today's makers keeping their snapshots in
   3-10 s and quitting, and those players' own EmissaryRecomp run logs are 0.2-2 MB a run. So once at its start, before its first
-  maker, the launcher (dolphin/leftover_makers.ts, manager._clearLeftoverMakers) SIGKILLs every process run from a
+  maker, the launcher (dolphin/src/leftover_makers.rs, DolphinManager::clear_leftover_makers) SIGKILLs every process run from a
   makers' folder (`<netplay>/snapshot-maker`, `<emissary-recomp>/snapshot-maker`; /proc on Linux, `ps` on macOS;
   not Windows, where ending a maker always worked and every release stops itself) and then deletes each log file
   over 256 MiB in the makers' Logs folders and EmissaryRecomp's own and playback Logs folders (one level of run
@@ -420,7 +420,7 @@ hits, with a few ms of shake.
   257), the slam ~200 ms after the banner stops.
 - **The game's picture and colour:** Home's search of several games sends each game's chip picture and colour
   (`prepareSearchGames(ids, looks)`; play_buttons.tsx, `gameArtUrl`). The launcher keeps the picture as a PNG at most
-  960x480 in `<User>/Online/search-games-art/<id>-<hash>.png` (search_game_art.ts, Electron's nativeImage) and names
+  960x480 in `<User>/Online/search-games-art/<id>-<hash>.png` (search_game_art.rs; the app decodes, scales and writes it) and names
   it in search-games.json's entry with the colour (`art`, `color`). The engine finds them by the card's name
   (SearchGames::FindByName) and loads the PNG through the UI hook `make_image` (Dolphin: Common::LoadPNG; the recomp:
   aurora_load_png_rgba, one texture per file for the process).

@@ -200,7 +200,7 @@ void Abort();
 // online there is no results screen), the recording player's buttons go on being kept, one value
 // a frame (from the session's loop top; the game's persistent frame counter says which frame, so
 // a frame seen twice counts once): a Manual Clip Hotkey pressed there makes a clip of the match's
-// end (the launcher's lrz_clips.ts). EndAfter writes them into the file, an AFTR chunk before
+// end (the launcher's lrz_clips.rs). EndAfter writes them into the file, an AFTR chunk before
 // ENDG, if a button was down at all; Begin, Abort and the emulation stopping end the window too.
 // Saved games only, at most AFTER_MAX_FRAMES.
 constexpr u32 AFTER_MAX_FRAMES = 30 * 60;
@@ -212,7 +212,7 @@ void EndAfter();
 // The Manual Clip Hotkey's "Clip Saved" (Sarah's board, 2026-12-04: a small Dolphin toast at the
 // top left): a saved game's recording player pressing [Online]
 // ClipHotkey (the hotkey at the game's start) gets an OSD message on the presses the launcher's
-// lrz_clips.ts makes clips of: the first frame all of them are down, at most one every 5 s, and
+// lrz_clips.rs makes clips of: the first frame all of them are down, at most one every 5 s, and
 // once after the end (OnAfterEnd's frames, which clip the match's last seconds).
 // clip-hotkey.json in the launcher's online folder (the hotkey changed while the game runs):
 // {"version": 1, "buttons": n}, 0 for off. Taken into [Online] ClipHotkey (from the next game)

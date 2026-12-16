@@ -8,15 +8,15 @@ Highlights tab of every replay's highlights (§6) came 2026-10-21; manual clips,
 seek bar of a replay or a spectated game (§9), 2026-10-24. Not yet: `.bhl` files, a savestate
 cache.
 
-## 1. Detection (launcher main process)
+## 1. Detection (launcher)
 
 | Where | What |
 |---|---|
-| `launcher/src/replays/highlights/replay_frames.ts` | Decodes only what the detector needs from a `.brep` (CRC-checked, bounded): per player and frame damage, stocks, status kind, animation frame, motion kind, the attacker's ftEntry id, the player's own id (28 of the 2,248 fighter bytes, XOR-accumulated byte by byte within each `FTRM` chunk) and 10 pad bytes from `FRMS`. |
-| `detect_highlights.ts` | The prototype's `timeline.py` + `highlights.py`: conversions (the victim never escapes; 45 free frames end one, or a KO), features, tags (`combo`, `zero-to-death` / `low-to-death`, `fast`, `clean`) and the score. A highlight is a conversion tagged other than `clean`. |
-| `lrz_clips.ts` | The clip hotkey (L+R+Z until the player sets another; gfPadStatus +0x0: L 0x40, R 0x20, Z 0x10, the other GameCube buttons as Dolphin's PAD_BUTTON_* bits) pressed together, for a frame or more, marks a clip: 20 s before the hold, 2 s after it, the next one 5 s later at the earliest (Project Clippi's defaults). Only the recording player's presses count (`CLIP_PLAYERS` in `highlight_service.ts`). A replay is searched with the hotkey of its start time (`@common/clip_hotkey`, below). A press after the match's last frame, while the game still shows GAME! (the session and its frames end 20 frames after game set; online the game then goes straight back to the CSS), clips the match's last 20 s (Sarah's board, 2026-11-14): Dolphin keeps the recording player's buttons there and adds them to the file (`AFTR`, docs/design/replays.md), and the hold and the lockout run on across the end. |
-| `analyze_replay.ts` | The list's rows: a highlight plays from 1.5 s before its first hit to 1 s after the string (a KO: after the stock is lost). |
-| `highlights.worker.ts`, `highlight_service.ts` | On demand when a stats page opens, one replay at a time in a `worker_threads` worker (gone after 2 minutes idle), cached in replays.sqlite `highlight_cache` (path, size, mtime, detector version, what was looked for). |
+| `launcher/src-tauri/crates/replays/src/highlights/replay_frames.rs` | Decodes only what the detector needs from a `.brep` (CRC-checked, bounded): per player and frame damage, stocks, status kind, animation frame, motion kind, the attacker's ftEntry id, the player's own id (28 of the 2,248 fighter bytes, XOR-accumulated byte by byte within each `FTRM` chunk) and 10 pad bytes from `FRMS`. |
+| `detect_highlights.rs` | The prototype's `timeline.py` + `highlights.py`: conversions (the victim never escapes; 45 free frames end one, or a KO), features, tags (`combo`, `zero-to-death` / `low-to-death`, `fast`, `clean`) and the score. A highlight is a conversion tagged other than `clean`. |
+| `lrz_clips.rs` | The clip hotkey (L+R+Z until the player sets another; gfPadStatus +0x0: L 0x40, R 0x20, Z 0x10, the other GameCube buttons as Dolphin's PAD_BUTTON_* bits) pressed together, for a frame or more, marks a clip: 20 s before the hold, 2 s after it, the next one 5 s later at the earliest (Project Clippi's defaults). Only the recording player's presses count (`CLIP_PLAYERS` in `highlight_service.rs`). A replay is searched with the hotkey of its start time (`@common/clip_hotkey`, below). A press after the match's last frame, while the game still shows GAME! (the session and its frames end 20 frames after game set; online the game then goes straight back to the CSS), clips the match's last 20 s (Sarah's board, 2026-11-14): Dolphin keeps the recording player's buttons there and adds them to the file (`AFTR`, docs/design/replays.md), and the hold and the lockout run on across the end. |
+| `analyze_replay.rs` | The list's rows: a highlight plays from 1.5 s before its first hit to 1 s after the string (a KO: after the stock is lost). |
+| `highlights_worker.rs`, `highlight_service.rs` | On demand when a stats page opens, one replay at a time on a thread of its own (gone after 2 minutes idle), cached in replays.sqlite `highlight_cache` (path, size, mtime, detector version, what was looked for). |
 
 Score (private: the list shows only who on whom): moves, damage / 15, a KO bonus (more from lower
 percents), speed, one point a move for a clean string, all scaled by the share of attacks that hit.
@@ -59,7 +59,7 @@ A Zelda or Sheik shows on a highlight's row (and in its rendered video's name) a
 were in for most of the string, from the live fighter's ftKind (bug report #323, 2026-11-22: "would
 it be possible for the character icon in the highlights to update based on who you are when you do
 the combo"); `forms` on the highlight, DETECTOR_VERSION 7. Version 6 results of games without a
-Zelda or Sheik stay cached (`sameAsCurrent` in highlight_service.ts), so only those games are read
+Zelda or Sheik stay cached (`same_as_current` in highlight_service.rs), so only those games are read
 again. The game's header and clip rows still show the character picked.
 Since 2026-11-15 a row is two lines, the players over when in the game it plays (from-to), with the
 stage first and its name and the date in the Highlights tab (§10).
@@ -93,7 +93,7 @@ A press says "Clip Saved" in the game, Dolphin's OSD message at the top left (20
 Enable is off) and, changed while the game runs, to `clip-hotkey.json` in the online folder (from
 the next game: a game goes by the hotkey of its start, as here). The recorder
 (`ReplayRecorder.cpp` ClipWatch) watches the recording player's buttons in the frames it records
-and says it on the presses `lrz_clips.ts` makes clips of: the first frame all of them are down, at
+and says it on the presses `lrz_clips.rs` makes clips of: the first frame all of them are down, at
 most one every 5 s, and once in the window after the end. Saved games only (no file, no clip). The
 clip itself is still found after the game, in the file.
 
@@ -192,9 +192,9 @@ v3.2.0", "Download and render"), with no "anyway": a clip renders on its own rel
 (`withRenderVersion`). A combo is always one movie (2026-10-21). When its replays are on different releases (the Highlights tab's), each run of clips of
 one release in the list's order is a piece rendered in that release's Dolphin (a Dolphin plays one
 release's card) to `<name>.mp4.pieceN.mp4`, and the pieces are joined into `<name>.mp4` without
-re-encoding (`mp4_concat.ts`), then deleted.
+re-encoding (`mp4_concat.rs`), then deleted.
 
-**Joining** (`mp4_concat.ts`): each track's samples one piece after another, copied byte for byte
+**Joining** (`mp4_concat.rs`): each track's samples one piece after another, copied byte for byte
 into one `mdat` after a rebuilt `moov` (one sample a chunk, 64-bit offsets, the tracks
 interleaved by time; ftyp+moov+mdat, so it plays as it loads). The three encoders' files differ:
 Media Foundation's have no edit list and no B-frames; AVFoundation's and x264's have edit lists for
@@ -209,14 +209,14 @@ adds an `stsd` entry. Measured on real renders joined with themselves: Windows, 
 within 3 ms of the video after 3 pieces on Windows and macOS; on Linux the video runs one frame
 (17 ms) longer per piece than its audio (Dolphin's video has a frame more than its segment).
 
-`render_queue.ts` (main) runs the jobs one at a time in the **render Dolphin**: the playback
+`render_queue.rs` runs the jobs one at a time in the **render Dolphin**: the playback
 Dolphin's command line plus `-b --render` (no window), `[Core] EmulationSpeed` 0 (as fast as the PC
 goes: frames are never dropped, the video is timed by the game), `[DSP] Volume` 0 (the video gets
 the samples before the volume), not fullscreen, the internal resolution the video's height needs
 (`Graphics InternalResolution`: 480p 1x, 720p 2x, 1080p and 1440p 3x: the game's 528 lines scaled
 to at least the video's), the job's `[Online] Music`, and synchronous shader compiling
 (`Graphics ShaderCompilationMode` 0: the players' skip-drawing default left fighters, HUD and stage
-parts out of a clip's first second while the render's own shader cache filled) (`buildRenderDolphinArgs`). It has its own User folder, `<userData>/render/User`
+parts out of a clip's first second while the render's own shader cache filled) (`build_render_dolphin_args`). It has its own User folder, `<userData>/render/User`
 (its own NAND, Brawl save seeded as the playback one's), so it never shares one with a playback
 Dolphin open at the same time; the SD card is shared read-only as for playback. The Dolphin stays
 open between jobs with the same release, music and resolution (a next one of the same replay goes
@@ -240,7 +240,7 @@ render still going, deleting its file.
 the comm file's `height` says (Settings > Clips > Video Resolution: 854x480 at 5 Mbit/s, 1280x720 at
 12, the default, 1920x1080 at 20, 2560x1440 at 32), and AAC 48 kHz stereo (192 kbit/s) in MP4, written as `<name>.mp4.part` and named `<name>.mp4` once
 complete (a render cut short, e.g. the launcher closed, leaves no half-written video under the
-real name; Cancel deletes both). The naming is tried again for about 10 s and then the file is copied, because on Windows an antivirus scanning the new file holds it and the rename fails (bug report #499). The launcher does the same for a combo movie's `.part` (`utils/move_tree.ts`). The session (`SetPlaybackClip`'s `record`) opens a
+real name; Cancel deletes both). The naming is tried again for about 10 s and then the file is copied, because on Windows an antivirus scanning the new file holds it and the rename fails (bug report #499). The launcher does the same for a combo movie's `.part` (`common/src/move_tree.rs`). The session (`SetPlaybackClip`'s `record`) opens a
 segment when the clip's first frame runs after its fast-forward and marks its end, in emulated
 ticks, at the clip's pause (or the replay's last frame). The frame dumper reads back every field the
 game presents (repeated ones too), at the XFB's aspect-corrected size fitted into 1280x720, and the
@@ -303,7 +303,7 @@ where a clip just made was below every game's highlights and looked unsaved). Pl
 selecting, rendering and combo movies work as on a stats page (`HighlightRows`, shared); a combo of
 several games is named after when it was made: `2026-10-21 0845 Combo movie (2 highlights)`.
 
-`all_highlights.ts` (main): the .brep files in the replay folders (root and extra, 4 levels down),
+`all_highlights.rs`: the .brep files in the replay folders (root and extra, 4 levels down),
 those whose highlights are in `highlight_cache` (as the file, detector and settings are now) at
 once, the others afterwards one replay at a time in the highlights worker with 50 ms between them
 (a first run over a thousand replays never bogs the PC down), each sent as an event with the count
@@ -331,7 +331,7 @@ machine's player: the replay's recorder port, kept in each replay's highlights a
 Highlights** (the clips only; hovering it says "Press L+R+Z in-game to clip the last 20 seconds.",
 from `CLIP_BEFORE_SECONDS`). A replay without a recorder port is in neither mine nor my opponents'.
 Highlights cached before `recorderPort` was kept get it from the replay's header the first time
-they are read (`highlight_service.ts`), written back to the cache, so no replay is analysed again.
+they are read (`highlight_service.rs`), written back to the cache, so no replay is analysed again.
 
 **Newest first and folder buttons** (the user, 2026-10-27). The tab opens on Newest first (Best
 first was the default). Under the sidebar's entries, at its foot, two smaller folder-icon buttons:
@@ -362,7 +362,7 @@ download arrow taped to its corner (`render_video_icon.tsx`: ClapperboardIcon's 
 arrow-down-to-line, the board cut away around the arrow), tooltip "Render to video". A click opens Render (w/ Music) / Render (No Music), as highlights have. It
 renders the whole match as highlights are rendered: one render job, the match as one clip,
 Settings > Clips' Video Resolution and folder, the video named as the replay is (`2026-10-12 2040 Ranked G1 - sarahkitty2 (Snake) vs sarahkitty
-(Lucas).mp4`). `RenderRequest.wholeMatch`: main reads each replay's frames (`match_frames.ts`):
+(Lucas).mp4`). `RenderRequest.wholeMatch`: the launcher reads each replay's frames (`match_frames.rs`):
 ENDG's `firstFrame` to `lastFrame`, the frames recorded, else (a game that crashed has no ENDG)
 the frames decoded. On this PC's 56 replays both give the same frames (9 have no ENDG).
 
@@ -414,10 +414,10 @@ saved in the Dolphin's run is in the status file, `"savedClips": [{"path", "star
 "endFrame"}]` (the same frames again are one; 500 at most), written at once. Its star is on the
 bar at once and stays for that replay while the Dolphin runs (spectating: that game, until the
 window closes or the set's next game; it is a highlight of the game's kept copy afterwards). The launcher reads the
-status every 250 ms and once more as the Dolphin closes (`instance.ts`), so a clip saved just
+status every 250 ms and once more as the Dolphin closes (`dolphin/src/instance.rs`), so a clip saved just
 before closing is not lost.
 
-**Launcher** (`replays/highlights/manual_clips.ts`, main): each clip of a status not seen yet is
+**Launcher** (`replays/src/highlights/manual_clips.rs`): each clip of a status not seen yet is
 kept once in the settings, `manualClips` (oldest first), with what its rows show: the players from
 the replay's header, teams, the recorder's port, the game's date, when it was saved. A clip of a
 **spectated** game (a file under the playback User folder's `Spectate`, cleared at every start)
@@ -438,7 +438,7 @@ remove button left of its Play button (no undo). A replay's stats page lists its
 when it has no highlight data (a spectated game's copy). My and Opponent Highlights don't list
 them.
 
-Tests: `manual_clips.test.ts` (a clip kept once with its players; a spectated game copied up to
+Tests: the `manual_clips` tests (a clip kept once with its players; a spectated game copied up to
 its last whole chunk, then whole once it ended); harness
 `test_replay.py::test_launcher_comm_file_saves_manual_clips` (clips saved in a comm file
 playback, listed in the status file, the same frames once, an empty clip refused, the replay
@@ -535,14 +535,14 @@ clip, Save as highlight (star) and Render (w/ Music) with a menu (the chevron ri
 Render (No Music). Text is the chat's Noto Sans at 14.5 px (scaled). Every word is one the overlay
 or the launcher already had, but "Next game in {} s." (Sarah's wording).
 
-**The launcher's side** (`<comm>.overlay.json`, written by `dolphin/instance.ts` writeOverlay for
+**The launcher's side** (`<comm>.overlay.json`, written by `dolphin/src/instance.rs` write_overlay for
 every playback Dolphin, from `renderer/lib/dolphin/use_playback_overlay.ts`): `accent` (the page's
 `--accent-primary`, looked at every second, so a Theme Color change shows at once; the plain grey
 #d0d0d0 without it) and `toasts`, the renders asked for from the game. Dolphin reads it every poll
 (200 ms) and draws the toasts at the top right ("Clip (0:20)", "Rendering 42%", a bar in the
 launcher's colour), also with the seek bar hidden; a finished one stays 6 s.
 
-**Stars in every replay** (`replays/highlights/replay_marks.ts`, `DolphinManager.replayMarks`): a
+**Stars in every replay** (`replays/src/highlights/replay_marks.rs`, `DolphinManager`'s `replay_marks`): a
 replay played as a replay (`normal` / `queue`: the Replays list, Play selected, Match history) gets,
 once known, every highlight found in it, every hotkey (L+R+Z) clip and every manual clip, by start,
 each once, 500 at most: the same request written again with `marks`, each with its `path` (a queue's
@@ -594,7 +594,7 @@ clip's box looked a little askew.
   filled bars rather than a stroked rounded rectangle, whose anti-aliased edges stepped a pixel
   partway along at fractional positions (its sides are under the grips).
 
-Tests: `replay_marks.test.ts`, `playback_overlay.test.ts`, `spectate_client.test.ts` (Auto play waits
+Tests: the `replay_marks` tests, `playback_overlay.test.ts`, the `spectate_client` tests (Auto play waits
 for `next`; the X ends the wait); harness `test_replay.py::test_launcher_comm_file_saves_manual_clips` (a replay's stars from a
 rewrite, only its path's, one with a saved clip; a star playing and pausing at its end; Render with
 and without music in `renderRequests` and `savedClips`; the overlay file read and a broken one
@@ -621,7 +621,7 @@ button are room watch's (`Online/RoomWatch.h`), with the overlay unchanged:
 - **The launcher.** The game lists its clips and renders in `<Online>/room-watch-clips.json`
   (`{version: 1, run, savedClips, renderRequests, showRender?}`, the fields of the playback
   Dolphin's status; written after the game's file, so a clip read is of a file that is there). The
-  launcher reads it every second while a netplay game is open (`dolphin/room_watch_files.ts`) and
+  launcher reads it every second while a netplay game is open (`dolphin_base/src/room_watch_files.rs`) and
   hands it on as a playback status of its own: Manual Clips keeps each clip as a spectated game's
   (§9: a copy in `<Root Replay Folder>/Spectated`, "… Spectated Room G2 - A vs B", followed while it
   grows; the clip in Replays > Highlights > Manual Clips), and the renders go to the render queue
@@ -638,4 +638,4 @@ keeps a clip; a launcher started while the game still runs reads the clips file 
 each clip once (a watched game's copy is found by its source file, named by the game's uid).
 Checked by `harness/tests/test_room_watch.py::test_a_sitter_watches_the_rooms_game` (game 1 clipped
 and its file whole after the game; game 2 not clipped, never written) and the launcher's
-`room_watch_files.test.ts` / `manual_clips.test.ts`.
+`room_watch_files` / `manual_clips` tests.

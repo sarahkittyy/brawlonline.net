@@ -797,7 +797,7 @@ def account_login(cfg: dict, name: str) -> dict | None:
 
 # Puts a login in a launcher profile (argv: the profile folder, base64 JSON from account_login):
 # Settings' accounts (multi_account.service.ts) list only that account, active, and sessions.json
-# (accounts/session_store.ts) holds its token as `plain:` (the launcher reads those as well as its
+# (accounts/src/session_store.rs) holds its token as `plain:` (the launcher reads those as well as its
 # own keychain-encrypted ones). The rest of Settings is kept. Run by Python on either machine.
 LOGIN_SCRIPT = r"""
 import base64, datetime, json, os, sys
@@ -941,7 +941,7 @@ def emissary_release() -> str | None:
 
 
 def staging_env_json(cfg: dict, profile: str) -> str:
-    """resources/staging-env.json: the launcher applies it at start-up (launcher main.ts), so the
+    """resources/staging-env.json: the launcher applies it at start-up (ppo-platform's staging_env.rs), so the
     staging app keeps its profile and servers even when started from the Dock, Finder or the .exe."""
     env = client_env(cfg, Path("PROFILE"))
     env["PPO_USER_DATA_DIR"] = profile
@@ -960,7 +960,7 @@ def resolve_ref(ref: str) -> str:
 #
 # A profile's first start downloads P+'s release zip (1.9 GB) to <profile>/netplay/pplus/downloads,
 # installs P+ from it and deletes it. The launcher uses a zip it finds there if it verifies
-# (installProjectPlusFiles), so a profile without P+ gets a hard link to the one zip staging keeps:
+# (install_project_plus_files), so a profile without P+ gets a hard link to the one zip staging keeps:
 # after the first, no profile downloads P+ again, and the install is still the launcher's own.
 
 
@@ -1072,7 +1072,7 @@ fi
 """
 
 
-# A launcher keeps the games it downloads (Other Games and the mods, games.ts) in `<netplay>/games/<id>`:
+# A launcher keeps the games it downloads (Other Games and the mods, dolphin_games/src/games.rs) in `<netplay>/games/<id>`:
 # each game's release (installed.json), its launcher, card and save, 1-4 GB each. Every profile of every
 # stage uses one folder for them (SHARED_GAMES; the Mac's MAC_SHARED_GAMES), so a game is downloaded and
 # set up once, not by each new profile or stage. Two launchers that run at once see the same games; a

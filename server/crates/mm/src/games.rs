@@ -103,7 +103,7 @@ pub struct Game {
     /// plays the slot's own character for such an L-load, and refuses one from another machine.
     #[serde(default)]
     pub banned_characters: Vec<u8>,
-    /// The launcher's (`launcher/src/dolphin/mods/plus_family.ts`, which reads this table): the
+    /// The launcher's (`launcher/src-tauri/crates/dolphin_mods/src/plus_family.rs`, which reads this table): the
     /// build boots its own launcher file instead of P+'s Netplay Launcher. mm does not use it.
     #[serde(default)]
     pub own_launcher: bool,

@@ -978,7 +978,7 @@ def publish(args) -> None:
 # A game's makers' downloads
 # ---------------------------------------------------------------------------------------------------------------
 
-# Zip methods the launcher unpacks (remote_zip.ts): stored, deflate, Deflate64.
+# Zip methods the launcher unpacks (dolphin_install/src/remote_zip.rs): stored, deflate, Deflate64.
 LAUNCHER_ZIP_METHODS = (0, 8, 9)
 
 

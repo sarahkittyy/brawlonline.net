@@ -127,7 +127,7 @@ Ranked already runs the whole flow (`Online/GameSetup.cpp`: 1-2-1 strikes, winne
 - Requests (host): `room-rules {values}` (between games, not during a set; clears ready), `room-ruleset {code | null}`, `room-set {action: "resume" | "restart"}`. `room-create` gains an optional `ruleset`.
 - Accounts: `POST /v1/rulesets` (publish), `GET /v1/rulesets/<code>`, `GET /v1/me/rulesets` (own, drafts, hidden), recent; `PUT /v1/me/ruleset` (the remembered one).
 - Launcher → game: `join-room.json` kind `create` gains `ruleset`.
-- `brawlonline.net/r/<code>` → a launcher link. The launcher has no URL scheme today (`main.ts` `open-url` only opens replay files): register one (decision 18) (`brawlonline://room/create?ruleset=<code>`) on Windows, macOS and Linux.
+- `brawlonline.net/r/<code>` → a launcher link. The launcher has no URL scheme today (its `open-url` handling only opens replay files): register one (decision 18) (`brawlonline://room/create?ruleset=<code>`) on Windows, macOS and Linux.
 
 ## 7. Reverse engineering (game side): done 2026-10-11
 

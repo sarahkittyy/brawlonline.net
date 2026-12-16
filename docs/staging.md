@@ -168,12 +168,13 @@ engine a client plays with is its profile's Settings > Game "Play Project+ with"
 - **Windows** (`win build`): checks out the commit in `run/staging/src`, links the submodules and
   `toolchains/` to this checkout's copies, builds the server (`cargo build --workspace`),
   Dolphin (the `ninja-release-x64` preset, as CI configures it), the plugin and the launcher. It
-  then stages Dolphin as `build-dolphin-windows.ps1` does and runs `electron-builder --win dir`
-  (no installer). Builds run at below-normal priority. The first build is a full Dolphin build;
-  later ones are incremental.
+  then stages Dolphin as `build-dolphin-windows.ps1` does and runs
+  `launcher/src-tauri/packaging/win/package.mjs --build --folder` (no installer). Builds run at
+  below-normal priority. The first build is a full Dolphin build; later ones are incremental.
 - **Mac** (`mac build`): pushes the commit to `~/code/brawlonline.net/brawl-staging/repo.git` (a stage's own folder) over
   SSH, copies the plugin built here, and runs CI's `build-dolphin-macos.sh` and
-  `package-launcher-macos.sh` on the Mac without a signing identity (ad-hoc signed, not notarized).
+  `launcher/src-tauri/packaging/mac/package.mjs --build --app-only` on the Mac without a signing
+  identity (ad-hoc signed, not notarized).
   Qt comes from `~/code/brawlonline.net/brawl-dev/qt/6.6.3/macos` (`mac_qt`; the version
   `build-dolphin-macos.sh` builds with, the last Qt that runs on macOS 11: its bundle check refuses
   6.8.3's frameworks, which need macOS 12), and Node 24 from your nvm.
@@ -301,7 +302,7 @@ python tools/games/games.py serve --store <store folder> --port 8787
 set PPO_GAMES_CATALOG=http://127.0.0.1:8787/catalog.json
 ```
 
-`tools/games/games.py fetch` and `publish` make the store, `art` changes a game's picture and `icon` sets one for a mod players add themselves (by its launcher file); `launcher/src/dolphin/games/games.store.e2e.test.ts` (run with `GAMES_STORE_E2E=<catalog address>`, `GAMES_E2E_DIR`, `GAMES_E2E_DOLPHIN_TOOL`) downloads every game of it with the launcher's own code and checks each card.
+`tools/games/games.py fetch` and `publish` make the store, `art` changes a game's picture and `icon` sets one for a mod players add themselves (by its launcher file).
 
 ## Shared games
 
@@ -339,7 +340,7 @@ once for every profile of every stage, here and on the Mac:
   the kept release zip in its `netplay/pplus/downloads/`, where the launcher looks for a download it
   can reuse: it checks the zip's sha256 and installs P+ from it (the install's own progress, no
   download), then deletes its link. The first time, `run` downloads the zip itself (1.9 GB) and keeps
-  it. The release is the one `pplus_release.ts` pins in the commit that was built.
+  it. The release is the one `pplus_release.rs` (`launcher/src-tauri/crates/dolphin_install`) pins in the commit that was built.
 - The Mac connection settings (`mac_host`, `mac_user`, `mac_key`, `mac_qt`, `mac_ssh`) are in the
   config file. On Windows the Mac commands use Git's `ssh`/`scp` (`<Git>\usr\bin`), not Windows'
   own: its OpenSSH 9.5 stopped passing on a remote command's output after the first chunk and never

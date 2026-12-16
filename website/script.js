@@ -10,10 +10,10 @@ const DOWNLOADS = {
   "linux-arm64": "/downloads/BrawlOnline-arm64.AppImage",
 };
 const OS_NAMES = { windows: "Windows", macos: "macOS", linux: "Linux", "linux-arm64": "Linux (ARM64)" };
-// The launcher's update feed (electron-updater). The button links the installer it names, so the
+// The launcher's update feed (electron-builder's latest*.yml). The button links the installer it names, so the
 // version and size under the button are always those of the file it downloads. `stable` keeps the
 // /downloads/ link (the same file, hard-linked by pp-release): an AppImage is run from where it is
-// saved, and electron-updater renames one whose name holds a version to the new version's name at
+// saved, and the launcher's updater renames one whose name holds a version to the new version's name at
 // every update, breaking menu entries and Steam shortcuts to it. BrawlOnline.AppImage keeps its name.
 const FEED_DIR = "/updates/launcher/";
 const FEEDS = {
@@ -113,7 +113,7 @@ function setupVideo() {
 }
 
 /**
- * { version, files: [{ url, size }] } from an electron-updater feed (latest*.yml).
+ * { version, files: [{ url, size }] } from the launcher's update feed (latest*.yml).
  * Pure, so it can be tested with any feed text.
  */
 function parseFeed(text) {
