@@ -660,7 +660,17 @@ struct State
   // made. PPR_GPRB_DEFERRED_LOCAL_READ=0: never.
   bool local_deferred = false;
   int local_deferred_target = -1;                  // its GekkoNet frame
+  std::optional<Clock::time_point> local_deferred_due;  // explicit due time (fractional delay)
   std::array<u8, INPUT_SIZE> local_deferred_in{};  // the loop top's read
+
+  // Continuous fractional input delay (ProfileFractionalDelay / PPR_GPRB_FRAC_DELAY_MS): local
+  // input polled and sent `frac_delay_ms` before the simulation loop top's scheduled instant,
+  // during PacedSleepUntil.
+  double frac_delay_ms = 0.0;
+  int frac_sent_frame = -1;
+  Clock::time_point frac_sampled_at{};
+  u64 frac_sent_count = 0;
+  u64 frac_fallback_count = 0;
 
   // Per-frame CPU-thread state.
   PendingOps ops;
@@ -4735,19 +4745,69 @@ int EngineProfileFrames()
   return read_after_wait ? BrawlOnline::GetEngine().ProfileDelayFrames() : 0;
 }
 
-int SettingInputDelay(double rtt_ms)
+// PPR_GPRB_FRAC_DELAY_MS: unset = automatic from profile (ProfileFractionalDelay);
+// "0" / negative = force off (A/B killswitch); positive = explicit ms in [0, MAX_FRAC_DELAY_MS].
+std::optional<double> FracDelayEnvOverride()
 {
-  if (s.net_opts.delay)
-    return std::clamp(*s.net_opts.delay, 0, MAX_INPUT_DELAY);
-  return std::clamp(ProfileInputDelay(OwnDelayLevel(), GameRoundTrip(rtt_ms)) +
-                        EngineProfileFrames(),
-                    0, MAX_INPUT_DELAY);
+  static const std::optional<double> val = []() -> std::optional<double> {
+    const char* e = std::getenv("PPR_GPRB_FRAC_DELAY_MS");
+    if (!e || !*e)
+      return std::nullopt;
+    const double v = std::atof(e);
+    if (v <= 0.0)
+      return 0.0;
+    return std::clamp(v, 0.0, MAX_FRAC_DELAY_MS);
+  }();
+  return val;
 }
 
-int PickInputDelay(double* rtt_ms)
+bool FractionalDelaySupported()
+{
+  const int pad = LocalPad();
+  return pad >= 0 && pad < 4 && HostDecodeActive() &&
+         BrawlOnline::GetEngine().SupportsPacedSleepPoll();
+}
+
+std::optional<TimePoint> PacedSleepPoll(TimePoint target);
+
+void ResetThrottleForSession()
+{
+  auto& ct = BrawlOnline::GetEngine();
+  ct.ResetThrottleToNow();
+  if (s.mode == Mode::Network && s.phase == Phase::Running && s.frac_delay_ms > 0.0)
+    ct.AdvanceThrottle(-std::chrono::duration_cast<DT>(DT_ms(s.frac_delay_ms)));
+}
+
+DelayChoice SettingDelayChoice(double rtt_ms)
+{
+  const auto env = FracDelayEnvOverride();
+  const bool allow = FractionalDelaySupported() && (!env || *env > 0.0);
+  DelayChoice c;
+  if (s.net_opts.delay)
+  {
+    c.frames = std::clamp(*s.net_opts.delay, 0, MAX_INPUT_DELAY);
+    if (s.net_opts.delay_half && !env && c.frames >= 1)
+    {
+      c = allow ? DelayChoice{c.frames, FRAC_HALF_FIELD_MS} :
+                  DelayChoice{std::min(c.frames + 1, MAX_INPUT_DELAY), 0.0};
+    }
+  }
+  else
+  {
+    c = ProfileFractionalDelay(OwnDelayLevel(), rtt_ms, allow && !env);
+    c.frames = std::clamp(c.frames + EngineProfileFrames(), 0, MAX_INPUT_DELAY);
+  }
+  if (env && allow && *env > 0.0)
+    c.frac_ms = *env;
+  if (c.frames < 1)
+    c.frac_ms = 0.0;
+  return c;
+}
+
+DelayChoice PickDelayChoice(double* rtt_ms)
 {
   *rtt_ms = OwnRoundTrip();
-  return SettingInputDelay(*rtt_ms);
+  return SettingDelayChoice(*rtt_ms);
 }
 
 // A change of the player's setting since this session last looked (SetInputDelay) becomes the
@@ -4760,6 +4820,7 @@ bool TakeLiveDelay()
   s.live_delay_seq = live >> 8;
   const int setting = static_cast<int>(live & 0xFF) + MIN_DELAY_SETTING;
   s.net_opts.delay = DelayFramesFromSetting(setting);
+  s.net_opts.delay_half = DelayHalfFromSetting(setting);
   s.net_opts.delay_level = DelayLevel(setting);
   return true;
 }
@@ -4779,17 +4840,31 @@ void ApplyLiveDelay()
   const int level = OwnDelayLevel();
   if (s.delay_rtt < 0)
     s.delay_rtt = OwnRoundTrip();
-  const int delay = SettingInputDelay(s.delay_rtt);
-  if (delay == s.input_delay)
+  const DelayChoice choice = SettingDelayChoice(s.delay_rtt);
+  const double old_frac = s.frac_delay_ms;
+  if (choice.frames == s.input_delay && std::abs(choice.frac_ms - old_frac) < 0.05)
     return;
   INFO_LOG_FMT(BRAWLBACK,
-               "gprb: input delay {} -> {} at frame {} ({}, round trip {:.0f} ms), profile {}",
-               s.input_delay, delay, s.current_frame, s.net_opts.delay ? "set" : "auto",
-               s.delay_rtt, DelayLevelName(level));
-  s.input_delay = delay;
-  s_current_delay = delay;
-  gekko_set_local_delay(s.gekko, s.local_handles[0], static_cast<unsigned char>(GekkoDelayFor(delay)));
-  gekko_set_disconnect_timeout(s.gekko, Online::PeerSilenceTimeoutMs(delay));
+               "gprb: input delay {} -> {} at frame {} ({}, frac {:.1f} -> {:.1f} ms, round trip "
+               "{:.0f} ms), profile {}",
+               s.input_delay, choice.frames, s.current_frame, s.net_opts.delay ? "set" : "auto",
+               old_frac, choice.frac_ms, s.delay_rtt, DelayLevelName(level));
+  if (choice.frames != s.input_delay)
+  {
+    s.input_delay = choice.frames;
+    s_current_delay = choice.frames;
+    gekko_set_local_delay(s.gekko, s.local_handles[0],
+                          static_cast<unsigned char>(GekkoDelayFor(choice.frames)));
+    gekko_set_disconnect_timeout(s.gekko, Online::PeerSilenceTimeoutMs(choice.frames));
+  }
+  const double frac_delta = choice.frac_ms - old_frac;
+  s.frac_delay_ms = choice.frac_ms;
+  if (s.phase == Phase::Running)
+  {
+    BrawlOnline::GetEngine().SetPacedSleepPoll(s.frac_delay_ms > 0.0 ? &PacedSleepPoll : nullptr);
+    if (std::abs(frac_delta) >= 0.05)
+      BrawlOnline::GetEngine().AdvanceThrottle(-std::chrono::duration_cast<DT>(DT_ms(frac_delta)));
+  }
 }
 
 // GekkoNet's input suggestion stats of the last session it ran (kept past gekko_destroy).
@@ -4924,7 +4999,9 @@ bool CreateGekko(bool stress, int num_players)
     // mid-game (ApplyLiveDelay).
     TakeLiveDelay();
     double rtt = -1;
-    s.input_delay = PickInputDelay(&rtt);
+    const DelayChoice choice = PickDelayChoice(&rtt);
+    s.input_delay = choice.frames;
+    s.frac_delay_ms = choice.frac_ms;
     s.delay_rtt = rtt;
     s_current_delay = s.input_delay;
     gekko_set_local_delay(s.gekko, s.local_handles[0], static_cast<unsigned char>(s.input_delay));
@@ -4976,10 +5053,15 @@ bool CreateGekko(bool stress, int num_players)
     const std::string how = s.net_opts.delay ? "set" :
                             engine_frames    ? fmt::format("auto, {:+} for this engine", engine_frames) :
                                                "auto";
+    const std::string frac_note =
+        s.frac_delay_ms > 0.0 ?
+            fmt::format(" +{:.1f} ms ({:.2f}f)", s.frac_delay_ms,
+                        s.input_delay + s.frac_delay_ms / FRAC_FIELD_MS) :
+            "";
     INFO_LOG_FMT(BRAWLBACK,
-                 "gprb: input delay {} ({}, round trip {:.0f} ms, in game {:.0f} ms), controller "
+                 "gprb: input delay {}{} ({}, round trip {:.0f} ms, in game {:.0f} ms), controller "
                  "{}, profile {}{}",
-                 s.input_delay, how, rtt, GameRoundTrip(rtt),
+                 s.input_delay, frac_note, how, rtt, GameRoundTrip(rtt),
                  PadName(s.local_pad), DelayLevelName(OwnDelayLevel()),
                  held ? fmt::format("; {} pongs held up together left out", held) : "");
     if (s.gone_enabled)
@@ -5549,6 +5631,16 @@ void EndRunning(Core::System& system, const std::string& reason)
   system.GetFifo().SetRollbackSessionDeterminism(false);
   BrawlOnline::GetEngine().SetPresentPacing(false);
   BrawlOnline::GetEngine().SetPacedSleepLead(nullptr);
+  BrawlOnline::GetEngine().SetPacedSleepPoll(nullptr);
+  if (s.frac_sent_count || s.frac_fallback_count)
+  {
+    INFO_LOG_FMT(BRAWLBACK, "gprb: fractional delay ({:.2f} ms): sent early {}, fallback {}",
+                 s.frac_delay_ms, s.frac_sent_count, s.frac_fallback_count);
+  }
+  s.frac_delay_ms = 0.0;
+  s.frac_sent_frame = -1;
+  s.frac_sent_count = 0;
+  s.frac_fallback_count = 0;
   // The menus and offline play present at the frame's end (an older replay's way ends here).
   s.frame_end = false;
   BrawlOnline::GetEngine().SetFrameEndPresent(true);
@@ -6829,6 +6921,10 @@ void AddLocalInputAtLoopTop(int h, u8* in, const char* how = "looptop")
 {
   const int before = gekko_local_input_frame(s.gekko, h);
   const int target = gekko_current_frame(s.gekko) + GekkoDelayFor(s.input_delay);
+  if (s.frac_sent_frame >= target && before >= target)
+  {
+    return;
+  }
   if (s.early_input && before >= target)
   {
     State::EiFrame& f = s.ei_frames[static_cast<size_t>(target) % s.ei_frames.size()];
@@ -6861,6 +6957,8 @@ void AddLocalInputAtLoopTop(int h, u8* in, const char* how = "looptop")
       ++s.ei.fallback;
       ++s.ei_window.fallback;
     }
+    if (s.frac_delay_ms > 0.0)
+      ++s.frac_fallback_count;
   }
 }
 
@@ -7725,7 +7823,17 @@ void CaptureLocalInputs(Core::System& system)
     // a wait (up to a field) before this frame is due. The GameCube controller again, at that
     // read's due instant (HostDecodeReadAt: the state then, or now), once it has come; a wait cut
     // short for a rollback is read after the re-runs instead (ArmDeferredLocalInput).
-    if (s.paced_at_loop_top && s.local_pad < 4)
+    const int frac_expected =
+        (s.frac_delay_ms > 0.0 && s.gekko) ?
+            gekko_current_frame(s.gekko) + GekkoDelayFor(s.input_delay) :
+            -1;
+    const bool frac_already_sent = frac_expected >= 0 && s.frac_sent_frame == frac_expected;
+    if (frac_already_sent)
+    {
+      s.local_sampled_at = s.frac_sampled_at;
+      s.local_decoded = true;
+    }
+    else if (s.paced_at_loop_top && s.local_pad < 4)
     {
       const auto last_due = HostPadLastDue(s.local_pad);
       if (last_due && Clock::now() >= *last_due &&
@@ -7841,6 +7949,7 @@ bool DeferredLocalReadOn()
 void ArmDeferredLocalInput()
 {
   s.local_deferred = false;
+  s.local_deferred_due = std::nullopt;
   if (s.mode != Mode::Network || !DeferredLocalReadOn() || !s.gekko || !s.gekko_started ||
       s.local_handles.size() != 1 || s.early_input || (s.local_pad >= 4 && !s.wii_decode) ||
       s.paced_lead_ms <= 0 ||
@@ -7856,6 +7965,12 @@ void ArmDeferredLocalInput()
     return;
   s.local_deferred = true;
   s.local_deferred_target = target;
+  if (s.frac_delay_ms > 0.0 && s.local_pad < 4)
+  {
+    const auto base_due = s.ei_loop_due;
+    if (base_due)
+      s.local_deferred_due = *base_due - std::chrono::duration_cast<DT>(DT_ms(s.frac_delay_ms));
+  }
   std::memcpy(s.local_deferred_in.data(), s.local_inputs.data() + s.handle_port[h] * INPUT_SIZE,
               INPUT_SIZE);
 }
@@ -7908,9 +8023,13 @@ void TakeDeferredLocalInput(Core::System& system)
   // lead grew towards the wait's limit (test_diag_bug70 rtt130, B: 4.3 ms without the deferred
   // read, 12.6-15.8 ms with it).
   const auto read_t0 = Clock::now();
+  const auto explicit_due = s.local_deferred_due;
   s.mutex.unlock();
-  const bool decoded = s.local_pad < 4 ? HostDecodeReadAt(system, s.local_pad, &pad, &at) :
-                                         WiiHostDecodeReadAt(s.local_pad - 4, in.data(), &pad, &at);
+  const bool decoded =
+      s.local_pad < 4 ?
+          (explicit_due ? HostDecodeReadAtTime(s.local_pad, *explicit_due, &pad, &at) :
+                          HostDecodeReadAt(system, s.local_pad, &pad, &at)) :
+          WiiHostDecodeReadAt(s.local_pad - 4, in.data(), &pad, &at);
   s.mutex.lock();
   if (s.burst_open)
     s.burst_t0 += Clock::now() - read_t0;
@@ -7922,11 +8041,91 @@ void TakeDeferredLocalInput(Core::System& system)
     read = at;
   }
   std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
-  AddDeferredLocalInput(in.data(), read, decoded ? "deferred" : "deferred-declined",
+  AddDeferredLocalInput(in.data(), read,
+                        explicit_due ? (decoded ? "frac-deferred" : "frac-deferred-declined") :
+                                       (decoded ? "deferred" : "deferred-declined"),
                         decoded || s.local_decoded);
   if (s.gekko)
     gekko_send_local_inputs(s.gekko);
   EiReleaseBatch();
+}
+
+// Fractional input delay: during PacedSleepUntil(target), captures and sends the upcoming frame's
+// local GameCube input at `target - frac_delay`, anchoring time-sync advantage to that poll
+// instant so the remaining `frac_delay` ms wait only absorbs remote latency on this screen.
+std::optional<TimePoint> PacedSleepPoll(TimePoint target)
+{
+  // A slow PC already behind `target` has no sleep slack; let AddLocalInputAtLoopTop read live.
+  const TimePoint now = Clock::now();
+  if (now >= target)
+    return std::nullopt;
+
+  int local_pad = -1;
+  int h = -1;
+  int target_frame = -1;
+  TimePoint poll_at{};
+  {
+    std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
+    if (s.frac_delay_ms <= 0.0 || s.mode != Mode::Network || s.phase != Phase::Running ||
+        !s.gekko || !s.gekko_started || s.local_handles.size() != 1 || s.early_input ||
+        s.local_pad >= 4)
+    {
+      return std::nullopt;
+    }
+    const DT frac_dt = std::chrono::duration_cast<DT>(DT_ms(s.frac_delay_ms));
+    poll_at = target - frac_dt;
+    const int delay = GekkoDelayFor(s.input_delay);
+    h = s.local_handles[0];
+    target_frame = gekko_current_frame(s.gekko) + delay;
+    if (delay < 1 || s.frac_sent_frame == target_frame ||
+        gekko_local_input_frame(s.gekko, h) != target_frame - 1)
+    {
+      return std::nullopt;
+    }
+    if (now < poll_at)
+      return poll_at;
+    // Take in any remote packets that arrived before the poll instant so advantage reflects t_poll.
+    gekko_receive(s.gekko);
+    local_pad = s.local_pad;
+  }
+
+  std::array<u8, Addr::PAD_STRIDE> pad{};
+  Clock::time_point at{};
+  if (!HostDecodeReadAtTime(local_pad, poll_at, &pad, &at))
+    return std::nullopt;
+
+  std::lock_guard<std::recursive_timed_mutex> lk(s.mutex);
+  if (s.mode != Mode::Network || s.phase != Phase::Running || !s.gekko || !s.gekko_started ||
+      s.local_handles.size() != 1 || s.local_handles[0] != h)
+  {
+    return std::nullopt;
+  }
+  const int delay = GekkoDelayFor(s.input_delay);
+  const int cur_target = gekko_current_frame(s.gekko) + delay;
+  if (cur_target != target_frame || gekko_local_input_frame(s.gekko, h) != target_frame - 1)
+    return std::nullopt;
+
+  std::array<u8, INPUT_SIZE> in{};
+  std::memcpy(in.data(), pad.data(), INPUT_SIZE);
+  if (s.gone_enabled)
+    PeerData::ClearGoneMarkerBytes(in.data());
+  if (!gekko_add_local_input_at(s.gekko, h, target_frame, in.data()))
+    return std::nullopt;
+
+  gekko_send_local_inputs_and_record_adv(s.gekko);
+  SuggestNoteLocalInput(target_frame, at, in.data());
+  TraceLocalInput(target_frame, in.data(), at, "frac", true);
+  State::EiFrame& f = s.ei_frames[static_cast<size_t>(target_frame) % s.ei_frames.size()];
+  f.frame = target_frame;
+  f.read = at;
+  f.sent = Clock::now();
+  f.early = true;
+  f.checked = true;
+  f.in = in;
+  s.frac_sent_frame = target_frame;
+  s.frac_sampled_at = at;
+  ++s.frac_sent_count;
+  return std::nullopt;
 }
 
 // A rollback's re-run pass: the deferred local input's read is due (HostDecodeReadAt's instant,
@@ -7939,7 +8138,9 @@ bool DeferredReadDueInRerun()
   if (!s.local_deferred || !DeferredReadDueOn())
     return false;
   const std::optional<Clock::time_point> due =
-      s.local_pad < 4 ? HostPadLastDue(s.local_pad) : WiiHostDecodeLastDue();
+      s.local_deferred_due ? s.local_deferred_due :
+      s.local_pad < 4      ? HostPadLastDue(s.local_pad) :
+                             WiiHostDecodeLastDue();
   return due && Clock::now() >= *due;
 }
 
@@ -8060,7 +8261,7 @@ void HardTimeSync(Core::System& system)
         return Clock::now() >= until;
       },
       std::chrono::milliseconds(frames * 17 + 100));
-  BrawlOnline::GetEngine().ResetThrottleToNow();
+  ResetThrottleForSession();
   if (Rollback::InputTrace::Enabled())
   {
     Rollback::InputTrace::Write(fmt::format("W {} {} sync", Rollback::InputTrace::Us(t0),
@@ -8851,6 +9052,10 @@ void StartRunning(Core::System& system)
   if (s.mode == Mode::Network)
   {
     BrawlOnline::GetEngine().SetPacedSleepLead(RerunInSleep() ? &PacedSleepLead : nullptr);
+    BrawlOnline::GetEngine().SetPacedSleepPoll(s.frac_delay_ms > 0.0 ? &PacedSleepPoll : nullptr);
+    s.frac_sent_frame = -1;
+    s.frac_sent_count = 0;
+    s.frac_fallback_count = 0;
     INFO_LOG_FMT(BRAWLBACK, "gprb: rollbacks run in the throttle's sleep: {}",
                  RerunInSleep() ? "on" : "off (PPR_GPRB_RERUN_IN_SLEEP=0)");
   }
@@ -9509,7 +9714,7 @@ bool RunFrame(const Core::CPUThreadGuard& guard)
             return s.ops.adv_count > 0;
           },
           std::chrono::milliseconds(2000));
-      ct.ResetThrottleToNow();
+      ResetThrottleForSession();
       if (Rollback::InputTrace::Enabled())
       {
         Rollback::InputTrace::Write(fmt::format("W {} {} peer", Rollback::InputTrace::Us(wait_t0),
@@ -10227,8 +10432,8 @@ LinkRoundTrip GetLinkRoundTrip()
 
 void SetInputDelay(int setting)
 {
-  const u32 value =
-      static_cast<u32>(std::clamp(setting, MIN_DELAY_SETTING, MAX_INPUT_DELAY) - MIN_DELAY_SETTING);
+  const int clean = IsValidDelaySetting(setting) ? setting : DELAY_NORMAL;
+  const u32 value = static_cast<u32>(clean - MIN_DELAY_SETTING);
   u32 live = s_live_delay.load();
   while (!s_live_delay.compare_exchange_weak(live, (((live >> 8) + 1) << 8) | value))
   {
@@ -11246,6 +11451,9 @@ picojson::value Status()
     o["selections"] = picojson::value(s.local_selections);
     o["setup_hash"] = picojson::value(fmt::format("{:016x}", s.setup_hash));
     o["input_delay"] = picojson::value(static_cast<double>(s.input_delay));
+    o["fractional_delay_ms"] = picojson::value(s.frac_delay_ms);
+    o["frac_sent"] = picojson::value(static_cast<double>(s.frac_sent_count));
+    o["frac_fallback"] = picojson::value(static_cast<double>(s.frac_fallback_count));
     o["delay_profile"] = picojson::value(DelayLevelName(OwnDelayLevel()));
     picojson::object lobby;
     lobby["game"] = picojson::value(static_cast<double>(NextGame()));
@@ -12544,7 +12752,6 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
     }
     // StartBarrier: wait on the host for GekkoNet's handshake and the peer.
     SetWhere("startbarrier");
-    auto& ct = BrawlOnline::GetEngine();
     for (;;)
     {
       if (!s.gekko_started)
@@ -12607,7 +12814,7 @@ bool OnLoopTop(const Core::CPUThreadGuard& guard)
                      std::chrono::duration<double, std::milli>(Clock::now() - s.barrier_since)
                          .count());
         StartRunning(system);
-        ct.ResetThrottleToNow();
+        ResetThrottleForSession();
         return RunFrame(guard);
       }
       if (s.peer_left)

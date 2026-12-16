@@ -18,6 +18,9 @@ export const INPUT_DELAY_AGGRESSIVE = -1;
 export const INPUT_DELAY_SMOOTH = -2;
 export const INPUT_DELAY_ZERO_FRAMES = -3;
 export const INPUT_DELAY_MATCH_OFFLINE = -4;
+/** Fixed half-frame delays (1.5..8.5) are stored as `INPUT_DELAY_HALF_OFFSET + Math.floor(frames)` (11..18). */
+export const INPUT_DELAY_HALF_OFFSET = 10;
+export const INPUT_DELAY_MAX_SETTING = INPUT_DELAY_HALF_OFFSET + 8;
 
 /**
  * "Match Offline" (docs/design/every-game.md §4; Sarah's board, 2026-12-06): a fixed delay that makes an online game
@@ -60,28 +63,53 @@ export function inputDelayForGame(setting: number, interpolates: boolean): numbe
 /** The profiles, as the setting lists them: least delay first. */
 export const INPUT_DELAY_PROFILES: readonly number[] = [INPUT_DELAY_AGGRESSIVE, INPUT_DELAY_NORMAL, INPUT_DELAY_SMOOTH];
 
-/** The numbers of frames a player can pick, as frames (not as stored). Dolphin itself takes 0-9. */
-export const INPUT_DELAY_FRAMES: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+/** The numbers of frames a player can pick, as frames (not as stored). Dolphin takes 0-9 and 1.5-8.5 (11-18). */
+export const INPUT_DELAY_FRAMES: readonly number[] = [0, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8];
+
+/** Whether a raw setting value is accepted by Dolphin (`Dolphin.ini` / `input-delay.json`). */
+export function isValidGameInputDelay(setting: number): boolean {
+  return (
+    Number.isInteger(setting) &&
+    ((setting >= INPUT_DELAY_ZERO_FRAMES && setting <= 9) ||
+      (setting >= INPUT_DELAY_HALF_OFFSET + 1 && setting <= INPUT_DELAY_MAX_SETTING))
+  );
+}
 
 /** Whether a setting is a profile (Automatic) rather than a number of frames. */
 export function isInputDelayProfile(inputDelay: number): boolean {
   return INPUT_DELAY_PROFILES.includes(inputDelay);
 }
 
-/** A setting of a number of frames as those frames (-3 is 0; Match Offline its frames in Dolphin); a profile as null. */
+/** A setting of a number of frames as those frames (-3 is 0; 11..18 are 1.5..8.5; Match Offline 2); a profile as null. */
 export function inputDelayFrames(inputDelay: number): number | null {
-  return inputDelay === INPUT_DELAY_ZERO_FRAMES
-    ? 0
-    : inputDelay === INPUT_DELAY_MATCH_OFFLINE
-    ? MATCH_OFFLINE_FRAMES
-    : inputDelay > 0
-    ? inputDelay
-    : null;
+  if (inputDelay === INPUT_DELAY_ZERO_FRAMES) {
+    return 0;
+  }
+  if (inputDelay === INPUT_DELAY_MATCH_OFFLINE) {
+    return MATCH_OFFLINE_FRAMES;
+  }
+  if (Number.isInteger(inputDelay) && inputDelay > 0 && inputDelay <= 9) {
+    return inputDelay;
+  }
+  if (
+    Number.isInteger(inputDelay) &&
+    inputDelay >= INPUT_DELAY_HALF_OFFSET + 1 &&
+    inputDelay <= INPUT_DELAY_MAX_SETTING
+  ) {
+    return inputDelay - INPUT_DELAY_HALF_OFFSET + 0.5;
+  }
+  return null;
 }
 
-/** A number of frames as the setting stores it (0 as -3). */
+/** A number of frames as the setting stores it (0 as -3; half-frames >= 1.5 as 10 + floor(frames)). */
 export function inputDelayFromFrames(frames: number): number {
-  return frames === 0 ? INPUT_DELAY_ZERO_FRAMES : frames;
+  if (frames === 0) {
+    return INPUT_DELAY_ZERO_FRAMES;
+  }
+  if (!Number.isInteger(frames) && frames >= 1.5 && Math.round(frames * 2) === frames * 2) {
+    return INPUT_DELAY_HALF_OFFSET + Math.floor(frames);
+  }
+  return frames;
 }
 
 /** A stored or ini value as the launcher uses it: a profile, one of the frames or Match Offline, else Normal. */
@@ -141,6 +169,6 @@ export function offlineDelayFrames(
   interpolates = false,
 ): number {
   return offlineOn
-    ? Math.max(0, onlineFramesToMatch(inputDelay, lastOnline, interpolates) - OFFLINE_FEELS_LIKE_FRAMES)
+    ? Math.max(0, Math.floor(onlineFramesToMatch(inputDelay, lastOnline, interpolates) - OFFLINE_FEELS_LIKE_FRAMES))
     : 0;
 }

@@ -311,6 +311,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             add_presets(gs_args[i + 1])
 
     orig_run = GS.run_session
+    orig_fight = F.fight
+    orig_trace_env = os.environ.get("PPR_GPRB_INPUT_TRACE")
 
     def run_session(preset, cpu, args, run):
         CTX.run_dir = out / f"{preset}-{cpu}-r{run}"
@@ -339,7 +341,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     GS.run_session = run_session
     F.fight = tape_fight
-    GS.main(gs_args)
+    try:
+        GS.main(gs_args)
+    finally:
+        GS.run_session = orig_run
+        F.fight = orig_fight
+        if orig_trace_env is None:
+            os.environ.pop("PPR_GPRB_INPUT_TRACE", None)
+        else:
+            os.environ["PPR_GPRB_INPUT_TRACE"] = orig_trace_env
     (out / "reports.json").write_text(json.dumps(CTX.reports, indent=1))
     failed = [r for r in CTX.reports
               if r.get("error") or any(p.get("verdict") for p in r.get("players", {}).values())]

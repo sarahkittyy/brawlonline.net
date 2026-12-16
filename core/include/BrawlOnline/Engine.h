@@ -127,6 +127,12 @@ public:
   virtual void SetPresentPacing(bool on) = 0;
   using PacedSleepLead = DT (*)();
   virtual void SetPacedSleepLead(PacedSleepLead lead) = 0;
+  // Fractional input delay: called during the paced sleep with the sleep's target instant.
+  // Returns the earliest host instant the sleep should wake for an early local poll/send (if not
+  // yet sent for the upcoming frame), or empty once sent / inactive.
+  using PacedSleepPoll = std::optional<TimePoint> (*)(TimePoint target);
+  virtual void SetPacedSleepPoll(PacedSleepPoll /*poll*/) {}
+  virtual bool SupportsPacedSleepPoll() const { return false; }
   virtual void ResetThrottleToNow() = 0;
   virtual void BeginRollbackBurst() = 0;
   // How far behind its schedule the pacing was at worst since the last call; the host time the

@@ -189,7 +189,7 @@ export const InputDelaySettingView = ({
           ) : (
             <DelaySlider
               key="fixed"
-              position={frames ?? DEFAULT_FIXED_FRAMES}
+              position={Math.max(0, INPUT_DELAY_FRAMES.indexOf(frames ?? DEFAULT_FIXED_FRAMES))}
               labels={INPUT_DELAY_FRAMES.map(String)}
               // Match Offline's own frames let go of where they were stay Match Offline.
               onCommit={(at) =>

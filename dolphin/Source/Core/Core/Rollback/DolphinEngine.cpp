@@ -154,6 +154,8 @@ public:
   void AdvanceThrottle(DT amount) override { Timing().AdvanceThrottle(amount); }
   void SetPresentPacing(bool on) override { Timing().SetPresentPacing(on); }
   void SetPacedSleepLead(PacedSleepLead lead) override { Timing().SetPacedSleepLead(lead); }
+  void SetPacedSleepPoll(PacedSleepPoll poll) override { Timing().SetPacedSleepPoll(poll); }
+  bool SupportsPacedSleepPoll() const override { return true; }
   void ResetThrottleToNow() override { Timing().ResetThrottleToNow(); }
   void BeginRollbackBurst() override { Timing().BeginRollbackBurst(); }
   DT TakeMaxBehindSchedule() override { return Timing().TakeMaxBehindSchedule(); }

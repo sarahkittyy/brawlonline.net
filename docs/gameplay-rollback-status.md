@@ -1910,6 +1910,38 @@ What is left is the test's own edge: the counter steps at the frames' rate, so w
 
 **Verification.** `harness/tests/test_music_switch_rollback.py`: a sync test (distance 3, bookkeeping on) on Battlefield with a one-song tracklist of Battle with Wario, P+'s switch triggered six times (the switch time set to 0xFFFF, the pinch flag cleared), a song stream must be allocated 150 frames after each. Before (`run/bin/eg`): 4 of 6 switches silent (4 sounds stopped); an earlier scratch series 2 of 5 matches silent. After (`run/bin/b505`, a private NoGUI build of the tree): 3 runs, 18 of 18 switches with music, `_b` opened each time, 0 desyncs. Not tested: a network session, listening, Yoshi's Island (no `_b` song on its tracklist on the stock card; the reporter's seasons may be another stage's switch or the same one).
 
+## Continuous fractional input delay (2026-12-15)
+
+**Problem.** Integer input delay steps in whole 59.94 Hz fields (16.683 ms). Whenever one-way latency sits just past a frame boundary — e.g. 44 ms RTT (22 ms one-way = 1.32 frames) or 80 ms RTT (40 ms one-way = 2.40 frames) — a player must choose between constant rollbacks at the lower integer delay or paying up to 10–14 ms of wasted local input lag for the next full integer frame.
+
+**Design.** Decouple the local input poll/send phase (`t_poll`) from the simulation/present phase (`t_sim`) by a continuous fractional offset `frac_delay_ms` in `[0, 15.0]` ms, keeping both local input sampling and frame presentation locked to exact 59.94 Hz without cutting into the 16.68 ms CPU frame budget:
+- **Early poll during sleep** (`CoreTimingManager::PacedSleepUntil` / `Engine::SetPacedSleepPoll` / `GameplaySession.cpp:PacedSleepPoll`): while the CPU thread is already sleeping between frames toward `target`, it wakes at `poll_at = target - frac_delay_ms`, reads the GameCube controller for `poll_at` (`HostDecodeReadAtTime`, using its own monotonic tracker `frac_newest[4]` so the unused SI poll at `target` does not advance it), submits the frame via `gekko_add_local_input_at`, and sends immediately. If the PC is already behind `target` (`now >= target`), `PacedSleepPoll` declines cleanly and `AddLocalInputAtLoopTop` falls back to live capture.
+- **Poll-anchored time sync** (`gekko_send_local_inputs_and_record_adv`, `GameSession::_adv_recorded_for_poll`): records `local_adv` and `InputAck` frame advantage against `t_poll` rather than `t_sim`. Without this, time sync mistakes the fractional-delay peer for being behind and pulls it forward, smoothing the opponent instead of itself. At session start, `HardTimeSync`, and `HostWait` (`ResetThrottleForSession`), the throttle is shifted later by `+frac_delay_ms` (`AdvanceThrottle(-frac_dt)`) so `t_poll` starts aligned with the peer's poll clock despite GekkoNet's integer advantage deadband. Zero wire protocol changes (`NETCODE_VERSION` unchanged; fully interoperable with unmodified peers).
+- **Profiles & muscle-memory consistency** (`GameplaySession.h:ProfileFractionalDelay`): auto profiles snap strictly to discrete **half-frame tiers** (`.0f` or `.5f = +8.34 ms`), are strictly monotonic in RTT, and satisfy `Aggressive <= Normal <= Smooth <= old integer Smooth` across 0–400 ms RTT:
+  - Fixed integer delays (`0..9`), `Aggressive (-1)`, Wii controllers, host decode off, and engines without `SupportsPacedSleepPoll()` (e.g. EmissaryRecomp) stay at pure integer `ProfileInputDelay` (`0.0 ms`).
+  - `Normal (0)`: `1.0f` (0–35 ms), `1.5f` (36–56 ms), `2.0f` (57–102 ms), `2.5f` (103–122 ms), `3.0f` (123–168 ms), `3.5f` (169–172 ms), `4.0f` (173+ ms).
+  - `Smooth (+1)`: `1.0f` (0–35 ms), `1.5f` (36–51 ms), `2.0f` (52–68 ms), `2.5f` (69–84 ms), `3.0f` (85–122 ms), `4.0f` (123+ ms).
+  - **Fixed half-frame delays (`1.5f` / `2.5f`, stored as `DELAY_HALF_OFFSET + frames` = `11..18` in `[Online] InputDelay` and `input-delay.json`):** players who want zero delay changes across all opponents can pick fixed `1.5` or `2.5` frames in Settings > Game > Input Delay (rounding up cleanly to `2`/`3` on unsupported controllers, whole-machine rooms, or engines without `SupportsPacedSleepPoll`).
+  - Mid-game live changes (`ApplyLiveDelay`) smoothly shift the throttle by `-frac_delta` without desyncing or disturbing the peer.
+- **Monitor / VSync behavior.** Simulated against captured frame-present traces: VRR and VSync OFF track `+frac_delay_ms` 1:1; 120–360 Hz VSync ON/DWM track smoothly while cutting screen hitches 16–22%; 59.94/60 Hz VSync ON still cuts hitches 16–27% with expected latency `E[Δ] = +frac_delay_ms` (on a phase-locked 59.94 Hz display, individual match phases either absorb `+6 ms` at `+0 ms` visible cost in ~64% of phases or snap `+16.7 ms` in ~36%).
+
+**Killswitch & telemetry.** `PPR_GPRB_FRAC_DELAY_MS=0` disables fractional delay everywhere; a positive value forces explicit ms for A/B testing. `gprb_status` reports `fractional_delay_ms`, `frac_sent`, and `frac_fallback`.
+
+**Results** (`input_fidelity.py`, 60 s matches, `dc`, `ideal` unless noted, 0 confirmed-checksum mismatches and 100.0% 1-field cadence across all 23 prototype + validation runs):
+
+| Link / setup | Baseline (integer) | Fractional delay | Rollbacks | Action pops | Own p50 (vs next int) | Other p50 |
+|---|---|---|---|---|---|---|
+| `r44j2` Null (Normal) | `1.00f` (106 rb, 15 pops) | `1.36f (+6.0 ms)` | **11.5 (-89%)** | **2.0 (-87%)** | +5.9 ms (-10.9 ms vs 2f) | -3.0 ms |
+| `r44j2` Null (Normal) | `1.00f` (106 rb, 15 pops) | `1.50f (+8.3 ms)` | **2.5 (-98%)** | **0.0 (-100%)** | +8.2 ms (-8.6 ms vs 2f) | -7.9 ms |
+| `r44j2` Vulkan (real GPU) | `1.00f` (95 rb, 14 pops) | `1.50f (+8.3 ms)` | **1.5 (-98%)** | **0.0 (-100%)** | +8.6 ms (-8.3 ms vs 2f) | **-8.0 ms** |
+| `r44j2` Null (`--model mapped`) | `1.00f` (113 rb) | `1.36f (+6.0 ms)` | **24.0 (-79%)** | — | +5.8 ms | -2.6 ms |
+| `r44j2` Null (`SUGGEST=0`) | `1.00f` (124 rb, 17.5 pops) | `1.45f (+7.5 ms)` | **12.5 (-90%)** | **2.5 (-86%)** | +7.4 ms | -6.5 ms |
+| `r56j2` Null (Smooth) | `1.00f` (199.5 rb, 29.5 pops) | `1.75f (+12.5 ms)` | **7.5 (-96%)** | **1.0 (-97%)** | +12.3 ms (-4.6 ms vs 2f) | -9.5 ms |
+| `r80j2` Null (Smooth) | `2.00f` (157.5 rb, 14 pops) | `2.45f (+7.5 ms)` | **20.0 (-87%)** | **2.5 (-82%)** | +7.5 ms (-10.0 ms vs 3f) | -4.1 ms |
+| `r110j4` Vulkan (real GPU) | `2.00f` (651.5 resim) | `2.50f (+8.3 ms)` | **341.5 resim (-48%)** | **-31%** | +8.3 ms (-8.3 ms vs 3f) | **-6.7 ms** |
+
+**Tests.** Unit tests in `dolphin/Source/UnitTests/Core/Rollback/FractionalDelayTest.cpp` (`FractionalDelayProfile.*`, `GekkoFractionalAdv.*`, covering 0–400 ms monotonicity/ordering, unilateral isolation, and live mid-match transitions) and two-instance integration tests in `harness/tests/test_fractional_delay.py` (unilateral Normal `2.0f` vs Smooth `2.5f` on `r80j2` with `input_fidelity`, and live mid-match `Normal 1.5f -> Aggressive 1.0f -> Fixed 1.5f -> Fixed 2.0f -> Fixed 2.5f -> Normal 1.5f` switches on `r44j2` via `gprb_set_delay`).
+
 ## Open issues
 
 Resolved in Phase 6: the dual-core divergence (ground-collision list heads, gp-v11), the Peach article crash and the `GXWaitDrawDone` stalls (the GX FIFO ring tail), the 11-frame sync-test bursts (camera quake controller, gp-v12), stopping and re-attaching sounds. Resolved in Phase 8: every failure of the coverage sweep (gp-v13 to gp-v19, the file IO wait). Resolved in Phase 9: the nondeterministic render/effect hang (a load read the base snapshot while the eviction job was still merging into it). Resolved in Phase 12: the Smashville desync from frame 0 (issue 7).
@@ -1933,8 +1965,8 @@ Resolved in Phase 6: the dual-core divergence (ground-collision list heads, gp-v
 | `cpu_trace` | interpreter instruction trace (pc, op, ea, value), optional all threads, N occurrences |
 | `mem_chunk_hashes`, `disasm`, `timing_nudge` | memory hashes by chunk, disassembly, emulated-time nudges |
 | `gprb_synctest` | arm a sync test (`distance`, `region_set`, `hash_regions`, `start_frame`, `suppress_resim_sounds`, `dedupe_resim_sounds`; Phase 6: `inject_input`, `mispredict_ports`/`mispredict_offset`/`mispredict_every`, `replay_path`, `no_rollback`) |
-| `gprb_connect` | network session (`role`, `port`, `host`, `remote_port`, `region_set`, `delay`, `start_frame`, sound options) |
-| `gprb_set_selections`, `gprb_status`, `gprb_checksums`, `gprb_stop` | selections, status (phase, peer, `disconnected`, sound counters, save/load cost), confirmed checksums, leave |
+| `gprb_connect` | network session (`role`, `port`, `host`, `remote_port`, `region_set`, `delay`, `delay_level`, `start_frame`, sound options) |
+| `gprb_set_selections`, `gprb_status`, `gprb_checksums`, `gprb_stop`, `gprb_set_delay` | selections, status (phase, peer, `disconnected`, sound counters, save/load cost, `fractional_delay_ms`, `frac_sent`, `frac_fallback`), confirmed checksums, leave, live delay/profile change |
 | `mm_search_direct` / `mm_search` with `backend="gameplay"` | online hand-off to `Gprb::Session` |
 | `gprb_samples` | chunk hashes (and watched bytes) of the region set every N confirmed frames |
 | `gprb_census` | granules outside the set written during the match (`PPR_GPRB_CENSUS=1`) |
@@ -1960,6 +1992,7 @@ Diagnostics through environment variables:
 - `PPR_GPRB_RESIM_AUDIO=advance`: the sound system runs through resimulated passes and their samples are dropped (the behaviour before Phase 14, for A/B runs).
 - `PPR_GPRB_TEST_FRAME_COST_US=N`: every pass (a rollback's too) busy-waits N µs more, as on a PC that cannot keep full speed (Phase 22; `gprb_session.py --env-b`).
 - `PPR_GPRB_TEST_NO_FOLLOW=1`: no following of a slow peer, Slippi's time sync alone (Phase 22, for A/B runs).
+- `PPR_GPRB_FRAC_DELAY_MS=ms`: continuous fractional input delay override (`0` forces off as a killswitch; positive forces explicit ms in `[0, 15.0]`; unset uses `ProfileFractionalDelay`).
 
 ## Commits (`dolphin-gprb`, branch `gameplay-rollback`)
 

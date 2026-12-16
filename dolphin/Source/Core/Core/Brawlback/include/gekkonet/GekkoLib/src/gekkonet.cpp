@@ -121,6 +121,11 @@ void gekko_send_local_inputs(GekkoSession* session)
     session->SendLocalInputsNow();
 }
 
+void gekko_send_local_inputs_and_record_adv(GekkoSession* session)
+{
+    session->SendLocalInputsAndRecordAdv();
+}
+
 int gekko_local_input_frame(GekkoSession* session, int player)
 {
     return session->LocalInputFrame(player);

@@ -16,6 +16,7 @@ struct GekkoSession {
     virtual void AddLocalInput(i32 player, void* input) {}
     virtual bool AddLocalInputAt(i32 player, void* input, i32 frame) { return false; }
     virtual void SendLocalInputsNow() {}
+    virtual void SendLocalInputsAndRecordAdv() {}
     virtual i32 LocalInputFrame(i32 player) { return -1; }
     virtual i32 CurrentFrame() { return -1; }
     virtual void ReceiveOnly() {}

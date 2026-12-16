@@ -539,8 +539,14 @@ bool PadsHostDecoded(int chan, std::array<u8, Addr::PAD_STRIDE>* pad, Clock::tim
 // (Session's deferred loop-top read): that SI read came early, the read is made again on time.
 // `loop_top`: a frame-end game's read after the loop top's wait (counted apart from the deferred
 // reads after a rollback).
+bool HostDecodeActive();
 bool HostDecodeReadAt(Core::System& system, int chan, std::array<u8, Addr::PAD_STRIDE>* pad,
                       Clock::time_point* instant, bool loop_top = false);
+// Fractional input delay: reads channel `chan`'s GameCube controller at an explicit scheduled
+// instant `due` (target - frac_delay), using its own monotonic tracker so the unused SI read at
+// `target` does not advance it.
+bool HostDecodeReadAtTime(int chan, Clock::time_point due, std::array<u8, Addr::PAD_STRIDE>* pad,
+                          Clock::time_point* instant);
 // Any thread: whether channel `chan`'s newest decoded read came from `source` (input suggestions:
 // which of the channel's controllers the game reads).
 bool HostDecodeReads(int chan, HostPadSource source);

@@ -153,9 +153,13 @@ public:
     // player's delay costs only their own screen; until 2026-10-23 Direct and rooms only), else a
     // profile (Session::DelayLevel).
     o.delay = options.delay;
+    const int delay_setting = Config::Get(Config::ONLINE_INPUT_DELAY);
     if (!o.delay)
-      o.delay = Session::DelayFramesFromSetting(Config::Get(Config::ONLINE_INPUT_DELAY));
-    o.delay_level = Session::DelayLevel(Config::Get(Config::ONLINE_INPUT_DELAY));
+    {
+      o.delay = Session::DelayFramesFromSetting(delay_setting);
+      o.delay_half = Session::DelayHalfFromSetting(delay_setting);
+    }
+    o.delay_level = Session::DelayLevel(delay_setting);
     o.dedupe_resim_sounds = options.dedupe_resim_sounds;
     // The match's stages: the server's list for this mode (get-ticket-resp `stages`), else P+'s
     // legal list (the session's DefaultStages(), as Slippi falls back to its default list).

@@ -948,19 +948,18 @@ void PollInputDelayRequest()
   // (the online delay a running game plays is not touched).
   const bool delay_ok = delay && delay->is<double>() &&
                         delay->get<double>() == static_cast<int>(delay->get<double>()) &&
-                        delay->get<double>() >= Gprb::Session::MIN_DELAY_SETTING &&
-                        delay->get<double>() <= Gprb::Session::MAX_INPUT_DELAY;
+                        Gprb::Session::IsValidDelaySetting(static_cast<int>(delay->get<double>()));
   if (!version || !version->is<double>() || version->get<double>() != 1 || !id ||
       !id->is<std::string>() || id->get<std::string>().empty() ||
       id->get<std::string>().size() > 100 || !(delay_ok || (!delay && offline)))
   {
-    Log("input-delay.json: not version 1 with an id and an inputDelay of -3-9 (or an "
+    Log("input-delay.json: not version 1 with an id and a valid inputDelay (or an "
         "offlineDelay of 0-9 alone): ignored");
     return;
   }
   s.delay_request = CleanText(id->get<std::string>(), 100);
-  // 1-9 frames or -3 for 0, else a profile: 0 Normal, -1 Aggressive, -2 Smooth
-  // (Gprb::Session::DELAY_*).
+  // 1-9 frames, 11-18 for 1.5-8.5 frames, or -3 for 0, else a profile: 0 Normal, -1 Aggressive,
+  // -2 Smooth (Gprb::Session::DELAY_*).
   const std::optional<int> setting =
       delay ? std::optional<int>(static_cast<int>(delay->get<double>())) : std::nullopt;
   if (setting)
@@ -969,7 +968,9 @@ void PollInputDelayRequest()
     Log(!frames ? fmt::format("launcher: input delay {} (request {})",
                               Gprb::Session::DelayLevelName(Gprb::Session::DelayLevel(*setting)),
                               s.delay_request) :
-                  fmt::format("launcher: input delay {} (request {})", *frames, s.delay_request));
+                  fmt::format("launcher: input delay {}{} (request {})", *frames,
+                              Gprb::Session::DelayHalfFromSetting(*setting) ? ".5" : "",
+                              s.delay_request));
   }
   const std::optional<int> offline_frames =
       offline ? std::optional<int>(static_cast<int>(offline->get<double>())) : std::nullopt;
