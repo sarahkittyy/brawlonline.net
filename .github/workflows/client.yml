@@ -16,8 +16,8 @@
 # names only, so nothing of a dry run can be published later), each job's concurrency group is
 # <group>-dry-run (a dry run never replaces a waiting job of a release), and the big caches (ccache,
 # Cargo) are not saved (restored from main's, never evicting them). The input preview is a dry run
-# of Windows and macOS alone (no Linux build), for trying a build on those machines before it ships
-# (tools/ci/preview.py starts one and downloads its installers). A dry run still uses up its run
+# of every platform (Windows, macOS, Linux x64 and arm64), for trying a build on those machines
+# before it ships (tools/ci/preview.py starts one and downloads its installers). A dry run still uses up its run
 # number: its version (0.2.<run number - VERSION_FIRST_RUN>) is never published, so the next release
 # skips one number, as after a failed run; nothing compares versions by their distance.
 #
@@ -99,7 +99,7 @@ on:
         required: false
         default: false
       preview:
-        description: "Preview: a dry run of Windows and macOS only (no Linux builds)"
+        description: "Preview: a dry run of every platform, to try before a release (tools/ci/preview.py)"
         type: boolean
         required: false
         default: false
@@ -177,8 +177,6 @@ jobs:
           if-no-files-found: error
 
   linux:
-    # Not in a preview (Windows and macOS only).
-    if: ${{ !inputs.preview }}
     needs: plugin
     concurrency:
       group: client-linux${{ needs.plugin.outputs.publish != 'true' && '-dry-run' || '' }}
@@ -345,7 +343,7 @@ jobs:
     # soon as it is built, it never holds back the other platforms, and arm64 launchers only see an
     # update once their own build is out. DISABLE_LINUX_ARM64="true" turns it off.
     # Not when finishing another run (windows_from_run): that run's arm64 build is its own.
-    if: ${{ vars.DISABLE_LINUX_ARM64 != 'true' && !inputs.windows_from_run && !inputs.preview }}
+    if: ${{ vars.DISABLE_LINUX_ARM64 != 'true' && !inputs.windows_from_run }}
     needs: plugin
     concurrency:
       group: client-linux-arm64${{ needs.plugin.outputs.publish != 'true' && '-dry-run' || '' }}

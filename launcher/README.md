@@ -54,7 +54,7 @@ npm run package:win:folder     # Windows: the unpacked app in release/build/taur
 npm run package:win            # Windows: the installer
 ```
 
-To try a build on your own machines against the production servers before players get it, `tools/ci/preview.py` builds the Windows installer and the macOS DMG of main in CI without publishing them.
+To try a build on your own machines against the production servers before players get it, `tools/ci/preview.py` builds the Windows installer, the macOS DMG and the Linux AppImages (x64, arm64) of main in CI without publishing them.
 
 ## License
 

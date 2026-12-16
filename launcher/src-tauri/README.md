@@ -79,5 +79,6 @@ fix answers, file formats and request bytes the servers and the game depend on.
   4.1 when present, else its bundled copy. See `packaging/linux/README.md`.
 
 `.github/workflows/client.yml` builds all of them; `.github/scripts/check-package.sh` checks each
-package before it is published. Its `preview` input (and `tools/ci/preview.py`) builds only the
-Windows and macOS installers of a commit, as a dry run, to try before a release.
+package before it is published. Its `preview` input (and `tools/ci/preview.py`) builds every
+platform's package of a commit (Windows, macOS, Linux x64 and arm64) as a dry run, to try before a
+release.

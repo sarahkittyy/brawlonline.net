@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""A preview of the launcher: CI builds the Windows installer and the macOS DMG of a local commit,
+"""A preview of the launcher: CI builds the Windows installer, the macOS DMG and the Linux AppImages
+(x64, arm64) of a local commit,
 exactly as a release builds them (prod servers, prod update feed, signed), and publishes nothing.
 Players get nothing until main is pushed.
 
     python tools/ci/preview.py start [--ref main]   push the commit to origin as the branch
                                                     launcher-preview and start client.yml on it
-    python tools/ci/preview.py get [<run id>]       wait for that run, download the installers into
-                                                    run/preview/<version>/ and copy the DMG to the
+    python tools/ci/preview.py get [<run id>]       wait for that run, download the installers and
+                                                    AppImages into run/preview/<version>/ and copy the DMG to the
                                                     Mac's ~/Downloads (run/staging/config.json's Mac)
     python tools/ci/preview.py status [<run id>]    the run's jobs as they stand
 
-The run is client.yml's `preview` input: a dry run of Windows and macOS only (the workflow's header).
+The run is client.yml's `preview` input: a dry run of every platform (the workflow's header).
 Its version is the next release number, never published, so the next release skips one. The
 installed preview is a launcher like any: it updates itself when a release newer than it comes out.
 
@@ -30,7 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BRANCH = "launcher-preview"
 OUT = ROOT / "run" / "preview"
-ARTIFACTS = ("launcher-windows-dry-run", "launcher-mac-dry-run")
+ARTIFACTS = ("launcher-windows-dry-run", "launcher-mac-dry-run", "launcher-linux-dry-run", "launcher-linux-arm64-dry-run")
 
 
 def run(*cmd: str, capture: bool = True) -> str:
@@ -63,7 +64,7 @@ def start(args: argparse.Namespace) -> None:
         found = latest_run()
         if found and found["headSha"] == sha and (not before or found["databaseId"] != before["databaseId"]):
             print(f"run {found['databaseId']}: {found['url']}")
-            print(f"when it is done (about 30-60 minutes): python tools/ci/preview.py get {found['databaseId']}")
+            print(f"when it is done (about 30-60 minutes; arm64 Linux can take longer): python tools/ci/preview.py get {found['databaseId']}")
             return
     sys.exit("the run did not show up within 90 s: look at https://github.com/sarahkittyy/brawlonline.net/actions")
 
@@ -118,14 +119,16 @@ def get(args: argparse.Namespace) -> None:
             print(f"{name}: not there (that job failed or was skipped: python tools/ci/preview.py status {run_id})")
     installers = sorted(tmp.glob("launcher-windows-dry-run/Brawl-Online-Setup-*.exe"))
     dmgs = sorted(tmp.glob("launcher-mac-dry-run/*.dmg"))
-    if not installers and not dmgs:
+    appimages = sorted(tmp.glob("launcher-linux*-dry-run/*.AppImage"))
+    if not installers and not dmgs and not appimages:
         sys.exit("nothing to install")
-    any_file = (installers or dmgs)[0].name
-    version = any_file.removeprefix("Brawl-Online-Setup-").removeprefix("Brawl-Online-").split("-arm64")[0].removesuffix(".exe")
+    any_file = (installers or dmgs or appimages)[0].name
+    version = (any_file.removeprefix("Brawl-Online-Setup-").removeprefix("Brawl-Online-")
+               .split("-arm64")[0].split("-x86_64")[0].removesuffix(".exe"))
     dest = OUT / version
     shutil.rmtree(dest, ignore_errors=True)
     dest.mkdir(parents=True)
-    for f in installers + dmgs:
+    for f in installers + dmgs + appimages:
         shutil.move(str(f), dest / f.name)
     shutil.rmtree(tmp, ignore_errors=True)
     print(f"\npreview {version}:")
