@@ -9,7 +9,7 @@
  *   character select; a game that is starting reads it once it reaches the menus.
  * - `game-status.json`, game -> launcher: `{version, state, screen, room, updatedAt, pid,
  *   lastRequest, inputDelay, scene, game}` (`scene` and `game` for the Discord activity,
- *   social/discord/setup.ts). Rewritten on every change and at least every 5 s. `state` is `idle` (menus, an
+ *   the social crate's discord/setup.rs). Rewritten on every change and at least every 5 s. `state` is `idle` (menus, an
  *   idle online character select, a room) or `busy` (a match, a search, a single-player mode);
  *   `lastRequest` answers the last `join-room.json` by its `id`.
  *

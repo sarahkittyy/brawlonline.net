@@ -3,7 +3,7 @@ import type { StadiumStatsType, StatsType } from "@slippi/slippi-js";
 
 import type { AllHighlightsEvent, GameHighlights, ReplayHighlights } from "./highlights/types";
 
-/** The stats call's error for a file that is not ours (.brep has stats: stats/brawl_stats.ts). */
+/** The stats call's error for a file that is not ours (.brep has stats: the replays crate's stats/brawl_stats.rs). */
 export const STATS_NOT_AVAILABLE = "Stats are not available for this replay format yet.";
 
 /**

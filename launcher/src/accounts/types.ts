@@ -1,8 +1,8 @@
 /**
  * Types for the accounts API (server/crates/accounts, `src/api.rs`).
  *
- * The launcher talks to it from the main process (no CORS, and the session
- * tokens never reach the renderer's storage). Endpoint names mirror the Slippi
+ * The launcher talks to it from the app, not the page (no CORS, and the session
+ * tokens never reach the page's storage). Endpoint names mirror the Slippi
  * operations they replace: `createUserNew` -> signup, `signInWithEmailAndPassword`
  * -> login, `getUser` -> me, `userInitNetplay` -> netplay, `userRename` -> rename.
  * Slippi's `userAcceptRules` has no caller: the launcher shows no rules yet, so
@@ -16,7 +16,7 @@ import type { LauncherSearchStatus } from "@social/types";
 
 export type { Ruleset } from "@common/rulesets";
 
-/** Exactly what Slippi's launcher writes to `user.json` (`src/dolphin/playkey.ts`). */
+/** Exactly what Slippi's launcher writes to `user.json` (src-tauri/crates/dolphin_base/src/playkey.rs). */
 export type UserJson = {
   uid: string;
   playKey: string;
@@ -504,7 +504,7 @@ export type PublicModRoom = {
     codes?: string[];
     /** Each code's key (docs/design/room-lobby.md). */
     codeKeys?: string[];
-    /** The key of the save a lobby's game starts from (dolphin/mods/start_save.ts); absent: none. */
+    /** The key of the save a lobby's game starts from (docs/design/room-lobby.md); absent: none. */
     save?: string;
   };
   hostName: string;
@@ -588,12 +588,12 @@ export type BugReportSent = { id: number; logsSent: boolean; logsError?: string 
 export type AccountsErrorBody = { code: string; message: string; status?: number; retryAfter?: number };
 
 /**
- * Results cross the IPC boundary as values, not thrown errors, so the renderer
- * can show the server's message without Electron's "Error invoking remote method" prefix.
+ * Results cross the IPC boundary as values, not thrown errors, so the page
+ * can show the server's message without the "Error invoking remote method" prefix of a failed call.
  */
 export type AccountsResult<T> = { ok: true; value: T } | { ok: false; error: AccountsErrorBody };
 
-/** The renderer-facing API exposed through the preload script as `window.electron.accounts`. */
+/** The page's API of the accounts module, `window.launcher.accounts` (main/preload.ts). */
 /** The newest published launcher changelog (`GET /v1/changelogs/latest`, docs/design/changelog.md). */
 export type LatestChangelog = {
   id: number;

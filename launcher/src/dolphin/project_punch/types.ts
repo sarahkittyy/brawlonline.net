@@ -1,4 +1,4 @@
-// Project Punch (project_punch.ts): what Home's lab button, its dialog and Settings > Add-ons show.
+// Project Punch (src-tauri/crates/project_punch): what Home's lab button, its dialog and Settings > Add-ons show.
 
 import type { EmissaryFallback } from "../emissary/types";
 

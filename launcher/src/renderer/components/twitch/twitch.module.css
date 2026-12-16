@@ -182,7 +182,7 @@ button.panel:focus-visible {
 
 /* Spectate's Twitch row: a card of the stream's picture, the player's name (a name as anywhere: hover card, profile,
    player menu) and the title. The picture and the title are the stream's buttons. align-items: stretch is not the
-   default for a <button>'s flex items in the launcher's Electron (Chromium 132): they are as wide as their content, so
+   default for a <button>'s flex items in Chromium 132: they are as wide as their content, so
    a long title was wider than its card, never ellipsized, and ran into the next card's (newer Chrome stretches them).
    The card is no button now, but its children stretch the same. */
 .card {

@@ -1,7 +1,7 @@
 /**
  * The launcher's social features (docs/social-protocol.md), as the renderer sees them: who is
- * online, direct message conversations, invites. The main process (social_client.ts) holds the
- * connection, the keys and this state, and sends the renderer a fresh copy on every change.
+ * online, direct message conversations, invites. The app (the social crate's social_client.rs) holds
+ * the connection, the keys and this state, and sends the page a fresh copy on every change.
  */
 
 import type { NameBadge } from "@common/badges";
@@ -135,7 +135,7 @@ export type Friend = SocialPlayer & {
   since: string;
 };
 
-/** `GET /v1/friends`, as the main process last read it. */
+/** `GET /v1/friends`, as the app last read it. */
 export type FriendsState = {
   /** Read at least once since connecting. */
   loaded: boolean;

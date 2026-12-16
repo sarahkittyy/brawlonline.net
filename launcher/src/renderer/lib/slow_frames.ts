@@ -1,5 +1,5 @@
 // What the launcher logs when its window draws slowly without freezing (bug report #626, launcher 0.2.45, Linux
-// under Hyprland: "UI has gotten really laggy"). A frozen window is logged by the main process (main/hang_watch.ts);
+// under Hyprland: "UI has gotten really laggy"). A frozen window is logged by the app (src-tauri/crates/main/src/hang_watch.rs);
 // a window that keeps answering but takes long over its frames left nothing in main.log, so a report could not say
 // whether the page's own work (scripts, style and layout) was slow or the drawing after it (the GPU, the compositor).
 // Chromium reports every frame that took more than 50 ms (long animation frames, Chromium 123+; long tasks before);

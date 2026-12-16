@@ -1,7 +1,7 @@
 /* eslint-disable */
-// Node's own path module: lib/path.js of Node 20.19.1, the one inside Electron 34.5.8.
-// For the page's bridge in the Tauri launcher: window.electron.path.join and utils.isSubdirectory ran
-// in Electron's preload with Node's path, and give the same answers from this copy.
+// Node's own path module: lib/path.js of Node 20.19.1.
+// For the page's bridge (files.ts): window.launcher.path.join and utils.isSubdirectory work out
+// paths in the page as Node's path does, so they read as the app's do.
 // Written by vendor_node_path.js; only the lines between the two marks are not Node's.
 //
 // Copyright Joyent, Inc. and other Node contributors.

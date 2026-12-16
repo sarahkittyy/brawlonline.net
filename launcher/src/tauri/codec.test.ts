@@ -6,7 +6,7 @@ function roundTrip(value: unknown): unknown {
   return decode(JSON.parse(JSON.stringify(encode(value))));
 }
 
-describe("the Tauri launcher's IPC values", () => {
+describe("the values the page and the app send each other", () => {
   it("arrive as a structured clone would deliver them", () => {
     const value = {
       text: "a",
@@ -146,7 +146,7 @@ describe("the Tauri launcher's IPC values", () => {
     expect(() => JSON.stringify(roundTrip(o))).toThrow("Converting circular structure to JSON");
   });
 
-  it("gives the Rust side a lone surrogate as U+FFFD, in texts and keys, and keeps pairs", () => {
+  it("gives the app a lone surrogate as U+FFFD, in texts and keys, and keeps pairs", () => {
     const sent = wellFormed(encode({ a: "x\ud800y", "\udc00": ["\ud83d\ude00", "\ud83d"], n: 1 }));
     expect(sent).toEqual({ a: "x\ufffdy", "\ufffd": ["\ud83d\ude00", "\ufffd"], n: 1 });
     expect(wellFormed(encode(new Map([["\ud800", 1]])))).toEqual({ $ppo: "map", v: [["\ufffd", 1]] });

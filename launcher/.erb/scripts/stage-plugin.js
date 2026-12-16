@@ -1,7 +1,7 @@
 // Stages our game plugin for packaging: copies it into release/plugins/ and writes a manifest
 // ({file, size, sha256}) next to it. One plugin for every build of the game (game-code/build.sh,
-// PPOnline/include/variant.h). electron-builder ships that folder as
-// <resources>/plugins (extraResources), and the packaged launcher checks a binary against its
+// PPOnline/include/variant.h). The packages ship that folder as
+// <resources>/plugins (electron-builder.json extraResources), and the packaged launcher checks a binary against its
 // manifest before installing it on the SD card. See PPLUS_PORTING.md, "Shipping the plugin".
 //
 //   npm run stage:plugin                       # from ../game-code/PPOnline/PPOnline*.rel

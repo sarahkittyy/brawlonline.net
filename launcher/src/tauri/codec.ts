@@ -1,11 +1,10 @@
 /**
- * What Electron's IPC carries between the page and the main process is a structured clone: `undefined`,
- * Date, Map, Set, typed arrays, NaN, Error objects, RegExp, the primitive wrappers (`new Boolean`) and objects that
- * contain themselves arrive as themselves. The Tauri launcher's IPC
- * is JSON, so both ends put those values in tagged objects (`{ $ppo: "date", v: 1734048000000 }`) and
- * take them out again: a payload reads the same on the other side as it did under Electron.
+ * The values the page and the app send each other: what a structured clone keeps (`undefined`, Date, Map, Set,
+ * typed arrays, NaN, Error objects, RegExp, the primitive wrappers (`new Boolean`) and objects that contain
+ * themselves) arrives as itself. The line between them carries JSON, so both ends put those values in tagged
+ * objects (`{ $ppo: "date", v: 1734048000000 }`) and take them out again.
  *
- * The Rust side knows the same tags (src-tauri/crates/ipc/src/js.rs).
+ * The app knows the same tags (src-tauri/crates/ipc/src/js.rs).
  */
 
 const TAG = "$ppo";
@@ -204,7 +203,7 @@ function wellFormedText(text: string): string {
 }
 
 /**
- * An encoded value as the Rust side can read it: a lone surrogate in a text or a key is U+FFFD (as
+ * An encoded value as the app can read it: a lone surrogate in a text or a key is U+FFFD (as
  * `toWellFormed` makes it). A Rust string cannot hold one, and the JSON reader of Tauri's calls
  * refuses its escape, so the whole call would fail.
  */

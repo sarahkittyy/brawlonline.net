@@ -14,7 +14,7 @@ export default function createNotificationClient(): NotificationService {
       } else {
         message = JSON.stringify(error);
       }
-      // Electron's "Error invoking remote method '…': Error: " means nothing to a player.
+      // The "Error invoking remote method '…': Error: " of a failed call to the app means nothing to a player.
       message = withoutIpcPrefix(message);
       // Errors stay up longer than the other toasts, but still go away on their own: most are transient
       // ("Close Dolphin to switch accounts", a chat message that didn't send) and used to stay until closed.

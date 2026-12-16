@@ -3,7 +3,8 @@
 The container: a 32-byte header (magic, major, minor, header size, game_uid), then chunks
 (FourCC type, flags, stored length, raw length, CRC-32, then the stored bytes, zlib-compressed
 with flag 1), then a 16-byte trailer once the game has ended. Mirrors
-dolphin/Source/Core/Core/Rollback/ReplayFile.cpp; the launcher has its own reader in TypeScript.
+dolphin/Source/Core/Core/Rollback/ReplayFile.cpp; the launcher has its own reader
+(launcher/src-tauri/crates/replays/src/replay_format.rs).
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 /**
  * The player's Discord activity (Settings > Social): the renderer builds it from what the launcher
- * knows (renderer/lib/discord), the main process sends it to the Discord app on this computer
- * (discord_rpc.ts). Discord shows it as "Brawl Online", the name of the Discord application below.
+ * knows (renderer/lib/discord), the app sends it to the Discord app on this computer
+ * (the social crate's discord/discord_rpc.rs). Discord shows it as "Brawl Online", the name of the Discord application below.
  */
 
 /** The Discord application whose name ("Brawl Online") the activity shows under. */
@@ -52,7 +52,7 @@ export type DiscordGame = {
 /** A replay the playback Dolphin plays. */
 export type DiscordReplay = {
   stageId: number | null;
-  /** The build it was played on (replay_format.ts `gameBuild`): whose stage `stageId` is. Absent: Project+'s. */
+  /** The build it was played on (the replays crate's replay_format.rs `gameBuild`): whose stage `stageId` is. Absent: Project+'s. */
   gameBuild?: string | null;
   players: { displayName: string; characterId: number; teamId: number | null }[];
 };

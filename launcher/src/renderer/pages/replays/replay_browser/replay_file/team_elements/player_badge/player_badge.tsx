@@ -8,7 +8,7 @@ import { RecordingStockIcon, useRecordingCharacterIcon } from "@/pages/replays/r
 type CommonPlayerBadgeProps = {
   characterId?: number;
   characterColor?: number;
-  /** The recording's build (replay_format.ts `gameBuild`): a mod's own fighter shows the game's picture. */
+  /** The recording's build (the replays crate's replay_format.rs `gameBuild`): a mod's own fighter shows the game's picture. */
   gameBuild?: string | null;
   port: number;
   teamId?: number;

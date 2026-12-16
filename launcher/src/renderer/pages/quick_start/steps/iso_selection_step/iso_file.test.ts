@@ -17,7 +17,7 @@ describe("getIsoFileKind", () => {
   });
 
   it("lets Select pick every disc image and the archives it explains", () => {
-    // Electron's dialog filters take extensions without the dot.
+    // The file dialog's filters take extensions without the dot.
     expect(DISC_IMAGE_EXTENSIONS).toEqual(["iso", "rvz", "wbfs", "wia", "gcz", "ciso"]);
     expect(ISO_STEP_EXTENSIONS.map((ext) => getIsoFileKind(`Brawl.${ext}`))).toEqual([
       "iso",

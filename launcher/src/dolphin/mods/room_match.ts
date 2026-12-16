@@ -41,7 +41,7 @@ export type RoomMatch = {
 };
 
 /** The build hash of a disc played alone, no launcher and no SD card (`combineBuildHash`), by the
- * disc's part: the main process's, for a room to tell it plays the plain disc. */
+ * disc's part: the app's, for a room to tell it plays the plain disc. */
 export type DiscAloneHash = (disc: string) => string | undefined;
 
 const hasCard = (sd: string | undefined | null) => !!sd;
@@ -137,7 +137,7 @@ export function matchRoom(
 }
 
 /** "SMNE01 Rev 2": what a disc is, as rooms name it. NTSC-U Brawl's Rev 1 and Rev 2 are one disc
- * in rooms (`disc_info.ts` discIdentity): "RSBE01". */
+ * in rooms (dolphin_mods' disc_info.rs `disc_identity`): "RSBE01". */
 export function discLabel(build: Pick<ModBuild, "gameId" | "revision" | "parts">): string {
   if (!build.gameId) {
     return "";

@@ -2,7 +2,7 @@
 //
 // Every entry names real game data: the archive (disc path and/or P+ SD path), the nested archive entry and the
 // texture name, with candidates tried in order (P+ SD first, then the disc). Paths and names were found by surveying
-// the NTSC-U Rev 1 disc and the Project+ SD card (`cli.ts survey` lists an archive's textures and fonts).
+// the NTSC-U Rev 1 disc and the Project+ SD card (the brawl_assets crate's `cli` example: `survey` lists an archive's textures and fonts).
 //
 // Menu textures in Brawl are mostly greyscale (I4/IA4) masks that the game tints through material colours, so the
 // PNGs are white/grey with alpha. The theme is expected to tint them in CSS (e.g. mask-image + background-color, or
@@ -150,7 +150,7 @@ export const FONT_ROLES: FontRole[] = [
 // replaces whole sound groups with /Project+/pf/sfx/<group>.sawnd files on the SD card; an "sd" candidate reads the
 // sound out of that replacement and is skipped when P+ does not replace the sound's group. (P+ 3.x replaces group 0,
 // which holds the star KO sound, with identical audio, and does not replace Fox's group.) Entries were identified
-// with `cli.ts sounds` and the fighter's action scripts. Brawl's FitFox.pac plays snd_se_fox_Special_L01 at the start
+// with the `cli` example's `sounds` and the fighter's action scripts. Brawl's FitFox.pac plays snd_se_fox_Special_L01 at the start
 // of the down special, but that wave is byte-identical to snd_se_Wolf_Special_L01 (Brawl's shared Reflector sound,
 // what P+ players know as Wolf's shine). P+'s FitFox.pac instead plays snd_se_item_Item_Get (sound 8109) from the
 // main subactions of SpecialLwStart and SpecialAirLwStart: the short Melee-style shine that P+'s Fox makes in game.

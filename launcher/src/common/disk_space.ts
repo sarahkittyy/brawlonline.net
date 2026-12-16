@@ -1,9 +1,10 @@
 // What the launcher tells a player whose disk is full (bug reports #68 and #91: a full C: drive
 // showed "Error invoking remote method 'downloadDolphin': Error: ENOSPC: no space left on device,
-// write", or the set-up toast's "close all Dolphin instances"). The main process words the message
-// (dolphin/install/disk_space.ts); the renderer shows it as it is when it starts with the prefix.
+// write", or the set-up toast's "close all Dolphin instances"). The app words the message
+// (src-tauri/crates/dolphin_install/src/disk_space.rs); the page shows it as it is when it starts
+// with the prefix.
 
-/** How every disk-full message starts: the renderer shows such a message instead of its own. */
+/** How every disk-full message starts: the page shows such a message instead of its own. */
 export const DISK_SPACE_MESSAGE_PREFIX = "Not enough disk space";
 
 export const formatBytes = (n: number): string =>
@@ -13,7 +14,7 @@ export const formatBytes = (n: number): string =>
     ? `${Math.max(1, Math.round(n / 1e6))} MB`
     : `${Math.ceil(n / 1e3)} KB`;
 
-/** Whether `err` (maybe through IPC, behind Electron's prefix) carries a disk-full message. */
+/** Whether `err` (maybe from a call to the app, behind its "Error invoking remote method" prefix) carries a disk-full message. */
 export function isDiskSpaceError(err: unknown): boolean {
   const message = err instanceof Error ? err.message : typeof err === "string" ? err : "";
   return message.includes(DISK_SPACE_MESSAGE_PREFIX);
@@ -43,7 +44,7 @@ export function diskSpaceMessage({
   return `${DISK_SPACE_MESSAGE_PREFIX} on ${place} for ${what}: ${detail}. Free up space on ${place}, then restart the launcher.`;
 }
 
-/** An error's message without Electron's "Error invoking remote method '…': Error: " prefix. */
+/** An error's message without the "Error invoking remote method '…': Error: " prefix of a failed call to the app. */
 export function withoutIpcPrefix(message: string): string {
   return message.replace(/^Error invoking remote method '[^']*': (\w*Error: )?/, "");
 }

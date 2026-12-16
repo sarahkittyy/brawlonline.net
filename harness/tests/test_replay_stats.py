@@ -12,7 +12,7 @@ here:
 - Both machines' files hold the same fighter memory for the frames both recorded (the only check
   of the recorded fighter memory under real rollbacks; test_replay.py compares the checksums).
 
-What the stats make of the recorded states is the launcher's (``launcher/src/replays/stats``).
+What the stats make of the recorded states is the launcher's (``launcher/src-tauri/crates/replays/src/stats``).
 
 Run: ``pytest -m dolphin tests/test_replay_stats.py`` (about 3 minutes).
 """

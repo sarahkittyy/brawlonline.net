@@ -1,7 +1,7 @@
 /* eslint-disable */
-// Writes node_path.js: Node's lib/path.js as it is inside the launcher's Electron, with the few
-// things it takes from Node's internals put in front. Run again when Electron's Node changes:
-//   ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron.exe src/tauri/bridge/vendor_node_path.js
+// Writes node_path.js: Node's lib/path.js as it is inside the Node that runs this script, with the
+// few things it takes from Node's internals put in front. From launcher/:
+//   node src/tauri/bridge/vendor_node_path.js
 const fs = require("fs");
 const path = require("path");
 
@@ -30,9 +30,9 @@ const uncurried = primordials
   .join("\n");
 
 const prelude = `/* eslint-disable */
-// Node's own path module: lib/path.js of Node ${process.versions.node}, the one inside Electron ${process.versions.electron}.
-// For the page's bridge in the Tauri launcher: window.electron.path.join and utils.isSubdirectory ran
-// in Electron's preload with Node's path, and give the same answers from this copy.
+// Node's own path module: lib/path.js of Node ${process.versions.node}.
+// For the page's bridge (files.ts): window.launcher.path.join and utils.isSubdirectory work out
+// paths in the page as Node's path does, so they read as the app's do.
 // Written by vendor_node_path.js; only the lines between the two marks are not Node's.
 //
 ${license}

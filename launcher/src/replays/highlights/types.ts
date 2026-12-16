@@ -1,5 +1,5 @@
 /**
- * A replay's highlights and L+R+Z clips, as the stats page lists them (highlight_service.ts finds
+ * A replay's highlights and L+R+Z clips, as the stats page lists them (the replays crate's highlights/highlight_service.rs finds
  * and caches them). Frames are the replay's (session frames, as playback seeks): `startFrame` to
  * `endFrame` is what plays.
  */
@@ -60,7 +60,7 @@ export type ReplayHighlights = {
   /**
    * This machine's player (the replay's recorder), whose highlights are "mine" in Replays >
    * Highlights; null when the replay doesn't say. (Results cached before it was kept get it from
-   * the replay's header as they are read: highlight_service.ts.)
+   * the replay's header as they are read: highlight_service.rs.)
    */
   recorderPort?: number | null;
   /** Sorted by score, best first. */
@@ -106,7 +106,7 @@ export type ReplayManualClip = {
   savedAt: string;
 };
 
-/** An L+R+Z clip is of the last this many seconds before the hold (lrz_clips.ts). */
+/** An L+R+Z clip is of the last this many seconds before the hold (the replays crate's highlights/lrz_clips.rs). */
 export const CLIP_BEFORE_SECONDS = 20;
 
 /** What the stats page asks for. */

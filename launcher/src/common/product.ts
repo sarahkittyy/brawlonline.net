@@ -8,9 +8,8 @@
  *
  * Hostnames are configuration. They default to BASE_DOMAIN (website, accounts API,
  * update feed) and its "mm" subdomain (matchmaking), and can
- * be overridden at runtime in the main process with environment variables
- * (see `resolveServiceUrls` in src/accounts/config.ts), e.g. for a local
- * accounts service during development.
+ * be overridden at runtime with environment variables (see `resolve_service_urls` in
+ * src-tauri/crates/accounts/src/config.rs), e.g. for a local accounts service during development.
  */
 
 export const PRODUCT_NAME = "Brawl Online";
@@ -19,9 +18,9 @@ export const PRODUCT_NAME = "Brawl Online";
 export const PRODUCT_SLUG = PRODUCT_NAME.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
 /**
- * Earlier names of the product, newest first. Electron's userData folder and the default replay
+ * Earlier names of the product, newest first. The profile folder (userData) and the default replay
  * folder are named after the product, so the launcher looks for these on start (see
- * src/main/legacy_user_data.ts and src/settings/default_settings.ts).
+ * src-tauri/crates/platform/src/legacy_user_data.rs and src-tauri/crates/settings/src/default_settings.rs).
  */
 export const LEGACY_PRODUCT_NAMES: readonly string[] = ["PlusOnline"];
 
@@ -36,8 +35,8 @@ export const DISCORD_INVITE_URL = "https://discord.gg/BsR9xq5bgM";
 /**
  * The app id: electron-builder.json's appId (the macOS bundle id) and, on Windows, the
  * AppUserModelID. The NSIS installer gives the Start Menu shortcut this AppUserModelID, and
- * Windows names notifications after the shortcut carrying the process's id, so main.ts sets it
- * (Electron's default, "electron.app.Electron", shows up as the notification's sender).
+ * Windows names notifications after the shortcut carrying the process's id, so the launcher sets it
+ * at start (src-tauri/crates/platform/src/startup.rs).
  */
 export const APP_ID = "net.brawlonline.launcher";
 
@@ -57,7 +56,7 @@ export const defaultServiceUrls = {
    * verification, password reset; proxied to the accounts service).
    */
   website: `https://${BASE_DOMAIN}`,
-  /** electron-updater "generic" feed with the launcher releases (latest.yml etc.); not browsable (403). */
+  /** The launcher releases' update feed (electron-updater's "generic" format: latest.yml etc.); not browsable (403). */
   launcherUpdates: `https://${BASE_DOMAIN}/updates/launcher`,
 };
 
@@ -66,9 +65,9 @@ export type ServiceUrls = typeof defaultServiceUrls;
 /**
  * Whether the macOS launcher updates itself in place, as on Windows and Linux.
  *
- * electron-updater installs on macOS through Squirrel.Mac, which refuses an update whose code
- * signature does not match the running app's. Released macOS builds are signed with our Developer
- * ID and notarized (.github/scripts/package-launcher-macos.sh), so they update in place. With
+ * On macOS the update's install refuses an app whose code signature does not match the running
+ * app's (src-tauri/crates/main/src/update_engine/mac.rs). Released macOS builds are signed with our
+ * Developer ID and notarized, so they update in place. With
  * false (an ad-hoc signed build, whose signature never matches) the launcher only checks the feed
  * (latest-mac.yml) and offers MAC_DOWNLOAD_URL instead (src/common/launcher_update.ts).
  */
