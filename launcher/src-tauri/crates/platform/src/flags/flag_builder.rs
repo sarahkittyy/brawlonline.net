@@ -1,6 +1,6 @@
-//! Port of `main/flags/flag_builder.ts`.
+//! A flag read from the environment, the command line or development.
 
-/// A flag's value: the original's flags are booleans and numbers.
+/// A flag's value: flags are booleans and numbers.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum FlagValue {
     Boolean(bool),

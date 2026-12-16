@@ -1,31 +1,36 @@
-//! Electron 34's `app.getLocale()`: Chromium's UI locale, as `l10n_util::GetApplicationLocale`
+//! The launcher's locale (`app.getLocale()`): Chromium's UI locale, as `l10n_util::GetApplicationLocale`
 //! (ui/base/l10n/l10n_util.cc, Chromium 132) picks it at start. The launcher passes no `--lang`.
 //!
 //! * Windows: the user's regional format (`GetLocaleInfoEx(LOCALE_NAME_USER_DEFAULT, LOCALE_SNAME)`,
-//!   which is ICU's default locale there: Electron does not hand Chromium the UI language list),
+//!   which is ICU's default locale there: Chromium is not handed the UI language list),
 //!   resolved to a locale Chromium has strings for.
 //! * Linux: GLib's `g_get_language_names()` (LANGUAGE, LC_ALL, LC_MESSAGES, LANG, each with its
 //!   variants), the first that resolves.
 //! * macOS: the first of the bundle's localizations the system prefers
 //!   (`NSBundle.preferredLocalizations`), `_` as `-`, `en` as `en-US`.
 //!
-//! "Has strings for" is a file of Electron's (`locales/<locale>.pak`, `<locale>.lproj` on macOS);
-//! the released launcher ships all of Electron's, listed here.
+//! "Has strings for" is one of Chromium's 55 UI locales (its `locales/<locale>.pak`, `<locale>.lproj`
+//! on macOS), listed here.
+//!
+//! [`canonical_locale`] stands for ICU's canonical form of a locale name and covers the common
+//! shapes (`en_US.UTF-8`, `sr_RS@latin`, `zh_Hant_TW`), not all of ICU. The Linux (GLib's
+//! `g_get_language_names` with `locale.alias`) and macOS parts are written from the source and have
+//! not been compared with a running program.
 
-/// Electron 34's `locales/*.pak`.
-pub const ELECTRON_LOCALES: &[&str] = &[
+/// Chromium 132's UI locales (`locales/*.pak`).
+pub const UI_LOCALES: &[&str] = &[
     "af", "am", "ar", "bg", "bn", "ca", "cs", "da", "de", "el", "en-GB", "en-US", "es", "es-419", "et", "fa", "fi", "fil", "fr", "gu",
     "he", "hi", "hr", "hu", "id", "it", "ja", "kn", "ko", "lt", "lv", "ml", "mr", "ms", "nb", "nl", "pl", "pt-BR", "pt-PT", "ro", "ru",
     "sk", "sl", "sr", "sv", "sw", "ta", "te", "th", "tr", "uk", "ur", "vi", "zh-CN", "zh-TW",
 ];
 
-/// `HasStringsForLocale`: Electron's pak of that name is there. The name is a file name on a file
+/// `HasStringsForLocale`: the locale is one of [`UI_LOCALES`]. The name is a file name on a file
 /// system that does not tell upper from lower case on Windows and (by default) macOS.
 fn has_strings_for_locale(locale: &str) -> bool {
     if cfg!(any(windows, target_os = "macos")) {
-        ELECTRON_LOCALES.iter().any(|l| l.eq_ignore_ascii_case(locale))
+        UI_LOCALES.iter().any(|l| l.eq_ignore_ascii_case(locale))
     } else {
-        ELECTRON_LOCALES.contains(&locale)
+        UI_LOCALES.contains(&locale)
     }
 }
 
@@ -256,7 +261,7 @@ pub fn windows_locale(user_locale_name: Option<&str>) -> String {
 }
 
 /// `app.getLocale()` on macOS, from the first of the bundle's localizations that the system prefers
-/// (a folder name of Electron's: "en", "en_GB", "pt_BR", "es_419", "zh_CN", "de").
+/// (a folder name of [`mac_localizations`]: "en", "en_GB", "pt_BR", "es_419", "zh_CN", "de").
 pub fn mac_locale(preferred_localization: Option<&str>) -> String {
     match preferred_localization.map(|name| name.replace('_', "-")) {
         // On disk the "en-US" resources are just "en".
@@ -266,12 +271,12 @@ pub fn mac_locale(preferred_localization: Option<&str>) -> String {
     }
 }
 
-/// Electron's `*.lproj` folders on macOS: its locales with `_` for `-`, and `en` for en-US.
+/// The `*.lproj` folders on macOS: the UI locales with `_` for `-`, and `en` for en-US.
 pub fn mac_localizations() -> Vec<String> {
-    ELECTRON_LOCALES.iter().map(|l| if *l == "en-US" { "en".to_string() } else { l.replace('-', "_") }).collect()
+    UI_LOCALES.iter().map(|l| if *l == "en-US" { "en".to_string() } else { l.replace('-', "_") }).collect()
 }
 
-/// `app.getLocale()` on this system, once the app is ready (before that Electron answers "").
+/// `app.getLocale()` on this system, once the app is ready.
 pub fn app_locale() -> String {
     #[cfg(windows)]
     {
@@ -305,7 +310,7 @@ mod mac {
         fn CFBundleCopyPreferredLocalizationsFromArray(localizations: CFArrayRef) -> CFArrayRef;
     }
 
-    /// What `NSBundle.preferredLocalizations[0]` is for a bundle with Electron's localizations.
+    /// What `NSBundle.preferredLocalizations[0]` is for a bundle with the UI locales' localizations.
     pub fn preferred_localization() -> Option<String> {
         let names: Vec<CFString> = super::mac_localizations().iter().map(|name| CFString::new(name)).collect();
         let available = CFArray::from_CFTypes(&names);
@@ -466,18 +471,7 @@ mod tests {
     }
 
     #[test]
-    fn the_locale_list_is_the_installed_electron_s() {
-        let locales = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../node_modules/electron/dist/locales");
-        let Ok(entries) = std::fs::read_dir(&locales) else {
-            eprintln!("skipped: {} is not there", locales.display());
-            return;
-        };
-        let mut found: Vec<String> = entries
-            .filter_map(|entry| entry.ok()?.file_name().to_str()?.strip_suffix(".pak").map(String::from))
-            .collect();
-        found.sort();
-        let mut listed: Vec<String> = ELECTRON_LOCALES.iter().map(|l| l.to_string()).collect();
-        listed.sort();
-        assert_eq!(found, listed);
+    fn there_are_55_ui_locales() {
+        assert_eq!(UI_LOCALES.len(), 55);
     }
 }

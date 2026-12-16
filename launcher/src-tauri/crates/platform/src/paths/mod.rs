@@ -1,7 +1,13 @@
-//! Electron 34's `app.getPath(name)` for the names the launcher uses, as Chromium 132 computes them
-//! on each system (base/base_paths_*.cc, chrome/common/chrome_paths_*.cc, Electron's
-//! shell/app/electron_main_delegate.cc), and Node's `process.resourcesPath`, `process.cwd()` and
-//! `os.homedir()`.
+//! The system folders the launcher uses (`app.getPath(name)`), as Chromium 132 computes them on each
+//! system (base/base_paths_*.cc, chrome/common/chrome_paths_*.cc, and the app data folder of
+//! Electron's shell/app/electron_main_delegate.cc), so the profile folder is where installed
+//! launchers have always had it; and `process.resourcesPath`, `process.cwd()` and `os.homedir()`.
+//!
+//! The Linux and macOS rules are written from the source of Chromium 132, Electron 34 and GLib, and
+//! have not been compared with a running program: Linux's XDG rules and `user-dirs.dirs`, macOS's
+//! folders and its `temp` (taken from `confstr(_CS_DARWIN_USER_TEMP_DIR)` without the closing
+//! slash). On Linux `documents` and `downloads` are the home folder itself when `user-dirs.dirs`
+//! does not name them (only `desktop` falls back to `~/Desktop`, and `videos` to `~/Videos`).
 //!
 //! The rules of each system are plain functions over the environment ([`linux`], [`mac`]), so they
 //! are tested on any system; what asks the system itself is in [`system_paths`].
@@ -13,7 +19,7 @@ pub mod windows;
 
 use std::path::{Path, PathBuf};
 
-/// The folders Electron reports that do not depend on the app's name.
+/// The system folders that do not depend on the app's name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SystemPaths {
     pub home: PathBuf,
@@ -27,7 +33,7 @@ pub struct SystemPaths {
     pub exe: PathBuf,
 }
 
-/// This system's folders, asked as Electron asks them.
+/// This system's folders, asked as Chromium asks them.
 pub fn system_paths() -> SystemPaths {
     #[cfg(windows)]
     {

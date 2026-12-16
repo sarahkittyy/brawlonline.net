@@ -1,4 +1,4 @@
-//! Port of `main/changelog_version.ts`.
+//! Notes the launcher version that runs, and whether its changelog is still to be shown.
 
 use std::future::Future;
 
@@ -95,7 +95,7 @@ mod tests {
         writes
     }
 
-    // noteLaunchVersion has no test in the original; this pins the order of its two writes.
+    // This pins the order of noteLaunchVersion's two writes.
     #[test]
     fn notes_the_version_and_a_pending_changelog_first() {
         assert_eq!(run(Some("0.2.8"), false), ["changelogPending=true", "lastRunVersion=0.2.9"]);

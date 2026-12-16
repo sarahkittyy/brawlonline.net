@@ -1,13 +1,11 @@
 //! Moves a userData folder left from an earlier product name to the current one.
 //!
-//! Electron names the userData folder after the app (`<appData>/<productName>`, or
-//! `<productName>-dev` unpackaged, see main.ts), so renaming the product would otherwise start
+//! The userData folder is named after the app (`<appData>/<productName>`, or
+//! `<productName>-dev` unpackaged), so renaming the product would otherwise start
 //! everyone on an empty profile. This must run before anything reads userData (the log file,
 //! settings, sessions, Dolphin User folders, Chromium's profile).
 //!
 //! SPDX-License-Identifier: GPL-3.0-or-later
-//!
-//! Port of `main/legacy_user_data.ts`.
 
 use ppo_common::node_error::NodeError;
 use std::path::{Path, PathBuf};
@@ -22,7 +20,7 @@ pub enum LegacyUserDataResult {
     Kept { from: PathBuf, to: PathBuf, error: String },
 }
 
-/// The three calls of Node's `fs` the original takes (`Pick<typeof fs, "existsSync" | "statSync" | "renameSync">`).
+/// The three file calls the migration makes (`existsSync`, `statSync`, `renameSync`).
 pub trait Fs {
     fn exists(&self, path: &Path) -> bool;
     fn is_directory(&self, path: &Path) -> bool;
@@ -85,7 +83,7 @@ fn resolve(path: &Path) -> PathBuf {
     std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
-/// The legacy folder names for a run: `<name>-dev` unpackaged, as main.ts names the current one.
+/// The legacy folder names for a run: `<name>-dev` unpackaged, as the current one is named.
 pub fn legacy_user_data_names(legacy_product_names: &[&str], is_packaged: bool) -> Vec<String> {
     legacy_product_names.iter().map(|n| if is_packaged { n.to_string() } else { format!("{n}-dev") }).collect()
 }
@@ -169,8 +167,7 @@ mod tests {
                 RealFs.is_directory(path)
             }
             fn rename(&self, _: &Path, _: &Path) -> Result<(), NodeError> {
-                // The original's fake throws `new Error("EBUSY: resource busy or locked")`: an error
-                // whose message is taken as it is.
+                // An error that is no file system error: its message is taken as it is.
                 Err(NodeError::plain("EBUSY: resource busy or locked"))
             }
         }

@@ -1,16 +1,15 @@
-//! The steps at the top of `main/main.ts`, before the modules are installed, in its order:
+//! The launcher's first steps, before the modules are installed, in their order:
 //!
 //! 1. the app's name (`<product>-dev` unpackaged) and, on Windows, its AppUserModelID;
 //! 2. GTK's input method on SteamOS and gamescope (linux_input_method);
 //! 3. a staging build's environment (staging_env);
 //! 4. test mode (common/test_mode): its userData folder, the logs under it;
 //! 5. the userData folder left from an earlier product name (legacy_user_data);
-//! 6. the log (electron-log's file level: info in development and test mode, else warn);
+//! 6. the log (main.log's level: info in development and test mode, else warn);
 //! 7. the flags, the remote debugging port.
 //!
-//! [`prepare`] works all of it out from what it is given (and makes the folders Electron made at
-//! the same moments); [`start`] does it for this process: it also sets the environment variables
-//! and installs the log.
+//! [`prepare`] works all of it out from what it is given (and makes the userData and logs folders);
+//! [`start`] does it for this process: it also sets the environment variables and installs the log.
 
 use crate::app_info::{app_info_from, AppIdentity};
 use crate::flags::{get_config_flags, ConfigFlags};
@@ -40,17 +39,17 @@ pub struct StartInput {
     pub debug_prod: bool,
 }
 
-/// What main.ts knows once its first steps are done.
+/// What the launcher knows once its first steps are done.
 #[derive(Debug, Clone)]
 pub struct Prepared {
     pub app: AppInfo,
     pub test_mode: TestModeOptions,
-    /// main.ts's `isDevelopment`: NODE_ENV is "development" or DEBUG_PROD is "true".
+    /// `isDevelopment`: NODE_ENV is "development" or DEBUG_PROD is "true".
     pub is_development: bool,
     pub gtk_input_method: InputMethodChoice,
     /// The variables staging-env.json sets (none in a release).
     pub staging_env: Vec<(String, String)>,
-    /// What staging-env.json could not be read for, as main.ts prints it.
+    /// What staging-env.json could not be read for, as printed on stderr.
     pub staging_env_error: Option<String>,
     pub legacy_user_data: LegacyUserDataResult,
     pub flags: ConfigFlags,
@@ -59,7 +58,7 @@ pub struct Prepared {
     /// main.log.
     pub log_file: PathBuf,
     pub log_file_level: ppo_core::log::Level,
-    /// Whether electron-log's `ipc` transport was on: not packaged and not development
+    /// Whether the log's `ipc` transport is on: not packaged and not development
     /// ([`crate::log::ipc::transport_on`]). The app then gives the log a sender
     /// ([`crate::log::Log::set_ipc`]).
     pub log_ipc: bool,
@@ -145,9 +144,9 @@ pub fn prepare(input: &StartInput, system: System) -> Result<Prepared, TestModeE
     let legacy_user_data = if test_mode.user_data_dir.is_some() {
         LegacyUserDataResult::None
     } else {
-        // Electron makes the userData folder when it is asked where it is (app.getPath("userData")),
-        // which main.ts does to pass it to the migration: so the folder is there before the
-        // migration looks for it. See PORT_NOTES.md, "Looks wrong in the original".
+        // The userData folder is made before the migration looks for it, as installed launchers have
+        // always done: so the migration finds the current folder and leaves a legacy one alone (a
+        // profile under the old name `PlusOnline` is not carried over).
         let _ = std::fs::create_dir_all(&app.paths.user_data);
         migrate_legacy_user_data(&app.paths.user_data, &legacy_user_data_names(LEGACY_PRODUCT_NAMES, packaged))
     };
@@ -180,7 +179,7 @@ pub fn prepare(input: &StartInput, system: System) -> Result<Prepared, TestModeE
 }
 
 impl Prepared {
-    /// The lines main.ts logs about these steps, which it does once the modules are installed.
+    /// The lines logged about these steps, once the modules are installed.
     pub fn log_start_lines(&self) {
         if let InputMethodChoice::Set { module, previous } = &self.gtk_input_method {
             LOG.info(format!("GTK_IM_MODULE={module} (was {})", previous.as_deref().unwrap_or("unset")));
@@ -213,8 +212,7 @@ pub fn set_app_user_model_id(id: &str) {
 
 /// The launcher's start, for this process. The log is installed with [`ppo_core::log::set_sink`].
 ///
-/// `write_log_file`: false while the old main process runs beside this one and writes main.log
-/// itself (see [`LogOptions::write_file`]).
+/// `write_log_file`: false to write no main.log (see [`LogOptions::write_file`]).
 ///
 /// Call it first thing, before any other thread exists: it sets environment variables.
 pub fn start(input: &StartInput, write_log_file: bool) -> Result<(Prepared, Arc<Log>), TestModeError> {
@@ -295,7 +293,7 @@ mod tests {
         let p = run(&root, &input(true), Platform::Windows, &|_| None);
         assert_eq!(p.app.name, "Brawl Online");
         assert_eq!(p.app.paths.user_data, root.join("appData").join("Brawl Online"));
-        // Electron made the folder when main.ts asked for it.
+        // The start makes the folder.
         assert!(p.app.paths.user_data.is_dir());
         assert_eq!(p.log_file, root.join("appData").join("Brawl Online").join("logs").join("main.log"));
         assert_eq!(p.log_file_level, Level::Warn);
@@ -337,7 +335,7 @@ mod tests {
         let dev = StartInput { node_env_development: true, ..input(false) };
         let p = run(&root, &dev, Platform::Windows, &|_| None);
         assert_eq!((p.remote_debugging_port, p.log_file_level, p.is_development), (Some(9222), Level::Info, true));
-        // A malformed switch stops the start, as the original's uncaught TestModeError did.
+        // A malformed switch stops the start (TestModeError).
         let bad = |name: &str| (name == "PPO_HARNESS_PORT").then(|| "abc".to_string());
         let system = System { platform: Platform::Windows, paths: system_paths(&root), locale: "en-US".into(), cwd: root.clone(), env: &bad, os_release_file: None };
         assert!(prepare(&input(false), system).is_err());
@@ -368,9 +366,8 @@ mod tests {
     }
 
     #[test]
-    fn the_legacy_folder_stays_because_electron_made_the_new_one_first() {
-        // As the original behaves under Electron 34 (see PORT_NOTES.md): app.getPath("userData")
-        // makes the folder, so migrateLegacyUserData always finds it there.
+    fn the_legacy_folder_stays_because_the_new_one_is_made_first() {
+        // The userData folder is made first, so migrateLegacyUserData always finds it there.
         let root = crate::test_support::scratch("startup-legacy");
         std::fs::create_dir_all(root.join("appData").join("PlusOnline")).unwrap();
         let p = run(&root, &input(true), Platform::Windows, &|_| None);

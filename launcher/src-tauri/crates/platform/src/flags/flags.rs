@@ -1,4 +1,4 @@
-//! Port of `main/flags/flags.ts`.
+//! The launcher's config flags (`getConfigFlags`).
 
 use super::flag_builder::{FlagBuilder, FlagValue};
 use serde::{Deserialize, Serialize};
@@ -38,7 +38,7 @@ mod tests {
         std::iter::once("exe").chain(args.iter().copied()).map(String::from).collect()
     }
 
-    // flags.ts has no test file; these pin its three inputs.
+    // These pin its three inputs.
     #[test]
     fn reads_the_variable_the_argument_and_development() {
         let none = |_: &str| None;

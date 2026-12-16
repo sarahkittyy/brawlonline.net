@@ -1,4 +1,4 @@
-//! A staging build's environment, from main.ts:
+//! A staging build's environment.
 //!
 //! A staging build (tools/staging) carries its environment in `<resources>/staging-env.json`, so it
 //! keeps its own profile and servers however it is started (the Dock, Finder, the .exe). Releases
@@ -13,7 +13,7 @@ pub fn staging_env_file(packaged: bool, resources_path: &Path) -> Option<PathBuf
 }
 
 /// The variables the file sets, in its order: `PPO_*` keys with string values that `env` does not
-/// have yet. `Err` is the text the original prints (`staging-env.json: <the JSON error>`).
+/// have yet. `Err` is the text printed on stderr (`staging-env.json: <serde_json's error>`).
 pub fn staging_env_variables(text: &str, env: &dyn Fn(&str) -> Option<String>) -> Result<Vec<(String, String)>, String> {
     let staging_env: Value = serde_json::from_str(text).map_err(|err| format!("staging-env.json: {err}"))?;
     // Object.entries of anything that is not an object with keys gives nothing (an array's entries
@@ -35,7 +35,7 @@ pub fn staging_env_variables(text: &str, env: &dyn Fn(&str) -> Option<String>) -
     Ok(set)
 }
 
-/// Reads the file and sets the variables in this process, as main.ts does at its start. Returns what
+/// Reads the file and sets the variables in this process, at the start. Returns what
 /// it set. A file that cannot be read as JSON is reported on stderr and sets nothing.
 ///
 /// Call it before any other thread of the process reads the environment.
@@ -68,7 +68,7 @@ pub fn apply_staging_env(packaged: bool, resources_path: &Path) -> Vec<(String, 
 mod tests {
     use super::*;
 
-    // main.ts's block has no test of its own; these pin its rules.
+    // These pin its rules.
     #[test]
     fn takes_ppo_strings_that_are_not_set_yet() {
         let env = |name: &str| (name == "PPO_USER_DATA_DIR").then(|| "already".to_string());

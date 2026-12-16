@@ -1,5 +1,5 @@
-//! Node 20's `util.formatWithOptions` and `util.inspect` (lib/internal/util/inspect.js, v20.19.1, the
-//! Node of Electron 34) for the values a log line is made of: what is left of a log call's arguments
+//! Node 20's `util.formatWithOptions` and `util.inspect` (lib/internal/util/inspect.js, v20.19.1)
+//! for the values a log line is made of: what is left of a log call's arguments
 //! after electron-log has passed each through JSON (strings, numbers, booleans, null, arrays, plain
 //! objects), plus `undefined`.
 
@@ -374,7 +374,7 @@ fn group_array_elements(ctx: &Ctx, output: Vec<String>, value: &Js) -> Vec<Strin
         ]
         .into_iter()
         .fold(f64::INFINITY, f64::min);
-        // Return with the original output if no grouping should happen.
+        // Return the output as it is if no grouping should happen.
         if columns <= 1.0 || columns.is_nan() {
             return output;
         }
@@ -487,7 +487,7 @@ pub fn format_with_options(options: InspectOptions, args: &[Js]) -> String {
         if args.len() == 1 {
             return first.clone();
         }
-        // The original walks UTF-16 code units; "%" and the letters after it are single bytes in
+        // Node walks UTF-16 code units; "%" and the letters after it are single bytes in
         // UTF-8 too, and never part of another character's bytes.
         let bytes = first.as_bytes();
         let mut last_pos = 0;

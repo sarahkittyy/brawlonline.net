@@ -1,10 +1,9 @@
-//! electron-log 5.4.3's third transport, `ipc` (src/node/transports/ipc.js): every message of the
-//! main process goes to every window's page on the channel `__ELECTRON_LOG_IPC__`, where
+//! The log's third transport, `ipc` (electron-log 5.4.3's src/node/transports/ipc.js): every message
+//! of the launcher goes to every window's page on the channel `__ELECTRON_LOG_IPC__`, where
 //! electron-log's preload (the bridge, `src/tauri/bridge/index.ts`) posts it to the page and the
 //! page's electron-log prints it to the developer tools' console.
 //!
-//! It is on when the launcher is not packaged (`logger.isDev`: `!app.isPackaged`) and main.ts's
-//! `isDevelopment` is false (main.ts turns it off in development): [`transport_on`]. A message the
+//! It is on when the launcher is not packaged and not in development: [`transport_on`]. A message the
 //! page sent itself (`variables.processType === "renderer"`) is not sent back.
 //!
 //! What is sent is `{ ...message, data }`: the message as `Logger.processMessage` normalised it
@@ -34,9 +33,8 @@ pub const LEVEL: &str = "silly";
 /// no lock of the log held; it must not log.
 pub type Sender = Arc<dyn Fn(Value) + Send + Sync>;
 
-/// Whether the old launcher had this transport on: `logger.isDev` (not packaged), unless main.ts's
-/// `isDevelopment` turned it off ("Disable IPC hooks in development to prevent duplicate console
-/// logs").
+/// Whether this transport is on: not packaged, and not in development (where it would print every
+/// line twice in the developer tools' console).
 pub fn transport_on(packaged: bool, is_development: bool) -> bool {
     !packaged && !is_development
 }
@@ -125,7 +123,7 @@ pub fn message_value(message: &Message) -> Option<Value> {
     out.insert("logId".into(), Value::String("default".into()));
     match &message.page {
         None => {
-            // A call of the main process: logData(data, { level, scope }).
+            // A call of the launcher's own: logData(data, { level, scope }).
             out.insert("data".into(), data);
             out.insert("level".into(), Value::String(message.level.clone()));
             if let Some(scope) = message.scope.as_ref().filter(|scope| !scope.is_empty()) {

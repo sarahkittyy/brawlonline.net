@@ -1,4 +1,4 @@
-//! Port of `main/bootstrap.ts`.
+//! The page's first answer at start (`getAppBootstrapSync`): the app, the system, the update state.
 
 use crate::flags::ConfigFlags;
 use ppo_common::launcher_update::{get_launcher_update_mode, LauncherUpdateMode};
@@ -6,8 +6,8 @@ use ppo_core::{AppInfo, Platform};
 use serde::Serialize;
 use std::sync::OnceLock;
 
-/// The page's first answer from the main process (`getAppBootstrapSync`). The fields are in the
-/// order the original's object literal writes them.
+/// The page's first answer (`getAppBootstrapSync`). The fields are in the order the page has always
+/// been given them.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppBootstrap {
@@ -20,13 +20,13 @@ pub struct AppBootstrap {
     /// process.arch: "x64" or "arm64" (Linux has a build of each).
     pub arch: String,
     pub locale: String,
-    /// The updater's `UpdateState` (`{ status, version }`, main/app_updater.ts), when it has one. The
-    /// original writes the key also when it has none.
+    /// The updater's `UpdateState` (`{ status, version }`), when it has one. The key is there also
+    /// when it has none (`undefined`).
     #[serde(serialize_with = "ppo_ipc::js::undefined_if_none")]
     pub update_state: Option<serde_json::Value>,
     /// How a launcher update is offered: installed in place, or as a download (macOS, see MAC_SELF_UPDATE).
     pub launcher_update_mode: LauncherUpdateMode,
-    /// The launcher's test mode (common/test_mode.ts): previews for screenshots and tests.
+    /// The launcher's test mode (`ppo_common::test_mode`): previews for screenshots and tests.
     pub test_mode: bool,
 }
 
@@ -98,8 +98,8 @@ fn os_name(platform: &str, release: &str) -> String {
 
 /// The OS for the build info and bug reports, e.g. "Windows 11 (10.0.26100)" or "Linux 6.8 (6.8.0-45)".
 /// Not os-name on Windows: for Windows 10 and 11 it runs `wmic os get Caption` to tell Windows Server
-/// apart, or PowerShell where wmic is gone (Windows 11 24H2 on), synchronously, and the page's preload
-/// waited for it (getAppBootstrapSync) at every start. Electron runs on Windows 10 and 11 only.
+/// apart, or PowerShell where wmic is gone (Windows 11 24H2 on), synchronously, while the page waits
+/// for this answer at every start. The launcher runs on Windows 10 and 11 only.
 ///
 /// `platform` is `process.platform`, `release` is `os.release()`.
 pub fn operating_system_name(platform: &str, release: &str) -> String {
@@ -223,7 +223,7 @@ mod tests {
     }
 
     #[test]
-    fn the_bootstrap_has_the_original_s_keys_in_its_order() {
+    fn the_bootstrap_has_its_keys_in_order() {
         let app = AppInfo::for_tests("root");
         let flags = ConfigFlags { enable_i18n: true };
         let bootstrap = get_app_bootstrap(&app, BootstrapEnv { is_development: false, test_mode: true, flags: &flags }, None);

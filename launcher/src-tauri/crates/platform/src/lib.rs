@@ -1,6 +1,7 @@
-//! What the launcher's main process took from Electron's `app` object and from electron-log, and
-//! the steps at the top of `main/main.ts` before the modules are installed. Plain Rust, no Tauri:
-//! the app calls [`startup::start`] first thing. See PORT_NOTES.md.
+//! Who and where the launcher is (its name, version, system folders and locale: [`app_info`],
+//! [`paths`], [`locale`]), its log ([`log`]: main.log), and the start-up steps before the modules
+//! are installed ([`startup`]). Plain Rust, no Tauri: the app calls [`startup::start`] first thing.
+//! README.md has the start's order and what the app does around it.
 
 pub mod app_info;
 pub mod appimage_name;

@@ -1,4 +1,4 @@
-//! Port of `main/flags/`.
+//! The launcher's config flags.
 
 pub mod flag_builder;
 #[allow(clippy::module_inception)]

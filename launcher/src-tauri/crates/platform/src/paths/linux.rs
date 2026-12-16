@@ -3,7 +3,7 @@
 //! in base/third_party/xdg_user_dirs/xdg_user_dir_lookup.cc). Paths are text with "/" here, so the
 //! rules are tested on any system.
 //!
-//! Not checked on a Linux machine: see PORT_NOTES.md.
+//! Not compared with a running program on Linux (see the [`super`] docs).
 
 use super::SystemPaths;
 use std::path::PathBuf;
@@ -153,7 +153,7 @@ fn user_media_directory(kind: &str, fallback_name: &str, env: Env, read_file: Re
 pub fn system_paths(env: Env, read_file: ReadFile, exe: PathBuf) -> SystemPaths {
     SystemPaths {
         home: PathBuf::from(home_dir(env)),
-        // Electron's DIR_APP_DATA on Linux.
+        // DIR_APP_DATA on Linux.
         app_data: PathBuf::from(xdg_directory(env, "XDG_CONFIG_HOME", ".config")),
         temp: PathBuf::from(temp_dir(env)),
         desktop: PathBuf::from(xdg_user_directory("DESKTOP", env, read_file)),

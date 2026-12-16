@@ -1,5 +1,17 @@
-//! main.log and the console, byte for byte as electron-log 5.4.3 wrote them under the launcher's
-//! Electron: tests/golden/electron_log.json is made by tests/golden/electron_log.golden.js.
+//! main.log and the console, byte for byte against tests/golden/main_log.json, recorded from
+//! electron-log 5.4.3 with the profile in a scratch folder and a fixed clock:
+//!
+//! - 110 log calls of the launcher's own: for each, the bytes added to main.log, the console's text
+//!   and the console's text with terminal colours (every level, scopes, several arguments, Errors
+//!   with stacks, every `util.format` placeholder, `%c` styles, objects and arrays of every depth
+//!   and length, long texts, quoting, the 80 column break, the file's level filter);
+//! - 19 messages as the page sends them (encoded with the bridge's codec), 7 error reports of the
+//!   page (`cmd: "errorHandler"`) and 4 questions of the page (`invoke`);
+//! - rotation: 25 lines with a size limit of 600 bytes, with main.log and main.old.log as they are
+//!   left, and the same when main.old.log's name cannot be taken.
+//!
+//! The times in the file are those of the PC that recorded it; in another time zone the test
+//! rewrites the expected time of the page's messages (they carry a moment, not a local time).
 
 use ppo_platform::log::file::{archive_path, FileTransport, EOL};
 use ppo_platform::log::format::{console_line, file_line};
@@ -10,7 +22,7 @@ use serde_json::Value;
 use std::path::PathBuf;
 
 fn golden() -> Value {
-    serde_json::from_str(include_str!("golden/electron_log.json")).expect("electron_log.json")
+    serde_json::from_str(include_str!("golden/main_log.json")).expect("main_log.json")
 }
 
 fn scratch(name: &str) -> PathBuf {
@@ -86,7 +98,7 @@ fn differences(found: Vec<(String, String, String)>) {
 }
 
 #[test]
-fn the_main_process_lines_are_electron_logs() {
+fn the_launchers_own_lines_are_the_recorded_ones() {
     let golden = golden();
     assert_eq!(text(&golden, "electronLog"), "5.4.3");
     let time = time_of(&golden["time"]);
@@ -179,7 +191,7 @@ fn the_pages_messages_are_written_as_the_main_process_wrote_them() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
-/// A line without its date, which for these is the moment the main process got the message.
+/// A line without its date, which for these is the moment the launcher got the message.
 fn undated(lines: &str) -> String {
     assert!(lines.starts_with('[') && lines.as_bytes()[24] == b']', "{lines}");
     lines[25..].to_string()
@@ -208,7 +220,7 @@ fn the_pages_error_reports_are_written_as_the_main_process_wrote_them() {
     }
     differences(found);
 
-    // With showDialog the app is told to show electron-log's error box; not for a rejection.
+    // With showDialog the app is told to show the error box; not for a rejection.
     let mut message = golden["errorCases"][0]["message"].clone();
     message["showDialog"] = Value::Bool(true);
     assert_eq!(
@@ -343,7 +355,7 @@ fn the_log_is_where_every_scope_writes() {
     let file = log.file().unwrap().path().to_path_buf();
     assert!(!file.exists(), "the file is made with its first line");
     log.write(&Line { level: Level::Info, scope: "accounts", text: "not in the file".into() });
-    // electron-log makes the file when a line first passes the level.
+    // The file is made when a line first passes the level.
     assert!(!file.exists());
     let before = local_time(ppo_platform::log::time::now_millis());
     log.write(&Line { level: Level::Warn, scope: "dolphin/manager", text: "Dolphin exit code: 0".into() });
@@ -358,13 +370,13 @@ fn the_log_is_where_every_scope_writes() {
     assert_eq!(&second[25..], format!(" [error]{} Could not clear temp folder on startup due to:\n      EBUSY", " ".repeat(31)));
     assert_eq!(&first[..12], &stamp(&before)[..12]);
 
-    // An error nothing caught, as electron-log's errorHandler wrote it.
+    // An error nothing caught, as the error handler writes it.
     log.unhandled("Unhandled", "Error: index out of bounds\n    at crates/x/src/lib.rs:10:5");
     let last = read(&file)[text.len()..].to_string();
     let last = last.strip_suffix(EOL).unwrap_or_else(|| panic!("{last:?}"));
     assert_eq!(&last[25..], format!(" [error]{} Unhandled Error: index out of bounds\n    at crates/x/src/lib.rs:10:5", " ".repeat(31)));
 
-    // The sidecar's time: this process leaves main.log to the old main process.
+    // A log that writes no file: the console only.
     let quiet = Log::new(&LogOptions { file: dir.join("quiet").join("main.log"), write_file: false, ..options });
     assert!(quiet.file().is_none());
     quiet.write(&Line { level: Level::Error, scope: "accounts", text: "nowhere".into() });

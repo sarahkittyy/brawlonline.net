@@ -1,4 +1,4 @@
-//! A log line from a log call, as electron-log 5.4.3 makes it: the transforms of its file transport
+//! A log line from a log call, in main.log's line format (electron-log 5.4.3's): the transforms of its file transport
 //! (`removeStyles, format, concatFirstStringElements, toString`) and Node's `util.format`.
 
 use super::inspect::{format_with_options, InspectOptions, Js};
@@ -163,7 +163,7 @@ pub fn format_text(args: &[Arg]) -> String {
     format_with_options(InspectOptions { depth: 5, show_hidden: false }, &simplified)
 }
 
-/// utils/ipc.ts' `log.error(err)` of what an endpoint's handler threw (scope "ipc"): an Error as
+/// The "(ipc)" line of what an endpoint's handler threw (`log.error(err)`): an Error as
 /// its stack (here its first line: a Rust error has no JavaScript stack), an object or an array
 /// as `util.inspect` writes it (`{ code: 'SQLITE_MISMATCH' }`), anything else as its text
 /// (tests/golden/ipc_rejection.json).

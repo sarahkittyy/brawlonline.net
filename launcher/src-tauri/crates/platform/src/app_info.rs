@@ -1,4 +1,5 @@
-//! Who and where the app is: `ppo_core::AppInfo` as Electron's `app` reports it for this launcher.
+//! Who and where the app is: `ppo_core::AppInfo`, with the names and folders installed launchers
+//! have always had (their profile folder is found where they left it).
 
 use crate::paths::{self, SystemPaths};
 use ppo_common::product::PRODUCT_NAME;
@@ -8,16 +9,16 @@ use std::path::PathBuf;
 /// What the binary knows of itself.
 #[derive(Debug, Clone)]
 pub struct AppIdentity {
-    /// `app.isPackaged`: an installed launcher. (Electron: the executable is not named "electron".)
+    /// `app.isPackaged`: an installed launcher, not a development build.
     pub packaged: bool,
     /// `app.getVersion()`: release/app/package.json's version, which the build gives the binary.
     pub version: String,
-    /// `process.resourcesPath`, when it is not Electron's place for it (a development run, whose
+    /// `process.resourcesPath`, when it is not the default place for it (a development run, whose
     /// resources are in the checkout). `None`: `resources` beside the executable, or the bundle's.
     pub resources: Option<PathBuf>,
 }
 
-/// `app.getName()`: the product name; main.ts names an unpackaged run `<product>-dev`, so that it
+/// `app.getName()`: the product name; an unpackaged run is `<product>-dev`, so that it
 /// has its own profile folder apart from an installed copy's.
 pub fn app_name(packaged: bool) -> String {
     if packaged {
@@ -27,8 +28,8 @@ pub fn app_name(packaged: bool) -> String {
     }
 }
 
-/// The AppInfo from the system's folders: userData is `<appData>/<name>` and logs Electron's default,
-/// as before main.ts's test mode or anything else sets them.
+/// The AppInfo from the system's folders: userData is `<appData>/<name>` and logs the default place,
+/// as before test mode or anything else sets them.
 pub fn app_info_from(identity: &AppIdentity, platform: Platform, system: SystemPaths, locale: String, cwd: PathBuf) -> AppInfo {
     let name = app_name(identity.packaged);
     let user_data = paths::default_user_data(&system.app_data, &name);
@@ -57,8 +58,8 @@ pub fn app_info_from(identity: &AppIdentity, platform: Platform, system: SystemP
     }
 }
 
-/// The AppInfo of this process on this system. Nothing is created on disk (Electron creates the
-/// userData folder when it is first asked for: [`crate::startup`] does that at the same moment).
+/// The AppInfo of this process on this system. Nothing is created on disk ([`crate::startup`] makes
+/// the userData folder).
 pub fn app_info(identity: &AppIdentity) -> AppInfo {
     app_info_from(
         identity,

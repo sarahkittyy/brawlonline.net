@@ -1,6 +1,8 @@
-//! electron-log 5.4.3's file transport (src/node/transports/file) with the options the launcher
-//! leaves at their defaults: every line is appended at once (`sync: true`), UTF-8, the system's line
-//! end, and past `maxSize` (1 MiB) the file becomes `main.old.log` and a new one is begun.
+//! main.log's writer (electron-log 5.4.3's file transport, src/node/transports/file) with its
+//! default options: every line is appended at once (`sync: true`), UTF-8, the system's line
+//! end, and past `maxSize` (1 MiB) the file becomes `main.old.log` and a new one is begun. The
+//! rename is ppo-common's `node_fs::rename_sync`, libuv's (MoveFileExW on Windows): when another
+//! program holds main.old.log open shared for delete, the rename fails and the log keeps its end.
 
 use super::format::file_line;
 use super::time::local_time;
@@ -81,8 +83,8 @@ impl FileTransport {
         self.state.lock().unwrap().level = level.to_string();
     }
 
-    /// Writes a message that has passed the level filter. `report` gets what electron-log would
-    /// print on the console when the file gives trouble (`electron-log.transports.file: ...`).
+    /// Writes a message that has passed the level filter. `report` gets what is printed on the
+    /// console when the file gives trouble (`electron-log.transports.file: ...`).
     pub fn write(&self, message: &Message, label_length: usize, report: &dyn Fn(&str, Option<String>)) {
         let mut state = self.state.lock().unwrap();
         // getFile: the registry makes the folder and the file the first time.

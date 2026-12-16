@@ -1,12 +1,14 @@
-//! electron-log's `ipc` transport: what it sends the pages, as electron-log 5.4.3 sent it under the
-//! launcher's Electron (tests/golden/electron_log.json, the `ipc` of each case and `ipcCases`).
+//! The log's `ipc` transport: what it sends the pages, against the messages recorded from
+//! electron-log 5.4.3 (tests/golden/main_log.json, the `ipc` of each case and `ipcCases`: messages
+//! of the page that are not its logger's, a `__proto__` key, falsy values, index keys, data deeper
+//! than the transport's depth 3, and a call below the file's level).
 
 use ppo_platform::log::{ipc, Arg, Log, LogOptions, Message};
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
 
 fn golden() -> Value {
-    serde_json::from_str(include_str!("golden/electron_log.json")).expect("electron_log.json")
+    serde_json::from_str(include_str!("golden/main_log.json")).expect("main_log.json")
 }
 
 fn text<'a>(value: &'a Value, key: &str) -> &'a str {
@@ -36,7 +38,7 @@ fn take(sent: &Arc<Mutex<Vec<Value>>>) -> Vec<Value> {
     std::mem::take(&mut *sent.lock().unwrap())
 }
 
-/// The date of messages the main process dated when it got them (the golden run's clock was fixed).
+/// The date of messages the launcher dated when it got them (the recording's clock was fixed).
 fn dated(mut values: Vec<Value>, millis: i64) -> Vec<Value> {
     for value in &mut values {
         value["date"]["v"] = Value::from(millis);
@@ -46,20 +48,20 @@ fn dated(mut values: Vec<Value>, millis: i64) -> Vec<Value> {
 
 fn check(found: &mut Vec<String>, name: &str, expected: &Value, actual: Vec<Value>) {
     let actual = Value::Array(actual);
-    // Key order included: the page's electron-log reads the message's keys as they were sent.
+    // Key order included: the page's logger reads the message's keys as they were sent.
     if let Some(difference) = ppo_common::testing::json_difference(&actual, expected) {
         found.push(format!("--- {name}: {difference}\nexpected: {expected}\nactual:   {actual}"));
     }
 }
 
 #[test]
-fn the_pages_are_sent_what_electron_log_sent_them() {
+fn the_pages_are_sent_the_recorded_messages() {
     let golden = golden();
     let fixed = golden["fixedMillis"].as_i64().unwrap();
     let (log, sent) = capturing();
     let mut found = Vec::new();
 
-    // Every call of the main process, whatever the file's level.
+    // Every call of the launcher's own, whatever the file's level.
     let cases = golden["cases"].as_array().unwrap();
     for case in cases {
         let level = text(case, "level");
@@ -75,7 +77,7 @@ fn the_pages_are_sent_what_electron_log_sent_them() {
         check(&mut found, text(case, "name"), &case["ipc"], take(&sent));
     }
 
-    // The page's error reports are logged by the main process, and sent.
+    // The page's error reports are logged by the launcher, and sent.
     for case in golden["errorCases"].as_array().unwrap() {
         log.renderer_message(&case["message"]);
         check(&mut found, text(case, "name"), &case["ipc"], dated(take(&sent), fixed));
@@ -118,8 +120,7 @@ fn the_pages_are_sent_what_electron_log_sent_them() {
 }
 
 #[test]
-fn the_transport_is_on_where_the_old_launcher_had_it() {
-    // logger.isDev is !app.isPackaged; main.ts turns it off in development.
+fn the_transport_is_on_unpackaged_outside_development() {
     assert!(ipc::transport_on(false, false));
     assert!(!ipc::transport_on(true, false));
     assert!(!ipc::transport_on(false, true));

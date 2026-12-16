@@ -1,6 +1,6 @@
 //! The page's log calls. The page's logger (electron-log's renderer side, through the bridge's
-//! `window.__electronLog`) sends each call to the main process on the channel `__ELECTRON_LOG__`,
-//! and electron-log's main side (src/main/index.js) writes it to main.log like one of its own:
+//! `window.__electronLog`) sends each call to the launcher on the channel `__ELECTRON_LOG__`,
+//! which writes it to main.log like one of its own (as electron-log's src/main/index.js does):
 //! the same line format, the page's scope and date, no mark that it came from the page.
 //!
 //! The message arrives here as the bridge encodes it (launcher/src/tauri/codec.ts: `undefined`, a
@@ -21,10 +21,10 @@ pub const CHANNEL: &str = "__ELECTRON_LOG__";
 pub enum Outcome {
     /// It went to the log's transports.
     Logged,
-    /// It was the page reporting an error (`cmd: "errorHandler"`): logged, and electron-log would
-    /// now show this error box (`dialog.showErrorBox(title, content)`). The app shows it.
+    /// It was the page reporting an error (`cmd: "errorHandler"`): logged; the app shows this error
+    /// box (`dialog.showErrorBox(title, content)`).
     ErrorBox { title: String, content: String },
-    /// Not a message electron-log can write (no `data` list).
+    /// Not a message the log can write (no `data` list).
     Ignored,
 }
 
@@ -123,7 +123,7 @@ fn js_to_json(value: &Js) -> Value {
     }
 }
 
-/// One argument of the page's log call, as the main process's log takes it.
+/// One argument of the page's log call, as the launcher's log takes it.
 fn arg_of(value: &Value, console: bool) -> Arg {
     match through_json_for(value, console) {
         None => Arg::Undefined,
@@ -138,7 +138,7 @@ fn text_field(message: &Value, name: &str) -> Option<String> {
 }
 
 /// The page's message as the log's own: `{ ...message, date }`, and the level it was sent with (a
-/// level electron-log does not know is written as "info" and passes every filter). `None` when it
+/// level the log does not know is written as "info" and passes every filter). `None` when it
 /// has no `data` list. `now` is the date of a message that carries none the log can read.
 pub fn log_message(message: &Value, now: i64) -> Option<(Message, String)> {
     // const date = new Date(message.date); date.getTime() ? date : new Date()

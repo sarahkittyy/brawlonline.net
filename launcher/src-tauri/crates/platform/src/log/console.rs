@@ -1,10 +1,10 @@
-//! electron-log 5.4.3's console transport (src/node/transports/console.js): every line, as
+//! The console transport (electron-log 5.4.3's src/node/transports/console.js): every line, as
 //! `10:04:05.678 (scope) > text`, errors and warnings on stderr and the rest on stdout, the time and
 //! scope in the level's colour when the stream is a terminal.
 //!
 //! stdout and stderr can close while the launcher runs: the terminal that started the AppImage is
-//! closed, or whatever started it stops reading. main.ts turns the console transport off at the
-//! first failed write (each one was an uncaught error, player report 2026-10-13); so does this.
+//! closed, or whatever started it stops reading. The console transport is turned off at the first
+//! failed write (each one was an uncaught error, player report 2026-10-13).
 
 use super::format::console_line;
 use super::time::local_time;

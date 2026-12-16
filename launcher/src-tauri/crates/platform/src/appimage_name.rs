@@ -1,14 +1,15 @@
-//! Port of `main/appimage_name.ts`.
+//! An AppImage update keeps the running AppImage's file name.
 
 use ppo_core::Scope;
 use std::path::PathBuf;
 
 const LOG: Scope = Scope::new("");
 
-/// The part of electron-updater's AppImageUpdater that an update's install goes through.
+/// The part of the updater's AppImage install (electron-updater's AppImageUpdater, which ppo-main's
+/// update engine follows) that an update's install goes through.
 ///
-/// `installer_path` is the downloaded file (a getter on BaseUpdater). The original puts its own
-/// value over that getter for the length of one install and removes it after;
+/// `installer_path` is the downloaded file. The install puts its own value over it for the length
+/// of one install and removes it after;
 /// `set_installer_path(Some(..))` and `set_installer_path(None)` are those two steps.
 pub trait AppImageInstaller {
     type Options;
@@ -17,15 +18,15 @@ pub trait AppImageInstaller {
     fn do_install(&mut self, options: &Self::Options) -> bool;
 }
 
-/// Makes an AppImage update keep the file's name. electron-updater's AppImageUpdater moves the new
+/// Makes an AppImage update keep the file's name. The AppImage install moves the new
 /// version over the running AppImage only when its name holds no version; otherwise it saves it under
 /// the new version's name (Brawl-Online-0.2.5-x86_64.AppImage) and deletes the old file, which broke
 /// every start menu entry and Steam shortcut to it at each update (the website's button linked the
 /// versioned file until it linked BrawlOnline.AppImage). Giving the downloaded file the running
-/// AppImage's name first makes electron-updater replace that file in place: same path, new version.
+/// AppImage's name first makes the install replace that file in place: same path, new version.
 ///
-/// The original wraps `updater.doInstall`; here the wrapped call is this function: call it where
-/// `doInstall` was called. `app_image` is `process.env.APPIMAGE`.
+/// Call this where `doInstall` would be called: it wraps it. `app_image` is the `APPIMAGE`
+/// environment variable.
 pub fn do_install_keeping_app_image_name<U: AppImageInstaller>(updater: &mut U, options: &U::Options, app_image: Option<&str>) -> bool {
     let running = app_image.filter(|v| !v.is_empty()).map(PathBuf::from);
     let downloaded = updater.installer_path().filter(|p| !p.as_os_str().is_empty());
@@ -38,8 +39,7 @@ pub fn do_install_keeping_app_image_name<U: AppImageInstaller>(updater: &mut U, 
     let running_name = running.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let renamed = downloaded.parent().map(|dir| dir.join(&running_name)).unwrap_or_else(|| PathBuf::from(&running_name));
     if let Err(err) = ppo_common::node_fs::rename_sync(&downloaded, &renamed) {
-        // The original passes the Error as a second argument: the line ends with its stack, of which
-        // the first line is this.
+        // The line ends with the error as the log writes an Error: its stack's first line.
         LOG.warn(format!("Could not give the update the AppImage's name {running_name}: Error: {}", err.message));
         return updater.do_install(options);
     }
@@ -57,7 +57,7 @@ mod tests {
     use std::fs;
     use std::path::Path;
 
-    // electron-updater's AppImageUpdater.doInstall, as far as the name goes: the running file is
+    // The AppImage install (AppImageUpdater.doInstall), as far as the name goes: the running file is
     // replaced in place when the downloaded one has its name or its name holds no version, else the
     // new file goes next to it under the downloaded file's name.
     struct FakeUpdater {
@@ -172,7 +172,7 @@ mod tests {
     }
 
     #[test]
-    fn leaves_a_name_without_a_version_as_electron_updater_does() {
+    fn leaves_a_name_without_a_version_alone() {
         let d = Dirs::new("unversioned");
         let running = d.apps.join("BrawlOnline.AppImage");
         let downloaded = d.pending.join("Brawl-Online-0.2.5-x86_64.AppImage");

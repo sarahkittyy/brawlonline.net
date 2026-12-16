@@ -11,9 +11,10 @@
 //! Unpackaged and test-mode runs (development, staging builds next to a real install) don't
 //! register: they would take the links away from the installed launcher.
 //!
-//! Port of `main/url_scheme.ts`, and of what Electron 34's `app.isDefaultProtocolClient` and
-//! `app.setAsDefaultProtocolClient` do on Windows (shell/browser/browser_win.cc) and macOS
-//! (browser_mac.mm).
+//! On Windows and macOS the registration is done as Electron 34's `app.setAsDefaultProtocolClient`
+//! and `app.isDefaultProtocolClient` do it (shell/browser/browser_win.cc, browser_mac.mm), so it
+//! reads and replaces the entries installed launchers wrote. The macOS bundle's Info.plist must
+//! declare the scheme (`CFBundleURLTypes`): Launch Services only accepts a handler that declares it.
 
 use ppo_common::product::{APP_ID, PRODUCT_NAME, URL_SCHEME};
 use ppo_core::Scope;
@@ -92,14 +93,14 @@ fn register_linux(app_image_path: &str, data_home: &Path, xdg_mime: &dyn Fn(&[St
     Ok(())
 }
 
-/// The command Electron registers for a protocol on Windows: `"<exe>" "%1"`.
+/// The command registered for a protocol on Windows: `"<exe>" "%1"`.
 pub fn windows_launch_command(exe: &Path) -> String {
     format!("\"{}\" \"%1\"", exe.display())
 }
 
 #[cfg(windows)]
 pub mod windows {
-    //! `HKEY_CURRENT_USER\Software\Classes\<protocol>` as Electron writes and reads it:
+    //! `HKEY_CURRENT_USER\Software\Classes\<protocol>`, written and read as:
     //!
     //! ```text
     //! <protocol>
@@ -197,9 +198,10 @@ pub mod windows {
         }
     }
 
-    /// `app.setAsDefaultProtocolClient(protocol)` with `exe` as the launcher's executable. Electron
-    /// answers true whether or not the registry took the values (it tests the calls' results with
-    /// `FAILED`, which a Win32 error code never is): so does this.
+    /// `app.setAsDefaultProtocolClient(protocol)` with `exe` as the launcher's executable. Answers
+    /// true whether or not the registry took the values, as Electron's does (it tests the calls'
+    /// results with `FAILED`, which a Win32 error code never is), so main.log's "Registered for
+    /// brawlonline:// links: true" says nothing.
     pub fn set_as_default_protocol_client(protocol: &str, exe: &Path) -> bool {
         if protocol.is_empty() {
             return false;
@@ -222,7 +224,7 @@ pub mod windows {
         }
         let command_path = format!("Software\\Classes\\{protocol}\\shell\\open\\command");
         let Some(command_key) = open(&command_path) else { return false };
-        // A value that cannot be read is an empty string to Electron, which no command equals.
+        // A value that cannot be read is an empty string, which no command equals.
         read_value(&command_key, "").unwrap_or_default() == windows_launch_command(exe)
     }
 }
@@ -276,7 +278,7 @@ pub struct RegisterOptions {
     pub exe: PathBuf,
 }
 
-/// The original is asynchronous and main.ts does not wait for it: run this on a thread of its own.
+/// Nobody waits for it at the start: run this on a thread of its own.
 pub fn register_url_scheme(opts: &RegisterOptions) {
     if !opts.packaged || opts.test_mode {
         LOG.info(format!("Not registering {URL_SCHEME}:// links (unpackaged or test mode)"));
@@ -334,7 +336,7 @@ mod tests {
     }
 
     #[test]
-    fn the_desktop_entry_is_the_original_s_byte_for_byte() {
+    fn the_desktop_entry_is_the_recorded_one_byte_for_byte() {
         let golden: serde_json::Value = serde_json::from_str(include_str!("../tests/golden/url_scheme.json")).unwrap();
         assert_eq!(linux_desktop_file(), golden["desktopFile"].as_str().unwrap());
         let cases = golden["entries"].as_array().unwrap();
@@ -344,7 +346,7 @@ mod tests {
         }
     }
 
-    /// xdg-mime run as the original's execFile runs it, with stand-ins (shell scripts) for it.
+    /// xdg-mime run as Node's execFile runs it, with stand-ins (shell scripts) for it.
     #[cfg(unix)]
     #[test]
     fn xdg_mime_is_run_as_nodes_exec_file() {

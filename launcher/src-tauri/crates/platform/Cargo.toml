@@ -1,6 +1,6 @@
 [package]
 name = "ppo-platform"
-description = "What the launcher's main process took from Electron's app object and electron-log, and main.ts's start-up steps: who and where the app is, the log file, the checks before the modules are installed"
+description = "Who and where the launcher is (its name, version, system folders, locale), main.log, and the start-up steps before the modules are installed"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

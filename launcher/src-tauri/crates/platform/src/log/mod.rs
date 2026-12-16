@@ -1,17 +1,47 @@
-//! The launcher's log: electron-log 5.4.3's file and console transports as main.ts sets them up, so
-//! main.log reads as it always did (bug reports are read by people and tools that know its lines).
+//! The launcher's log: main.log and the console, in main.log's line format (electron-log 5.4.3's:
+//! its file and console transports, as the launcher sets them up), so bug reports read as they
+//! always did (people and tools know its lines).
 //!
 //! ```text
 //! [2026-12-13 10:04:05.678] [info]  (accounts)                     Accounts API: https://...
 //! [2026-12-13 10:04:05.678] [error]                                Could not ...
 //! ```
 //!
-//! * [`format`]: a line from a log call's arguments ([`Arg`]), as electron-log's transforms and
+//! * [`format`]: a line from a log call's arguments ([`Arg`]), as the format's transforms and
 //!   Node's `util.format` make it.
 //! * [`file`]: the file transport (main.log, main.old.log past 1 MiB, the level filter).
 //! * [`console`]: the console transport.
 //! * [`renderer`]: the page's log calls (`__ELECTRON_LOG__`).
 //! * [`Log`] puts them together as the app's [`ppo_core::log::Sink`]; [`install`] installs it.
+//!
+//! Other code logs through `ppo_core::Scope` (one text). A call with several arguments
+//! (`log.error("Could not ...:", err)`) writes the same line with
+//! `LOG.error(format_text(&["Could not ...:".into(), Arg::Error(stack)]))`, or goes to
+//! [`Log::log`] directly.
+//!
+//! What the lines cannot have:
+//!
+//! * A Rust error has no JavaScript stack: an `Arg::Error` for one is `Error: <message>` (or
+//!   `<Name>: <message>`), with no `    at ...` lines under it. So is a page error report that has a
+//!   message and no stack. A panic line is `Unhandled Error: <message>` and `    at
+//!   <file>:<line>:<column>` of the Rust source.
+//! * Every line is padded for the longest scope of the launcher's own ([`MAIN_SCOPE_LABEL_LENGTH`])
+//!   from the first line on.
+//! * A value that is in the argument list twice cannot be told apart (`Arg::Json` holds no shared
+//!   objects); a BigInt argument writes `123n`.
+//! * The console colours the time and the scope by level; values are plain. The console is turned
+//!   off at its first failed write.
+//! * [`inspect`]'s width of a character (for aligning lists of more than 6 items) uses the East
+//!   Asian wide ranges of Node's fallback, not ICU's table: rare wide or combining characters could
+//!   be aligned otherwise.
+//! * A page message whose `date` is a text other than `toISOString`'s form gets the present time.
+//!   A page message with a level the log does not know is written as `info` and passes the file's
+//!   level filter; a Map or a Set the page logs is `{}` on the console and has its entries in
+//!   main.log; in an `ipc` message that is not the page logger's, a `variables` that is a typed
+//!   array is not spread by index.
+//! * The workspace's `serde_json` has no `float_roundtrip`, so a number read from JSON can be one
+//!   step off (`123456789012345680000` reads as the double JavaScript writes as
+//!   `123456789012345670000`).
 
 pub mod console;
 pub mod file;
@@ -31,15 +61,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, RwLock};
 
 /// The longest scope label of the launcher's own (`Scope::new`): `replay_indexing_pool_manager`.
-/// main.log pads every scope to the longest one, in electron-log's line format, so every line has
+/// main.log pads every scope to the longest one, so every line has
 /// this padding (or a longer one, once the page has logged under a longer label).
 pub const MAIN_SCOPE_LABEL_LENGTH: usize = 28;
 
-/// electron-log's `levels`, most important first.
+/// The log's levels, most important first.
 pub const LEVELS: [&str; 6] = ["error", "warn", "info", "verbose", "debug", "silly"];
 
 /// `logger.compareLevels(passLevel, checkLevel)`: whether a message of `check_level` passes a
-/// transport set to `pass_level`. A level electron-log does not know passes.
+/// transport set to `pass_level`. A level the log does not know passes.
 pub fn compare_levels(pass_level: &str, check_level: &str) -> bool {
     let pass = LEVELS.iter().position(|l| *l == pass_level);
     let check = LEVELS.iter().position(|l| *l == check_level);
@@ -49,7 +79,7 @@ pub fn compare_levels(pass_level: &str, check_level: &str) -> bool {
     }
 }
 
-/// One message on its way to the transports (electron-log's `LogMessage`).
+/// One message on its way to the transports (`LogMessage`).
 #[derive(Debug, Clone)]
 pub struct Message {
     /// The level it is written with.
@@ -74,23 +104,23 @@ impl Message {
     }
 }
 
-/// How the log is set up at start (main.ts).
+/// How the log is set up at start.
 #[derive(Debug, Clone)]
 pub struct LogOptions {
     /// main.log's path: [`default_log_file`], or `<userData>/logs/main.log` in test mode
     /// (`log.transports.file.resolvePathFn`).
     pub file: PathBuf,
-    /// Whether this process writes the file. False while the old main process runs beside this one
-    /// and writes the same main.log itself (the "sidecar" of PORTING.md): two processes appending to
-    /// one file would each rotate it on their own count of its size.
+    /// Whether this process writes the file (false: the console only, and [`Log::file`] is
+    /// `None`). Two processes must not append to one main.log: each would rotate it on its own
+    /// count of its size.
     pub write_file: bool,
     /// `log.transports.file.level`: "info" in development and test mode, else "warn".
     pub file_level: Level,
-    /// `log.transports.console.level`: electron-log's default is "silly" (every line).
+    /// Whether the console gets every line.
     pub console: bool,
 }
 
-/// `log.transports.file.level` as main.ts sets it: test mode logs at info level too, so a test can
+/// main.log's level: test mode logs at info level too, so a test can
 /// read the Dolphin command line from main.log.
 pub fn file_level(is_development: bool, test_mode_active: bool) -> Level {
     if is_development || test_mode_active {
@@ -100,7 +130,7 @@ pub fn file_level(is_development: bool, test_mode_active: bool) -> Level {
     }
 }
 
-/// Where electron-log writes by default: `<app.getPath("userData")>/logs/main.log`, and on macOS
+/// Where main.log is by default: `<app.getPath("userData")>/logs/main.log`, and on macOS
 /// `~/Library/Logs/<app name>/main.log`.
 pub fn default_log_file(app: &ppo_core::AppInfo) -> PathBuf {
     match app.platform {
@@ -160,11 +190,10 @@ impl Log {
 
     /// Returns once every message begun before it (on any thread) is written to each transport.
     ///
-    /// electron-log writes a message on the main process's one thread, to the console and then to
-    /// the file (`writeFileSync`), before the next line of JavaScript runs: a process that ends has
-    /// written each of its lines everywhere or nowhere. Here lines are logged from many threads, so
-    /// a process that ends at once (`std::process::exit`) could cut one between the console and the
-    /// file; it calls this (or [`Log::end`]) first.
+    /// Lines are logged from many threads, so a process that ends at once (`std::process::exit`)
+    /// could cut one between the console and the file (seen in a second start: "Game asset cache" on
+    /// stdout, not in main.log). It calls this (or [`Log::end`], which also keeps any later line
+    /// from being begun) first, so each line is written everywhere or nowhere.
     pub fn flush(&self) {
         let state = self.in_flight.state.lock().unwrap();
         let _idle = self.in_flight.idle.wait_while(state, |state| state.count > 0).unwrap();
@@ -204,7 +233,7 @@ impl Log {
     }
 
     /// `logger.processMessage(message)`: to each transport whose level lets it through.
-    /// `filter_level` is the level the message was sent with (a level electron-log does not know
+    /// `filter_level` is the level the message was sent with (a level the log does not know
     /// passes every filter and is written as "info").
     pub fn process_message(&self, message: &Message, filter_level: &str) {
         let _in_flight = self.begin_message();
@@ -236,9 +265,9 @@ impl Log {
         }
     }
 
-    /// electron-log's `ipc` transport: on with a sender (the app's, which hands each message to
-    /// every window's page on [`ipc::CHANNEL`]), off with `None`. Off until set; the app turns it on
-    /// when [`crate::startup::Prepared::log_ipc`] says the old launcher had it on.
+    /// The `ipc` transport: on with a sender (the app's, which hands each message to every window's
+    /// page on [`ipc::CHANNEL`]), off with `None`. Off until set; the app turns it on when
+    /// [`crate::startup::Prepared::log_ipc`] says so.
     pub fn set_ipc(&self, sender: Option<ipc::Sender>) {
         *self.ipc.write().unwrap() = sender;
     }
@@ -252,10 +281,9 @@ impl Log {
 }
 
 impl Log {
-    /// electron-log's `errorHandler.handle(error, { errorName })` for an error nothing caught: the
-    /// line `Unhandled Error: ...` at error level. `stack` is what stands for the Error's stack.
-    /// (electron-log then showed the box "A JavaScript error occurred in the browser process" with
-    /// the stack; showing one is the app's.)
+    /// An error nothing caught (`errorHandler.handle(error, { errorName })`): the line
+    /// `Unhandled Error: ...` at error level. `stack` is what stands for the Error's stack. The app
+    /// shows the error box ("A JavaScript error occurred in the browser process").
     pub fn unhandled(&self, error_name: &str, stack: &str) {
         let error = Arg::Error(stack.to_string());
         let data = if error_name.is_empty() { vec![error] } else { vec![Arg::text(error_name), error] };
@@ -302,7 +330,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn filters_as_electron_log_does() {
+    fn filters_by_level() {
         assert!(compare_levels("warn", "error"));
         assert!(compare_levels("warn", "warn"));
         assert!(!compare_levels("warn", "info"));

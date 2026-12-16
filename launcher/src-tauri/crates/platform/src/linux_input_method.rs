@@ -8,8 +8,6 @@
 //! module (e.g. `PPO_GTK_IM_MODULE=ibus %command%` for an IME), or "keep" leaves GTK_IM_MODULE as is.
 //!
 //! SPDX-License-Identifier: GPL-3.0-or-later
-//!
-//! Port of `main/linux_input_method.ts`.
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum InputMethodChoice {

@@ -3,7 +3,7 @@
 //! (`NSSearchPathForDirectoriesInDomains`, `NSHomeDirectory`, `NSTemporaryDirectory`); for a launcher
 //! that is not sandboxed those answers are the fixed folders under the home folder written here.
 //!
-//! Not checked on a Mac: see PORT_NOTES.md.
+//! Not compared with a running program on a Mac (see the [`super`] docs).
 
 use super::SystemPaths;
 use std::path::{Path, PathBuf};
