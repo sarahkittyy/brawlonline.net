@@ -16,12 +16,14 @@
 #include <windows.h>
 #endif
 
+#include "AudioCommon/AudioCommon.h"
 #include "Core/Config/MainSettings.h"
 #include "Core/ConfigManager.h"
 #include "Core/Core.h"
 #include "Core/Debugger/PPCDebugInterface.h"
 #include "Core/Host.h"
 #include "Core/NetPlayProto.h"
+#include "Core/Rollback/ReplayPlayback.h"
 #include "Core/State.h"
 #include "Core/System.h"
 
@@ -98,6 +100,11 @@ bool Host::GetRenderFullFocus()
 void Host::SetRenderFocus(bool focus)
 {
   m_render_focus = focus;
+  // Background Audio off (Brawl Online's launcher setting), and always in a Multiview cell: the game
+  // is silent while its window is not in focus (docs/design/multiview.md §5).
+  const bool background = Config::Get(Config::MAIN_BACKGROUND_AUDIO) &&
+                          !Gprb::Replay::Playback::GetWindowPlacement().multiview;
+  AudioCommon::SetFocusMuted(Core::System::GetInstance(), !focus && !background);
   // The backend only records the request: the video thread switches the mode at its next frame.
   // This must not pause the emulation and wait for it here. The video thread can be in Present,
   // where DXGI leaving exclusive fullscreen sends a message to the render window and waits for

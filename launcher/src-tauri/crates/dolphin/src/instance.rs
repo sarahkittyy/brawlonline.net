@@ -643,6 +643,7 @@ impl PlaybackDolphinInstance {
                     this.chat_path(),
                     this.list_path(),
                     this.overlay_path(),
+                    this.window_path(),
                 ] {
                     if ppo_common::file_exists::file_exists(&file).await {
                         if let Err(err) = ppo_common::node_fs::unlink_path(&file).await {
@@ -729,6 +730,16 @@ impl PlaybackDolphinInstance {
 
     fn overlay_path(&self) -> String {
         format!("{}.overlay.json", self.0.comm_path)
+    }
+
+    fn window_path(&self) -> String {
+        format!("{}.window.json", self.0.comm_path)
+    }
+
+    /// Where its window sits (`<comm>.window.json`, ReplayPlayback.h's WindowPlacement): a Multiview cell's
+    /// place on screen, or none (null: the window is where its own settings put it).
+    pub async fn write_window(&self, window: Option<&Value>) -> Result<(), InstallError> {
+        write_json(&self.window_path(), window).await
     }
 
     /// The seek bar's launcher side (`<comm>.overlay.json`: its colour, the renders asked for from it), or none (null).

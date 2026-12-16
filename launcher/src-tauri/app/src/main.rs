@@ -24,6 +24,7 @@ mod linux;
 #[cfg(target_os = "macos")]
 mod mac;
 mod menu;
+mod multiview_window;
 mod protocols;
 mod shell;
 mod shutdown;

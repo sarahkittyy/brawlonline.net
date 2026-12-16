@@ -38,6 +38,7 @@ pub mod chain;
 pub mod ipc;
 pub mod js;
 pub mod live_game_file;
+pub mod multiview;
 pub mod setup;
 pub mod spectate_client;
 pub mod spectator_chat;

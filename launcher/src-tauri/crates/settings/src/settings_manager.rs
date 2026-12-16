@@ -346,6 +346,10 @@ impl SettingsManager {
         self.get().settings.enable_music
     }
 
+    pub fn get_background_audio(&self) -> bool {
+        self.get().settings.background_audio
+    }
+
     pub fn get_quick_chat(&self) -> Vec<String> {
         normalize_quick_chat(&self.setting_plain("quickChat"))
     }

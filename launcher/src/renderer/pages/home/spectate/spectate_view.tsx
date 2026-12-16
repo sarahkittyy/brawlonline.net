@@ -5,6 +5,7 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
 import CloudOffOutlinedIcon from "@mui/icons-material/CloudOffOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import GridViewOutlinedIcon from "@mui/icons-material/GridViewOutlined";
 import LandscapeOutlinedIcon from "@mui/icons-material/LandscapeOutlined";
 import LiveTvOutlinedIcon from "@mui/icons-material/LiveTvOutlined";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
@@ -35,6 +36,7 @@ import { TwitchGlyph, TwitchStreamCard } from "@/components/twitch/twitch";
 import { TwitchMessages } from "@/components/twitch/twitch.messages";
 import { useRowsShown } from "@/lib/hooks/use_rows_shown";
 import { usePlayerMenuOpener } from "@/lib/social/use_player_menu";
+import { useMultiviewDragContext } from "@/lib/spectate/use_multiview";
 import { useNow } from "@/lib/spectate/use_spectate";
 import { openTwitch } from "@/lib/twitch/use_twitch";
 import { getGameCharacterIcon } from "@/lib/utils";
@@ -97,6 +99,10 @@ export type SpectateViewProps = {
    * games' initials.
    */
   gameArt?: (game: string, size: number, round?: boolean) => React.ReactNode;
+  /** Multiview's window (docs/design/multiview.md) is open: its button looks pressed, and rows drag onto it. */
+  multiviewOpen?: boolean;
+  /** Opens Multiview's window (none: no button). */
+  onOpenMultiview?: () => void;
 };
 
 /** The games' pictures (SpectateViewProps.gameArt), for the rows without a prop each (LiveGameRow is memo). */
@@ -264,6 +270,8 @@ export const SpectateView = ({
   twitchCollapsed = false,
   onTwitchCollapsedChange,
   gameArt,
+  multiviewOpen = false,
+  onOpenMultiview,
 }: SpectateViewProps) => {
   const status = watchingStatus(watching);
   const streamOf = useMemo(() => new Map(streams.map((s) => [s.uid, s])), [streams]);
@@ -326,6 +334,18 @@ export const SpectateView = ({
               <h1 className={styles.title}>{ShellMessages.spectate()}</h1>
               {status && <div className={styles.watchStatus}>{status}</div>}
               <span className={styles.grow} />
+              {state.kind !== "logged-out" && onOpenMultiview && (
+                <Button
+                  size="small"
+                  color="secondary"
+                  variant={multiviewOpen ? "contained" : "outlined"}
+                  startIcon={<GridViewOutlinedIcon />}
+                  onClick={onOpenMultiview}
+                  data-testid="open-multiview"
+                >
+                  {Messages.multiview()}
+                </Button>
+              )}
               {state.kind !== "logged-out" && (
                 <Tooltip title={Messages.autoPlayTooltip()} placement="top" enterDelay={400} disableInteractive={true}>
                   <FormControlLabel
@@ -811,6 +831,8 @@ export const LiveGameRow = React.memo(function LiveGameRow({
   // (a mod's stage ids name its own stages: its own icons, from the player's card of it)
   const stageIconOf = useStageIcon(game.build);
   const stageIcon = stageIconOf(game.game.stageId);
+  // Dragged onto Multiview's window (docs/design/multiview.md), while it is open.
+  const drag = useMultiviewDragContext();
 
   return (
     <RowTooltip title={tooltip} placement="top" enterDelay={600} disableInteractive={true}>
@@ -819,7 +841,11 @@ export const LiveGameRow = React.memo(function LiveGameRow({
         className={clsx(styles.row, disabled && styles.disabled, watching && styles.watchingRow, fresh && styles.fresh)}
         aria-disabled={disabled || busy}
         data-stream={game.id}
+        onPointerDown={drag && !disabled ? (e) => drag.onPointerDown(e, game) : undefined}
         onClick={() => {
+          if (drag?.endedDrag()) {
+            return;
+          }
           if (!disabled && !busy && !watching) {
             onWatch(game);
           }
@@ -906,6 +932,9 @@ const FeaturedGame = ({
   const stageIcon = stageIconOf(game.game.stageId);
   const sides = sidesOf(game);
   const playing = game.game.state === "playing";
+  // Dragged onto Multiview's window (docs/design/multiview.md), while it is open.
+  const drag = useMultiviewDragContext();
+  const onPointerDown = drag ? (e: React.PointerEvent<HTMLElement>) => drag.onPointerDown(e, game) : undefined;
   const playersRef = useRef<HTMLDivElement>(null);
   const [wrapped, setWrapped] = useState(false);
   const who = sides.map((side) => side.map((p) => `${p.uid}:${p.displayName}`).join("&")).join("|");
@@ -978,7 +1007,7 @@ const FeaturedGame = ({
       size={card ? "small" : "medium"}
       className={styles.featuredWatch}
       disabled={busy || watching}
-      onClick={() => onWatch(game)}
+      onClick={() => !drag?.endedDrag() && onWatch(game)}
       startIcon={starting ? <CircularProgress color="inherit" size={card ? 14 : 16} /> : undefined}
       data-testid="featured-watch"
     >
@@ -989,7 +1018,12 @@ const FeaturedGame = ({
     // A card a little bigger than a stream's, as they are: the stage for a picture (its frame cut off), the clock
     // and the players watching in a pill on it, Watch in its corner; the players and the game under it.
     return (
-      <section className={styles.featuredCard} data-testid="featured-game" data-stream={game.id}>
+      <section
+        className={styles.featuredCard}
+        data-testid="featured-game"
+        data-stream={game.id}
+        onPointerDown={onPointerDown}
+      >
         <div className={styles.cardPicture}>
           {stageIcon ? (
             <img className={styles.cardStage} src={stageIcon} alt="" draggable={false} />
@@ -1010,7 +1044,12 @@ const FeaturedGame = ({
     );
   }
   return (
-    <section className={styles.featured} data-testid="featured-game" data-stream={game.id}>
+    <section
+      className={styles.featured}
+      data-testid="featured-game"
+      data-stream={game.id}
+      onPointerDown={onPointerDown}
+    >
       {stageIcon ? (
         <img className={styles.featuredStage} src={stageIcon} alt="" />
       ) : (

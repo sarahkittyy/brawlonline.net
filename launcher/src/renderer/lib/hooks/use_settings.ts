@@ -86,6 +86,7 @@ export const useOfflineInputDelay = () => useSetting("offlineInputDelay");
 export const useLastOnlineInputDelay = () => useSetting("lastOnlineInputDelay");
 
 export const useEnableMusic = () => useSetting("enableMusic");
+export const useBackgroundAudio = () => useSetting("backgroundAudio");
 export const useDisableChat = () => useSetting("disableChat");
 export const useQuickChat = () => useSetting("quickChat");
 export const useInputDisplay = () => useSetting("inputDisplay");

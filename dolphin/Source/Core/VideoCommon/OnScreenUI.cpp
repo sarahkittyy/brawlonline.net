@@ -17,6 +17,7 @@
 #include "Core/Config/GraphicsSettings.h"
 #include "Core/Config/MainSettings.h"
 #include "Core/Config/NetplaySettings.h"
+#include "Core/Host.h"
 #include "BrawlOnline/Config/OnlineSettings.h"
 #include "Core/Movie.h"
 #include "Core/System.h"
@@ -76,6 +77,7 @@ void SetUIHooks()
     return BrawlOnline::UI::Rect{r.left, r.top, r.right, r.bottom};
   };
   hooks.show_messages = [] { return Config::Get(Config::MAIN_OSD_MESSAGES); };
+  hooks.window_focused = [] { return Host_RendererHasFocus(); };
   hooks.block_keyboard_mouse = [](bool blocked) {
     ciface::Core::SetKeyboardMouseBlocked(blocked);
   };

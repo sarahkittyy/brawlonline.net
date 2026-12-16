@@ -3,6 +3,8 @@
 
 #include "AudioCommon/AudioCommon.h"
 
+#include <atomic>
+
 #include <fmt/chrono.h>
 #include <fmt/format.h>
 
@@ -162,6 +164,24 @@ bool SupportsVolumeChanges(std::string_view backend)
   return backend == BACKEND_CUBEB || backend == BACKEND_OPENAL || backend == BACKEND_WASAPI;
 }
 
+static std::atomic<bool> s_playback_muted{false};
+static std::atomic<bool> s_focus_muted{false};
+
+void SetPlaybackMuted(Core::System& system, bool muted)
+{
+  if (s_playback_muted.exchange(muted) != muted)
+    UpdateSoundStream(system);
+}
+
+void SetFocusMuted(Core::System& system, bool muted)
+{
+  if (s_focus_muted.exchange(muted) == muted)
+    return;
+  NOTICE_LOG_FMT(CORE, "Audio: {}", muted ? "window out of focus, silent (Background Audio off)" :
+                                            "window in focus");
+  UpdateSoundStream(system);
+}
+
 void UpdateSoundStream(Core::System& system)
 {
   SoundStream* sound_stream = system.GetSoundStream();
@@ -170,7 +190,7 @@ void UpdateSoundStream(Core::System& system)
   {
     const bool muted = Config::Get(Config::MAIN_AUDIO_MUTED);
     const int volume = muted ? 0 : Config::Get(Config::MAIN_AUDIO_VOLUME);
-    sound_stream->SetVolume(volume);
+    sound_stream->SetVolume(s_playback_muted || s_focus_muted ? 0 : volume);
     // In the log a bug report sends (the AUDIO log is off there): a player's "the sound went
     // mute" shows whether the volume did (a hotkey: Down is volume down, with no on-screen
     // message when those are off).

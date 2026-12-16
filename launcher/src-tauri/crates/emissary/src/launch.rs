@@ -218,6 +218,18 @@ fn is_key_line(line: &str, key: &str) -> bool {
     line.trim_start_matches(is_white_space).strip_prefix(key).is_some_and(|rest| rest.trim_start_matches(is_white_space).starts_with('='))
 }
 
+/// Sets `key = value` in `[section]` of the Config.toml in `user_data` (made when there is none): the launcher's
+/// settings the recomp reads at its start (Background Audio).
+pub async fn set_config_value(user_data: &str, section: &str, key: &str, value: &str) -> EmissaryResult<()> {
+    let config = node_path::join(&[user_data, "Config.toml"]);
+    let existing = tokio::fs::read(&config).await.map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+    let text = set_toml_value(&existing, section, key, value);
+    if text == existing {
+        return Ok(());
+    }
+    tokio::fs::write(&config, &text).await.map_err(|e| EmissaryError::io(&e, "open", &config))
+}
+
 /// Sets `key = value` in `[section]` of a TOML text (adding either), leaving every other line as it was.
 pub fn set_toml_value(text: &str, section: &str, key: &str, value: &str) -> String {
     let mut lines = if text.is_empty() { Vec::new() } else { split_lines(text) };

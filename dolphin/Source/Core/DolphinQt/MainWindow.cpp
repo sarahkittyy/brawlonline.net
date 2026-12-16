@@ -46,6 +46,7 @@
 #include <qpa/qplatformnativeinterface.h>
 #endif
 
+#include "AudioCommon/AudioCommon.h"
 #include "Common/Config/Config.h"
 #include "Common/CommonPaths.h"
 #include "Common/FileUtil.h"
@@ -309,6 +310,14 @@ MainWindow::MainWindow(Core::System& system, std::unique_ptr<BootParameters> boo
     return true;
   });
 
+  // A Multiview cell (docs/design/multiview.md): the launcher places the game's window.
+  if (Gprb::Replay::Playback::Following())
+  {
+    auto* window_timer = new QTimer(this);
+    connect(window_timer, &QTimer::timeout, this, &MainWindow::ApplyWindowPlacement);
+    window_timer->start(50);
+  }
+
   // The launcher's controller menu asked for the Controllers settings over a Brawl Mods room's
   // game ("Configure", Online::ModsRoom).
   auto* mods_configure_timer = new QTimer(this);
@@ -513,7 +522,9 @@ MainWindow::~MainWindow()
     settings.setValue(QStringLiteral("mainwindow/geometry"), saveGeometry());
   }
 
-  settings.setValue(QStringLiteral("renderwidget/geometry"), m_render_widget_geometry);
+  // (A Multiview cell's place is the launcher's, not the replay window's own next time.)
+  if (!Gprb::Replay::Playback::GetWindowPlacement().multiview)
+    settings.setValue(QStringLiteral("renderwidget/geometry"), m_render_widget_geometry);
 
   Config::Save();
 }
@@ -1688,7 +1699,9 @@ void MainWindow::ShowRenderWidget()
   SetFullScreenResolution(false);
   Host::GetInstance()->SetRenderFullscreen(false);
 
-  if (Config::Get(Config::MAIN_RENDER_TO_MAIN))
+  // (A Multiview cell's game is a window of its own, wherever Render to Main Window is on.)
+  if (Config::Get(Config::MAIN_RENDER_TO_MAIN) &&
+      !Gprb::Replay::Playback::GetWindowPlacement().multiview)
   {
     // If we're rendering to main, add it to the stack and update our title when necessary.
     m_rendering_to_main = true;
@@ -1705,9 +1718,49 @@ void MainWindow::ShowRenderWidget()
     // Otherwise, just show it.
     m_rendering_to_main = false;
 
-    m_render_widget->showNormal();
-    m_render_widget->restoreGeometry(m_render_widget_geometry);
+    // A Multiview cell: no frame, where the launcher puts it (ApplyWindowPlacement, from its first
+    // showing). The flag is set before the window is made, so its handle stays the one the video
+    // backend gets.
+    m_window_seq = 0;
+    if (Gprb::Replay::Playback::GetWindowPlacement().multiview)
+    {
+      m_render_widget->setWindowFlag(Qt::FramelessWindowHint, true);
+      m_render_widget->showNormal();
+      ApplyWindowPlacement();
+      // Opened without the keyboard: silent until it gets it (no focus event comes before then).
+      AudioCommon::SetFocusMuted(m_system, !m_render_widget->isActiveWindow());
+    }
+    else
+    {
+      m_render_widget->showNormal();
+      m_render_widget->restoreGeometry(m_render_widget_geometry);
+    }
   }
+}
+
+void MainWindow::ApplyWindowPlacement()
+{
+  const auto place = Gprb::Replay::Playback::GetWindowPlacement();
+  if (place.seq == m_window_seq || m_rendering_to_main || m_render_widget == nullptr ||
+      !m_render_widget->isVisible() || m_render_widget->isFullScreen())
+  {
+    return;
+  }
+  m_window_seq = place.seq;
+  const bool raise = place.raise != m_window_raise;
+  m_window_raise = place.raise;
+  if (!place.set)
+    return;
+#ifdef _WIN32
+  // The launcher's rectangle is in physical pixels, as Windows' own calls are (Qt's are scaled).
+  const HWND hwnd = reinterpret_cast<HWND>(m_render_widget->winId());
+  SetWindowPos(hwnd, raise ? HWND_TOP : nullptr, place.x, place.y, place.width, place.height,
+               SWP_NOACTIVATE | (raise ? 0 : SWP_NOZORDER));
+#else
+  m_render_widget->setGeometry(place.x, place.y, place.width, place.height);
+  if (raise)
+    m_render_widget->raise();
+#endif
 }
 
 void MainWindow::HideRenderWidget(bool reinit, bool is_exit)

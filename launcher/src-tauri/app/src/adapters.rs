@@ -106,6 +106,11 @@ impl SpectateSettings for SpectateSettingsOf {
         // (Nothing takes it off: the subscription is dropped, which leaves the listener on.)
         let _ = self.0.on_setting_change("disableChat", move |_, _| listener());
     }
+
+    /// `settingsManager.getRootSlpPath()`
+    fn get_root_slp_path(&self) -> String {
+        self.0.get_root_slp_path()
+    }
 }
 
 /// The accounts manager's error as ppo-dolphin-mods' setup reads it: `code`, `status` (it looks for

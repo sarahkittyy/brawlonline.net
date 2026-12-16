@@ -1,7 +1,7 @@
 import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
-import type { LiveList, SpectateState, WatchResult } from "./types";
+import type { LiveList, MultiviewState, SpectateState, WatchResult } from "./types";
 
 export const ipc_spectateList = makeEndpoint.main("spectate_list", <{ uid: string }>_, <{ list: LiveList }>_);
 
@@ -27,9 +27,36 @@ export const ipc_spectateSetAutoPlayGames = makeEndpoint.main(
   <SuccessPayload>_,
 );
 
+// Multiview (docs/design/multiview.md)
+
+export const ipc_multiviewOpen = makeEndpoint.main("multiview_open", <EmptyPayload>_, <SuccessPayload>_);
+
+export const ipc_multiviewDragStart = makeEndpoint.main(
+  "multiview_dragStart",
+  <{ uid: string; stream: string }>_,
+  <{ open: boolean }>_,
+);
+
+export const ipc_multiviewDragEnd = makeEndpoint.main(
+  "multiview_dragEnd",
+  <{ drop: boolean }>_,
+  <{ cell: number | null }>_,
+);
+
+export const ipc_multiviewGetState = makeEndpoint.main(
+  "multiview_getState",
+  <EmptyPayload>_,
+  <{ state: MultiviewState }>_,
+);
+
 // Events
 
 export const ipc_spectateStateChangedEvent = makeEndpoint.renderer(
   "spectate_stateChanged",
   <{ state: SpectateState }>_,
+);
+
+export const ipc_multiviewStateChangedEvent = makeEndpoint.renderer(
+  "multiview_stateChanged",
+  <{ state: MultiviewState }>_,
 );

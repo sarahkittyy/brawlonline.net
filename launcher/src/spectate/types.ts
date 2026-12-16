@@ -86,6 +86,12 @@ export type SpectateState = {
 
 export type WatchResult = { ok: true } | { ok: false; message: string };
 
+/** Multiview (docs/design/multiview.md): a window of up to four spectated games, filled by dragging Spectate's rows. */
+export type MultiviewState = {
+  /** Its window is open (a row can be dragged onto it). */
+  open: boolean;
+};
+
 export type SpectateApi = {
   list(uid: string): Promise<LiveList>;
   /** Watches `stream` in the playback Dolphin (switching what it plays, if it is open). */
@@ -96,4 +102,12 @@ export type SpectateApi = {
   /** The games Spectate's games filter picked (liveGameOf's ids), none for every game: Auto play picks only theirs. */
   setAutoPlayGames(games: readonly string[]): Promise<void>;
   onStateChange(handle: (state: SpectateState) => void): () => void;
+  /** Opens Multiview's window (or brings it forward). */
+  openMultiview(): Promise<void>;
+  /** A row's drag toward Multiview starts: false when its window isn't open. */
+  multiviewDragStart(uid: string, stream: string): Promise<boolean>;
+  /** The drag is over; with `drop`, its game goes to the cell under the pointer (its index, null for none). */
+  multiviewDragEnd(drop: boolean): Promise<number | null>;
+  getMultiviewState(): Promise<MultiviewState>;
+  onMultiviewStateChange(handle: (state: MultiviewState) => void): () => void;
 };

@@ -8,6 +8,7 @@ import { useLibrary } from "@/lib/home_games/use_library";
 import { useLocalStorage } from "@/lib/hooks/use_local_storage";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
 import { useToasts } from "@/lib/hooks/use_toasts";
+import { MultiviewDragContext, useMultiviewDrag, useMultiviewState } from "@/lib/spectate/use_multiview";
 import { useLiveGames, useSpectateState } from "@/lib/spectate/use_spectate";
 import { ensureWatchGame } from "@/lib/spectate/watch_game";
 import { useTwitchLink, useTwitchStreams } from "@/lib/twitch/use_twitch";
@@ -35,6 +36,8 @@ export const Spectate = React.memo(function Spectate() {
   const { showError } = useToasts();
   const { modsService } = useServices();
   const watching = useSpectateState();
+  const multiview = useMultiviewState();
+  const drag = useMultiviewDrag(uid, multiview.open);
   const [autoPlay, setAutoPlay] = useLocalStorage(AUTO_PLAY_STORAGE_KEY, false);
   const [sort, setSort] = useLocalStorage<LiveSort>(SORT_STORAGE_KEY, "newest");
   const [twitchCollapsed, setTwitchCollapsed] = useLocalStorage(TWITCH_COLLAPSED_STORAGE_KEY, false);
@@ -104,31 +107,35 @@ export const Spectate = React.memo(function Spectate() {
 
   return (
     <div className={styles.page}>
-      <SpectateView
-        showFeatured={true}
-        state={state}
-        uid={uid}
-        watching={watching}
-        startingId={startingId}
-        autoPlay={autoPlay}
-        onAutoPlayChange={setAutoPlay}
-        onPickedGamesChange={onPickedGamesChange}
-        onWatch={onWatch}
-        onRetry={() => void query.refetch()}
-        onLogIn={openLogin}
-        freshIds={freshIds}
-        sort={sort === "elo" ? "elo" : "newest"}
-        onSortChange={setSort}
-        streams={streams}
-        twitchAction={
-          twitch?.available && !twitch.linked ? (
-            <TwitchConnectButton variant="text" className={twitchStyles.rowConnect} />
-          ) : null
-        }
-        twitchCollapsed={twitchCollapsed}
-        onTwitchCollapsedChange={setTwitchCollapsed}
-        gameArt={gameArt}
-      />
+      <MultiviewDragContext.Provider value={drag}>
+        <SpectateView
+          showFeatured={true}
+          state={state}
+          uid={uid}
+          watching={watching}
+          startingId={startingId}
+          autoPlay={autoPlay}
+          onAutoPlayChange={setAutoPlay}
+          onPickedGamesChange={onPickedGamesChange}
+          onWatch={onWatch}
+          onRetry={() => void query.refetch()}
+          onLogIn={openLogin}
+          freshIds={freshIds}
+          sort={sort === "elo" ? "elo" : "newest"}
+          onSortChange={setSort}
+          streams={streams}
+          twitchAction={
+            twitch?.available && !twitch.linked ? (
+              <TwitchConnectButton variant="text" className={twitchStyles.rowConnect} />
+            ) : null
+          }
+          twitchCollapsed={twitchCollapsed}
+          onTwitchCollapsedChange={setTwitchCollapsed}
+          gameArt={gameArt}
+          multiviewOpen={multiview.open}
+          onOpenMultiview={() => void window.launcher.spectate.openMultiview()}
+        />
+      </MultiviewDragContext.Provider>
     </div>
   );
 });

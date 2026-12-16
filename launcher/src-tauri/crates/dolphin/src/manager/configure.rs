@@ -189,6 +189,7 @@ impl DolphinManager {
             // Only the games this PC plays: replays and spectated games are played by their recordings.
             offline_input_delay: Some(JsNumber(if netplay { f64::from(s.get_offline_delay_frames(false)) } else { 0.0 })),
             enable_music: Some(s.get_enable_music()),
+            background_audio: Some(s.get_background_audio()),
             disable_chat: Some(s.get_disable_chat()),
             // Only the games this PC plays: replays, spectated games and clips draw the whole stage.
             potato_mode: Some(netplay && s.get_potato_mode()),

@@ -401,6 +401,22 @@ describe("SpectateView", () => {
     expect(onAutoPlayChange).toHaveBeenCalledWith(true);
   });
 
+  it("opens Multiview from its button, pressed while its window is open", () => {
+    const onOpenMultiview = vi.fn();
+    const v = view({ kind: "ready", games }, { onOpenMultiview });
+    const button = v.getByTestId("open-multiview");
+    expect(button.textContent).toBe(Messages.multiview());
+    expect(button.className).toMatch(/outlined/i);
+    fireEvent.click(button);
+    expect(onOpenMultiview).toHaveBeenCalledTimes(1);
+    cleanup();
+    const open = view({ kind: "ready", games }, { onOpenMultiview, multiviewOpen: true });
+    expect(open.getByTestId("open-multiview").className).toMatch(/contained/i);
+    cleanup();
+    // Without it (the list's own tests, the logged-out page): no button.
+    expect(view({ kind: "ready", games }).queryByTestId("open-multiview")).toBeNull();
+  });
+
   it("puts ended streams at the bottom with a red ENDED, still watchable", () => {
     const onWatch = vi.fn();
     const ended = game("dddddddddddd", "2026-10-14T02:09:00Z", {

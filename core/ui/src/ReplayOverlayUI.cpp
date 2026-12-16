@@ -19,6 +19,7 @@
 #include "BrawlOnline/Online/GameSetup.h"
 #include "BrawlOnline/Rollback/GameplaySession.h"
 #include "Core/Rollback/ReplayPlayback.h"
+#include "BrawlOnline/UI/Hooks.h"
 #include "BrawlOnline/UI/OnScreenDisplay.h"
 
 namespace VideoCommon::ReplayOverlayUI
@@ -31,6 +32,8 @@ std::atomic<bool> s_hidden{false};
 ImFont* s_font = nullptr;
 ImVec2 s_last_mouse{-1, -1};
 Clock::time_point s_mouse_moved{};
+// The engine's window had the focus at the last frame drawn (UI::Hooks::window_focused).
+bool s_was_focused = true;
 // A drag on the bar: where it would seek (the seek happens on release).
 bool s_dragging = false;
 float s_drag_at = 0;
@@ -316,6 +319,26 @@ void IconX(ImDrawList* dl, ImVec2 c, float s, ImU32 col)
   const float t = std::max(1.5f, s * 0.11f);
   dl->AddLine(ImVec2(c.x - k, c.y - k), ImVec2(c.x + k, c.y + k), col, t);
   dl->AddLine(ImVec2(c.x - k, c.y + k), ImVec2(c.x + k, c.y - k), col, t);
+}
+
+// Zoom (corners pointing out) or back (pointing in): a Multiview cell's.
+void IconZoom(ImDrawList* dl, ImVec2 c, float s, ImU32 col, bool in)
+{
+  const float t = std::max(1.5f, s * 0.11f);
+  const float k = s * 0.36f;  // the corners' distance from the centre
+  const float a = s * 0.2f;   // their arms
+  for (int sx = -1; sx <= 1; sx += 2)
+  {
+    for (int sy = -1; sy <= 1; sy += 2)
+    {
+      // Out: each corner at the outside, its arms pointing in; in: at the inside, pointing out.
+      const float r = in ? k - a : k;
+      const float arm = in ? a : -a;
+      const ImVec2 corner(c.x + sx * r, c.y + sy * r);
+      const ImVec2 pts[] = {ImVec2(corner.x + sx * arm, corner.y), corner, ImVec2(corner.x, corner.y + sy * arm)};
+      dl->AddPolyline(pts, 3, col, ImDrawFlags_None, t);
+    }
+  }
 }
 
 // ---- Widgets ----
@@ -652,6 +675,40 @@ void Pill(const Gprb::Session::PlaybackInfo& info, const Gprb::Replay::Playback:
   }
   ImGui::End();
 }
+// A Multiview cell (docs/design/multiview.md): zoom (or back) and close at the top left, shown as
+// the overlay is after the mouse moves, also while the cell waits for its game.
+void MultiviewButtons(float scale, Clock::time_point now)
+{
+  const auto place = Gprb::Replay::Playback::GetWindowPlacement();
+  if (!place.multiview || now - s_mouse_moved >= SHOW_AFTER_MOUSE)
+    return;
+  const float btn = 34.0f * scale;
+  const float gap = 6.0f * scale;
+  const ImVec2 p0(14.0f * scale, 14.0f * scale);
+  const ImVec2 size(btn * 2.0f + gap + 8.0f * scale, btn + 8.0f * scale);
+  ImGui::SetNextWindowPos(p0, ImGuiCond_Always);
+  ImGui::SetNextWindowSize(size, ImGuiCond_Always);
+  if (BeginBare("##ReplayOverlayMultiview"))
+  {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddRectFilled(p0, ImVec2(p0.x + size.x, p0.y + size.y), PANEL, 8.0f * scale);
+    const float inset = 4.0f * scale;
+    const bool zoomed = place.zoomed;
+    if (IconButton("##multiviewzoom", ImVec2(p0.x + inset, p0.y + inset), btn, true,
+                   zoomed ? "Zoom out" : "Zoom in",
+                   [zoomed](ImDrawList* d, ImVec2 c, float sz, ImU32 col) { IconZoom(d, c, sz, col, zoomed); },
+                   scale))
+    {
+      Send([] { Gprb::Replay::Playback::RequestMultiview(Gprb::Replay::Playback::MultiviewAction::Zoom); });
+    }
+    if (IconButton("##multiviewclose", ImVec2(p0.x + inset + btn + gap, p0.y + inset), btn, true, "Close", IconX,
+                   scale))
+    {
+      Send([] { Gprb::Replay::Playback::RequestMultiview(Gprb::Replay::Playback::MultiviewAction::Close); });
+    }
+  }
+  ImGui::End();
+}
 }  // namespace
 
 void ToggleHidden()
@@ -674,6 +731,21 @@ void Display(float scale)
     info = s_last_info;
   else
     s_last_info = info;
+  const ImGuiIO& io = ImGui::GetIO();
+  const auto now = Clock::now();
+  if (io.MousePos.x != s_last_mouse.x || io.MousePos.y != s_last_mouse.y)
+  {
+    s_last_mouse = io.MousePos;
+    s_mouse_moved = now;
+  }
+  // A click that brought the window to the front (the engine's window was not focused the frame
+  // before) only focuses it: a Multiview cell's game takes the sound then, and pauses at the next
+  // click (Sarah's board, 2026-12-16).
+  const auto& hooks = BrawlOnline::UI::GetHooks();
+  const bool focused = !hooks.window_focused || hooks.window_focused();
+  const bool focus_click = io.MouseClicked[0] && !s_was_focused;
+  s_was_focused = focused;
+  MultiviewButtons(scale, now);
   if (!info.active)
   {
     s_dragging = false;
@@ -685,13 +757,6 @@ void Display(float scale)
   // (A clip is of one replay: another one armed, e.g. a spectated set's next game, ends it.)
   if (s_clip_mode && (info.title != s_clip_title || info.first != s_clip_first))
     EndClipMode();
-  const ImGuiIO& io = ImGui::GetIO();
-  const auto now = Clock::now();
-  if (io.MousePos.x != s_last_mouse.x || io.MousePos.y != s_last_mouse.y)
-  {
-    s_last_mouse = io.MousePos;
-    s_mouse_moved = now;
-  }
   // A click on the game (not on the overlay) pauses or plays, whether the overlay shows or not.
   // A double click (Dolphin's fullscreen) is two clicks: it toggles twice. Held at the end, where
   // Play ends the replay, a click does nothing (the button and Space still end it). Catching up to
@@ -699,7 +764,7 @@ void Display(float scale)
   // Not a click on another window (the chat, drawn before this, has already made the item under it
   // active, which IsWindowHovered alone takes as not hovered), nor one that closes a menu.
   const bool catching_up = info.live && !info.ended && info.catching_up;
-  if (io.MouseClicked[0] && !s_dragging && !info.at_end &&
+  if (io.MouseClicked[0] && !focus_click && !s_dragging && !info.at_end &&
       !ImGui::IsWindowHovered(ImGuiHoveredFlags_AnyWindow |
                               ImGuiHoveredFlags_AllowWhenBlockedByActiveItem |
                               ImGuiHoveredFlags_AllowWhenBlockedByPopup) &&

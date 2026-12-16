@@ -53,6 +53,15 @@ pub trait SpectateDolphin: Send + Sync {
     fn is_playback_open(&self, id: &str) -> bool;
     /// `dolphinManager.closePlaybackDolphin(id)`.
     fn close_playback_dolphin(&self, id: &str);
+    /// `dolphinManager.setPlaybackWindow(id, window)`: where its window sits (a Multiview cell's,
+    /// `<comm>.window.json`), kept for the instance started later; none forgets it.
+    fn set_playback_window(&self, _id: &str, _window: Option<Value>) -> BoxFuture<'static, ()> {
+        Box::pin(async {})
+    }
+    /// Its process id while it runs.
+    fn playback_pid(&self, _id: &str) -> Option<u32> {
+        None
+    }
 }
 
 /// What the spectate module calls of the settings manager.
@@ -63,6 +72,10 @@ pub trait SpectateSettings: Send + Sync {
     fn get_close_dolphin_after_spectating(&self) -> bool;
     /// `settingsManager.onSettingChange("disableChat", listener)`: the listener lives as long as the app.
     fn on_disable_chat_change(&self, listener: Box<dyn Fn() + Send + Sync>);
+    /// `settingsManager.getRootSlpPath()`: the replays folder (Multiview Replays is in it).
+    fn get_root_slp_path(&self) -> String {
+        String::new()
+    }
 }
 
 /// What `setupSpectateIpc` took.
@@ -82,7 +95,7 @@ fn null_payload() -> Value {
 }
 
 /// `async ({ first, ... }) =>`: destructuring a payload the page did not send, or `null`, throws.
-fn destructure(payload: &Value, first: &str) -> IpcResult<()> {
+pub(crate) fn destructure(payload: &Value, first: &str) -> IpcResult<()> {
     if payload.is_null() {
         return Err(IpcError::named("TypeError", format!("Cannot destructure property '{first}' of 'undefined' as it is undefined.")));
     }
@@ -94,7 +107,7 @@ fn destructure(payload: &Value, first: &str) -> IpcResult<()> {
 
 /// A main endpoint's handler as the IPC wrapper (ppo_common::js_payload::hashed) runs it: after the handler, the payload is
 /// written as JSON for its hash, which fails for a BigInt in it (the handler has run by then).
-fn handle<O, F, Fut>(registry: &mut Registry, channel: &str, handler: F)
+pub(crate) fn handle<O, F, Fut>(registry: &mut Registry, channel: &str, handler: F)
 where
     O: Serialize + 'static,
     F: Fn(Value) -> Fut + Send + Sync + 'static,
@@ -119,39 +132,29 @@ fn mod_release_key(build: &Value) -> String {
     format!("{MOD_RELEASE_PREFIX}{}", string_of(build))
 }
 
-/// Sets the module up. Its error is `dolphinManager.spectateDir()`'s, asked first: nothing is
-/// registered then.
-pub fn setup(registry: &mut Registry, events: Events, deps: SpectateSetup) -> IpcResult<SpectateClient> {
-    setup_with_http(registry, events, deps, None)
+/// What every spectate client of the module is made of: the main one (`playback`) and Multiview's
+/// cells (multiview.rs), each with its own playback instance and chat.
+#[derive(Clone)]
+pub(crate) struct Parts {
+    pub base_url: String,
+    pub user_agent: String,
+    pub session_token: Arc<dyn Fn(String) -> BoxFuture<'static, Option<String>> + Send + Sync>,
+    pub dolphin: Arc<dyn SpectateDolphin>,
+    pub settings: Arc<dyn SpectateSettings>,
+    pub http: Option<Arc<ppo_http::undici::Fetch>>,
 }
 
-/// `setup` with the client the requests are made with (none: `ppo_common::node_fetch::global()`), as
-/// `SpectateClientDeps::http`: the tests' stand-in server is not reached as a real one is.
-pub fn setup_with_http(
-    registry: &mut Registry,
-    events: Events,
-    deps: SpectateSetup,
-    http: Option<Arc<ppo_http::undici::Fetch>>,
-) -> IpcResult<SpectateClient> {
-    let SpectateSetup { accounts_api, session_token, dolphin, settings } = deps;
-    // Spectated games are a cache, not replays: cleared at every start (docs/design/spectating.md §6.1).
-    let old = dolphin.spectate_dir()?;
-    detach(async move {
-        if let Err(err) = ppo_common::node_fs::rm(&old, ppo_common::node_fs::RmOptions { recursive: true, force: true, ..Default::default() }).await {
-            LOG.warn(format!("spectate: could not clear the old games: Error: {}", err.message));
-        }
-    });
-
-    let base_url = accounts_api.trim_end_matches('/').to_owned();
-    let user_agent = format!("{PRODUCT_SLUG}-launcher/{}", app_version());
-    let chat = {
-        let (d1, d2, d3, d4, s) = (dolphin.clone(), dolphin.clone(), dolphin.clone(), dolphin.clone(), settings.clone());
-        SpectatorChat::new(SpectatorChatDeps {
-            base_url: base_url.clone(),
-            user_agent: user_agent.clone(),
-            get_token: session_token.clone(),
-            write: Arc::new(move |file| d1.write_playback_chat(PLAYBACK, file)),
-            write_list: Arc::new(move |list| d2.write_playback_spectators(PLAYBACK, list)),
+impl Parts {
+    /// The spectator chat of the playback instance `id`.
+    pub(crate) fn chat(&self, id: &'static str) -> SpectatorChat {
+        let dolphin = &self.dolphin;
+        let (d1, d2, d3, d4, s) = (dolphin.clone(), dolphin.clone(), dolphin.clone(), dolphin.clone(), self.settings.clone());
+        let chat = SpectatorChat::new(SpectatorChatDeps {
+            base_url: self.base_url.clone(),
+            user_agent: self.user_agent.clone(),
+            get_token: self.session_token.clone(),
+            write: Arc::new(move |file| d1.write_playback_chat(id, file)),
+            write_list: Arc::new(move |list| d2.write_playback_spectators(id, list)),
             // The game's ignore list: the social client syncs it with the account.
             read_hidden: Arc::new(move || {
                 let dir = d3.netplay_online_dir()?;
@@ -170,40 +173,100 @@ pub fn setup_with_http(
                 })
             }),
             disabled: Arc::new(move || s.get_disable_chat()),
-            http: http.clone(),
-        })
-    };
-    {
-        let chat = chat.clone();
-        settings.on_disable_chat_change(Box::new(move || chat.refresh()));
+            http: self.http.clone(),
+        });
+        let refreshed = chat.clone();
+        self.settings.on_disable_chat_change(Box::new(move || refreshed.refresh()));
+        chat
     }
 
-    let client = {
-        let (d1, d2, d3, d4, d5, s) = (dolphin.clone(), dolphin.clone(), dolphin.clone(), dolphin.clone(), dolphin.clone(), settings.clone());
+    /// A spectate client that plays in the playback instance `id`, its games in `spectate_dir`.
+    pub(crate) fn client(
+        &self,
+        id: &'static str,
+        spectate_dir: Arc<dyn Fn() -> IpcResult<String> + Send + Sync>,
+        close_on_end: Arc<dyn Fn() -> bool + Send + Sync>,
+        chat: SpectatorChat,
+    ) -> SpectateClient {
+        let dolphin = &self.dolphin;
+        let (d2, d3, d4, d5) = (dolphin.clone(), dolphin.clone(), dolphin.clone(), dolphin.clone());
         SpectateClient::new(SpectateClientDeps {
-            base_url,
-            user_agent,
-            get_token: session_token,
-            spectate_dir: Arc::new(move || d1.spectate_dir()),
+            base_url: self.base_url.clone(),
+            user_agent: self.user_agent.clone(),
+            get_token: self.session_token.clone(),
+            spectate_dir,
             // A mod's game plays on that mod's card (mod:<id>, as its replays do; docs/design/every-game.md).
             play: Arc::new(move |comm, build| {
                 let release = truthy(build.as_ref()).then(|| mod_release_key(build.as_ref().expect("truthy")));
-                d2.launch_playback_dolphin(PLAYBACK, comm, release)
+                d2.launch_playback_dolphin(id, comm, release)
             }),
-            playback_status: Arc::new(move || d3.playback_status(PLAYBACK)),
-            is_playback_open: Arc::new(move || d4.is_playback_open(PLAYBACK)),
+            playback_status: Arc::new(move || d3.playback_status(id)),
+            is_playback_open: Arc::new(move || d4.is_playback_open(id)),
             close_playback: Arc::new(move || {
-                d5.close_playback_dolphin(PLAYBACK);
+                d5.close_playback_dolphin(id);
                 Box::pin(async {})
             }),
-            close_on_end: Arc::new(move || s.get_close_dolphin_after_spectating()),
+            close_on_end,
             chat: Some(chat),
-            http,
+            http: self.http.clone(),
             sleep: None,
             now: None,
             timer: None,
         })
-    };
+    }
+}
+
+/// Sets the module up. Its error is `dolphinManager.spectateDir()`'s, asked first: nothing is
+/// registered then.
+pub fn setup(registry: &mut Registry, events: Events, deps: SpectateSetup) -> IpcResult<SpectateClient> {
+    setup_with_http(registry, events, deps, None)
+}
+
+/// `setup` with the client the requests are made with (none: `ppo_common::node_fetch::global()`), as
+/// `SpectateClientDeps::http`: the tests' stand-in server is not reached as a real one is.
+pub fn setup_with_http(
+    registry: &mut Registry,
+    events: Events,
+    deps: SpectateSetup,
+    http: Option<Arc<ppo_http::undici::Fetch>>,
+) -> IpcResult<SpectateClient> {
+    setup_parts(registry, events, deps, http).map(|(client, _)| client)
+}
+
+/// `setup`, and Multiview (multiview.rs) beside it, whose window `window` is.
+pub fn setup_with_multiview(
+    registry: &mut Registry,
+    events: Events,
+    deps: SpectateSetup,
+    window: Arc<dyn crate::multiview::MultiviewWindow>,
+) -> IpcResult<(SpectateClient, crate::multiview::Multiview)> {
+    let (client, parts) = setup_parts(registry, events.clone(), deps, None)?;
+    let multiview = crate::multiview::setup(registry, events, parts, window);
+    Ok((client, multiview))
+}
+
+fn setup_parts(
+    registry: &mut Registry,
+    events: Events,
+    deps: SpectateSetup,
+    http: Option<Arc<ppo_http::undici::Fetch>>,
+) -> IpcResult<(SpectateClient, Parts)> {
+    let SpectateSetup { accounts_api, session_token, dolphin, settings } = deps;
+    // Spectated games are a cache, not replays: cleared at every start (docs/design/spectating.md §6.1).
+    let old = dolphin.spectate_dir()?;
+    detach(async move {
+        if let Err(err) = ppo_common::node_fs::rm(&old, ppo_common::node_fs::RmOptions { recursive: true, force: true, ..Default::default() }).await {
+            LOG.warn(format!("spectate: could not clear the old games: Error: {}", err.message));
+        }
+    });
+
+    let base_url = accounts_api.trim_end_matches('/').to_owned();
+    let user_agent = format!("{PRODUCT_SLUG}-launcher/{}", app_version());
+    let parts = Parts { base_url, user_agent, session_token, dolphin: dolphin.clone(), settings: settings.clone(), http };
+    let chat = parts.chat(PLAYBACK);
+    let d1 = dolphin.clone();
+    let s = settings.clone();
+    let client = parts.client(PLAYBACK, Arc::new(move || d1.spectate_dir()), Arc::new(move || s.get_close_dolphin_after_spectating()), chat);
     // The listener lives as long as the client: nothing takes it off.
     let _ = client.on_state(move |state| events.emit(SPECTATE_STATE_CHANGED_EVENT, json!({ "state": state })));
 
@@ -262,5 +325,5 @@ pub fn setup_with_http(
             Ok(Success::OK)
         }
     });
-    Ok(client)
+    Ok((client, parts))
 }

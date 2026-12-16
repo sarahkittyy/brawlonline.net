@@ -185,6 +185,9 @@ extern const Info<bool> MAIN_DUMP_UCODE;
 extern const Info<std::string> MAIN_AUDIO_BACKEND;
 extern const Info<int> MAIN_AUDIO_VOLUME;
 extern const Info<bool> MAIN_AUDIO_MUTED;
+// Brawl Online: the game heard while its window is not in focus (off: silent then, as the
+// launcher's Background Audio setting; a Multiview cell is always silent then).
+extern const Info<bool> MAIN_BACKGROUND_AUDIO;
 extern const Info<bool> MAIN_AUDIO_MUTE_ON_DISABLED_SPEED_LIMIT;
 #ifdef _WIN32
 extern const Info<std::string> MAIN_WASAPI_DEVICE;

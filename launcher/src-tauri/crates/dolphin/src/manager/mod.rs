@@ -256,6 +256,9 @@ pub(crate) struct State {
     pub playback_engines: Vec<(String, PlaybackEngine)>,
     /// A render Dolphin's music and video height (set on its command line).
     pub render_settings: Vec<(String, String)>,
+    /// Where a playback instance's window sits (`<comm>.window.json`): a Multiview cell's, kept for the
+    /// instance started later as well. None for the rest.
+    pub playback_windows: Vec<(String, serde_json::Value)>,
     /// The seek bar's launcher side (`<comm>.overlay.json`): the page's (use_playback_overlay.ts), for every playback Dolphin.
     pub playback_overlay: Option<PlaybackOverlayFile>,
     /// setPlaybackOverlay was given no `overlay`: `undefined` is kept, which a playback Dolphin's
@@ -342,6 +345,7 @@ impl State {
             playback_releases: Vec::new(),
             playback_engines: Vec::new(),
             render_settings: Vec::new(),
+            playback_windows: Vec::new(),
             playback_overlay: None,
             playback_overlay_undefined: false,
             replay_marks: None,

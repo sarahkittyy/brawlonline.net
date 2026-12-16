@@ -305,7 +305,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     // Discord's activity.
     let discord = ppo_social::discord::setup::setup(registry, discord_setup(&dolphin, netplay_online_dir));
     // Spectating.
-    match ppo_spectate::setup::setup(
+    match ppo_spectate::setup::setup_with_multiview(
         registry,
         events.clone(),
         ppo_spectate::setup::SpectateSetup {
@@ -314,11 +314,15 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
             dolphin: Arc::new(dolphin.clone()),
             settings: Arc::new(SpectateSettingsOf(settings.clone())),
         },
+        Arc::new(crate::multiview_window::AppMultiviewWindow),
     ) {
         // A game to watch is looked up in the social stream's live games feed before the list is fetched.
-        Ok(spectate) => {
-            let social = social.clone();
-            spectate.set_live_list(Arc::new(move |uid: &str| social.live_feed_list(uid)));
+        Ok((spectate, multiview)) => {
+            for client in std::iter::once(&spectate).chain(multiview.clients()) {
+                let social = social.clone();
+                client.set_live_list(Arc::new(move |uid: &str| social.live_feed_list(uid)));
+            }
+            crate::multiview_window::set_multiview(multiview);
         }
         // (A setup that fails is logged as an uncaught exception; the other modules go on.)
         Err(err) => LOG.error(format!("Uncaught Exception: {}", err.js_string())),

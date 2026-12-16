@@ -631,6 +631,12 @@ fn setup_settings_subscriptions(
         );
     }
 
+    // Background Audio: both Dolphins (EmissaryRecomp's Config.toml gets it at each start).
+    both_option("backgroundAudio", |background_audio| PartialSyncedDolphinSettings {
+        background_audio: flag_option(background_audio),
+        ..Default::default()
+    });
+
     // Replays and spectated games play with the same music setting as the game.
     both_option("enableMusic", |enable_music| PartialSyncedDolphinSettings { enable_music: flag_option(enable_music), ..Default::default() });
 

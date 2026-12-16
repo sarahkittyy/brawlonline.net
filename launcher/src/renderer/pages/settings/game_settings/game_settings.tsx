@@ -7,12 +7,13 @@ import ErrorIcon from "@mui/icons-material/Error";
 import Help from "@mui/icons-material/Help";
 import MusicNoteOutlinedIcon from "@mui/icons-material/MusicNoteOutlined";
 import SpeedOutlinedIcon from "@mui/icons-material/SpeedOutlined";
+import VolumeUpOutlinedIcon from "@mui/icons-material/VolumeUpOutlined";
 import CircularProgress from "@mui/material/CircularProgress";
 import React from "react";
 
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
 import { useIsoVerification, useIsoVerificationFraction } from "@/lib/hooks/use_iso_verification";
-import { useEnableMusic, useIsoPath, usePotatoMode } from "@/lib/hooks/use_settings";
+import { useBackgroundAudio, useEnableMusic, useIsoPath, usePotatoMode } from "@/lib/hooks/use_settings";
 
 import { DISC_IMAGE_EXTENSIONS } from "../../quick_start/steps/iso_selection_step/iso_file";
 import { SettingsCreateMessages } from "../create.messages";
@@ -63,6 +64,7 @@ export const GameGroup = React.memo(() => {
   const [isoPath, setIsoPath] = useIsoPath();
   const verifyFraction = useIsoVerificationFraction(verifying ? isoPath : null);
   const [enableMusic, setEnableMusic] = useEnableMusic();
+  const [backgroundAudio, setBackgroundAudio] = useBackgroundAudio();
   const [potatoMode, setPotatoMode] = usePotatoMode();
   const netplayDolphinOpen = useDolphinStore((store) => store.netplayOpened);
   const playbackDolphinOpen = useDolphinStore((store) => store.playbackOpened);
@@ -115,6 +117,14 @@ export const GameGroup = React.memo(() => {
         onChange={(checked) => void setEnableMusic(checked)}
         icon={<MusicNoteOutlinedIcon />}
         label={Messages.enableMusic()}
+        disabled={netplayDolphinOpen}
+        tooltip={closeDolphin}
+      />
+      <SettingToggle
+        value={backgroundAudio}
+        onChange={(checked) => void setBackgroundAudio(checked)}
+        icon={<VolumeUpOutlinedIcon />}
+        label={Messages.backgroundAudio()}
         disabled={netplayDolphinOpen}
         tooltip={closeDolphin}
       />

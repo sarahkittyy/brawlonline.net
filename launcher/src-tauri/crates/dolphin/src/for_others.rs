@@ -542,6 +542,15 @@ impl SpectateDolphin for DolphinManager {
     fn close_playback_dolphin(&self, id: &str) {
         DolphinManager::close_playback_dolphin(self, id);
     }
+
+    fn set_playback_window(&self, id: &str, window: Option<Value>) -> BoxFuture<'static, ()> {
+        let (m, id) = (self.clone(), id.to_owned());
+        async move { DolphinManager::set_playback_window(&m, &id, window).await }.boxed()
+    }
+
+    fn playback_pid(&self, id: &str) -> Option<u32> {
+        DolphinManager::playback_pid(self, id)
+    }
 }
 
 #[cfg(test)]

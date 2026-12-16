@@ -1,5 +1,10 @@
 /* eslint-disable import/no-default-export */
 import {
+  ipc_multiviewDragEnd,
+  ipc_multiviewDragStart,
+  ipc_multiviewGetState,
+  ipc_multiviewOpen,
+  ipc_multiviewStateChangedEvent,
   ipc_spectateGetState,
   ipc_spectateList,
   ipc_spectateSetAutoPlay,
@@ -34,6 +39,27 @@ const spectateApi: SpectateApi = {
   },
   onStateChange(handle) {
     const { destroy } = ipc_spectateStateChangedEvent.renderer!.handle(async ({ state }) => {
+      handle(state);
+    });
+    return destroy;
+  },
+  async openMultiview() {
+    await ipc_multiviewOpen.renderer!.trigger({});
+  },
+  async multiviewDragStart(uid, stream) {
+    const { result } = await ipc_multiviewDragStart.renderer!.trigger({ uid, stream });
+    return result.open;
+  },
+  async multiviewDragEnd(drop) {
+    const { result } = await ipc_multiviewDragEnd.renderer!.trigger({ drop });
+    return result.cell;
+  },
+  async getMultiviewState() {
+    const { result } = await ipc_multiviewGetState.renderer!.trigger({});
+    return result.state;
+  },
+  onMultiviewStateChange(handle) {
+    const { destroy } = ipc_multiviewStateChangedEvent.renderer!.handle(async ({ state }) => {
       handle(state);
     });
     return destroy;

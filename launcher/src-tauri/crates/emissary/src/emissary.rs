@@ -55,6 +55,9 @@ pub const EMISSARY_FOLDER: &str = "emissary-recomp";
 /// Play runs (prepareForPlayback). Its own portable.txt and UserData (the runtime finds portable.txt
 /// above its program), so it never touches the NAND, card or settings of a game that is open.
 pub const EMISSARY_PLAYBACK_FOLDER: &str = "playback";
+/// `<emissary-recomp>/multiview-<n>/`: Multiview's cells (docs/design/multiview.md), each a playback program of its
+/// own, as `playback/` is: four games at once never share a UserData.
+pub const EMISSARY_MULTIVIEW_FOLDERS: [&str; 4] = ["multiview-1", "multiview-2", "multiview-3", "multiview-4"];
 /// `<emissary-recomp>/snapshot-maker/`: the program that makes a game switch's snapshots, hidden
 /// (prepareForSnapshotMaker, docs/design/game-switch.md §4.7), with a portable root of its own as
 /// the playback program has.
@@ -1406,12 +1409,29 @@ impl EmissaryRecomp {
 
     /// The playback program's portable root (EMISSARY_PLAYBACK_FOLDER).
     pub fn playback_root(&self) -> String {
-        join(&[self.root(), EMISSARY_PLAYBACK_FOLDER])
+        self.playback_root_named(EMISSARY_PLAYBACK_FOLDER)
     }
 
     /// The playback program's settings, saves and logs.
     pub fn playback_user_data(&self) -> String {
-        join(&[&self.playback_root(), "UserData"])
+        self.playback_user_data_named(EMISSARY_PLAYBACK_FOLDER)
+    }
+
+    /// A playback program's portable root: `playback`, or a Multiview cell's (EMISSARY_MULTIVIEW_FOLDERS).
+    pub fn playback_root_named(&self, name: &str) -> String {
+        join(&[self.root(), name])
+    }
+
+    pub fn playback_user_data_named(&self, name: &str) -> String {
+        join(&[&self.playback_root_named(name), "UserData"])
+    }
+
+    /// Every playback program's UserData (the replays' and Multiview's cells').
+    pub fn every_playback_user_data(&self) -> Vec<String> {
+        std::iter::once(EMISSARY_PLAYBACK_FOLDER)
+            .chain(EMISSARY_MULTIVIEW_FOLDERS)
+            .map(|name| self.playback_user_data_named(name))
+            .collect()
     }
 
     /// A replay or spectated game plays in it (true), or one closed (false): not removed or relinked meanwhile.
@@ -1426,6 +1446,11 @@ impl EmissaryRecomp {
     /// Play's game is open: it runs from `playback/` (hard links of that version's files, with a
     /// portable root of its own), so two of them never share a UserData.
     pub async fn prepare_for_playback(&self, plus_family: bool) -> EmissaryResult<Prepared> {
+        self.prepare_for_playback_in(plus_family, EMISSARY_PLAYBACK_FOLDER).await
+    }
+
+    /// prepare_for_playback into the portable root `name` (`playback`, or a Multiview cell's).
+    pub async fn prepare_for_playback_in(&self, plus_family: bool, name: &str) -> EmissaryResult<Prepared> {
         if !self.supported() {
             let missing = &self.0.opts.missing_cpu;
             return Ok(Prepared::why(if missing.is_empty() {
@@ -1482,22 +1507,23 @@ impl EmissaryRecomp {
             }
             return Ok(Prepared::why(format!("{version} has no {need} for this computer yet")));
         }
-        mkdir_p(&self.playback_user_data()).await?;
-        write_file(&join(&[&self.playback_root(), "portable.txt"]), PORTABLE_TEXT).await?;
+        let root = self.playback_root_named(name);
+        mkdir_p(&self.playback_user_data_named(name)).await?;
+        write_file(&join(&[&root, "portable.txt"]), PORTABLE_TEXT).await?;
         let done = self.link_stamp(&current, &dirname(&exe)).await;
-        let mut linked = join(&[&self.playback_root(), EMISSARY_PROGRAM_FOLDER]);
+        let mut linked = join(&[&root, EMISSARY_PROGRAM_FOLDER]);
         let mut fallback: Option<String> = None;
         let in_use = self.f().playback_running > 0;
         if !self.link_program(&version_dir, &linked, &done, in_use).await? {
             // A replay of the version before still plays from it: this version's own folder this time.
             fallback = Some(version.clone());
-            linked = join(&[&self.playback_root(), "versions", &version]);
+            linked = join(&[&root, "versions", &version]);
             if !self.link_program(&version_dir, &linked, &done, true).await? {
                 return Ok(Prepared::why(format!("{version} could not be linked for replays (its folder is in use)")));
             }
         }
         // The versions' own folders of before, once no replay plays (one may play from them).
-        let versions = join(&[&self.playback_root(), "versions"]);
+        let versions = join(&[&root, "versions"]);
         for name in read_dir_names(&versions).await.unwrap_or_default() {
             if Some(&name) != fallback.as_ref() && self.f().playback_running == 0 {
                 let _ = remove_tree(join(&[&versions, &name])).await;
@@ -2250,8 +2276,10 @@ impl EmissaryRecomp {
             let _guard = self.0.lock.lock().await;
             // Its Brawl save is a link to the netplay Dolphin's (launch.rs): the link goes, the save stays
             unlink_brawl_save(&join(&[&self.user_data(), "NAND"])).await?;
-            unlink_brawl_save(&join(&[&self.playback_user_data(), "NAND"])).await?;
-            unlink_shared(&self.playback_user_data()).await?;
+            for user_data in self.every_playback_user_data() {
+                unlink_brawl_save(&join(&[&user_data, "NAND"])).await?;
+                unlink_shared(&user_data).await?;
+            }
             unlink_brawl_save(&join(&[&self.maker_user_data(), "NAND"])).await?;
             remove_tree(self.root()).await?;
         }

@@ -258,6 +258,11 @@ pub struct SettingsSchema {
     /// Online: the game's music in matches and menus. Synced to Dolphin.ini `[Online] Music`.
     pub enable_music: bool,
 
+    /// "Background Audio": the game heard while its window is not in focus (off: silent then). Dolphin.ini
+    /// `[DSP] BackgroundAudio` of both Dolphins, and EmissaryRecomp's Config.toml `[audio] background_audio`.
+    /// A Multiview cell is silent then whatever it says (docs/design/multiview.md §5).
+    pub background_audio: bool,
+
     /// Online: "Disable Chat": no chat window in the game at all (rooms, menus, matches). Synced to
     /// Dolphin.ini `[Online] DisableChat`.
     pub disable_chat: bool,
@@ -363,7 +368,7 @@ pub struct SettingsSchema {
 
 /// Every key of [`SettingsSchema`] as the page names it, in the defaults' order (default_settings.rs): the
 /// settings nested under "settings" in the stored object.
-pub const SETTINGS_KEYS: [&str; 50] = [
+pub const SETTINGS_KEYS: [&str; 51] = [
     "isoPath",
     "rootSlpPath",
     "enableNetplayReplays",
@@ -384,6 +389,7 @@ pub const SETTINGS_KEYS: [&str; 50] = [
     "lastOnlineInputDelay",
     "matchOfflineSplit",
     "enableMusic",
+    "backgroundAudio",
     "disableChat",
     "quickChat",
     "potatoMode",
@@ -444,6 +450,7 @@ impl SettingsSchema {
             last_online_input_delay: f(s, "lastOnlineInputDelay", &d.last_online_input_delay),
             match_offline_split: f(s, "matchOfflineSplit", &d.match_offline_split),
             enable_music: f(s, "enableMusic", &d.enable_music),
+            background_audio: f(s, "backgroundAudio", &d.background_audio),
             disable_chat: f(s, "disableChat", &d.disable_chat),
             quick_chat: f(s, "quickChat", &d.quick_chat),
             potato_mode: f(s, "potatoMode", &d.potato_mode),

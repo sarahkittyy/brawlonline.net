@@ -176,6 +176,8 @@ private:
   void StartGame(std::unique_ptr<BootParameters>&& parameters);
   void ShowRenderWidget();
   void HideRenderWidget(bool reinit = true, bool is_exit = false);
+  // A Multiview cell (docs/design/multiview.md): the launcher's placement of the game's window.
+  void ApplyWindowPlacement();
 
   void ShowSettingsWindow();
   void ShowGeneralWindow();
@@ -312,4 +314,8 @@ private:
   WatchWidget* m_watch_widget;
   CheatsManager* m_cheats_manager{};
   QByteArray m_render_widget_geometry;
+  // The last Multiview placement applied (its seq; 0: none since the render window showed) and its
+  // raise count.
+  u64 m_window_seq = 0;
+  u64 m_window_raise = 0;
 };

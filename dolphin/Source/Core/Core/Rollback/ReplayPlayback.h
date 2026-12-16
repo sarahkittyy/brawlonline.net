@@ -56,6 +56,8 @@
 // Spectator chat (Online/SpectatorChat.h): the launcher writes it to <comm.json>.chat.json, and
 // what the spectator types goes back in the status as "chat".
 //
+// A Multiview cell's window: <comm.json>.window.json (WindowPlacement below).
+//
 // Manual clips (docs/design/highlights.md section 9): the overlay's Clip on the seek bar, then
 // "Save as highlight", keeps the replay playing's frames from one handle to the other (SaveClip).
 // The status lists every clip saved in this Dolphin's run, "savedClips": [{"path", "startFrame",
@@ -187,6 +189,36 @@ NextCountdown GetNextCountdown();
 void CancelNext();
 // The overlay's clip mode, which holds the countdown (any thread, every frame).
 void SetClipMode(bool on);
+
+// Multiview (docs/design/multiview.md): a cell of the launcher's Multiview window is a playback
+// window the launcher places. It writes <comm.json>.window.json (read when following starts, before
+// the game's window shows, and at every poll):
+//   {"x", "y", "width", "height" (the window's client area, in the screen's pixels: physical on
+//    Windows and Linux, points on macOS), "raise" (a count: each time it goes up the window comes to
+//    the front, without taking the focus), "multiview": true (no window frame; the overlay's zoom
+//    and close buttons), "zoomed": bool (which of them shows)}
+// The engine places its window as it says (Dolphin's render window, the recomp's SDL window). The
+// overlay's buttons are asked of the launcher in the status: "multiviewRequest": {"seq", "action":
+// "zoom" | "close"} (seq from 1 for the run).
+struct WindowPlacement
+{
+  bool set = false;  // a window file with a usable rectangle
+  int x = 0, y = 0, width = 0, height = 0;
+  u64 raise = 0;
+  bool multiview = false;
+  bool zoomed = false;
+  // Goes up with every change of the file (the engines apply a placement once per seq).
+  u64 seq = 0;
+};
+// Any thread.
+WindowPlacement GetWindowPlacement();
+enum class MultiviewAction
+{
+  Zoom,
+  Close,
+};
+// The overlay's zoom (or back) and close buttons (any thread but the GPU thread: the playback lock).
+void RequestMultiview(MultiviewAction action);
 // Stops following the comm file (emulation shutdown).
 void Shutdown();
 }  // namespace Gprb::Replay::Playback

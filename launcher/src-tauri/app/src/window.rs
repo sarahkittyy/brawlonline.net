@@ -294,6 +294,8 @@ fn create_main(app: &AppHandle, host: &Arc<Host>, settings: &crate::host::AppSet
         WindowEvent::Destroyed => {
             *ZOOM.lock().unwrap() = None;
             OPENING.store(false, Ordering::SeqCst);
+            // Multiview is filled from this window's Spectate: it goes with it.
+            crate::multiview_window::close();
         }
         _ => {}
     });

@@ -86,6 +86,10 @@ export interface SettingsSchema {
   // Online: the game's music in matches and menus. Synced to Dolphin.ini `[Online] Music`.
   enableMusic: boolean;
 
+  // "Background Audio": the game heard while its window is not in focus (off: silent then). Dolphin.ini `[DSP]
+  // BackgroundAudio` of both Dolphins and EmissaryRecomp's Config.toml `[audio] background_audio`.
+  backgroundAudio: boolean;
+
   // Online: "Disable Chat": no chat window in the game at all (rooms, menus, matches). Synced to
   // Dolphin.ini `[Online] DisableChat`.
   disableChat: boolean;

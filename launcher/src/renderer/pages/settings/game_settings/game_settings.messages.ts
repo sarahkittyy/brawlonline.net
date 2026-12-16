@@ -31,6 +31,7 @@ export const GameSettingsMessages = {
   // The offline input delay (card 1295): its switch under Input Delay and the first start's question's box.
   howToPlayOfflineToo: () => "Same delay offline",
   enableMusic: () => "Music",
+  backgroundAudio: () => "Background Audio",
   potatoMode: () => "Potato Mode",
   potatoModeDescription: () => "Disables shadows and backgrounds.",
   geckoCodes: () => "Gecko Codes",

@@ -293,6 +293,17 @@ struct Inner {
     auto_play_games: Vec<Value>,
 }
 
+/// What playback's status says, each time it is read (a Multiview cell's own buttons, multiview.rs).
+pub type StatusHook = Arc<dyn Fn(Option<&Value>) + Send + Sync>;
+/// A game of the stream `stream` that ended whole, written at `path` (Multiview Replays, multiview.rs).
+pub type GameEndedHook = Arc<dyn Fn(&str, &str) + Send + Sync>;
+
+#[derive(Default)]
+struct Hooks {
+    status: Option<StatusHook>,
+    game_ended: Option<GameEndedHook>,
+}
+
 /// The live games list another part of the launcher keeps for a uid (the social stream's live games feed), when it has one.
 pub type LiveList = Arc<dyn Fn(&str) -> Option<Value> + Send + Sync>;
 
@@ -301,6 +312,7 @@ struct Shared {
     http: Option<Arc<Fetch>>,
     /// Where a game to watch is looked up before the list is fetched (set_live_list).
     live_list: Mutex<Option<LiveList>>,
+    hooks: Mutex<Hooks>,
     inner: Mutex<Inner>,
     listeners: Mutex<Listeners>,
     outbox: Mutex<Outbox>,
@@ -600,12 +612,21 @@ impl Section<'_> {
             Some("end") => {
                 let game = ev.get("game").and_then(Value::as_f64);
                 let watch = w.clone();
+                let shared = self.shared.clone();
                 enqueue(w, async move {
                     let Some(game) = game else {
                         return Ok(());
                     };
-                    if let Some(f) = watch.files.lock().await.get_mut(&place_key(game)) {
-                        f.end().await?;
+                    let ended = match watch.files.lock().await.get_mut(&place_key(game)) {
+                        Some(f) if !f.ended() => {
+                            f.end().await?;
+                            Some(f.path().to_owned())
+                        }
+                        _ => None,
+                    };
+                    let hook = shared.hooks.lock().unwrap().game_ended.clone();
+                    if let (Some(path), Some(hook)) = (ended, hook) {
+                        hook(&watch.stream, &path);
                     }
                     Ok(())
                 });
@@ -801,7 +822,7 @@ impl SpectateClient {
             auto_play_games: Vec::new(),
         };
         let (listeners, outbox) = Default::default();
-        Self { shared: Arc::new(Shared { deps, http, live_list: Mutex::new(None), inner: Mutex::new(inner), listeners, outbox }) }
+        Self { shared: Arc::new(Shared { deps, http, live_list: Mutex::new(None), hooks: Mutex::default(), inner: Mutex::new(inner), listeners, outbox }) }
     }
 
     /// A list of the live games kept up to date elsewhere (the social stream's feed while Spectate shows): a game to
@@ -809,6 +830,16 @@ impl SpectateClient {
     /// 2026-12-15: every watch fetched all of `/v1/live`, about 120 KB at 500 online, to find one game).
     pub fn set_live_list(&self, list: LiveList) {
         *self.shared.live_list.lock().unwrap() = Some(list);
+    }
+
+    /// Told what playback's status says each time it is read (none: nobody).
+    pub fn set_on_status(&self, hook: Option<StatusHook>) {
+        self.shared.hooks.lock().unwrap().status = hook;
+    }
+
+    /// Told of each game that ended whole (its trailer written), with its stream and file.
+    pub fn set_on_game_ended(&self, hook: Option<GameEndedHook>) {
+        self.shared.hooks.lock().unwrap().game_ended = hook;
     }
 
     fn section(&self) -> Section<'_> {
@@ -1266,6 +1297,10 @@ impl SpectateClient {
                 w
             };
             let st = (this.deps().playback_status)().await;
+            let hook = this.shared.hooks.lock().unwrap().status.clone();
+            if let Some(hook) = hook {
+                hook(st.as_ref());
+            }
             if let Some(chat) = &this.deps().chat {
                 chat.flush().await;
                 detach(chat.on_outbox(optional_member(st.as_ref(), "chat")));

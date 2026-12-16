@@ -1,6 +1,7 @@
 export const SpectateMessages = {
   liveGames: () => "Live games",
   autoPlay: () => "Auto play",
+  multiview: () => "Multiview",
   autoPlayTooltip: () => "When a game you watch ends, start watching the newest live game.",
   loggedOut: () => "Log in to watch live games.",
   logIn: () => "Log in",

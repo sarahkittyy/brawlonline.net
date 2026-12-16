@@ -23,6 +23,7 @@
 #include <string>
 
 #include "Core/Config/MainSettings.h"
+#include "Core/Rollback/ReplayPlayback.h"
 #include "Core/Core.h"
 #include "Core/State.h"
 #include "Core/System.h"
@@ -515,7 +516,9 @@ bool RenderWidget::event(QEvent* event)
 
     UpdateCursor();
 
+    // (Not a Multiview cell: the others run on while one of them has the keyboard.)
     if (Config::Get(Config::MAIN_PAUSE_ON_FOCUS_LOST) &&
+        !Gprb::Replay::Playback::GetWindowPlacement().multiview &&
         Core::GetState(Core::System::GetInstance()) == Core::State::Running)
     {
       // If we are declared as the CPU or GPU thread, it means that the real CPU or GPU thread

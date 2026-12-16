@@ -141,11 +141,7 @@ public:
   // The sound stream at 0 volume, or back to the user's settings (never their saved settings).
   void SetPlaybackMuted(bool muted) override
   {
-    auto& system = Core::System::GetInstance();
-    if (!muted)
-      AudioCommon::UpdateSoundStream(system);
-    else if (SoundStream* stream = system.GetSoundStream())
-      stream->SetVolume(0);
+    AudioCommon::SetPlaybackMuted(Core::System::GetInstance(), muted);
   }
   void SetRollbackSpeedAdjustment(double factor) override
   {

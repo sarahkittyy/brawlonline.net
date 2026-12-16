@@ -89,6 +89,10 @@ pub struct PartialSyncedDolphinSettings {
     pub clip_hotkey: Option<JsNumber>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub offline_input_delay: Option<JsNumber>,
+    /// Background Audio (`[DSP] BackgroundAudio`, Dolphin's own section): the game heard while its window is not in
+    /// focus. Written only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_audio: Option<bool>,
 }
 
 pub async fn add_game_path(ini_file: &mut IniFile, game_dir: &str) -> Result<(), NodeError> {
@@ -177,6 +181,9 @@ pub async fn set_online_settings(ini_file: &mut IniFile, options: &PartialSynced
             section.set("LanIP", "");
         }
         _ => {}
+    }
+    if let Some(value) = options.background_audio {
+        ini_file.get_or_create_section("DSP").set("BackgroundAudio", convert_boolean_to_ini_val(value));
     }
 
     ini_file.save().await

@@ -206,6 +206,14 @@ constexpr size_t MAX_TOASTS = 24;
 // A finished render's folder button: the last one asked (from 1 for the Dolphin's run).
 u64 s_show_seq = 0;
 std::string s_show_id;
+// Multiview: <comm>.window.json as last read and its placement (under s_window_mutex); the
+// overlay's last zoom / close button (under s_mutex, from 1 for the run).
+std::string s_window_text;
+std::mutex s_window_mutex;
+Playback::WindowPlacement s_window;
+constexpr size_t MAX_WINDOW_SIZE = 4 << 10;
+u64 s_multiview_seq = 0;
+std::string s_multiview_action;
 void ApplyMarks();
 // (A run saves a few; this many is far more than anyone makes, and keeps the status small.)
 constexpr size_t MAX_SAVED_CLIPS = 500;
@@ -594,6 +602,13 @@ picojson::object StatusLocked()
     nav["action"] = picojson::value(s_nav_action);
     nav["frame"] = picojson::value(static_cast<double>(s_nav_frame));
     o["navRequest"] = picojson::value(std::move(nav));
+  }
+  if (s_multiview_seq > 0)
+  {
+    picojson::object mv;
+    mv["seq"] = picojson::value(static_cast<double>(s_multiview_seq));
+    mv["action"] = picojson::value(s_multiview_action);
+    o["multiviewRequest"] = picojson::value(std::move(mv));
   }
   if (s_show_seq > 0)
   {
@@ -1193,6 +1208,53 @@ void FollowOverlay()
   s_overlay_view = std::move(v);
 }
 
+// The launcher's <comm>.window.json (a Multiview cell's window), when it changed. Any thread.
+void FollowWindow(const std::string& comm_path)
+{
+  std::string text;
+  const std::string path = comm_path + ".window.json";
+  if (::File::Exists(path) && ::File::GetSize(path) <= MAX_WINDOW_SIZE)
+    ::File::ReadFileToString(path, text);
+  std::lock_guard wk(s_window_mutex);
+  if (text == s_window_text)
+    return;
+  s_window_text = text;
+  Playback::WindowPlacement w;
+  picojson::value root;
+  if (!text.empty() && PeerData::JsonSafeToParse(text, 4) && picojson::parse(root, text).empty() &&
+      root.is<picojson::object>())
+  {
+    const auto& o = root.get<picojson::object>();
+    const auto num = [&o](const char* k, double lo, double hi) -> std::optional<double> {
+      const auto it = o.find(k);
+      if (it == o.end() || !it->second.is<double>() || !std::isfinite(it->second.get<double>()))
+        return std::nullopt;
+      return std::clamp(it->second.get<double>(), lo, hi);
+    };
+    const auto flag = [&o](const char* k) {
+      const auto it = o.find(k);
+      return it != o.end() && it->second.is<bool>() && it->second.get<bool>();
+    };
+    const auto x = num("x", -65536, 65536);
+    const auto y = num("y", -65536, 65536);
+    const auto wd = num("width", 0, 65536);
+    const auto ht = num("height", 0, 65536);
+    if (x && y && wd && ht && *wd >= 16 && *ht >= 16)
+    {
+      w.set = true;
+      w.x = static_cast<int>(*x);
+      w.y = static_cast<int>(*y);
+      w.width = static_cast<int>(*wd);
+      w.height = static_cast<int>(*ht);
+    }
+    w.raise = static_cast<u64>(num("raise", 0, 1e15).value_or(0));
+    w.multiview = flag("multiview");
+    w.zoomed = flag("zoomed");
+  }
+  w.seq = s_window.seq + 1;
+  s_window = w;
+}
+
 // Under s_mutex: the armed replay's marks to the session: the launcher's (a list's, or a replay's
 // own; or, without them, the highlights queue's of this replay), then the clips saved of it in this
 // run that aren't among them.
@@ -1403,7 +1465,10 @@ void Loop()
         Online::SpectatorChat::Follow(s_comm_path + ".chat.json",
                                       s_comm_path + ".spectators.json");
       if (!s_comm_path.empty())
+      {
         FollowOverlay();
+        FollowWindow(s_comm_path);
+      }
       WriteStatus();
       s_can_save_clip.store(CanSaveClipLocked(), std::memory_order_relaxed);
       UpdateNavView();
@@ -1427,6 +1492,9 @@ void SetCommFile(const std::string& path)
     s_comm_path = path;
   }
   s_following = !path.empty();
+  // (Read now: the game's window is made frameless and placed from its first showing.)
+  if (!path.empty())
+    FollowWindow(path);
   NOTICE_LOG_FMT(BRAWLBACK, "replay: following {}", path);
   EnsureThread();
 }
@@ -1553,6 +1621,25 @@ void ShowRenderFolder(const std::string& id)
   std::lock_guard lk(s_mutex);
   ++s_show_seq;
   s_show_id = id.substr(0, 128);
+  WriteStatus();
+}
+
+WindowPlacement GetWindowPlacement()
+{
+  if (!Following())
+    return {};
+  std::lock_guard wk(s_window_mutex);
+  return s_window;
+}
+
+void RequestMultiview(MultiviewAction action)
+{
+  if (!Following())
+    return;
+  std::lock_guard lk(s_mutex);
+  ++s_multiview_seq;
+  s_multiview_action = action == MultiviewAction::Zoom ? "zoom" : "close";
+  NOTICE_LOG_FMT(BRAWLBACK, "replay: multiview {} asked for", s_multiview_action);
   WriteStatus();
 }
 

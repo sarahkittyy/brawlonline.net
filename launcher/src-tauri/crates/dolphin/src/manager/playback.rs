@@ -144,6 +144,31 @@ impl DolphinManager {
         Ok(true)
     }
 
+    /// Where the window of playback instance `id` sits (`<comm>.window.json`, ReplayPlayback.h's WindowPlacement),
+    /// also for the instance started later; `None` forgets it (and deletes the file of an open one).
+    pub async fn set_playback_window(&self, id: &str, window: Option<Value>) {
+        let instance = {
+            let mut state = self.state();
+            match &window {
+                Some(w) => map_set(&mut state.playback_windows, id, w.clone()),
+                None => {
+                    map_delete(&mut state.playback_windows, id);
+                }
+            }
+            map_get(&state.playback_dolphin_instances, id).cloned()
+        };
+        if let Some(instance) = instance {
+            if let Err(err) = instance.write_window(window.as_ref()).await {
+                LOG.warn(format!("window: {}", error_text(&err)));
+            }
+        }
+    }
+
+    /// The process id of playback instance `id`, while it runs.
+    pub fn playback_pid(&self, id: &str) -> Option<u32> {
+        map_get(&self.state().playback_dolphin_instances, id).and_then(|i| i.pid())
+    }
+
     /// The seek bar's launcher side for the playback Dolphins (also each one started later).
     pub async fn set_playback_overlay(&self, overlay: Option<PlaybackOverlayFile>) {
         self.set_overlay(overlay, false).await;
@@ -358,6 +383,13 @@ impl DolphinManager {
                     LOG.warn(format!("overlay: {}", error_text(&err)));
                 }
             }
+            // A Multiview cell's place, before the program reads its request (it opens its window there).
+            let window = map_get(&self.state().playback_windows, id).cloned();
+            if let Some(window) = window {
+                if let Err(err) = playback_instance.write_window(Some(&window)).await {
+                    LOG.warn(format!("window: {}", error_text(&err)));
+                }
+            }
             // (`play` gives a request without one its commandId, in the caller's object.)
             let has_id = matches!(replay_comm.get("commandId"), Some(Value::String(id)) if !id.is_empty());
             if !has_id {
@@ -440,6 +472,7 @@ impl DolphinManager {
             playback_installation
                 .update_settings(&PartialSyncedDolphinSettings {
                     enable_music: Some(s.get_enable_music()),
+                    background_audio: Some(s.get_background_audio()),
                     disable_chat: Some(s.get_disable_chat()),
                     // Replays and spectated games show every player's controller.
                     input_display: Some(InputDisplaySettings {
@@ -507,7 +540,9 @@ impl DolphinManager {
         let recomp = match (&sd_card_image, engine) {
             (Some(sd), PlaybackEngine::Emissary) if !sd.is_empty() => {
                 let folder = mod_card.as_ref().map(|(_, card)| card.build.folder.clone());
-                self.emissary_playback(sd, playback_installation, dolphin_path, folder, Some(boot_file.clone())).await
+                // A Multiview cell (multiview-<n>) plays from a portable root of its own (docs/design/multiview.md).
+                let root = if id.starts_with("multiview-") { id } else { ppo_emissary::emissary::EMISSARY_PLAYBACK_FOLDER };
+                self.emissary_playback(sd, playback_installation, dolphin_path, folder, Some(boot_file.clone()), root).await
             }
             _ => None,
         };

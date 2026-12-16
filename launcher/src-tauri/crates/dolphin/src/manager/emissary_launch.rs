@@ -18,7 +18,7 @@ use ppo_dolphin_install::paths::project_plus_store_folder;
 use ppo_dolphin_install::pplus_release::netplay_save_store;
 use ppo_dolphin_install::InstallError;
 use ppo_emissary::emissary::{PlayPrepared, Prepared};
-use ppo_emissary::launch::{config_ini_overrides, prepare_emissary_launch, seed_playback_user_data, CodeFolders, ConfigIniOverride, EmissaryLaunchInput};
+use ppo_emissary::launch::{config_ini_overrides, prepare_emissary_launch, seed_playback_user_data, set_config_value, CodeFolders, ConfigIniOverride, EmissaryLaunchInput};
 use ppo_emissary::types::{EmissaryFallback, EmissaryJob, EmissaryStatus};
 use std::sync::Arc;
 
@@ -125,6 +125,14 @@ impl DolphinManager {
     /// (BRAWL_ONLINE_CORE: its settings, Brawl save, the spectated games' folder and the logs) and
     /// `sd_card_image`, the card that Dolphin would boot. The caller adds the comm file
     /// (BRAWL_ONLINE_REPLAY_COMM). `None` when it can't play: the playback Dolphin plays (and the log says why).
+    /// The launcher's Background Audio into the recomp's Config.toml (`[audio] background_audio`), read at its start.
+    async fn write_background_audio(&self, user_data: &str) {
+        let on = self.0.settings.get_background_audio();
+        if let Err(err) = set_config_value(user_data, "audio", "background_audio", if on { "true" } else { "false" }).await {
+            LOG.warn(format!("EmissaryRecomp: Background Audio not written: {}", err.message()));
+        }
+    }
+
     pub(crate) async fn emissary_playback(
         &self,
         sd_card_image: &str,
@@ -132,13 +140,14 @@ impl DolphinManager {
         dolphin_exe: &str,
         folder: Option<String>,
         boot_file: Option<String>,
+        root: &str,
     ) -> Option<RecompStart> {
         let Some(emissary) = self.emissary() else {
             LOG.warn("Playing back in Dolphin, not EmissaryRecomp: it isn't set up");
             return None;
         };
         let result: ManagerResult<Option<RecompStart>> = async {
-            let prepared = emissary.prepare_for_playback(folder.is_some()).await.map_err(from_emissary)?;
+            let prepared = emissary.prepare_for_playback_in(folder.is_some(), root).await.map_err(from_emissary)?;
             let (exe, version) = match prepared {
                 Prepared::Why { why } => {
                     LOG.warn(format!("Playing back in Dolphin, not EmissaryRecomp: {why}"));
@@ -149,9 +158,9 @@ impl DolphinManager {
             let test_mode = self.test_mode()?;
             let overrides = if test_mode.active { test_mode.dolphin_extra_args.clone() } else { Vec::new() };
             self.write_core_config(installation.user_folder(), &overrides).await?;
-            seed_playback_user_data(&emissary.user_data(), &emissary.playback_user_data()).await.map_err(from_emissary)?;
+            seed_playback_user_data(&emissary.user_data(), &emissary.playback_user_data_named(root)).await.map_err(from_emissary)?;
             let input = EmissaryLaunchInput {
-                user_data: emissary.playback_user_data(),
+                user_data: emissary.playback_user_data_named(root),
                 game_folder: emissary.game_root().await,
                 sd_card_image: sd_card_image.to_owned(),
                 netplay_save: netplay_save_store(&project_plus_store_folder(&self.netplay_folder())),
@@ -165,6 +174,7 @@ impl DolphinManager {
             };
             let log = |message: &str| LOG.info(format!("(playback) {message}"));
             let mut env = prepare_emissary_launch(&input, &code_folders(), Some(&log)).await.map_err(from_emissary)?;
+            self.write_background_audio(&input.user_data).await;
             // Dolphin's Controllers window over the game (its Controls menu), on the same User folder.
             set_env(&mut env, "BRAWL_ONLINE_DOLPHIN", dolphin_exe.to_owned());
             Ok(Some(RecompStart { exe, version, env }))
@@ -253,6 +263,7 @@ impl DolphinManager {
         };
         let log = |message: &str| LOG.info(message);
         let mut env = prepare_emissary_launch(&input, &code_folders(), Some(&log)).await.map_err(from_emissary)?;
+        self.write_background_audio(&input.user_data).await;
         // Dolphin's Controllers window, which the recomp opens over the game (its Controls menu): the
         // netplay Dolphin, on the same User folder, as configureDolphin starts it.
         match installation.find_dolphin_executable().await {

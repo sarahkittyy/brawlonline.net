@@ -172,7 +172,10 @@ impl DolphinManager {
     /// EmissaryRecomp's SD card links (its play and playback User data): links of the card it last started on.
     pub(crate) fn emissary_card_links(&self) -> Vec<String> {
         match self.emissary() {
-            Some(emissary) => [emissary.user_data(), emissary.playback_user_data()].iter().map(|dir| node_path::join(&[dir, "sd.raw"])).collect(),
+            Some(emissary) => std::iter::once(emissary.user_data())
+                .chain(emissary.every_playback_user_data())
+                .map(|dir| node_path::join(&[&dir, "sd.raw"]))
+                .collect(),
             None => Vec::new(),
         }
     }

@@ -21,6 +21,8 @@ indexmap = "2"
 # zlib's inflate (an FRMS chunk's first bytes) and the trailer's CRC-32.
 flate2 = "1"
 crc32fast = "1"
+# Multiview Replays' folder names (the local time).
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 # Node's fetch (undici), byte for byte: the list, the watch stream and the chat's requests.
 ppo-http = { path = "../http" }
 

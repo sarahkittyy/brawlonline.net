@@ -266,7 +266,9 @@ impl DolphinManager {
         if let Some(emissary) = &emissary {
             roots.push(LogRoot { folder: node_path::join(&[&emissary.maker_user_data(), "Logs"]), own: false });
             roots.push(LogRoot { folder: node_path::join(&[&emissary.user_data(), "Logs"]), own: true });
-            roots.push(LogRoot { folder: node_path::join(&[&emissary.playback_user_data(), "Logs"]), own: true });
+            for user_data in emissary.every_playback_user_data() {
+                roots.push(LogRoot { folder: node_path::join(&[&user_data, "Logs"]), own: true });
+            }
         }
         let freed = delete_oversized_logs(&roots, &say, LEFTOVER_LOG_BYTES, ppo_common::js::date_now()).await;
         if freed > 0 {

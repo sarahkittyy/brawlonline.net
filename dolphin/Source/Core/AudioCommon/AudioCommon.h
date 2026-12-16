@@ -29,6 +29,11 @@ bool SupportsDPL2Decoder(std::string_view backend);
 bool SupportsLatencyControl(std::string_view backend);
 bool SupportsVolumeChanges(std::string_view backend);
 void UpdateSoundStream(Core::System& system);
+// Silenced for a while, on top of the user's volume and mute (UpdateSoundStream applies them):
+// a playback running fast (a catch-up to live, a seek: DolphinEngine's SetPlaybackMuted), and the
+// game's window out of focus with Background Audio off (the UI's, Host::SetRenderFocus). Any thread.
+void SetPlaybackMuted(Core::System& system, bool muted);
+void SetFocusMuted(Core::System& system, bool muted);
 void SetSoundStreamRunning(Core::System& system, bool running);
 void SendAIBuffer(Core::System& system, const short* samples, unsigned int num_samples);
 // Rollback netplay: a resimulated frame's audio is not to be played (AudioCommon.cpp).

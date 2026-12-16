@@ -1,6 +1,6 @@
 # Multiview
 
-Status (2026-12-16): proposal, nothing built. It came from a board card about streaming several games at once, and from a tournament caster's quad stream (today he puts four players' Twitch streams in a 2×2 grid with a multi-stream web page and lays four small scoreboards of his own over it).
+Status (2026-12-16): built (launcher, Dolphin, EmissaryRecomp), not yet in a release. It came from a board card about streaming several games at once, and from a tournament caster's quad stream (today he puts four players' Twitch streams in a 2×2 grid with a multi-stream web page and lays four small scoreboards of his own over it).
 
 ## 0. Decided (Sarah, 2026-12-16)
 
@@ -12,78 +12,80 @@ Status (2026-12-16): proposal, nothing built. It came from a board card about st
 - Every game shown in Multiview has its replay **saved automatically**, under **Multiview Replays**.
 - **No automatic rendering.** The caster edits his commentary over the replays later. The existing render (§4) stays available to him by hand.
 - A **zoom** button per cell: that game fills the window while the other games keep running behind it.
-- Emissary gets a **Background Audio** setting, off by default (§5).
+- A **Background Audio** setting, off by default, for Emissary and Dolphin alike (§5).
+- **Focus and sound:** the game whose window is in focus is heard; the other cells are silent. A click on a game that isn't in focus only focuses it; a click on the game in focus pauses it, as before.
+- Spectate's own click stays click-to-switch in the one playback window; Multiview is the way to watch several games.
 
-## 1. What exists today
+## 1. What it is made of
 
-- `launcher/src-tauri/crates/spectate/src/spectate_client.rs`: one client with one `current: Option<Arc<Watch>>`. A `Watch` is already self-contained (its stream, its folder, its file queue, its comm file's `commandId`), but the client's dependencies (`play`, `playback_status`, `is_playback_open`, `close_playback`) talk to one playback window.
-- The Dolphin manager already keeps several playback instances (`playback_dolphin_instances`, `playback_count()`); renders run beside a watched game.
-- Emissary's playback program runs from one portable root, `<emissary-recomp>/playback/` with one `UserData` (`emissary.rs` `playback_root`, `playback_user_data`). Two copies would share settings, saves and logs.
-- Spectated games are written to `<playback User folder>/Spectate/<stream>/<place>.brep` and that folder is cleared at every launcher start (`spectate/src/setup.rs`); they are a cache, not replays. A game joined mid-way is still complete (the watcher catches up from its first frame); a set's games from before the drop are not downloaded (`spectating.md` §6.2), and the server keeps a stream for 10 minutes.
-- One engine can't show two games: the recomp's guest memory sits at a fixed address chosen at build time (`kFixedFlatGuestBase`, `wiicompiled/runtime/include/guest_flat_memory.h`), and Dolphin runs one console per process. So a Multiview cell is its own playback process.
+- One engine can't show two games: the recomp's guest memory sits at a fixed address chosen at build time (`kFixedFlatGuestBase`, `wiicompiled/runtime/include/guest_flat_memory.h`), and Dolphin runs one console per process. So a Multiview cell is its own playback process, and the games' windows are the engines' own, laid over the Multiview window's cells.
+- `launcher/src-tauri/crates/spectate/src/multiview.rs`: four cells, each a `SpectateClient` of its own (as the main one, made by `setup.rs` `Parts`), each with its own spectator chat. A cell plays in the playback instance `multiview-<n>` and writes its games to `<playback User folder>/Spectate/multiview-<n>/<stream>/`. It never closes at a set's end and never plays on (no `closeOnEnd`, no Auto play).
+- Emissary: each cell has a portable root of its own, `<emissary-recomp>/multiview-<n>/` with its own `UserData` (`emissary.rs` `EMISSARY_MULTIVIEW_FOLDERS`, `prepare_for_playback_in`), seeded from the player's as the playback root is. Dolphin cells share the playback User folder (several Dolphins on one User folder; nothing of a cell's is kept).
+- `launcher/src-tauri/app/src/multiview_window.rs`: the window (Tauri), a small page of its own making with no bridge: four cells with a gap of 6 page pixels, an empty one showing a screen-with-plus icon, a filled one its players' names (seen only while a row is dragged, when Multiview is above the games). The page is told what to show by a script (`show(view)`), every change and once a second.
 
 ## 2. The window
 
-### 2.1 Layout
+### 2.1 Opening it
 
-A second launcher window (Tauri web view). Four 16:9 cells, empty ones showing a drop target. It can be made full screen (F11 / a button), and remembers its monitor, size and place.
-
-Each cell has, on hover: zoom, clear (X), and a speaker (the cell whose game you hear, §2.5).
+Home > Spectate's **Multiview** button opens it (pressed while it is open), 1280×720 on the main screen. Closing it stops every cell and closes their games; closing the launcher's main window closes it too.
 
 ### 2.2 Dragging in
 
-- Drag a Spectate row from the main window onto a cell: the cell watches that stream.
-- Drop on a cell with a game: replaces it (the old game's replay so far stays saved).
-- Drag one cell onto another: swaps them (only their places change; nothing restarts).
-- A Spectate row already in a cell is marked as such in the list (as "Watching" is today).
-- While anything is being dragged, every cell shows its drop target above the game, so the game's own window doesn't swallow the drop (§3).
-- Later, when tournaments are on main: sets dragged from a bracket.
+- A Spectate row (or the featured game) dragged with the mouse from the main window onto a cell: the cell watches that stream. The drag is the page's pointer, held by the row (`use_multiview.ts`), not the system's drag and drop (two web views of two windows); the cell is the one under the pointer when the button is let go, read by the app (`cursor_position`).
+- While a row is dragged Multiview is above every window (always on top), so its cells show and the one under the pointer lights up (polled every 50 ms). After the drop it goes back under the games.
+- A drop on a cell with a game replaces it (the same playback process switches stream). A stream already in another cell stays there.
+- A drag needs 6 px of movement; less is the row's click (watch in the playback window, as before).
+- Not built: dragging one cell onto another (a game's window covers its cell, so there is nothing of Multiview's to grab).
 
 ### 2.3 Following a set, and its end
 
-A cell is a stream, as a Spectate watch is: the set's next game follows on ("The next game starts soon" between games). At the stream's end the cell holds the last frame with the result and stays there, never closing on its own and never picking another game. Clear it with X or drop another game on it.
+A cell is a stream, as a Spectate watch is: the set's next game follows on. At the stream's end the game plays to its end and holds there, never closing on its own and never picking another game. Clear it with its close button, or drop another game on it.
 
-### 2.4 Zoom
+### 2.4 The cells' buttons, zoom
 
-The zoom button makes that cell fill the window; the same button or Esc puts it back. The other games keep running and saving behind it (not minimized: a minimized recomp window leaks memory, `reference-recomp-minimized-leak`), and the zoomed game gets the sound.
+The buttons are on each game's own overlay (top left, shown after the mouse moves, as the seek bar is): zoom in / zoom out and close. They are asked for through the game's status (`multiviewRequest: {seq, action}`, ReplayPlayback.h), which the cell reads every time it reads the status.
 
-### 2.5 Sound
+Zoom puts that cell's game over the whole grid, above the others, which keep running (and saving) behind it.
 
-One cell is heard at a time: the speaker on a cell picks it, and zooming picks the zoomed one. The others are muted. Multiview decides this itself, whatever the Background Audio setting (§5), because the window in focus is Multiview, not the game.
+### 2.5 Placement and z-order
+
+Each cell's game reads `<comm>.window.json` (`ReplayPlayback.h` `WindowPlacement`: `x, y, width, height`, `raise`, `multiview`, `zoomed`), written by the launcher before the game starts and again whenever the window moves or is resized (also for a cell whose game isn't open yet: it opens there).
+
+- Units: physical pixels on Windows and Linux, points on macOS.
+- `multiview`: the window has no frame (Dolphin: `Qt::FramelessWindowHint`, render-to-main ignored; recomp: `SDL_SetWindowBordered(false)`), and its place is never saved as the window's own.
+- `raise`: a count; when it changes the game puts its window on top without taking the keyboard.
+- Windows: when Multiview gets the keyboard the launcher itself puts the games' windows (found by process id) back above it, the zoomed one last. Elsewhere the games do it themselves from `raise`.
+- Not built: minimizing Multiview leaves the games where they are.
 
 ### 2.6 Scoreboards
 
-Open (§7): a small scoreboard per cell (names, flags, set score, game number) drawn by the launcher from `/v1/live`. Four 16:9 cells fill a 16:9 screen exactly, so a scoreboard either sits over its game or the cells shrink to leave a strip.
+Open (§7): a small scoreboard per cell (names, flags, set score, game number) drawn by the launcher from `/v1/live`.
 
-## 3. Games inside the cells
+## 3. Sound and focus
 
-- **Windows:** each cell's game window becomes a child window of the Multiview window (created with Multiview as its parent, or `SetParent` after start), borderless, sized to the cell. Capturing the Multiview window in OBS then captures all four. Drop targets during a drag are a transparent layer above the children.
-- **macOS and Linux:** a window can't be put inside another program's window. Borderless game windows sit over the cells and move and resize with Multiview.
-- Both engines get a launch option for a borderless window at a given place and size (and on Windows, a parent window), with no hotkeys that would steal the caster's keys and no on-screen controls except what a cell needs.
+- **Background Audio** (§5) off: a game is silent while its window isn't in focus.
+- A Multiview cell is silent while its window isn't in focus whatever the setting: the game in focus is the one heard, the others are silent.
+- In every playback window (not only Multiview), a click that brings the window into focus doesn't pause it; the next click does (`ReplayOverlayUI.cpp`, `UI::Hooks::window_focused`).
 
 ## 4. Replays
 
-- Every game a cell shows is kept: its `.brep` goes to `<Replays folder>/Multiview Replays/<date> <player> vs <player>/Game N.brep` once the game ends (the file is already complete by then). A game cut short is kept as far as it came.
-- They show in the Replays page under that folder, and play and render like any replay. Rendering stays by hand: the existing headless render (MP4, 720p default up to 1440p, music on or off; `highlights.md` §4-5).
+- Every game that ends whole in a cell is copied to `<Replays folder>/Multiview Replays/<date time> <player> vs <player>/Game <n>.brep` (teams: `A & B vs C & D`; `<n>` is its place in the stream). The folder is named when the set's first game is kept. A game cut short (its uploader left) isn't kept; a game the cell joined part way through is complete (the watch catches up from its first frame). A set's games from before the drop aren't there.
+- They show in the Replays page under that folder, and play and render like any replay. Rendering stays by hand.
 
 ## 5. Background Audio
 
-Emissary setting, off by default: off mutes the game while its window isn't in focus. Neither our Dolphin nor the recomp has this today (Dolphin only has pause on focus loss). Multiview sets each cell's sound itself (§2.5).
+Settings > Game > **Background Audio**, off by default, for both engines. Off: the game is silent while its window isn't in focus (Dolphin: `[DSP] BackgroundAudio`, `AudioCommon::SetFocusMuted`; recomp: `[audio] background_audio`, `AudioBackend::SetWindowFocus`, also a checkbox in its own settings). This is new for every player: before it, both played on in the background.
 
-## 6. Build order
+## 6. Build order (done)
 
-1. Spectate client: several watches at once, each with its own playback window (Dolphin) or its own Emissary playback root, and `UserData` per copy.
-2. Emissary and Dolphin: the cell launch option (place, size, parent, no window frame) and Background Audio.
-3. The Multiview window: cells, drag in, replace, swap, clear, zoom, sound.
+1. Spectate: a client per cell, its playback instance, its Emissary root.
+2. Emissary and Dolphin: the window file, frameless cells, raise, the overlay's buttons, Background Audio, the focus click.
+3. The Multiview window: cells, drag in, replace, clear, zoom.
 4. Multiview Replays.
-5. Scoreboards, once §7 is answered.
-6. Bracket drag, once tournaments are on main.
-
-The cross-window drag (main window to Multiview) and child windows from another process are tried first, on Windows and macOS, before the rest is built on them.
+5. Next: scoreboards, once §7 is answered; bracket drag, once tournaments are on main.
 
 ## 7. Open
 
-- When a set is over: the cell holds its last frame (§2.3) is the reading taken; confirm.
-- Spectate's own click: it stays click-to-switch, and Multiview is the way to watch several games (no separate "open in a new window" on the row) is the reading taken; confirm.
 - Scoreboards: over the game, or shrunken cells with a strip; and whether the caster wants ours at all.
 - The caster's PC: four games plus OBS on one PC.
+- Swapping two cells by dragging one onto another (§2.2).
