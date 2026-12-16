@@ -93,6 +93,12 @@ pub struct SnapshotMakersOptions {
     pub make: Box<dyn Fn(SnapshotTarget, AbortSignal) -> BoxFuture<'static, DolphinResult<bool>> + Send + Sync>,
     /// The record of what each snapshot was made from.
     pub record_file: Box<dyn Fn() -> String + Send + Sync>,
+    /// Where what each snapshot was made from is kept part by part (each hashed), so that the log says which part
+    /// changed when a snapshot is made again (bug report #747: a player saw every snapshot made again now and then,
+    /// and the log could not say why). None: not kept, and the log says nothing of it.
+    pub parts_file: Option<Box<dyn Fn() -> String + Send + Sync>>,
+    /// What `inputs`' parts are, in their order: the log's names for them.
+    pub input_names: &'static [&'static str],
     pub log: Box<dyn Fn(&str) + Send + Sync>,
     /// How often to look (ms).
     pub interval_ms: Option<u64>,
@@ -378,8 +384,8 @@ pub fn order_snapshot_targets(targets: Vec<SnapshotTarget>, searched: &[String],
     ordered
 }
 
-/// The record's entry for a target: everything that went into its snapshot.
-pub async fn target_stamp(target: &SnapshotTarget, extra: &[String]) -> String {
+/// Everything that went into a target's snapshot, part by part: what `TARGET_PART_NAMES` names, then `extra`.
+async fn target_parts(target: &SnapshotTarget, extra: &[String]) -> Vec<String> {
     let mut parts = vec![
         target.engine.as_str().to_string(),
         target.key.clone(),
@@ -387,7 +393,47 @@ pub async fn target_stamp(target: &SnapshotTarget, extra: &[String]) -> String {
         file_stamp(&target.boot).await,
     ];
     parts.extend(extra.iter().cloned());
+    parts
+}
+
+/// The names of `target_parts`' own parts (the inputs' follow: SnapshotMakersOptions::input_names).
+const TARGET_PART_NAMES: [&str; 4] = ["engine", "game", "card", "boot file"];
+
+fn stamp_of(parts: &[String]) -> String {
     hex(&Sha256::digest(parts.join("|").as_bytes()))
+}
+
+/// The record's entry for a target: everything that went into its snapshot.
+pub async fn target_stamp(target: &SnapshotTarget, extra: &[String]) -> String {
+    stamp_of(&target_parts(target, extra).await)
+}
+
+/// Why a snapshot is made (again), for the log: the parts that changed since the last one was made (`kept`: their
+/// hashes as the parts file has them), or what else it was.
+pub fn why_made(kept: Option<&Value>, parts: &[String], input_names: &[&str], recorded: bool) -> String {
+    let hashed: Vec<String> = parts.iter().map(|p| hex(&Sha256::digest(p.as_bytes()))[..16].to_string()).collect();
+    let Some(Value::Array(kept)) = kept else {
+        return if recorded { "made again: what changed was not kept".into() } else { "the first one".into() };
+    };
+    let changed: Vec<String> = hashed
+        .iter()
+        .enumerate()
+        .filter(|(i, h)| kept.get(*i).and_then(Value::as_str) != Some(h.as_str()))
+        .map(|(i, _)| match TARGET_PART_NAMES.get(i) {
+            Some(name) => (*name).to_string(),
+            None => input_names.get(i - TARGET_PART_NAMES.len()).map_or_else(|| format!("part {}", i + 1), |n| (*n).to_string()),
+        })
+        .collect();
+    if changed.is_empty() {
+        "made again: its files were gone".into()
+    } else {
+        format!("made again: {} changed", changed.join(", "))
+    }
+}
+
+/// Each part of `parts` hashed, as the parts file keeps them.
+fn hashed_parts(parts: &[String]) -> Value {
+    Value::Array(parts.iter().map(|p| Value::String(hex(&Sha256::digest(p.as_bytes()))[..16].to_string())).collect())
 }
 
 /// The record file as `JSON.parse` gave it: an object, or (kept as it is) an array,
@@ -548,6 +594,27 @@ impl Inner {
         Ok(())
     }
 
+    /// The parts file (SnapshotMakersOptions::parts_file): each snapshot's parts, hashed. Empty without one.
+    async fn read_parts(&self) -> Map<String, Value> {
+        let Some(file) = &self.opts.parts_file else { return Map::new() };
+        match tokio::fs::read(file()).await.ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) {
+            Some(Value::Object(map)) => map,
+            _ => Map::new(),
+        }
+    }
+
+    /// Keeps the parts of the snapshot `id` just made (a failed write only leaves the log less to say).
+    async fn keep_parts(&self, id: &str, parts: &[String]) {
+        let Some(file) = &self.opts.parts_file else { return };
+        let mut kept = self.read_parts().await;
+        kept.insert(id.to_string(), hashed_parts(parts));
+        let file = file();
+        let tmp = format!("{file}.tmp");
+        if tokio::fs::write(&tmp, json_stringify_value_pretty(&Value::Object(kept), 1)).await.is_ok() {
+            let _ = ppo_common::node_fs::rename(&tmp, &file).await;
+        }
+    }
+
     /// What is seen now of `targets`' files and the record (Settled::seen).
     async fn files_seen(&self, targets: &[SnapshotTarget]) -> String {
         let mut parts = vec![file_stamp(&(self.opts.record_file)()).await];
@@ -598,7 +665,8 @@ impl Inner {
                 seen.push(target_files_seen(&target, &(self.opts.snapshot_path)(&target)).await);
             }
             let id = format!("{}/{}", target.engine.as_str(), target.key);
-            let stamp = target_stamp(&target, &(self.opts.inputs)(target.clone()).await?).await;
+            let parts = target_parts(&target, &(self.opts.inputs)(target.clone()).await?).await;
+            let stamp = stamp_of(&parts);
             let sav = (self.opts.snapshot_path)(&target);
             // sav.replace(/\.sav$/, ".json")
             let json = match sav.strip_suffix(".sav") {
@@ -651,14 +719,18 @@ impl Inner {
                 continue;
             }
             self.state.lock().unwrap().failed.remove(&id);
-            (self.opts.log)(&format!(
-                "Game switch snapshot of {} ({}) made in {} ms",
-                target.name,
-                target.engine.as_str(),
-                date_now() - t0
-            ));
+            let elapsed = date_now() - t0;
+            let why = match &self.opts.parts_file {
+                Some(_) => {
+                    let kept = self.read_parts().await;
+                    format!(" ({})", why_made(kept.get(&id), &parts, self.opts.input_names, record.get(&id).is_some()))
+                }
+                None => String::new(),
+            };
+            (self.opts.log)(&format!("Game switch snapshot of {} ({}) made in {elapsed} ms{why}", target.name, target.engine.as_str()));
             record.set(&id, &stamp);
             self.write_record(&record).await?;
+            self.keep_parts(&id, &parts).await;
         }
         // Every target up to date or waiting on a timer: the next looks only check the fingerprint until it changes.
         if let Some(fingerprint) = fingerprint {

@@ -173,6 +173,8 @@ async fn run(call: &str, dir: &str, logged: &Arc<Mutex<Vec<String>>>) -> Result<
                     })
                 }),
                 record_file: Box::new(move || record.clone()),
+                parts_file: None,
+                input_names: &[],
                 log: {
                     let logged = logged.clone();
                     Box::new(move |message| logged.lock().unwrap().push(format!("maker {message}")))

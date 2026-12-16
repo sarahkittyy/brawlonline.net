@@ -352,6 +352,63 @@ pub(crate) fn set_below_normal_priority(child: &NodeChild) {
     }
 }
 
+/// How many logical processors a snapshot maker made ahead runs on (bug report #747: a 16-thread PC showed the
+/// launcher at 89% of its CPU while one ran, unthrottled, as it should not be noticed).
+pub const MAKER_PROCESSORS: usize = 2;
+
+/// A snapshot maker made ahead (nobody waits on it): below normal priority, on MAKER_PROCESSORS of the processors it
+/// may use (`pick_maker_processors`). macOS has no such limit: priority only there.
+#[doc(hidden)]
+pub fn hold_maker_back(child: &NodeChild) {
+    set_below_normal_priority(child);
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Threading::{GetProcessAffinityMask, SetProcessAffinityMask};
+        let (mut process, mut system) = (0usize, 0usize);
+        // SAFETY: the child's process handle, open while `child` lives; the masks are ours.
+        if unsafe { GetProcessAffinityMask(child.raw_handle() as _, &mut process, &mut system) } != 0 {
+            let allowed: Vec<usize> = (0..usize::BITS as usize).filter(|i| process >> i & 1 == 1).collect();
+            let picked = pick_maker_processors(&allowed, MAKER_PROCESSORS);
+            if picked.len() < allowed.len() {
+                let mask = picked.iter().fold(0usize, |mask, i| mask | 1 << i);
+                // SAFETY: as above.
+                unsafe { SetProcessAffinityMask(child.raw_handle() as _, mask) };
+            }
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let pid = child.id() as libc::pid_t;
+        // SAFETY: zeroed plain data the calls fill; sched_getaffinity(2) and sched_setaffinity(2) with a pid.
+        unsafe {
+            let mut set: libc::cpu_set_t = std::mem::zeroed();
+            if libc::sched_getaffinity(pid, std::mem::size_of::<libc::cpu_set_t>(), &mut set) == 0 {
+                let allowed: Vec<usize> = (0..libc::CPU_SETSIZE as usize).filter(|&i| libc::CPU_ISSET(i, &set)).collect();
+                let picked = pick_maker_processors(&allowed, MAKER_PROCESSORS);
+                if picked.len() < allowed.len() {
+                    let mut only: libc::cpu_set_t = std::mem::zeroed();
+                    for i in picked {
+                        libc::CPU_SET(i, &mut only);
+                    }
+                    libc::sched_setaffinity(pid, std::mem::size_of::<libc::cpu_set_t>(), &only);
+                }
+            }
+        }
+    }
+}
+
+/// `count` of the `allowed` processors (their numbers, rising): from the last, every other one first (two threads of
+/// one core are numbered side by side), then the ones skipped. All of them when there are no more than `count`.
+pub fn pick_maker_processors(allowed: &[usize], count: usize) -> Vec<usize> {
+    if allowed.len() <= count {
+        return allowed.to_vec();
+    }
+    let from_last: Vec<usize> = allowed.iter().rev().copied().collect();
+    let mut picked: Vec<usize> = from_last.iter().step_by(2).chain(from_last.iter().skip(1).step_by(2)).take(count).copied().collect();
+    picked.sort_unstable();
+    picked
+}
+
 /// `{ ...base, ...extra }`: a variable named again keeps its place and takes the new value
 /// (Windows: names are compared without case, as Node's env object for the child is built).
 fn merge_env(mut base: Env, extra: &[(String, String)]) -> Env {

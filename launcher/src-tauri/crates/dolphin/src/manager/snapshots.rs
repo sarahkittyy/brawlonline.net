@@ -4,7 +4,7 @@
 use super::emissary_launch::{code_folders, from_emissary};
 use super::netplay::now_ms;
 use super::{error_text, DolphinManager, ManagerResult, LOG};
-use crate::instance::{set_below_normal_priority, spawn_hidden, start_now};
+use crate::instance::{hold_maker_back, spawn_hidden, start_now};
 use crate::leftover_makers::{delete_oversized_logs, end_leftover_makers, list_processes, process_platform, LogRoot, LEFTOVER_LOG_BYTES};
 use crate::maker_process::{end_maker, track_maker, SpawnedMaker, MAKER_END_GRACE_MS};
 use ppo_dolphin_base::node_spawn::{NodeChild, NodeExit};
@@ -14,6 +14,7 @@ use ppo_common::node_error::code_of;
 use ppo_common::node_path;
 use ppo_common::online_games::PPLUS_ONLINE_GAME;
 use ppo_dolphin_base::abort::{AbortController, AbortSignal};
+use ppo_dolphin_base::config::ini_file::IniFile;
 use ppo_dolphin_base::error::DolphinError;
 use ppo_dolphin_base::netplay_args::{build_netplay_dolphin_args, NetplayArgsInput, NetplayTestMode};
 use ppo_dolphin_base::room_handoff::{read_game_status, StatusRead};
@@ -65,6 +66,30 @@ async fn rename(from: &str, to: &str) -> ManagerResult<()> {
 async fn copy_settings(from_user: &str, to_user: &str) {
     for name in ["Dolphin.ini", "GFX.ini", "Logger.ini"] {
         let _ = ppo_common::node_fs::copy_file(node_path::join(&[from_user, "Config", name]), node_path::join(&[to_user, "Config", name]), 0).await;
+    }
+}
+
+/// A maker reads no controller: SDL (in both engines) leaves every joystick alone, the GameCube adapter too. Each
+/// maker that opened the adapter started its polling and stopped it again as it quit, a dozen times in a minute (bug
+/// report #747: the player's adapter's light flickered whenever the launcher made its snapshots). SDL takes a hint from
+/// the environment over one the program sets itself (Dolphin's SDL_JOYSTICK_HIDAPI_GAMECUBE among them).
+const MAKER_NO_CONTROLLERS: [(&str, &str); 8] = [
+    ("SDL_JOYSTICK_HIDAPI", "0"),
+    ("SDL_JOYSTICK_HIDAPI_GAMECUBE", "0"),
+    ("SDL_JOYSTICK_RAWINPUT", "0"),
+    ("SDL_JOYSTICK_WGI", "0"),
+    ("SDL_JOYSTICK_GAMEINPUT", "0"),
+    ("SDL_JOYSTICK_DIRECTINPUT", "0"),
+    ("SDL_XINPUT_ENABLED", "0"),
+    ("SDL_JOYSTICK_MFI", "0"),
+];
+
+fn with_no_controllers(env: &mut Vec<(String, String)>) {
+    for (name, value) in MAKER_NO_CONTROLLERS {
+        match env.iter_mut().find(|(k, _)| k == name) {
+            Some(entry) => entry.1 = value.to_owned(),
+            None => env.push((name.to_owned(), value.to_owned())),
+        }
     }
 }
 
@@ -121,7 +146,7 @@ impl DolphinManager {
         }
         let weak = self.weak();
         let of = move || weak.clone();
-        let (w1, w2, w3, w4, w5, w6, w7) = (of(), of(), of(), of(), of(), of(), of());
+        let (w1, w2, w3, w4, w5, w6, w7, w8) = (of(), of(), of(), of(), of(), of(), of(), of());
         fn dir(manager: &DolphinManager) -> String {
             node_path::join(&[&manager.netplay_user_folder(), "Online", "game-switch"])
         }
@@ -172,6 +197,12 @@ impl DolphinManager {
                 let base = DolphinManager::from_weak(&w6).map(|m| dir(&m)).unwrap_or_default();
                 node_path::join(&[&base, "made.json"])
             }),
+            parts_file: Some(Box::new(move || {
+                let base = DolphinManager::from_weak(&w8).map(|m| dir(&m)).unwrap_or_default();
+                node_path::join(&[&base, "made-from.json"])
+            })),
+            // (snapshot_inputs' parts.)
+            input_names: &["engine program", "Dolphin.ini", "GFX.ini", "Brawl save"],
             // In the log a bug report sends (warnings): when makers ran and how they ended.
             log: Box::new(|message| LOG.warn(message)),
             interval_ms: None,
@@ -527,6 +558,15 @@ impl DolphinManager {
         ppo_common::node_fs::rm(&user, RM_RF).await.map_err(InstallError::from)?;
         mkdir_p(&node_path::join(&[&user, "Config"])).await?;
         copy_settings(installation.user_folder(), &user).await;
+        // No port on the GameCube adapter in its own settings either: Dolphin reads the adapter when the settings file
+        // asks for it, whatever the command line says (GCAdapter RefreshConfig), and MAKER_NO_CONTROLLERS is SDL's.
+        let dolphin_ini = node_path::join(&[&user, "Config", "Dolphin.ini"]);
+        let mut ini = IniFile::init(&dolphin_ini).await;
+        let core = ini.get_or_create_section("Core");
+        for port in 0..4 {
+            core.set(&format!("SIDevice{port}"), "0");
+        }
+        let _ = ini.save().await;
         let settings = node_path::join(&[installation.user_folder(), "GameSettings"]);
         if exists_sync(&settings) {
             ppo_common::node_fs::cp_recursive(&settings, node_path::join(&[&user, "GameSettings"])).await.map_err(InstallError::from)?;
@@ -557,7 +597,8 @@ impl DolphinManager {
             args.push("-C".into());
             args.push(format!("Dolphin.{c}"));
         }
-        let env = vec![("BRAWL_ONLINE_SNAPSHOT_MAKER".to_owned(), brawl_save_dir(&nand))];
+        let mut env = vec![("BRAWL_ONLINE_SNAPSHOT_MAKER".to_owned(), brawl_save_dir(&nand))];
+        with_no_controllers(&mut env);
         let name = target.name.clone();
         let exited = match spawn_hidden(&exe, &args, &node_path::dirname(&exe), &env) {
             Err(err) => {
@@ -565,7 +606,7 @@ impl DolphinManager {
                 false
             }
             Ok(child) => {
-                set_below_normal_priority(&child);
+                hold_maker_back(&child);
                 let maker = start_maker(child);
                 let (name_after, signal_after) = (name.clone(), signal.clone());
                 let waited = wait_maker(&maker, signal, move |code, sig| {
@@ -622,9 +663,9 @@ impl DolphinManager {
     /// Online/user.json: signed out). It boots `target`, keeps the snapshot at its menus and quits (core GameSwitchKept's
     /// maker, BRAWL_ONLINE_SNAPSHOT_MAKER: the fingerprint names the player's save); the snapshot moves into the player's
     /// folder. Ahead (SnapshotMakers) or while the player's EmissaryRecomp holds its card for it (_snapshotRequest).
-    /// Ahead it runs below normal priority, so it never slows the PC down; with the player `waiting` on it, at normal
-    /// priority (it then raises itself above normal, as the game does), so that whatever else keeps the PC busy does
-    /// not starve it. On staging (board card, 2026-12-09) a Cobalt switch waited 22 s for a 3.5 s maker run, 18 s of it
+    /// Ahead it runs below normal priority on two processors (hold_maker_back), so it never slows the PC down; with the
+    /// player `waiting` on it, at normal priority on all of them (it then raises itself above normal, as the game does),
+    /// so that whatever else keeps the PC busy does not starve it. On staging (board card, 2026-12-09) a Cobalt switch waited 22 s for a 3.5 s maker run, 18 s of it
     /// before the maker's first line, on a PC busy with other work.
     pub(crate) async fn make_emissary_snapshot(&self, target: &SnapshotTarget, signal: &AbortSignal, waiting: bool) -> ManagerResult<bool> {
         let Some(emissary) = self.emissary() else {
@@ -687,11 +728,12 @@ impl DolphinManager {
                     None => env.push((name.to_owned(), value)),
                 }
             }
+            with_no_controllers(&mut env);
             let Ok(child) = spawn_hidden(&exe, &[], &node_path::dirname(&exe), &env) else {
                 return false;
             };
             if !waiting {
-                set_below_normal_priority(&child);
+                hold_maker_back(&child);
             }
             let maker = start_maker(child);
             if signal.aborted() {

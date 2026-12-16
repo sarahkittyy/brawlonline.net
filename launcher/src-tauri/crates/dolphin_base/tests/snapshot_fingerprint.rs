@@ -117,6 +117,8 @@ fn rig(name: &str, with_fingerprint: bool) -> Rig {
             let dir = dir.str();
             Box::new(move || node_path::join(&[&dir, "snap", "made.json"]))
         },
+        parts_file: None,
+        input_names: &[],
         log: Box::new(|_| {}),
         interval_ms: None,
         fingerprint: with_fingerprint.then(|| {

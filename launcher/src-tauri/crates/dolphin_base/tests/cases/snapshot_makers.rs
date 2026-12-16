@@ -34,6 +34,9 @@ struct State {
     now: i64,
     /// SNAPSHOT_IDLE_MS's stand-in: none unless given.
     idle_ms: Option<i64>,
+    /// Keep the parts file (SnapshotMakersOptions::parts_file).
+    parts: bool,
+    logged: Vec<String>,
 }
 
 type Shared = Arc<Mutex<State>>;
@@ -47,7 +50,10 @@ fn makers(dir: &str, state: &Shared) -> SnapshotMakers {
         let dir = dir.to_string();
         move |t: &SnapshotTarget| node_path::join(&[&dir, t.engine.as_str(), &format!("{}.sav", snapshot_key_file(&t.key))])
     };
-    let idle_ms = state.lock().unwrap().idle_ms;
+    let (idle_ms, parts) = {
+        let state = state.lock().unwrap();
+        (state.idle_ms, state.parts)
+    };
     SnapshotMakers::new(SnapshotMakersOptions {
         busy: {
             let state = state.clone();
@@ -90,7 +96,15 @@ fn makers(dir: &str, state: &Shared) -> SnapshotMakers {
             let dir = dir.to_string();
             Box::new(move || node_path::join(&[&dir, "made.json"]))
         },
-        log: Box::new(|_| {}),
+        parts_file: parts.then(|| {
+            let dir = dir.to_string();
+            Box::new(move || node_path::join(&[&dir, "made-from.json"])) as Box<dyn Fn() -> String + Send + Sync>
+        }),
+        input_names: &["Brawl save"],
+        log: {
+            let state = state.clone();
+            Box::new(move |message| state.lock().unwrap().logged.push(message.to_string()))
+        },
         interval_ms: None,
         fingerprint: None,
         idle_ms: Some(idle_ms.unwrap_or(0)),
@@ -127,6 +141,26 @@ async fn makes_a_missing_snapshot_once_and_again_when_what_went_into_it_changes(
     state.lock().unwrap().now = SNAPSHOT_REMAKE_MS;
     pass(&m).await;
     assert_eq!(made(&state), vec![cobalt().key, cobalt().key]);
+}
+
+#[tokio::test]
+async fn the_log_says_what_changed_when_a_snapshot_is_made_again() {
+    // Bug report #747: every snapshot was made again now and then, and the log could not say why.
+    let tmp = TempDir::new("snapshot-makers-");
+    let state = state(false, "save 1", true);
+    state.lock().unwrap().parts = true;
+    let m = makers(&tmp.str(), &state);
+    pass(&m).await;
+    state.lock().unwrap().inputs = "save 2".into();
+    state.lock().unwrap().now = SNAPSHOT_REMAKE_MS;
+    pass(&m).await;
+    std::fs::remove_file(node_path::join(&[&tmp.str(), "dolphin", &format!("{}.sav", snapshot_key_file(&cobalt().key))])).unwrap();
+    state.lock().unwrap().now = 2 * SNAPSHOT_REMAKE_MS;
+    pass(&m).await;
+    let logged = state.lock().unwrap().logged.clone();
+    let whys: Vec<&str> = logged.iter().map(|l| l.split_once(" ms ").map_or(l.as_str(), |(_, why)| why)).collect();
+    assert_eq!(whys, ["(the first one)", "(made again: Brawl save changed)", "(made again: its files were gone)"], "{logged:?}");
+    assert!(logged[0].starts_with("Game switch snapshot of Cobalt X (dolphin) made in "), "{logged:?}");
 }
 
 #[tokio::test]

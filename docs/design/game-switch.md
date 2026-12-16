@@ -185,6 +185,11 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
 - The snapshot maker, while the launcher sits idle and no game runs: a hidden DolphinNoGUI (no video, muted,
   unthrottled, low priority) per game; each snapshot kept with a fingerprint (Dolphin version, game release, the
   save and the settings that go into a state) and made again when it changes.
+- Since bug report #747 (2026-12-15) a maker made ahead runs on two logical processors (Windows, Linux; priority only
+  on macOS) and reads no controller: SDL's joystick drivers are off by environment in both engines and the Dolphin
+  maker's own Dolphin.ini has no port on the adapter. A player saw the launcher at 89% CPU and their GameCube
+  adapter's light flicker each time a dozen makers ran in a row. The log says why each snapshot was made
+  ("the first one", "made again: Brawl save changed", ...; made-from.json beside made.json keeps each part hashed).
 - The queue box mirrors game-status's search.
 - **Built (2026-12-08):**
   - Play unranked / ranked with several plugin games ticked (every-game.md §6's row) no longer starts the
