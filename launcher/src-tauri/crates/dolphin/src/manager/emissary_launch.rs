@@ -1,5 +1,4 @@
-//! EmissaryRecomp as the netplay game or the playback program (manager.ts `_writeCoreConfig`,
-//! `_emissaryPlayback`, `_launchEmissary`).
+//! EmissaryRecomp as the netplay game or the playback program.
 
 use super::{error_text, DolphinManager, ManagerResult, LOG};
 use crate::instance::{start_now, DolphinInstance, SpawnOptions};
@@ -48,7 +47,8 @@ pub(crate) struct RecompStart {
     pub env: Vec<(String, String)>,
 }
 
-/// mods/plus_family.ts `codeFolders`, which emissary/launch.ts imports.
+/// The code folders of the mods of Project+ (as ppo-dolphin-mods' plus_family has them), which
+/// EmissaryRecomp's launch reads.
 pub(crate) fn code_folders() -> CodeFolders {
     Arc::new(|folder: &str| ppo_dolphin_mods::plus_family::code_folders(folder))
 }
@@ -309,7 +309,7 @@ impl DolphinManager {
             if let Some(manager) = &manager {
                 manager.netplay_exit_logged(&closed);
             }
-            // Its core's log, out of the rotation the next Dolphin starts (crash_log.ts).
+            // Its core's log, out of the rotation the next Dolphin starts (crash_log).
             let logs = logs.clone();
             start_now(async move {
                 match try_keep_emissary_log(&logs, None).await {

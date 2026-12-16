@@ -3,7 +3,8 @@
 //!
 //! Table layouts follow the OpenType specification (https://learn.microsoft.com/typography/opentype/spec/).
 //!
-//! Numbers are JavaScript's (doubles), written through the same bit operations as the original's Writer.
+//! Numbers are doubles, written through JavaScript's bit operations (32-bit conversions), so the files
+//! keep their bytes.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 

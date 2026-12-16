@@ -1,5 +1,6 @@
-//! linux.ts: a Dolphin AppImage's zip extracted into its folder and the AppImage made executable.
-//! Compiled everywhere (the original runs on any system it is called on); proved on Windows only.
+//! A Dolphin AppImage's zip extracted into its folder and the AppImage made executable.
+//! Compiled everywhere (it runs on any system it is called on); nothing calls it today, and it has
+//! not been run.
 
 use crate::error::{InstallError, InstallResult};
 use crate::fsx;

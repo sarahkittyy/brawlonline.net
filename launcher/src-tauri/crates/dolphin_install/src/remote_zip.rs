@@ -1,4 +1,4 @@
-//! brawlback/remote_zip.ts: reads chosen files out of a zip on a web server without downloading
+//! Reads chosen files out of a zip on a web server without downloading
 //! the whole archive: the central directory first (one Range request for the file's end), then one
 //! Range request per run of wanted entries. Brawlback's release zip is ~570 MB, most of it debug
 //! symbols and another game's SD card; its Dolphin is a fraction of that. Project+'s release zip is
@@ -68,7 +68,7 @@ fn u64_at(b: &[u8], at: usize) -> u64 {
 
 /// `zlib.createInflateRaw()`'s chunk size.
 const ZLIB_CHUNK: usize = 16 * 1024;
-/// inflate64.ts's `OUT_BYTES`.
+/// The most a Deflate64 piece handed on holds.
 const INFLATE64_OUT_BYTES: usize = 4 * 1024 * 1024;
 
 /// The stream that unpacks an entry packed with a method (8 or 9; 0 hands its input on).
@@ -77,7 +77,7 @@ pub(crate) enum Unpacker {
     /// `zlib.createInflateRaw()`, with the pieces it hands on: its 16 KB buffer as far as each
     /// write filled it.
     Deflate { z: Box<flate2::Decompress>, buffer: Vec<u8>, offset: usize, ended: bool },
-    /// `createInflate64()` (brawlback/inflate64.ts).
+    /// Deflate64.
     Deflate64 { z: Box<deflate64::InflaterManaged>, ended: bool },
 }
 
@@ -119,8 +119,7 @@ impl Unpacker {
                 Ok(())
             }
             Unpacker::Deflate64 { z, ended } => {
-                // One piece for what a write unpacked, as inflate64.ts hands it on (it cuts a piece
-                // where its 4 MB buffer is full).
+                // One piece for what a write unpacked (a new piece where the 4 MB buffer is full).
                 let mut out: Vec<u8> = Vec::new();
                 let mut buffer = vec![0u8; 64 * 1024];
                 while !*ended {
@@ -191,7 +190,7 @@ fn zip64_values(extra: &[u8], want: &Zip64Want) -> Zip64Values {
         if id == 0x0001 {
             let mut field = at + 4;
             let end = at + 4 + length;
-            // (a field the extra's length cuts short throws a RangeError in the original)
+            // (a field the extra's length cuts short is a RangeError)
             let next = |field: &mut usize| {
                 let value = if *field + 8 <= extra.len() { u64_at(extra, *field) } else { 0 };
                 *field += 8;

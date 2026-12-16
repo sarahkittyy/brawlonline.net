@@ -112,20 +112,20 @@ fn run(fx: &Fixtures, case: &Value) -> Option<String> {
     let input = || fx.build(&case["in"]);
     let built = |b: &[u8]| -> Option<String> {
         match case.get("built") {
-            Some(d) if *d != digest(b) => Some(format!("built {}, the original {}", digest(b), d)),
+            Some(d) if *d != digest(b) => Some(format!("built {}, expected {}", digest(b), d)),
             _ => None,
         }
     };
     let kind_differs = |b: &[u8]| -> Option<String> {
         let kind = case.get("kind")?;
         let got = detect_compression(b).map(|k| k.name());
-        (kind.as_str() != got).then(|| format!("detectCompression gave {got:?}, the original {kind}"))
+        (kind.as_str() != got).then(|| format!("detectCompression gave {got:?}, expected {kind}"))
     };
     match case["fn"].as_str().unwrap() {
         "compress" => {
             let c = input();
             if digest(&c) != case["out"] {
-                return Some(format!("compressed to {}, the original to {}", digest(&c), case["out"]));
+                return Some(format!("compressed to {}, expected {}", digest(&c), case["out"]));
             }
             if let Some(why) = kind_differs(&c) {
                 return Some(why);
@@ -195,6 +195,6 @@ fn run(fx: &Fixtures, case: &Value) -> Option<String> {
 }
 
 #[test]
-fn formats_give_what_the_original_gives() {
+fn formats_give_what_was_recorded() {
     common::run_cases("formats.json", run);
 }

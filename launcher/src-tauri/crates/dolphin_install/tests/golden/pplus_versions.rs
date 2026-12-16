@@ -1,7 +1,7 @@
-//! pplus_versions.json (made by pplus_versions.golden.ts): PPlusVersions against the same raw
-//! local server, hosting the same index, manifests and blobs, with the clock fixed, must send the
-//! same requests and leave the same files, with the same answers, errors, log lines and progress
-//! calls; findProjectPlusCard must find the same cards.
+//! pplus_versions.json (recorded): PPlusVersions against the same raw local server, hosting the
+//! same index, manifests and blobs, with the clock fixed, must send the recorded requests and
+//! leave the recorded files, with the recorded answers, errors, log lines and progress calls;
+//! findProjectPlusCard must find the recorded cards.
 
 use crate::stand::{self, Stand, StandFetch};
 use crate::support::{join, TempDir};
@@ -21,7 +21,7 @@ use tokio::io::AsyncWriteExt;
 type Requests = Arc<Mutex<Vec<Vec<String>>>>;
 
 /// The blobs a download is to fetch, in its order: each is answered once the one before it was,
-/// 600 ms after it (the script's `turn`).
+/// 600 ms after it (the recording's `turn`).
 #[derive(Default)]
 struct Sequence {
     blobs: Vec<String>,
@@ -37,7 +37,7 @@ struct Server {
 }
 
 impl Server {
-    /// The script's `turn`: a blob of the sequence waits for the one before it, and is answered 600 ms after it.
+    /// The recording's `turn`: a blob of the sequence waits for the one before it, and is answered 600 ms after it.
     async fn turn(&self, target: &str) {
         let Some(at) = self.sequence.lock().unwrap().blobs.iter().position(|b| b == target) else {
             return;
@@ -58,8 +58,8 @@ impl Server {
         s.last = Some(Instant::now());
     }
 
-    /// The script's server (`crate::stand`: on Windows behind a named pipe, elsewhere on the first
-    /// free port from 18765, as the script's). Each answer is written whole once its turn came.
+    /// The recording's server (`crate::stand`: on Windows behind a named pipe, elsewhere on the first
+    /// free port from 18765, as the recording's). Each answer is written whole once its turn came.
     fn start(&self) -> Stand {
         let server = self.clone();
         stand::serve("pplus-versions", 24103, move |mut conn| {
@@ -206,7 +206,7 @@ impl Run {
         })
     }
 
-    /// The script's `sameRoot`: a state's cardBytes as if the card's manifest.json had <root> in
+    /// The recording's `sameRoot`: a state's cardBytes as if the card's manifest.json had <root> in
     /// it, not the scratch folder.
     fn same_root(&self, v: Value, root: Option<&str>) -> Value {
         match v {
@@ -254,7 +254,7 @@ impl Run {
 
 }
 
-/// The script's `expect320`: the blobs of v3.2.0 that `root` does not have, in order.
+/// The recording's `expect320`: the blobs of v3.2.0 that `root` does not have, in order.
 fn expect320(sequence: &Mutex<Sequence>, root: &str, blob_order: &[String], want: &HashSet<String>) {
     let blobs = blob_order
         .iter()
@@ -273,7 +273,7 @@ fn states_json(s: &[PPlusVersionState]) -> Value {
 }
 
 #[tokio::test]
-async fn pplus_versions_match_the_typescript() {
+async fn pplus_versions_as_recorded() {
     let _globals = crate::CLOCK.lock().unwrap_or_else(|e| e.into_inner());
     let expected = golden("pplus_versions.json");
     let want = expected["steps"].as_array().unwrap();

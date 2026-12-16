@@ -1,5 +1,3 @@
-//! launcher/src/dolphin/quit_if_idle.ts
-//!
 //! Asks the open netplay Dolphin whether it has a game, and to close if it has none (its game was
 //! stopped and only its main window is left, or Configure's): `quit-if-idle.json` in its online
 //! folder, which its main window reads 4 times a second. It answers in `quit-if-idle-answer.json`,
@@ -122,7 +120,7 @@ pub async fn close_if_idle(
         answered = true;
         deadline = now() + opts.closing_timeout_ms.unwrap_or(CLOSING_TIMEOUT_MS);
     }
-    // (The TypeScript's `finally`.)
+    // (Always, as a `finally`.)
     let _ = ppo_common::node_fs::unlink_path(&file).await;
     let _ = ppo_common::node_fs::unlink_path(&answer_file).await;
     if in_game {

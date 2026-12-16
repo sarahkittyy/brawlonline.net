@@ -1,5 +1,5 @@
-//! tests/golden/payload.json (made by golden/payload.golden.ts from setup.ts): every channel of setup.rs given
-//! payloads of every odd shape (tools/golden/payload_cases.ts), with the stand-ins of golden_endpoints.rs: the same
+//! tests/golden/payload.json.gz, recorded reference data: every channel of setup.rs given payloads of every odd
+//! shape, with the stand-ins of golden_endpoints.rs, gives the recorded
 //! answers as the bridge sends them (or the rejection's text), events, folders opened, log lines and files (where they
 //! changed since the step before). A Date's text is compared without its zone's name (V8 writes ICU's long name).
 //!
@@ -169,8 +169,7 @@ impl Run {
     }
 }
 
-/// The TypeScript's names in V8's texts, and the launcher's bundle's (release/app/dist/main/app.js), which the
-/// Electron launcher runs and setup.rs gives.
+/// Variable names in V8's texts as the recording has them, and the minified names setup.rs gives.
 const BUNDLE_NAMES: [(&str, &str); 6] = [
     ("files.map is not a function", "e.map is not a function"),
     ("items.map is not a function", "e.map is not a function"),
@@ -180,7 +179,7 @@ const BUNDLE_NAMES: [(&str, &str); 6] = [
     ("TypeError: items.map is not a function\"", "TypeError: o.map is not a function\""),
 ];
 
-/// Numbers as doubles (the golden's 5 and the port's 5.0 are one value).
+/// Numbers as doubles (the golden's 5 and setup.rs's 5.0 are one value).
 fn norm(v: Value) -> Value {
     match v {
         Value::Number(n) => json!(n.as_f64().unwrap()),
@@ -191,7 +190,7 @@ fn norm(v: Value) -> Value {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn every_channel_takes_any_payload_as_setup_ts_does() {
+async fn every_channel_takes_any_payload_as_recorded() {
     let text = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/payload.json.gz")).unwrap();
     let mut json = String::new();
     std::io::Read::read_to_string(&mut flate2::read::GzDecoder::new(&text[..]), &mut json).unwrap();

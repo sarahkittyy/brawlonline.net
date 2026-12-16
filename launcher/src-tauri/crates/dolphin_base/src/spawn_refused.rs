@@ -1,4 +1,4 @@
-//! launcher/src/dolphin/spawn_refused.ts
+//! What the player is told when Dolphin could not be started (Node's `spawn` failure).
 
 use crate::error::DolphinError;
 use crate::node_errors::node_error_code;

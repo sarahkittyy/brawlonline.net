@@ -1,8 +1,8 @@
 //! Node's file system errors, as the launcher's code reads them: `err.code` ("ENOENT", "EBUSY",
 //! ...) decides what happens next (try again, give up, ignore), and `err.message`
 //! ("ENOENT: no such file or directory, stat 'C:\x'") goes to the log and often to the player.
-//! Not a file of the TypeScript: what `utils/remove_tree.ts`, `move_tree.ts`, `copy_file.ts` and
-//! `download.ts` stand on, and for other ports that branch on `err.code`.
+//! `remove_tree`, `move_tree`, `copy_file` and `download` stand on it, and so do the other crates
+//! that branch on `err.code`.
 //!
 //! [`code_of`] gives the code Node (libuv) gives for the same failure of the system: on Windows
 //! by libuv's table of Win32 errors (a file another program holds is EBUSY, "access denied" is
@@ -517,7 +517,7 @@ mod tests {
         }
     }
 
-    /// tests/golden/node_error.json, made by node_error.golden.ts: the launcher's Node failing the
+    /// tests/golden/node_error.json, Node 20's recorded errors: Node failing the
     /// same calls on the same files. The code is libuv's table and what its fs.c decides by the call
     /// (a file listed as a folder is ENOTDIR though the table has ENOENT for Windows' error 267).
     #[cfg(windows)]

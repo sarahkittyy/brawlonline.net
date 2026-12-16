@@ -1,4 +1,4 @@
-//! JavaScript's text behaviour the original's ini and Qt.ini code depends on: `split(/\r?\n/)`,
+//! JavaScript's text behaviour the ini and Qt.ini code follows: `split(/\r?\n/)`,
 //! the `/^\s*\[(.*)\]\s*$/` section header and `toLowerCase`.
 
 use ppo_common::js;

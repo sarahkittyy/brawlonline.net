@@ -2,8 +2,9 @@
 //! millisecond (and so which migration its "corrupted migrations" errors name).
 //!
 //! V8 compares with ICU's collator for its default locale, tertiary strength (case and accents
-//! count), canonically equivalent texts equal. Electron 34 has ICU 74.2 (CLDR 44.1, Unicode 15.1):
-//! ICU4X 1.4 is built from the same data, so it orders every text the same. (ICU4X 2.4, CLDR 48,
+//! count), canonically equivalent texts equal. The launchers that wrote the players' databases had
+//! ICU 74.2 (CLDR 44.1, Unicode 15.1): ICU4X 1.4 is built from the same data, so it orders every
+//! text the same. (ICU4X 2.4, CLDR 48,
 //! orders the letters added in Unicode 16 and some others otherwise: 835 of the golden file's
 //! 35,184 pairs.)
 //!
@@ -18,10 +19,10 @@ use std::sync::OnceLock;
 use icu_collator::{Collator, CollatorOptions};
 use icu_locid::Locale;
 
-/// V8's default locale, as Electron's main process has it: ICU's default locale, which ICU takes
-/// from the system (Windows: the user's locale; elsewhere `LC_ALL`, `LC_MESSAGES` or `LANG`), and
-/// "en-US" where that is none or the POSIX locale. (Not the app's locale: `--lang=da` leaves the
-/// main process's `Intl.Collator().resolvedOptions().locale` at the system's.)
+/// The locale the comparison is made in: ICU's default locale, which ICU takes from the system
+/// (Windows: the user's locale; elsewhere `LC_ALL`, `LC_MESSAGES` or `LANG`), and "en-US" where
+/// that is none or the POSIX locale. Not the app's display language: `--lang=da` does not change
+/// it.
 pub fn default_locale() -> String {
     let system = system_locale().unwrap_or_default();
     // POSIX names: "sv_SE.UTF-8@euro" is sv-SE.

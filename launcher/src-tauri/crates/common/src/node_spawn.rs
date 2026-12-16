@@ -1,6 +1,7 @@
-//! Node's `child_process.spawn` (and `execFile`, which spawns the same way) as the launcher's Electron
-//! starts a program on Windows: libuv 1.46's `uv_spawn` (src/win/process.c, process-stdio.c, pipe.c),
-//! not Rust's `std::process::Command`, so that the child sees the same process as under the original:
+//! Node's `child_process.spawn` (and `execFile`, which spawns the same way) as Node 20 starts a program
+//! on Windows: libuv 1.46's `uv_spawn` (src/win/process.c, process-stdio.c, pipe.c), not Rust's
+//! `std::process::Command`, so that Dolphin and the other programs see the process they were always
+//! started as:
 //!
 //! - its command line: the program and each argument quoted only when needed (`quote_cmd_arg`), or
 //!   as they are with `windowsVerbatimArguments` (`make_program_args`); Rust's std always quotes the
@@ -21,7 +22,7 @@
 //!   right after `CreateProcessW` as libuv 1.46 does (the process is not created suspended), unless
 //!   detached.
 //!
-//! On macOS and Linux it is tokio's spawn, as the port had it.
+//! On macOS and Linux it is tokio's spawn.
 
 use std::io;
 use std::pin::Pin;
@@ -130,10 +131,11 @@ pub fn node_env_pairs(env: &[(String, String)]) -> Vec<(String, String)> {
     keys.into_iter().filter(|(name, _)| seen.insert(name.to_uppercase())).cloned().collect()
 }
 
-/// What Electron's main process puts into its own environment as it starts, and so into every
-/// program the launcher starts with `process.env` (or a copy of it): `ORIGINAL_XDG_CURRENT_DESKTOP`,
+/// What the launcher adds to its own environment as it starts, and so to every program it starts
+/// with its environment (or a copy of it): `ORIGINAL_XDG_CURRENT_DESKTOP`,
 /// `String(process.env.XDG_CURRENT_DESKTOP)`, so `"undefined"` on Windows, whatever the variable
-/// was (Electron 34, seen by tests/golden/node_exec.golden.ts and by hand with the variable set).
+/// was. Electron set it in earlier launchers, so the programs the launcher starts have always seen it
+/// (tests/golden/node_exec.json).
 pub fn electron_env_additions() -> Vec<(String, String)> {
     let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "undefined".to_owned());
     vec![("ORIGINAL_XDG_CURRENT_DESKTOP".to_owned(), desktop)]

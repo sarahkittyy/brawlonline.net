@@ -1,11 +1,11 @@
 //! For the tests of how programs are started (this crate's and every crate that starts one): the
 //! stand-in program `node_probe/main.rs` put where a real program would be, and what it saw made
-//! comparable between a golden script's run (Node's own spawn) and the port's, as
-//! `tests/golden/_probe.ts` makes it on the other side. Never used by the launcher itself.
+//! comparable with what it saw when Node's own spawn started it (the recorded golden files). Never
+//! used by the launcher itself.
 //!
 //! What the probe saw is kept but for what depends on the machine or the run: the scratch folder
 //! and the working folder are `<dir>` and `<own>`, libuv's pipe names `\uv\<id>`; of the
-//! environment block, in its order, the names the parent (the test, the script) does not have, or
+//! environment block, in its order, the names the parent (the test, the recording) does not have, or
 //! has with another value, with their values; the names of the variables libuv adds when they are
 //! missing (`PATH`, `TEMP`, ...) in upper case; the probe's own (`PPO_PROBE...`); and whether every
 //! name of the parent's is there (`parentAll`) and how many hidden `=` names are. A detached child

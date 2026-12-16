@@ -1,4 +1,4 @@
-//! sd_card_in_place.ts: a downloaded game's one SD card, made ready in place: our plugin and the
+//! A downloaded game's one SD card, made ready in place: our plugin and the
 //! game's online files (a mod's netplay fixes) are written into the card itself, and the card's own
 //! files they replace are kept beside it, a few KB, so the card can be put back as it came (Other
 //! Games' Play offline). No copy of the card: a mod's card is 8 GB.
@@ -52,7 +52,7 @@ pub enum InPlaceAction {
 }
 
 impl InPlaceAction {
-    /// The TypeScript's text.
+    /// The text, as the page and the log get it.
     pub fn as_str(self) -> &'static str {
         match self {
             InPlaceAction::Written => "written",
@@ -129,7 +129,7 @@ pub async fn wait_for_card(image: &str, opts: WaitForCard<'_>) -> InstallResult<
     wait_for_card_using(image, opts, &open_for_reading).await
 }
 
-/// [`wait_for_card`] with the open given (the tests' `vi.spyOn(fs.promises, "open")`).
+/// [`wait_for_card`] with the open given (the tests give their own open).
 pub async fn wait_for_card_using(
     image: &str,
     opts: WaitForCard<'_>,
@@ -237,7 +237,7 @@ async fn read_state(image: &str) -> Option<State> {
 }
 
 /// The record beside the card, or `None` (also for one whose entries are not `{ sdPath, sha256 }`
-/// and `{ sdPath, file }`, which the original hands out as they are).
+/// and `{ sdPath, file }`: a hand-edited record is not handed out).
 pub async fn read_in_place_state(image: &str) -> Option<InPlaceState> {
     serde_json::from_value(Value::Object(read_state(image).await?.0)).ok()
 }
@@ -544,7 +544,7 @@ pub async fn record_card_in_place(image: &str, original: &str, written: &[SdFile
     let mut state = State::new();
     forget_card_in_place(image).await?;
     let (original, paths) = (original.to_owned(), written.iter().map(|w| w.sd_path.clone()).collect::<Vec<_>>());
-    // (the card is read whole first, then its files are kept: the original keeps each as it is read)
+    // (the card is read whole first, then its files are kept)
     let own = blocking(move || {
         let mut fat = FatImage::open(&original)?;
         let read = (|| -> InstallResult<Vec<Option<Vec<u8>>>> {

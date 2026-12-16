@@ -1,5 +1,3 @@
-//! launcher/src/dolphin/hand_off_target.ts
-//!
 //! What the room hand-off (room_handoff.rs) takes instead of a room or connect code to have the game
 //! create a room, or go to the Unranked, Ranked or 2v2 character select (Home's Play unranked / Play
 //! ranked / Play 2v2), and the room codes' check.
@@ -28,14 +26,14 @@ pub fn is_queue_target(code: &str) -> bool {
 /// `queueOf`'s answer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QueueOf {
-    /// "unranked", "ranked" or "twos" for a queue target; any other code is itself (the original's
-    /// `default: return { queue: code, ... }`).
+    /// "unranked", "ranked" or "twos" for a queue target; any other code is itself (as the page's
+    /// hand_off_target.ts has it).
     pub queue: String,
     pub paired: bool,
 }
 
 /// The queue a queue target opens (`join-room.json`'s `queue`) and whether a launcher search paired it already.
-/// (The original's type takes a queue target; a code that is none comes back as the queue, unpaired.)
+/// (Meant for a queue target; a code that is none comes back as the queue, unpaired.)
 pub fn queue_of(code: &str) -> QueueOf {
     match code {
         QUEUE_UNRANKED_PAIRED => QueueOf { queue: QUEUE_UNRANKED.to_string(), paired: true },

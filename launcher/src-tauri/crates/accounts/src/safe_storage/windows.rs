@@ -3,14 +3,13 @@
 //! The key is 32 random bytes, kept in `<userData>/Local State` as
 //! `{"os_crypt":{"audit_enabled":true,"encrypted_key":"<base64 of "DPAPI" + CryptProtectData's blob>"}}`:
 //! only the Windows user who made it can read it. [`WindowsOsCrypt::init`] is `OSCryptImpl::Init`:
-//! it reads the key, and makes and stores one when the profile has none, so that whichever of
-//! Electron and this starts first in a profile, the other reads the same key afterwards. (The
-//! launcher's WebView2 keeps its own data, with its own `Local State`, in `<userData>/webview`.)
+//! it reads the key, and makes and stores one when the profile has none, so that the key stays
+//! the profile's from then on. (The launcher's WebView2 keeps its own data, with its own `Local
+//! State`, in `<userData>/webview`.)
 //!
-//! Electron keeps `Local State` in memory and writes it when it changes and as it quits: an
-//! Electron that is running on the same profile, and started before the file had a key, writes
-//! its own key over this one. The key has to be made (this has to run) before such an Electron
-//! starts.
+//! A Chromium-based program running on the same profile keeps `Local State` in memory and writes
+//! it when it changes and as it quits: one started before the file had a key writes its own key
+//! over this one.
 
 use super::os_crypt::win::{self, KEY_LENGTH, NONCE_LENGTH};
 use super::OsCrypt;
@@ -31,7 +30,7 @@ impl WindowsOsCrypt {
     /// - a key that is there and this user's is used; when the file does not say
     ///   `audit_enabled`, the key is protected again and stored with it;
     /// - no key, or one DPAPI does not open (another user's, another PC's): a new key is made
-    ///   and stored (what the old one encrypted is then unreadable, as under Electron);
+    ///   and stored (what the old one encrypted is then unreadable, as under Chromium);
     /// - a key that is no text, no base64 or does not start with "DPAPI": no encryption, the file
     ///   is left;
     /// - a file that is not JSON is moved to `Local State.bad` and a new one written;
@@ -39,8 +38,7 @@ impl WindowsOsCrypt {
     ///   new key is used and not stored (the next start makes another).
     ///
     /// What else the file holds is kept; it is written as Chromium writes it (keys in order).
-    /// Each of these is what the launcher's Electron does with the same file
-    /// (tests/electron_live.rs).
+    /// Each of these is what Chromium does with the same file.
     pub fn init(user_data: &Path) -> Self {
         let path = user_data.join(LOCAL_STATE);
         let Some(mut prefs) = read_local_state(&path) else {

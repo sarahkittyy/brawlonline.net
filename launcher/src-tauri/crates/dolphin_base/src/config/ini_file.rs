@@ -1,7 +1,6 @@
-//! rewrite of Inifile.cpp/Inifile.h from dolphin in Typescript
+//! Dolphin's INI files, read and written as Dolphin's own IniFile.cpp/IniFile.h do:
 //! https://github.com/dolphin-emu/dolphin/blob/master/Source/Core/Common/IniFile.cpp
-//!
-//! (launcher/src/dolphin/config/ini_file.ts, in Rust.)
+//! (the page has the same reader in dolphin/config/ini_file.ts).
 
 use crate::js::js_trim;
 use crate::node_errors::node_error_code;
@@ -71,8 +70,8 @@ pub fn split_interleaved_line(line: &str) -> Option<Vec<String>> {
     }
     let len = b.len();
 
-    // (A doubled character that starts a line is an ASCII one, so the bytes compare as the
-    // TypeScript's UTF-16 units do, and every index used to slice is at a character's start.)
+    // (A doubled character that starts a line is an ASCII one, so the bytes compare as UTF-16
+    // units do, and every index used to slice is at a character's start.)
     let doubled_at = |j: usize| j + 1 < len && b[j] == b[j + 1] && b[j].is_ascii() && starts_line(&line[j + 1..]);
     // Where the part after a boundary at `at` begins: past the doubled character, taking the
     // last pair in a run of equal characters ("BARRReplay..." is "BAR" + "R" + "Replay...").
@@ -346,7 +345,7 @@ impl IniFile {
     }
 
     /// An `IniFile` of `text`, as `init` reads a file with that text (`file_name` is where `save`
-    /// writes). Not in the TypeScript, whose `parse` is private: for callers that have the text.
+    /// writes): for callers that have the text.
     pub fn from_text(file_name: &str, text: &str) -> IniFile {
         let mut ini_file = IniFile::new(file_name);
         ini_file.parse(text);
@@ -442,7 +441,7 @@ impl IniFile {
         }
     }
 
-    /// The file's text as `save` writes it (the TypeScript's `toString()`).
+    /// The file's text as `save` writes it.
     pub fn to_text(&self) -> String {
         let mut text = String::new();
         for section in &self.sections {

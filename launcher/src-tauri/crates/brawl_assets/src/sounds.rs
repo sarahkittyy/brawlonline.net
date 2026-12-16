@@ -17,7 +17,7 @@ use crate::sources::FileData;
 #[derive(Debug, Clone, PartialEq)]
 pub struct LoadedSound {
     pub sound: BrsarSound,
-    /// The group the bytes are from (`None` where the original has `undefined`: a group number the archive lacks).
+    /// The group the bytes are from (`None`: a group number the archive lacks).
     pub group: Option<BrsarGroup>,
     pub origin: Origin,
     /// Where the bytes came from: the BRSAR path, or the .sawnd path on the SD card.
@@ -43,7 +43,7 @@ pub fn sound_duration_ms(d: &DecodedSound) -> f64 {
 /// /Project+/pf/), or `None`.
 pub type ReadFile<'a> = dyn FnMut(Origin, &str) -> Result<Option<FileData>> + 'a;
 
-/// What a [`SoundLibrary`] has read so far. Each answer is kept, an error too (the original keeps the promise).
+/// What a [`SoundLibrary`] has read so far. Each answer is kept, an error too.
 #[derive(Default)]
 pub(crate) struct SoundState {
     archives: HashMap<Origin, Result<Option<Rc<Archive>>>>,

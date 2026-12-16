@@ -1,5 +1,3 @@
-//! common/stages.ts.
-//!
 //! P+ v3.2's stages: the ids a ruleset lists (`StageLists`, the P+ stage ids its stage select and
 //! stage file loader key on, docs/game-code.md section 11), their names and their stage select icons.
 //!
@@ -104,7 +102,7 @@ pub const PPLUS_STAGES: [StageInfo; 61] = stage_rows([
     (0x4e, "Subspace", 94),
 ]);
 
-/// A stage of P+'s stage select. Ids are whole numbers: the TypeScript's lookup of any other number finds nothing.
+/// A stage of P+'s stage select. Ids are whole numbers: any other number finds nothing.
 pub fn stage_info(id: u32) -> Option<&'static StageInfo> {
     static STAGES: [StageInfo; 61] = PPLUS_STAGES;
     STAGES.iter().find(|s| s.id == id)

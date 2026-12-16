@@ -1,4 +1,4 @@
-//! accounts/setup.ts: the accounts endpoints.
+//! The accounts endpoints.
 
 use crate::accounts_manager::AccountsManager;
 use crate::client::AccountsHttpClient;
@@ -17,19 +17,18 @@ use std::sync::Arc;
 
 const LOG: Scope = Scope::new("accounts");
 
-/// What `setupAccountsIpc` took from the rest of the main process.
+/// What the accounts take from the rest of the launcher.
 pub struct AccountsSetup {
-    /// Electron's `app`: its name (the Keychain item is named after it on macOS), its platform
-    /// and `app.getPath("userData")`, where `sessions.json` and (on Windows) the key's `Local
-    /// State` are.
+    /// The app: its name (the Keychain item is named after it on macOS), its platform and the
+    /// profile folder, where `sessions.json` and (on Windows) the key's `Local State` are.
     pub app: AppInfo,
-    /// `process.env` (`ppo_common::test_mode::process_env`): the service URLs' overrides.
+    /// The environment (`ppo_common::test_mode::process_env`): the service URLs' overrides.
     pub env: Arc<dyn Fn(&str) -> Option<String> + Send + Sync>,
-    /// `readTestMode(process.env, app.isPackaged).active`.
+    /// Whether the test mode is on.
     pub test_mode_active: bool,
 }
 
-/// What `setupAccountsIpc` returns.
+/// What [`setup`] returns.
 pub struct Accounts {
     pub accounts_manager: AccountsManager,
     pub service_urls: ServiceUrls,
@@ -47,13 +46,12 @@ fn f(payload: &Value, key: &str) -> Js {
 /// Registers the 50 endpoints of ipc.ts. `events` is not used: the accounts send the page nothing.
 ///
 /// On Windows this reads the profile's encryption key, and makes it when the profile has none
-/// (see [`crate::safe_storage::windows`]): it has to run before an Electron is started on the
-/// same profile.
+/// (see [`crate::safe_storage::windows`]).
 pub fn setup(registry: &mut Registry, _events: Events, deps: AccountsSetup) -> Accounts {
     let urls = resolve_service_urls(&*deps.env);
     LOG.info(format!("Accounts API: {}", urls.accounts_api));
     let client = AccountsHttpClient::new(urls.accounts_api.clone(), format!("{PRODUCT_SLUG}-launcher/{}", app_version()));
-    // macOS test mode runs on Chromium's mock keychain (main.ts), whose key is not the same from one
+    // macOS test mode runs on a mock keychain, whose key is not the same from one
     // start to the next: every token it encrypted failed to decrypt at the next start, so a staging
     // Mac client was logged out each time. There the tokens are kept as they are (`plain:`), as on a
     // system without encryption.
@@ -65,9 +63,9 @@ pub fn setup(registry: &mut Registry, _events: Events, deps: AccountsSetup) -> A
     let manager = AccountsManager::new(client, sessions);
 
     // `first, |m, p| call`: the endpoint's handler, with the manager and the payload. `first` is the
-    // first field setup.ts's handler destructures (`async ({ uid, ... })`): no payload or null is
-    // V8's TypeError naming it. utils/ipc.ts's hash of the payload after the handler throws for a
-    // BigInt in it.
+    // first field the handler reads: no payload or null is the TypeError naming it ("Cannot
+    // destructure property ..."). A BigInt in the payload is an error after the handler ran (the
+    // payload's hash, as utils/ipc.ts makes it, cannot be made).
     macro_rules! endpoint {
         ($channel:expr, $first:expr, |$m:ident, $p:ident| $call:expr) => {{
             let manager = manager.clone();

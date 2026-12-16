@@ -1,7 +1,7 @@
-//! tests/golden/manager.json: the Brawlback manager run for real (manager.golden.ts), against the
+//! tests/golden/manager.json, recorded reference data: the Brawlback manager run for real, against the
 //! stand-in server, with stand-ins for our game, Brawlback's Dolphin, the connection check, GitHub and
 //! the clock. Each scenario's log, the states the page was sent, what the server saw and what each
-//! step answered are the original's.
+//! step answered are as recorded.
 
 use ppo_common::testing::loopback::checked_again_when_held_up;
 use futures::future::FutureExt;
@@ -97,7 +97,7 @@ fn release(version: &str, zip: &str) -> ppo_brawlback::install::BrawlbackRelease
     ppo_brawlback::install::BrawlbackRelease { version: version.into(), url: file_url(zip), size: 0.0 }
 }
 
-// ---- fetch stand-ins (the script's localOnly and github) ----
+// ---- fetch stand-ins (local files only, and GitHub) ----
 
 struct Bytes(Option<Vec<u8>>);
 
@@ -879,20 +879,20 @@ fn first_difference(path: &str, got: &Value, want: &Value) -> Option<String> {
                     return Some(d);
                 }
             }
-            (x.len() != y.len()).then(|| format!("{path}: {} items, the original has {}\n got {got:#}\nwant {want:#}", x.len(), y.len()))
+            (x.len() != y.len()).then(|| format!("{path}: {} items, expected {}\n got {got:#}\nwant {want:#}", x.len(), y.len()))
         }
         (Value::Object(x), Value::Object(y)) => {
             let (kx, ky): (Vec<_>, Vec<_>) = (x.keys().collect(), y.keys().collect());
             if kx != ky {
-                return Some(format!("{path}: keys {kx:?}, the original's {ky:?}"));
+                return Some(format!("{path}: keys {kx:?}, expected {ky:?}"));
             }
             x.iter().find_map(|(k, v)| first_difference(&format!("{path}.{k}"), v, &y[k]))
         }
-        _ => (!same(got, want)).then(|| format!("{path}: {got} where the original has {want}")),
+        _ => (!same(got, want)).then(|| format!("{path}: {got} where {want} was expected")),
     }
 }
 
-/// One scenario run against a stand-in server of its own: its differences from the original's record.
+/// One scenario run against a stand-in server of its own: its differences from the record.
 async fn scenario(name: &str, want: &Value) -> Vec<String> {
     let fake = FakeBrawlback::start().await;
     let dir = tempfile::Builder::new().prefix("bbgold-").tempdir().unwrap();
@@ -946,7 +946,7 @@ async fn scenario(name: &str, want: &Value) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn the_manager_does_what_the_original_does_in_each_scenario() {
+async fn the_manager_does_what_was_recorded_in_each_scenario() {
     let golden: Value = serde_json::from_str(&std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(ppo_common::testing::platform_golden("manager.json"))).unwrap()).unwrap();
     let mut failures = Vec::new();
     for want in golden.as_array().unwrap() {

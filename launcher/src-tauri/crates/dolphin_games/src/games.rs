@@ -1,4 +1,4 @@
-//! games/games.ts: built-in games (docs/design/play-anything.md): what the catalog offers, what is
+//! Built-in games (docs/design/play-anything.md): what the catalog offers, what is
 //! on this computer, and the one download that gets a game or brings it up to date.
 //!
 //! A game lives in `<games>/<id>/`: `installed.json` (what release its files are), `launcher/<the
@@ -9,8 +9,8 @@
 //! file for file is that game, used where its files are (`own` in `installed.json`): nothing is
 //! downloaded or copied, and it takes the catalog game's row.
 //!
-//! One download runs at a time: the original chains each install on a promise (`this.running`);
-//! here they take a fair (first come, first served) lock in the order they were asked.
+//! One download runs at a time: installs take a fair (first come, first served) lock in the order
+//! they were asked.
 
 use crate::abort::{Controller, Signal};
 use crate::card_files::{assemble_from_files, parse_card_files, AssembleFromFiles, AssembleSource, CardFiles};
@@ -67,7 +67,7 @@ pub fn release_folder(release: &str) -> String {
     }
 }
 
-/// mods/online_release.ts `CatalogNewest`: a catalog game's newest release, as the catalog has it now.
+/// A catalog game's newest release, as the catalog has it now (what a mod plays online on).
 ///
 /// TODO(port): defined here for the same reason as `CardCodeset` (ppo-dolphin-mods depends on this crate).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -87,7 +87,7 @@ pub struct OwnFiles {
 
 type Fut<T> = BoxFuture<'static, T>;
 
-/// games.ts `GamesOptions`.
+/// Where the games store keeps its games and how it reaches the network.
 #[derive(Clone)]
 pub struct GamesOptions {
     /// `<game files>/games`. It can move with the game files: asked for each time.
@@ -199,8 +199,8 @@ struct Inner {
 struct Record(JsObject);
 
 /// A field of `installed.json` that is a text, else none. Not `String(v)` (ppo-common's
-/// `js_payload::string_of`), on purpose: games.ts takes a record only when its `release` is a text
-/// (its read of installed.json) and uses the fields as the texts the launcher wrote there.
+/// `js_payload::string_of`), on purpose: a record is taken only when its `release` is a text, and
+/// the fields are used as the texts the launcher wrote there.
 fn string_of(v: Option<&JsValue>) -> Option<String> {
     match v {
         Some(JsValue::String(s)) => Some(s.clone()),
@@ -731,8 +731,8 @@ impl Games {
         self.install_as(id, JsValue::String(id.to_owned())).await
     }
 
-    /// `install(id)` with the id as the page sent it (`shown`): the queue keeps that value, as
-    /// games.ts's does, and the state lists it; the download is of `id` (its text).
+    /// `install(id)` with the id as the page sent it (`shown`): the queue keeps that value, and
+    /// the state lists it; the download is of `id` (its text).
     pub async fn install_as(&self, id: &str, shown: JsValue) -> GamesResult<GamesState> {
         // Waiting its turn shows (Home's chip of it, the sidebar): a download that waited unseen behind
         // another game's looked stuck.
@@ -806,8 +806,8 @@ impl Games {
 
     /// The older releases of a game (of every game without `id`) whose files are whole on this computer.
     ///
-    /// A release folder whose `installed.json` is the JSON `null` fails the whole list with the
-    /// original's TypeError (it reads `record.complete` of null).
+    /// A release folder whose `installed.json` is the JSON `null` fails the whole list with a
+    /// TypeError (reading `complete` of null).
     pub async fn releases(&self, id: Option<&str>) -> GamesResult<Vec<KeptRelease>> {
         let ids = match id {
             Some(id) => vec![id.to_owned()],
@@ -976,7 +976,7 @@ impl Games {
             next.set("complete", JsValue::Bool(false));
             let installed_json = node_path::join(&[&folder, INSTALLED_NAME]);
             write_file(&installed_json, Record(next.clone()).to_json()).await?;
-            // The card is written over now: what the launcher wrote into the one here (sd_card_in_place.ts) goes.
+            // The card is written over now: what the launcher wrote into the one here (ppo_dolphin_install::sd_card_in_place) goes.
             forget_card_in_place(&sd_path).await?;
             let fetch_range = self.fetch_range();
             let card_files = StoreFileSha { url: old.card.files.url.clone(), bytes: old.card.files.bytes, sha256: old.card.files.sha256.clone() };
@@ -1075,7 +1075,7 @@ impl Games {
         next.set("complete", JsValue::Bool(false));
         let installed_json = node_path::join(&[&folder, INSTALLED_NAME]);
         write_file(&installed_json, Record(next.clone()).to_json()).await?;
-        // The card is written over now: what the launcher wrote into the one here (sd_card_in_place.ts) goes.
+        // The card is written over now: what the launcher wrote into the one here (ppo_dolphin_install::sd_card_in_place) goes.
         forget_card_in_place(&sd_path).await?;
         // An older release's launcher file under another name goes.
         if let Some(old_name) = record.and_then(Record::launcher_name).filter(|n| !n.is_empty()) {

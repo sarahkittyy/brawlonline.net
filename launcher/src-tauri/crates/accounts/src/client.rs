@@ -1,4 +1,5 @@
-//! accounts/client.ts.
+//! The HTTP client of the accounts API: one method per request, its path, query string and body,
+//! and the errors it answers.
 
 use crate::fetch::{self, Body, Fetch};
 use ppo_http::HttpError;
@@ -97,7 +98,7 @@ enum Got {
 struct Inner {
     base_url: String,
     user_agent: String,
-    /// None: Node's global fetch.
+    /// None: the process's shared fetch (`ppo_common::node_fetch::global()`).
     http: Option<Arc<Fetch>>,
 }
 
@@ -134,7 +135,7 @@ impl AccountsHttpClient {
         Self(Arc::new(Inner { base_url: base_url.into(), user_agent: user_agent.into(), http: None }))
     }
 
-    /// With the TypeScript's `fetchImpl`: the fetch the requests are made with.
+    /// With the fetch the requests are made with.
     pub fn with_http(base_url: impl Into<String>, user_agent: impl Into<String>, http: Arc<Fetch>) -> Self {
         Self(Arc::new(Inner { base_url: base_url.into(), user_agent: user_agent.into(), http: Some(http) }))
     }
@@ -184,7 +185,7 @@ impl AccountsHttpClient {
         self.json("GET", "/v1/me/user-json", Opts { token: Some(token), ..Opts::default() }).await
     }
 
-    /// `game`: a mod's Ranked (mm's id; common/online_games.ts), P+'s without it.
+    /// `game`: a mod's Ranked (mm's id; ppo_common::online_games), P+'s without it.
     pub async fn public_user(&self, uid: &str, game: &Js) -> Result<Js, Thrown> {
         let g = if game.truthy() { format!("&game={}", encode_uri_component(&game.to_js_string())) } else { String::new() };
         self.json("GET", &format!("/user/{}?additionalFields=chatMessages,rank{g}", encode_uri_component(uid)), Opts::default()).await
@@ -432,7 +433,7 @@ impl AccountsHttpClient {
         self.bytes("GET", &format!("/v1/sd-cards/{}/listing", encode_uri_component(root)), opts).await
     }
 
-    /// A lobby's save (accounts `room_saves.rs`, dolphin/mods/room_save.ts): the host's launcher,
+    /// A lobby's save (accounts `room_saves.rs`, ppo-dolphin-mods' room_save): the host's launcher,
     /// when it hosts a Brawl game, so the lobby's starters start from it.
     pub async fn upload_room_save(&self, token: &str, key: &str, pack: Vec<u8>) -> Result<(), Thrown> {
         let opts = Opts { token: Some(token), raw: Some((pack, "application/octet-stream")), timeout_ms: Some(UPLOAD_TIMEOUT_MS), ..Opts::default() };
@@ -455,7 +456,7 @@ impl AccountsHttpClient {
     }
 
     /// The answer of a `binary` request. A request that was fine and had no bytes for an answer
-    /// cannot be: the TypeScript returns the `Uint8Array` whenever the status is one of success.
+    /// cannot be: the bytes are returned whenever the status is one of success.
     async fn bytes(&self, method: &str, path: &str, opts: Opts<'_>) -> Result<Vec<u8>, Thrown> {
         match Box::pin(self.request(method, path, opts)).await? {
             Got::Bytes(bytes) => Ok(bytes),

@@ -1,5 +1,4 @@
-//! What the tests share: the tests' database (tests/init_test_db.ts), their rows (tests/mocks.ts),
-//! and the golden files.
+//! What the tests share: the tests' database, their mock rows, and the golden files.
 #![allow(dead_code)]
 
 use std::io::Read;
@@ -9,14 +8,14 @@ use ppo_database::schema::{NewFile, NewGame, NewPlayer};
 use ppo_database::sqlite::{all_objects, Statement};
 use ppo_database::{migrate_to_latest, Connection};
 
-/// init_test_db.ts: a database in memory with every migration.
+/// The tests' database: in memory, with every migration.
 pub fn init_test_db() -> Connection {
     let db = ppo_database::database::open_connection(":memory:").unwrap();
     migrate_to_latest(&db, std::path::Path::new("migrations"), None).unwrap();
     db
 }
 
-/// mocks.ts `aMockFileWith()`: change the fields a test needs with `NewFile { name: ..., ..a_mock_file() }`.
+/// A mock file: change the fields a test needs with `NewFile { name: ..., ..a_mock_file() }`.
 pub fn a_mock_file() -> NewFile {
     NewFile { _id: None, folder: "folder".into(), name: "file_name".into(), size_bytes: Some(123), birth_time: None }
 }
@@ -25,7 +24,7 @@ pub fn a_mock_file_with(folder: &str, name: &str) -> NewFile {
     NewFile { folder: folder.into(), name: name.into(), ..a_mock_file() }
 }
 
-/// mocks.ts `aMockGameWith(fileId)`.
+/// A mock game of the file.
 pub fn a_mock_game_with(file_id: i64) -> NewGame {
     NewGame {
         file_id,
@@ -42,7 +41,7 @@ pub fn a_mock_game_with(file_id: i64) -> NewGame {
     }
 }
 
-/// mocks.ts `aMockPlayerWith(gameId)`.
+/// A mock player of the game.
 pub fn a_mock_player_with(game_id: i64) -> NewPlayer {
     NewPlayer {
         game_id,
@@ -60,7 +59,7 @@ pub fn a_mock_player_with(game_id: i64) -> NewPlayer {
     }
 }
 
-/// database.test.ts `getRowCount`.
+/// The number of rows in `table`.
 pub fn get_row_count(db: &Connection, table: &str) -> i64 {
     let rows = all_objects(db, &Statement::raw(format!("select count(*) as \"num_rows\" from \"{table}\""))).unwrap();
     rows[0]["num_rows"].as_i64().unwrap()
@@ -92,7 +91,7 @@ pub fn scratch(name: &str) -> PathBuf {
     dir
 }
 
-/// An empty folder for the databases a test leaves for tests/golden/check_rust_db.ts: under
+/// An empty folder for the databases a test leaves to be looked at: under
 /// `PPO_DATABASE_RUST_DBS` when that is set, else where [`scratch`] has its folders.
 pub fn rust_dbs(name: &str) -> PathBuf {
     match std::env::var_os("PPO_DATABASE_RUST_DBS") {
@@ -129,7 +128,7 @@ pub fn without_times(mut bytes: Vec<u8>) -> Vec<u8> {
 
 pub mod queries;
 
-/// Filters as a test of the TypeScript writes them (`{ type: "duration", minFrames: 100 }`).
+/// Filters as the page sends them (`{ type: "duration", minFrames: 100 }`).
 pub fn filters(list: serde_json::Value) -> Vec<ppo_database::filters::types::ReplayFilter> {
     serde_json::from_value(list).unwrap()
 }

@@ -1,4 +1,4 @@
-//! filters/apply.test.ts, case by case (a module for each `describe`).
+//! The Replays page's filters on a database of mock games (a module for each kind of filter).
 
 mod common;
 
@@ -201,7 +201,7 @@ mod filter_negation {
         for result in &results {
             assert_ne!(result["stage"], 31);
         }
-        // (The original asserts nothing when no row comes back; two do.)
+        // (Two rows come back.)
         assert_eq!(names_of(&results), ["falco_vs_sheik_fd.slp", "fox_vs_falco_yoshi.slp"]);
     }
 

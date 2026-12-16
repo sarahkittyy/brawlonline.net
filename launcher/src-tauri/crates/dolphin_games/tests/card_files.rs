@@ -1,4 +1,4 @@
-//! card_files.test.ts: "card.files on FAT%i", each case on FAT16 and FAT32.
+//! A card made from its files' pieces (card.files), each case on FAT16 and FAT32.
 
 mod common;
 

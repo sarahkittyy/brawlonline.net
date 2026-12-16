@@ -1,4 +1,4 @@
-//! download.ts: a Dolphin build downloaded into a folder.
+//! A Dolphin build downloaded into a folder.
 
 use crate::error::{ErrorKind, InstallError, InstallResult};
 use ppo_common::download::{download_with, DownloadOptions, DownloadProgress, Transport};
@@ -19,7 +19,7 @@ pub async fn download_latest_dolphin(
     download_latest_dolphin_with(&ppo_common::node_fetch::NodeFetch, download_url, destination_folder, on_progress).await
 }
 
-/// [`download_latest_dolphin`] through `transport` (the original's tests swap the global `fetch`).
+/// [`download_latest_dolphin`] through `transport` (the tests' stand-in).
 pub async fn download_latest_dolphin_with(
     transport: &dyn Transport,
     download_url: &str,

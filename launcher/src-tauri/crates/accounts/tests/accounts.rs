@@ -1,6 +1,6 @@
-//! accounts.test.ts, case for case. Where the TypeScript hands the client a fake `fetch`, these
-//! talk to a server on this computer (tests/common): the URL a call asked for is the request's
-//! first line, and "fetch failed" is a connection that is refused or closed without an answer.
+//! The accounts client, manager and session store, case by case. The client talks to a server on
+//! this computer (tests/common): the URL a call asked for is the request's first line, and "fetch
+//! failed" is a connection that is refused or closed without an answer.
 
 mod common;
 
@@ -31,8 +31,7 @@ fn error_of(result: &AccountsResult<Js>) -> &AccountsErrorBody {
     result.as_ref().expect_err("an error")
 }
 
-/// Lets pending requests arrive: waits until `done` (the TypeScript's `tick`, whose fake `fetch`
-/// is called at once).
+/// Lets pending requests arrive: waits until `done`.
 async fn until(done: impl Fn() -> bool) {
     for _ in 0..500 {
         if done() {

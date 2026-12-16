@@ -1,4 +1,4 @@
-//! tests/golden/text.json: ini_text.ts, qt_geometry.ts and transition_page.ts over many inputs (text.golden.ts).
+//! tests/golden/text.json, recorded reference data: ini_text.rs, qt_geometry.rs and transition_page.rs over many inputs.
 use ppo_brawlback::ini_text::{read_ini_section, read_ini_value, set_ini_section, set_ini_values};
 use ppo_brawlback::qt_geometry::{our_game_geometry, qt_geometry_rect, read_qt_geometry, write_qt_geometry};
 use ppo_brawlback::transition_page::{transition_html, transition_opponents, transition_phase_text};
@@ -14,7 +14,7 @@ fn strs(v: &Value) -> Vec<String> {
 }
 
 #[test]
-fn ini_text_as_the_original() {
+fn ini_text_as_recorded() {
     let g = golden();
     let sections = strs(&g["sections"]);
     let keys = strs(&g["keys"]);
@@ -43,7 +43,7 @@ fn ini_text_as_the_original() {
 }
 
 #[test]
-fn qt_geometry_as_the_original() {
+fn qt_geometry_as_recorded() {
     let g = golden();
     let q = &g["qtCases"];
     for case in q["rects"].as_array().unwrap() {
@@ -75,7 +75,7 @@ fn qt_geometry_as_the_original() {
 }
 
 #[test]
-fn transition_page_as_the_original() {
+fn transition_page_as_recorded() {
     let g = golden();
     let phases = [MatchPhase::Closing, MatchPhase::Starting, MatchPhase::Connecting, MatchPhase::Synchronizing, MatchPhase::Playing];
     ppo_common::assert_json_eq!(json!(phases.map(transition_phase_text)), g["phases"]);

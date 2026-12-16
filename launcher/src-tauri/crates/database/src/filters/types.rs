@@ -273,7 +273,7 @@ pub enum ReplayFilter {
     Ranked(RankedFilter),
     #[serde(rename = "teams")]
     Teams(TeamsFilter),
-    /// A `type` this launcher does not know: the original's `switch` left the query as it was.
+    /// A `type` this launcher does not know: the query is left as it is.
     #[serde(other)]
     Unknown,
 }

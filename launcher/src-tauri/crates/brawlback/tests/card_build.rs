@@ -1,4 +1,4 @@
-//! card_build.test.ts, with its two cases of install.ts' ensureCard.
+//! The card build from the player's own card (card_build.rs), with two cases of install.rs' ensure_card.
 
 use ppo_brawlback::card_build::{block_runs, build_card_from_local, BlockRun, BuildOptions, CardBlocks};
 use ppo_brawlback::pplus_card_blocks::pplus_card_blocks;

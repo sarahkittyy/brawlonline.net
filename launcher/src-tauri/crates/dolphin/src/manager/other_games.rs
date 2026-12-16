@@ -1,7 +1,5 @@
 //! The netplay Dolphin on another game: a Brawl Mods room or an Other Games game offline, Project Punch, a mod of
-//! Project+ in the P+ online flow, and the games a search plays (manager.ts `launchModsDolphin`,
-//! `pplusReleaseVersion`, `netplayLauncherDol`, `plainSdCardImage`, `launchProjectPunch`, `launchPlusFamilyDolphin`,
-//! `gameSwitchRequest`, `_onlineGameSetup`, `prepareSearchGames`, `_launchPlusFamilyDolphin`).
+//! Project+ in the P+ online flow, and the games a search plays.
 
 use super::closing::from_dolphin;
 use super::emissary_launch::{exit_code_hex, run_on_close, signal_text, EmissaryGame, OnClosed};
@@ -85,7 +83,7 @@ impl DolphinManager {
     /// Starts our Dolphin for a Brawl Mods room (docs/design/brawl-mods.md §3): the build instead of
     /// P+ (no P+ files, no online plugin on its SD card), and the room to open or join. It is the
     /// netplay Dolphin (its User folder, the login): Play and a mod room do not run at once.
-    /// `on_close` runs when it exits. A `None` `room` plays the game offline, on `offline`'s save (mods_args.ts).
+    /// `on_close` runs when it exits. A `None` `room` plays the game offline, on `offline`'s save (ppo-dolphin-mods' args).
     pub async fn launch_mods_dolphin(
         &self,
         build: &ModBuild,
@@ -110,11 +108,11 @@ impl DolphinManager {
         installation.ensure_user_folder(None).await?;
         self.update_dolphin_settings(DolphinLaunchType::Netplay).await?;
         clear_mod_room_files(&self.netplay_online_dir()).await;
-        // Builds' saves that started from P+'s save go, once (mods/template_saves.ts).
+        // Builds' saves that started from P+'s save go, once (ppo-dolphin-mods' template saves).
         if let Err(err) = clear_template_seeded_saves(installation.user_folder(), |message| LOG.warn(message)).await {
             LOG.error(format!("Could not clear the builds' saves made from P+'s save: {}", error_text(&err.into())));
         }
-        // (The original's catch of a failed look is unreachable: find_mod_textures answers None for any failure.)
+        // (find_mod_textures answers None for any failure: nothing to log.)
         let game_id = build.game_id.clone().flatten();
         let textures =
             find_mod_textures(build.launcher_path.as_deref(), build.sd_path.as_deref(), game_id.as_deref(), installation.user_folder()).await;
@@ -220,10 +218,10 @@ impl DolphinManager {
         self.get_installation(DolphinLaunchType::Netplay).sd_card_image()
     }
 
-    /// Starts Project Punch's own SD card (project_punch/project_punch.ts): P+ through its Offline
+    /// Starts Project Punch's own SD card (ppo-project-punch): P+ through its Offline
     /// Launcher, no online plugin on the card, so nothing online runs. It plays where Play plays
     /// ("Play Project+ with", bug report #614): in EmissaryRecomp with the Offline Launcher's codeset
-    /// (emissary/launch.ts), else, or when the recomp can't (emissaryFallback, as Play), in the netplay
+    /// (ppo-emissary), else, or when the recomp can't (emissaryFallback, as Play), in the netplay
     /// Dolphin. Either is the netplay game (its User folder, the Brawl save): Play and Project Punch do
     /// not run at once. `on_close` runs when it exits.
     pub async fn launch_project_punch(&self, sd_card_image: &str, on_close: Option<OnClosed>) -> ManagerResult<ProjectPunchLaunch> {
@@ -327,11 +325,11 @@ impl DolphinManager {
         Ok(ProjectPunchLaunch { emissary_fallback })
     }
 
-    /// Starts the netplay Dolphin on a mod of Project+ in the P+ online flow (mods/plus_family.ts,
+    /// Starts the netplay Dolphin on a mod of Project+ in the P+ online flow (ppo-dolphin-mods' plus_family,
     /// docs/design/pplus-mods.md §4): the downloaded game's one SD card with our plugin written into it
-    /// (install/sd_card_in_place.ts; never a card the player added), booted from P+'s
+    /// (sd_card_in_place; never a card the player added), booted from P+'s
     /// Netplay Launcher on the build's disc (a build with launchers of its own, REX: the game's, with
-    /// MMU emulation off: plus_family.ts plusFamilyGameSettings). The game then names its build to mm itself, which pairs
+    /// MMU emulation off: plus_family's game settings). The game then names its build to mm itself, which pairs
     /// it and admits it to rooms only with the same build. A build that is not a supported release
     /// (another mod, another release, no card) is not started: `unsupported`.
     /// It is the netplay Dolphin (its User folder, the login): Play and a mod do not run at once.
@@ -448,7 +446,7 @@ impl DolphinManager {
                 let mut art: Option<String> = None;
                 if let Some(url) = look.art.as_deref().filter(|a| !a.is_empty()) {
                     tokio::fs::create_dir_all(&art_dir).await.map_err(|err| InstallError::io(&err, "mkdir", &art_dir))?;
-                    // (Without the app's image host, no picture is kept: PORT_NOTES.md, "Needs from others".)
+                    // (Without the app's image host, no picture is kept.)
                     if let Some(host) = self.0.host.search_game_art_host() {
                         art = match keep_search_game_art(host.as_ref(), url, &art_dir, id).await {
                             Ok(art) => art,
@@ -554,7 +552,7 @@ impl DolphinManager {
                 on_close: on_close.clone(),
                 ..Default::default()
             };
-            // (The original's branch for an answer other than "started" is unreachable: _launchEmissary only starts.)
+            // (An answer other than "started" cannot come: launch_emissary only starts or falls back.)
             match self.launch_emissary(&sd_card_image, &overrides, game).await? {
                 Ok(()) => {
                     LOG.info(format!("{} ({}) plays in EmissaryRecomp", card.build.name, card.key));

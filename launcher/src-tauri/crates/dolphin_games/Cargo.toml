@@ -1,6 +1,6 @@
 [package]
 name = "ppo-dolphin-games"
-description = "Other games the launcher downloads and keeps up to date by itself: the catalog read from the site, the store's packs and card lists, the makers' downloads, installed games and their older releases, and the endpoints (src/dolphin/games)"
+description = "Other games the launcher downloads and keeps up to date by itself: the catalog read from the site, the store's packs and card lists, the makers' downloads, installed games and their older releases, and the endpoints"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -31,7 +31,7 @@ url = "2"
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
-# inflate64Sync of the test's Deflate64 fixture (brawlback/inflate64.ts).
+# Inflating the test's Deflate64 fixture.
 ppo-brawlback-inflate64 = { path = "../brawlback_inflate64" }
 # tests/pack.rs: Node's fetch (ppo-http's undici) to the stand-in server behind a named pipe (socketPath).
 ppo-http = { path = "../http" }

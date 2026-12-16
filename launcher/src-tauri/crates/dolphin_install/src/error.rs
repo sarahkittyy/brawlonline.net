@@ -1,7 +1,6 @@
-//! The errors the TypeScript of this folder throws: `Error` and its subclasses, with Node's `code`
-//! and `path` where a file system call threw. One type for the crate, since the original's
-//! functions rethrow each other's errors unchanged and callers tell them apart by class
-//! (`instanceof DiskSpaceError`) or by `err.code`.
+//! The errors of this crate: `Error` and its kinds, with Node's `code` and `path` where a file
+//! system call failed. One type for the crate, since its functions pass each other's errors on
+//! unchanged and callers tell them apart by kind (a disk space error) or by `code`.
 
 use ppo_common::fetch_error::JsError;
 use ppo_common::node_error::NodeError;
@@ -12,17 +11,18 @@ use std::fmt;
 pub enum ErrorKind {
     /// `new Error(message)`, or an error of Node's (then `code` is set).
     Error,
-    /// disk_space.ts `DiskSpaceError` (`name` is "DiskSpaceError").
+    /// Not enough room on a disk (`name` is "DiskSpaceError").
     DiskSpace,
-    /// move_game_files.ts `GameFilesMoveError`.
+    /// The game files could not be moved (`GameFilesMoveError`).
     GameFilesMove,
-    /// main_folder.ts `MainFolderError`.
+    /// The main folder could not be set (`MainFolderError`).
     MainFolder,
-    /// sd_card.ts `SdCardError`.
+    /// An SD card could not be made or read (`SdCardError`).
     SdCard,
-    /// sd_card.ts `SdCardInUseError` (an `SdCardError` too: see [`InstallError::is_sd_card_error`]).
+    /// An SD card is in use (`SdCardInUseError`; an SD card error too: see
+    /// [`InstallError::is_sd_card_error`]).
     SdCardInUse,
-    /// pplus_versions.ts `PPlusVersionError`, with its `code`.
+    /// An older Project+ release could not be had (`PPlusVersionError`), with its `code`.
     PPlusVersion(crate::error::PPlusVersionErrorCode),
     /// fat32_writer's `FatError`.
     Fat,
@@ -35,12 +35,12 @@ pub enum ErrorKind {
     /// One of Node's SystemErrors with an `ERR_...` code of its own (fs.cp's refusals): its class
     /// is `NodeError`, its `name` "SystemError".
     System,
-    /// An error of another module's class that sets `name` (app_updater.ts
-    /// `LauncherUpdateRequiredError`, thrown by the manager's launch gate): its name.
+    /// An error of another module's kind that sets `name` (`LauncherUpdateRequiredError`, from the
+    /// manager's launch gate): its name.
     Named(&'static str),
 }
 
-/// pplus_versions.ts `PPlusVersionErrorCode`.
+/// The codes of a [`ErrorKind::PPlusVersion`] error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PPlusVersionErrorCode {
     /// the index or a file could not be fetched
@@ -58,7 +58,7 @@ pub enum PPlusVersionErrorCode {
 }
 
 impl PPlusVersionErrorCode {
-    /// The TypeScript's text of the code.
+    /// The code's text, as the page gets it.
     pub fn as_str(self) -> &'static str {
         match self {
             PPlusVersionErrorCode::Offline => "offline",
@@ -95,7 +95,7 @@ impl InstallError {
     }
 
     /// An error whose class sets `name` to `name` (`LauncherUpdateRequiredError`): rejections read
-    /// `<name>: <message>`, as the original's.
+    /// `<name>: <message>`.
     pub fn named(name: &'static str, message: impl Into<String>) -> Self {
         Self::of(ErrorKind::Named(name), message)
     }
@@ -154,7 +154,7 @@ impl InstallError {
         }
     }
 
-    /// `err.name`, as Electron's IPC writes it in front of the message.
+    /// `err.name`, as an endpoint's rejection writes it in front of the message.
     pub fn name(&self) -> &'static str {
         match self.kind {
             ErrorKind::DiskSpace => "DiskSpaceError",

@@ -1,4 +1,4 @@
-//! launcher/src/dolphin/brawl_online_build.ts
+//! Whether a Dolphin is Brawl Online's build, and of the launcher's release, from its `--version`.
 
 /// What LocalInstallation.getDolphinVersion gives for a Dolphin that ran `--version` fine but printed
 /// nothing: Project+ 3.2's own Windows build does (the card "Brawl Online accepts the P+ netplay

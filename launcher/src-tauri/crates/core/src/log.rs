@@ -1,11 +1,11 @@
-//! The launcher's log, as the modules write to it: electron-log's `log.info(...)` and
-//! `log.scope("name").info(...)`. Where the lines go (the log file, in electron-log's format, and the
-//! console) is the app's choice: it installs a [`Sink`] at start. Before that, and in tests, lines
-//! go to stderr; a test can also collect them ([`capture`]).
+//! The launcher's log, as the modules write to it: an unscoped log and named scopes
+//! (`Scope::new("accounts").info(...)`). Where the lines go (the log file, in electron-log's line
+//! format, and the console) is the app's choice: it installs a [`Sink`] at start. Before that, and in tests, lines go to stderr; a test can also
+//! collect them ([`capture`]).
 
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
-/// electron-log's levels.
+/// The log levels (electron-log's, as the log file names them).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
     Error,
@@ -67,7 +67,7 @@ fn write(line: Line) {
 }
 
 /// A module's log: `const LOG: Scope = Scope::new("accounts");` then `LOG.info(format!("..."))`.
-/// `Scope::new("")` is the unscoped log (`import log from "electron-log"`).
+/// `Scope::new("")` is the unscoped log.
 #[derive(Debug, Clone, Copy)]
 pub struct Scope(&'static str);
 

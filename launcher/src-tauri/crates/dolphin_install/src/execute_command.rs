@@ -1,11 +1,11 @@
-//! execute_command.ts: runs a command and returns what it printed.
+//! Runs a command and returns what it printed.
 
 use crate::error::{InstallError, InstallResult};
 use ppo_common::node_spawn::{self, NodeSpawnOptions};
 use tokio::io::AsyncReadExt;
 
 /// Node's `chunk.toString()` of each piece a pipe gave, added up: a character of several bytes
-/// cut between two pieces is U+FFFD on each side, as in the original.
+/// cut between two pieces is U+FFFD on each side.
 async fn read_as_chunks(mut pipe: impl tokio::io::AsyncRead + Unpin) -> String {
     let mut text = String::new();
     let mut buffer = vec![0u8; 64 * 1024];

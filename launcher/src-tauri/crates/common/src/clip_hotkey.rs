@@ -1,7 +1,5 @@
-//! common/clip_hotkey.ts.
-//!
 //! Settings > Clips > Manual Clip Hotkey: the buttons that clip the last 20 seconds when pressed
-//! together in game (replays/highlights/lrz_clips.ts finds the presses in the replay's pads, after
+//! together in game (ppo-replays' highlights/lrz_clips.rs finds the presses in the replay's pads, after
 //! the game). L+R+Z until the player sets another.
 //!
 //! The setting keeps every hotkey the player has set, with when it was set: a replay is searched
@@ -9,8 +7,8 @@
 //! it, and the clips of earlier games (made with the old one) stay; nothing in an old game turns
 //! into a clip because it holds the new buttons (no one wants their old clips to go away).
 //!
-//! In Rust the history is the stored setting as it is (`&[Value]`, an absent setting is `&[]`):
-//! entries that are not hotkeys are skipped, as in the TypeScript.
+//! The history is the stored setting as it is (`&[Value]`, an absent setting is `&[]`): entries that
+//! are not hotkeys are skipped.
 
 use crate::js;
 use serde::{Deserialize, Serialize};

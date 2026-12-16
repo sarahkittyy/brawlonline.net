@@ -1,9 +1,10 @@
-//! A database with replays in it, both ways between the two launchers:
+//! A database with replays in it, both ways:
 //!
-//! - the one the Electron launcher made (tests/golden/filled.sqlite.gz, from queries.golden.ts) is
-//!   opened by create_database and must answer every call and search of the golden file;
-//! - the same rows written by this crate must give the same file, byte for byte, and that file is
-//!   left in the build's folder for the TypeScript to open (tests/golden/check_rust_db.ts).
+//! - the recorded one, made by better-sqlite3 and kysely (tests/golden/filled.sqlite.gz) as a
+//!   player's existing file is, is opened by create_database and must answer every call and
+//!   search of the golden file;
+//! - the same rows written by this crate must give the same file, byte for byte (the file is left
+//!   in the scratch folder, to be looked at).
 //!
 //! The rows are those of Windows (folders joined with "\"), so the separator is set for the whole
 //! process: a test binary of its own.
@@ -35,7 +36,7 @@ fn names(dir: &Path) -> Vec<String> {
     names
 }
 
-/// The two rows queries.golden.ts adds to the highlights cache, as src/replays writes them.
+/// The two rows the recorded file has in the highlights cache, as the replays crate writes them.
 fn highlight_rows(root: &str) -> Vec<HighlightCacheRecord> {
     vec![
         HighlightCacheRecord {
@@ -64,12 +65,12 @@ fn a_database_goes_between_the_two_launchers() {
     let root = golden["root"].as_str().unwrap().to_owned();
     let theirs = gunzip("filled.sqlite.gz");
 
-    // This crate's: the rows as queries.golden.ts `filled` adds them (a transaction for each file
-    // with its game and players), then the two rows of the highlights cache.
+    // This crate's: the rows of the golden file's `inserts` (a transaction for each file with its
+    // game and players), then the two rows of the highlights cache.
     let ours_dir = common::rust_dbs("rust-made");
     let ours_file = ours_dir.join("replays.sqlite");
     let (database, log) = open(&ours_file);
-    // (A new file: the original "backs up" the empty file it made by reading its version.)
+    // (A new file: the empty file made by reading its version is "backed up".)
     assert!(log.iter().all(|line| line.starts_with("info: ")), "{log:?}");
     let inserts = golden["inserts"].as_array().unwrap();
     let mut start = 0;
@@ -113,8 +114,8 @@ fn a_database_goes_between_the_two_launchers() {
     let differing: Vec<usize> = (0..ours.len()).filter(|i| ours[*i] != theirs_masked[*i]).collect();
     assert!(differing.is_empty(), "{} bytes differ, the first at {:?}", differing.len(), &differing[..differing.len().min(40)]);
 
-    // The Electron launcher's: opened as a profile's database is, nothing backed up or made new.
-    let theirs_dir = common::scratch("electron-made");
+    // The recorded one: opened as a profile's database is, nothing backed up or made new.
+    let theirs_dir = common::scratch("recorded");
     let theirs_file = theirs_dir.join("replays.sqlite");
     std::fs::write(&theirs_file, &theirs).unwrap();
     let (database, log) = open(&theirs_file);
@@ -131,7 +132,7 @@ fn a_database_goes_between_the_two_launchers() {
     database.destroy_blocking();
     assert_eq!(names(&theirs_dir), ["replays.sqlite"]);
 
-    // Every call, search and walk of the golden file, on the Electron launcher's rows.
+    // Every call, search and walk of the golden file, on the recorded file's rows.
     let db = open_connection(&theirs_file.to_string_lossy()).unwrap();
     queries::check_filled(&db, &golden);
 }

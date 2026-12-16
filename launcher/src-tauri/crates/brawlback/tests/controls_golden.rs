@@ -1,4 +1,4 @@
-//! tests/golden/controls.json.gz: sdl_mapping.ts and controls.ts over many inputs (controls.golden.ts).
+//! tests/golden/controls.json.gz, recorded reference data: sdl_mapping.rs and controls.rs over many inputs.
 use std::collections::BTreeSet;
 use std::io::Read;
 use std::path::Path;
@@ -43,7 +43,7 @@ fn entries(c: &Controls) -> Value {
 }
 
 #[test]
-fn sdl_mapping_as_the_original() {
+fn sdl_mapping_as_recorded() {
     let g = golden();
     for (device, expected) in strs(&g["devices"]).iter().zip(g["parsed"].as_array().unwrap()) {
         let got = parse_sdl_device(device).map(|d| json!({ "id": ppo_brawlback::protocol::num(d.id), "name": d.name })).unwrap_or(Value::Null);
@@ -77,7 +77,7 @@ fn sdl_mapping_as_the_original() {
 }
 
 #[test]
-fn name_tags_as_the_original() {
+fn name_tags_as_recorded() {
     let g = golden();
     let names = strs(&g["tagNames"]);
     for (s, save) in g["saves"].as_array().unwrap().iter().enumerate() {
@@ -105,7 +105,7 @@ fn kind_of(v: &Value) -> Option<ControllerType> {
 }
 
 #[tokio::test]
-async fn carried_controls_as_the_original() {
+async fn carried_controls_as_recorded() {
     let g = golden();
     let tmp = tempfile::tempdir().unwrap();
     for (n, folder) in g["folders"].as_array().unwrap().iter().enumerate() {

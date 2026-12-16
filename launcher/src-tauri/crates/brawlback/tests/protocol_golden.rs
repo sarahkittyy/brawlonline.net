@@ -1,4 +1,4 @@
-//! tests/golden/protocol.json: protocol.ts over many inputs (protocol.golden.ts).
+//! tests/golden/protocol.json, recorded reference data: protocol.rs over many inputs.
 use ppo_brawlback::protocol::*;
 use ppo_settings::js_json;
 use ppo_settings::js_value::JsValue;
@@ -16,7 +16,7 @@ fn attempt<T>(result: Result<T, String>, ok: impl Fn(T) -> Value) -> Value {
 }
 
 #[test]
-fn server_events_as_the_original() {
+fn server_events_as_recorded() {
     for case in golden()["events"].as_array().unwrap() {
         let text = case["message"].as_str().unwrap();
         let value = js_json::parse(text).unwrap();
@@ -26,7 +26,7 @@ fn server_events_as_the_original() {
 }
 
 #[test]
-fn status_files_as_the_original() {
+fn status_files_as_recorded() {
     for case in golden()["statusResults"].as_array().unwrap() {
         let text = case["text"].as_str().unwrap();
         let got = parse_dolphin_status(text, "m1").map(|s| s.to_json()).unwrap_or(Value::Null);
@@ -35,7 +35,7 @@ fn status_files_as_the_original() {
 }
 
 #[test]
-fn game_configs_as_the_original() {
+fn game_configs_as_recorded() {
     for case in golden()["configResults"].as_array().unwrap() {
         let text = case["text"].as_str().unwrap();
         ppo_common::assert_json_eq!(attempt(parse_game_config(text), |c| serde_json::to_value(c).unwrap()), case["game"], "{text}");
@@ -44,7 +44,7 @@ fn game_configs_as_the_original() {
 }
 
 #[test]
-fn game_hashes_releases_and_queue_joins_as_the_original() {
+fn game_hashes_releases_and_queue_joins_as_recorded() {
     let g = golden();
     for case in g["hashes"].as_array().unwrap() {
         let i = &case["input"];
@@ -87,7 +87,7 @@ fn game_hashes_releases_and_queue_joins_as_the_original() {
 }
 
 #[test]
-fn launch_tickets_as_the_original() {
+fn launch_tickets_as_recorded() {
     let g = golden();
     let p = &g["paths"];
     let paths = TicketPaths {

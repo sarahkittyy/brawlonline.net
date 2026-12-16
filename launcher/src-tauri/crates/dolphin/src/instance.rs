@@ -1,8 +1,8 @@
-//! launcher/src/dolphin/instance.ts: a Dolphin (or EmissaryRecomp) process the launcher started,
+//! A Dolphin (or EmissaryRecomp) process the launcher started,
 //! and the playback Dolphin's files beside it (its comm file, status, chat, spectators, overlay).
 //!
-//! The original is an `EventEmitter` with two events, `close` (exit code, signal) and `error`.
-//! Here the listeners are [`DolphinInstance::on_close`] / [`DolphinInstance::once_close`] /
+//! It has two events, `close` (exit code, signal) and `error`, whose listeners are
+//! [`DolphinInstance::on_close`] / [`DolphinInstance::once_close`] /
 //! [`DolphinInstance::on_error`]; they are called in the order they were added, each as an async
 //! function of JavaScript is: it runs at once up to its first wait, and the rest goes on by itself
 //! (see [`start_now`]). No lock of the instance is held while a listener runs.
@@ -32,7 +32,7 @@ pub const ROSETTA_REQUIRED_MESSAGE: &str =
     "Rosetta is required to run this executable. Open the Terminal app and run \"softwareupdate --install-rosetta\".";
 
 /// What `start` rejects with: `MacOsRosettaRequiredError`, or the spawn's error (Node's, or
-/// spawn_refused.ts's text for a refusal).
+/// spawn_refused's text for a refusal).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StartError {
     RosettaRequired,
@@ -78,7 +78,7 @@ pub fn start_now(task: impl Future<Output = ()> + Send + 'static) {
     }
 }
 
-/// instance.ts `SpawnOptions`.
+/// How a Dolphin is started.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SpawnOptions {
     /// Added to the launcher's environment (`Record<string, string>`, in its order).
@@ -124,8 +124,8 @@ struct InstanceInner {
     process: Mutex<ProcessState>,
 }
 
-/// instance.ts `DolphinInstance`. Cheap to clone; every clone is the same instance
-/// ([`DolphinInstance::same`] is the original's `===`).
+/// A Dolphin process. Cheap to clone; every clone is the same instance
+/// ([`DolphinInstance::same`] tells).
 #[derive(Clone)]
 pub struct DolphinInstance(Arc<InstanceInner>);
 
@@ -334,7 +334,7 @@ pub(crate) fn spawn_hidden(exe: &str, args: &[String], cwd: &str, extra: &[(Stri
     node_spawn::spawn(exe, args, &options)
 }
 
-/// `os.setPriority(pid, os.constants.priority.PRIORITY_BELOW_NORMAL)` (errors ignored, as the original's catch does).
+/// `os.setPriority(pid, os.constants.priority.PRIORITY_BELOW_NORMAL)` (errors ignored).
 pub(crate) fn set_below_normal_priority(child: &NodeChild) {
     #[cfg(windows)]
     {
@@ -497,7 +497,7 @@ struct PlaybackInner {
     on_status: Mutex<Option<StatusListener>>,
 }
 
-/// instance.ts `PlaybackDolphinInstance`. Cheap to clone; every clone is the same instance.
+/// The playback Dolphin's process with its files. Cheap to clone; every clone is the same instance.
 #[derive(Clone)]
 pub struct PlaybackDolphinInstance(Arc<PlaybackInner>);
 
@@ -578,7 +578,7 @@ impl PlaybackDolphinInstance {
                 if let Some(timer) = this.0.state.lock().unwrap().status_timer.take() {
                     timer.abort();
                 }
-                // Its last status first: a clip saved just before it closed (manual_clips.ts) is in it.
+                // Its last status first: a clip saved just before it closed (the page's manual_clips.ts) is in it.
                 this.read_status().await;
                 for file in [
                     this.0.comm_path.clone(),
@@ -726,7 +726,7 @@ impl PlaybackDolphinInstance {
         if !(parsed.is_object() || parsed.is_array()) {
             return None;
         }
-        // (Handed on as the object it is, its keys and fields as the file has them: the original's `status as ReplayPlaybackStatus`.)
+        // (Handed on as the object it is, its keys and fields as the file has them.)
         let status = ReplayPlaybackStatus::from_raw(parsed);
         let changed = {
             let mut state = self.0.state.lock().unwrap();

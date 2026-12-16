@@ -1,6 +1,6 @@
-//! The Dolphin manager as the other modules' setups take it: each trait of theirs (the calls their
-//! setup.ts made of `dolphinManager`) implemented on [`DolphinManager`], each method doing what the
-//! original's method of the same name does. The app hands `Arc::new(manager.clone())` to each.
+//! The Dolphin manager as the other modules' setups take it: each trait of theirs (the calls they
+//! make of the manager) implemented on [`DolphinManager`], each method calling the manager's method
+//! of the same name. The app hands `Arc::new(manager.clone())` to each.
 //!
 //! `getInstallation(launchType)` for the settings module is [`SettingsInstallation`] (a trait of
 //! ppo-settings cannot be implemented on dolphin_install's type here).
@@ -34,8 +34,7 @@ fn dolphin_error(err: InstallError) -> DolphinError {
     DolphinError { message: err.message, code, name }
 }
 
-/// The manager's events, for a listener that lives as long as the app (the originals never take
-/// theirs off).
+/// The manager's events, for a listener that lives as long as the app (never taken off).
 fn subscribe_for_ever(manager: &DolphinManager, listener: impl Fn(&DolphinEvent) + Send + Sync + 'static) {
     std::mem::forget(manager.subscribe(listener));
 }
@@ -52,8 +51,8 @@ fn mods_error(err: InstallError) -> ModsError {
     ModsError::named(err.name(), err.message)
 }
 
-/// The build object as the manager's type; one that does not read as a build fails as the
-/// original's property reads would not (PORT_NOTES.md, "Deviations").
+/// The build object as the manager's type; one that does not read as a build fails with a
+/// TypeError "Not a mod build: ..." (README.md, decided behaviours).
 fn mod_build(build: Value) -> ModsResult<ModBuild> {
     serde_json::from_value(build).map_err(|err| ModsError::named("TypeError", format!("Not a mod build: {err}")))
 }
@@ -130,7 +129,7 @@ impl ModsDolphinSetup for DolphinManager {
     }
 
     fn set_mod_builds(&self, builds: ModsBuildsFn) {
-        // (A build that does not read as the manager's type is left out: PORT_NOTES.md, "Deviations".)
+        // (A build that does not read as the manager's type is left out: README.md, decided behaviours.)
         DolphinManager::set_mod_builds(
             self,
             Some(Arc::new(move || builds().into_iter().filter_map(|build| serde_json::from_value(build).ok()).collect())),
@@ -205,7 +204,7 @@ impl BrawlbackDolphin for DolphinManager {
         DolphinManager::netplay_user_folder(self)
     }
 
-    /// The original's answer is always a path.
+    /// The answer is always a path.
     fn plain_sd_card_image(&self) -> Option<String> {
         Some(DolphinManager::plain_sd_card_image(self))
     }
@@ -367,8 +366,9 @@ impl PunchDolphin for DolphinManager {
         DolphinManager::plain_sd_card_image(self)
     }
 
-    /// The original throws when the test mode file cannot be read; the trait has no error, so that
-    /// case answers the pinned release's version (PORT_NOTES.md, "Needs from others").
+    /// A malformed test mode setting answers the pinned release's version (the trait has no error;
+    /// the start of the app has already refused such a setting, so a running launcher never meets
+    /// it).
     fn pplus_release_version(&self) -> String {
         DolphinManager::pplus_release_version(self).unwrap_or_else(|_| ppo_dolphin_install::pplus_release::pplus_release().version.clone())
     }
@@ -552,7 +552,7 @@ mod tests {
     fn a_manager_error_keeps_its_class_name() {
         let err = dolphin_error(ppo_dolphin_install::disk_space::disk_space_error("Not enough space"));
         assert_eq!((err.name, err.js_string().as_str()), (Some("DiskSpaceError"), "DiskSpaceError: Not enough space"));
-        // GameFilesMoveError sets no name: "Error" in the original too.
+        // GameFilesMoveError sets no name: "Error".
         let err = dolphin_error(InstallError::new("moved").with_code("ENOENT"));
         assert_eq!((err.name, err.code, err.js_string().as_str()), (None, Some("ENOENT"), "Error: moved"));
     }

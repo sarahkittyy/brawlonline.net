@@ -1,5 +1,5 @@
-//! tests/golden/js_sort.json.gz (js_sort.golden.js, run with the launcher's Electron as Node):
-//! Array.prototype.sort with comparators that are no order, 2 to 600 items, against js_sort.rs:
+//! tests/golden/js_sort.json.gz, V8 13.2's recorded answers: Array.prototype.sort with comparators
+//! that are no order, 2 to 600 items, against js_sort.rs:
 //! the order left, the number of comparator calls and a hash of the pairs called, in order.
 
 use flate2::read::GzDecoder;

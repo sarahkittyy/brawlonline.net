@@ -1,5 +1,5 @@
-//! leftover_makers.test.ts, its golden (tests/golden/leftover_makers.golden.ts: parsePs, leftoverMakers and
-//! deleteOversizedLogs run by the original), and the port's own check of endLeftoverMakers with a real process.
+//! The leftover snapshot makers: the module's cases, its recorded answers (tests/golden/leftover_makers.json:
+//! parsePs, leftoverMakers and deleteOversizedLogs), and endLeftoverMakers with a real process.
 
 use ppo_common::node_path;
 use ppo_dolphin::leftover_makers::{delete_oversized_logs, end_leftover_makers, leftover_makers, parse_ps, LogRoot, ProcessInfo};
@@ -110,7 +110,7 @@ mod oversized_logs {
     }
 }
 
-/// The golden file: what the original answered.
+/// The golden file: the recorded answers.
 fn golden() -> Value {
     let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/leftover_makers.json")).unwrap();
     serde_json::from_str(&text).unwrap()
@@ -124,7 +124,7 @@ mod golden_cases {
     use super::*;
 
     #[test]
-    fn ps_output_as_the_original_reads_it() {
+    fn ps_output_is_read_as_recorded() {
         let g = golden();
         let cases = g["parsePs"].as_array().unwrap();
         assert!(cases.len() > 100);
@@ -135,10 +135,10 @@ mod golden_cases {
         }
     }
 
-    /// leftoverMakers on Windows' paths (path.resolve and path.sep are the system's; the script ran on Windows).
+    /// leftoverMakers on Windows' paths (path.resolve and path.sep are the system's; recorded on Windows).
     #[cfg(windows)]
     #[test]
-    fn the_processes_the_original_takes_for_makers() {
+    fn the_processes_taken_for_makers() {
         let g = golden();
         let cases = g["leftoverMakers"].as_array().unwrap();
         assert!(cases.len() > 10);
@@ -151,10 +151,10 @@ mod golden_cases {
         }
     }
 
-    /// deleteOversizedLogs on the script's tree: the files that go, the lines and the bytes freed (the scratch folder
+    /// deleteOversizedLogs on the recorded tree: the files that go, the lines and the bytes freed (the scratch folder
     /// is `<root>` in both).
     #[tokio::test]
-    async fn the_logs_the_original_deletes_and_its_lines() {
+    async fn the_logs_deleted_and_the_lines_logged() {
         let g = golden();
         let case = &g["deleteOversizedLogs"];
         let dir = tempfile::Builder::new().prefix("leftover-logs-").tempdir().unwrap();
@@ -189,7 +189,7 @@ mod golden_cases {
     }
 }
 
-/// The port's own: endLeftoverMakers with the stand-in as a leftover maker (the list given, as the test's own
+/// endLeftoverMakers with the stand-in as a leftover maker (the list given, as the test's own
 /// `list` parameter allows): it is killed, the line logged, and the answer is how many there were.
 #[tokio::test]
 async fn a_leftover_maker_is_killed_and_logged() {

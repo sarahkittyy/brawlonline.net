@@ -1,4 +1,4 @@
-//! auth.ts. Brawlback's sign-in: its accounts are WorkOS AuthKit ones, signed in to in the browser. As
+//! Brawlback's sign-in: its accounts are WorkOS AuthKit ones, signed in to in the browser. As
 //! its own client does (src-tauri/src/lib.rs authenticate_with_workos_blocking): a PKCE authorization
 //! request with a redirect to a one-time listener on this computer, whose code Brawlback's server
 //! then trades for a session (server_api.rs `create_session`).
@@ -310,7 +310,7 @@ impl SignInListener {
                     continue;
                 }
                 if closed {
-                    // The original's interval goes on ticking (doing nothing) after close: see PORT_NOTES.md.
+                    // Closed: the warm-up stops here.
                     return;
                 }
                 if started.elapsed() > Duration::from_millis(WARM_UP_GIVE_UP_MS) {

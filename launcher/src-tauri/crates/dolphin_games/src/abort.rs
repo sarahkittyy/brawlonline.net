@@ -1,5 +1,5 @@
 //! `AbortController` with its `reason` (`abort(reason)`, `signal.throwIfAborted()` throws it), on
-//! ppo-dolphin-base's flag, which remote_zip takes. Not a file of the TypeScript.
+//! ppo-dolphin-base's flag, which remote_zip takes.
 
 use crate::error::{GamesError, GamesResult};
 use ppo_dolphin_base::abort::{AbortController, AbortSignal};

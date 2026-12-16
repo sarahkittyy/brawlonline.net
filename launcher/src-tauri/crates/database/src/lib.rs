@@ -1,9 +1,9 @@
-//! The replay database (`replays.sqlite`): the port of `launcher/src/database`.
+//! The replay database (`replays.sqlite`).
 //!
-//! The Electron launcher reached SQLite through better-sqlite3, kysely and kysely-sqlite-worker.
-//! Here it is rusqlite with the same SQLite (3.49.2), and every statement is the text kysely
-//! compiled, so a database made or changed by one launcher is the other's too: the same schema
-//! text, the same `kysely_migration` rows, the same rows in the same order from each query.
+//! The file is the one earlier launchers made and read through better-sqlite3 and kysely, and
+//! players' existing files are opened as they are. So this is rusqlite with the same SQLite
+//! (3.49.2), and every statement is the text kysely compiles: the same schema text, the same
+//! `kysely_migration` rows, the same rows in the same order from each query.
 //!
 //! - [`create_database`](create_database::create_database) opens the launcher's database and
 //!   gives a [`Database`]: a handle on a thread of its own that owns the connection.
@@ -12,7 +12,7 @@
 //! - [`filters`] are the Replays page's filters and the conditions they add to a query.
 //! - [`sqlite`] and [`kysely`] are for a query written elsewhere (the replays module has a few).
 //!
-//! See PORT_NOTES.md for what was proved and how.
+//! README.md has the file's rules, the decided behaviours and how the tests check them.
 
 pub mod collation;
 pub mod create_database;

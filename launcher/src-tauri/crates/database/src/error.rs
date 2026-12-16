@@ -1,17 +1,15 @@
 //! What the database's functions fail with, and what the failure reads as in a log line.
 //!
-//! The TypeScript writes errors into its log lines with `${err}`, and what that gave depended on
-//! where the error came from:
+//! An error reads in a log line as it depends on where it came from:
 //!
-//! - better-sqlite3 used in the same thread (create_database.ts reading `user_version`, the tests'
-//!   databases): a `SqliteError`, "SqliteError: UNIQUE constraint failed: file.folder, file.name".
-//! - the launcher's own database, which kysely-sqlite-worker runs in a worker thread: the worker
-//!   posts the error to the main thread, and what arrives is a plain object with only the error's
-//!   `code`. `${err}` of it is "[object Object]".
-//! - `new Error(...)` of the launcher's or kysely's own: "Error: <message>".
+//! - SQLite on a connection used directly (reading `user_version`, the tests' databases):
+//!   "SqliteError: UNIQUE constraint failed: file.folder, file.name".
+//! - SQLite in the launcher's own database (the [`crate::Database`] handle): "[object Object]",
+//!   the line players' logs have always had there.
+//! - the launcher's own errors: "Error: <message>".
 //!
-//! [`DatabaseError`]'s `Display` is that text, so `format!("...: {err}")` writes the line the
-//! original wrote. [`DatabaseError::code`] and [`DatabaseError::sqlite_message`] have the rest.
+//! [`DatabaseError`]'s `Display` is that text, so `format!("...: {err}")` writes the line.
+//! [`DatabaseError::code`] and [`DatabaseError::sqlite_message`] have the rest.
 
 use std::fmt;
 
@@ -28,9 +26,8 @@ pub struct SqliteError {
 pub enum DatabaseError {
     /// SQLite failed, on a connection used directly.
     Sqlite(SqliteError),
-    /// SQLite failed in the launcher's database (the [`crate::Database`] handle): the original's
-    /// worker gave the main thread an object with only `code`, which a log line shows as
-    /// "[object Object]".
+    /// SQLite failed in the launcher's database (the [`crate::Database`] handle): a log line shows
+    /// it as "[object Object]", and only its `code` is handed on.
     Worker(SqliteError),
     /// `new Error(message)`.
     Error(String),
@@ -43,7 +40,8 @@ impl DatabaseError {
         DatabaseError::Error(message.into())
     }
 
-    /// The error's `code`, which is all of a SQLite error that reached the original's main thread.
+    /// The error's `code`, which is all of a SQLite error from the launcher's database that is
+    /// handed on.
     pub fn code(&self) -> Option<&str> {
         match self {
             DatabaseError::Sqlite(e) | DatabaseError::Worker(e) => Some(&e.code),
@@ -51,7 +49,7 @@ impl DatabaseError {
         }
     }
 
-    /// SQLite's message, also where the original had lost it (see the module's text).
+    /// SQLite's message, also where a log line does not show it (see the module's text).
     pub fn sqlite_message(&self) -> Option<&str> {
         match self {
             DatabaseError::Sqlite(e) | DatabaseError::Worker(e) => Some(&e.message),
@@ -185,7 +183,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_error_reads_as_the_original_wrote_it_into_a_log_line() {
+    fn an_error_reads_as_a_log_line_has_it() {
         let unique = SqliteError {
             code: "SQLITE_CONSTRAINT_UNIQUE".into(),
             message: "UNIQUE constraint failed: file.folder, file.name".into(),

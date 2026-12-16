@@ -1,6 +1,8 @@
-//! Installing what the game runs on (`launcher/src/dolphin/install` and
-//! `dolphin/brawlback/remote_zip.ts`). One module per TypeScript file, with the file's name; see
-//! PORT_NOTES.md for what is ported, what each module takes as a parameter and where it differs.
+//! Installing what the game runs on: the bundled Dolphin, Project+'s files from its release and
+//! its older releases for replays, the Brawl save, SD card images with the plugin, the game files'
+//! and main folder's moves, and zips read from a web server by ranges ([`remote_zip`]).
+//!
+//! README.md has the conventions callers follow, the decided behaviours and what the tests check.
 
 pub mod brawl_save;
 pub mod bundled_dolphin;
@@ -36,6 +38,6 @@ pub use error::{ErrorKind, InstallError, InstallResult};
 /// A future in a box, as the traits and callbacks of this crate return them.
 pub type BoxFuture<'a, T> = std::pin::Pin<Box<dyn std::future::Future<Output = T> + Send + 'a>>;
 
-/// `ByteProgress` of utils/copy_file.ts: `(done, total)`. An `Err` is the TypeScript callback
-/// throwing: it stops the work and is what the call returns.
+/// `(done, total)`. An `Err` is the callback failing: it stops the work and is what the call
+/// returns.
 pub type ByteProgress<'a> = dyn FnMut(u64, u64) -> InstallResult<()> + Send + 'a;

@@ -1,5 +1,3 @@
-//! common/chat_key.ts.
-//!
 //! The key that opens the in-game chat box: Dolphin's "Activate NetPlay Chat" hotkey (T by
 //! default). The launcher writes it to Dolphin.ini `[Online] ChatKey` as an input expression for
 //! the hotkeys' keyboard, which Dolphin puts on the hotkey when it loads Hotkeys.ini

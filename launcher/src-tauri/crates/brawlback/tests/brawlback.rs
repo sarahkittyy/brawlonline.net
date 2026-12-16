@@ -1,8 +1,8 @@
-//! brawlback.test.ts: the manager against the stand-in Brawlback server (testing.rs), with stand-ins for
-//! our game, Brawlback's Dolphin and GitHub. Each case has the original's name.
+//! The manager against the stand-in Brawlback server (testing.rs), with stand-ins for our game,
+//! Brawlback's Dolphin and GitHub.
 //!
-//! The runtime is tokio's current-thread one, as Node's: what the original's tests time with
-//! `setImmediate` happens in the same order here.
+//! The runtime is tokio's current-thread one, so what the cases wait a turn for happens in a fixed
+//! order.
 
 use ppo_common::testing::loopback::again_when_held_up;
 use futures::future::FutureExt;
@@ -38,7 +38,7 @@ const VBRAWL_CARD: &[u8] = b"vanilla Brawl's card, much smaller here";
 const LAUNCHER: &[u8] = b"launcher dol";
 const CARD_DATA: &[u8] = b"a small stand-in for the card";
 const EXECUTABLE: &str = "Dolphin.exe";
-/// The original's `until` waits 5 s by default; loopback can be slow here, so every wait has a minute.
+/// Loopback can be slow here, so every wait has a minute.
 const WAIT: u64 = 60_000;
 
 fn game_config() -> String {
@@ -144,8 +144,8 @@ fn response(status: u16, text: &str) -> Response {
     Response { status, status_text: String::new(), url: String::new(), headers: Vec::new(), body: Some(Box::new(Bytes(Some(text.as_bytes().to_vec())))) }
 }
 
-/// The original's `github()` and its other fetch stand-ins in one: `withLocalFiles(fetch)` unless a
-/// field says otherwise.
+/// GitHub's and the other fetch stand-ins in one: release zips from files unless a field says
+/// otherwise.
 #[derive(Default, Clone)]
 struct TestFetch {
     /// GitHub's latest release: its version and its zip on this computer, and its source files.

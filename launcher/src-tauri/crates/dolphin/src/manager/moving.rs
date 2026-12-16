@@ -1,5 +1,4 @@
-//! The game files and the Brawl Online folder (manager.ts `moveGameFiles` .. `_moveGameFilesOutOfInstallFolder`,
-//! and the free functions `isInside`, `fileId`, `defaultGameFilesTarget`, `confirmAdoptGameFiles`).
+//! The game files and the Brawl Online folder: their moves, and the checks and question they ask.
 
 use super::{deferred, error_message, error_text, settings_error, DolphinManager, ManagerResult, MessageBoxOptions, LOG};
 use ppo_common::file_exists::file_exists;
@@ -72,7 +71,7 @@ pub struct MainFolderMoveResult {
     pub left_behind: Vec<String>,
 }
 
-/// Sets `movingGameFiles` back when the move ends (the original's `finally`), also when the caller
+/// Sets `movingGameFiles` back when the move ends, also when the caller
 /// gives up on it.
 struct MovingFlag(DolphinManager);
 
@@ -218,7 +217,7 @@ impl DolphinManager {
     }
 
     /// Settings > Dolphin's game files folder: moves the netplay folder to the folder the player
-    /// picked (`None`: back to `<userData>/netplay`), see move_game_files.ts, with the Play button
+    /// picked (`None`: back to `<userData>/netplay`), see ppo-dolphin-install's move_game_files, with the Play button
     /// showing the progress. A folder that already holds game files (a copy the player made) is used
     /// as it is once the player agrees. The old files are deleted afterwards and the bundled Dolphin
     /// is installed into the new folder.
@@ -337,7 +336,7 @@ impl DolphinManager {
     async fn rebase_paths(&self, folder_move: FolderMove) -> ManagerResult<()> {
         let updates = {
             let settings = self.0.settings.get().settings;
-            // (A manual clip that is null or has no text path throws a TypeError, as in the original:
+            // (A manual clip that is null or has no text path fails with a TypeError:
             // the move fails there, or the replays stay where they were.)
             try_rebase_settings(RebaseSettingsInput::from(&settings), std::slice::from_ref(&folder_move))?
         };
@@ -355,12 +354,12 @@ impl DolphinManager {
         Ok(())
     }
 
-    /// The replay database's paths (replays/setup.ts): rows of files in a moved folder get its new path.
+    /// The replay database's paths (ppo-replays): rows of files in a moved folder get its new path.
     pub fn set_replay_path_rebaser(&self, rebase: super::ReplayPathRebaserFn) {
         self.state().replay_path_rebaser = Some(rebase);
     }
 
-    /// Settings > Dolphin's Brawl Online folder (main_folder.ts): moves the game files into
+    /// Settings > Dolphin's Brawl Online folder (main_folder): moves the game files into
     /// `<folder>/Game Files` and the launcher's own replay folder (with its Highlights clips and
     /// Spectated games; a replay folder the player chose stays) into `<folder>/Replays`, then
     /// remembers the folder. Everything is checked before anything moves. When the replays fail to

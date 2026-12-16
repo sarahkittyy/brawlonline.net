@@ -1,10 +1,8 @@
-//! launcher/src/dolphin/input_delay_handoff.ts
-//!
 //! The Input Delay setting, changed while the game runs (docs/rooms-protocol.md §5).
 //!
 //! `input-delay.json`, launcher -> game, in Dolphin's online folder (`<User>/Online/`, next to
 //! `join-room.json`): `{version, id, inputDelay, offlineDelay, createdAt}`, `inputDelay` a profile (0
-//! Normal, -1 Aggressive, -2 Smooth; common/input_delay.ts), 1-9 frames or -3 for 0 frames;
+//! Normal, -1 Aggressive, -2 Smooth; ppo_common::input_delay), 1-9 frames or -3 for 0 frames;
 //! `offlineDelay` the offline input delay's frames (0-9, `offlineDelayFrames`). Either may be left
 //! out (a Dolphin from before `offlineDelay` ignores a file without `inputDelay`). The game reads
 //! it within half a second, deletes it, keeps the setting (its Dolphin.ini, which the launcher

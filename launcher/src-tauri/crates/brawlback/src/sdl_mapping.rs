@@ -17,7 +17,7 @@
 //!   Gamepad` and a WGInput "HID-compliant game controller"). Other pads (PlayStation) are left as
 //!   they are.
 //!
-//! The port of `sdl_mapping.ts`. The file reads are synchronous here (sysfs, a few small files).
+//! The file reads are synchronous (sysfs, a few small files).
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::Path;

@@ -1,5 +1,5 @@
 //! `Array.prototype.sort(comparefn)` as V8 does it, for any length: V8's TimSort
-//! (third_party/v8/builtins/array-sort.tq, the same since V8 7.0 and in Electron 34's V8 13.2), with
+//! (third_party/v8/builtins/array-sort.tq, the same since V8 7.0 and in V8 13.2), with
 //! its comparator calls in its order. With a comparator that orders consistently every stable sort
 //! gives the same result; this one is for a comparator that does not (a difference that is NaN for
 //! some items, which V8 takes as 0), where the result is whatever V8's runs, gallops and merges

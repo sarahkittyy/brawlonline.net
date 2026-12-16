@@ -1,11 +1,12 @@
-//! launcher/src/dolphin/netplay_args.ts: the command lines Dolphin is started with.
+//! The command lines Dolphin is started with.
 
 use crate::error::{DolphinError, DolphinResult};
 use crate::from_others::ClipResolution;
 use crate::node_path;
 use crate::playback_textures::PlaybackTextures;
 
-/// `Pick<TestModeOptions, "active" | "harnessPort" | "dolphinExtraArgs">` (common/test_mode.ts).
+/// What of test mode reaches the command line: whether it is on, the harness port, the extra
+/// arguments.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct NetplayTestMode {
     /// True when the switches below apply.

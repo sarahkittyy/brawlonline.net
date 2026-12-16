@@ -1,8 +1,6 @@
-//! accounts_manager.ts `prefetchAtStart`: `publicUser`'s `fetch` is called at once and `me`'s after
-//! the session's async read, so the server gets the public user's request first. The TypeScript
-//! against a TCP server on this PC (accounts_manager.ts with Node's fetch, a new manager and new
-//! connections each time): in 40 runs of 40 the public user's connection was accepted first and its
-//! request read first.
+//! `AccountsManager::prefetch_at_start`: `publicUser`'s request is started at once and `me`'s after
+//! the session's read, so the server gets the public user's request first: its connection is
+//! accepted first and its request read first, every time.
 
 mod common;
 

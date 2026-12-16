@@ -1,8 +1,8 @@
-//! The statements of the replay database's tables, one file per table as in the TypeScript.
+//! The statements of the replay database's tables, one file per table.
 //!
-//! Every function takes the connection it runs on (the original's `db: Kysely<Database>`, which
-//! was the database or a transaction of it) and runs at once: give it the connection that
-//! [`crate::Database::call`] or [`crate::Database::transaction`] hands to its closure.
+//! Every function takes the connection it runs on (the database's or a transaction's) and runs at
+//! once: give it the connection that [`crate::Database::call`] or [`crate::Database::transaction`]
+//! hands to its closure.
 
 pub mod file_repository;
 pub mod game_repository;

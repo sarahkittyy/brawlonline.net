@@ -1,11 +1,11 @@
-//! common/rulesets.ts, as far as the main process uses it: the constants, the defaults, stage names, ruleset codes
+//! Rulesets, as far as the launcher's Rust side uses them: the constants, the defaults, stage names, ruleset codes
 //! and the ruleset as it is sent to the server. The Rulesets page's own functions (normalizing, validating, importing
-//! and exporting a ruleset, a new ruleset, the strike pattern) are not here: see PORT_NOTES.md.
+//! and exporting a ruleset, a new ruleset, the strike pattern) are the page's (launcher/src/common/rulesets.ts).
 //!
 //! Rulesets (docs/rulesets-protocol.md): the launcher's side of `common::rules::Ruleset`
-//! (server/crates/common/src/rules.rs). A ruleset travels through the main process as it came (from the page to the
-//! server and back), so it is a JSON value here, with its keys in the order they were written: `Ruleset`,
-//! `MatchRules` and `StageLists` of the TypeScript are shapes of that value, not Rust types.
+//! (server/crates/common/src/rules.rs). A ruleset travels through the launcher as it came (from the page to the
+//! server and back), so it is a JSON value here, with its keys in the order they were written: the page's `Ruleset`,
+//! `MatchRules` and `StageLists` are shapes of that value, not Rust types.
 
 use crate::game_stages::{game_stage_info, GameRef};
 use crate::js;
@@ -185,7 +185,7 @@ fn spread(v: &Value) -> Map<String, Value> {
 ///
 /// `r` is the ruleset as the page sent it. Its keys stay in their order (`game`, when set, moves to the end, and the
 /// rules' five optional ones to the end of the rules), and keys the launcher does not know are kept. A value that has
-/// no `rules` is the TypeScript's TypeError.
+/// no `rules` is the TypeError of reading them.
 pub fn ruleset_for_server(r: &Value) -> Result<Value, IpcError> {
     let rules = match r {
         Value::Null => return Err(IpcError::named("TypeError", "Cannot read properties of null (reading 'rules')")),
@@ -257,8 +257,7 @@ mod tests {
         r
     }
 
-    // rulesets.test.ts. Of its ten cases, "parses codes" is whole; these three have the lines about what is ported
-    // (the defaults, rulesetForServer) and not those about the page's functions (validating, importing, exporting).
+    // The defaults, ruleset codes and `rulesetForServer` (the page's own functions are tested with the page).
 
     #[test]
     fn has_the_servers_defaults() {

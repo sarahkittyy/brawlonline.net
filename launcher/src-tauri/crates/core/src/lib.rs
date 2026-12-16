@@ -1,6 +1,6 @@
-//! What the launcher's modules took from Electron's `app` and from electron-log, as plain values:
-//! [`AppInfo`] (name, version, folders) is made once at start and handed to each module, and
-//! [`Scope`] is a module's named log (`electronLog.scope("accounts")`).
+//! What every module of the launcher is given at start, as plain values: [`AppInfo`] (name,
+//! version, folders) is made once at start and handed to each module, and [`Scope`] is a module's
+//! named log.
 //!
 //! No Tauri and no async here: every crate of the launcher depends on this one.
 
@@ -10,7 +10,8 @@ pub use log::Scope;
 
 use std::path::PathBuf;
 
-/// Node's `process.platform` for the three systems the launcher runs on.
+/// The three systems the launcher runs on. Their names on the page and in requests are Node's
+/// `process.platform` names ([`Platform::node_name`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Platform {
     Windows,
@@ -48,8 +49,8 @@ pub fn node_arch() -> &'static str {
     }
 }
 
-/// Electron's `app.getPath(name)` for the names the launcher uses, plus the folders the main process
-/// knew from Node (`process.cwd()`, `process.resourcesPath`).
+/// The folders the launcher uses. The names in quotes are the page's names for them (as in
+/// `app.getPath(name)`).
 #[derive(Debug, Clone, Default)]
 pub struct AppPaths {
     /// "userData": settings, sessions, the replay database.
@@ -67,22 +68,22 @@ pub struct AppPaths {
     pub videos: PathBuf,
     /// "exe": the launcher's own executable.
     pub exe: PathBuf,
-    /// `process.resourcesPath` of a packaged launcher (the folder with `assets`, `dolphin`, ...).
+    /// The resources folder of a packaged launcher (the folder with `assets`, `dolphin`, ...).
     pub resources: PathBuf,
-    /// `process.cwd()` at start.
+    /// The working folder at start.
     pub cwd: PathBuf,
 }
 
-/// Electron's `app`, as far as the modules read it.
+/// The launcher's name, version, locale, system and folders.
 #[derive(Debug, Clone)]
 pub struct AppInfo {
-    /// `app.getName()`: the product name, with "-dev" when not packaged.
+    /// The product name, with "-dev" when not packaged.
     pub name: String,
-    /// `app.getVersion()`.
+    /// The launcher's version.
     pub version: String,
-    /// `app.isPackaged`: an installed launcher, not a development run.
+    /// An installed launcher, not a development run.
     pub packaged: bool,
-    /// `app.getLocale()`, e.g. "en-US".
+    /// The system's locale, e.g. "en-US".
     pub locale: String,
     pub platform: Platform,
     pub paths: AppPaths,

@@ -1,5 +1,5 @@
 //! ppo-common's Node-style deletes (`node_fs::rm`, `unlink_path`, `rmdir_path`) against the
-//! launcher's Node: the golden file of tests/golden/node_rm.golden.ts, 112 calls of fs.promises.rm
+//! launcher's Node: the golden file of tests/golden/node_rm.json, 112 calls of fs.promises.rm
 //! (five sets of options), fs.rm's callback, fs.promises.unlink and fs.promises.rmdir on a file, a
 //! read-only file, a file the stand-in `ppo-file-holder` holds open with and without
 //! FILE_SHARE_DELETE, folders with files (with a read-only file, a held file each way, a junction
@@ -7,7 +7,7 @@
 //! junction. Compared: the answer or `String(err)`, code, syscall and path; the folder while the
 //! file is held and after the holder has closed it.
 
-#[path = "port/support.rs"]
+#[path = "cases/support.rs"]
 #[allow(dead_code)]
 mod support;
 
@@ -32,7 +32,7 @@ fn js_string(err: &NodeError) -> String {
     }
 }
 
-/// The golden script's `listing`.
+/// The recording's `listing`.
 fn listing(dir: &Path, prefix: &str, root: &str) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
     let mut names: Vec<String> = entries.map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
@@ -121,7 +121,7 @@ fn junction(target: &Path, link: &Path) {
     assert!(status.success());
 }
 
-/// The golden script's `prepare`: the path to delete is `c/t`.
+/// The recording's `prepare`: the path to delete is `c/t`.
 #[cfg(windows)]
 fn prepare(c: &Path, setup: &str) -> Vec<Child> {
     let t = c.join("t");

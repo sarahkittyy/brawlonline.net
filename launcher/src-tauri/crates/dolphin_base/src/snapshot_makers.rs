@@ -1,5 +1,3 @@
-//! launcher/src/dolphin/snapshot_makers.ts
-//!
 //! Snapshots made ahead (docs/design/game-switch.md §4.4). A search of several games switches the running game to the
 //! one its match is in from a snapshot of that game; the game itself keeps one of each game it ran, at its menus. The
 //! launcher makes the others in the background so the first match in a game is a switch too: while no game runs, for
@@ -102,7 +100,7 @@ pub struct SnapshotMakersOptions {
     /// when it can't be trusted now (the last setup of a game failed). Each look first takes it with what was seen of
     /// the last whole look's targets (their card, boot file and snapshot files) and the record: when all of it is as
     /// at the start of a whole look that found every snapshot up to date or waiting on a timer, nothing is set up
-    /// again until one of them changes, a timer is due or SNAPSHOT_FULL_CHECK_MS has passed. None (the original):
+    /// again until one of them changes, a timer is due or SNAPSHOT_FULL_CHECK_MS has passed. None:
     /// every look is a whole one.
     pub fingerprint: Option<Box<dyn Fn() -> BoxFuture<'static, Option<String>> + Send + Sync>>,
     /// How long no game must have run before a maker starts (ms; SNAPSHOT_IDLE_MS).
@@ -237,10 +235,10 @@ fn settings_no_snapshot_holds(name: SettingsFile, section: &str) -> Option<Skipp
 /// The [Online] settings a snapshot holds (`settings_no_snapshot_holds`).
 const ONLINE_SETTINGS_A_SNAPSHOT_HOLDS: [&str; 1] = ["Music"];
 
-/// What every JavaScript object has besides its own keys: the original looks a section's name up in
-/// a plain object, so a section with one of these names is not "a section with nothing left out"
-/// but a value that is no list, and its first setting throws (PORT_NOTES.md, "Looks wrong in the
-/// original").
+/// What every JavaScript object has besides its own keys: a section's name is looked up as in a
+/// plain object, so a section with one of these names is not "a section with nothing left out"
+/// but a value that is no list, and its first setting fails (kept: the settings stamp is "none"
+/// for such a file).
 const OBJECT_PROTOTYPE_NAMES: [&str; 12] = [
     "constructor",
     "__defineGetter__",
@@ -265,8 +263,8 @@ fn header_of(line: &str) -> Option<&str> {
 /// The settings of an engine's Dolphin.ini or GFX.ini (`name`, `text`) that go into a snapshot, one `[Section] key =
 /// value` line each, sorted: the same settings in another order, or a comment, make no new snapshot.
 ///
-/// (An error for a setting in a section named as one of JavaScript's object members, where the
-/// original throws a TypeError.)
+/// (An error for a setting in a section named as one of JavaScript's object members: a
+/// TypeError.)
 pub fn snapshot_settings(name: SettingsFile, text: &str) -> DolphinResult<String> {
     let mut lines: Vec<String> = Vec::new();
     let mut section = "";
@@ -328,7 +326,7 @@ pub async fn settings_stamp(name: SettingsFile, file: &str) -> String {
 /// save makes no snapshot stale; a new name tag, a control or an option does. Until 2026-12-09 the save's newest time
 /// counted, and nearly every game made every snapshot again once it closed.
 ///
-/// (`usize::MAX`: the TypeScript's `Infinity`, to the file's end.)
+/// (`usize::MAX`: to the file's end.)
 pub const SAVE_SESSION_BYTES: [(usize, usize); 4] = [(0x2a0, 0x320), (0x7f0, 0x810), (0x81c, 0x82c), (0xc660, usize::MAX)];
 
 pub async fn save_stamp(dir: &str) -> String {
@@ -392,7 +390,7 @@ pub async fn target_stamp(target: &SnapshotTarget, extra: &[String]) -> String {
     hex(&Sha256::digest(parts.join("|").as_bytes()))
 }
 
-/// The record file as `JSON.parse` gave it: an object, or (kept as the original keeps it) an array,
+/// The record file as `JSON.parse` gave it: an object, or (kept as it is) an array,
 /// whose entries set in a pass are not written.
 enum Record {
     Object(Map<String, Value>),

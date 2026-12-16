@@ -1,5 +1,5 @@
-//! bundled_dolphin.ts: our Dolphin build ships inside the launcher package (`<resources>/dolphin`,
-//! electron-builder extraResources) and updates with it. Like Slippi, which installs its Dolphin
+//! Our Dolphin build ships inside the launcher package (`<resources>/dolphin`,
+//! the package's extra resources) and updates with it. Like Slippi, which installs its Dolphin
 //! download into `<userData>/netplay`, the launcher copies the bundled build there on first start
 //! and after each launcher update, so Dolphin's Sys folder is writable (the Brawl save template
 //! goes there) and the build outlives the read-only AppImage mount and the NSIS reinstall of an
@@ -39,22 +39,22 @@ pub const DOLPHIN_MANIFEST_NAME: &str = "dolphin.json";
 /// What one file counts for in the install progress, on top of its size.
 pub const PROGRESS_BYTES_PER_FILE: f64 = 128.0 * 1024.0;
 
-/// Entries of the install folder that belong to the user or the launcher, never replaced (a
-/// `Set` in the original: this is its order).
+/// Entries of the install folder that belong to the user or the launcher, never replaced (in this
+/// order).
 pub const PROTECTED_ENTRIES: [&str; 10] = [
     "User",
     "pponline-sd",
     "pplus",
-    // Older Project+ releases' files and cards for replays (pplus_versions.ts).
+    // Older Project+ releases' files and cards for replays (pplus_versions).
     "pplus-versions",
-    // Project Punch's own SD card (project_punch/project_punch.ts).
+    // Project Punch's own SD card (ppo-project-punch).
     "project-punch",
-    // EmissaryRecomp: its program, the disc's files and its settings (emissary/emissary.ts).
+    // EmissaryRecomp: its program, the disc's files and its settings.
     "emissary-recomp",
-    // Brawlback crossplay: Brawlback's Dolphin, Project+'s unchanged card (brawlback/install.ts).
+    // Brawlback crossplay: Brawlback's Dolphin, Project+'s unchanged card (ppo-brawlback).
     "brawlback",
     "downloads",
-    // The catalog's games the launcher downloaded (games/games.ts).
+    // The catalog's games the launcher downloaded (ppo-dolphin-games).
     "games",
     DOLPHIN_MANIFEST_NAME,
 ];
@@ -78,7 +78,7 @@ pub struct DolphinBundleManifest {
     /// CI writes).
     pub entries: Vec<String>,
     /// `entries` as the file has it (a hand-edited one may hold numbers, `null`, arrays...: the
-    /// install then fails where the original's does, with its error).
+    /// install then fails on them, with JavaScript's error).
     pub raw_entries: Vec<Value>,
     /// `files`, `None` where the file has no number there.
     pub files: Option<f64>,
@@ -124,7 +124,7 @@ pub async fn read_dolphin_manifest(dir: &str) -> Option<DolphinBundleManifest> {
     let value = fsx::read_json(&node_path::join(&[dir, DOLPHIN_MANIFEST_NAME])).await?;
     let version = value.get("version")?.as_str()?.to_owned();
     let executable = value.get("executable")?.as_str()?.to_owned();
-    // (The original only wants an array.)
+    // (Only an array is wanted.)
     let raw_entries = value.get("entries")?.as_array()?.clone();
     let entries = raw_entries.iter().filter_map(Value::as_str).map(str::to_owned).collect();
     let files = value.get("files").and_then(Value::as_f64);
@@ -309,10 +309,10 @@ fn release_of(version: &str) -> &str {
     js::trim(version).split(['-', '+']).next().unwrap_or_default()
 }
 
-/// Whether the installed Dolphin's own version (LocalInstallation.getDolphinVersion, `--version`'s
+/// Whether the installed Dolphin's own version (`dolphin_version_of`, `--version`'s
 /// semver) is another release than the launcher's. The manifest's version cannot tell: an update
 /// whose installer could not replace a file in use falls back to an extract that ignores errors
-/// (electron-builder's extractUsing7za), so the bundle can hold the new dolphin.json beside the old
+/// (the NSIS installer's extractUsing7za), so the bundle can hold the new dolphin.json beside the old
 /// Dolphin.exe (bug report #448: launcher 0.2.30 whose Dolphin printed 0.2.26, and every search
 /// ended in "Close Dolphin and update to 0.2.30"). Only a semver is judged (a local build prints a
 /// commit).
@@ -425,7 +425,7 @@ async fn remove_old_builds(dest_dir: &str, log: Log<'_>) {
     }
 }
 
-/// `fs.promises.copyFile(from, to)` as a test hook (the original's tests spy on it).
+/// `fs.promises.copyFile(from, to)` as a test hook (the tests spy on it).
 pub type CopyFileFn = dyn Fn(String, String) -> BoxFuture<'static, InstallResult<()>> + Send + Sync;
 
 /// `installBundledDolphin`'s argument.

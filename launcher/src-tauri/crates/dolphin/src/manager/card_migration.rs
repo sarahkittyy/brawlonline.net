@@ -1,5 +1,4 @@
-//! The start's move to one SD card per game (manager.ts `startCardMigration`, `_oneCardPerGame`,
-//! `_onePPlusCard`).
+//! The start's move to one SD card per game.
 
 use super::moving::{file_id, size_and_links};
 use super::{deferred, DolphinManager, ManagerResult, Promise, LOG};
@@ -53,11 +52,11 @@ fn prop<'a>(value: &'a JsValue, key: &str) -> &'a JsValue {
 }
 
 impl DolphinManager {
-    /// Once at the start, before anything plays: one SD card per downloaded game (mods/stale_card_copies.ts). Each copy
+    /// Once at the start, before anything plays: one SD card per downloaded game (ppo-dolphin-mods' stale card copies). Each copy
     /// of a mod's card an older launcher made (`pponline-sd-<id>`, 8 GB for Cobalt X or REX) takes its game's card's place
     /// when it was made from it, else is deleted; EmissaryRecomp's links to a deleted one, and its links that are the last
     /// name of a card (an older card it still held after an update), go too.
-    /// The answer is the original's returned promise: it runs whether awaited or not.
+    /// The answer is a [`Promise`]: it runs whether awaited or not.
     pub fn start_card_migration(&self) -> Promise<()> {
         let this = self.clone();
         let task = deferred(
@@ -236,7 +235,7 @@ impl DolphinManager {
     }
 }
 
-/// `${err}` of what one_card.ts throws: a file call's `Error: <message>`, Node's `TypeError [<code>]: <message>` for
+/// `${err}` of what the migration fails with: a file call's `Error: <message>`, Node's `TypeError [<code>]: <message>` for
 /// an argument of the wrong type, and a plain TypeError (a damaged file's value read as an object).
 fn node_error_text(err: &NodeError) -> String {
     if err.syscall.is_some() {

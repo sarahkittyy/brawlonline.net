@@ -1,4 +1,4 @@
-//! ipc.ts: the channels between the page and the Brawlback manager. What each takes and answers is in
+//! The channels between the page and the Brawlback manager (launcher/src/dolphin/brawlback/ipc.ts). What each takes and answers is in
 //! setup.rs, beside its handler.
 
 /// `{}` → `BrawlbackState`

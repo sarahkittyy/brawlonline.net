@@ -1,7 +1,5 @@
-//! Project+'s own card and its releases for replays (manager.ts `removeProjectPlus`, `getProjectPlus`,
-//! `removeCardWithEmissaryLinks`, `_emissaryCardLinks`, `pplusVersionStates`, `_takeFilesFromAsideCard`,
-//! `preparePPlusRelease`, `_resolveReplayTarget`, `decideReplayRelease`, `decideRenderReleases`,
-//! `removePPlusRelease`).
+//! Project+'s own card and its releases for replays: removal, the versions' states, preparing a
+//! release, and which release a replay or a render plays on.
 
 use super::moving::file_id;
 use super::{error_text, map_get, DolphinManager, ManagerResult, LOG};
@@ -388,7 +386,7 @@ impl DolphinManager {
         })
     }
 
-    /// What rendering `paths` needs (render_queue.ts): each replay's Project+ release or supported mod
+    /// What rendering `paths` needs (render_queue): each replay's Project+ release or supported mod
     /// (`None`: the launcher's own P+ release, `mod:<id>`: a configured mod's card) once all of them are
     /// here (`result` `None`); else, as for playing, the first release whose files are not here yet
     /// (`needs-files`) or that this launcher cannot play (`unplayable`). `current`: older P+ replays

@@ -1,4 +1,4 @@
-//! launcher/src/dolphin/crash_log.ts
+//! Copies of a crashed run's log kept in the User folder (the last few).
 
 use crate::js::cmp_utf16;
 use crate::node_path;
@@ -34,7 +34,7 @@ pub async fn keep_crash_log(logs_folder: &str, now: Option<DateTime<Local>>) -> 
     try_keep_crash_log(logs_folder, now).await.ok().flatten()
 }
 
-/// [`keep_crash_log`] as the original rejects: the delete of an older copy past the kept number
+/// [`keep_crash_log`] with its failure: the delete of an older copy past the kept number
 /// (`rm(p, { force: true })`) that fails (a copy another program holds open: EBUSY) is its error.
 pub async fn try_keep_crash_log(logs_folder: &str, now: Option<DateTime<Local>>) -> Result<Option<String>, NodeError> {
     keep_log_copy(logs_folder, "crash", CRASH_LOGS_KEPT, now.unwrap_or_else(Local::now)).await
@@ -54,7 +54,7 @@ pub async fn keep_emissary_log(logs_folder: &str, now: Option<DateTime<Local>>) 
     try_keep_emissary_log(logs_folder, now).await.ok().flatten()
 }
 
-/// [`keep_emissary_log`] as the original rejects (see [`try_keep_crash_log`]).
+/// [`keep_emissary_log`] with its failure (see [`try_keep_crash_log`]).
 pub async fn try_keep_emissary_log(logs_folder: &str, now: Option<DateTime<Local>>) -> Result<Option<String>, NodeError> {
     keep_log_copy(logs_folder, "emissary", EMISSARY_LOGS_KEPT, now.unwrap_or_else(Local::now)).await
 }

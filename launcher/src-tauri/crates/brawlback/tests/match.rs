@@ -1,5 +1,5 @@
-//! match.test.ts. Its describe "our own search, as Brawlback's queue follows it" tests brawlback.ts'
-//! `ourSearchOf` and comes with the manager.
+//! One Brawlback match (match.rs). "Our own search, as Brawlback's queue follows it" (the manager's
+//! `our_search_of`) is tested with the manager.
 
 use ppo_brawlback::ini_text::{read_ini_value, set_ini_values};
 use ppo_brawlback::install::{install_items, platform_package, BrawlbackFiles, PlatformPackage};

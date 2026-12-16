@@ -1,6 +1,6 @@
-//! Holds the repositories to a golden file of tests/golden/queries.golden.ts: the same rows are
+//! Holds the repositories to a golden file (tests/golden/queries.*.json.gz): the same rows are
 //! added through them, then every call must compile the SQL kysely compiled (text and parameters)
-//! and answer what the TypeScript answered, key order, row order and types included.
+//! and give the recorded answer, key order, row order and types included.
 
 use ppo_database::filters::types::ReplayFilter;
 use ppo_database::repositories::{OrderBy, SearchGamesOptions};
@@ -51,7 +51,7 @@ fn dump(db: &Connection, table: &str) -> Value {
     Value::Array(rows.into_iter().map(Value::Object).collect())
 }
 
-/// One call of `calls`: its answer as JSON, or its error as the TypeScript's `String(err)`.
+/// One call of `calls`: its answer as JSON, or its error as it reads in a log line.
 fn call(db: &Connection, name: &str, args: &[Value]) -> Result<Value, DatabaseError> {
     let strings = |value: &Value| value.as_str().unwrap().to_string();
     let ids = || args.iter().map(|id| id.as_i64().unwrap()).collect::<Vec<i64>>();
@@ -109,7 +109,7 @@ fn check_call(db: &Connection, entry: &Value) {
     match (&answer, entry.get("error")) {
         (Err(error), Some(expected)) => assert_eq!(error.to_string(), expected.as_str().unwrap(), "{what}"),
         (Ok(answer), None) => assert_eq!(text(answer), text(&entry["result"]), "{what}"),
-        (ours, theirs) => panic!("{what}: {ours:?} but the original gave {theirs:?}"),
+        (ours, theirs) => panic!("{what}: {ours:?} but expected {theirs:?}"),
     }
     same_statements(&what, &statements, &theirs);
 }

@@ -1,4 +1,4 @@
-//! disk_space.ts: free-space checks before the set-up's big writes (the bundled Dolphin,
+//! Free-space checks before the set-up's big writes (the bundled Dolphin,
 //! Project+'s 1.9 GB download and 2.1 GB of files from it, the patched SD card copy) and readable
 //! errors when a disk fills up anyway (bug report #91). Messages: `ppo_common::disk_space`.
 //!

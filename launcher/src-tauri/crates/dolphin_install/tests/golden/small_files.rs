@@ -1,7 +1,7 @@
-//! small_files.json (made by small_files.golden.ts from download.ts, execute_command.ts and
-//! fetch_latest_version.ts): the same downloads from the same raw local server must send the same
-//! requests and give the same progress, files, log lines and errors; the same commands the same
-//! output or error; fetchLatestVersion the same answer and log line.
+//! small_files.json (downloads, commands and the update channel, recorded): the same downloads
+//! from the same raw local server must send the recorded requests and give the recorded progress,
+//! files, log lines and errors; the same commands the recorded output or error;
+//! fetchLatestVersion the recorded answer and log line.
 
 use crate::golden;
 use crate::stand::{self, Stand};
@@ -59,8 +59,8 @@ fn answer(path: &str) -> Answer {
     }
 }
 
-/// The script's server (`crate::stand`: on Windows behind a named pipe, elsewhere on the first
-/// free port from 18765, as the script's): the head, then each piece 150 ms after the one before,
+/// The recording's server (`crate::stand`: on Windows behind a named pipe, elsewhere on the first
+/// free port from 18765, as the recording's): the head, then each piece 150 ms after the one before,
 /// each written once the client has read the one before.
 fn serve(requests: Arc<Mutex<Vec<Vec<String>>>>) -> Stand {
     stand::serve("small-files", 24102, move |mut conn| {
@@ -98,7 +98,7 @@ fn class(err: &InstallError) -> &'static str {
 }
 
 #[tokio::test]
-async fn small_files_match_the_typescript() {
+async fn small_files_as_recorded() {
     let _globals = crate::CLOCK.lock().unwrap_or_else(|e| e.into_inner());
     let expected = golden("small_files.json");
     let want = expected["steps"].as_array().unwrap();

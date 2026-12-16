@@ -1,5 +1,3 @@
-//! launcher/src/dolphin/render_queue.ts
-//!
 //! Rendering highlights and clips to video (docs/design/highlights.md §5). A queue of jobs, one
 //! file each, rendered one after another by a render Dolphin (DolphinManager: the playback Dolphin
 //! started with `-b --render`, no window, its own User folder) through the comm file's `render`
@@ -35,7 +33,7 @@ const MAX_NAME: usize = 150;
 
 /// What renders jobs: the render Dolphin for one key (DolphinManager.launchRenderDolphin), started by its first `play`.
 pub trait RenderDolphin: Send + Sync {
-    /// Plays a request (`ReplayCommunication`) given as the object render_queue.ts writes: its keys
+    /// Plays a request (`ReplayCommunication`) given as an ordered object: its keys
     /// in that literal's order (`mode, output, height, queue, commandId, playAnyway`), which is the
     /// comm file's.
     fn play(&self, comm: serde_json::Map<String, serde_json::Value>) -> BoxFuture<'_, DolphinResult<()>>;
@@ -66,7 +64,7 @@ pub struct RenderJobPiece {
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenderJob {
     /// The file's name, without folder or extension (made safe and unique here). `None` is
-    /// setup.ts's `names[0]` of an empty list (`undefined`), which `add` throws on.
+    /// the first name of an empty list (`undefined`), which `add` fails on.
     pub name: Option<String>,
     pub music: bool,
     pub play_anyway: bool,
@@ -285,7 +283,7 @@ impl RenderQueue {
 
     /// Queues `jobs`; their states come as `emit` calls (and from `jobs()`).
     ///
-    /// A job without a name (`undefined`) throws in `safeFileName` as the original does, with what
+    /// A job without a name (`undefined`) fails in `safeFileName` with JavaScript's TypeError, with what
     /// went before it: the jobs before it are in the queue (unannounced, not started), its own id is
     /// used up, nothing after it is added.
     pub fn add(&self, jobs: Vec<RenderJob>) -> DolphinResult<Vec<RenderJobInfo>> {
@@ -359,7 +357,7 @@ impl RenderQueue {
         // (A running one stops at its next poll.)
     }
 
-    /// The original's `run` up to its first wait happens here, in `add`: the first job is
+    /// The run up to its first wait happens here, in `add`: the first job is
     /// "starting" (and said so) before `add` returns.
     fn run(&self) {
         let first = {

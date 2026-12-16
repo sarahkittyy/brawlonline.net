@@ -1,4 +1,4 @@
-//! transition_window.ts. The hand-over window (2026-12-01: our client closed and the desktop sat there
+//! The hand-over window (2026-12-01: our client closed and the desktop sat there
 //! for 5 seconds, like a crash, before Brawlback loaded; now a prompt like the update prompt shows the
 //! transfer). From the moment Brawlback's side has the match until its Dolphin runs the game, a small
 //! window in the middle of the screen says what is happening, as the installer's "Updating Brawl
@@ -6,8 +6,9 @@
 //! Brawlback's Dolphin while it still shows nothing. It takes no focus and is in no taskbar; nothing in
 //! it can be clicked.
 //!
-//! The logic is here; the window itself is the app's ([`HandOverWindows`], "Needs from others" in
-//! PORT_NOTES.md).
+//! The logic is here; the window itself is the app's ([`HandOverWindows`]: hidden at first, frameless,
+//! never focusable, not in the taskbar, always on top at "screen-saver" level, no menu bar, background
+//! `#171a2e`, a sandboxed page without JavaScript, shown without taking focus once ready).
 
 use crate::install::encode_uri_component;
 use crate::transition_page::{transition_html, transition_phase_text, TRANSITION_SIZE};
@@ -28,8 +29,8 @@ pub struct WorkArea {
     pub height: f64,
 }
 
-/// Where the window opens and how big it is. Everything else is fixed, as the original's
-/// `new BrowserWindow` has it: hidden at first, no frame, not resizable, movable, minimizable,
+/// Where the window opens and how big it is. Everything else is fixed: hidden at first, no frame,
+/// not resizable, movable, minimizable,
 /// maximizable or fullscreenable, never focusable, not in the taskbar, always on top at the
 /// "screen-saver" level (over a game that fills the screen without owning it), no menu bar,
 /// background `#171a2e`, a sandboxed page without JavaScript; shown without taking focus

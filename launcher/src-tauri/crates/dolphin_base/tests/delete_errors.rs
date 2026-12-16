@@ -1,14 +1,14 @@
 //! The single-file deletes of clearInputDelayRequest, clearRoomRequest, deletePlayKeyFile and
 //! keepCrashLog when the file is read-only or another program holds it open (with and without
-//! FILE_SHARE_DELETE): the golden file of tests/golden/delete_errors.golden.ts. Compared: the
+//! FILE_SHARE_DELETE): the golden file of tests/golden/delete_errors.json. Compared: the
 //! answer or `String(err)` and `err.code`, the folder while the file is held and after the holder
 //! has let go (a file deleted while held shared for delete stays, pending, until then).
 
-#[path = "port/support.rs"]
+#[path = "cases/support.rs"]
 #[allow(dead_code)]
 mod support;
 
-#[path = "port/playkey.rs"]
+#[path = "cases/playkey.rs"]
 #[allow(dead_code)]
 mod playkey;
 
@@ -24,7 +24,7 @@ use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use support::{assert_json, golden, TempDir};
 
-/// The golden script's `listing`: a file pending deletion is one Node's lstat refuses (EPERM).
+/// The recording's `listing`: a file pending deletion is one Node's lstat refuses (EPERM).
 fn listing(dir: &Path, root: &str) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
     let mut names: Vec<String> = entries.map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();

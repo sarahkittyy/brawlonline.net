@@ -1,5 +1,5 @@
 //! Closing the open netplay game: for a Brawlback match, a search's switch, the launcher quitting,
-//! another game, EmissaryRecomp's update (manager.ts `closeNetplayForBrawlback` .. `_closeEmissary`).
+//! another game, EmissaryRecomp's update.
 
 use super::{DolphinManager, ManagerResult, LOG};
 use crate::instance::DolphinInstance;
@@ -55,7 +55,7 @@ impl DolphinManager {
         state.netplay_dolphin_instance.is_some() || state.netplay_closing.is_some()
     }
 
-    /// Brawlback's matchmaking found a match first (brawlback/brawlback.ts): the open netplay game
+    /// Brawlback's matchmaking found a match first (ppo-brawlback): the open netplay game
     /// closes whatever it is doing, a search in the waiting room included. The match is played in
     /// Brawlback's Dolphin, and one game at a time has the controller adapter. The game is asked
     /// first, so it cancels its search and writes its saves as when its window is closed; one that
@@ -92,8 +92,7 @@ impl DolphinManager {
             // has answered has stopped its game within a tenth of a second (its search cancelled, its
             // save and card closed); what it does after that until it exits took 2 to 4 seconds when
             // measured. It gets a second and a half of it, not the fifteen a quitting launcher gives
-            // (longer when the controller needs it to close by itself: brawlback/controls.ts
-            // padNeedsOurGameToLetGo).
+            // (longer when the controller needs it to close by itself: ppo-brawlback's controls).
             let is_open = || self.is_current_netplay(&instance);
             let closed = close_if_idle(
                 &dir,
@@ -124,7 +123,7 @@ impl DolphinManager {
 
     /// Closes the open netplay Dolphin if it has no game (its main window only, after the game was
     /// stopped, or Configure), so Play, a room or Other Games can start one without the player closing
-    /// it first (quit_if_idle.ts). True when no netplay Dolphin is open (any more); false while one is
+    /// it first (quit_if_idle). True when no netplay Dolphin is open (any more); false while one is
     /// in a game. A playback Dolphin (a replay, a spectated game) is never asked: it has its own User
     /// folder and is not the game.
     pub async fn close_netplay_if_idle(&self) -> ManagerResult<bool> {
@@ -183,7 +182,7 @@ impl DolphinManager {
     /// Another game (an Other Games room, Project Punch, Dolphin's controller settings for them) is
     /// about to start (in Dolphin; Project Punch maybe in EmissaryRecomp again). An open Dolphin closes if it has no game (closeNetplayIfIdle);
     /// EmissaryRecomp closes unless its game is busy (a match, a search, a set between its games:
-    /// emissary/close.ts). True when nothing is open any more.
+    /// ppo-emissary). True when nothing is open any more.
     pub async fn close_netplay_for_other_game(&self) -> ManagerResult<bool> {
         let (instance, is_emissary) = {
             let state = self.state();

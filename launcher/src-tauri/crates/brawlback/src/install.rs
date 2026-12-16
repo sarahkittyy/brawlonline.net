@@ -1,4 +1,4 @@
-//! install.ts. What a Brawlback match needs on disk, under `<netplay>/brawlback`:
+//! What a Brawlback match needs on disk, under `<netplay>/brawlback`:
 //!   client/Dolphin        Brawlback's Dolphin, from its release zip (its debug symbols and its
 //!                         other programs left out), with its own User folder as it ships
 //!   client/GameConfigs    its Project+ game config and Gecko codes
@@ -71,7 +71,7 @@ pub struct InstalledDolphin {
     pub compat: Option<JsValue>,
 }
 
-/// state.json. `card`, `discs` and `compat` are passed on as the file has them, as the original does.
+/// state.json. `card`, `discs` and `compat` are passed on as the file has them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct InstallState {
     pub dolphin: Option<InstalledDolphin>,
@@ -116,7 +116,7 @@ impl InstallState {
         self.card.as_ref().and_then(|c| finite(get(c, "size")))
     }
 
-    /// The object `JSON.stringify` writes, in the original's key order.
+    /// The file's object, in its key order.
     pub fn to_js(&self) -> JsValue {
         let mut o = JsObject::new();
         o.set(

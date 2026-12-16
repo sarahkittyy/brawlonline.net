@@ -1,5 +1,3 @@
-//! launcher/src/dolphin/room_watch_files.ts
-//!
 //! Room watch's clips (Online/RoomWatch.h; 2026-11-26, with Render). A player sitting out in a room watches the room's game in their own netplay game (Dolphin or
 //! EmissaryRecomp), whose seek bar has Clip, "Save as highlight" and Render as the playback Dolphin's has. The game
 //! keeps a clipped game in `<Online>/RoomWatch/<uid>.brep` (a game nobody clipped is never written) and says what was
@@ -11,8 +9,8 @@
 //! `<Online>/room-watch-overlay.json`, the playback Dolphin's `<comm>.overlay.json`.
 //!
 //! This follows both while a netplay game is open: each new clips file is handed on as a status of the instance
-//! ROOM_WATCH_INSTANCE_ID (manual_clips.ts keeps the clips, a copy of the game in <Root Replay Folder>/Spectated, as a
-//! spectated game's; use_playback_overlay.ts renders what is asked), and the overlay is written when it changed.
+//! ROOM_WATCH_INSTANCE_ID (the page's manual_clips.ts keeps the clips, a copy of the game in <Root Replay Folder>/Spectated, as a
+//! spectated game's; its use_playback_overlay.ts renders what is asked), and the overlay is written when it changed.
 
 use crate::js::{json_stringify, JsNumber};
 use crate::node_path;
@@ -100,7 +98,7 @@ struct State {
 
 pub struct RoomWatchFiles {
     deps: RoomWatchFilesDeps,
-    /// Held by the tick that is going (the TypeScript's `busy`).
+    /// Held by the tick that is going.
     state: tokio::sync::Mutex<State>,
 }
 

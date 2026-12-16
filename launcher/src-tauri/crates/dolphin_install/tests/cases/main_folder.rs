@@ -1,0 +1,127 @@
+//! The main folder.
+
+use crate::support::{join, resolve, write, TempDir};
+use ppo_dolphin_install::error::ErrorKind;
+use ppo_dolphin_install::main_folder::{
+    choose_main_folder, is_own_replay_folder, rebase_path, rebase_settings, FolderMove, RebaseSettingsInput,
+};
+use ppo_settings::types::SettingUpdate;
+use serde_json::{json, Value};
+
+/// The test file's `dir` (beforeEach: a new `case-<n>` folder).
+fn case() -> (TempDir, String) {
+    let root = TempDir::new("main-folder-");
+    let dir = root.join(&["case-1"]);
+    std::fs::create_dir_all(&dir).unwrap();
+    (root, dir)
+}
+
+// chooseMainFolder
+
+#[tokio::test]
+async fn is_the_folder_itself_when_it_is_missing_empty_or_already_a_brawl_online_folder() {
+    let (_root, dir) = case();
+    assert_eq!(choose_main_folder(&join(&[&dir, "new"]), "Brawl Online").await.unwrap(), join(&[&dir, "new"]));
+    std::fs::create_dir(join(&[&dir, "empty"])).unwrap();
+    assert_eq!(choose_main_folder(&join(&[&dir, "empty"]), "Brawl Online").await.unwrap(), join(&[&dir, "empty"]));
+    write(&join(&[&dir, "bo", "Game Files", "User", "x"]), "x");
+    write(&join(&[&dir, "bo", "Replays", "2026-10", "a.brep"]), "x");
+    write(&join(&[&dir, "bo", "desktop.ini"]), "x");
+    assert_eq!(choose_main_folder(&join(&[&dir, "bo"]), "Brawl Online").await.unwrap(), join(&[&dir, "bo"]));
+}
+
+#[tokio::test]
+async fn makes_a_folder_of_its_own_inside_a_folder_that_has_other_things() {
+    let (_root, dir) = case();
+    write(&join(&[&dir, "Games", "other.txt"]), "x");
+    assert_eq!(choose_main_folder(&join(&[&dir, "Games"]), "Brawl Online").await.unwrap(), join(&[&dir, "Games", "Brawl Online"]));
+}
+
+#[tokio::test]
+async fn refuses_when_that_folder_has_other_things_too() {
+    let (_root, dir) = case();
+    write(&join(&[&dir, "Games", "other.txt"]), "x");
+    write(&join(&[&dir, "Games", "Brawl Online", "mine.txt"]), "x");
+    assert_eq!(choose_main_folder(&join(&[&dir, "Games"]), "Brawl Online").await.unwrap_err().kind, ErrorKind::MainFolder);
+}
+
+// rebasePath
+
+#[test]
+fn moves_the_folder_and_what_is_inside_it_nothing_else() {
+    let move_ = FolderMove { from: resolve(&["/x/old"]), to: resolve(&["/y/new"]) };
+    assert_eq!(rebase_path(&move_.from, &move_), Some(move_.to.clone()));
+    assert_eq!(rebase_path(&join(&[&move_.from, "2026-10", "a.brep"]), &move_), Some(join(&[&move_.to, "2026-10", "a.brep"])));
+    assert_eq!(rebase_path(&format!("{}er", move_.from), &move_), None);
+    assert_eq!(rebase_path(&ppo_dolphin_base::node_path::dirname(&move_.from), &move_), None);
+}
+
+// rebaseSettings
+
+fn clip(p: &str) -> Value {
+    json!({
+        "path": p,
+        "startFrame": 1,
+        "endFrame": 2,
+        "savedAt": "2026-10-25T00:00:00Z",
+        "date": "2026-10-25T00:00:00Z",
+        "players": [],
+        "isTeams": false,
+        "recorderPort": null,
+    })
+}
+
+fn update(key: &str, value: Value) -> SettingUpdate {
+    SettingUpdate::new(key, value)
+}
+
+#[test]
+fn changes_the_paths_inside_the_moved_folder() {
+    let from = resolve(&["/data/Documents/Brawl Online"]);
+    let to = resolve(&["/games/Brawl Online/Replays"]);
+    let inside = join(&[&from, "2026-10", "a|b.brep"]);
+    let elsewhere = resolve(&["/elsewhere/c.brep"]);
+    let extra = [join(&[&from, "Spectated"]), resolve(&["/slippi"])];
+    let clips_folder = join(&[&from, "My Clips"]);
+    let favorites = [format!("{inside}|combo|120"), format!("{elsewhere}|lrz|5")];
+    let clips = [clip(&inside), clip(&elsewhere)];
+    let updates = rebase_settings(
+        RebaseSettingsInput { extra_slp_paths: &extra, clips_folder: Some(&clips_folder), favorite_highlights: &favorites, manual_clips: &clips },
+        &[FolderMove { from: from.clone(), to: to.clone() }],
+    );
+    let expected = vec![
+        update("extraSlpPaths", json!([join(&[&to, "Spectated"]), resolve(&["/slippi"])])),
+        update("clipsFolder", json!(join(&[&to, "My Clips"]))),
+        update("favoriteHighlights", json!([format!("{}|combo|120", join(&[&to, "2026-10", "a|b.brep"])), format!("{elsewhere}|lrz|5")])),
+        update("manualClips", json!([clip(&join(&[&to, "2026-10", "a|b.brep"])), clip(&elsewhere)])),
+    ];
+    ppo_common::assert_json_eq!(serde_json::to_value(&updates).unwrap(), serde_json::to_value(&expected).unwrap());
+}
+
+#[test]
+fn changes_nothing_when_no_path_is_inside_it() {
+    let from = resolve(&["/data/Documents/Brawl Online"]);
+    let to = resolve(&["/games/Brawl Online/Replays"]);
+    let extra = [resolve(&["/slippi"])];
+    let updates = rebase_settings(
+        RebaseSettingsInput { extra_slp_paths: &extra, clips_folder: None, favorite_highlights: &[], manual_clips: &[] },
+        &[FolderMove { from, to }],
+    );
+    assert!(updates.is_empty());
+}
+
+// isOwnReplayFolder
+
+#[test]
+fn is_the_default_replay_folder_or_the_brawl_online_folders() {
+    let def = resolve(&["/data/Documents/Brawl Online"]);
+    assert!(is_own_replay_folder(&def, &def, None));
+    assert!(is_own_replay_folder(&resolve(&["/bo/Replays"]), &def, Some(&resolve(&["/bo"]))));
+}
+
+#[test]
+fn is_never_a_replay_folder_the_player_chose() {
+    let def = resolve(&["/data/Documents/Brawl Online"]);
+    assert!(!is_own_replay_folder(&resolve(&["/slippi"]), &def, None));
+    assert!(!is_own_replay_folder(&resolve(&["/slippi"]), &def, Some(&resolve(&["/bo"]))));
+}

@@ -1,7 +1,7 @@
-//! The Play button's set-up events (manager.ts `_onStart`, `_onProgress`, `_onComplete`).
+//! The Play button's set-up events (start, progress, complete).
 //!
-//! The events carry the `dolphinType` they were given, whatever the page sent (setup.ts passes it
-//! on): [`DolphinTypeValue`].
+//! The events carry the `dolphinType` they were given, whatever the page sent (the endpoints pass
+//! it on): [`DolphinTypeValue`].
 
 use super::DolphinManager;
 use ppo_dolphin_base::js::JsNumber;

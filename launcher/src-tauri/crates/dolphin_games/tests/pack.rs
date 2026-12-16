@@ -1,4 +1,4 @@
-//! pack.test.ts: "httpRangeFetch", against a local server through Node's fetch (ppo-http's undici).
+//! `http_range_fetch`, against a local server through Node's fetch (ppo-http's undici).
 //!
 //! On Windows the server listens on a named pipe, not on a port of 127.0.0.1, and the fetch given to
 //! `http_range_fetch` reaches it with undici's `connect: { socketPath }` (the crate's `NodeFetch`'s

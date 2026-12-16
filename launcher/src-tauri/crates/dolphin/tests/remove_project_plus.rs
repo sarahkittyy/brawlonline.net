@@ -1,4 +1,4 @@
-//! remove_project_plus.test.ts: DolphinManager.removeProjectPlus on real folders (Electron and the settings file are
+//! DolphinManager::remove_project_plus on real folders (the app and the settings file are
 //! stand-ins): Settings > Mod Versions' Remove on Project+'s own release.
 
 use futures::future::BoxFuture;
@@ -78,7 +78,7 @@ mod remove_project_plus {
         let save = join(&[&netplay, "pplus", "NetplaySave", "title", "data.bin"]);
         let mod_card = join(&[&netplay, "games", "cobalt-x", "sd.raw"]);
         write(&card, "the player's card");
-        // What the launcher kept beside it (install/sd_card_in_place.ts: the plugin written into the card itself).
+        // What the launcher kept beside it (sd_card_in_place: the plugin written into the card itself).
         write(&join(&[&format!("{card}.online"), "state.json"]), "{}");
         write(&netplay_launcher, "dol");
         write(&save, "save");

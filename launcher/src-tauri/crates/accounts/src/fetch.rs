@@ -1,12 +1,12 @@
-//! Node's `fetch` (undici, as in the launcher's Electron 34 / Node 20.19) as accounts/client.ts
-//! uses it: a request with a method, headers, a body and `AbortSignal.timeout`, its redirects, and
-//! what it throws. Not a file of the TypeScript: what the client gets from the runtime.
+//! The requests of the accounts client, made as Node's `fetch` (undici, Node 20.19) makes them, so
+//! the accounts server sees the same bytes from every launcher version: a request with a method,
+//! headers, a body and a timeout, its redirects, and its errors.
 //!
 //! The request is ppo-http's undici (`ppo_common::node_fetch::global()` unless the client is given a
-//! fetch of its own, the TypeScript's `fetchImpl`): `host`, `connection: keep-alive`, the caller's
-//! headers in their order and case, undici's own after them, the body, its redirects, its errors. What
-//! that Node did against a server on 127.0.0.1 is tests/golden/wire.json (made by wire.golden.ts), which
-//! tests/wire.rs compares byte for byte:
+//! fetch of its own): `host`, `connection: keep-alive`, the caller's headers in their order and case,
+//! undici's own after them, the body, its redirects, its errors. tests/golden/wire.json holds the
+//! recorded requests and answers against a server on 127.0.0.1, which tests/wire.rs compares byte
+//! for byte:
 //!
 //! * A header's value: a character past U+00FF is a TypeError that names it; white space around the
 //!   value is dropped; a NUL or a line break inside is a TypeError that quotes the value; another

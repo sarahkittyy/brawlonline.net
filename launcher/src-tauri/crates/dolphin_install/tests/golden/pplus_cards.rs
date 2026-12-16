@@ -1,7 +1,7 @@
-//! pplus_cards.json (made by pplus_cards.golden.ts from pplus_card_update.ts and pplus_builds.ts):
-//! the same card updates on the same cards, with the same clock, must leave the same bytes and give
-//! the same answers, errors, log lines, progress and beforeWrite calls; the release checks and the
-//! version functions must answer the same.
+//! pplus_cards.json (the card update and the release checks, recorded): the same card updates on
+//! the same cards, with the same clock, must leave the recorded bytes and give the recorded
+//! answers, errors, log lines, progress and beforeWrite calls; the release checks and the version
+//! functions must give the recorded answers.
 
 use crate::golden;
 use crate::support::{join, TempDir};
@@ -53,7 +53,7 @@ enum Before {
 }
 
 #[tokio::test]
-async fn pplus_cards_match_the_typescript() {
+async fn pplus_cards_as_recorded() {
     let _globals = crate::CLOCK.lock().unwrap_or_else(|e| e.into_inner());
     let expected = golden("pplus_cards.json");
     let want = expected["steps"].as_array().unwrap();
@@ -91,7 +91,7 @@ async fn pplus_cards_match_the_typescript() {
     std::fs::write(&full, build_fat(&BuildFat { fat: 32, partitioned: false, tree: full_tree })).unwrap();
     steps.push(json!({ "name": "cards", "tree": tree(&cards) }));
 
-    // The updates as the script made them (their hashes are checked by the steps after).
+    // The updates as the recording made them (their hashes are checked by the steps after).
     let updates = &want[1];
     let update: PPlusCardUpdate = serde_json::from_value(updates["update"].clone()).unwrap();
     let wrong_hash: PPlusCardUpdate = serde_json::from_value(updates["wrongHash"].clone()).unwrap();

@@ -1,5 +1,3 @@
-//! common/game_stages.ts.
-//!
 //! Each plugin game's stage select (docs/design/games-review.md sections 1 and 5): its stage ids (the `srStageKind`s
 //! a replay, a spectated game and a ruleset of that game hold), their names and their icons in the build's own
 //! `menu2/sc_selmap.pac`. A mod puts its own stages in P+'s numbers (Cobalt's 0x07 is Dive to the Heart, P+'s Kongo
@@ -343,7 +341,7 @@ fn rows(list: impl IntoIterator<Item = StageRow>) -> Vec<StageInfo> {
 }
 
 /// Stages a game's card has on its stage select that are not played online, by mm's id: our copy of the card takes them
-/// off its stage select's pages (mods/netplay_stages.ts), so they can be neither seen nor picked in the netplay boot
+/// off its stage select's pages (ppo-dolphin-mods' netplay_stages), so they can be neither seen nor picked in the netplay boot
 /// (online, and offline play there), mm's games table leaves them out of `stageSelect` (no ruleset of it may name
 /// them), and the Rulesets page doesn't offer them. Combo Mode's The Pit 0x45, a smaller Final Destination
 /// (2026-12-13): its first page shows 13, which Combo's stage select lays out as rows of 3, 4, 4 and 2 (its
@@ -375,7 +373,7 @@ fn cobalt_1_35_named() -> Vec<StageRow> {
 
 /// Cobalt 1.35's stage select is its own default preset, `pf/stage/switch/Switch00.rss` (bug report #606, 2026-12-11):
 /// two pages of 27 and 33, the order Cobalt's offline boot shows. Its netplay preset SwitchFF.rss is P+'s file (P+'s
-/// three pages in P+'s order), so our card writes Switch00's into it (mods/netplay_stages.ts) and the online stage select
+/// three pages in P+'s order), so our card writes Switch00's into it (ppo-dolphin-mods' netplay_stages) and the online stage select
 /// and offline play in the netplay boot show Cobalt's own. Same slot table, so the same stages but 0x41 Luigi Circuit,
 /// which is on Cobalt's other presets only (Switch02..06): kept for names and icons (COBALT_1_35_OFF), not on the pages.
 const COBALT_1_35_PAGES: [&[u32]; 2] = [
@@ -440,8 +438,8 @@ fn table(key: &str) -> Option<&'static Game> {
     tables().iter().find(|game| game.id == key)
 }
 
-/// A game, as these take it: mm's id; `Absent` (the TypeScript's undefined) or "" for Project+ (a stream or ruleset
-/// from before games, which has no `game`); `Unknown` (its null) for a game the launcher doesn't know
+/// A game, as these take it: mm's id; `Absent` (undefined on the page) or "" for Project+ (a stream or ruleset
+/// from before games, which has no `game`); `Unknown` (null) for a game the launcher doesn't know
 /// ([`game_of_build`]'s unknown build), which has no stages here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GameRef<'a> {
@@ -532,7 +530,7 @@ pub fn is_pplus<'a>(game: impl Into<GameRef<'a>>) -> bool {
 /// A stage of a game, or None for a stage or a game the launcher doesn't know.
 pub fn game_stage_info<'a>(game: impl Into<GameRef<'a>>, id: u32) -> Option<&'static StageInfo> {
     let game = table(table_of(game.into())?)?;
-    // (the original's map takes the last of two entries with one id; no table has two)
+    // (the last of two entries with one id is taken; no table has two)
     game.off_select.iter().rev().chain(game.stages.iter().rev()).find(|s| s.id == id)
 }
 
@@ -573,7 +571,7 @@ fn folder_of(game_build: Option<&str>) -> Option<(&str, &str)> {
     Some((&game_build[..at], &game_build[at + 1..]))
 }
 
-/// The game a recording names by its build (replay_format.ts `gameBuild`, "<folder>:<hash>"), by mm's id: Project+
+/// The game a recording names by its build (ppo-replays' replay_format `gameBuild`, "<folder>:<hash>"), by mm's id: Project+
 /// for no build or P+'s folder; a listed build's id; for another release of a listed mod, the one game of its folder
 /// (its stages most likely the same, for names; it plays only on its own release); else None (an unknown mod, or a
 /// folder two games share: REX and Raturdays).
@@ -671,7 +669,7 @@ pub struct CompetitiveLists {
 
 /// A mod's competitive lists in mm's games table (its Ranked starters and counterpicks, and the stages whose hazards
 /// its modes play the other way), for a new ruleset of it and the Rulesets page's first tiles, as Project+'s new
-/// ruleset starts from its Ranked nine; None for Project+ (common/rulesets.ts has P+'s) and for a game without them.
+/// ruleset starts from its Ranked nine; None for Project+ (`rulesets` has P+'s) and for a game without them.
 /// The entry's own `starters` / `counterpicks` are a room's default (its casual list), the lists when it has no
 /// Ranked entry.
 pub fn game_competitive_lists<'a>(game: impl Into<GameRef<'a>>) -> Option<CompetitiveLists> {

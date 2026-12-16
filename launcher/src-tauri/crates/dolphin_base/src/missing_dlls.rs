@@ -1,5 +1,3 @@
-//! launcher/src/dolphin/missing_dlls.ts
-//!
 //! Why Dolphin could not start on Windows (exit 0xC0000135, a DLL not found, or 0xC000007B, a DLL
 //! that is not 64-bit): reads the import tables of Dolphin.exe and of the DLLs beside it and looks
 //! for each imported DLL where Windows would, so the toast can name the file and what installs it
@@ -71,8 +69,8 @@ struct PeSection {
 }
 
 /// The machine type and the load-time imports (not delay-loaded ones) of a PE file: `None` for a
-/// file that is not one. A PE whose headers point past its end is an error, as the TypeScript's
-/// reads throw there.
+/// file that is not one. A PE whose headers point past its end is an error (Node's out-of-range
+/// read text).
 pub fn read_pe(data: &[u8]) -> DolphinResult<Option<PeInfo>> {
     if data.len() < 0x40 || u16_le(data, 0)? != 0x5a4d {
         return Ok(None);

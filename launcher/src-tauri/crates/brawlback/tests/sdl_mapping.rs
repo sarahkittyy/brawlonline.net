@@ -1,4 +1,4 @@
-//! sdl_mapping.test.ts, case by case.
+//! SDL's controller mapping carried to Brawlback's Dolphin (sdl_mapping.rs), case by case.
 use std::collections::BTreeSet;
 use std::path::Path;
 

@@ -1,4 +1,4 @@
-//! pplus_card_update.ts: brings a player's P+ SD card (<netplay User>/Wii/sd.raw) up to the pinned
+//! Brings a player's P+ SD card (<netplay User>/Wii/sd.raw) up to the pinned
 //! P+ release when P+ changed its game files. The card is never replaced as a whole: only the files
 //! P+ itself changed between two releases are written (taken from the new release's card) and the
 //! files it removed are deleted, so anything else on the card stays as the player has it.
@@ -20,7 +20,7 @@ use ppo_common::copy_file::{copy_file_with_progress, CopyOptions};
 use serde::Deserialize;
 use std::sync::OnceLock;
 
-/// pplus_card_update_v3.2.1.json, read where the TypeScript has it.
+/// The card update from v3.2.0 to v3.2.1.
 const V3_2_1: &str = include_str!("../data/pplus_card_update_v3.2.1.json");
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -70,7 +70,7 @@ pub enum CardRelease {
 }
 
 impl CardRelease {
-    /// The TypeScript's text: "from", "to" or "other".
+    /// The text: "from", "to" or "other".
     pub fn as_str(self) -> &'static str {
         match self {
             CardRelease::From => "from",
@@ -107,7 +107,7 @@ pub enum CardUpdateResult {
 }
 
 impl CardUpdateResult {
-    /// The TypeScript's text: "updated", "current" or "other".
+    /// The text: "updated", "current" or "other".
     pub fn as_str(self) -> &'static str {
         match self {
             CardUpdateResult::Updated => "updated",
@@ -128,7 +128,7 @@ pub struct UpdateReleases {
 pub type BeforeCardWrite<'a> =
     dyn for<'b> Fn(&'b str, &'b [String], &'b UpdateReleases) -> BoxFuture<'b, InstallResult<()>> + Send + Sync + 'a;
 
-/// What [`update_project_plus_card`] is told (the TypeScript's options object).
+/// What [`update_project_plus_card`] is told.
 pub struct UpdateProjectPlusCard<'a> {
     pub card: &'a str,
     pub new_card: &'a str,

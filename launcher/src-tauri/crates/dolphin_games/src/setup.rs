@@ -1,8 +1,7 @@
-//! games/setup.ts: the games store, its endpoints, and the games manager told what is on this computer.
+//! The games store, its endpoints, and the games manager told what is on this computer.
 //!
-//! What setup.ts took from the Dolphin manager and the mods manager is taken here as the calls it
-//! made of them: the `GamesDolphin` and `GamesMods` traits, each method with the TypeScript call it
-//! stands for (PORT_NOTES.md "Needs from others"); Electron's `shell.openPath` is `open_path`.
+//! What the store needs of the Dolphin manager and the mods manager is the `GamesDolphin` and
+//! `GamesMods` traits; opening a folder in the system's file manager is `open_path`.
 
 use crate::games::{CatalogNewest, Games, GamesOptions, GAMES_FOLDER};
 use crate::ipc::*;
@@ -30,31 +29,32 @@ pub type CatalogNewestHook = Arc<dyn Fn(String) -> BoxFuture<'static, Option<Cat
 /// The older releases kept for replays (`dolphinManager.gameReleases`).
 pub type GameReleasesHook = Arc<dyn Fn() -> BoxFuture<'static, GamesResult<Vec<KeptRelease>>> + Send + Sync>;
 
-/// What setup.ts calls of the Dolphin manager.
+/// What the games store needs of the Dolphin manager.
 pub trait GamesDolphin: Send + Sync {
-    /// `dolphinManager.netplayFolder()`
+    /// The netplay Dolphin's folder: the games are kept in its `games` folder.
     fn netplay_folder(&self) -> String;
-    /// `dolphinManager.runningCatalogId()`: the catalog game a room plays now, if any.
+    /// The catalog game a room plays now, if any.
     fn running_catalog_id(&self) -> Option<String>;
-    /// `dolphinManager.gameReleases = hook`
+    /// Gives the manager the older releases kept for replays.
     fn set_game_releases(&self, hook: GameReleasesHook);
-    /// `await dolphinManager.startCardMigration()`; its error as `String(err)`.
+    /// The Dolphin manager's card migration, awaited before the games are told to the mods
+    /// manager; its error as `String(err)`.
     fn start_card_migration(&self) -> BoxFuture<'static, Result<(), String>>;
 }
 
-/// What setup.ts calls of the mods manager.
+/// What the games store needs of the mods manager.
 pub trait GamesMods: Send + Sync {
-    /// `await mods.setCatalogGames(list, removed)`
+    /// The catalog games on this computer (and the one just removed, if any).
     fn set_catalog_games(&self, list: Vec<InstalledGame>, removed: Option<String>) -> BoxFuture<'static, GamesResult<()>>;
-    /// `mods.playerCardsOf({ cardRoot, launcherSha256 })`
+    /// The player's own cards of a game (by its card root and its launcher's sha256).
     fn player_cards_of(&self, card_root: Option<String>, launcher_sha256: Option<String>) -> BoxFuture<'static, GamesResult<Vec<String>>>;
-    /// `mods.runningCatalogId()`
+    /// The catalog game a mod plays now, if any.
     fn running_catalog_id(&self) -> Option<String>;
-    /// `mods.catalogNewest = hook`
+    /// Gives the manager a catalog game's newest release.
     fn set_catalog_newest(&self, hook: CatalogNewestHook);
 }
 
-/// What `setupGamesIpc` took, and what it read of Electron and the process.
+/// What the games store's setup takes from the app and the process.
 pub struct GamesSetup {
     pub dolphin: Arc<dyn GamesDolphin>,
     pub mods: Arc<dyn GamesMods>,
@@ -116,9 +116,9 @@ impl GamesHandle {
         games
     }
 
-    /// setup.ts's `void app.whenReady().then(...)`: the app calls this once it is ready (Electron's
-    /// `ready`). The card migration, then the games here told to the mods manager, then the saves
-    /// of games installed before the catalog had them; it returns at once.
+    /// The app calls this once it is ready: the card migration, then the games here told to the
+    /// mods manager, then the saves of games installed before the catalog had them. Until then none
+    /// of it runs; it returns at once.
     pub fn when_ready(&self) {
         let h = self.clone();
         let (dolphin, mods) = (self.inner.dolphin.clone(), self.inner.mods.clone());
@@ -170,7 +170,8 @@ fn install_answer(result: GamesResult<crate::types::GamesState>) -> Value {
     }
 }
 
-/// setup.ts.
+/// Registers the games store's endpoints and hooks; the app calls [`GamesHandle::when_ready`] once
+/// it is ready.
 pub fn setup(registry: &mut Registry, events: Events, deps: GamesSetup) -> GamesHandle {
     let GamesSetup { dolphin, mods, site, open_path, env, is_packaged, base } = deps;
     let test_active = read_test_mode(&|k| env(k), is_packaged).map(|t| t.active).unwrap_or(false);
@@ -181,24 +182,24 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GamesSetup) -> Games
         .unwrap_or_else(|| catalog_url_for(&site));
     let handle = GamesHandle { inner: Arc::new(HandleInner { dolphin: dolphin.clone(), mods: mods.clone(), catalog_url, events, base, store: Mutex::new(None) }) };
 
-    // Replays of an older release play on it where it is kept (games.ts `releases`).
+    // Replays of an older release play on it where it is kept (`Games::releases`).
     let h = handle.clone();
     dolphin.set_game_releases(Arc::new(move || {
         let games = h.games();
         Box::pin(async move { games.releases(None).await })
     }));
-    // A mod plays online on its catalog game's newest release (mods/online_release.ts).
+    // A mod plays online on its catalog game's newest release.
     let h = handle.clone();
     mods.set_catalog_newest(Arc::new(move |id| {
         let games = h.games();
         Box::pin(async move { games.newest_release(&id).await })
     }));
-    // The games already here are in the list before the page is opened: `app.whenReady().then(...)`
-    // is `GamesHandle::when_ready`, which the app calls once it is ready.
+    // The games already here are in the list before the page is opened: `GamesHandle::when_ready`,
+    // which the app calls once it is ready.
 
     // Each endpoint takes its payload as the page sent it, whatever it is (payload.rs): read as the
     // handler's destructuring and the games manager read it, and after an answer, written for
-    // utils/ipc.ts's hash (a BigInt in it fails the call).
+    // the endpoints' hash (a BigInt in it fails the call).
     let (h, m) = (handle.clone(), mods.clone());
     registry.handle_wire(GAMES_GET_STATE, move |raw: Value| {
         let (h, m) = (h.clone(), m.clone());

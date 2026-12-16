@@ -1,5 +1,5 @@
-//! `JSON.parse` and `JSON.stringify(value, null, 2)` as V8 does them: what electron-settings reads
-//! the Settings file with and writes it with. Not a file of the TypeScript. (From ppo-settings' copy, moved here in work package 25.)
+//! `JSON.parse` and `JSON.stringify(value, null, 2)` as V8 does them: how the Settings file, in
+//! electron-settings' format, is read and written.
 //!
 //! * [`parse`] gives what `JSON.parse` gives (every number a double, `1e999` infinity, a repeated key
 //!   once with its last value, index keys first) or its `SyntaxError`'s message, which the launcher
@@ -530,7 +530,7 @@ pub fn stringify_value_pretty(value: &serde_json::Value, indent: usize) -> Strin
 /// Whether `text` is what `JSON.stringify(value, null, indent)` (`indent` 0: no indent) writes of
 /// the value it reads as: for tests of files and request bodies whose golden holds the parsed value.
 /// Comparing parsed values loses a number's text (`5e-6` and `0.000005` read as the same double);
-/// a text that passes this and reads as the golden's value is the original's text.
+/// a text that passes this and reads as the golden's value is the recorded text.
 pub fn is_stringify_text(text: &str, indent: usize) -> bool {
     let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
         return false;
@@ -577,7 +577,7 @@ mod tests {
         assert!(!is_stringify_text(r#"{"a":1}"#, 2) && !is_stringify_text("{", 0));
     }
 
-    /// js_json.json.gz (tests/golden/js_json.golden.ts): texts through `JSON.parse`, each with what it
+    /// js_json.json.gz, V8's recorded answers: texts through `JSON.parse`, each with what it
     /// gave (in the bridge's form, and written again with `JSON.stringify(value, null, 2)`) or its
     /// error's message; and values through `JSON.stringify(value, null, 2)`.
     #[test]
@@ -598,7 +598,7 @@ mod tests {
                 Err(message) => format!("error: {message}"),
             };
             if got != expected {
-                wrong.push(format!("{text:?}\n   port: {got}\n   original: {expected}"));
+                wrong.push(format!("{text:?}\n   got: {got}\n   expected: {expected}"));
             }
         }
         assert!(wrong.is_empty(), "{} of {} differ:\n{}", wrong.len(), parses.len(), wrong.iter().take(25).cloned().collect::<Vec<_>>().join("\n"));

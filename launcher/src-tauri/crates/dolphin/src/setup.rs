@@ -1,8 +1,8 @@
-//! setup.ts: the Dolphin module's endpoints (`setupDolphinIpc`), each a call of the Dolphin manager, and its events
+//! The Dolphin module's endpoints, each a call of the Dolphin manager, and its events
 //! sent to the page.
 //!
-//! What setup.ts took from Electron besides the manager is [`DolphinIpcHost`]: `shell.openPath`, and
-//! `installRosettaElevated` (dolphin_base's by default).
+//! What the endpoints need of the app besides the manager is [`DolphinIpcHost`]: opening a folder,
+//! and installing Rosetta (dolphin_base's by default).
 
 use crate::ipc::*;
 use crate::manager::{DolphinManager, PrepareProgressFn};
@@ -31,12 +31,12 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::sync::Arc;
 
-/// `import log from "electron-log"`: the unscoped log.
+/// The unscoped log.
 const LOG: Scope = Scope::new("");
 
-/// What setup.ts took from Electron and the rest of the main process.
+/// What the endpoints need of the app.
 pub trait DolphinIpcHost: Send + Sync {
-    /// `shell.openPath(path)`: "" when it opened, else the error text (setup.ts does not read it).
+    /// Opens `path` in the system's file manager: "" when it opened, else the error text (not read).
     fn open_path(&self, path: String) -> BoxFuture<'static, String>;
 
     /// `installRosettaElevated()`: the installer's exit code.
@@ -62,7 +62,7 @@ fn success() -> Value {
     json!({ "success": true })
 }
 
-/// utils/ipc.ts's wrapper around a handler of setup.ts: the payload as JavaScript had it (the bridge's value, any
+/// The wrapper around a handler (as the page's utils/ipc.ts has it): the payload as the page sent it (the bridge's value, any
 /// value at all: `handle_wire`), and after the handler's answer the payload's hash, whose `JSON.stringify` rejects a
 /// BigInt or an object that contains itself (ppo-common's `js_payload::hashed`).
 fn handle<O, F, Fut>(registry: &mut Registry, channel: &str, handler: F)
@@ -81,7 +81,7 @@ where
     });
 }
 
-/// `dolphinType` as setup.ts passes it on: any value. "netplay" and "playback" are the two Dolphins; the manager
+/// `dolphinType` as the endpoints pass it on: any value. "netplay" and "playback" are the two Dolphins; the manager
 /// takes anything else as neither (`getInstallation`'s other branch), and its events carry the value as it came.
 fn dolphin_type(v: &JsValue) -> DolphinTypeValue {
     DolphinTypeValue::from_payload(if v.is_undefined() { None } else { Some(v.to_wire()) })
@@ -259,7 +259,7 @@ fn put_value(comm: &mut Map<String, Value>, key: &str, value: Option<Value>) {
     }
 }
 
-/// The original's `{ pplusRelease: d.release }` start of the playback Dolphin.
+/// The playback Dolphin started on the replay's release (`{ pplusRelease: d.release }`).
 async fn play(manager: &DolphinManager, comm: Map<String, Value>, release: Option<String>) -> IpcResult<()> {
     manager.launch_playback_dolphin("playback", comm, release, None).await.map_err(ipc_error)
 }
@@ -279,9 +279,9 @@ fn version_states(m: DolphinManager) -> BoxFuture<'static, IpcResult<crate::mana
 }
 
 /// `setupDolphinIpc({ dolphinManager })`: registers the module's channels and sends the manager's events to the page.
-/// Returns the manager (`{ dolphinManager }`). Every handler takes its payload as setup.ts takes it (any value:
-/// tests/golden_payload.rs); a text of V8's that names a variable has the launcher's bundle's name for it
-/// (release/app/dist/main/app.js: `e.map is not a function` where the TypeScript says `files.map`).
+/// Returns the manager (`{ dolphinManager }`). Every handler takes its payload as the page sent it (any value:
+/// tests/golden_payload.rs); a text of V8's that names a variable has the short name the page has always been
+/// answered with (`e.map is not a function`).
 pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinManager, host: Arc<dyn DolphinIpcHost>) -> DolphinManager {
     let sent = events.clone();
     std::mem::forget(dolphin_manager.subscribe(move |event| sent.emit(DOLPHIN_EVENT, event)));
@@ -516,7 +516,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
         }
     });
 
-    // Rendering (render_queue.ts): every replay on its own Project+ release, so a request whose
+    // Rendering (render_queue): every replay on its own Project+ release, so a request whose
     // releases are not all here yet is answered as a play request is, and the renderer asks.
     let m = dolphin_manager.clone();
     handle(registry, RENDER_HIGHLIGHTS, move |p| {
@@ -655,7 +655,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
             let release = jp::destructure(&p, "release")?;
             let (import_from, reason) = (jp::prop(&p, "importFrom"), jp::prop(&p, "reason"));
             // (Not swept by the payload golden: it gets Project+'s files, a download. A release or importFrom that is
-            // no text is refused with the port's own text.)
+            // no text is refused with this launcher's own text.)
             let JsValue::String(release) = release else {
                 return Err(IpcError::new(format!("{PREPARE_PPLUS_RELEASE}: the payload is not what the endpoint takes: release")));
             };
@@ -788,7 +788,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
                 return Ok(RoomHandOffResult::NotRunning);
             }
             // A Dolphin open without a game (its game was stopped, or Configure's) closes, and the click
-            // starts one. Dolphin itself says (quit_if_idle.ts): game-status.json stays fresh after a
+            // starts one. Dolphin itself says (quit_if_idle): game-status.json stays fresh after a
             // stopped game, so a hand-off to it was "accepted" and never happened.
             if m.close_netplay_if_idle().await.map_err(ipc_error)? {
                 return Ok(RoomHandOffResult::NotRunning);

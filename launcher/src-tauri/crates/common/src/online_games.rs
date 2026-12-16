@@ -1,4 +1,4 @@
-//! common/online_games.ts.
+//! The games the whole client can switch to.
 
 use crate::games_catalog::{self, truthy};
 use crate::product::PRODUCT_NAME;

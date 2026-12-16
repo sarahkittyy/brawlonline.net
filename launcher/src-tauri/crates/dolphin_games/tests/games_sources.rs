@@ -1,5 +1,5 @@
-//! games.test.ts: "a game from its makers' download", "a game from its makers' card file" and
-//! "a game listed by its files (card.files)".
+//! A game from its makers' download, from its makers' card file, and listed by its files
+//! (card.files).
 
 mod common;
 

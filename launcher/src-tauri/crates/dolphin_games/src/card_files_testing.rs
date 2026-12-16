@@ -1,6 +1,6 @@
-//! games/card_files_testing.ts: test helpers for card_files.rs, a card.files and its pack as
-//! tools/games/games.py writes them. (Deflated with flate2, not Node's zlib: the bytes of a list or
-//! pack differ from the TypeScript's, what they hold does not.)
+//! Test helpers for card_files.rs, a card.files and its pack as tools/games/games.py writes them.
+//! (Deflated with flate2: the bytes of a list or pack may differ from zlib's, what they hold does
+//! not.)
 
 use crate::card_files::{fat_file_runs, file_piece_runs, parse_card_files, Run, FILE_PIECE};
 use crate::pack::chunk_hash;

@@ -1,6 +1,4 @@
-//! Configure, reset and import, and Dolphin.ini both ways (manager.ts `configureDolphin`,
-//! `reinstallDolphin`, `_getIsoPath`, `importConfig`, `_updateDolphinSettings`,
-//! `_updateLauncherSettings`).
+//! Configure, reset and import, and Dolphin.ini both ways.
 
 use super::{error_text, map_delete, map_set, settings_error, DolphinManager, ManagerResult, LOG};
 use crate::instance::{DolphinInstance, PlaybackDolphinInstance, SpawnOptions};
@@ -70,7 +68,7 @@ impl DolphinManager {
                 }
                 .boxed()
             });
-            // (The original throws the error again inside the listener: PORT_NOTES.md, "Looks wrong".)
+            // (Logged, not thrown: a throw in the listener would reach no caller.)
             instance.on_error(|err| LOG.error(error_text(&err)));
             instance.start(None).await?;
             self.state().netplay_dolphin_instance = Some(instance);

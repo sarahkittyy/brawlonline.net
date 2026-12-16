@@ -1,4 +1,4 @@
-//! utils/copy_file.ts.
+//! File copy and hashing with byte progress.
 // File copy and hashing with byte progress, for the slow first-run steps (the 2 GB SD card copy,
 // the P+ download check, the ISO check), so the Play button can show how far along they are.
 //
@@ -15,8 +15,7 @@ use std::sync::Arc;
 
 /// Called with the bytes done so far and the total. `done` never decreases and ends at `total`.
 ///
-/// An `Err` is the TypeScript callback throwing: it stops the copy (or the hashing) and is what
-/// the call fails with. `E` is the caller's own error type; it only has to take a [`NodeError`]
+/// An `Err` stops the copy (or the hashing) and is what the call fails with. `E` is the caller's own error type; it only has to take a [`NodeError`]
 /// (`NodeError` itself will do).
 pub type ByteProgress<'a, E> = dyn FnMut(u64, u64) -> Result<(), E> + Send + 'a;
 
@@ -86,8 +85,8 @@ fn force_clone_sync(src: &Path, dst: &Path) -> Result<(), NodeError> {
     // libuv 1.46's uv__fs_copyfile (Node 20): open both, empty the destination, give it the
     // source's mode, clone (ioctl FICLONE), and remove the destination when that fails. Where the
     // system has no FICLONE (macOS) a forced clone fails with ENOSYS at that point, after the
-    // destination was made or emptied, which is then removed: checked with the launcher's Electron
-    // as Node on macOS 27 (APFS), where `copyFile(a, b, COPYFILE_FICLONE_FORCE)` throws "ENOSYS:
+    // destination was made or emptied, which is then removed: checked with Node 20 on macOS 27
+    // (APFS), where `copyFile(a, b, COPYFILE_FICLONE_FORCE)` throws "ENOSYS:
     // function not implemented, copyfile 'a' -> 'b'" and leaves no b, also when b was there.
     let fail = |err: &io::Error| NodeError::from_io_dest(err, "copyfile", src, dst);
     let input = std::fs::File::open(src).map_err(|err| fail(&err))?;
@@ -167,8 +166,8 @@ async fn copy_file_reading<E: From<NodeError>>(
     let CopyOptions { mut on_progress, chunk_size, sync_every, clone, before_copy } = options;
     let stat = tokio::fs::metadata(src).await.map_err(|err| NodeError::from_io(&err, "stat", src))?;
     let size = stat.len();
-    // The clone and its progress report are one `try` in the TypeScript: a report that throws
-    // after a clone is swallowed like a failed clone, and the bytes are copied.
+    // The clone and its progress report fail together: a report that fails after a clone is
+    // taken as a failed clone, and the bytes are copied over it.
     let cloned = match clone {
         Some(clone) => clone(src, dst).await,
         None => force_clone(src, dst).await,
@@ -365,7 +364,7 @@ impl Hasher {
 /// Hashes a file (`md5`, `sha256`, …) and reports the bytes read.
 ///
 /// `algorithm` is one of the three the launcher asks for: "md5", "sha1", "sha256". `chunk_size`
-/// is [`HASH_CHUNK_SIZE`] in the TypeScript's default.
+/// is [`HASH_CHUNK_SIZE`] by default.
 pub async fn hash_file_with_progress<E: From<NodeError>>(
     file: impl AsRef<Path>,
     algorithm: &str,
@@ -419,7 +418,7 @@ pub async fn hash_file_with_progress<E: From<NodeError>>(
 /// end (`done === total`), so a fast step does not flood the IPC channel and a UI never misses
 /// the last value.
 ///
-/// The TypeScript's defaults: `interval_ms` 100 and `now` [`js::date_now`]
+/// The defaults: `interval_ms` 100 and `now` [`js::date_now`]
 /// ([`throttle_progress_default`]).
 pub fn throttle_progress<'a, E>(
     mut on_progress: impl FnMut(u64, u64) -> Result<(), E> + Send + 'a,
@@ -776,7 +775,7 @@ mod tests {
         assert!(!out.exists());
     }
 
-    /// Not in the TypeScript's tests: `beforeCopy` runs only when the bytes are copied, with the
+    /// `beforeCopy` runs only when the bytes are copied, with the
     /// size, and its error stops the copy before the destination is made.
     #[tokio::test]
     async fn before_copy_runs_without_a_clone_and_can_stop_the_copy() {

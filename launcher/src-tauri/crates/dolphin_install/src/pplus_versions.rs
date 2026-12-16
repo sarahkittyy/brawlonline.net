@@ -1,4 +1,4 @@
-//! pplus_versions.ts: older Project+ releases for replays (docs/design/pplus-versions.md). A replay
+//! Older Project+ releases for replays (docs/design/pplus-versions.md). A replay
 //! plays as it was played only on its own release's game files, but a player's card is always on
 //! the launcher's release (pplus_card_update). For a replay from another release, the playback
 //! Dolphin gets a card of its own: a copy of the player's card with that release's files written
@@ -187,7 +187,7 @@ fn json_parse(raw: &[u8]) -> InstallResult<Value> {
 }
 
 /// `Math.max(value, 0)`'s `ToNumber` of a manifest's `size`: absent is NaN, `null` 0, a boolean
-/// 0 or 1, a text as `Number(text)` (an array or object: NaN, see PORT_NOTES.md).
+/// 0 or 1, a text as `Number(text)`, an array or object NaN (README.md).
 fn to_number(v: Option<&Value>) -> f64 {
     match v {
         Some(Value::Null) => 0.0,
@@ -628,7 +628,7 @@ impl PPlusVersions {
     pub async fn keep_replaced_files(&self, card: &str, paths: &[String], update: Option<(&str, &str)>) -> InstallResult<usize> {
         let mut kept = 0;
         // The card is read on one thread from its opening to its closing; a failure of the closing
-        // is thrown last, as the original's `finally` does.
+        // is thrown last, as a `finally` would.
         let mut close: InstallResult<()> = Ok(());
         let attempt: InstallResult<()> = async {
             let (this, card, paths) = (self.clone(), card.to_owned(), paths.to_vec());
@@ -689,7 +689,7 @@ impl PPlusVersions {
         Ok(ImportResult { needed, found, missing: needed - found })
     }
 
-    /// Downloads `release`'s missing files. Progress in the files' bytes. As in the original, the
+    /// Downloads `release`'s missing files. Progress in the files' bytes. The
     /// files are fetched four at a time, and after a failure the fetches that are under way (and
     /// those waiting behind them) go on by themselves: only the answer comes at once.
     pub async fn download(

@@ -1,4 +1,4 @@
-//! games/catalog.ts: the catalog of built-in games (docs/design/play-anything.md): one JSON file on
+//! The catalog of built-in games (docs/design/play-anything.md): one JSON file on
 //! a web host, read by the launcher at every start, so a game or a release is added without a
 //! launcher release. Everything in it is checked here: a catalog is data from the network, and a
 //! game it names is files written to the player's disk.

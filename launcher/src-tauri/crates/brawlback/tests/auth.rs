@@ -1,6 +1,5 @@
-//! auth.test.ts: its four describes, "Brawlback's sign-in" (auth.ts), "Brawlback's server address and
-//! accounts" (server_api.ts), "WebSocket frames" (ws_client.ts) and "the connection check's numbers"
-//! (peer_ping.ts).
+//! Brawlback's sign-in (auth.rs), Brawlback's server address and accounts (server_api.rs), WebSocket
+//! frames (ws_client.rs) and the connection check's numbers (peer_ping.rs).
 
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;

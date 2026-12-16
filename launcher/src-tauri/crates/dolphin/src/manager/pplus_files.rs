@@ -1,7 +1,5 @@
-//! The share of Project+'s files the set-up gets, and the release helpers it stands on (manager.ts
-//! `_ensureProjectPlusFiles`, `projectPlusRemoved`, `_switchedToMod`, `_ensureModBootFiles`,
-//! `_pplusRelease`, `_keepCrashLog`, `pplusVersions`). They sit in part B's range of the class; part A
-//! ports them because `installDolphin` and `configureDolphin` reach them.
+//! The share of Project+'s files the set-up gets, and the release helpers it stands on (reached by
+//! `install_dolphin` and `configure_dolphin`).
 
 use super::{deferred, DolphinManager, Inner, ManagerResult, Promise, LOG};
 use futures::future::BoxFuture;
@@ -68,7 +66,7 @@ impl DolphinManager {
         })
     }
 
-    /// Older Project+ releases for replays (pplus_versions.ts), in `<netplay>/pplus-versions`. The
+    /// Older Project+ releases for replays (pplus_versions), in `<netplay>/pplus-versions`. The
     /// launcher's own release is the pinned one (or the test mode's).
     pub fn pplus_versions(&self) -> ManagerResult<PPlusVersions> {
         let root = node_path::join(&[&self.netplay_folder(), "pplus-versions"]);
@@ -189,7 +187,7 @@ impl DolphinManager {
 
     /// Switched to a mod (docs/design/pplus-mods.md §8): of Project+'s release only what a mod needs, its launcher
     /// files (Cobalt boots from P+'s Netplay Launcher) and the Brawl save template, about 17 MB read out of its zip
-    /// (pplus_boot_files.ts), not its 2 GB card. The mod itself comes from Other Games' catalog (the page asks).
+    /// (pplus_boot_files), not its 2 GB card. The mod itself comes from Other Games' catalog (the page asks).
     pub(crate) async fn ensure_mod_boot_files(&self, installation: &LocalDolphinInstallation) -> ManagerResult<()> {
         let running = self.state().mod_boot_install.clone();
         if let Some(running) = running {
@@ -239,7 +237,7 @@ impl DolphinManager {
         promise.await
     }
 
-    /// After a run that ended abnormally, keeps its log out of Dolphin's two-run rotation (crash_log.ts).
+    /// After a run that ended abnormally, keeps its log out of Dolphin's two-run rotation (crash_log).
     pub(crate) async fn keep_crash_log(&self, user_folder: &str, exit_code: Option<i64>, signal: Option<&str>) {
         if !is_abnormal_exit(exit_code, signal) {
             return;

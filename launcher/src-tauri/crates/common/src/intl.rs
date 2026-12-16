@@ -1,6 +1,5 @@
-//! What V8 takes from ICU, as Electron 34's main process has it: ICU 74.2 (CLDR 44.1, Unicode 15.1). ICU4X 1.4 is
-//! built from the same data (ICU4X 2 from CLDR 48 and Unicode 16, which order and normalize some characters
-//! otherwise). Not a file of the TypeScript.
+//! What V8 takes from ICU, as V8 has it with ICU 74.2 (CLDR 44.1, Unicode 15.1). ICU4X 1.4 is built from the same
+//! data (ICU4X 2 from CLDR 48 and Unicode 16, which order and normalize some characters otherwise).
 //!
 //! - [`locale_compare`]: `a.localeCompare(b)`, ICU's collator for V8's default locale at tertiary strength.
 //! - [`nfkc`]: `s.normalize("NFKC")`.
@@ -13,9 +12,9 @@ use std::sync::OnceLock;
 use icu_collator::{Collator, CollatorOptions};
 use icu_locid::Locale;
 
-/// V8's default locale, as Electron's main process has it: ICU's default locale, which ICU takes from the system
-/// (Windows: the user's locale; elsewhere `LC_ALL`, `LC_MESSAGES` or `LANG`), and "en-US" where that is none or
-/// the POSIX locale. (Not the app's locale: `--lang` leaves the main process's `Intl` at the system's.)
+/// V8's default locale: ICU's default locale, which ICU takes from the system (Windows: the user's locale;
+/// elsewhere `LC_ALL`, `LC_MESSAGES` or `LANG`), and "en-US" where that is none or the POSIX locale. (Not the
+/// app's locale.)
 pub fn default_locale() -> String {
     let system = system_locale().unwrap_or_default();
     // POSIX names: "sv_SE.UTF-8@euro" is sv-SE.

@@ -1,15 +1,14 @@
-//! setup.ts: Brawlback crossplay's endpoints (Settings > Add-ons' card), the stored session, and the
+//! Brawlback crossplay's endpoints (Settings > Add-ons' card), the stored session, and the
 //! links to the rest of the launcher: our own Unranked search (the social link's `queue`), the
 //! netplay game that closes for a Brawlback match, the Settings disc.
 //!
-//! What setup.ts took from the Dolphin manager, the settings manager and the social client is taken
-//! here as the calls it made of them: the `BrawlbackDolphin`, `BrawlbackSettings` and `BrawlbackSocial`
-//! traits, each method with the TypeScript call it stands for (PORT_NOTES.md "Needs from others"). The
-//! settings manager and the social client of `ppo-settings` and `ppo-social` implement theirs here.
-//! Electron's parts are fields of [`BrawlbackSetup`]: `app.getPath("userData")`, `app.isPackaged`,
-//! `app.whenReady()`, `safeStorage`, `shell.openExternal`, `process.env`, `process.platform`; the
-//! hand-over window's `BrowserWindow`s are `transition_window::HandOverWindows`. `app.on("will-quit")`
-//! is [`BrawlbackHandle::quit`], which the app calls.
+//! What this needs of the Dolphin manager, the settings manager and the social client is taken as the
+//! calls it makes of them: the `BrawlbackDolphin`, `BrawlbackSettings` and `BrawlbackSocial` traits. The
+//! settings manager and the social client of `ppo-settings` and `ppo-social` implement theirs here. The
+//! app's parts are fields of [`BrawlbackSetup`]: the profile folder, whether the launcher is packaged,
+//! when the app is ready, the token cipher, opening a page in the browser, the environment and the
+//! platform; the hand-over window's windows are `transition_window::HandOverWindows`. The app calls
+//! [`BrawlbackHandle::quit`] as it quits.
 
 use crate::auth::{OpenUrl, SignInError};
 use crate::brawlback::{our_search_of, this_arch, Brawlback, BrawlbackError, BrawlbackOptions, IniSections};
@@ -46,7 +45,7 @@ const FIRST_START_MS: u64 = 5 * 1000;
 /// How often a newer Brawlback release is looked for.
 const UPDATE_EVERY_MS: u64 = 6 * 60 * 60 * 1000;
 
-/// What setup.ts calls of the Dolphin manager.
+/// What the Brawlback endpoints call of the Dolphin manager.
 pub trait BrawlbackDolphin: Send + Sync {
     /// `dolphinManager.netplayFolder()`
     fn netplay_folder(&self) -> String;
@@ -67,7 +66,7 @@ pub trait BrawlbackDolphin: Send + Sync {
     fn on_netplay_closed(&self, listener: Arc<dyn Fn() + Send + Sync>);
 }
 
-/// What setup.ts calls of the settings manager.
+/// What the Brawlback endpoints call of the settings manager.
 pub trait BrawlbackSettings: Send + Sync {
     /// `settingsManager.get().settings`
     fn settings(&self) -> SettingsSchema;
@@ -86,12 +85,12 @@ impl BrawlbackSettings for ppo_settings::SettingsManager {
         Box::pin(async move { saved.await.map_err(|err| err.message) })
     }
     fn on_setting_change(&self, key: &str, listener: Arc<dyn Fn() + Send + Sync>) {
-        // (setup.ts never takes its listeners off.)
+        // (The listeners are never taken off.)
         std::mem::forget(ppo_settings::SettingsManager::on_setting_change(self, key, move |_, _| listener()));
     }
 }
 
-/// What setup.ts calls of the social client: its state's `queue`.
+/// What the Brawlback endpoints call of the social client: its state's `queue`.
 pub trait BrawlbackSocial: Send + Sync {
     /// `socialClient.getState().queue`
     fn queue(&self) -> Option<QueueState>;
@@ -108,26 +107,26 @@ impl BrawlbackSocial for ppo_social::social_client::SocialClient {
     }
 }
 
-/// What `setupBrawlbackIpc` took, and what it read of Electron and the process.
+/// What the Brawlback endpoints take from the rest of the launcher.
 pub struct BrawlbackSetup {
     pub dolphin: Arc<dyn BrawlbackDolphin>,
     pub settings: Arc<dyn BrawlbackSettings>,
     pub social: Arc<dyn BrawlbackSocial>,
-    /// The hand-over window's windows (the app's `BrowserWindow`s).
+    /// The hand-over window's windows (the app's).
     pub windows: Arc<dyn HandOverWindows>,
-    /// `app.getPath("userData")`
+    /// The profile folder.
     pub user_data: String,
-    /// `app.isPackaged`
+    /// An installed launcher, not a development run.
     pub is_packaged: bool,
-    /// `app.whenReady()`
+    /// Answers once the app is ready.
     pub when_ready: Arc<dyn Fn() -> BoxFuture<'static, ()> + Send + Sync>,
-    /// `safeStorage` (`None`: no keychain; tokens are stored as they are).
+    /// The token cipher (`None`: no keychain; tokens are stored as they are).
     pub safe_storage: Option<Arc<dyn Cipher>>,
-    /// `shell.openExternal(url)`
+    /// Opens a page in the browser.
     pub open_external: OpenUrl,
-    /// `process.env`
+    /// The environment.
     pub env: Arc<dyn Fn(&str) -> Option<String> + Send + Sync>,
-    /// `process.platform`
+    /// The platform: "win32", "darwin" or "linux".
     pub platform: String,
 }
 
@@ -240,10 +239,10 @@ fn ipc_error(err: BrawlbackError) -> IpcError {
 }
 
 
-/// setup.ts.
+/// Registers the Brawlback endpoints and starts the manager.
 pub fn setup(registry: &mut Registry, events: Events, deps: BrawlbackSetup) -> BrawlbackHandle {
     let BrawlbackSetup { dolphin, settings, social, windows, user_data, is_packaged, when_ready, safe_storage, open_external, env, platform } = deps;
-    // (readTestMode throws only for a test mode that is on, and setup.ts threw with it.)
+    // (The test mode fails to read only when it is on with a bad value: it counts as on.)
     let test = read_test_mode(&|k| env(k), is_packaged).map(|t| t.active).unwrap_or(true);
     let testing = test || !is_packaged;
     let read_env = |name: &str| -> Option<String> {
@@ -349,7 +348,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: BrawlbackSetup) -> B
             TransitionOptions {
                 theme_color: Arc::new(move || settings.settings().theme_color),
                 near: Arc::new(move || {
-                    // The middle of our game's window as our Dolphin last saved it (qt_geometry.ts).
+                    // The middle of our game's window as our Dolphin last saved it (qt_geometry.rs).
                     let config = join(&[&dolphin.netplay_user_folder(), "Config"]);
                     let read = |name: &str| std::fs::read(join(&[&config, name])).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
                     let raw = our_game_geometry(&read("Qt.ini"), &read("Dolphin.ini"))?;
@@ -487,7 +486,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: BrawlbackSetup) -> B
         let h = h.clone();
         async move {
             let payload = js_payload::of(&raw);
-            // `async ({ watching })`: kept as it came (brawlback.ts compares it with `===`).
+            // `{ watching }`: kept as it came (the manager compares it with `===`).
             let watching = js_payload::destructure(&payload, "watching")?;
             h.brawlback().watch_rooms_value(watching);
             js_payload::hashed(&payload, Success::OK)

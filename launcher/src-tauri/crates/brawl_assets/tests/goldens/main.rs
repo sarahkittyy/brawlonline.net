@@ -1,5 +1,5 @@
-//! The crate against what the TypeScript gave for the same inputs: tests/golden/<name>.json, made by
-//! tests/golden/<name>.golden.ts (`node src-tauri/tools/golden/run.js <script> > <json>` from `launcher/`).
+//! The crate against recorded reference answers for the same inputs: tests/golden/<name>.json (README.md,
+//! "Tests").
 
 #[path = "../common/mod.rs"]
 mod common;

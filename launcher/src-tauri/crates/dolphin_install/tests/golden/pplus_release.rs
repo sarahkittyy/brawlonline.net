@@ -1,7 +1,7 @@
-//! pplus_release.json.gz (made by pplus_release.golden.ts): the same installs from the same raw
-//! local server, with the same zips and clock, must send the same requests and leave the same
-//! files, with the same answers, errors, log lines and progress calls; the smaller functions must
-//! answer the same.
+//! pplus_release.json.gz (recorded): the same installs from the same raw local server, with the
+//! same zips and clock, must send the recorded requests and leave the recorded files, with the
+//! recorded answers, errors, log lines and progress calls; the smaller functions must give the
+//! recorded answers.
 
 use crate::support::join;
 use crate::support::TempDir;
@@ -32,15 +32,15 @@ struct Served {
 type Requests = Arc<Mutex<Vec<Vec<String>>>>;
 
 /// The port in the stand-in's address. On Windows nothing listens on it (the pipe does): it only
-/// names the server in the requests' `Host`, as the script's port did (masked as `<port>`).
+/// names the server in the requests' `Host`, as the recording's port did (masked as `<port>`).
 #[cfg(windows)]
 const STAND_PORT: u16 = 24101;
 
-/// The script's server. On Windows behind a named pipe, reached by Node's fetch with undici's
+/// The recording's server. On Windows behind a named pipe, reached by Node's fetch with undici's
 /// `connect: { socketPath }` (the same request bytes): connections to 127.0.0.1 on this PC are at
 /// times held up for seconds under load, or their packets lost, and the golden run then hung or
-/// failed (an install that ends in an error where the original's gives a result). Elsewhere on
-/// 127.0.0.1. Its answers are the script's: the head, then a piece of 4096 bytes every 100 ms.
+/// failed (an install that ends in an error where the recording has a result). Elsewhere on
+/// 127.0.0.1. Its answers are the recording's: the head, then a piece of 4096 bytes every 100 ms.
 struct Stand {
     port: u16,
     transport: &'static StandFetch,
@@ -82,7 +82,7 @@ struct Serving {
 }
 
 /// Until the client has read what was written (FlushFileBuffers on a pipe waits for that), so that
-/// each piece reaches it alone, as the script's did 100 ms apart, however busy the PC is.
+/// each piece reaches it alone, as the recording's did 100 ms apart, however busy the PC is.
 #[cfg(windows)]
 async fn delivered(stream: &tokio::net::windows::named_pipe::NamedPipeServer) {
     use std::os::windows::io::AsRawHandle;
@@ -157,7 +157,7 @@ impl Serving {
         Some(lines)
     }
 
-    /// What the script's server does for a request, in order.
+    /// What the recording's server does for a request, in order.
     fn parts(&self, lines: &[String]) -> Vec<Part> {
         let target = lines[0].split(' ').nth(1).unwrap_or("").to_owned();
         let s = match self.served.get(&target) {
@@ -327,7 +327,7 @@ struct Install {
 }
 
 #[tokio::test]
-async fn pplus_release_matches_the_typescript() {
+async fn pplus_release_as_recorded() {
     let _globals = crate::CLOCK.lock().unwrap_or_else(|e| e.into_inner());
     let expected = golden_gz("pplus_release.json.gz");
     let want = expected["steps"].as_array().unwrap();
@@ -375,7 +375,7 @@ async fn pplus_release_matches_the_typescript() {
         out
     };
 
-    // The cards a step puts in the way, made as the script made them.
+    // The cards a step puts in the way, made as the recording made them.
     let make_card = |file: &str, files: &[(&str, Vec<u8>)]| {
         ppo_brawl_assets::testing::fat_image::make_empty_fat32_image(file, Default::default()).unwrap();
         for (sd_path, data) in files {

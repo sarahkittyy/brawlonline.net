@@ -1,10 +1,9 @@
-//! extract_dmg.ts. Based on: https://github.com/Richienb/extract-dmg/blob/4388bbbc806f7514f17d5a6d94556971cbf80096/index.js
-//! The included typings for extract-dmg are wrong!! It's actually an async function that needs awaiting!
-//! But the function is simple enough so let's just maintain it ourselves and fix the typing.
+//! A DMG's files copied out. Based on extract-dmg:
+//! https://github.com/Richienb/extract-dmg/blob/4388bbbc806f7514f17d5a6d94556971cbf80096/index.js
 //!
-//! `mountDmg`/`unmountDmg` are the npm `dmg` package's `mount`/`unmount` (0.1.0): `hdiutil` run
-//! through `child_process.exec` (a shell). The commands and the reading of hdiutil's answer are
-//! plain functions here, tested on every system; running them is macOS only and was never run.
+//! `mount_dmg`/`unmount_dmg` work as the npm `dmg` package's `mount`/`unmount` (0.1.0): `hdiutil`
+//! run through a shell. The commands and the reading of hdiutil's answer are plain functions here,
+//! tested on every system; running them is macOS only and has not been run.
 
 use crate::error::{InstallError, InstallResult};
 use crate::fsx;

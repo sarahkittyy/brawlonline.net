@@ -1,4 +1,4 @@
-//! main_folder.ts: the Brawl Online folder (Settings > Dolphin, player feedback 2026-10-25: "it
+//! The Brawl Online folder (Settings > Dolphin, player feedback 2026-10-25: "it
 //! would be nice to have all these things in one place rather than have so many different
 //! settings to choose a path for"): one folder the player picks, with the game files (the netplay
 //! folder) in `Game Files` and the replays (with their `Highlights` clips and `Spectated` games) in
@@ -111,7 +111,7 @@ impl<'a> From<&'a SettingsSchema> for RebaseSettingsInput<'a> {
 /// highlights (keyed by replay path, favorites.ts) and the manual clips. Empty when none does.
 ///
 /// A manual clip whose `path` is not a text is left as it is here; [`try_rebase_settings`] throws
-/// what the original throws for it.
+/// JavaScript's TypeError for it.
 pub fn rebase_settings(settings: RebaseSettingsInput<'_>, moves: &[FolderMove]) -> Vec<SettingUpdate> {
     rebase_settings_with(settings, moves, false).unwrap_or_default()
 }

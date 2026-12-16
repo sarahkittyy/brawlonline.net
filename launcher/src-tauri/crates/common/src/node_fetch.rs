@@ -1,10 +1,10 @@
-//! Node's `fetch` (undici, as in the launcher's Electron 34 / Node 20.19) for `download` and the ports that
+//! Node's `fetch` (undici, as in Node 20.19) for `download` and the crates that
 //! make requests: a thin form of `ppo_http::undici::Fetch`, which writes each request as undici writes it
 //! (the request line, `host`, `connection`, the caller's headers in their order and case, then `accept: */*`,
 //! `accept-language: *`, `sec-fetch-mode: cors`, `user-agent: node`, `accept-encoding`), follows redirects as
 //! undici does (or hands a 3xx on, or fails, as `redirect` asks), unpacks gzip, deflate and brotli, and
-//! throws its errors with its texts (crates/http/PORT_NOTES.md, proved byte for byte there against Node).
-//! Not a file of the TypeScript: what `utils/download.ts` and the others get from the runtime.
+//! fails with its errors and their texts (checked byte for byte in ppo-http's tests). Servers and third parties
+//! see the same requests from every launcher version.
 //!
 //! [`NodeFetch`] is `download`'s [`Transport`] (a GET with the caller's headers); [`NodeFetch::request`]
 //! takes the whole `init` (method, body, `redirect`, `cache`, signal) and answers the final `url` and
@@ -127,7 +127,7 @@ mod tests {
         Some(listener)
     }
 
-    /// fetch_error.test.ts, with this module's fetch for Node's.
+    /// `fetch_error`'s reading of a real failed request.
     #[tokio::test]
     async fn says_why_nodes_fetch_got_no_answer_instead_of_only_fetch_failed() {
         let Some(listener) = loopback().await else {
@@ -196,8 +196,8 @@ mod tests {
         asked
     }
 
-    /// tests/golden/node_fetch.json: the TypeScript's `download` with Node's own fetch against a server on 127.0.0.1,
-    /// and this one against a server that sends the same bytes: the same request heads byte for byte (the request
+    /// tests/golden/node_fetch.json, recorded reference data: `download` with Node's own fetch against a server on
+    /// 127.0.0.1; this one against a server that sends the same bytes: the same request heads byte for byte (the request
     /// line, every header's name, case, value and place), the same end (the error with its causes and codes) and
     /// the same file.
     #[tokio::test]
@@ -234,8 +234,7 @@ mod tests {
         assert!(scenarios.len() >= 10, "{}", scenarios.len());
     }
 
-    /// What needs no connection: a text that is no URL, and a scheme fetch does not speak (the TypeScript's errors
-    /// for both, read from the launcher's Node).
+    /// What needs no connection: a text that is no URL, and a scheme fetch does not speak (Node's errors for both).
     #[tokio::test]
     async fn refuses_what_is_not_an_http_url() {
         let err = NodeFetch.fetch("not a url", &[]).await.err().unwrap();

@@ -1,5 +1,4 @@
-//! The playback Dolphin: replays, highlights, spectated games and renders (manager.ts
-//! `isPlaybackOpen` .. `_launchPlaybackDolphin`, `_stopPlayback`).
+//! The playback Dolphin: replays, highlights, spectated games and renders.
 
 use super::closing::from_dolphin;
 use super::{error_text, map_delete, map_get, map_set, DolphinManager, Inner, ManagerResult, MessageBoxOptions, PlaybackEngine, LOG};
@@ -38,7 +37,7 @@ pub(crate) fn netplay_test_mode(test: &TestModeOptions) -> NetplayTestMode {
     NetplayTestMode { active: test.active, harness_port: test.harness_port.map(u32::from), dolphin_extra_args: test.dolphin_extra_args.clone() }
 }
 
-/// mods/mod_textures.ts' GFX.ini readers, which playback_textures.ts imports.
+/// The GFX.ini readers of ppo-dolphin-mods, for playback_textures.
 struct GfxSettings;
 
 impl GfxTextureSettings for GfxSettings {
@@ -229,7 +228,7 @@ impl DolphinManager {
 
     /// Plays `replay_comm` in the playback Dolphin `id`. `pplus_release`: the Project+ release the
     /// replays were recorded on, when it is not the launcher's own: the Dolphin then boots that
-    /// release's card (pplus_versions.ts; its files must be here: preparePPlusRelease), and a running
+    /// release's card (pplus_versions; its files must be here: preparePPlusRelease), and a running
     /// one on another release is closed first. `replay_comm` is the request as the caller made it
     /// (its keys are written in its order); a `commandId` is added when it has none.
     pub async fn launch_playback_dolphin(
@@ -246,7 +245,7 @@ impl DolphinManager {
         self.launch_playback_dolphin_inner(id, replay_comm, release, render).await
     }
 
-    /// The render Dolphin (render_queue.ts): the playback Dolphin with no window (`-b --render`),
+    /// The render Dolphin (render_queue): the playback Dolphin with no window (`-b --render`),
     /// started by the first request, in its own User folder (`<userData>/render/User`) so that it never
     /// shares a NAND or a log with a playback Dolphin open at the same time.
     pub fn launch_render_dolphin(&self, key: RenderKey) -> Arc<dyn RenderDolphin> {
@@ -481,7 +480,7 @@ impl DolphinManager {
             Some((_, card)) => card.boot_file.clone(),
             None => netplay_installation.netplay_launcher_dol(),
         };
-        // The texture pack Play shows (playback_textures.ts): replays, highlights, spectating, renders.
+        // The texture pack Play shows (playback_textures): replays, highlights, spectating, renders.
         let textures: Option<PlaybackTextures> = match &mod_card {
             Some((m, _)) => find_mod_textures(m.launcher_path.as_deref(), m.sd_path.as_deref(), m.game_id.clone().flatten().as_deref(), playback_installation.user_folder())
                 .await
@@ -567,7 +566,7 @@ impl DolphinManager {
             }
             .boxed()
         });
-        // (The original throws the error again inside the listener: PORT_NOTES.md, "Looks wrong".)
+        // (Logged, not thrown: a throw in the listener would reach no caller.)
         playback_instance.on_error(|err| LOG.error(error_text(&err)));
         // A replay from another version: ask, as §6.5 of docs/design/replays.md says.
         // (A render gives up instead: the player chose before it was queued.)

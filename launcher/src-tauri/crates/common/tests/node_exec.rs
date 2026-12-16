@@ -1,5 +1,5 @@
-//! node_spawn and node_exec against Node 20's own spawn and execFile (tests/golden/node_exec.golden.ts,
-//! run under the launcher's Electron as Node): the stand-in program (node_probe/main.rs) started the
+//! node_spawn and node_exec against Node 20's own spawn and execFile (tests/golden/node_exec.json,
+//! recorded on Windows 11): the stand-in program (node_probe/main.rs) started the
 //! same ways sees the same command line, environment block, working folder, start-up information,
 //! standard handles, console and job, and the caller gets the same output, exit and error object.
 
@@ -255,12 +255,13 @@ async fn golden_starts_and_collects_as_node() {
             failures.push(format!("{name}: {difference}\n  ours   {ours}\n  theirs {theirs}"));
         }
     }
-    // Electron's main process: what it adds to its environment, and a child given it.
-    let electron = &g["electron"];
+    // The launcher's own process: what it adds to its environment, and a child given it.
+    let launcher = &g["electron"];
     let added: Vec<Value> = node_spawn::electron_env_additions().into_iter().map(|(k, v)| json!([k, v])).collect();
-    if let Some(difference) = ppo_common::testing::json_difference(&json!(added), &electron["electronAdded"]) {
-        failures.push(format!("Electron's additions to its environment: {difference}"));
+    if let Some(difference) = ppo_common::testing::json_difference(&json!(added), &launcher["electronAdded"]) {
+        failures.push(format!("the launcher's additions to its environment: {difference}"));
     }
+    // (The folder and argument are named as in the recording, whose command line has them.)
     let file = scratch.join("electron-main").join("probe.exe");
     node_probe::install(probe, &file, &[]);
     let parent = node_probe::parent_env();
@@ -270,8 +271,8 @@ async fn golden_starts_and_collects_as_node() {
     let exit = child.wait_exit().await.unwrap();
     let _ = (stdout.await, stderr.await);
     let seen = node_probe::normalize(&node_probe::take_seen(&file), &parent, &masks, false);
-    if let Some(difference) = ppo_common::testing::json_difference(&json!({ "code": exit.code, "seen": seen }), &json!({ "code": electron["code"], "seen": electron["seen"] })) {
-        failures.push(format!("in Electron's main process: {difference}"));
+    if let Some(difference) = ppo_common::testing::json_difference(&json!({ "code": exit.code, "seen": seen }), &json!({ "code": launcher["code"], "seen": launcher["seen"] })) {
+        failures.push(format!("in the launcher's own process: {difference}"));
     }
     let _ = std::fs::remove_dir_all(&scratch);
     assert!(failures.is_empty(), "{} of {} cases differ:\n{}", failures.len(), runs.len(), failures.join("\n"));

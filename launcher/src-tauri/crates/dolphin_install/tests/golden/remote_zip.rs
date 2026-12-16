@@ -1,9 +1,9 @@
-//! remote_zip.json.gz (made by remote_zip.golden.ts from brawlback/remote_zip.ts): the same
-//! archives read the same way must ask for the same ranges, report the same progress, leave the
-//! same files and fail with the same texts.
+//! remote_zip.json.gz (recorded): the same archives read the same way must ask for the recorded
+//! ranges, report the recorded progress, leave the recorded files and fail with the recorded
+//! texts.
 //!
-//! Two results are not the original's, and are checked for what PORT_NOTES.md says of them:
-//! - an entry whose packed stream ends early never finishes in the original (`{ hang: true }`);
+//! Two results are decided otherwise (README.md), and are checked for that:
+//! - an entry whose packed stream ends early never finished in the recording (`{ hang: true }`);
 //!   here it is the error the large entry's way gives, and no `.part` file stays;
 //! - a damaged Deflate64 stream's text has no words in brackets here.
 
@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-/// The script's generator (mulberry32).
+/// The recording's generator (mulberry32).
 fn rng(seed: u32) -> impl FnMut() -> f64 {
     let mut a = seed;
     move || {
@@ -30,7 +30,7 @@ fn rng(seed: u32) -> impl FnMut() -> f64 {
     }
 }
 
-/// The script's `data(blocks, seed)`.
+/// The recording's `data(blocks, seed)`.
 fn data(blocks: usize, seed: u32) -> Vec<u8> {
     let mut random = rng(seed);
     let kinds: Vec<Vec<u8>> = (0..16).map(|_| (0..1500).map(|_| (random() * 256.0) as u8).collect()).collect();
@@ -47,13 +47,13 @@ struct Run {
 }
 
 impl Run {
-    /// The script's `plain`.
+    /// The recording's `plain`.
     fn plain(&self, text: &str) -> String {
         let dir = self.scratch.str();
         text.replace(&file_url(&dir), "<url>").replace(&dir, "<dir>").replace(&dir.replace('\\', "/"), "<dir>")
     }
 
-    /// How a call ended, as the script's `outcome` writes it.
+    /// How a call ended, as the recording's `outcome` writes it.
     fn outcome(&self, result: &Result<(), InstallError>) -> Value {
         match result {
             Ok(()) => json!({ "ok": true }),
@@ -72,7 +72,7 @@ impl Run {
     }
 }
 
-/// The script's `tree`.
+/// The recording's `tree`.
 fn tree(dir: &str) -> Value {
     fn walk(at: &std::path::Path, rel: &str, out: &mut BTreeMap<String, String>) {
         let Ok(entries) = std::fs::read_dir(at) else { return };
@@ -95,7 +95,7 @@ fn entry_json(entry: &ZipEntry) -> Value {
 }
 
 #[tokio::test]
-async fn remote_zip_reads_archives_as_the_typescript_does() {
+async fn remote_zip_reads_archives_as_recorded() {
     let golden = golden_gz("remote_zip.json.gz");
     let packed = |name: &str| base64(golden["packed"][name].as_str().unwrap());
     let big_packed = packed("Top/a/big.txt");
@@ -110,7 +110,7 @@ async fn remote_zip_reads_archives_as_the_typescript_does() {
         ZipSource { packed: Some((b"bzip2".to_vec(), 12)), ..source("Top/b/method12.bin", b"bzip2".to_vec(), false) },
     ];
     let archive = make_zip(&files);
-    assert_eq!(sha256(&archive), golden["archiveSha256"].as_str().unwrap(), "the archive made again is the script's");
+    assert_eq!(sha256(&archive), golden["archiveSha256"].as_str().unwrap(), "the archive made again is the recording's");
 
     let run = Run { scratch: TempDir::new("golden-rz-"), fetch: Recorder::default() };
     let scratch = run.scratch.str();
@@ -265,7 +265,7 @@ async fn remote_zip_reads_archives_as_the_typescript_does() {
         )
         .await;
         if step["result"]["hang"] == true {
-            // The original never finishes; this port fails as the large entry's way does.
+            // The recording never finished; this fails as the large entry's way does.
             ppo_common::assert_json_eq!(run.outcome(&result), step["largeResult"], "{name}");
             ppo_common::assert_json_eq!(tree(&out_of), json!({}), "{name}");
         } else if entry.method == 9 {

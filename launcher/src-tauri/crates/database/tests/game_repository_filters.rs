@@ -1,5 +1,4 @@
-//! tests/game_repository_filters.test.ts, case by case ("GameRepository.searchGames with filters";
-//! a module for each `describe`).
+//! GameRepository.searchGames with filters (a module for each kind of filter).
 
 mod common;
 

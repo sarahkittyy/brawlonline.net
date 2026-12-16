@@ -1,5 +1,3 @@
-//! launcher/src/dolphin/game_data.ts
-//!
 //! What a disc gives the game, whatever file holds it (docs/design/disc-images.md), from
 //! `DolphinTool gamedata`: a Wii disc's game partition, where it starts on the disc and its TMD,
 //! once every block the game can read has checked out against the partition's hashes. An ISO, an
@@ -55,7 +53,7 @@ pub struct GameData {
     pub game_data: Option<String>,
 }
 
-/// utils/copy_file.ts `ByteProgress`: `(done, total)`.
+/// `(done, total)`.
 pub type ByteProgress = Arc<dyn Fn(f64, f64) + Send + Sync>;
 
 /// `(discPath, onProgress?)`.

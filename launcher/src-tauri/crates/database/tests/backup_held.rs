@@ -1,8 +1,8 @@
 //! The backup of a database of another version when another program holds the old backup open
 //! shared for delete. Its `rm(backup, { force: true })` is libuv's (ppo-common's `node_fs::rm`): the
 //! old backup is left pending, its name taken, so the `rename` of the database onto it fails and the
-//! database is deleted and made again without a backup, as in the original. Rust's delete freed the
-//! name at once and the backup was made.
+//! database is deleted and made again without a backup (decided behaviour, README.md). Rust's own
+//! delete would free the name at once, and the backup would be made.
 //!
 //! A test binary of its own: it captures the process's log.
 

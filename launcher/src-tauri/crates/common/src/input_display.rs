@@ -1,5 +1,3 @@
-//! common/input_display.ts.
-//!
 //! The input display (Settings > Game > Input Display; card 775): the player's controller drawn
 //! over the game with what it holds, as streamers show their inputs. Off by default.
 //!
@@ -8,7 +6,7 @@
 //! width. Online games show the player's own controller; replays and spectated games every
 //! player's. (Dolphin.ini's `InputDisplayEveryone`, not set by the launcher, shows every player's
 //! online too: the harness's.) The game draws it with core/ui InputDisplayUI.cpp, whose layouts the
-//! page's preview draws too (`INPUT_DISPLAY_LAYOUTS`, which only the page uses and is not ported).
+//! page's preview draws too (`INPUT_DISPLAY_LAYOUTS`, which only the page uses).
 
 use crate::js;
 use serde::{Deserialize, Serialize};

@@ -1,4 +1,4 @@
-//! fetch_latest_version.ts: the update channel hook for our Dolphin builds.
+//! The update channel hook for our Dolphin builds.
 
 use ppo_core::log::Scope;
 use ppo_dolphin_base::types::DolphinLaunchType;
@@ -19,7 +19,7 @@ const LOG: Scope = Scope::new("dolphin/fetchLatestVersion");
 /// here, and DolphinManager will download and install it with the existing
 /// installers in this folder (download, windows, macos, linux).
 ///
-/// `include_beta` is `false` where the original's caller leaves it out.
+/// `include_beta` is `false` where a caller does not ask for betas.
 pub async fn fetch_latest_version(dolphin_type: DolphinLaunchType, include_beta: bool) -> Option<DolphinVersionResponse> {
     LOG.debug(format!("Dolphin update channel not configured (type={dolphin_type}, beta={include_beta}); skipping"));
     None

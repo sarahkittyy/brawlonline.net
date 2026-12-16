@@ -110,7 +110,7 @@ fn run(fx: &Fixtures, case: &Value) -> Option<String> {
     let input = || fx.build(&case["in"]);
     let built = |b: &[u8]| -> Option<String> {
         match case.get("built") {
-            Some(d) if *d != digest(b) => Some(format!("built {}, the original {}", digest(b), d)),
+            Some(d) if *d != digest(b) => Some(format!("built {}, expected {}", digest(b), d)),
             _ => None,
         }
     };
@@ -132,7 +132,7 @@ fn run(fx: &Fixtures, case: &Value) -> Option<String> {
                 table.extend(u.unwrap_or(0xffff_ffff).to_le_bytes());
             }
             (mapped != int("mapped") || sha256(&table) != case["sha256"].as_str().unwrap())
-                .then(|| format!("{mapped} codes have a Unicode, the original {}, or other ones", case["mapped"]))
+                .then(|| format!("{mapped} codes have a Unicode, expected {}, or other ones", case["mapped"]))
         }
         "trace" => {
             let (w, h) = (int("w") as usize, int("h") as usize);
@@ -162,7 +162,7 @@ fn run(fx: &Fixtures, case: &Value) -> Option<String> {
                 "areas": case["areas"],
                 "simplified": case["simplified"],
             });
-            (got != want).then(|| format!("gave {got}, the original {want}"))
+            (got != want).then(|| format!("gave {got}, expected {want}"))
         }
         "writeTtf" => common::differs(out, write_ttf(&common::ttf_font(&case["font"])).map(|b| digest(&b))),
         "ttf" => {
@@ -197,7 +197,7 @@ fn run(fx: &Fixtures, case: &Value) -> Option<String> {
         }
         "crc32" => {
             let got = crc32(&input(), int("start") as u32);
-            (got as i64 != int("out")).then(|| format!("gave {got}, the original {}", case["out"]))
+            (got as i64 != int("out")).then(|| format!("gave {got}, expected {}", case["out"]))
         }
         "encodePng" => {
             let data = input();
@@ -216,6 +216,6 @@ fn run(fx: &Fixtures, case: &Value) -> Option<String> {
 }
 
 #[test]
-fn fonts_and_pictures_are_what_the_original_gives() {
+fn fonts_and_pictures_are_as_recorded() {
     common::run_cases("font.json", run);
 }

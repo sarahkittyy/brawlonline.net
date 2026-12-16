@@ -1,4 +1,4 @@
-//! How DiscIsoSource starts DolphinTool, against the original (tests/golden/spawn.golden.ts): the
+//! How DiscIsoSource starts DolphinTool, against recorded reference data (tests/golden/spawn.json): the
 //! stand-in program (ppo-common's node_probe, built as this crate's `ppo-brawl-assets-probe`) in
 //! DolphinTool's place sees the same command line, environment, working folder, start-up flags,
 //! handles, console and job, and `read` answers the same.

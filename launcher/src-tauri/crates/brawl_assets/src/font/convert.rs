@@ -18,7 +18,7 @@ pub const UNITS_PER_PIXEL: u32 = 64;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct GlyphMetrics {
-    /// Unicode code point. The original's `char` is this code as a string (see [`FontMetrics::to_json`]).
+    /// Unicode code point. The metrics' JSON `char` is this code as a string (see [`FontMetrics::to_json`]).
     pub code: u32,
     /// Glyph index in the RFNT.
     pub index: u32,

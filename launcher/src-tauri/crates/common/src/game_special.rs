@@ -1,5 +1,3 @@
-//! common/game_special.ts.
-//!
 //! Each plugin game's Special Versus box (docs/design/special-rules.md), as its own card has it: the box's eight rows
 //! are the same bytes on every build, but a build's own code says what they do. Read off each card's
 //! `pf/menu2/mu_menumain.pac` (MenuMain_en's msbin: lines 0-31 the words, 34 + 3 * row + value the descriptions),
@@ -12,7 +10,7 @@
 //! - Combo Mode 1.2.1 (2026-12-12): Brawl's own Special Brawl, as vBrawl's (its card has no P+ special codes: no hook
 //!   at P+'s "Reflect is Bunny" word, so the game code's Build::pplusSpecial is off there too).
 //!
-//! A ruleset keeps P+'s names for the values (`common/rulesets.ts` SPECIAL_ROWS: the box's positions); these are only
+//! A ruleset keeps P+'s names for the values (`rulesets` SPECIAL_ROWS: the box's positions); these are only
 //! the words a game shows for them.
 
 use crate::game_stages::{is_pplus, GameRef};

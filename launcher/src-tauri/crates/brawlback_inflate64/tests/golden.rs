@@ -1,4 +1,5 @@
-//! tests/golden/inflate64.json.gz: what inflate64.ts made of each input (see inflate64.golden.ts).
+//! tests/golden/inflate64.json.gz: recorded reference results for each input (the whole stream at once, and the
+//! pieces handed back when it comes in pieces of each size), which the decoder must keep giving.
 use std::io::Read;
 use std::path::PathBuf;
 
@@ -54,7 +55,7 @@ fn b64(text: &Value) -> Vec<u8> {
 }
 
 #[test]
-fn every_case_as_the_original() {
+fn every_case_as_recorded() {
     let golden = golden();
     for case in golden["cases"].as_array().unwrap() {
         assert_eq!(whole(&b64(&case["input"])), case["result"], "{}", case["name"]);
@@ -62,7 +63,7 @@ fn every_case_as_the_original() {
 }
 
 #[test]
-fn the_pieces_handed_back_as_the_original() {
+fn the_pieces_handed_back_as_recorded() {
     let golden = golden();
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/deflate64.bin");
     let fixture = std::fs::read(path).unwrap();

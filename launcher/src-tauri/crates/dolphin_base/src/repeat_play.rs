@@ -1,9 +1,7 @@
-//! launcher/src/dolphin/repeat_play.ts
-//!
 //! Play pressed again while the netplay Dolphin is still starting. Bug report #209 (2026-10-31,
 //! "Dolphin insta-crashes after resetting settings"): Play clicks wait their turn (DolphinManager's
 //! `sdCardStarts`), and the next one asked the Dolphin the last one had just started to close if
-//! idle (quit_if_idle.ts). A Dolphin that is starting has no game yet (none in the Launch Dolphin
+//! idle (quit_if_idle). A Dolphin that is starting has no game yet (none in the Launch Dolphin
 //! mode, and none until it boots P+ otherwise), so it closed 0.2 s after it opened, the player
 //! pressed Play again while it closed, and that click closed the next one too.
 //!
@@ -56,7 +54,7 @@ impl<K: PartialEq, T: Clone + Send + Sync + 'static> SharedStart<K, T> {
         Self { running: Mutex::new((0, None)) }
     }
 
-    /// As the TypeScript's `run` up to its first `await`, the call itself joins the running start
+    /// The call itself joins the running start
     /// or calls `start`; the future it returns waits for the result. (A start goes on only while
     /// one of its callers is awaited: there are no promises running by themselves here.)
     pub fn run<'a, F, Fut>(&'a self, key: K, start: F, on_join: Option<&dyn Fn()>) -> impl Future<Output = T> + 'a

@@ -1,8 +1,8 @@
-//! The database file against what the TypeScript made (tests/golden/schema.golden.ts): the schema
-//! after each migration, the statements that make it, the file's bytes, and what create_database
-//! does and logs for each state it can find a file in. The files it starts from are the ones the
-//! TypeScript made (empty_m<N>.sqlite.gz), so each case is also the Electron launcher's database
-//! opened by this one.
+//! The database file against the recorded one (tests/golden/schema.json): the schema after each
+//! migration, the statements that make it, the file's bytes, and what create_database does and
+//! logs for each state it can find a file in. The files it starts from are recorded files made by
+//! better-sqlite3 and kysely (empty_m<N>.sqlite.gz), so each case is also a player's existing
+//! database opened by this launcher.
 
 mod common;
 
@@ -39,7 +39,7 @@ fn files(dir: &Path) -> Vec<(String, u64)> {
     list
 }
 
-/// schema.golden.ts `makeFile`: a new file as create_database leaves one, with the first `count` migrations.
+/// A new file as create_database leaves one, with the first `count` migrations.
 fn make_file(file: &Path, count: usize, user_version: i64) -> Vec<Statement> {
     let source = file.to_string_lossy().into_owned();
     let fresh = open_connection(&source).unwrap();
@@ -59,7 +59,7 @@ fn make_file(file: &Path, count: usize, user_version: i64) -> Vec<Statement> {
 }
 
 #[test]
-fn sqlite_is_the_version_the_electron_launcher_has() {
+fn sqlite_is_the_version_the_database_was_made_with() {
     let golden = golden_json("schema.json");
     let db = open_connection(":memory:").unwrap();
     ppo_common::assert_json_eq!(first_value(&db, "select sqlite_version()"), golden["sqliteVersion"]);
@@ -109,7 +109,7 @@ fn each_migration_runs_the_statements_kysely_ran_and_leaves_the_same_file() {
         drop(db);
         ppo_common::assert_json_eq!(json!(std::fs::metadata(&file).unwrap().len()), level["size"], "level {count}");
 
-        // Byte for byte the file the TypeScript made, but for the times the migrations ran.
+        // Byte for byte the recorded file, but for the times the migrations ran.
         let ours = without_times(std::fs::read(&file).unwrap());
         let theirs = without_times(gunzip(&format!("empty_m{count}.sqlite.gz")));
         assert_eq!(ours.len(), theirs.len());
@@ -117,11 +117,11 @@ fn each_migration_runs_the_statements_kysely_ran_and_leaves_the_same_file() {
         assert!(differing.is_empty(), "level {count}: bytes differ at {:?}", &differing[..differing.len().min(40)]);
     }
 
-    // For tests/golden/check_rust_db.ts: the files stay in the scratch folder.
+    // The files stay in the scratch folder, to be looked at.
     println!("rust-made databases: {}", dir.display());
 }
 
-/// The scenario's file and folder as schema.golden.ts prepares them, from the TypeScript's own files.
+/// The scenario's file and folder, as the recorded scenario had them, from the recorded files.
 fn prepare(name: &str, dir: &Path, file: &Path) {
     let from_golden = |count: usize| std::fs::write(file, gunzip(&format!("empty_m{count}.sqlite.gz"))).unwrap();
     let sql = |statement: &str| {
@@ -180,7 +180,7 @@ fn through<T: Send + 'static>(db: &Database, f: impl FnOnce(&Connection) -> T + 
 }
 
 #[test]
-fn create_database_does_and_logs_what_the_original_did() {
+fn create_database_does_and_logs_what_was_recorded() {
     let _turn = LOG.lock().unwrap();
     let golden = golden_json("schema.json");
     let latest = golden["levels"].as_array().unwrap().last().unwrap()["master"].clone();
@@ -240,7 +240,7 @@ fn create_database_does_and_logs_what_the_original_did() {
                     .collect();
                 ppo_common::assert_json_eq!(json!(closed), scenario["closed"], "{name}: files when closed");
             }
-            (ours, theirs) => panic!("{name}: {:?} but the original gave {theirs:?}", ours.map(|_| "a database")),
+            (ours, theirs) => panic!("{name}: {:?} but expected {theirs:?}", ours.map(|_| "a database")),
         }
     }
 }
@@ -260,7 +260,7 @@ fn a_database_can_be_awaited_and_used_from_async_code() {
             .await
             .unwrap();
         assert_eq!(file._id, 1);
-        // A transaction that fails leaves nothing, and its error is as the original's worker gave it.
+        // A transaction that fails leaves nothing, and its error reads as the database's errors do.
         let failed = db
             .transaction(|trx| {
                 ppo_database::FileRepository::insert_file(trx, &common::a_mock_file_with("other", "name"))?;

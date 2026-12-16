@@ -1,4 +1,4 @@
-//! common/product.ts: product identity and service hosts.
+//! Product identity and service hosts.
 //!
 //! Everything user-visible that names the product reads PRODUCT_NAME, so a rename
 //! is a change here plus the matching `productName` fields in package.json,
@@ -7,8 +7,8 @@
 //!
 //! Hostnames are configuration. They default to BASE_DOMAIN (website, accounts API,
 //! update feed) and its "mm" subdomain (matchmaking), and can
-//! be overridden at runtime in the main process with environment variables
-//! (see `resolveServiceUrls` in src/accounts/config.ts), e.g. for a local
+//! be overridden at runtime with environment variables (see
+//! `resolve_service_urls` in ppo-accounts' config), e.g. for a local
 //! accounts service during development.
 
 use serde::{Deserialize, Serialize};
@@ -19,7 +19,7 @@ pub const PRODUCT_NAME: &str = "Brawl Online";
 /// (`PRODUCT_NAME.toLowerCase().replace(/[^a-z0-9]+/g, "-")`: a test checks it against [`product_slug`].)
 pub const PRODUCT_SLUG: &str = "brawl-online";
 
-/// The TypeScript's derivation of the slug from a name.
+/// The slug of a name: lower case, every run of other characters than a-z and 0-9 one "-".
 pub fn product_slug(name: &str) -> String {
     let mut slug = String::new();
     let mut in_run = false;
@@ -35,9 +35,9 @@ pub fn product_slug(name: &str) -> String {
     slug
 }
 
-/// Earlier names of the product, newest first. Electron's userData folder and the default replay
-/// folder are named after the product, so the launcher looks for these on start (see
-/// src/main/legacy_user_data.ts and src/settings/default_settings.ts).
+/// Earlier names of the product, newest first. The profile folder and the default replay folder are
+/// named after the product, so the launcher looks for these on start (see ppo-platform's
+/// legacy_user_data and ppo-settings' default_settings).
 pub const LEGACY_PRODUCT_NAMES: &[&str] = &["PlusOnline"];
 
 /// The game the client is for. Shown in copy such as "Launch Project+".
@@ -50,12 +50,12 @@ pub const DISCORD_INVITE_URL: &str = "https://discord.gg/BsR9xq5bgM";
 
 /// The app id: electron-builder.json's appId (the macOS bundle id) and, on Windows, the
 /// AppUserModelID. The NSIS installer gives the Start Menu shortcut this AppUserModelID, and
-/// Windows names notifications after the shortcut carrying the process's id, so main.ts sets it
-/// (Electron's default, "electron.app.Electron", shows up as the notification's sender).
+/// Windows names notifications after the shortcut carrying the process's id, so the launcher sets it
+/// (without it, the notification's sender is not the launcher's name).
 pub const APP_ID: &str = "net.brawlonline.launcher";
 
 /// The launcher's URL scheme (electron-builder.json `protocols`): `brawlonline://room/create?ruleset=<code>`
-/// links from the website's `/r/<code>` pages (src/common/brawl_link.ts, docs/rulesets-protocol.md §4).
+/// links from the website's `/r/<code>` pages (brawl_link.rs, docs/rulesets-protocol.md §4).
 pub const URL_SCHEME: &str = "brawlonline";
 
 /// `typeof defaultServiceUrls`.
@@ -85,11 +85,11 @@ pub fn default_service_urls() -> ServiceUrls {
 
 /// Whether the macOS launcher updates itself in place, as on Windows and Linux.
 ///
-/// electron-updater installs on macOS through Squirrel.Mac, which refuses an update whose code
+/// An update installs on macOS through Squirrel.Mac, which refuses an update whose code
 /// signature does not match the running app's. Released macOS builds are signed with our Developer
 /// ID and notarized (.github/scripts/package-launcher-macos.sh), so they update in place. With
 /// false (an ad-hoc signed build, whose signature never matches) the launcher only checks the feed
-/// (latest-mac.yml) and offers MAC_DOWNLOAD_URL instead (src/common/launcher_update.ts).
+/// (latest-mac.yml) and offers MAC_DOWNLOAD_URL instead (launcher_update.rs).
 pub const MAC_SELF_UPDATE: bool = true;
 
 /// The website's macOS download, offered for updates while MAC_SELF_UPDATE is false.

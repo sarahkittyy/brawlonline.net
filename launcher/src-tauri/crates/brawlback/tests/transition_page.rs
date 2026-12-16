@@ -1,5 +1,5 @@
-//! transition_page.test.ts, case by case ("whether Brawlback's Dolphin has to wait for our game to be
-//! gone" tests controls.ts: in controls.rs).
+//! The hand-over window's page (transition_page.rs), case by case ("whether Brawlback's Dolphin has to
+//! wait for our game to be gone" is in controls.rs).
 use ppo_brawlback::transition_page::{
     transition_html, transition_opponents, transition_phase_text, transition_words, TRANSITION_DEFAULT_COLOR,
 };

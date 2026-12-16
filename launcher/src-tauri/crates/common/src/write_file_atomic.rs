@@ -1,6 +1,6 @@
-//! The `write-file-atomic` package (3.0.3, what electron-settings 4.0.4 saves through) as the
-//! launcher's Node runs it: `writeFile(filename, data)` and `writeFile.sync(filename, data)` with no
-//! options. Not a file of the TypeScript.
+//! The `write-file-atomic` package (3.0.3, which electron-settings 4.0.4 saves the Settings file
+//! through) as Node runs it: `writeFile(filename, data)` and `writeFile.sync(filename, data)` with no
+//! options.
 //!
 //! The data goes to `<file>.<number>` beside the file, is flushed to the disk (`fsync`), given the
 //! file's owner and mode, and renamed over it with Node's `fs.rename` ([`node_fs::rename_sync`]:
@@ -11,8 +11,8 @@
 //! retry of its own, and the `fs` it calls is Node's own (graceful-fs, which fs-extra loads, patches
 //! only `close` globally).
 //!
-//! The temporary file's number differs: the original's is MurmurHash3 of its own script's path,
-//! the process id, the thread id and a count; this one hashes the process id and a count.
+//! The temporary file's number hashes the process id and a count (the package's is MurmurHash3 of
+//! its own script's path, the process id, the thread id and a count).
 
 use crate::node_error::NodeError;
 use crate::node_fs;

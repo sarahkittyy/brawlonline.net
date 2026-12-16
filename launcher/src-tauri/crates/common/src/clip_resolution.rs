@@ -1,4 +1,4 @@
-//! common/clip_resolution.ts.
+//! The heights a clip can be rendered at (Settings > Clips).
 
 use serde_json::Value;
 

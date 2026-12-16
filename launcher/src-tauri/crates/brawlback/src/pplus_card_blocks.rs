@@ -1,6 +1,6 @@
-//! pplus_card_blocks.ts: the block list of Project+'s unchanged sd.raw (card_build.rs), the first
-//! 8 bytes of each 256 KiB block's SHA-256 in order. pplus_card_blocks.bin is the original's HASHES
-//! decoded from base64 (64,000 bytes, SHA-256 896da4add2387d878e93657a62d7dcada24297bb5f4d7ed6fa411b248427eada).
+//! The block list of Project+'s unchanged sd.raw (card_build.rs), the first 8 bytes of each 256 KiB
+//! block's SHA-256 in order. pplus_card_blocks.bin holds them (64,000 bytes, SHA-256
+//! 896da4add2387d878e93657a62d7dcada24297bb5f4d7ed6fa411b248427eada).
 
 use crate::card_build::CardBlocks;
 use std::borrow::Cow;

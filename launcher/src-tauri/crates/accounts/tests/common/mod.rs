@@ -1,13 +1,13 @@
-//! The tests' stand-ins: the fake `fetch` of accounts.test.ts as a real HTTP/1.1 server on this
-//! computer, its reversible cipher, and scratch folders.
+//! The tests' stand-ins: an accounts server as a real HTTP/1.1 server on this computer, a
+//! reversible cipher, and scratch folders.
 //!
 //! On Windows the server listens on a named pipe, not on a port of 127.0.0.1, and `Server::client` is
 //! the accounts client whose fetch (Node's, ppo-http's undici) reaches it with `connect: { socketPath }`
 //! (the same requests): connections of the PC these tests are developed on to itself stop getting
 //! through for minutes at a time. Elsewhere it listens on 127.0.0.1.
 //!
-//! The server runs on a thread of its own with a one-thread runtime, as the TypeScript tests' server
-//! runs on Node's one event loop: its connections' tasks are run in the order their bytes arrive, so
+//! The server runs on a thread of its own with a one-thread runtime: its connections' tasks are run
+//! in the order their bytes arrive, so
 //! the calls are recorded in the order the requests reached it. On the test's multi-thread runtime a
 //! task woken later could run first (a worker runs the task it woke last first), and prefetch_order.rs
 //! saw the second connection's request recorded before the first's, whose bytes had been written
@@ -26,7 +26,7 @@ use tokio::net::TcpListener;
 
 pub const UID: &str = "0b6f2a5e-0000-4000-8000-000000000001";
 
-/// `me(overrides)` of accounts.test.ts.
+/// An account's record as the server answers `me`, with `overrides` on top.
 pub fn me(overrides: Value) -> Value {
     let mut value = json!({
         "uid": UID,
@@ -289,7 +289,7 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack.windows(needle.len()).position(|window| window == needle)
 }
 
-/// Reversible stand-in for Electron's safeStorage.
+/// Reversible stand-in for the safeStorage cipher.
 pub struct FakeCipher;
 
 impl Cipher for FakeCipher {

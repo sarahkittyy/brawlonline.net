@@ -10,9 +10,9 @@ use crate::sqlite::{self, Columns, Param};
 
 use super::file_repository::{in_folder_tree, insert_returning_all};
 
-/// A game with its file: a row of `select "file".*, "game".*, "game"."_id" as "_id"`, as the
-/// TypeScript had it. `_id` is the game's (the file's is `file_id`), and the fields are in the
-/// order the row object's keys were.
+/// A game with its file: a row of `select "file".*, "game".*, "game"."_id" as "_id"`. `_id` is the
+/// game's (the file's is `file_id`), and the fields are in the order of the row object's keys,
+/// which is the JSON the page gets.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GameAndFileRecord {
     pub _id: i64,
@@ -141,7 +141,7 @@ pub struct SearchGamesOptions {
     /// "datatype mismatch".
     pub limit: f64,
     pub order_by: OrderBy,
-    /// `None`: the TypeScript's `null` or `undefined` (paging through the games without the value).
+    /// `None`: the page's `null` or `undefined` (paging through the games without the value).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub continuation_value: Option<ContinuationValue>,
     /// `None`: the first page.
@@ -192,8 +192,8 @@ impl GameRepository {
             .ok_or_else(|| DatabaseError::error("no result"))
     }
 
-    /// As in the original, this always fails: its `where "_id" = ?` could be the file's `_id` or
-    /// the game's, and SQLite answers "ambiguous column name: _id". Nothing calls it.
+    /// This always fails: its `where "_id" = ?` could be the file's `_id` or the game's, and SQLite
+    /// answers "ambiguous column name: _id". Nothing calls it.
     pub fn find_game_by_file_id(db: &Connection, file_id: i64) -> Result<Option<GameAndFileRecord>, DatabaseError> {
         let query = SelectQueryBuilder::select_from("file")
             .where_(Expr::cmp("_id", "=", Param::Integer(file_id)))

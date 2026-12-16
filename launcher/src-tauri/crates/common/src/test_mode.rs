@@ -1,16 +1,15 @@
-//! common/test_mode.ts.
-// Development/test switches read from the environment. They only apply to unpackaged runs
-// (`npm start`, or Electron on a production build in release/app) or when PPO_TEST_MODE=1,
-// so an installed launcher ignores them unless a test asks for them explicitly.
+//! The test mode: development and test switches read from the environment.
+// They only apply to unpackaged runs (a development build) or when PPO_TEST_MODE=1, so an
+// installed launcher ignores them unless a test asks for them explicitly.
 //
-//   PPO_USER_DATA_DIR          Electron userData folder (settings, sessions, logs, Dolphin User folders)
+//   PPO_USER_DATA_DIR          the profile folder (settings, sessions, logs, Dolphin User folders)
 //   PPO_REMOTE_DEBUGGING_PORT  Chromium remote-debugging port (DevTools protocol)
 //   PPO_HARNESS_PORT           appended to the netplay Dolphin as `--harness-port <port>`
 //   PPO_DOLPHIN_EXTRA_ARGS     JSON array of extra netplay Dolphin arguments
 //   PPO_PPLUS_RELEASE          JSON {version, url, size, sha256}: the P+ release zip to install instead
 //                              of the pinned one (a small zip served from localhost)
 //
-// On macOS, test mode also runs with Chromium's use-mock-keychain (main.ts): no keychain prompts
+// On macOS, test mode also runs with a mock keychain: no keychain prompts
 // for a staging build's new ad hoc signature, and the real install's keychain item is left alone.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -20,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fmt;
 
-/// Replaces the pinned P+ release (`PPLUS_RELEASE` in pplus_release.ts).
+/// Replaces the pinned P+ release (`PPLUS_RELEASE` in ppo-dolphin-install's pplus_release).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TestPPlusRelease {
     pub version: String,
@@ -41,7 +40,7 @@ pub struct TestModeOptions {
     pub remote_debugging_port: Option<u16>,
     pub harness_port: Option<u16>,
     pub dolphin_extra_args: Vec<String>,
-    /// Replaces the pinned P+ release (`PPLUS_RELEASE` in pplus_release.ts).
+    /// Replaces the pinned P+ release (`PPLUS_RELEASE` in ppo-dolphin-install's pplus_release).
     pub pplus_release: Option<TestPPlusRelease>,
 }
 

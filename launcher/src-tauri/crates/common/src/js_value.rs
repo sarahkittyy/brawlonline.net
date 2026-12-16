@@ -1,6 +1,6 @@
 //! A JavaScript value as the settings hold them: what `JSON.parse` gives, and what a module or the
-//! page can set (`undefined`, a `Date`, `NaN`). Not a file of the TypeScript: what lodash's `set` and
-//! `merge` and `JSON.stringify` work on there.
+//! page can set (`undefined`, a `Date`, `NaN`): what lodash's `set` and `merge` and `JSON.stringify`
+//! work on there.
 //!
 //! Outside this crate a value travels as `serde_json::Value` in the bridge's form (`ppo_ipc::js`,
 //! launcher/src/tauri/codec.ts): [`JsValue::from_wire`] and [`JsValue::to_wire`].
@@ -210,7 +210,7 @@ impl JsValue {
         }
     }
 
-    /// The value as the ports of the TypeScript's `unknown` readers take one (`ppo_common`'s
+    /// The value as the readers of a value of any shape take one (`ppo_common`'s
     /// `normalize_*`, `types::AppSettings::read`): `undefined` is absent from an object and `null`
     /// elsewhere; a Date and a number JSON cannot write stay tagged objects.
     pub fn to_plain(&self) -> Value {

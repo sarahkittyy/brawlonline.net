@@ -1,13 +1,13 @@
 //! ppo-common's `node_fs::rm_sync`, `unlink_sync`, `rmdir_sync`, `copy_file`, `copy_file_sync` and
-//! `write_file_atomic` against the launcher's Node: the golden file of
-//! tests/golden/node_fs_calls.golden.ts. fs.rmSync (five sets of options), fs.unlinkSync and
+//! `write_file_atomic` against Node 20's recorded answers (tests/golden/node_fs_calls.json):
+//! fs.rmSync (five sets of options), fs.unlinkSync and
 //! fs.rmdirSync on 14 kinds of path (a read-only file, a file another program holds open with and
 //! without FILE_SHARE_DELETE, folders with such files, links and junctions); fs.promises.copyFile
 //! and fs.copyFileSync onto 7 kinds of target, from a missing file and onto itself; the real
 //! write-file-atomic 3.0.3 onto the same 7 targets. Compared: the answer or `String(err)`, code,
 //! syscall, path and dest; the folder while the file is held and after it is let go.
 //!
-//! The golden script's holder is ppo-dolphin-base's stand-in program; here the test holds the file
+//! When the golden file was recorded, ppo-dolphin-base's stand-in program held the file; here the test holds the file
 //! itself with the same share mode (Windows sees another handle either way).
 
 #![cfg(windows)]
@@ -40,7 +40,7 @@ fn scratch() -> Scratch {
     Scratch(dir)
 }
 
-/// The golden script's `scrub`: the scratch folder as `<tmp>`, write-file-atomic's number as `<n>`.
+/// As the golden file is masked: the scratch folder as `<tmp>`, write-file-atomic's number as `<n>`.
 fn scrub(text: &str, root: &str) -> String {
     let text = text.replace(root, "<tmp>");
     let mut out = String::new();
@@ -72,7 +72,7 @@ fn js_string(err: &NodeError) -> String {
     }
 }
 
-/// The golden script's `listing`.
+/// A folder's listing, as the golden file has it.
 fn listing(dir: &Path, prefix: &str, root: &str) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
     let mut names: Vec<String> = entries.map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
@@ -144,7 +144,7 @@ fn junction(target: &Path, link: &Path) {
     assert!(status.success());
 }
 
-/// The golden script's `prepareDelete`: the path to delete is `c/t`.
+/// Sets up a delete case: the path to delete is `c/t`.
 fn prepare_delete(c: &Path, setup: &str) -> Vec<File> {
     let t = c.join("t");
     let outside = c.join("outside");
@@ -204,7 +204,7 @@ fn prepare_delete(c: &Path, setup: &str) -> Vec<File> {
     held
 }
 
-/// The golden script's `prepareTarget`: the source `c/s`, the target `c/t` (or `c/missing/t`).
+/// Sets up a copy case: the source `c/s`, the target `c/t` (or `c/missing/t`).
 fn prepare_target(c: &Path, setup: &str) -> (PathBuf, Vec<File>) {
     std::fs::create_dir_all(c).unwrap();
     std::fs::write(c.join("s"), "source").unwrap();
@@ -246,7 +246,7 @@ fn options_of(case: &Value) -> RmOptions {
     options
 }
 
-/// The case as the golden script records it: its own keys, then the answer, then the folder.
+/// The case as the golden file records it: its own keys, then the answer, then the folder.
 fn record(case: &Value, keys: &[&str], result: Result<(), NodeError>, c: &Path, held: Vec<File>, root: &str) -> Value {
     let mut got = Map::new();
     for key in keys {
@@ -296,7 +296,7 @@ async fn golden_file_calls_are_nodes() {
         let got = record(case, &["setup", "call", "options"], result, &c, held, &root);
         ppo_common::assert_json_eq!(got, *case, "{} {} {}", case["setup"], case["call"], case.get("options").unwrap_or(&Value::Null));
     }
-    // Per target: its copies, then its atomic writes (the script's order, so the folders' numbers match).
+    // Per target: its copies, then its atomic writes (the recorded order, so the folders' numbers match).
     let (mut copy_cases, mut atomic_cases) = (copies.iter(), atomic.iter());
     let setups = ["nothing", "file", "read-only file", "held file", "held file shared for delete", "folder", "missing folder"];
     for setup in setups {

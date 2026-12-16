@@ -1,5 +1,3 @@
-//! launcher/src/dolphin/mp4_concat.ts
-//!
 //! Joins MP4 files into one, without re-encoding (docs/design/highlights.md §4): a combo movie whose
 //! replays were recorded on different Project+ releases is rendered in pieces (a Dolphin plays one
 //! release's card) and joined here, so the player only ever gets one movie.
@@ -13,8 +11,8 @@
 //! so the tracks don't drift apart at the joins. A piece whose sample description differs (another
 //! encoder) adds an entry of its own to `stsd`.
 //!
-//! The TypeScript's numbers are JavaScript's (doubles), and so are the ones here that it computes
-//! with: a file whose index is damaged gives the same error text, or the same bytes, as there.
+//! The numbers it computes with are JavaScript's (doubles), as the recorded joins had them: a file
+//! whose index is damaged gives the recorded error text, or the recorded bytes.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -139,19 +137,19 @@ fn type_error_undefined(property: &str) -> DolphinError {
 
 /// How many numbers one of the joiner's lists holds before V8 refuses the next ("Invalid array
 /// length"): a damaged table's count of billions ends there. (V8's limit for a list of small
-/// whole numbers, as a sound file's are; see PORT_NOTES.md.)
+/// whole numbers, as a sound file's are.)
 const MAX_LISTED: u64 = 112_813_858;
 
-/// The original passes a list as a call's arguments (`out.samples.push(...samples)`,
+/// The joins have always passed a list as a call's arguments (`out.samples.push(...samples)`,
 /// `be32(...sizes)`, `fullBox(..., ...runs)`), which V8 refuses past what its stack holds:
-/// "RangeError: Maximum call stack size exceeded". Measured with the launcher's Electron (30, as
+/// "RangeError: Maximum call stack size exceeded". Measured with V8 12.4 (as
 /// Node): a piece's samples pass `push` up to 125,599 (125,599 to 125,610 over five runs, two
 /// callbacks deep as concatMp4 calls it); a joined track's list passes `be32` up to 124,850 to
 /// 124,882 (`be32` calls `writeUInt32BE` for each, a frame deeper): 124,875 to 124,882 in a fresh
-/// process, after 0 to 2000 joins; 124,850 passed and 124,860 failed in the golden script, after
+/// process, after 0 to 2000 joins; 124,850 passed and 124,860 failed in the recording, after
 /// its 2,000 joins of small pieces. The limit is V8's stack (its frames' sizes change as it
-/// optimizes), so the port takes the lowest seen: at most a track between 124,851 and 124,882
-/// samples is joined here where the original might fail.
+/// optimizes), so this takes the lowest seen: at most a track between 124,851 and 124,882
+/// samples is joined here where V8 might have failed.
 const PUSH_ARGUMENTS: usize = 125_599;
 const BE32_ARGUMENTS: usize = 124_850;
 
@@ -282,7 +280,7 @@ fn read_at(file: &mut File, buf: &mut [u8], pos: u64) -> std::io::Result<usize> 
 fn top_level(file: &mut File) -> DolphinResult<Vec<BoxAt>> {
     let file_size = file.metadata()?.len();
     let mut boxes = Vec::new();
-    // (One buffer for every header, as the original's: a header cut short by the file's end is
+    // (One buffer for every header: a header cut short by the file's end is
     // read with the header before it still behind it.)
     let mut head = [0u8; 16];
     let mut pos: u64 = 0;
@@ -360,8 +358,8 @@ fn parse_track(buf: &[u8], trak: &BoxAt, file: usize) -> DolphinResult<Track> {
     let count = u32_at(buf, sz_at + 8)? as usize;
     let mut sizes: Vec<u32> = Vec::new();
     if fixed != 0 {
-        // (The original lists a damaged count of billions until the launcher is out of memory:
-        // here it is the error a list too long gives. See PORT_NOTES.md.)
+        // (A damaged count of billions is the error a list too long gives, not a list until the
+        // launcher is out of memory.)
         push_times(&mut sizes, count as u32, fixed)?;
     } else {
         for i in 0..count as u64 {

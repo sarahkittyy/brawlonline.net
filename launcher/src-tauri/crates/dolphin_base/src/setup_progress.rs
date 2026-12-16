@@ -1,5 +1,3 @@
-//! launcher/src/dolphin/setup_progress.ts
-//!
 //! How the set-up steps' progress reaches the Play button (Slippi's Dolphin download progress):
 //! DOWNLOAD_START when a step starts doing something, DOWNLOAD_PROGRESS with the step's phase,
 //! DOWNLOAD_COMPLETE when it ends.
@@ -57,7 +55,7 @@ struct Completes {
 
 impl Drop for Completes {
     fn drop(&mut self) {
-        // The TypeScript's `finally`: also when the step fails (or is dropped half way).
+        // As a `finally`: also when the step fails (or is dropped half way).
         if self.started.load(Ordering::SeqCst) {
             (self.events.complete)();
         }

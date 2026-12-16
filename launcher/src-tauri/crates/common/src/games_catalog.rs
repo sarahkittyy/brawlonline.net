@@ -1,6 +1,5 @@
-//! mm's games table, `server/config/games.json`, which `common/online_games.ts` and
-//! `common/game_stages.ts` import. Not a file of the TypeScript: what their ports share. The file is
-//! read at build time from where it is (no copy).
+//! mm's games table, `server/config/games.json`, which `online_games` and `game_stages` read. The
+//! file is read at build time from where it is (no copy).
 
 use serde::Deserialize;
 use serde_json::{Map, Value};

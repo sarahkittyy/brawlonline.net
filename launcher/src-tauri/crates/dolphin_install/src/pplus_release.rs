@@ -1,4 +1,4 @@
-//! pplus_release.ts: gets Project+'s files from P+'s own official release at setup, instead of
+//! Gets Project+'s files from P+'s own official release at setup, instead of
 //! shipping them or copying a local P+ install: the launcher never distributes Brawl or P+ data.
 //!
 //! What we take from the pinned release zip (nothing else is extracted):
@@ -56,7 +56,7 @@ pub struct PPlusRelease {
 /// users then download the new DOLs and save template; their SD card is kept). When the release's
 /// user/Wii/sd.raw changed, add a card update for it (pplus_card_update), or installed users
 /// keep the old game files.
-/// Make pplus_build_fingerprints.json again too (pplus_builds_cli.ts): Play refuses a card whose
+/// Make data/pplus_build_fingerprints.json again too: Play refuses a card whose
 /// release it does not know as this one.
 pub fn pplus_release() -> &'static PPlusRelease {
     static RELEASE: OnceLock<PPlusRelease> = OnceLock::new();
@@ -103,7 +103,7 @@ pub struct PPlusMarker {
     pub version: String,
     pub sha256: String,
     pub installed_at: String,
-    /// The file's whole value, as `JSON.parse` gives it to the original's callers (other keys
+    /// The file's whole value, as `JSON.parse` gives it to the callers (other keys
     /// included, a missing one absent).
     pub value: Value,
 }

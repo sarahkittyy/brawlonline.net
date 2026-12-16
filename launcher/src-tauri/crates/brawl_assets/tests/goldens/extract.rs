@@ -28,7 +28,7 @@ use crate::common::{canon, first_difference, run_cases, sha256, FakeSource, Fixt
 
 const FIXED: &str = "2026-12-15T10:30:44.000Z";
 
-/// The scratch folder of a run, and the script's `at`, `scrub` and `message`.
+/// The scratch folder of a run, and its `at`, `scrub` and `message` as the recording has them.
 struct Scratch {
     dir: TempDir,
     path: String,
@@ -379,7 +379,7 @@ fn stage_list(fx: &Fixtures, case: &Value) -> Option<String> {
     compare(json!({ "out": out, "written": written }), &json!({ "out": case["out"], "written": case["written"] }))
 }
 
-/// The folders and images the script's source cases read, made once.
+/// The folders and images the recorded source cases read, made once.
 fn source_files(fx: &Fixtures, tmp: &Scratch) {
     let small: Vec<(&str, Vec<u8>)> = vec![
         ("menu2/a.pac", fx.build(&json!({ "gen": [3, 700, 5] }))),
@@ -579,7 +579,7 @@ fn origin(v: &Value) -> Origin {
 }
 
 #[test]
-fn the_look_is_extracted_as_the_original_extracts_it() {
+fn the_look_is_extracted_as_recorded() {
     let sources = Scratch::new();
     let mut made = false;
     let mut number = 0;
@@ -647,8 +647,8 @@ fn the_look_is_extracted_as_the_original_extracts_it() {
     });
 }
 
-/// What Node says when a file is where the cache folder (or a folder above it) is to be made: seen with the
-/// launcher's Electron on Windows (`fs.promises.mkdir(path, { recursive: true })`).
+/// What Node says when a file is where the cache folder (or a folder above it) is to be made, as seen on Windows
+/// (`fs.promises.mkdir(path, { recursive: true })`).
 #[test]
 fn a_file_in_the_way_of_the_cache_folder_is_told_as_node_tells_it() {
     let tmp = Scratch::new();

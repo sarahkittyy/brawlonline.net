@@ -1,13 +1,14 @@
-//! `zlib.deflateSync(data, { level: 9 })` of the Electron launcher's Node, byte for byte.
+//! zlib's deflate at level 9 as Chromium's zlib gives it (Node 20.19's `zlib.deflateSync(data, { level: 9 })`),
+//! byte for byte.
 //!
-//! Node's zlib is Chromium's (`process.versions.zlib` 1.3.0.1-motley), and its deflate does not give
+//! Chromium's zlib (1.3.0.1-motley) does not give
 //! stock zlib's bytes: strings go into the hash table under a hash of four bytes
 //! (`(value * 66521 + 66521) >> 16`, contrib/optimizations/insert_string.h) where stock zlib rolls
 //! one over three, so other matches are found. No Rust deflate crate gives these bytes (flate2's
-//! backends are miniz_oxide, zlib-rs and stock zlib), and a PNG the launcher writes has to be the
-//! file the Electron launcher wrote. So this is that deflate, ported: Chromium 132's
+//! backends are miniz_oxide, zlib-rs and stock zlib), and a PNG the launcher writes keeps the bytes
+//! earlier launcher versions wrote into the asset cache. So this is that deflate: Chromium 132's
 //! third_party/zlib deflate.c (deflate_slow, longest_match, fill_window) and trees.c, for the one
-//! configuration png.ts uses: level 9, the default strategy, a 32 KiB window, memLevel 8, the zlib
+//! configuration png.rs uses: level 9, the default strategy, a 32 KiB window, memLevel 8, the zlib
 //! wrapper, the whole input in one call. The hash is plain arithmetic, so the bytes are the same on
 //! every little-endian CPU.
 //!
@@ -15,7 +16,8 @@
 //! down), because the four-byte hash of the last strings of the input reads one byte past the
 //! input's end: whatever the window held there.
 //!
-//! Proof: tests/golden/deflate.json (sizes and SHA-256 of Node's output for inputs from a fixed seed).
+//! Checked by tests/golden/deflate.json (sizes and SHA-256 of that deflate's output for inputs from a
+//! fixed seed).
 //!
 //! zlib is Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler (zlib licence); Chromium's
 //! changes are Copyright The Chromium Authors (BSD).

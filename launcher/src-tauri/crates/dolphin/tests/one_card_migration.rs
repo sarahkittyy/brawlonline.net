@@ -1,5 +1,5 @@
-//! one_card_migration.test.ts: the start's move to one SD card per game (DolphinManager.startCardMigration,
-//! mods/one_card.ts) on real folders and real FAT cards: the copies an older launcher made (installPluginOnSdCard)
+//! The start's move to one SD card per game (DolphinManager::start_card_migration) on real folders and real FAT
+//! cards: the copies an older launcher made (when it installed the plugin on an SD card copy)
 //! take their game's card's place, or go.
 
 use futures::future::BoxFuture;

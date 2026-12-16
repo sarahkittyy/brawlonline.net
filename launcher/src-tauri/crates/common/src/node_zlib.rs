@@ -1,5 +1,4 @@
-//! Node's `zlib.inflateSync(data, { maxOutputLength })`, for a replay's deflated chunks. Not a file
-//! of the TypeScript.
+//! Node's `zlib.inflateSync(data, { maxOutputLength })`, for a replay's deflated chunks.
 
 use flate2::{Decompress, FlushDecompress, Status};
 

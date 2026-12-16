@@ -1,4 +1,4 @@
-//! games.test.ts: "the games on this computer".
+//! The games on this computer.
 
 mod common;
 
@@ -212,8 +212,8 @@ async fn installs_a_game_that_is_only_an_sd_card_its_card_no_launcher_file_and_i
 
 /// Remove's `rm(folder, { recursive: true, force: true })` is libuv's (ppo-common's `node_fs::rm`):
 /// a card the game holds open shared for delete is left pending, so the folder's rmdir fails with
-/// ENOTEMPTY and Remove with it, as in the original (Rust's delete freed the card's name at once and
-/// the folder went). Closed, Remove deletes it.
+/// ENOTEMPTY and Remove with it (Rust's own delete would free the card's name at once and the
+/// folder would go). Closed, Remove deletes it.
 #[cfg(windows)]
 #[tokio::test]
 async fn does_not_remove_a_game_whose_card_another_program_holds_open() {

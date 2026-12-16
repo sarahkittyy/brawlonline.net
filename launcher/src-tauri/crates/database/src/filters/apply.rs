@@ -8,7 +8,7 @@ use super::types::{
 
 /// Duration offset in frames.
 /// The first frame in a replay is -123, so raw last_frame values start at -123.
-/// When displaying duration to users, 123 is added (see time.ts).
+/// When displaying duration to users, 123 is added (see the page's lib/time.ts).
 /// This constant converts user-facing frames to raw database frames.
 pub const DURATION_OFFSET: f64 = -123.0;
 

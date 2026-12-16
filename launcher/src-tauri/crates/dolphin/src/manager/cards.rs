@@ -1,7 +1,4 @@
-//! The SD cards a launch boots and the Brawl saves of the NANDs it boots with (manager.ts
-//! `_ensureBrawlSave`, `_checkBrawlSave`, `_releaseCard`, `_findPlusFamilyCard`, `_cardJob`,
-//! `gamesFolder`, `isDownloadedCard`, `_preparePlusFamilySdCard`, `_gamesShared`,
-//! `_copyPlusFamilySdCard`, `_plainDownloadedCard`, `_installOnlinePlugin`).
+//! The SD cards a launch boots and the Brawl saves of the NANDs it boots with.
 
 use super::{deferred, error_text, CardJob, DolphinManager, ManagerResult, Promise, LOG};
 use futures::future::BoxFuture;
@@ -49,7 +46,7 @@ fn sd_files(files: Vec<CardFile>) -> Vec<SdFile> {
 
 impl DolphinManager {
     /// Seeds the NAND Play boots with P+'s Brawl save template when it has no Brawl save, so P+
-    /// never asks "Create save file for Project+?" (install/brawl_save.ts). An existing save is never
+    /// never asks "Create save file for Project+?" (ppo-dolphin-install's brawl_save). An existing save is never
     /// touched (but with `with_unlocks`, ensureBrawlSave's). A failure is logged and Play goes on: the
     /// game then asks, as P+ does.
     pub(crate) async fn ensure_brawl_save(&self, installation: &LocalDolphinInstallation, store_dir: &str, broken_only: bool, with_unlocks: bool) {
@@ -138,7 +135,7 @@ impl DolphinManager {
     }
 
     /// Finds a configured Brawl Mods entry whose SD card matches the supported mod `build_id`
-    /// (plus_family.ts). Used when playing or rendering replays recorded on a mod (Cobalt, P+Ex, REX).
+    /// (ppo-dolphin-mods' plus_family). Used when playing or rendering replays recorded on a mod (Cobalt, P+Ex, REX).
     pub(crate) async fn find_plus_family_card(&self, build_id: &str) -> Option<(ModBuild, PlusFamilyCard)> {
         let target = plus_family_build(build_id);
         let builds_of = self.state().mod_builds.clone();
@@ -248,8 +245,7 @@ impl DolphinManager {
                     if let Some(id) = watcher {
                         running.watchers.lock().unwrap().retain(|(w, _)| *w != id);
                     }
-                    // The original's job deletes its entry before a waiter goes on (the waiter's `await done.catch()`
-                    // is a tick behind the job's own `await done`). Here the job's task may not have run yet: the
+                    // The job deletes its entry before a waiter goes on. Here the job's task may not have run yet: the
                     // waiter lets it, rather than reading the finished entry again and again on its thread (where the
                     // job's task, woken last, can wait behind it for ever).
                     while self.state().plus_family_sd_card_jobs.get(card).is_some_and(|e| Arc::ptr_eq(&e.watchers, &running.watchers)) {
@@ -294,7 +290,7 @@ impl DolphinManager {
         }
     }
 
-    /// Makes a downloaded mod's card ready to play online, in place (install/sd_card_in_place.ts: one card per game, no
+    /// Makes a downloaded mod's card ready to play online, in place (ppo-dolphin-install's sd_card_in_place: one card per game, no
     /// copy): the plugin and the game's online files written into it. Shared by netplay and playback/render launches,
     /// and the game switch snapshots made ahead, which pass `shown` false (not the Play button's "Preparing SD card").
     /// A Play that comes while one runs waits for it, then checks the card itself.
@@ -513,7 +509,7 @@ impl DolphinManager {
         }
     }
 
-    /// Writes our game plugin into P+'s one SD card (`<User>/Wii/sd.raw`, install/sd_card_in_place.ts: no copy) and
+    /// Writes our game plugin into P+'s one SD card (`<User>/Wii/sd.raw`, sd_card_in_place: no copy) and
     /// returns its path for Dolphin. The User template is never written. Without a card, nothing is installed unless
     /// Play boots the game (`required`), which then fails. While another of our Dolphins runs (`in_use`), the card it
     /// booted is shared as it is and never written.
@@ -532,7 +528,7 @@ impl DolphinManager {
         let result: ManagerResult<String> = async {
             self.wait_card_migration().await;
             let plugin = self.load_online_plugin().await?;
-            // P+'s one card, the plugin written into it (install/sd_card_in_place.ts; no copy). Never the template's.
+            // P+'s one card, the plugin written into it (sd_card_in_place; no copy). Never the template's.
             if let Some(template) = &template {
                 assert_not_protected(&source_image, std::slice::from_ref(template)).await?;
             }

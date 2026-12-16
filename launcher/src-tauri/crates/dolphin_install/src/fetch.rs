@@ -1,9 +1,9 @@
 //! The `fetch` this crate's files are given (`opts.fetch ?? fetch`): a request with its own
 //! headers and an abort signal, and the answer as far as they read it (`status`, `url`, headers,
-//! the body piece by piece). Not a file of the TypeScript.
+//! the body piece by piece).
 //!
 //! - [`NodeFetch`]: Node's fetch (`ppo_common::node_fetch`: ppo-http's undici, byte for byte).
-//! - [`WithLocalFiles`]: brawlback/local_fetch.ts, which tests and staging use to read release
+//! - [`WithLocalFiles`]: what tests and staging use to read release
 //!   zips from this computer: `file:` addresses answered as a web server would, byte ranges
 //!   included.
 
@@ -76,7 +76,7 @@ impl Response {
 pub trait Fetch: Send + Sync {
     fn fetch<'a>(&'a self, request: Request<'a>) -> BoxFuture<'a, InstallResult<Response>>;
 
-    /// `fetch(url, { redirect: "manual" })` (brawlback/install.ts's look at GitHub's release page):
+    /// `fetch(url, { redirect: "manual" })` (Brawlback's install looking at GitHub's release page):
     /// a 3xx is the answer itself, with its `location`, not where it sends to. By default the
     /// request as `fetch` makes it, as a stand-in `fetchFn` that reads no `redirect` answers it;
     /// [`NodeFetch`] sends it with Node's `redirect: "manual"`.
@@ -257,7 +257,7 @@ impl Fetch for WithLocalFiles<'_> {
     }
 
     /// `inner(input, init)` with `init` `{ redirect: "manual" }`; a `file:` address is answered as
-    /// above (local_fetch.ts reads no `redirect`).
+    /// above (a local file has no `redirect`).
     fn fetch_manual<'a>(&'a self, url: &'a str) -> BoxFuture<'a, InstallResult<Response>> {
         if url.starts_with("file:") {
             self.fetch(Request { url, headers: &[], signal: None })

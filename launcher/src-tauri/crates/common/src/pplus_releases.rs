@@ -1,5 +1,3 @@
-//! common/pplus_releases.ts.
-//!
 //! Which Project+ release a replay was recorded on (docs/design/pplus-versions.md). A replay only
 //! plays as it was played on the same release's game files: v3.2.1 changed the codeset, fighters and
 //! stages, so a v3.2.0 game run on v3.2.1's card is refused or plays differently.
@@ -62,8 +60,8 @@ pub fn is_pplus_release(s: &Value) -> bool {
 }
 
 /// A replay's P+ release from its INFO `build`, or `None` when it is unknown (a development build).
-/// `pplus` and `dolphin` are `build.pplus` and `build.dolphin` when they are texts (the TypeScript
-/// takes any value and uses only texts).
+/// `pplus` and `dolphin` are `build.pplus` and `build.dolphin` when they are texts (a value of
+/// another kind counts as absent).
 pub fn replay_pplus_release(pplus: Option<&str>, dolphin: Option<&str>) -> Option<String> {
     if let Some(pplus) = pplus.filter(|p| is_pplus_release_str(p)) {
         return Some(pplus.to_owned());
@@ -118,7 +116,7 @@ fn parts(r: &str) -> Vec<f64> {
 ///
 /// `localeCompare` is the system's language's order of texts. For texts of `.`, digits and lowercase
 /// English letters, which every release name is, that is the order of their characters, and that is
-/// what this gives for any text (see PORT_NOTES.md).
+/// what this gives for any text.
 pub fn compare_pplus_releases(a: &str, b: &str) -> f64 {
     let pa = parts(a);
     let pb = parts(b);
@@ -153,7 +151,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// dolphin/install/pplus_versions.test.ts, "replayPPlusRelease".
+    /// `replayPPlusRelease`.
     #[test]
     fn takes_build_pplus_else_the_launcher_build_that_recorded_it() {
         assert_eq!(replay_pplus_release(Some("v3.2.1"), Some("v0.1.50")).as_deref(), Some("v3.2.1"));

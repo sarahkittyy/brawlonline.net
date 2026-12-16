@@ -1,4 +1,4 @@
-//! utils/file_exists.ts.
+//! Whether there is something at a path.
 
 use std::path::Path;
 

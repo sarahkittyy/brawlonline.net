@@ -1,4 +1,4 @@
-//! launcher/src/dolphin/app_image_env/app_image_env.ts
+//! The environment a Dolphin AppImage is started with.
 //!
 //! When the Slippi Launcher is packaged as an AppImage, the AppImage runtime and AppRun
 //! script set environment variables (APPDIR, APPIMAGE, LD_LIBRARY_PATH, QT_PLUGIN_PATH,
@@ -24,9 +24,9 @@
 //! In the meantime, this sanitization is the pragmatic fix on the launcher side.
 //!
 //! Steam's overlay: Steam starts a non-Steam game with gameoverlayrenderer.so in
-//! LD_PRELOAD, which crashes Electron's sandboxed zygote in the AppImage. The AppImage's
-//! launcher binary is a wrapper (.erb/scripts/linux-steam-wrapper.js) that takes the
-//! overlay out and saves the original LD_PRELOAD in PPO_STEAM_LD_PRELOAD; Dolphin gets
+//! LD_PRELOAD, which the launcher's own processes must not load. The AppImage's launcher
+//! binary is a wrapper (.erb/scripts/linux-steam-wrapper.js) that takes the overlay out and
+//! saves the LD_PRELOAD it was given in PPO_STEAM_LD_PRELOAD; Dolphin gets
 //! that value back, so it has the Steam overlay as a Steam game does.
 
 use ppo_core::Platform;

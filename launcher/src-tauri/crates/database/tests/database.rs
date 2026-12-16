@@ -1,4 +1,4 @@
-//! tests/database.test.ts, case by case.
+//! The repositories on the tests' database: adding, finding and deleting files, games and players.
 
 mod common;
 

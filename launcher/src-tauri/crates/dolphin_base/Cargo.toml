@@ -1,6 +1,6 @@
 [package]
 name = "ppo-dolphin-base"
-description = "What every part of the launcher's Dolphin module stands on: its shared types, Dolphin's INI files, and the files and command lines handed to the game (src/dolphin: types.ts, config/, the leaf files)"
+description = "What every part of the launcher's Dolphin module stands on: its shared types, Dolphin's INI files, and the files and command lines handed to the game"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -16,11 +16,11 @@ serde.workspace = true
 # raw_value: JsNumber writes the numbers serde_json would spell another way than JavaScript.
 serde_json = { workspace = true, features = ["raw_value"] }
 tokio.workspace = true
-# Local wall-clock time (crash_log.ts's stamp) and ISO dates.
+# Local wall-clock time (a kept crash log's stamp) and ISO dates.
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 sha2 = "0.11"
 uuid = { version = "1", features = ["v4"] }
-# The path a file URL names (search_game_art.ts reads one with fileURLToPath).
+# The path a file URL names (search_game_art reads one as Node's fileURLToPath does).
 url = "2"
 
 [target.'cfg(windows)'.dependencies]

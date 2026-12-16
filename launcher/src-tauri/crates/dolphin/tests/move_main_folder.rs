@@ -1,5 +1,5 @@
-//! move_main_folder.test.ts: DolphinManager.moveMainFolder on real folders (Electron is a stand-in;
-//! the settings are the real SettingsManager on the case's own userData).
+//! DolphinManager::move_main_folder on real folders (the app is a stand-in; the settings are the real
+//! SettingsManager on the case's own userData).
 
 use futures::future::BoxFuture;
 use futures::FutureExt;

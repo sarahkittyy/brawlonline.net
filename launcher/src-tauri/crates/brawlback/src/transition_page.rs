@@ -1,10 +1,8 @@
 //! What the hand-over window shows while a Brawlback match takes the player from our game to
-//! Brawlback's Dolphin (transition_window.ts): the sidebar's Brawlback match box on its own, the
+//! Brawlback's Dolphin (transition_window.rs): the sidebar's Brawlback match box on its own, the
 //! same three lines in the same words (renderer/app/shell/queue_box.tsx BrawlbackMatchBox; a test
 //! there holds the two to each other). A plain page with nothing to load, so it is on the screen at
-//! once.
-//!
-//! The port of `transition_page.ts`.
+//! once. (launcher/src/dolphin/brawlback/transition_page.ts has the same words, for the page's tests.)
 
 use crate::types::{MatchPhase, BRAWLBACK_NAME};
 

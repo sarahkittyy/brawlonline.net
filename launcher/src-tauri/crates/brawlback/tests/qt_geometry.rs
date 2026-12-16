@@ -1,4 +1,4 @@
-//! qt_geometry.test.ts, case by case.
+//! Qt's saved window geometry (qt_geometry.rs), case by case.
 use ppo_brawlback::qt_geometry::{our_game_geometry, qt_geometry_rect, read_qt_geometry, write_qt_geometry, QtRect};
 
 // Our Dolphin's own Qt.ini, as QSettings wrote it: the main window at 960,460, 800 by 600.

@@ -1,6 +1,6 @@
-//! install_trees.json (made by install_trees.golden.ts from bundled_dolphin.ts, move_game_files.ts,
-//! main_folder.ts and local_installation.ts): the same steps on the same scratch folders must give
-//! the same answers, progress calls, log lines and trees.
+//! install_trees.json (the bundled Dolphin, the game files' moves, the main folder and a local
+//! installation, recorded): the same steps on the same scratch folders must give the recorded
+//! answers, progress calls, log lines and trees.
 
 use crate::{golden, js_number, whole_numbers};
 use crate::support::{join, write, TempDir};
@@ -103,7 +103,7 @@ impl Ctx {
     }
 }
 
-/// The script's `makeBundle`.
+/// The recording's `makeBundle`.
 fn make_bundle(dir: &str, version: &str, files: &[(&str, &str)], extra: Value) {
     let mut size = 0;
     for (rel, content) in files {
@@ -199,7 +199,7 @@ async fn move_step(c: &mut Ctx, name: &str, from: &str, to: &str, rename: Option
 
 #[cfg(windows)]
 #[tokio::test]
-async fn install_trees_match_the_typescript() {
+async fn install_trees_as_recorded() {
     let _globals = crate::CLOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut c = Ctx { root: TempDir::new("install-trees-"), steps: Vec::new() };
     let b = |c: &Ctx, name: &str| c.p(&format!("bundles/{name}"));
@@ -343,7 +343,7 @@ async fn install_trees_match_the_typescript() {
     let removed = remove_game_files(&m2f).await;
     let mut fields = Map::new();
     fields.insert("tree".into(), c.tree(&m2f));
-    // (The script sets `tree` inside the step and answers undefined: no `result` key.)
+    // (The recording sets `tree` inside the step and answers undefined: no `result` key.)
     match removed {
         Ok(()) => {
             let mut step = Map::new();

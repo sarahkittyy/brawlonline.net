@@ -160,7 +160,7 @@ fn run(fx: &Fixtures, case: &Value) -> Option<String> {
     let input = || fx.build(&case["in"]);
     let built = |key: &str, b: &[u8]| -> Option<String> {
         match case.get(key) {
-            Some(d) if *d != digest(b) => Some(format!("{key}: {}, the original {}", digest(b), d)),
+            Some(d) if *d != digest(b) => Some(format!("{key}: {}, expected {}", digest(b), d)),
             _ => None,
         }
     };
@@ -251,6 +251,6 @@ fn run(fx: &Fixtures, case: &Value) -> Option<String> {
 }
 
 #[test]
-fn sound_formats_give_what_the_original_gives() {
+fn sound_formats_give_what_was_recorded() {
     common::run_cases("sound.json", run);
 }

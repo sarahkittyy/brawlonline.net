@@ -1,5 +1,4 @@
-//! transition_window.ts has no test file of its own: these check the port's logic against what the
-//! original's code does, with a stand-in for the app's windows.
+//! The hand-over window's logic (transition_window.rs), with a stand-in for the app's windows.
 
 use ppo_brawlback::transition_window::*;
 use ppo_brawlback::types::{BrawlbackMatch, MatchPhase};

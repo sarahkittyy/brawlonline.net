@@ -1,6 +1,6 @@
 //! `Date.now()` and `new Date().toISOString()` for the files of this crate. The time can be
 //! fixed, so the golden tests (which compare files that hold a time, and folders named by one)
-//! run with the clock their TypeScript script had.
+//! run with the clock their recording had.
 
 use std::sync::atomic::{AtomicI64, Ordering};
 
@@ -33,8 +33,8 @@ pub fn fix_for_tests(ms: Option<i64>) {
     FIXED.store(ms.unwrap_or(UNSET), Ordering::Relaxed);
 }
 
-/// The date and time the FAT writer stamps new entries with: the fixed clock's, as local time (the
-/// original's `new Date()` with `Date` replaced), or the writer's own clock when not fixed.
+/// The date and time the FAT writer stamps new entries with: the fixed clock's, as local time, or
+/// the writer's own clock when not fixed.
 pub(crate) fn fat_now() -> Option<ppo_brawl_assets::fat32_writer::FatDateTime> {
     use chrono::{Datelike, TimeZone, Timelike};
     match FIXED.load(Ordering::Relaxed) {

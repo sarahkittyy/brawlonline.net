@@ -1,8 +1,8 @@
-//! A main endpoint's payload as the Electron launcher's handler had it: a structured clone of what
-//! the page sent, any value at all, read as JavaScript reads it. Not a file of the TypeScript: what
-//! a handler of setup.ts does with a value of another shape than its ipc.ts names, and what
-//! utils/ipc.ts's wrapper does after it, with V8's texts. For handlers registered with
-//! `Registry::handle_wire` (the bridge's value, where no payload and null are two things).
+//! An endpoint's payload: a structured clone of what the page sent, any value at all, read as
+//! JavaScript reads it: what a handler does with a value of another shape than its ipc.ts names,
+//! and what the endpoint wrapper (as utils/ipc.ts has it) does after it, with V8's texts. For
+//! handlers registered with `Registry::handle_wire` (the bridge's value, where no payload and null
+//! are two things).
 //!
 //! The bridge carries tagged (`JsValue::Other`), besides a BigInt, Map, Set, Error and bytes: a
 //! RegExp ("regexp", its `source` and `flags`), the wrapper objects ("booleanObject",
@@ -169,7 +169,7 @@ pub fn has_bigint(v: &JsValue) -> bool {
     }
 }
 
-/// utils/ipc.ts's wrapper: after the handler answered, the payload is written with
+/// The endpoint wrapper (utils/ipc.ts): after the handler answered, the payload is written with
 /// `JSON.stringify(payload || {})` for its hash, which throws for a BigInt anywhere in it and for
 /// an object that contains itself, whichever it meets first; the endpoint then rejects with that,
 /// after what the handler did. A falsy payload (0n) is `{}`.

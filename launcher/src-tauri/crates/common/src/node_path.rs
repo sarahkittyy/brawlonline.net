@@ -1,13 +1,13 @@
 //! Node's `path` (`join`, `normalize`, `resolve`, `relative`, `isAbsolute`, `extname`, `basename`,
 //! `dirname`, `sep`, `delimiter`), for Windows paths ([`win32`], [`Flavor::Win32`]) and POSIX ones
 //! ([`posix`], [`Flavor::Posix`]); the free functions are the running system's (`path.join`). As
-//! in the launcher's Node (20.19.1, Electron 34; tests/golden/node_path.json): the same answers
-//! character for character, which `std::path` does not give (Node compares Windows paths without
-//! case, keeps `..` handling textual, knows UNC roots and drive-relative paths). Not a file of the
-//! TypeScript: what `utils/is_subdirectory.ts` and other callers of `path.relative` stand on.
+//! in Node 20.19.1 (tests/golden/node_path.json): the same answers character for character, which
+//! `std::path` does not give (Node compares Windows paths without case, keeps `..` handling
+//! textual, knows UNC roots and drive-relative paths). `is_subdirectory` and other callers of
+//! `path.relative` stand on it; paths stored in the profile and the database are written so.
 //!
 //! Strings are handled as UTF-16, as in JavaScript: Node lower-cases Windows paths and then indexes
-//! the original with offsets found in the lower-cased text.
+//! the path as given with offsets found in the lower-cased text.
 
 const BACKSLASH: u16 = b'\\' as u16;
 const SLASH: u16 = b'/' as u16;
@@ -1217,7 +1217,7 @@ mod flavor_tests {
         assert_eq!(posix.basename("/a/b\\c.brep"), "b\\c.brep");
     }
 
-    /// tests/golden/node_path.json (node_path.golden.ts): Node 20.19.1's answers for the union of the
+    /// tests/golden/node_path.json, Node 20.19.1's recorded answers for the union of the
     /// paths ppo-replays and ppo-dolphin-base were checked with, both flavours.
     #[test]
     fn golden_node_path() {

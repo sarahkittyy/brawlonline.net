@@ -14,15 +14,13 @@
 //! - NULL session_id = standalone game
 //! - Non-NULL session_id = part of a session/set
 //!
-//! The port: a `...Record` is kysely's `Selectable` of a table (a row as it is read), a `New...`
-//! its `Insertable` (a row to add). Fields are the columns, by their names and in their order, so
-//! a record written as JSON is the row object the TypeScript had. In a `New...`, `None` is the
-//! TypeScript's `undefined`: the column is left to its default (NULL where it has none). The
-//! `Updateable` types (FileUpdate, GameUpdate, PlayerUpdate) were used by nothing and are not here.
+//! A `...Record` is a row of a table as it is read, a `New...` a row to add. Fields are the
+//! columns, by their names and in their order, so a record written as JSON is the row object the
+//! page gets. In a `New...`, `None` leaves the column to its default (NULL where it has none).
 //!
-//! Numbers: a column the TypeScript typed `number` is an `i64` here where the launcher only ever
-//! writes whole numbers (ids, frames, sizes), and an `f64` where it does not
-//! (`highlight_cache.mtime_ms`, a file time with a fraction).
+//! Numbers: a column is an `i64` where the launcher only ever writes whole numbers (ids, frames,
+//! sizes), and an `f64` where it does not (`highlight_cache.mtime_ms`, a file time with a
+//! fraction).
 
 use serde::{Deserialize, Serialize};
 

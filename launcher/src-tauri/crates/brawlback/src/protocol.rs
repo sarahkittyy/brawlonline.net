@@ -1,11 +1,11 @@
 //! What Brawlback's server and its Dolphin expect, as Brawlback's own client (v1.0.0,
 //! github.com/Brawlback-Team/brawlback-client) says it: the matchmaking messages (src/types.ts,
 //! src/api.ts), the game hash and the launch ticket (src-tauri/src/lib.rs,
-//! protocol/managed-launch-v1.schema.json). Pure functions only: brawlback.test.ts holds a ticket
-//! Brawlback's client wrote, and these must reproduce it.
+//! protocol/managed-launch-v1.schema.json). Pure functions only: the tests hold a ticket Brawlback's
+//! client wrote, and these must reproduce it.
 //!
-//! The port of `protocol.ts`. A message is what `JSON.parse` made of it (`JsValue`): a `match_found` or
-//! `match_probe` is handed on as the server's own object, every field kept, as the original casts it.
+//! A message is what `JSON.parse` made of it (`JsValue`): a `match_found` or `match_probe` is handed on
+//! as the server's own object, every field kept.
 
 use ppo_settings::js_json;
 use ppo_settings::js_value::{JsObject, JsValue};
@@ -238,7 +238,7 @@ fn lobby_json(l: &LobbySummary) -> Value {
 }
 
 impl ServerEvent {
-    /// The event as the original's object (key order, fields left out).
+    /// The event as the page gets it (key order, fields left out).
     pub fn to_json(&self) -> Value {
         let mut m = Map::new();
         let mut put = |k: &str, v: Value| {
@@ -538,7 +538,7 @@ pub struct SessionProposal {
     pub rollback_window_override: Option<f64>,
     pub frame_boundary: f64,
     pub controller_type: String,
-    /// The player's name tag and its controls (controls.ts), for a game that takes them; "" for none.
+    /// The player's name tag and its controls (controls.rs), for a game that takes them; "" for none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub controller_tag: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -628,7 +628,7 @@ fn codes_sha256(codes: &[u8], hashing: CodesHashing) -> String {
     }
 }
 
-/// The inputs of `session_fingerprint` (the original's `opts`).
+/// The inputs of `session_fingerprint`.
 pub struct FingerprintInput<'a> {
     pub game: &'a str,
     pub game_id: &'a str,
@@ -740,7 +740,7 @@ pub fn pplus_ticket_game() -> TicketGame {
 }
 
 /// The launch ticket Brawlback's Dolphin reads (`--brawlback-ticket`, Managed Launch V1, netplay): the
-/// object the original builds, in its key order (`input_delay_override` and `rollback_window_override` only
+/// object in its key order (`input_delay_override` and `rollback_window_override` only
 /// when there).
 #[derive(Debug, Clone, PartialEq)]
 pub struct LaunchTicket(pub JsObject);

@@ -1,4 +1,4 @@
-//! tests/player_repository_search.test.ts, case by case ("PlayerRepository.searchPlayers").
+//! PlayerRepository.searchPlayers.
 
 mod common;
 

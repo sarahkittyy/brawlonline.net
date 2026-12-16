@@ -1,11 +1,11 @@
-//! tests/golden/payload.json (made by payload.golden.ts from setup.ts): the 8 endpoints given payloads of every
-//! wrong shape, with the catalog down and no game on disk: the same answers as the bridge sends
-//! them or the rejection's text, events, calls of the managers, URLs fetched, folders opened and
-//! log lines.
+//! tests/golden/payload.json (recorded): the 8 endpoints given payloads of every wrong shape,
+//! with the catalog down and no game on disk: the recorded answers as the bridge sends them or the
+//! rejection's text, events, calls of the managers, URLs fetched, folders opened and log lines.
 //!
-//! One thing the golden file has that the port cannot give, compared as named here: a Date's text
-//! names its zone by the IANA name (V8: ICU's long name). A null payload is compared with the
-//! original's step for null (the handlers take the bridge's value, where null is not undefined).
+//! One thing the golden file has that this launcher does not give, compared as named here: a
+//! Date's text names its zone by the IANA name (V8: ICU's long name). A null payload is compared
+//! with the recorded step for null (the handlers take the bridge's value, where null is not
+//! undefined).
 
 use crate::common::{response, TempDir};
 use futures::future::BoxFuture;
@@ -96,7 +96,7 @@ fn without_zone_names(text: &str) -> String {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_endpoints_take_any_payload_as_the_original_did() {
+async fn the_endpoints_take_any_payload_as_recorded() {
     // Paths in the answers have the system's separator: the file made on this system.
     let file = format!("{}/tests/golden/{}", env!("CARGO_MANIFEST_DIR"), ppo_common::testing::platform_golden("payload.json"));
     let g: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();

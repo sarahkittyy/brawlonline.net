@@ -1,5 +1,5 @@
-//! updates.test.ts (install.ts' releaseSettings, checkedSettings, isReleaseAsset, latestRelease,
-//! platformPackage).
+//! Brawlback's updates (install.rs' release_settings, checked_settings, is_release_asset,
+//! latest_release, platform_package).
 
 use ppo_brawlback::install::*;
 use ppo_brawlback::jsv;

@@ -1,8 +1,8 @@
-//! server_api.ts: Brawlback's server over HTTP (its client's src/api.ts): the session made from a
-//! sign-in code, the profile, and the one-use ticket a WebSocket connection is opened with.
+//! Brawlback's server over HTTP (its client's src/api.ts): the session made from a sign-in code, the
+//! profile, and the one-use ticket a WebSocket connection is opened with.
 //!
-//! The `fetch` the original is given is [`HttpFetch`]; [`NodeHttp`] is Node's (ppo-accounts'
-//! `fetch`, which asks as Node's does).
+//! The requests go through an [`HttpFetch`]; [`NodeHttp`] asks as Node's `fetch` does (ppo-http's
+//! undici), so Brawlback's server sees the same requests from every launcher version.
 
 use crate::jsv;
 use crate::types::BrawlbackAccount;
@@ -20,20 +20,20 @@ pub const BRAWLBACK_SERVER: &str = "wss://mm.brawlback.gg";
 /// How long Brawlback's server has to answer a sign-in.
 pub const SESSION_TIMEOUT_MS: u64 = 20_000;
 
-/// `fetch(url, { method, headers, body, signal: AbortSignal.timeout(ms) })` as the original calls it.
+/// `fetch(url, { method, headers, body, signal: AbortSignal.timeout(ms) })`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HttpRequest {
     pub url: String,
-    /// "GET" when the original gives none.
+    /// "GET" when none is given.
     pub method: &'static str,
-    /// In the original's order and case.
+    /// In the order and case they are sent.
     pub headers: Vec<(String, String)>,
     pub body: Option<String>,
     pub timeout_ms: Option<u64>,
 }
 
 /// The answer: its status and its body read whole (`Err` when reading it threw: `response.json()`
-/// then fails, which the original takes as `{}`).
+/// then fails, which is taken as `{}`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HttpResponse {
     pub status: u16,
@@ -52,7 +52,7 @@ pub trait HttpFetch: Send + Sync {
 }
 
 /// Node's `fetch` (`ppo_common::node_fetch`, ppo-http's undici: the request as Node's fetch writes it, the
-/// headers in the original's order and case; `AbortSignal.timeout(ms)` over the answer and its body).
+/// headers in their order and case; `AbortSignal.timeout(ms)` over the answer and its body).
 #[derive(Default)]
 pub struct NodeHttp;
 

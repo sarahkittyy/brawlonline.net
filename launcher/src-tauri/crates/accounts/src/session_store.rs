@@ -1,4 +1,4 @@
-//! accounts/session_store.ts.
+//! `sessions.json`: the stored session token of each signed-in account (format in the crate's docs).
 
 use crate::types::Js;
 use ppo_common::node_error::NodeError;
@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex};
 
 const LOG: Scope = Scope::new("accounts/sessions");
 
-/// Encrypts/decrypts at rest. In the app this is Electron's `safeStorage`
-/// ([`crate::safe_storage::SafeStorage`]). An `Err` is the thrown error's message.
+/// Encrypts/decrypts at rest. In the app this is [`crate::safe_storage::SafeStorage`]. An `Err` is
+/// the error's message.
 pub trait Cipher: Send + Sync {
     fn is_encryption_available(&self) -> bool;
     fn encrypt_string(&self, plain: &str) -> Result<Vec<u8>, String>;
@@ -20,8 +20,8 @@ pub trait Cipher: Send + Sync {
 }
 
 /// Stores one opaque session token per account, the way Firebase persisted its refresh tokens for
-/// Slippi's multi-account login. Tokens are encrypted with the OS keychain (Electron safeStorage)
-/// when it is available.
+/// Slippi's multi-account login. Tokens are encrypted with the OS key store (as Electron's
+/// safeStorage does) when it is available.
 ///
 /// The file: `{ "version": 1, "sessions": { "<uid>": "<token>" } }`, each token prefixed `enc:`
 /// (base64 of the OS-encrypted bytes) or `plain:`.
@@ -41,8 +41,7 @@ impl SessionStore {
     }
 
     /// Reads the file now, synchronously (it is tiny), at start before the app is ready (only
-    /// decrypting a token needs it). An async read's callback runs only once Electron's message loop
-    /// does, after the window's creation: the first request after ready waited ~80 ms for its token.
+    /// decrypting a token needs it), so the first request after ready does not wait for the file.
     pub fn load_sync(&self) {
         let mut cache = self.cache.lock().unwrap();
         if cache.is_none() {
@@ -91,8 +90,8 @@ impl SessionStore {
     fn encode(&self, token: &Js) -> Result<String, String> {
         if let Some(cipher) = self.cipher.as_ref().filter(|cipher| cipher.is_encryption_available()) {
             let Some(token) = token.as_str() else {
-                // What Electron says to a value that is no text (seen with the launcher's
-                // Electron: it names undefined and null, and nothing for a number or an object).
+                // What safeStorage says to a value that is no text: it names undefined and null,
+                // and nothing for a number or an object.
                 let named = match &token.0 {
                     None => "undefined",
                     Some(Value::Null) => "null",
@@ -127,12 +126,11 @@ impl SessionStore {
         f(cache.get_or_insert_with(|| read_session_file(&self.file_path)))
     }
 
-    /// `_save`: `mkdir(dir, { recursive: true })`, `writeFile(tmp, JSON.stringify(...), { mode: 0o600 })`,
-    /// `rename(tmp, file)`, each a step of its own on a worker thread (Node's thread pool), with
-    /// Node's error texts. The text is made from the sessions as they are once the folder is made
-    /// (the original's `JSON.stringify` runs after `await mkdir`), so it holds what other calls
-    /// changed meanwhile. Saves are not kept apart, as in the original: two at once share the one
-    /// `.tmp` file, and when the first rename has taken it the second fails (ENOENT, `rename`).
+    /// Makes the folder, writes `<file>.tmp` (mode 0600) and renames it over the file, each a step of
+    /// its own on a worker thread, with Node's error texts. The text is made from the sessions as
+    /// they are once the folder is made, so it holds what other calls changed meanwhile. Saves are
+    /// not kept apart: two at once share the one `.tmp` file, and when the first rename has taken it
+    /// the second fails (ENOENT, `rename`).
     async fn save(&self) -> Result<(), String> {
         let dir = match self.file_path.parent() {
             Some(dir) if !dir.as_os_str().is_empty() => dir.to_path_buf(),
@@ -150,11 +148,10 @@ impl SessionStore {
     }
 }
 
-/// The wait of `await this._load()`, with which get, set and delete begin in the original even when the
-/// file has been read (`_load` is an async function: its answer comes on the microtask queue). The caller
-/// gives way once here and is taken up again at once, behind what was already ready to run (not after
-/// I/O). accounts_manager.ts' prefetchAtStart counts on it: `me` waits here while `publicUser`'s request
-/// is started.
+/// The wait with which get, set and delete begin even when the file has been read. The caller gives
+/// way once here and is taken up again at once, behind what was already ready to run (not after
+/// I/O). `AccountsManager::prefetch_at_start` counts on it: `me` waits here while `publicUser`'s
+/// request is started.
 async fn loaded() {
     let mut waited = false;
     std::future::poll_fn(|cx| {

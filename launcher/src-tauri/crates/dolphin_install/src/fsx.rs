@@ -1,6 +1,6 @@
 //! Node's `fs.promises` calls as this crate's files make them, each failing with Node's error
 //! (`ENOENT: no such file or directory, scandir 'C:\x'`: the code, the syscall's name and the
-//! path) so that `err.code` branches and messages in log lines are the original's.
+//! path), which `err.code` branches and messages in log lines read.
 
 use crate::error::{ErrorKind, InstallError, InstallResult};
 use ppo_common::node_fs;
@@ -172,7 +172,7 @@ pub(crate) async fn read_file(file: &str) -> InstallResult<Vec<u8>> {
 }
 
 /// `fs.promises.readFile(file, "utf8")`: bytes that are not UTF-8 become U+FFFD, and a byte
-/// order mark stays (JSON.parse then refuses the text, as in the original).
+/// order mark stays (JSON.parse then refuses the text).
 pub(crate) async fn read_text(file: &str) -> InstallResult<String> {
     Ok(String::from_utf8_lossy(&read_file(file).await?).into_owned())
 }

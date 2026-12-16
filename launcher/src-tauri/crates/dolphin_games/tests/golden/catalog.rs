@@ -1,6 +1,6 @@
-//! catalog.json.gz (made by catalog.golden.ts from catalog.ts): parseCatalog, parseCatalogIcons
-//! and parseCatalogHome over the same texts must give the same games (or error), icons and chips,
-//! key order included; catalogGameName and the constants the same values.
+//! catalog.json.gz (the catalog's parsers, recorded): parseCatalog, parseCatalogIcons and
+//! parseCatalogHome over the same texts must give the recorded games (or error), icons and chips,
+//! key order included; catalogGameName and the constants the recorded values.
 
 use crate::{golden, Diffs};
 use ppo_dolphin_games::catalog::{
@@ -8,14 +8,13 @@ use ppo_dolphin_games::catalog::{
 };
 use serde_json::Value;
 
-/// Ids whose shown name in the original is a property of Object.prototype (a function, or the
-/// prototype itself), which the port does not give (PORT_NOTES.md, Deviations).
+/// Ids whose recorded shown name is a property of Object.prototype (a function, or the prototype
+/// itself): this launcher shows the catalog's name (a decided behaviour, see lib.rs).
 const OBJECT_PROTOTYPE_NAMES: [&str; 5] = ["constructor", "__proto__", "toString", "hasOwnProperty", "valueOf"];
 
 #[test]
-fn catalog_answers_as_catalog_ts() {
-    // (A big stack: js_json::parse recurses, and one text has 5,000 brackets, which V8 reads; see
-    // PORT_NOTES.md, Needs from others.)
+fn catalog_answers_as_recorded() {
+    // (A big stack: js_json::parse recurses, and one text has 5,000 brackets, which V8 reads.)
     std::thread::Builder::new().stack_size(256 << 20).spawn(run).unwrap().join().unwrap();
 }
 
@@ -27,7 +26,7 @@ fn run() {
     for n in g["names"].as_array().unwrap() {
         let id = n["id"].as_str().unwrap();
         if OBJECT_PROTOTYPE_NAMES.contains(&id) {
-            // (SHOWN_NAMES[id] is Object.prototype's own: PORT_NOTES.md, Deviations.)
+            // (The recorded name is Object.prototype's own.)
             continue;
         }
         diffs.check(id, "catalogGameName", &serde_json::to_string(&catalog_game_name(id, "Its Name")).unwrap(), &n["shown"].to_string());
@@ -38,7 +37,7 @@ fn run() {
         let json = c["json"].as_str().unwrap();
         let base = c["base"].as_str().unwrap();
         if name.starts_with("id \"constructor\"") {
-            // (The game's name is the function Object: PORT_NOTES.md, Deviations.)
+            // (The recorded game's name is the function Object.)
             continue;
         }
         match (parse_catalog(json, base), c.get("games")) {

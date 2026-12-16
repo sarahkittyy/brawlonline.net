@@ -1,8 +1,8 @@
-//! pplus_builds.ts: which Project+ release a player's SD card is on. P+ writes no version on the
+//! Which Project+ release a player's SD card is on. P+ writes no version on the
 //! card that tells its releases apart (info.xml says "3.2" on both v3.2.0 and v3.2.1), so a card is
 //! known by the sha256 of its /Project+/NETPLAY.GCT, the netplay codeset every release changes.
-//! pplus_build_fingerprints.json lists every release of P+'s GitHub repository (made by
-//! pplus_builds_cli.ts).
+//! data/pplus_build_fingerprints.json lists every release of P+'s GitHub repository (made from
+//! its releases' cards).
 //!
 //! Play refuses a card on another release than the launcher's (bug report #74, 2026-10-21: a player
 //! had made their P+ v3.1.5-2601 folder the game files folder, and every game desynced): the player
@@ -16,7 +16,7 @@ use ppo_brawl_assets::fat32::FatImage;
 use serde::Deserialize;
 use std::sync::OnceLock;
 
-/// pplus_build_fingerprints.json, read where the TypeScript has it.
+/// The fingerprints of P+'s releases.
 const BUILDS: &str = include_str!("../data/pplus_build_fingerprints.json");
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

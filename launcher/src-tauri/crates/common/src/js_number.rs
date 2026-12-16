@@ -1,5 +1,4 @@
-//! A JavaScript number in JSON text, as `JSON.stringify` writes it. Not a file of the TypeScript.
-//! (From ppo-dolphin-base's `JsNumber`, moved here so that the crates share one.)
+//! A JavaScript number in JSON text, as `JSON.stringify` writes it.
 //!
 //! serde_json writes an `f64` its own way: `1.0` for 1 (a server that reads an integer refuses
 //! that), `-0.0` for -0, `5e-6` for 0.000005, `1.2345678901234568e20` for 123456789012345680000.

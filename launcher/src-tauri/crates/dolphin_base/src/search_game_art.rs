@@ -1,12 +1,12 @@
-//! launcher/src/dolphin/search_game_art.ts
-//!
 //! A search game's picture (the server's `look.art`, or one the launcher made of a mod's own
 //! files) as a file the game can draw as its search screen's banner: a PNG no larger than the
 //! banner needs, since the game decodes it on a thread and uploads it to the GPU while the menu
 //! runs. Kept beside the hand-off file; the hand-off names it.
 //!
-//! The picture itself is Electron's there (`nativeImage`: decoded, scaled and written as PNG by
-//! Chromium) and its download Electron's `net.fetch`: here both are the host's (`SearchGameArtHost`).
+//! The picture's decoding, scaling and PNG writing and its download are the host's
+//! (`SearchGameArtHost`, `ArtImage`). The file's name holds a hash of the PNG's bytes, so another
+//! encoder gives another name for the same picture; the game only needs the name to change when
+//! the picture does.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -34,7 +34,7 @@ pub struct ArtResponse {
     pub body: Vec<u8>,
 }
 
-/// Electron's `NativeImage`, what this file asks of it.
+/// A decoded picture, what this file asks of it (empty, size, resize at "best", PNG bytes).
 pub trait ArtImage: Send {
     fn is_empty(&self) -> bool;
     /// `getSize()`: width and height.
@@ -134,7 +134,7 @@ fn whatwg_file_pathname(input: &str, path: &str) -> String {
     path
 }
 
-/// Node's `fileURLToPath(url)` (url.js, Node 20 as in the launcher's Electron): the WHATWG reading of
+/// Node's `fileURLToPath(url)` (url.js, Node 20): the WHATWG reading of
 /// the URL (`new URL`), then Windows' `getPathFromURLWin32` or POSIX's `getPathFromURLPosix`.
 pub fn file_url_to_path(url: &str) -> DolphinResult<String> {
     let parsed = url::Url::parse(url).map_err(|_| DolphinError { message: "Invalid URL".into(), code: Some("ERR_INVALID_URL"), name: Some("TypeError") })?;

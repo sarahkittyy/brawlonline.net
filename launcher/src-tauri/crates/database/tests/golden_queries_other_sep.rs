@@ -1,4 +1,4 @@
-//! The repositories against the TypeScript's answers for the other kind of system: on Windows the
+//! The repositories against the recorded answers for the other kind of system: on Windows the
 //! queries of a system whose folders are joined with "/", elsewhere those of Windows. In a test
 //! binary of its own, because the separator is set for the whole process.
 

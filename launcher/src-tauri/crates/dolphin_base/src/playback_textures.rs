@@ -1,5 +1,3 @@
-//! launcher/src/dolphin/playback_textures.ts
-//!
 //! Custom textures in the playback Dolphin (replays, highlights, spectating, renders). It has its
 //! own User folder (`<userData>/playback/User`, render: `<userData>/render/User`), so it read HD
 //! textures only from that folder's `Load/Textures`, which starts empty, with Graphics' custom
@@ -20,8 +18,8 @@ pub struct PlaybackTextures {
     pub prefetch: Option<bool>,
 }
 
-/// mods/mod_textures.ts `readHiresTexturesSetting` and `readCacheHiresTexturesSetting`, which
-/// `findPlaybackTextures` imports: given by the mods crate (PORT_NOTES.md, "Needs from others").
+/// The netplay Dolphin's custom texture settings (`HiresTextures`, `CacheHiresTextures`), read by
+/// the mods crate, which gives this.
 pub trait GfxTextureSettings: Send + Sync {
     /// `[Settings] HiresTextures` in the GFX.ini of the User folder `user_folder`: true or false as
     /// written there, or `None` when it isn't.

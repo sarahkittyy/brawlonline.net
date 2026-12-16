@@ -1,4 +1,4 @@
-//! launcher/src/dolphin/dolphin_tool.ts
+//! DolphinTool, next to the Dolphin executable: run with a timeout, in a scratch User folder.
 
 use crate::error::{DolphinError, DolphinResult};
 use crate::from_others::remove_tree;

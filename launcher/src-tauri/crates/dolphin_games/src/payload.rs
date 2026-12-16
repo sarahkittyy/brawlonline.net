@@ -1,14 +1,13 @@
-//! A payload as the Electron launcher's main process had it: a structured clone of what the page
-//! sent, any value at all, which the endpoints' code takes as JavaScript takes it (a property of a
-//! number is `undefined`, a template literal writes a value's `String`, Node's path functions
-//! refuse what is no text). Not a file of the TypeScript: what setup.ts's handlers and the
-//! games manager's methods they call do with a value of another shape than ipc.ts names, with V8's
-//! and Node's texts. Checked by tests/golden/payload.rs against tests/golden/payload.json. (The
-//! same reads as ppo-dolphin-mods' payload.rs, which depends on this crate.)
+//! A payload as the endpoints get it: a structured clone of what the page sent, any value at all,
+//! which the endpoints take as JavaScript takes it (a property of a number is `undefined`, a
+//! template literal writes a value's `String`, a path function refuses what is no text). What the
+//! handlers and the games manager's methods they call do with a value of another shape than
+//! ipc.ts names, with V8's and Node's texts. Checked by tests/golden/payload.rs against
+//! tests/golden/payload.json. (The same reads as ppo-dolphin-mods' payload.rs, which depends on
+//! this crate.)
 //!
-//! The texts that name a variable are those of the launcher's bundle (release/app/dist/main/app.js,
-//! esbuild's minified names: `e.trim is not a function`), which the Electron launcher runs; run from
-//! the TypeScript the names are the source's.
+//! The texts that name a variable use the short names the page has always been answered with
+//! (`e.trim is not a function`).
 
 use ppo_common::js::number_to_string;
 use ppo_common::js_date;
@@ -21,7 +20,7 @@ use ppo_ipc::IpcError;
 type Thrown<T> = Result<T, IpcError>;
 
 /// The payload as a handler's code had it: the handlers are registered with `handle_wire`, so this
-/// is the bridge's value, where no payload (undefined) and null are two things, as in Electron.
+/// is the bridge's value, where no payload (undefined) and null are two things.
 pub fn of(payload: &Value) -> JsValue {
     JsValue::from_wire(payload)
 }
@@ -77,7 +76,7 @@ pub fn destructure(v: &JsValue, key: &str) -> Thrown<JsValue> {
 }
 
 /// `new Date(ms).toString()` with the zone's IANA name in the parentheses (V8 writes ICU's long
-/// name there, "Central European Standard Time", which is not made here: PORT_NOTES.md).
+/// name there, "Central European Standard Time", which is not made here).
 pub fn date_text(ms: f64) -> String {
     let tz = js_date::local_zone();
     let Some(f) = js_date::local_fields(ms, &tz) else {
@@ -214,9 +213,9 @@ pub fn has_bigint(v: &JsValue) -> bool {
     }
 }
 
-/// utils/ipc.ts's wrapper: after the handler answered, the payload is written with
-/// `JSON.stringify` for its hash, which throws for a BigInt anywhere in it; the endpoint then
-/// rejects with that. It writes `payload || {}`: a falsy payload (0n) is written as `{}`, no error.
+/// The endpoints' wrapper (as utils/ipc.ts has it): after the handler answered, the payload is
+/// written with `JSON.stringify` for its hash, which throws for a BigInt anywhere in it; the
+/// endpoint then rejects with that. It writes `payload || {}`: a falsy payload (0n) is written as `{}`, no error.
 pub fn hashed<T>(payload: &JsValue, answer: T) -> Thrown<T> {
     // (A BigInt, or an object that contains itself, whichever JSON.stringify meets first.)
     match ppo_common::js_payload::json_failure(payload) {

@@ -1,6 +1,6 @@
-//! brawl_save.json (made by brawl_save.golden.ts): ensureBrawlSave from the same saves and
-//! templates, with the same clock, must leave the same files and answer and log the same; the pure
-//! functions must answer the same over the same inputs.
+//! brawl_save.json (recorded): ensureBrawlSave from the same saves and templates, with the same
+//! clock, must leave the recorded files and answer and log as recorded; the pure functions must
+//! give the recorded answers over the same inputs.
 
 use crate::support::{join, TempDir};
 use crate::{base64, golden};
@@ -114,7 +114,7 @@ fn walk(at: &str, rel: &str, out: &mut Vec<Value>) {
 }
 
 #[tokio::test]
-async fn brawl_save_matches_the_typescript() {
+async fn brawl_save_as_recorded() {
     let _clock = crate::CLOCK.lock().unwrap_or_else(|e| e.into_inner());
     let expected = golden("brawl_save.json");
     clock::fix_for_tests(Some(expected["clock"].as_i64().unwrap()));
@@ -211,7 +211,7 @@ async fn brawl_save_matches_the_typescript() {
     }
     clock::fix_for_tests(None);
 
-    // The pure functions, over the script's inputs.
+    // The pure functions, over the recording's inputs.
     let want: Vec<Value> = expected["steps"].as_array().unwrap().clone();
     let pure = |name: &str| want.iter().find(|s| s["name"] == name).unwrap().clone();
     let mut lacks = pure("lacksUnlocksOf");

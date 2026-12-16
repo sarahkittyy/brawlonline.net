@@ -1,5 +1,5 @@
 //! `default_exec` through `DiscIsoSource::read` against tests/golden/exec.json: programs that do not start, fail,
-//! succeed, or print more than 16 MiB, as the original's `execFile` ran them (Windows only, as the script).
+//! succeed, or print more than 16 MiB, as Node's `execFile` runs them (Windows only, as the recording).
 
 use ppo_brawl_assets::sources::{DiscIsoOptions, DiscIsoSource, GameFileSource};
 use serde_json::{json, Value};
@@ -30,7 +30,7 @@ fn repeated(text: &str, start: &str, line: &str, mask: &dyn Fn(&str) -> String) 
 }
 
 #[test]
-fn programs_that_do_not_start_fail_or_print_too_much_say_what_the_original_says() {
+fn programs_that_do_not_start_fail_or_print_too_much_say_what_was_recorded() {
     let tmp = TempDir::new("exec-golden-");
     let dir = path_text(tmp.path());
     let mask = |s: &str| s.replace(&dir, "<dir>");
@@ -73,7 +73,7 @@ fn programs_that_do_not_start_fail_or_print_too_much_say_what_the_original_says(
         (common::canon(&got) != common::canon(want)).then(|| {
             let mut text = common::canon(&got);
             text.truncate(600);
-            format!("gave {text}, the original gave {}", common::canon(want))
+            format!("gave {text}, expected {}", common::canon(want))
         })
     });
 }

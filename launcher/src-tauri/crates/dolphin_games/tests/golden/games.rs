@@ -1,5 +1,5 @@
-//! games.json.gz (made by games.golden.ts from games.ts): the same scenarios on a scratch folder,
-//! the same files served by the same stand-in, the clock fixed, must give the same answers or
+//! games.json.gz (the games store's scenarios, recorded): the same scenarios on a scratch folder,
+//! the same files served by the same stand-in, the clock fixed, must give the recorded answers or
 //! errors, states sent, games told, log lines, requests and trees on disk.
 
 use crate::blobs::{blobs_of, Blobs};
@@ -38,7 +38,7 @@ struct StandIn {
 impl StandIn {
     fn answer(&self, request: &Request<'_>) -> InstallResult<Response> {
         let url = request.url.to_owned();
-        // (undici asks with these two for `cache: "no-store"`: written as the original's init has it.)
+        // (undici asks with these two for `cache: "no-store"`: written as the recorded requests have them.)
         let no_store = request.headers.iter().any(|(n, v)| n.eq_ignore_ascii_case("pragma") && v == "no-cache");
         let headers: Vec<(String, String)> = request
             .headers
@@ -196,7 +196,7 @@ async fn call(ctx: &Ctx, games: &Games, method: &str, args: &[Value]) -> Value {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn games_scenarios_as_games_ts() {
+async fn games_scenarios_as_recorded() {
     let g = golden("games.json.gz");
     let blobs = Arc::new(blobs_of(g["blobs"].as_object().unwrap()));
     let tmp = TempDir::new("games-golden-");
@@ -302,8 +302,8 @@ async fn games_scenarios_as_games_ts() {
         let check = |diffs: &mut Diffs, what: &str, got: Value, key: &str| diffs.check(&name, what, &norm(got).to_string(), &norm(step[key].clone()).to_string());
         check(&mut diffs, "result", result, "result");
         // A state sent takes the job and error as they are when its disk reads end, while the
-        // download goes on (`job: this.job` after the awaits, in both): which progress a state shows is
-        // timing, in the original too. The number of states sent and the rest of each are checked,
+        // download goes on: which progress a state shows is timing, in the recording too. The
+        // number of states sent and the rest of each are checked,
         // the queue too (which installs wait is not timing: an id waits from its call until the one
         // before it has sent its last state).
         // So is the entry of a game this step installs: its installed.json read before or after it is

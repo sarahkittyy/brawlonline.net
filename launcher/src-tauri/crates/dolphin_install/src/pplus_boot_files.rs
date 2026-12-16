@@ -1,4 +1,4 @@
-//! pplus_boot_files.ts: what a mod of Project+ needs of P+'s release when the client is switched
+//! What a mod of Project+ needs of P+'s release when the client is switched
 //! to it (the logo's menu; docs/design/pplus-mods.md §8): P+'s two launcher DOLs (a P+Ex build,
 //! Cobalt, boots from P+'s Netplay Launcher) and the Brawl save template, not P+'s 2 GB card. They
 //! are read out of the pinned release zip by Range requests (about 17 MB of its 1.85 GB) and

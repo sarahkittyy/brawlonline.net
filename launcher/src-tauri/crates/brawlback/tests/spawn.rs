@@ -1,4 +1,4 @@
-//! How the Brawlback module starts its Dolphin, against the original (tests/golden/spawn.golden.ts): the
+//! How the Brawlback module starts its Dolphin, against recorded reference data (tests/golden/spawn.json): the
 //! stand-in program (ppo-common's node_probe, built as this crate's `ppo-brawlback-probe`) as the Dolphin
 //! sees the same command line, environment, working folder, start-up flags, handles, console and job, and
 //! validate_ticket, disc_md5 (with NodeExecFile) and a match's spawn (r#match::node_spawn) answer the same.

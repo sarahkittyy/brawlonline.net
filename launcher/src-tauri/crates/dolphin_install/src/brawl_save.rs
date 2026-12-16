@@ -1,4 +1,4 @@
-//! brawl_save.ts: gives the netplay NAND a Brawl save before Play boots P+, so P+ never asks
+//! Gives the netplay NAND a Brawl save before Play boots P+, so P+ never asks
 //! "Create save file for Project+?".
 //!
 //! Brawl's boot save check (sora_menu_boot, muBootNandTask) opens that prompt whenever the NAND
@@ -119,7 +119,7 @@ pub enum BrawlSaveResult {
 }
 
 impl BrawlSaveResult {
-    /// The TypeScript's `action`: "present", "seeded" or "no-template".
+    /// The `action` text: "present", "seeded" or "no-template".
     pub fn action(&self) -> &'static str {
         match self {
             BrawlSaveResult::Present { .. } => "present",
@@ -179,7 +179,7 @@ async fn move_to_backup(dir: &str, backup_root: &str) -> InstallResult<String> {
     Ok(backup)
 }
 
-/// What [`ensure_brawl_save`] is told (the TypeScript's options object).
+/// What [`ensure_brawl_save`] is told.
 pub struct EnsureBrawlSave<'a> {
     pub nand_root: &'a str,
     pub template_roots: &'a [String],

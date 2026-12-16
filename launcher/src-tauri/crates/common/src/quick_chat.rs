@@ -1,5 +1,3 @@
-//! common/quick_chat.ts.
-//!
 //! Quick chat (docs/design/quick-chat.md; Settings > Social): 16 messages sent with a GameCube
 //! controller's D-pad on the online CSS. The first press opens that direction's group of four, the
 //! second sends the message in its direction. Everyone starts with DEFAULT_QUICK_CHAT (Slippi's 16,

@@ -1,7 +1,5 @@
-//! leftover_makers.ts.
-//!
 //! What an earlier launcher's snapshot makers left behind, cleared once at the start (manager.startSnapshotMakers),
-//! before this launcher runs a maker of its own. Until maker_process.ts, a maker the launcher was running when it quit
+//! before this launcher runs a maker of its own. Before maker_process, a maker the launcher was running when it quit
 //! ran on unseen, and on Linux and macOS EmissaryRecomp v0.7.18 and earlier (launchers 0.2.42 and 0.2.43, which ran
 //! them there before the `switchSnapshots` check) never stopped by itself: one ran for days and wrote 56 GiB into its
 //! console.log (board card, 2026-12-15). Such a process runs until the PC restarts, and while it runs the space of a
@@ -117,8 +115,8 @@ pub fn parse_ps(stdout: &str) -> Vec<ProcessInfo> {
     out
 }
 
-/// The processes run from one of `folders` (a maker's), never this one (`self_pid`: the original's
-/// `process.pid` default, [`own_pid`]).
+/// The processes run from one of `folders` (a maker's), never this one (`self_pid`: [`own_pid`]
+/// for this process).
 pub fn leftover_makers(processes: &[ProcessInfo], folders: &[String], self_pid: f64) -> Vec<ProcessInfo> {
     let sep = node_path::sep();
     let marks: Vec<String> = folders.iter().map(|f| format!("{}{sep}", node_path::resolve(&[f.as_str()]))).collect();
@@ -199,7 +197,7 @@ mod windows {
 }
 
 /// Kills the leftover makers run from `folders` and waits (up to 3 s) for them to be gone. How many there were.
-/// `list`: the processes (the original's default `() => listProcesses()`: `list_processes(process_platform())`).
+/// `list`: the processes (the launcher's: `list_processes(process_platform())`).
 pub async fn end_leftover_makers(
     folders: &[String],
     log: &(dyn Fn(&str) + Send + Sync),
@@ -269,7 +267,7 @@ async fn consider(file: &str, own: bool, limit: u64, now: f64, log: &(dyn Fn(&st
 
 /// Deletes the log files over `limit` bytes in each Logs folder of `roots` and its run folders (one level down).
 /// `own`: the player's own folders, where a file written in the last minute is left (a game may be running).
-/// The bytes freed. (The original's defaults: `limit` [`LEFTOVER_LOG_BYTES`], `now` `Date.now()`.)
+/// The bytes freed. (The launcher passes `limit` [`LEFTOVER_LOG_BYTES`] and `now` `Date.now()`.)
 pub async fn delete_oversized_logs(roots: &[LogRoot], log: &(dyn Fn(&str) + Send + Sync), limit: u64, now: f64) -> u64 {
     let mut freed = 0u64;
     for LogRoot { folder, own } in roots {

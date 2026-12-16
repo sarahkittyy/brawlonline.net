@@ -1,4 +1,4 @@
-//! common/preconditions.ts.
+//! Checks that end a call with an error when they fail.
 // Based on tiny-invariant
 // https://github.com/alexreardon/tiny-invariant/blob/619da0f9119558cd57aeff1ba5d022cad74f9bc7/src/tiny-invariant.ts
 

@@ -1,5 +1,3 @@
-//! common/brawl_link.ts.
-//!
 //! `brawlonline://` links (docs/rulesets-protocol.md §4). The website's `/r/<code>` page opens
 //! `brawlonline://room/create?ruleset=<code>`: the launcher makes the code the account's remembered
 //! ruleset and creates a room with it, as Home's Create room does; `&private=1` (the page's CREATE

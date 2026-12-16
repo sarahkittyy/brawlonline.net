@@ -1,6 +1,5 @@
-//! Node's `fs/promises` file handles as pack.ts and card_files.ts use them (`open`, positional
-//! `read` and `write`, `truncate`, `sync`, `stat`), each call on a blocking thread. Not a file of
-//! the TypeScript.
+//! File handles as the packs and card files use them (`open`, positional `read` and `write`,
+//! `truncate`, `sync`, `stat`, with Node's error texts), each call on a blocking thread.
 
 use crate::error::{io, io_call, GamesError, GamesResult};
 use ppo_brawl_assets::fat32::{read_at, write_at};

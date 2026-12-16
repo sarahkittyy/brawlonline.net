@@ -1,6 +1,6 @@
 //! What a program started by the launcher sees of how it was started, for the spawn golden
-//! (tests/golden/spawn.golden.ts starts it with Node's spawn, tests/port/node_spawn.rs with
-//! `node_spawn::spawn`). Never a real program of the launcher's.
+//! (tests/golden/spawn.json has what it saw when Node's spawn started it, tests/cases/node_spawn.rs
+//! starts it with `node_spawn::spawn`). Never a real program of the launcher's.
 //!
 //! It writes JSON to the file named by `PPO_PROBE_OUT`: its raw command line (`GetCommandLineW`),
 //! its working folder, its environment block's names in their order (the values of those starting

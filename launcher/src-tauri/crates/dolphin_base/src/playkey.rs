@@ -1,4 +1,4 @@
-//! launcher/src/dolphin/playkey.ts
+//! The player's play key file (where the installation finds it): written and deleted.
 
 use crate::error::{DolphinError, DolphinResult};
 use crate::from_others::file_exists;

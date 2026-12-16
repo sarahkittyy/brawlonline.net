@@ -1,4 +1,4 @@
-//! common/constants.ts: the launcher's version, from release/app/package.json.
+//! The launcher's version, from release/app/package.json.
 
 use std::sync::OnceLock;
 

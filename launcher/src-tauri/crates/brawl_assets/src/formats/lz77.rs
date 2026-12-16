@@ -18,7 +18,7 @@ pub enum CompressionKind {
 }
 
 impl CompressionKind {
-    /// The TypeScript's name of the kind: "lz77", "lz77ext" or "rle".
+    /// The kind's name: "lz77", "lz77ext" or "rle".
     pub fn name(self) -> &'static str {
         match self {
             CompressionKind::Lz77 => "lz77",

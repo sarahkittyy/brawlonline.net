@@ -1,12 +1,11 @@
 //! Dolphin's ini files as text: single values and whole sections read and changed in place, every
 //! other line kept as it is (Brawlback's Dolphin keeps settings of its own in the same files).
-//! The port of `ini_text.ts`.
 
 use ppo_common::js;
 
 use crate::text::{is_section_header, lower, section_header, split_lines};
 
-/// `[Section] -> Key -> value` in the order the original's object literal writes them.
+/// `[Section] -> Key -> value`, in the order the caller writes them.
 pub type IniValues<'a> = [(&'a str, &'a [(&'a str, &'a str)])];
 
 fn newline_of(contents: &str) -> &'static str {

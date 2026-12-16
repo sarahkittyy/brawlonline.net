@@ -43,7 +43,7 @@ use crate::wav::encode_wav;
 ///  stages:   P+ stage ids (stages/<id>.png, the stage select's icons, P+'s SD only; stages.rs)
 /// All paths are relative to the cache directory and use forward slashes.
 ///
-/// The fields (the original's `AssetManifest` type):
+/// The fields:
 ///  schemaVersion: 1
 ///  extractedAt: the time, as `Date.prototype.toISOString` writes it
 ///  sources: { disc, sd? }
@@ -301,7 +301,7 @@ impl<'a> ExtractOptions<'a> {
     }
 
     fn disc(&self) -> Result<&DiscInput> {
-        // (The original's type has no options without a disc.)
+        // (Extraction options without a disc are an error.)
         self.disc.as_ref().ok_or_else(|| Error::new("Cannot read properties of undefined (reading 'kind')"))
     }
 }
@@ -325,7 +325,7 @@ fn posix(parts: &[&str]) -> String {
     parts.join("/")
 }
 
-/// The files read so far, per (origin, file). Each answer is kept, an error too (the original keeps the promise).
+/// The files read so far, per (origin, file). Each answer is kept, an error too.
 struct Files<'a> {
     disc: &'a mut dyn GameFileSource,
     sd: Option<&'a mut dyn GameFileSource>,
@@ -834,7 +834,7 @@ fn extract_items(sd: Option<&mut dyn GameFileSource>, cache_dir: &str, manifest:
         Ok(r) => {
             manifest.0.insert("items".into(), icons_json(&r.items));
             if manifest.push_all("missing", r.missing).is_err() {
-                // (The original's `catch` takes this too, and fails the same way in it.)
+                // (Recording the failure fails the same way.)
                 manifest.0.insert(KEY.into(), json!({}));
                 manifest.push("missing", KEY.to_string())?;
             }
@@ -854,7 +854,7 @@ fn extract_stages(sd: Option<&mut dyn GameFileSource>, cache_dir: &str, manifest
         Ok(r) => {
             manifest.0.insert("stages".into(), icons_json(&r.stages));
             if manifest.push_all("missing", r.missing).is_err() {
-                // (The original's `catch` takes this too, and fails the same way in it.)
+                // (Recording the failure fails the same way.)
                 manifest.0.insert(KEY.into(), json!({}));
                 manifest.push("missing", KEY.to_string())?;
             }
@@ -1053,7 +1053,7 @@ pub fn keep_sd_files(opts: &KeepSdFilesOptions) -> Result<KeptFiles> {
         run_extraction(&mut *disc, Some(&mut recorder), RunOptions::new(&scratch))?;
         Ok(())
     })();
-    // The original's `finally`: an error of one of these leaves the ones after it undone and is what is thrown.
+    // Always done: an error of one of these leaves the ones after it undone and is what is returned.
     if let Some(sd) = sd.as_mut() {
         sd.close()?;
     }

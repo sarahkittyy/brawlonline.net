@@ -1,6 +1,5 @@
-//! filters/game_filter.test.ts, case by case ("Game filter"). The builds of the catalogue and the
-//! filter `gameFilterOf` makes for each list of games are the TypeScript's
-//! (tests/golden/game_filter.golden.ts).
+//! The filter for the game a replay was played on. The builds of the catalogue and the filter
+//! `gameFilterOf` makes for each list of games are recorded in tests/golden/game_filter.json.
 
 mod common;
 

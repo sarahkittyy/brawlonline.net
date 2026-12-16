@@ -1,4 +1,5 @@
-//! launcher/src/dolphin/config/config.ts
+//! The settings the launcher keeps in Dolphin's INI files (Dolphin.ini's `[Online]`, the game
+//! folders, the default ISO, the chat key).
 
 use super::ini_file::IniFile;
 use crate::from_others::{
@@ -15,7 +16,7 @@ pub struct SyncedDolphinSettings {
     pub replay_path: String,
     pub enable_netplay_replays: bool,
     pub enable_monthly_subfolders: bool,
-    /// `[Online] InputDelay` as the game takes it (common/input_delay.ts): a profile or frames, never Match Offline.
+    /// `[Online] InputDelay` as the game takes it (ppo_common::input_delay): a profile or frames, never Match Offline.
     pub input_delay: JsNumber,
     /// The game's music (`[Online] Music`; off applies P+'s Music Off code).
     pub enable_music: bool,
@@ -36,7 +37,7 @@ pub struct SyncedDolphinSettings {
     /// The Project+ release on the card (`[Online] PPlusRelease`): replays record it. Written only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pplus_release: Option<String>,
-    /// The input display (`[Online] InputDisplay`, `InputDisplayX/Y/Width`; common/input_display.ts). Written only.
+    /// The input display (`[Online] InputDisplay`, `InputDisplayX/Y/Width`; ppo_common::input_display). Written only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub input_display: Option<InputDisplaySettings>,
     /// "Show Ranking": off, the Ranked CSS shows no rating at the top (`[Online] ShowRank`). Written only.
@@ -46,8 +47,8 @@ pub struct SyncedDolphinSettings {
     /// a saved game says "Clip Saved" on a press). Written only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clip_hotkey: Option<JsNumber>,
-    /// The offline input delay's frames (`[Online] OfflineInputDelay`, 0-9; common/input_delay.ts
-    /// `offlineDelayFrames`): what offline play adds to this PC's controllers. Written only.
+    /// The offline input delay's frames (`[Online] OfflineInputDelay`, 0-9; ppo_common::input_delay's
+    /// offline delay frames): what offline play adds to this PC's controllers. Written only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub offline_input_delay: Option<JsNumber>,
 }
@@ -181,10 +182,10 @@ pub async fn set_online_settings(ini_file: &mut IniFile, options: &PartialSynced
     ini_file.save().await
 }
 
-/// `default_root_slp_path`: settings/default_settings.ts `defaultAppSettings.settings.rootSlpPath`
+/// `default_root_slp_path`: the default settings' `rootSlpPath`
 /// (the default replay folder), the answer's `replayPath` when the file has no `ReplayDir`.
 ///
-/// (Takes the file to change it as the TypeScript does: a file without `[Online]` gets the section.)
+/// (Takes the file to change it: a file without `[Online]` gets the section.)
 pub fn get_online_settings(ini_file: &mut IniFile, default_root_slp_path: &str) -> SyncedDolphinSettings {
     let section = ini_file.get_or_create_section(DOLPHIN_INI_SECTION);
 
@@ -222,7 +223,7 @@ pub fn get_online_settings(ini_file: &mut IniFile, default_root_slp_path: &str) 
 /// Hotkeys.ini's key for the chat hotkey (Dolphin's HotkeyManager: group "General").
 const CHAT_HOTKEY: &str = "General/Activate NetPlay Chat";
 
-/// The key that opens the chat box (common/chat_key.ts): `[Online] ChatKey` when the launcher set
+/// The key that opens the chat box (ppo_common::chat_key): `[Online] ChatKey` when the launcher set
 /// it, else Hotkeys.ini's binding (set in Dolphin's Hotkey Settings), else Dolphin's default.
 pub fn get_chat_key(dolphin_ini: &IniFile, hotkeys_ini: &IniFile) -> String {
     let chat_key = dolphin_ini.get_section(DOLPHIN_INI_SECTION).map(|s| s.get("ChatKey", "")).unwrap_or_default();

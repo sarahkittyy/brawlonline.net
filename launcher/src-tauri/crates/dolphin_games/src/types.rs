@@ -1,19 +1,18 @@
-//! games/types.ts: built-in games (docs/design/play-anything.md), the mods the launcher downloads
-//! and keeps up to date by itself.
+//! Built-in games (docs/design/play-anything.md), the mods the launcher downloads and keeps up to
+//! date by itself; the page's types are in games/types.ts.
 //!
-//! Struct fields are declared in the order the TypeScript object literals write them (catalog.ts
-//! `parseGame`, games.ts `installed`, ...): that order reaches the page. A field the original
-//! leaves out of the object is `skip_serializing_if = "Option::is_none"`.
+//! Struct fields are declared in the order the page gets their keys (the catalog's games, a
+//! game's `installed`, ...). A field left out of the object is
+//! `skip_serializing_if = "Option::is_none"`.
 
 use serde::ser::{SerializeMap, Serializer};
 use serde::Serialize;
 
-/// mods/types.ts `CardCodeset`: a card-only game's codes on its card, paths in the card.
+/// A card-only game's codes on its card, paths in the card (mods/types.ts `CardCodeset`).
 ///
-/// TODO(port): the TypeScript imports it from mods/types; it is defined here because the mods
-/// manager (ppo-dolphin-mods) imports this crate's `InstalledGame`, and the other way round would
-/// make the two crates depend on each other. ppo-dolphin-mods' `types::CardCodeset` has the same
-/// two fields: convert with `{ gct, config }`.
+/// Defined here because the mods manager (ppo-dolphin-mods) uses this crate's `InstalledGame`,
+/// and the other way round would make the two crates depend on each other. ppo-dolphin-mods'
+/// `types::CardCodeset` has the same two fields: convert with `{ gct, config }`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct CardCodeset {
     pub gct: String,
@@ -35,7 +34,7 @@ pub struct StoreFileSha {
     pub sha256: String,
 }
 
-/// A game's official download (see the TypeScript's comment): a makers' `zip` holding its launcher
+/// A game's official download (see games/types.ts): a makers' `zip` holding its launcher
 /// file and its card, or its `card` as a plain file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -135,8 +134,8 @@ pub struct CatalogGame {
     /// Its older releases, newest first.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub releases: Option<Vec<CatalogRelease>>,
-    /// Without a launcher: the card's codes Dolphin installs at boot. (Last: catalog.ts adds it
-    /// after the rest of the game, `{ ...rest, cardCodes }`.)
+    /// Without a launcher: the card's codes Dolphin installs at boot. (Last: it is added after the
+    /// rest of the game, `{ ...rest, cardCodes }`.)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub card_codes: Option<CardCodeset>,
 }
@@ -247,7 +246,7 @@ pub struct InstalledGame {
 
 /// An older release of a catalog game on this computer (`<games>/<id>/releases/<release>/`).
 ///
-/// `reason` is the text `installed.json` holds (the original passes it on unchecked).
+/// `reason` is the text `installed.json` holds (passed on unchecked).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KeptRelease {
@@ -259,7 +258,7 @@ pub struct KeptRelease {
     pub card_root: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub card_codes: Option<CardCodeset>,
-    /// (installed.json's values as they are: any truthy value passes, as in the original)
+    /// (installed.json's values as they are: any truthy value passes)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -270,7 +269,7 @@ pub struct KeptRelease {
 pub struct ReleaseOnDisk {
     pub release: String,
     pub bytes: u64,
-    /// (installed.json's values as they are: any truthy value passes, as in the original)
+    /// (installed.json's values as they are: any truthy value passes)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<serde_json::Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -301,8 +300,8 @@ pub enum JobPhase {
 }
 
 /// A download running. Its keys come in two orders: `{ id, release?, phase, done, total }` where a
-/// download starts, and `{ phase, done, total, id, release? }` from its progress (games.ts
-/// `setJob` spreads the progress first): `progress_first`.
+/// download starts, and `{ phase, done, total, id, release? }` from its progress (the progress
+/// spread first): `progress_first`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GameJob {
     pub id: String,
@@ -394,14 +393,14 @@ pub struct GamesStateError {
 pub struct GamesState {
     pub catalog: CatalogStatus,
     pub covers_url: String,
-    /// (games.ts always writes it, an empty list without icons.)
+    /// (Always written, an empty list without icons.)
     pub icons: Vec<CatalogIcon>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub home: Option<CatalogHome>,
     pub games: Vec<GameEntry>,
     pub job: Option<GameJob>,
-    /// The ids waiting their turn, as the page sent them (games.ts keeps what `install` was given:
-    /// a number stays a number), in the tagged wire form (`JsValue::to_wire`).
+    /// The ids waiting their turn, as the page sent them (what `install` was given: a number stays
+    /// a number), in the tagged wire form (`JsValue::to_wire`).
     pub queued: Vec<serde_json::Value>,
     pub error: Option<GamesStateError>,
 }

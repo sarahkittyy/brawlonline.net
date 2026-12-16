@@ -1,4 +1,5 @@
-//! maker_process.test.ts, and the port's own check of the same with a real process (the stand-in).
+//! The snapshot makers' processes: the module's cases on fake makers, and the same with a real process (the
+//! stand-in).
 
 use ppo_dolphin::maker_process::{end_maker, kill_makers_now, makers_running, track_maker, MakerChild, SpawnedMaker, MAKER_END_GRACE_MS};
 use std::sync::{Arc, Mutex};
@@ -68,14 +69,14 @@ impl MakerChild for FakeMaker {
     fn once_error(&self, _listener: Listener) {}
 }
 
-/// `vi.fn()` of the log: the lines it got.
+/// A stand-in log: the lines it got.
 fn log_spy() -> (Arc<Mutex<Vec<String>>>, impl Fn(&str) + Send + Sync + 'static) {
     let lines = Arc::new(Mutex::new(Vec::new()));
     let into = lines.clone();
     (lines, move |m: &str| into.lock().unwrap().push(m.to_owned()))
 }
 
-/// `vi.advanceTimersByTime(ms)`, and the timers' tasks run.
+/// Moves the paused clock on by `ms`, and the timers' tasks run.
 async fn advance(ms: u64) {
     tokio::time::advance(Duration::from_millis(ms)).await;
     for _ in 0..5 {
@@ -98,7 +99,7 @@ mod snapshot_maker_processes {
         advance(1).await;
         assert_eq!(child.signals(), ["SIGTERM", "SIGKILL"]);
         assert_eq!(log.lock().unwrap().len(), 1);
-        // (The line itself, as the original words it.)
+        // (The line itself.)
         assert_eq!(log.lock().unwrap()[0], "A game switch snapshot maker (pid 4242) did not end 5000 ms after it was asked to: killed");
         kill_makers_now();
     }
@@ -146,7 +147,7 @@ mod snapshot_maker_processes {
     }
 }
 
-/// The port's own: the same with the stand-in as the maker (`--sleep`: it runs a minute unless ended), through
+/// The same with the stand-in as the maker (`--sleep`: it runs a minute unless ended), through
 /// node_spawn as the manager starts a maker.
 mod a_real_maker {
     use super::*;

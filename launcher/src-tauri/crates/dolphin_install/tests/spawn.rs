@@ -1,4 +1,4 @@
-//! How execute_command starts a program, against the original (tests/golden/spawn.golden.ts): the stand-in
+//! How execute_command starts a program, against the recording (tests/golden/spawn.json): the stand-in
 //! program (ppo-common's node_probe, built as this crate's `ppo-dolphin-install-probe`) in Dolphin's place
 //! sees the same command line, environment, working folder, start-up flags, handles, console and job, and
 //! `execute_command` answers the same.

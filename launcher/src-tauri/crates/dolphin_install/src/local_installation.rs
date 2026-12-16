@@ -1,4 +1,4 @@
-//! local_installation.ts: `LocalDolphinInstallation`, a Dolphin build already on disk.
+//! `LocalDolphinInstallation`, a Dolphin build already on disk.
 //!
 //! SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -74,8 +74,8 @@ pub struct LocalDolphinInstallation {
     executable_path: String,
     user_folder: String,
     user_template: Option<String>,
-    /// settings/default_settings.ts `rootSlpPath`, which config.ts `getOnlineSettings` reads for
-    /// a Dolphin.ini without `ReplayDir` (see PORT_NOTES.md, Needs from others).
+    /// The default settings' `rootSlpPath`, which `get_online_settings` reads for a Dolphin.ini
+    /// without `ReplayDir` (the Dolphin manager gives it: `with_default_root_slp_path`).
     default_root_slp_path: String,
 }
 
@@ -389,7 +389,7 @@ impl LocalDolphinInstallation {
             .map_err(InstallError::from)
     }
 
-    /// The key that opens the chat box (dolphin/config/config.ts getChatKey).
+    /// The key that opens the chat box (`getChatKey`, dolphin/config/config.ts).
     pub async fn get_chat_key(&self) -> String {
         let hotkeys_ini = node_path::join(&[&self.user_folder, "Config", "Hotkeys.ini"]);
         get_chat_key(&IniFile::init(&self.dolphin_ini_path()).await, &IniFile::init(&hotkeys_ini).await)

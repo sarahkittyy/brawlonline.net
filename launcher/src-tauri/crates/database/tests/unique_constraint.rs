@@ -1,4 +1,4 @@
-//! tests/unique_constraint.test.ts, case by case ("file_id unique constraint").
+//! The game table's unique `file_id`.
 
 mod common;
 

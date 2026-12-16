@@ -1,5 +1,5 @@
-//! paths.json (made by paths.golden.ts on Windows): every function of paths.rs must answer what the
-//! TypeScript answered for the same inputs and platform flavour.
+//! paths.json (recorded on Windows): every function of paths.rs must give the recorded answer for
+//! the same inputs and platform flavour.
 
 use crate::golden;
 use ppo_core::Platform;
@@ -27,7 +27,7 @@ fn location(l: PluginLocation) -> Value {
 
 #[cfg(windows)]
 #[test]
-fn paths_match_the_typescript() {
+fn paths_as_recorded() {
     let want = golden("paths.json");
     let mut got = want.clone();
     got["constants"] = json!({ "pluginFileName": PLUGIN_FILE_NAME, "pluginSdPath": PLUGIN_SD_PATH });

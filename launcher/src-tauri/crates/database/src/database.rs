@@ -1,5 +1,4 @@
-//! The launcher's handle on its replay database: the original's `Kysely<Database>` over
-//! kysely-sqlite-worker, which ran SQLite in a worker thread and took one statement at a time.
+//! The launcher's handle on its replay database.
 //!
 //! [`Database`] owns a thread with the one connection. Work is given to it as closures, which run
 //! there one after the other in the order they were given: nothing of SQLite runs on the caller's
@@ -13,9 +12,8 @@
 //! }).await?;
 //! ```
 //!
-//! A closure is the unit that cannot be interleaved (in the original it was a single statement,
-//! or a whole `db.transaction().execute(...)`): keep one to what the original awaited as one, so
-//! a long sync does not hold up a page's query for longer than it did.
+//! A closure is the unit that cannot be interleaved: keep one to a single statement or one
+//! transaction, so a long sync does not hold up a page's query.
 
 use std::sync::mpsc;
 use std::sync::Arc;

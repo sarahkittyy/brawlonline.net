@@ -1,5 +1,4 @@
-//! Play: the netplay Dolphin, booting Project+ or not (manager.ts `launchNetplayDolphin`,
-//! `replaceProjectPlusCard`, `_launchNetplayDolphin`).
+//! Play: the netplay Dolphin, booting Project+ or not.
 
 use super::closing::from_dolphin;
 use super::emissary_launch::{exit_code_hex, signal_text, EmissaryGame};
@@ -231,7 +230,7 @@ impl DolphinManager {
             }
             .boxed()
         });
-        // (The original throws the error again inside the listener: PORT_NOTES.md, "Looks wrong".)
+        // (Logged, not thrown: a throw in the listener would reach no caller.)
         dolphin_instance.on_error(|err| LOG.error(error_text(&err)));
 
         if let Err(err) = dolphin_instance.start(None).await {

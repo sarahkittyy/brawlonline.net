@@ -1,7 +1,7 @@
-//! accounts/accounts_manager.ts.
+//! The accounts manager: the accounts API's calls with the player's stored session.
 //!
 //! An answer the page gets is a [`Js`] value: what the server sent, `undefined` where the
-//! TypeScript's method is `void`, `null` where it answers `null`, a boolean for `hasSession`.
+//! method answers nothing, `null` where it answers `null`, a boolean for `hasSession`.
 
 use crate::client::{AccountsHttpClient, AccountsHttpError, Thrown};
 use crate::session_store::SessionStore;
@@ -91,16 +91,13 @@ impl AccountsManager {
     /// for it within START_ANSWER_MS, if the server gave it (after a network error the call asks
     /// again).
     ///
-    /// The two requests run as one task of the tokio runtime this is called in, and within it as the
-    /// original's one event loop runs them: `me` is started first (the object literal's first key) and
-    /// waits at once for the session (`await this.sessions.get(uid)`, a turn even when the file has been
-    /// read: [`SessionStore::get`]), so `publicUser`'s request is started meanwhile and is the first on
-    /// its way; after that each is taken up again in the order of what it waited for (the event loop's
-    /// callbacks in the order their events came), not by which of two tasks a worker thread runs first.
-    /// The server gets the public user's request first, as from the TypeScript (40 runs of 40 against a
-    /// TCP server on this PC: `publicUser`'s connection accepted first and its request read first).
-    /// What is done before the first wait is done here, when this is called (as a JavaScript `async`
-    /// function runs when it is called).
+    /// The two requests run as one task of the tokio runtime this is called in: `me` is started first
+    /// and waits at once for the session (a turn even when the file has been read:
+    /// [`SessionStore::get`]), so `publicUser`'s request is started meanwhile and is the first on its
+    /// way; after that each is taken up again in the order of what it waited for, not by which of two
+    /// tasks a worker thread runs first. So the server gets the public user's request first
+    /// (tests/prefetch_order.rs). What is done before the first wait is done here, when this is
+    /// called.
     pub fn prefetch_at_start(&self, uid: &str) {
         let at = (self.0.now)();
         let (me_answer, me) = tokio::sync::oneshot::channel();
@@ -135,8 +132,8 @@ impl AccountsManager {
         *self.0.start.lock().unwrap() = None;
     }
 
-    /// (What the call does before its first `await` is done when it is called, as in the
-    /// TypeScript: here and in `login`, `logout`, `me` and `public_user`.)
+    /// (What the call does before its first `await` is done when it is called: here and in
+    /// `login`, `logout`, `me` and `public_user`.)
     pub fn sign_up(&self, req: &Js) -> impl Future<Output = Answer> + Send + 'static {
         self.forget_start();
         let (this, req) = (self.clone(), req.clone());
@@ -359,7 +356,7 @@ impl AccountsManager {
         self.with_session(uid, |token| async move { self.0.client.mod_room(&token, code).await }).await
     }
 
-    /// An Other Games room's SD card listing, put on the server by its host (dolphin/mods/sd_listing.ts).
+    /// An Other Games room's SD card listing, put on the server by its host (ppo-dolphin-mods' sd_listing).
     pub async fn upload_sd_listing(&self, uid: &str, root: &str, listing: Vec<u8>) -> Answer {
         self.with_session(uid, |token| async move { undefined(self.0.client.upload_sd_listing(&token, root, listing).await) }).await
     }
@@ -369,7 +366,7 @@ impl AccountsManager {
         self.with_session(uid, |token| async move { self.0.client.sd_listing(&token, root).await }).await
     }
 
-    /// A lobby's save, put on the server by its host (dolphin/mods/room_save.ts).
+    /// A lobby's save, put on the server by its host (ppo-dolphin-mods' room_save).
     pub async fn upload_room_save(&self, uid: &str, key: &str, pack: Vec<u8>) -> Answer {
         self.with_session(uid, |token| async move { undefined(self.0.client.upload_room_save(&token, key, pack).await) }).await
     }

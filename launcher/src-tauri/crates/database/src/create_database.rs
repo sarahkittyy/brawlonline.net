@@ -10,9 +10,9 @@ use crate::error::DatabaseError;
 use crate::migrate_to_latest::{migrate_with, MigrationStatus};
 use crate::migrations;
 use crate::sqlite::{all, Statement};
-use crate::start::{FirstAwait, MAIN_LOOP};
+use crate::start::{FirstSteps, MAIN_LOOP};
 
-/// `import log from "electron-log"`: the unscoped log.
+/// The unscoped log.
 const LOG: Scope = Scope::new("");
 
 /// The latest database schema version.
@@ -24,11 +24,11 @@ const DATABASE_USER_VERSION: i64 = 2;
 /// Apply SQLite PRAGMA settings for optimal performance.
 /// These settings significantly improve bulk insert and query performance.
 ///
-/// The line is logged at once; the first statement is the original's first `await`, and waits for
-/// the driver's start (start.rs).
-fn apply_pragma_settings(db: &Database, first_await: &mut FirstAwait) {
+/// The line is logged at once; this is where the call's first steps end (the waiting app goes on),
+/// and the first statement waits at [`crate::start::DRIVER`].
+fn apply_pragma_settings(db: &Database, first_steps: &mut FirstSteps) {
     LOG.info("Applying SQLite PRAGMA settings for performance optimization");
-    first_await.reached();
+    first_steps.reached();
 
     let pragma = |sql: &'static str| db.call_blocking(move |db| all(db, &Statement::raw(sql), |_, _| Ok(())).map(|_| ()));
     let apply = || -> Result<(), DatabaseError> {
@@ -72,22 +72,21 @@ fn apply_pragma_settings(db: &Database, first_await: &mut FirstAwait) {
 /// making it anew when it is of another `user_version` or cannot be read, and brings its schema
 /// up to date.
 ///
-/// `migrations_folder` is only written to the log ("Running migrations in ..."): the Electron
-/// launcher ran its migrations from that folder, this one has them compiled in.
+/// `migrations_folder` is only written to the log ("Running migrations in ..."): the migrations are
+/// compiled in.
 ///
 /// The work is done on a thread of its own, so this can be awaited from an async task. An app that
-/// called [`crate::start::expect_create`] is let go on once this call has done what the original did
-/// before its first `await`; what comes after waits at [`crate::start`]'s gates while the app holds
-/// them.
+/// called [`crate::start::expect_create`] is let go on once this call has done its first steps (see
+/// [`crate::start`]); what comes after waits at [`crate::start`]'s gates while the app holds them.
 pub async fn create_database(database_path: Option<&Path>, migrations_folder: &Path) -> Result<Database, DatabaseError> {
     let database_path = database_path.map(Path::to_path_buf);
     let migrations_folder = migrations_folder.to_path_buf();
-    let first_await = FirstAwait::take();
+    let first_steps = FirstSteps::take();
     let (answer, receiver) = oneshot::channel();
     std::thread::Builder::new()
         .name("replay-database-open".to_string())
         .spawn(move || {
-            let _ = answer.send(create_database_with(database_path.as_deref(), &migrations_folder, first_await));
+            let _ = answer.send(create_database_with(database_path.as_deref(), &migrations_folder, first_steps));
         })
         .map_err(|err| DatabaseError::Error(err.to_string()))?;
     receiver.await.unwrap_or_else(|_| Err(DatabaseError::error("the database could not be opened")))
@@ -95,23 +94,23 @@ pub async fn create_database(database_path: Option<&Path>, migrations_folder: &P
 
 /// [`create_database`] for a caller that is not async: waits on this thread.
 pub fn create_database_blocking(database_path: Option<&Path>, migrations_folder: &Path) -> Result<Database, DatabaseError> {
-    create_database_with(database_path, migrations_folder, FirstAwait::none())
+    create_database_with(database_path, migrations_folder, FirstSteps::none())
 }
 
-fn create_database_with(database_path: Option<&Path>, migrations_folder: &Path, mut first_await: FirstAwait) -> Result<Database, DatabaseError> {
-    match init_database_and_run_migrations(database_path, migrations_folder, false, &mut first_await) {
+fn create_database_with(database_path: Option<&Path>, migrations_folder: &Path, mut first_steps: FirstSteps) -> Result<Database, DatabaseError> {
+    match init_database_and_run_migrations(database_path, migrations_folder, false, &mut first_steps) {
         Ok(database) => return Ok(database),
         Err(err) => LOG.warn(format!("Error creating database: {err}. Force retrying...")),
     }
 
-    init_database_and_run_migrations(database_path, migrations_folder, true, &mut first_await)
+    init_database_and_run_migrations(database_path, migrations_folder, true, &mut first_steps)
 }
 
 fn init_database_and_run_migrations(
     database_path: Option<&Path>,
     migrations_folder: &Path,
     force: bool,
-    first_await: &mut FirstAwait,
+    first_steps: &mut FirstSteps,
 ) -> Result<Database, DatabaseError> {
     // `if (databasePath)`: an empty path is none.
     let database_path = database_path.map(|path| path.to_string_lossy().into_owned()).filter(|path| !path.is_empty());
@@ -123,14 +122,14 @@ fn init_database_and_run_migrations(
         match user_version {
             None => {
                 LOG.warn("Database is corrupted or unreadable. Recreating database.");
-                backup_and_recreate_database(&database_path, first_await)?;
+                backup_and_recreate_database(&database_path, first_steps)?;
             }
             Some(user_version) => {
                 LOG.info(format!(
                     "Current database user version is {user_version}. Latest version is {DATABASE_USER_VERSION}."
                 ));
                 if user_version != DATABASE_USER_VERSION || force {
-                    backup_and_recreate_database(&database_path, first_await)?;
+                    backup_and_recreate_database(&database_path, first_steps)?;
                 }
             }
         }
@@ -144,7 +143,7 @@ fn init_database_and_run_migrations(
 
     let ready = (|| {
         // Apply performance optimizations via PRAGMA settings
-        apply_pragma_settings(&database, first_await);
+        apply_pragma_settings(&database, first_steps);
 
         LOG.info(format!("Running migrations in {}", migrations_folder.to_string_lossy()));
 
@@ -164,9 +163,9 @@ fn init_database_and_run_migrations(
     match ready {
         Ok(()) => Ok(database),
         Err(err) => {
-            // The original never stopped the database it had opened when the migrations failed:
-            // its worker kept the file open for as long as the launcher ran. On Windows that is
-            // why the retry then cannot move or delete the file. Kept the same.
+            // The database opened is never stopped when the migrations fail: the file stays open
+            // for as long as the launcher runs, so on Windows the retry cannot move or delete it.
+            // Decided behaviour (README.md).
             std::mem::forget(database);
             Err(err)
         }
@@ -182,9 +181,8 @@ fn get_database_user_version(database_path: &str) -> Option<i64> {
                 Ok(user_version)
             }
             Err(err) => {
-                // The original's `close()` came after the read that threw, so the file stayed
-                // open (until the garbage collector got to it). On Windows that is why a file that
-                // is not a database can then be neither moved nor deleted. Kept the same.
+                // A read that fails leaves the file open, so on Windows a file that is not a
+                // database can then be neither moved nor deleted. Decided behaviour (README.md).
                 std::mem::forget(sqlite_db);
                 Err(err.into())
             }
@@ -199,12 +197,12 @@ fn get_database_user_version(database_path: &str) -> Option<i64> {
     }
 }
 
-fn backup_and_recreate_database(database_path: &str, first_await: &mut FirstAwait) -> Result<(), DatabaseError> {
+fn backup_and_recreate_database(database_path: &str, first_steps: &mut FirstSteps) -> Result<(), DatabaseError> {
     // We want to hard-reset/re-index the database
     let backup_database_path = format!("{database_path}.bak");
     LOG.info(format!("Backing up database to: {backup_database_path}"));
-    // `await rm(...)`: the original's first `await`, answered on the main process's loop (start.rs).
-    first_await.reached();
+    // The first steps end here; the backup's file calls wait at start::MAIN_LOOP.
+    first_steps.reached();
     MAIN_LOOP.pass();
 
     let backup = || -> Result<(), NodeFsError> {
@@ -253,7 +251,7 @@ fn rm_force(path: &str) -> Result<(), NodeFsError> {
         .map_err(NodeFsError::node)
 }
 
-/// A failed file operation as it reads in the original's log line (`${err}` of Node's error):
+/// A failed file operation as it reads in the log line, in Node's words:
 /// "Error: EBUSY: resource busy or locked, rename 'a' -> 'b'".
 #[derive(Debug)]
 struct NodeFsError(String);

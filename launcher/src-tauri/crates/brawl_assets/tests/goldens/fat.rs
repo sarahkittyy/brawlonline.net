@@ -315,7 +315,7 @@ fn opens<T>(r: Result<T>) -> Value {
 }
 
 #[test]
-fn fat_images_are_built_read_and_written_as_the_original_does() {
+fn fat_images_are_built_read_and_written_as_recorded() {
     let tmp = TempDir::new("fat-golden-");
     let image_file = tmp.join("image.raw");
     let mut builds = Builds { specs: Vec::new(), last: None, on_disk: None };
@@ -420,18 +420,18 @@ fn fat_images_are_built_read_and_written_as_the_original_does() {
                     eprintln!("not compared on this system (Windows' answer): writable of a folder");
                     (got, want) = (drop_writable(&got), drop_writable(&want));
                 }
-                (got != want).then(|| format!("gave {got}, the original gave {want}"))
+                (got != want).then(|| format!("gave {got}, expected {want}"))
             }
             other => Some(format!("a case of no known kind: {other}")),
         }
     });
 }
 
-/// As the original does (PORT_NOTES.md, "Looks wrong in the original"): a file written into a folder whose entry
-/// names no cluster marks FAT sector NaN as changed, and the flush writes a sector of zeros for each of the two FATs
-/// where the file is: the boot sector, then the FSInfo sector after it. Run with the original in fat.golden.ts too.
+/// README.md, "Decided behaviours": a file written into a folder whose entry names no cluster marks FAT sector NaN
+/// as changed, and the flush writes a sector of zeros for each of the two FATs where the file is: the boot sector,
+/// then the FSInfo sector after it. fat.json has such cases too.
 #[test]
-fn a_folder_with_no_cluster_costs_the_card_its_first_sectors_as_in_the_original() {
+fn a_folder_with_no_cluster_costs_the_card_its_first_sectors() {
     let tmp = TempDir::new("fat-golden-");
     let file = tmp.join("image.raw");
     let tree = vec![Node::dir("D", Vec::new())];

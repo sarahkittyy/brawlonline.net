@@ -1,10 +1,11 @@
-//! launcher/src/dolphin/types.ts: the Dolphin module's shared types and constants. Names are the
-//! TypeScript's (Rust casing), JSON field names and string values exactly its own; fields are in the
-//! order the TypeScript declares them. A TypeScript `number` is a [`JsNumber`] (written to JSON as
-//! JavaScript writes it); a field `x?: T` is an `Option` that is left out when `None`.
+//! The Dolphin module's shared types and constants. Names, JSON field names and string values are
+//! those of the page's dolphin/types.ts (Rust casing for the names), and fields are in the order
+//! it declares them: the page gets its keys in that order. A page's `number` is a [`JsNumber`]
+//! (written to JSON as JavaScript writes it); a field `x?: T` is an `Option` that is left out when
+//! `None`.
 //!
 //! `DolphinService` (the page's half of the endpoints, dolphin/api.ts) has no Rust side: the
-//! endpoints' handlers are the dolphin core package's.
+//! endpoints' handlers are ppo-dolphin's.
 
 use crate::config::config::{PartialSyncedDolphinSettings, SyncedDolphinSettings};
 use crate::error::DolphinResult;
@@ -29,7 +30,7 @@ pub struct SearchGameLook {
 /// `ReplayCommunication.mode` (default normal).
 ///
 /// Ours, `highlights`: the queue's replays from each item's startFrame to its endFrame (ReplayPlayback.h);
-/// `render`: the same, written to `output` (an MP4) by the render Dolphin (render_queue.ts).
+/// `render`: the same, written to `output` (an MP4) by the render Dolphin (render_queue).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ReplayCommunicationMode {
@@ -103,7 +104,7 @@ pub struct ReplayCommunication {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_play: Option<bool>,
     /// Ours: the stars on the seek bar. `highlights` from a list (highlight_playlist.ts): the list's of that replay; a
-    /// replay played (`normal` / `queue`, replay_marks.ts): its highlights, hotkey clips and manual clips, each with
+    /// replay played (`normal` / `queue`): its highlights, hotkey clips and manual clips, each with
     /// the replay's `path`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub marks: Option<Vec<PlaybackMark>>,
@@ -142,7 +143,7 @@ impl ReplayCommunication {
 
 /// A star on the playback Dolphin's seek bar (`path`: only on that replay of the request).
 ///
-/// Its keys are written as replay_marks.ts writes a replay's marks (`{ path, startFrame, endFrame,
+/// Its keys are written in the order of a replay's marks (`{ path, startFrame, endFrame,
 /// position }`): they go to Dolphin's comm file. A list's marks (no `path`) are the page's objects,
 /// passed on as JSON.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -156,8 +157,8 @@ pub struct PlaybackMark {
 /// The launcher's side of the playback Dolphin's seek bar (`<comm file>.overlay.json`, ReplayPlayback.h): the
 /// launcher's colour, and the renders asked for from its clip mode, as they go.
 ///
-/// The page's object is written as it came (`raw`, see [`PlaybackOverlayFile::from_raw`]): the
-/// original passes it on to JSON.stringify unchecked, so an overlay without `toasts`, or with
+/// The page's object is written as it came (`raw`, see [`PlaybackOverlayFile::from_raw`]): it is
+/// passed on to JSON.stringify unchecked, so an overlay without `toasts`, or with
 /// fields of its own, is written as it is. One made here (`raw` none) is written from its fields.
 #[derive(Debug, Clone, PartialEq, Default)]
 #[derive(Serialize, Deserialize)]
@@ -192,7 +193,7 @@ impl<'de> Deserialize<'de> for PlaybackOverlayFile {
 }
 
 impl PlaybackOverlayFile {
-    /// The page's overlay as the original keeps it: the object itself (`raw`), with the fields
+    /// The page's overlay as it came: the object itself (`raw`), with the fields
     /// read where they are what they should be (the rest default).
     pub fn from_raw(value: serde_json::Value) -> Self {
         let mut overlay: PlaybackOverlayFile = serde_json::from_value(value.clone()).unwrap_or_default();
@@ -229,7 +230,7 @@ pub struct PlaybackOverlayToast {
     pub folder: bool,
 }
 
-/// The playback status events of the netplay game's room watch (room_watch_files.ts): only its clips' fields
+/// The playback status events of the netplay game's room watch (room_watch_files): only its clips' fields
 /// (`savedClips`, `renderRequests`, `showRender`) and `run`.
 pub const ROOM_WATCH_INSTANCE_ID: &str = "room-watch";
 
@@ -309,7 +310,7 @@ pub struct HighlightPick {
 
 /// What the playback Dolphin writes to `<comm file>.status.json` (Core/Rollback/ReplayPlayback.h).
 ///
-/// The original hands on the parsed object itself (`status as ReplayPlaybackStatus`): a status read
+/// The parsed object itself is handed on (`status as ReplayPlaybackStatus`): a status read
 /// from the file keeps it in `raw`, and is written back as that object (its keys in the file's order,
 /// fields this type lacks included), as the PLAYBACK_STATUS event and `JSON.stringify(status)` have it.
 /// A status made here (`raw` none) is written from its fields.
@@ -364,11 +365,11 @@ pub struct ReplayPlaybackStatus {
     pub frames_written: Option<JsNumber>,
     /// Manual clips saved in this Dolphin's run (the seek bar's Clip, then "Save as highlight"): the
     /// replay (a spectated game's file too) and its frames. The launcher keeps each once
-    /// (replays/highlights/manual_clips.ts).
+    /// (the page's manual_clips.ts).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saved_clips: Option<Vec<SavedClip>>,
     /// Clip mode's Render (w/ Music) / Render (No Music) in this Dolphin's run (`seq` from 1): each clip is in
-    /// `savedClips` too; the launcher renders each once (renderer/lib/dolphin/use_playback_overlay.ts).
+    /// `savedClips` too; the launcher renders each once (the page's use_playback_overlay.ts).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub render_requests: Option<Vec<RenderRequestItem>>,
     /// A finished render's folder button, the last one clicked (`seq` from 1 for the Dolphin's run).
@@ -384,7 +385,7 @@ pub struct ReplayPlaybackStatus {
     pub nav_request: Option<NavRequest>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub highlight_pick: Option<HighlightPick>,
-    /// Spectator chat (spectate/spectator_chat.ts): what the spectator did in the window, for the launcher to do.
+    /// Spectator chat: what the spectator did in the window, for the launcher to do.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chat: Option<SpectatorChatOutbox>,
 }
@@ -405,7 +406,7 @@ impl<'de> Deserialize<'de> for ReplayPlaybackStatus {
 }
 
 impl ReplayPlaybackStatus {
-    /// The status file's parsed value as the original has it (`status as ReplayPlaybackStatus`, no
+    /// The status file's parsed value as it is (`status as ReplayPlaybackStatus`, no
     /// check of its fields): the object itself kept (`raw`), and each field this type reads that is
     /// of its type. A field of another type is `None` here (its raw value is still in `raw`: see
     /// [`Self::raw_field`]); an array has none of the fields (`status.commandId` of an array is
@@ -428,7 +429,7 @@ impl ReplayPlaybackStatus {
         status
     }
 
-    /// `status[key]` as the original reads it: the raw object's value (`None`: undefined); a status
+    /// `status[key]`: the raw object's value (`None`: undefined); a status
     /// made here gives its field's value.
     pub fn raw_field(&self, key: &str) -> Option<serde_json::Value> {
         match &self.raw {
@@ -446,7 +447,7 @@ impl ReplayPlaybackStatus {
         js_truthy(self.raw_field("needsPlayAnyway").as_ref())
     }
 
-    /// `status.error` as text where the original writes it into a text (`${status.error ?? ""}`),
+    /// `status.error` as text where it is written into a text (`${status.error ?? ""}`),
     /// `None` for null and undefined.
     pub fn error_text(&self) -> Option<String> {
         self.raw_field("error").filter(|e| !e.is_null()).map(|e| js_string_of(&e))
@@ -535,7 +536,7 @@ pub struct SpectatorChatOutbox {
     pub out: Vec<SpectatorChatOutItem>,
 }
 
-/// Rendering highlights to video (render_queue.ts): `names[i]` is item i's file name (no folder or
+/// Rendering highlights to video (render_queue): `names[i]` is item i's file name (no folder or
 /// extension); a `combo` is one file of all the items, named `names[0]`. `music`: off renders with
 /// P+'s Music Off.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -626,7 +627,7 @@ pub enum ReplayPlayResult {
         release: Option<String>,
         skipped: JsNumber,
         /// decideReplayRelease writes `{ status, release, skipped, skippedRelease }`, the key always
-        /// there: `Some(None)` is its `undefined` (nothing skipped). `None`: no key, as setup.ts's
+        /// there: `Some(None)` is its `undefined` (nothing skipped). `None`: no key, as the endpoint's
         /// `{ status: "playing", release: null, skipped: 0 }` for an update no Dolphin plays.
         #[serde(default, skip_serializing_if = "Option::is_none", serialize_with = "release_or_undefined")]
         skipped_release: Option<Option<String>>,
@@ -698,7 +699,7 @@ pub enum PPlusKeptReason {
     Import,
 }
 
-/// How its files came here (pplus_versions.ts `KeptNote`).
+/// How its files came here (`kept.json`'s note, ppo-dolphin-install's pplus_versions).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PPlusKept {
     pub reason: PPlusKeptReason,
@@ -718,7 +719,7 @@ pub struct PPlusVersionInfo {
     pub download_bytes: JsNumber,
     pub files_bytes: JsNumber,
     pub card_bytes: JsNumber,
-    /// How its files came here (pplus_versions.ts `KeptNote`).
+    /// How its files came here (`kept.json`'s note).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kept: Option<PPlusKept>,
 }
@@ -794,7 +795,7 @@ pub enum DolphinLaunchType {
 }
 
 impl DolphinLaunchType {
-    /// The TypeScript enum's value: "netplay" or "playback".
+    /// The page's value: "netplay" or "playback".
     pub fn as_str(self) -> &'static str {
         match self {
             DolphinLaunchType::Netplay => "netplay",
@@ -809,7 +810,7 @@ impl fmt::Display for DolphinLaunchType {
     }
 }
 
-/// A `dolphinType` as the page sent it: setup.ts hands the payload's value to the manager as it is,
+/// A `dolphinType` as the page sent it: the endpoint hands the payload's value to the manager as it is,
 /// and the set-up events carry it back (`{ type: DOWNLOAD_START, dolphinType }`). One of the two
 /// Dolphins, or any other value (`Other(None)` is `undefined`, the key still written).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -951,7 +952,7 @@ pub enum DolphinEventType {
     PlaybackStatus,
     /// An older Project+ release is downloaded or its card made (preparePPlusRelease).
     PplusPrepareProgress,
-    /// A render job was queued, moved on, finished or failed (render_queue.ts).
+    /// A render job was queued, moved on, finished or failed (render_queue).
     RenderProgress,
 }
 
@@ -980,7 +981,7 @@ pub enum MissingDllProblem {
     NotX64,
 }
 
-/// A DLL Dolphin imports that Windows cannot load (missing_dlls.ts).
+/// A DLL Dolphin imports that Windows cannot load (missing_dlls).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MissingDll {
@@ -1017,8 +1018,8 @@ pub struct DolphinPlaybackClosedEvent {
     /// (`DolphinClosedEvent`'s serializer); Configure's close has no such key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub replaced: Option<bool>,
-    /// The key order of the object the original sends: a playback or render Dolphin's close
-    /// (manager.ts `_launchPlaybackDolphin`) writes `{type, instanceId, dolphinType, exitCode,
+    /// The key order of the object the page gets: a playback or render Dolphin's close
+    /// writes `{type, instanceId, dolphinType, exitCode,
     /// replaced}`; Configure's (`configureDolphin`) writes `{type, dolphinType, instanceId,
     /// exitCode}` (true here). Not a field of the event.
     #[serde(skip)]
@@ -1027,7 +1028,7 @@ pub struct DolphinPlaybackClosedEvent {
 
 /// `DolphinEventMap[CLOSED]`: `DolphinNetplayClosedEvent | DolphinPlaybackClosedEvent`, told apart by `dolphinType`.
 ///
-/// Written with its keys in the order of the original's object literal (see
+/// Written with its keys in the page's order (see
 /// [`DolphinPlaybackClosedEvent::dolphin_type_first`]): the page gets them in that order.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(tag = "dolphinType", rename_all = "lowercase")]
@@ -1078,7 +1079,7 @@ impl Serialize for DolphinClosedEvent {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DolphinDownloadStartEvent {
-    /// The page's value as setup.ts passed it on (any value).
+    /// The page's value as the endpoint passed it on (any value).
     pub dolphin_type: DolphinTypeValue,
 }
 
@@ -1091,7 +1092,7 @@ pub struct DolphinDownloadStartEvent {
 /// - `prepareSdCard`: the first Play's copy of the 2 GB SD card (bytes);
 /// - `moveGameFiles`: Settings moving the netplay folder to another drive (bytes; nothing on one drive);
 /// - `downloadGameFiles`: switched to a mod (the logo's menu), only P+'s launcher files and save template out of
-///   P+'s release zip (packed bytes; pplus_boot_files.ts).
+///   P+'s release zip (packed bytes; ppo-dolphin-install's pplus_boot_files).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum DolphinSetupPhase {
@@ -1112,8 +1113,8 @@ pub enum DolphinSetupPhase {
 pub struct DolphinDownloadProgress {
     pub current: JsNumber,
     pub total: JsNumber,
-    /// `undefined` in Slippi-style events (Slippi's Dolphin download): manager.ts `_onProgress`
-    /// writes `{ current, total, phase }`, so the key is always there.
+    /// `undefined` in Slippi-style events (Slippi's Dolphin download): those are written
+    /// `{ current, total, phase }`, so the key is always there.
     #[serde(default, serialize_with = "ppo_ipc::js::undefined_if_none")]
     pub phase: Option<DolphinSetupPhase>,
 }
@@ -1121,7 +1122,7 @@ pub struct DolphinDownloadProgress {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DolphinDownloadProgressEvent {
-    /// The page's value as setup.ts passed it on (any value).
+    /// The page's value as the endpoint passed it on (any value).
     pub dolphin_type: DolphinTypeValue,
     pub progress: DolphinDownloadProgress,
 }
@@ -1129,7 +1130,7 @@ pub struct DolphinDownloadProgressEvent {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DolphinDownloadCompleteEvent {
-    /// The page's value as setup.ts passed it on (any value).
+    /// The page's value as the endpoint passed it on (any value).
     pub dolphin_type: DolphinTypeValue,
     /// `string | undefined`, the key always written: `None` is `undefined` for the page.
     #[serde(default, serialize_with = "ppo_ipc::js::undefined_if_none")]
@@ -1199,7 +1200,7 @@ impl DolphinEvent {
 }
 
 /// What Play did: started the netplay Dolphin, or not because the SD card is on another Project+
-/// release (`cardRelease`) than the launcher's (`release`; install/pplus_builds.ts).
+/// release (`cardRelease`) than the launcher's (`release`; ppo-dolphin-install's pplus_builds).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "status")]
 pub enum NetplayLaunchResult {
@@ -1216,7 +1217,7 @@ pub enum NetplayLaunchResult {
 
 /// A mod of Project+ started in the P+ online flow (DolphinManager.launchPlusFamilyDolphin): which
 /// supported build it is (mm's id and its name), or `unsupported` when the build's SD card is not
-/// a release mm lets play (mods/plus_family.ts).
+/// a release mm lets play (ppo-dolphin-mods).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "camelCase")]
 pub enum PlusFamilyLaunchResult {
@@ -1290,7 +1291,7 @@ pub enum GameSwitchMode {
     Ranked,
 }
 
-/// install/fetch_latest_version.ts `DolphinVersionResponse` (here because `DolphinInstallation`
+/// The update channel's answer for a Dolphin build (here because `DolphinInstallation`
 /// names it, and the install crate depends on this one).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1322,7 +1323,7 @@ pub struct DownloadAndInstallOptions<'a> {
     pub clean_install: Option<bool>,
 }
 
-/// A Dolphin on this PC (install/installation.ts implements it).
+/// A Dolphin on this PC (ppo-dolphin-install's `LocalDolphinInstallation` implements it).
 pub trait DolphinInstallation: Send + Sync {
     fn installation_folder(&self) -> &str;
     fn user_folder(&self) -> String;
@@ -1340,5 +1341,5 @@ pub trait DolphinInstallation: Send + Sync {
     fn find_play_key(&self) -> BoxFuture<'_, DolphinResult<String>>;
 }
 
-/// `DolphinService.joinRoomInGame`'s answer (room_handoff.ts), named here as types.ts imports it.
+/// `DolphinService.joinRoomInGame`'s answer (room_handoff), under the page's name.
 pub type JoinRoomInGameResult = RoomHandOffResult;

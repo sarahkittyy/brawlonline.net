@@ -1,5 +1,3 @@
-//! maker_process.ts.
-//!
 //! The hidden game switch snapshot makers' processes (manager._makeDolphinSnapshot, _makeEmissarySnapshot): how one
 //! is ended, and that none outlives the launcher. A maker runs unseen, so one left running runs until the PC shuts
 //! down: a Linux PC's EmissaryRecomp v0.7.18 maker, started a minute before its launcher quit, ran on for days and
@@ -7,7 +5,7 @@
 //! it never stopped by itself, and nothing ended it when the launcher quit.
 //!
 //! The module's `running` Set is the process's: [`track_maker`] adds to it, [`kill_makers_now`] (the app calls it
-//! when the launcher quits and at the process's exit, as main.ts does) empties it.
+//! when the launcher quits and at the process's exit) empties it.
 
 use ppo_dolphin_base::node_spawn::{NodeChild, NodeExit, NodeKiller};
 use std::sync::{Arc, Mutex};
@@ -66,8 +64,8 @@ pub fn track_maker(child: Arc<dyn MakerChild>) {
 
 /// Ends a maker: SIGTERM (Windows: TerminateProcess), then SIGKILL if it is still running `grace_ms` later. On Linux
 /// and macOS EmissaryRecomp takes SIGTERM as its window's close, which its game's thread handles: one stuck there
-/// never ends from it. (The original's `graceMs = MAKER_END_GRACE_MS`: the manager passes [`MAKER_END_GRACE_MS`].)
-/// Needs the tokio runtime (the grace's timer, which keeps nothing running, as the original's `unref()`ed one).
+/// never ends from it. (The manager passes [`MAKER_END_GRACE_MS`].)
+/// Needs the tokio runtime (the grace's timer, which keeps nothing running).
 pub fn end_maker(child: Arc<dyn MakerChild>, log: impl Fn(&str) + Send + Sync + 'static, grace_ms: u64) {
     if ended(&*child) {
         return;

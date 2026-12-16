@@ -1,4 +1,4 @@
-//! utils/is_subdirectory.ts.
+//! Whether a folder is inside another.
 
 use crate::node_path;
 

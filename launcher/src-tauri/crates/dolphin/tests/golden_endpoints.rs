@@ -1,7 +1,7 @@
-//! The steps of tests/golden/endpoints.golden.ts on setup.rs: every channel the script invokes, with the same
-//! payloads, stand-ins and scratch folder, and the same answers as the bridge sends them (or the rejection's text),
-//! events sent to the windows, folders opened, log lines and files (see the script). One test in a binary of its own:
-//! it collects the process's log.
+//! tests/golden/endpoints.json, recorded reference data, replayed on setup.rs: every channel invoked with the recorded
+//! payloads, stand-ins and scratch folder gives the recorded answers as the bridge sends them (or the rejection's
+//! text), events sent to the windows, folders opened, log lines and files. One test in a binary of its own: it
+//! collects the process's log.
 
 use futures::future::BoxFuture;
 use futures::FutureExt;
@@ -168,7 +168,7 @@ impl Run {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn every_channel_answers_as_setup_ts_does() {
+async fn every_channel_answers_as_recorded() {
     let golden: Value =
         serde_json::from_str(&std::fs::read_to_string(format!("{}/tests/golden/{}", env!("CARGO_MANIFEST_DIR"), ppo_common::testing::platform_golden("endpoints.json"))).unwrap())
             .unwrap();
@@ -189,7 +189,7 @@ async fn every_channel_answers_as_setup_ts_does() {
     let settings = SettingsManager::new(&app, Events::new(recorded.clone())).unwrap();
     let manager = DolphinManager::new(settings, app, host.clone());
     // A move sets the Dolphins up again in the new folder, which gets Project+'s files (a download): these two stand
-    // in, as in the script, and say in the log that they were called.
+    // in, as in the recording, and say in the log that they were called.
     const STAND_IN: Scope = Scope::new("stand-in");
     manager.set_test_hooks(TestHooks {
         install_dolphin: Some(Arc::new(|t| {
@@ -205,7 +205,7 @@ async fn every_channel_answers_as_setup_ts_does() {
     });
     let mut registry = Registry::new();
     let log = ppo_core::log::capture();
-    // (setup.ts answers `{ dolphinManager }`: setup gives the manager back.)
+    // (setup gives the manager back.)
     let _returned: DolphinManager = setup(&mut registry, Events::new(recorded.clone()), manager.clone(), host.clone());
     log.take();
     recorded.take();

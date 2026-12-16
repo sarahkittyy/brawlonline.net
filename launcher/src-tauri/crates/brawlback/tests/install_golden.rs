@@ -1,4 +1,4 @@
-//! tests/golden/install.json: install.ts and match.ts (install.golden.ts).
+//! tests/golden/install.json, recorded reference data: install.rs and match.rs over many inputs.
 
 use ppo_brawlback::install::*;
 use ppo_brawlback::r#match::{carry_over_settings, CarrySettings};
@@ -14,7 +14,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 fn golden() -> Value {
-    // Paths and the video backend are the system's (install.ts, match.ts): the file made on this system.
+    // Paths and the video backend are the system's: the file recorded on this system.
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(ppo_common::testing::platform_golden("install.json"));
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
@@ -30,7 +30,7 @@ fn golden_text(v: &Value) -> String {
 }
 
 #[test]
-fn checked_settings_and_names_as_the_original() {
+fn checked_settings_and_names_as_recorded() {
     let g = golden();
     for case in g["checked"].as_array().unwrap() {
         assert_eq!(settings_text(&checked_settings(&JsValue::from_wire(&case["value"]))), golden_text(&case["settings"]), "{}", case["value"]);
@@ -81,7 +81,7 @@ fn respond(answer: &Value) -> Response {
     }
 }
 
-/// A stand-in GitHub (or raw source) with the requests noted as the golden script notes them.
+/// A stand-in GitHub (or raw source) with the requests noted as the recording notes them.
 struct Stand {
     answer: Box<dyn Fn(&str) -> Response + Send + Sync>,
     requests: Mutex<Vec<Value>>,
@@ -107,7 +107,7 @@ impl Fetch for Stand {
 }
 
 #[tokio::test]
-async fn release_lookups_as_the_original() {
+async fn release_lookups_as_recorded() {
     let g = golden();
     for case in g["releaseSettings"].as_array().unwrap() {
         let files = case["files"].clone();
@@ -151,7 +151,7 @@ async fn release_lookups_as_the_original() {
 }
 
 #[tokio::test]
-async fn state_files_as_the_original() {
+async fn state_files_as_recorded() {
     let dir = tempfile::tempdir().unwrap();
     for case in golden()["states"].as_array().unwrap() {
         let files = BrawlbackFiles::new(join(&[&dir.path().to_string_lossy(), "state"]), "Dolphin.exe");
@@ -164,7 +164,7 @@ async fn state_files_as_the_original() {
 }
 
 #[tokio::test]
-async fn carried_settings_as_the_original() {
+async fn carried_settings_as_recorded() {
     let dir = tempfile::tempdir().unwrap();
     for (n, case) in golden()["carry"].as_array().unwrap().iter().enumerate() {
         let base = join(&[&dir.path().to_string_lossy(), &format!("carry{n}")]);

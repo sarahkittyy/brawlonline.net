@@ -1,6 +1,6 @@
 //! `decode_wav` of a file of 0 channels against tests/golden/wav_no_channels.json: each file decoded on a thread of
-//! its own, given 3 seconds to answer, as the script gave the original's in a worker. A decode that never answers
-//! keeps its thread busy until the test process ends (Rust cannot stop a thread), as the original's keeps its own.
+//! its own, given 3 seconds to answer. A decode that never answers keeps its thread busy until the test process ends
+//! (Rust cannot stop a thread).
 
 use std::sync::mpsc;
 use std::time::Duration;
@@ -32,11 +32,11 @@ fn hex(text: &str) -> Vec<u8> {
 }
 
 #[test]
-fn a_wav_of_no_channels_decodes_as_in_the_original() {
+fn a_wav_of_no_channels_decodes_as_recorded() {
     common::run_cases("wav_no_channels.json", |_, case| {
         let got = decode_on_a_thread(hex(case["hex"].as_str().unwrap()));
         let want = &case["out"];
         (common::canon(&got) != common::canon(want))
-            .then(|| format!("gave {}, the original gave {}", common::canon(&got), common::canon(want)))
+            .then(|| format!("gave {}, expected {}", common::canon(&got), common::canon(want)))
     });
 }

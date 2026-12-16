@@ -1,9 +1,9 @@
-//! accounts/config.ts.
+//! The service URLs: the defaults, and the environment's overrides.
 
 use ppo_common::js;
 use ppo_common::product::{default_service_urls, ServiceUrls};
 
-/// Runtime overrides for the service hosts (main process only):
+/// Runtime overrides for the service hosts:
 ///
 /// - `PPO_ACCOUNTS_URL`  accounts API base URL, e.g. `http://127.0.0.1:8080` for a local server
 /// - `PPO_WEBSITE_URL`   website base URL (defaults to the accounts URL)

@@ -1,4 +1,4 @@
-//! utils/remove_tree.ts.
+//! Deleting a file or folder tree.
 // Deletes a file or folder tree, trying again for a while when something holds a file in it.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
@@ -47,7 +47,7 @@ pub async fn remove_tree_with(p: impl AsRef<Path>, options: RemoveTreeOptions) -
     .await
 }
 
-/// [`remove_tree_with`] with the delete itself given (the TypeScript's `rm` test hook).
+/// [`remove_tree_with`] with the delete itself given (for tests).
 pub async fn remove_tree_using<F, Fut>(p: &Path, options: RemoveTreeOptions, mut rm: F) -> Result<(), NodeError>
 where
     F: FnMut(&Path) -> Fut,
@@ -68,10 +68,10 @@ where
     }
 }
 
-/// `removeTree(p)` with the delete as the launcher's Node makes it: [`node_fs::rm`] with
-/// `recursive` and `force` (libuv 1.46's calls), so a file another program holds open shared for
-/// delete is left pending, its folders stay and the next try's `lstat` of it fails with EPERM, as
-/// in the original. [`remove_tree`] deletes with Rust's calls (the name freed at once).
+/// `removeTree(p)` with the delete as Node makes it: [`node_fs::rm`] with `recursive` and `force`
+/// (libuv 1.46's calls), so a file another program holds open shared for delete is left pending,
+/// its folders stay and the next try's `lstat` of it fails with EPERM. [`remove_tree`] deletes with
+/// Rust's calls (the name freed at once).
 pub async fn remove_tree_node(p: impl AsRef<Path>) -> Result<(), NodeError> {
     remove_tree_node_with(p, RemoveTreeOptions::default()).await
 }

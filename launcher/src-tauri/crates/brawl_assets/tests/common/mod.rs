@@ -1,5 +1,5 @@
-//! What the golden tests share: the inputs made from a seed (the same as the `.golden.ts` scripts
-//! make), SHA-256 as hex, and the golden files.
+//! What the golden tests share: the inputs made from a seed (the inputs the golden files were
+//! recorded with), SHA-256 as hex, and the golden files.
 #![allow(dead_code)]
 
 use sha2::{Digest, Sha256};
@@ -27,7 +27,7 @@ pub fn golden(name: &str) -> serde_json::Value {
     serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
-/// The golden scripts' `(x = (Math.imul(x, a) + c) >>> 0) >>> 8`.
+/// The recordings' random numbers: `(x = (Math.imul(x, a) + c) >>> 0) >>> 8`.
 pub struct Lcg {
     pub x: u32,
     a: u32,
@@ -47,7 +47,7 @@ impl Lcg {
     }
 }
 
-/// deflate.golden.ts `gen`.
+/// The deflate cases' input of `kind`, `n` bytes long, from `seed`.
 pub fn gen(kind: u32, n: usize, seed: u32) -> Vec<u8> {
     let mut b = vec![0u8; n];
     let mut r = Lcg::new(seed);
@@ -87,7 +87,7 @@ pub fn gen(kind: u32, n: usize, seed: u32) -> Vec<u8> {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The golden files' conventions (tests/golden/lib.ts).
+// The golden files' conventions.
 
 use ppo_brawl_assets::font::ttf::{write_ttf, TtfFont, TtfGlyph, TtfPoint};
 use ppo_brawl_assets::formats::arc::{build_arc, ArcBuildFile};
@@ -102,7 +102,7 @@ use ppo_brawl_assets::png::encode_png;
 use ppo_brawl_assets::wav::encode_wav;
 use serde_json::{json, Value};
 
-/// lib.ts `digest`.
+/// Bytes as the golden files hold them: size and SHA-256, and the hex too when they are short.
 pub fn digest(b: &[u8]) -> Value {
     if b.len() <= 32 {
         json!({ "hex": hex(b), "sha256": sha256(b), "size": b.len() })
@@ -111,7 +111,7 @@ pub fn digest(b: &[u8]) -> Value {
     }
 }
 
-/// lib.ts `num`.
+/// A number as the golden files hold it: a whole number as itself, others as their bits.
 pub fn num(v: f64) -> Value {
     if v.is_finite() && v.fract() == 0.0 && v.abs() <= 9007199254740992.0 {
         return json!(v as i64);
@@ -122,7 +122,7 @@ pub fn num(v: f64) -> Value {
     json!({ "f64": hex(&v.to_be_bytes()) })
 }
 
-/// lib.ts `f64s`.
+/// Doubles as big-endian bytes (NaN as the quiet NaN).
 pub fn f64s(values: &[f64]) -> Vec<u8> {
     let mut b = Vec::new();
     for v in values {
@@ -135,13 +135,13 @@ pub fn f64s(values: &[f64]) -> Vec<u8> {
     b
 }
 
-/// lib.ts `toJson` of an Int16Array.
+/// 16-bit samples as the golden files hold them.
 pub fn i16s(v: &[i16]) -> Value {
     let bytes: Vec<u8> = v.iter().flat_map(|s| s.to_le_bytes()).collect();
     json!({ "i16": digest(&bytes) })
 }
 
-/// The JSON text of a value with every object's keys in sorted order: what lib.ts `toJson` gives `JSON.stringify`.
+/// The JSON text of a value with every object's keys in sorted order.
 /// Key order is left out on purpose: the values compared this way are the module's own results
 /// (parsed archives, sounds, fonts, FAT trees, exec calls) put into objects by the tests, which no
 /// page, file or server sees as objects. manifest.json, the one JSON the module writes, is compared
@@ -165,12 +165,12 @@ pub fn canon(v: &Value) -> String {
     serde_json::to_string(&sorted(v)).unwrap()
 }
 
-/// lib.ts `attempt`, with what the golden file holds for it: `None` when they agree, otherwise what differs.
+/// An answer or error against what the golden file holds for it: `None` when they agree, otherwise what differs.
 pub fn differs(expected: &Value, got: Result<Value, ppo_brawl_assets::Error>) -> Option<String> {
     match got {
         Err(e) => match expected.get("error").and_then(Value::as_str) {
             Some(message) if message == e.message => None,
-            _ => Some(format!("threw {:?}, the original gave {}", e.message, brief(expected))),
+            _ => Some(format!("threw {:?}, expected {}", e.message, brief(expected))),
         },
         Ok(v) => {
             let text = canon(&v);
@@ -178,12 +178,12 @@ pub fn differs(expected: &Value, got: Result<Value, ppo_brawl_assets::Error>) ->
                 if sha256(text.as_bytes()) == sha {
                     return None;
                 }
-                return Some(format!("gave {}, of another SHA-256 than the original's", brief_text(&text)));
+                return Some(format!("gave {}, of another SHA-256 than expected", brief_text(&text)));
             }
             match expected.get("ok") {
                 Some(ok) if canon(ok) == text => None,
                 Some(ok) => Some(first_difference(&text, &canon(ok))),
-                _ => Some(format!("gave {}, the original gave {}", brief_text(&text), brief(expected))),
+                _ => Some(format!("gave {}, expected {}", brief_text(&text), brief(expected))),
             }
         }
     }
@@ -195,7 +195,7 @@ pub fn first_difference(got: &str, want: &str) -> String {
     let b: Vec<char> = want.chars().collect();
     let at = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
     let around = |t: &[char]| t[at.saturating_sub(200)..(at + 200).min(t.len())].iter().collect::<String>();
-    format!("differs at character {at}:\n  gave     ...{}\n  original ...{}", around(&a), around(&b))
+    format!("differs at character {at}:\n  gave     ...{}\n  expected ...{}", around(&a), around(&b))
 }
 
 fn brief_text(text: &str) -> String {
@@ -210,7 +210,7 @@ fn brief(v: &Value) -> String {
     brief_text(&canon(v))
 }
 
-/// The golden files were made by running the TypeScript on Windows. An expected answer that holds a
+/// The golden files were recorded on Windows. An expected answer that holds a
 /// path with Windows' separator after a masked folder (`<tmp>\\x`) is Windows' answer, not this
 /// system's: on macOS and Linux a case that differs is let through when its answer is one, and its
 /// input printed (UNIX_BUILD.md).
@@ -266,7 +266,7 @@ fn list(v: &Value) -> &Vec<Value> {
     v.as_array().unwrap_or_else(|| panic!("a list: {v}"))
 }
 
-/// lib.ts `ttfFont`.
+/// A TrueType font as a golden case describes it.
 pub fn ttf_font(f: &Value) -> TtfFont {
     let opt_text = |key: &str| f.get(key).map(|v| text(v).to_string());
     let number = |key: &str| f[key].as_f64().unwrap_or_else(|| panic!("a number: {key}"));
@@ -373,7 +373,7 @@ impl Fixtures {
         }
     }
 
-    /// lib.ts `build`.
+    /// The bytes of a golden case's input node.
     pub fn build(&self, node: &Value) -> Vec<u8> {
         if let Some(g) = node.get("gen") {
             return gen(int(&g[0]) as u32, int(&g[1]) as usize, int(&g[2]) as u32);

@@ -1,17 +1,17 @@
-//! tests/golden/payload_clone.json (golden/payload_clone.golden.js, run in the launcher's Electron):
-//! for each kind of value the page or the preload can pass to `ipcRenderer.invoke`, what Electron's
-//! `ipcMain.handle` listener is given, and the JSON the Tauri launcher's bridge sends for it. Here
-//! that JSON is read as a handler registered with `Registry::handle_wire` reads it
-//! (`JsValue::from_wire`), described as the script describes a value, and compared.
+//! tests/golden/payload_clone.json, recorded reference data: for each kind of value the page or the
+//! preload can pass to an endpoint, the value a handler is to be given (a structured clone of it), and
+//! the JSON the page's bridge sends for it. Here that JSON is read as a handler registered with
+//! `Registry::handle_wire` reads it (`JsValue::from_wire`), described as the recording describes a
+//! value, and compared.
 //!
 //! Each case's hash (what utils/ipc.ts's `JSON.stringify` of the payload throws after the handler:
 //! a BigInt's error, a cycle's lines) is compared with `js_payload::json_failure` of the same value.
 //!
-//! What the port cannot give, each checked as named below (and listed in crates/ipc/PORT_NOTES.md):
-//! a hole in a list made in the preload (Electron keeps it; the bridge sends `undefined`, what
-//! reading it gives), a list's own non-index key made in the preload, and text with a lone
-//! surrogate: Electron gives it as it is (the golden file has it as well-formed text marked "(not
-//! well formed)"), the bridge sends U+FFFD in its place, as a Rust string cannot hold it.
+//! What the bridge gives otherwise, each checked as named below: a hole in a list made in the preload
+//! (a structured clone keeps it; the bridge sends `undefined`, what reading it gives), a list's own
+//! non-index key made in the preload (dropped), and text with a lone surrogate (the golden file has it
+//! as well-formed text marked "(not well formed)"): the bridge sends U+FFFD in its place, as a Rust
+//! string cannot hold it.
 
 use ppo_common::js::number_to_string;
 use ppo_common::js_payload;
@@ -23,7 +23,7 @@ fn number(n: f64) -> Value {
     json!({ "number": if n == 0.0 && n.is_sign_negative() { "-0".to_string() } else { number_to_string(n) } })
 }
 
-/// The script's `describe`, of a value as a handler has it.
+/// The recording's description of a value as a handler has it.
 fn describe(v: &JsValue) -> Value {
     match v {
         JsValue::Undefined => json!("undefined"),
@@ -57,7 +57,7 @@ fn describe(v: &JsValue) -> Value {
                     let keys: Vec<Value> = units.iter().enumerate().map(|(i, unit)| json!([i.to_string(), { "string": String::from_utf16_lossy(&[*unit]) }])).collect();
                     json!({ "object": keys, "proto": "String" })
                 }
-                // The object the value is inside of, met again: the script's "seen".
+                // The object the value is inside of, met again: the recording's "seen".
                 Some("ref") => json!("seen"),
                 other => panic!("a wire tag {other:?}"),
             }
@@ -76,7 +76,7 @@ fn holes_read(v: &Value) -> Value {
 }
 
 #[test]
-fn a_handler_reads_every_kind_of_payload_as_electrons_handler_has_it() {
+fn a_handler_reads_every_kind_of_payload_as_the_page_sends_it() {
     let g: Value = serde_json::from_str(include_str!("golden/payload_clone.json")).unwrap();
     let cases = g["cases"].as_array().unwrap();
     assert!(cases.len() >= 58, "{} cases", cases.len());
@@ -85,22 +85,22 @@ fn a_handler_reads_every_kind_of_payload_as_electrons_handler_has_it() {
     for case in cases {
         let name = case["name"].as_str().unwrap();
         for (side, wire_key) in [("page", "wire"), ("preload", "preloadWire")] {
-            let electron = &case[side];
+            let expected = &case[side];
             let wire = &case[wire_key];
             let what = format!("{name} ({side})");
-            if let Some(rejected) = electron.get("rejected") {
+            if let Some(rejected) = expected.get("rejected") {
                 // A function or a symbol: the page's call rejects before anything is sent.
                 if wire.get("rejected") != Some(rejected) || wire.get("payload").is_some() {
-                    wrong.push(format!("{what}: Electron rejects with {rejected}, the bridge {wire}"));
+                    wrong.push(format!("{what}: expected a rejection with {rejected}, the bridge {wire}"));
                 }
                 compared += 1;
                 continue;
             }
             let Some(payload) = wire.get("payload") else {
-                wrong.push(format!("{what}: Electron delivers {electron}, the bridge sent nothing ({wire})"));
+                wrong.push(format!("{what}: expected {expected}, the bridge sent nothing ({wire})"));
                 continue;
             };
-            let mut want = electron["value"].clone();
+            let mut want = expected["value"].clone();
             if want == "nothing" {
                 // No argument: the listener's payload parameter is undefined.
                 want = json!("undefined");
@@ -122,8 +122,8 @@ fn a_handler_reads_every_kind_of_payload_as_electrons_handler_has_it() {
             }
             // utils/ipc.ts's hash after the handler: what it throws, as js_payload::hashed throws it.
             let hash = js_payload::json_failure(&value).map(|err| err.js_string());
-            if hash.as_deref() != electron.get("hash").and_then(Value::as_str) {
-                wrong.push(format!("{what}: the hash throws {hash:?}, Electron's {:?}", electron.get("hash")));
+            if hash.as_deref() != expected.get("hash").and_then(Value::as_str) {
+                wrong.push(format!("{what}: the hash throws {hash:?}, expected {:?}", expected.get("hash")));
             }
             compared += 1;
         }

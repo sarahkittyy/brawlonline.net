@@ -1,5 +1,5 @@
-//! setup.ts's endpoints, through the registry as the bridge calls them, with the Dolphin manager
-//! and the mods manager stood in for.
+//! The games store's endpoints, through the registry as the bridge calls them, with the Dolphin
+//! manager and the mods manager stood in for.
 
 mod common;
 
@@ -82,7 +82,7 @@ fn the_catalog_is_beside_the_sites_downloads() {
 }
 
 #[tokio::test]
-async fn every_channel_answers_as_setup_ts_does() {
+async fn every_channel_answers_as_recorded() {
     let dir = TempDir::new("games-endpoints-");
     let card = make_card(8, 5, 0);
     let launcher = b"launcher of 1".to_vec();

@@ -1,4 +1,4 @@
-//! Deflate64 ("enhanced deflate", zip method 9), which neither Node's zlib nor the zip tools the launcher has can
+//! Deflate64 ("enhanced deflate", zip method 9), which neither zlib nor the zip tools the launcher has can
 //! unpack. Some mods ship their zips packed with it (7-Zip and Windows Explorer write it for large files): REX
 //! Raturdays TE's official download is one (docs/design/play-anything.md section 0.3).
 //!
@@ -6,10 +6,9 @@
 //! bits (lengths 3..65538) instead of meaning 258, and distance codes 30 and 31 (32769..65536) in use. Written after
 //! zlib's contrib/infback9 and Mark Adler's puff.c.
 //!
-//! The port of `launcher/src/dolphin/brawlback/inflate64.ts`. The original's decoder is a generator that stops
-//! wherever its input runs out and goes on with the next piece; here it is a state machine whose states are the
-//! places the generator could stop at, with the same bit buffer, the same hand-overs of unpacked bytes (one when
-//! the input runs out, one each time the output buffer wraps, one at the end) and the same errors.
+//! The stream is fed piece by piece ([`Inflate64::push`]): the decoder is a state machine that stops wherever its
+//! input runs out and goes on with the next piece, keeping its bit buffer. Unpacked bytes are handed out when the
+//! input runs out, each time the output buffer wraps, and at the end.
 //!
 //! SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -35,7 +34,7 @@ const DIST_EXTRA: [u32; 32] = [
 /// The order the code length code's lengths come in.
 const CLEN_ORDER: [usize; 19] = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 
-/// `Inflate64Error`: its message is the original's text.
+/// A broken or cut stream; the message says which.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Inflate64Error(pub &'static str);
 
@@ -140,7 +139,7 @@ fn slow_decode(h: &Huffman, bits: u32) -> i32 {
     -1
 }
 
-/// Where the generator of the original stands when its input runs out.
+/// Where the decoder stands when its input runs out.
 enum State {
     /// The block's header: 3 bits.
     Header,
@@ -164,9 +163,9 @@ enum State {
     Distance { length: u32 },
     /// A distance code's extra bits.
     DistanceExtra { length: u32, dcode: usize },
-    /// The generator returned.
+    /// The last block ended.
     Done,
-    /// The generator threw: the next `next()` answers `done: true`.
+    /// An error was returned: the next push says the stream ended.
     Threw,
 }
 
@@ -204,7 +203,7 @@ impl Default for Inflate64 {
 /// What a bit request ran into.
 enum Need {
     Have,
-    /// The input ran out and more may come: the generator yields here.
+    /// The input ran out and more may come: the decoder stops here until the next piece.
     Yield,
 }
 
@@ -235,8 +234,8 @@ impl Inflate64 {
 
     /// Hands it the next piece of the stream (`None`: the stream has no more); what that unpacked.
     ///
-    /// An error is the original's throw out of `push`: what was unpacked before it is handed out by the next
-    /// call, which also says the stream ended (the original's finished generator answers `done: true`).
+    /// After an error, what was unpacked before it is handed out by the next call, which also says the stream
+    /// ended.
     pub fn push(&mut self, piece: Option<&[u8]>) -> Result<Vec<Vec<u8>>, Inflate64Error> {
         if !self.done {
             match piece {

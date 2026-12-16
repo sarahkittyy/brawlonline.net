@@ -20,7 +20,7 @@ pub fn bool_to_int_or_null(value: Option<bool>) -> Option<i64> {
 ///
 /// `{"is_ranked": true, "is_teams": false, "stage": 2}` becomes
 /// `{"is_ranked": 1, "is_teams": 0, "stage": 2}`. Objects inside are converted too; lists are
-/// left as they are (also the booleans in them), as in the original.
+/// left as they are (also the booleans in them).
 pub fn convert_booleans(obj: &serde_json::Map<String, Value>) -> serde_json::Map<String, Value> {
     let mut result = serde_json::Map::new();
     for (key, value) in obj {

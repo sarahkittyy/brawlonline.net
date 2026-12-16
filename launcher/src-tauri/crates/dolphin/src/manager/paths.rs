@@ -1,7 +1,4 @@
-//! Folders, installations, the set-up and the version checks (manager.ts `netplayUserFolder` ..
-//! `installDolphin`, `ensureNetplayUserFolder`, `_withProgress`, the version cache,
-//! `_assertBrawlOnlineDolphin`, `_otherReleaseBundledDolphin`, `_launcherInstallFolder`,
-//! `_gameFilesInInstallFolder`, `_assertNotMoving`).
+//! Folders, installations, the set-up and the version checks.
 
 use super::{deferred, error_text, DolphinManager, ManagerResult, LOG};
 use ppo_common::node_path;
@@ -35,7 +32,7 @@ impl DolphinManager {
         node_path::join(&[self.get_installation(DolphinLaunchType::Netplay).user_folder(), DOLPHIN_ONLINE_DIR])
     }
 
-    /// The netplay folder: the bundled Dolphin, its User folder, P+'s files (paths.ts).
+    /// The netplay folder: the bundled Dolphin, its User folder, P+'s files (ppo-dolphin-install's paths).
     pub fn netplay_folder(&self) -> String {
         netplay_folder(&self.user_data(), self.0.settings.get().settings.game_files_folder.as_deref())
     }
@@ -71,7 +68,7 @@ impl DolphinManager {
     }
 
     /// `getDolphinExecutablePath(type)` where `None` is a `dolphinType` the page sent that is neither
-    /// (setup.ts passes it on): Settings' `getDolphinPath` answers nothing for it (its switch has no
+    /// (the endpoint passes it on): Settings' `getDolphinPath` answers nothing for it (its switch has no
     /// case), so it is the default executable, whatever Settings name.
     pub fn get_dolphin_executable_path_of(&self, launch_type: Option<DolphinLaunchType>) -> String {
         match launch_type {
@@ -115,7 +112,7 @@ impl DolphinManager {
         self.install_dolphin_of(dolphin_type.into()).await
     }
 
-    /// `installDolphin(dolphinType)` with the `dolphinType` the page sent, whatever it is (setup.ts
+    /// `installDolphin(dolphinType)` with the `dolphinType` the page sent, whatever it is (the endpoint
     /// passes it on): a value that is neither Dolphin is set up as `getInstallation` takes it (the
     /// playback folder, the default executable), and the events carry the value.
     pub async fn install_dolphin_of(&self, dolphin_type: DolphinTypeValue) -> ManagerResult<()> {
@@ -124,11 +121,11 @@ impl DolphinManager {
         }
         let known = dolphin_type.known();
         let use_beta = false;
-        // (fetch_latest_version logs its own failure as the original's catch does.)
+        // (fetch_latest_version logs its own failure.)
         let update = match known {
             Some(t) => fetch_latest_version(t, use_beta).await,
             None => {
-                // fetch_latest_version.ts's one line, with the value as the page sent it.
+                // fetch_latest_version's one line, with the value as the page sent it.
                 const FETCH_LOG: ppo_core::Scope = ppo_core::Scope::new("dolphin/fetchLatestVersion");
                 FETCH_LOG.debug(format!(
                     "Dolphin update channel not configured (type={}, beta={use_beta}); skipping",
@@ -387,7 +384,7 @@ impl DolphinManager {
         Some(other_release_dolphin_message(&source, version, &launcher_version))
     }
 
-    /// The folder every launcher update deletes or replaces (paths.ts launcherInstallFolder).
+    /// The folder every launcher update deletes or replaces (paths::launcher_install_folder).
     pub(crate) fn launcher_install_folder(&self) -> Option<String> {
         launcher_install_folder(
             self.0.app.platform,

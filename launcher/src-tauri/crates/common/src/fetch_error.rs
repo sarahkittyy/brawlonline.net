@@ -1,11 +1,9 @@
-//! utils/fetch_error.ts.
-//!
 //! Why a fetch() failed. Node's fetch throws a TypeError that says only "fetch failed" when there
 //! is no answer at all (no connection, name lookup, timeout, a certificate it doesn't trust) and
 //! keeps the reason in `cause`, e.g. "fetch failed: getaddrinfo ENOTFOUND api.github.com".
 //!
-//! The TypeScript reads JavaScript error values. Here such a value is a [`JsError`]: what these
-//! functions read of it (whether it is an Error or a TypeError, `message`, `code`, `errors`,
+//! An error is a [`JsError`], the shape of a JavaScript error value: what these functions read of
+//! it (whether it is an Error or a TypeError, `message`, `code`, `errors`,
 //! `cause`). `node_fetch` makes one from a failed request, with Node's texts.
 
 use crate::delay::delay;
@@ -114,7 +112,7 @@ impl From<NodeError> for JsError {
     }
 }
 
-/// What ppo-http's stacks throw (crates/http/PORT_NOTES.md, "How each existing client switches"): a TypeError
+/// What ppo-http's stacks fail with: a TypeError
 /// when its `name` is "TypeError", else an Error; `message`, a text `code` (`ECONNREFUSED`, `UND_ERR_SOCKET`,
 /// ...: the socket errors' names are ppo-http's `errno`, libuv's as `node_error`'s) and the `cause` carried
 /// over. A DOMException's number (AbortError 20, TimeoutError 23) is not a text code and is left out.
@@ -133,8 +131,8 @@ impl From<JsError> for IpcError {
     }
 }
 
-/// `fetchErrorMessage(err)` of a thrown object. (Of a thrown value that is not an object the
-/// TypeScript gives `String(err)`; nothing in Rust throws one.)
+/// `fetchErrorMessage(err)` of an error object. (A value that is not an object would be its
+/// `String(err)`; nothing in Rust makes one.)
 pub fn fetch_error_message(err: &JsError) -> String {
     if err.class == ErrorClass::Object {
         // String(err) of an object that is not an Error.
@@ -168,7 +166,7 @@ pub const NO_ANSWER_RETRY_MS: [f64; 2] = [1000.0, 3000.0];
 
 /// fetch(), asked again after NO_ANSWER_RETRY_MS while there is no answer at all; HTTP errors are answers.
 ///
-/// `fetch_impl` is the request (the TypeScript's `fetchImpl(url, init)`: the closure holds the url
+/// `fetch_impl` is the request (the closure holds the url
 /// and what else it needs); `aborted` is `init.signal?.aborted` (`|| false` without a signal);
 /// `on_retry` hears of each failure that is asked again.
 pub async fn fetch_retrying<T, E, Fut>(
@@ -365,7 +363,7 @@ pub(crate) mod tests {
         assert_eq!(calls.get(), 1);
     }
 
-    /// Not in the TypeScript's tests: cancelled during the wait, it does not ask again.
+    /// Cancelled during the wait, it does not ask again.
     #[tokio::test]
     async fn stops_when_cancelled_during_the_wait() {
         let calls = Cell::new(0);
@@ -386,7 +384,7 @@ pub(crate) mod tests {
     }
 
     /// A value of the golden file: `{"class": ..., "message": ..., "code": ..., "errors": [...], "cause": ...}`
-    /// is an object (a key's value counts only when it is of the kind the TypeScript reads), null is null, anything
+    /// is an object (a key's value counts only when it is of the kind that is read), null is null, anything
     /// else a primitive.
     fn cause_of(v: &Value) -> Cause {
         match v {

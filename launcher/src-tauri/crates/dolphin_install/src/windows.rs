@@ -1,5 +1,5 @@
-//! windows.ts: a Dolphin build's zip extracted into its folder (the downloaded Dolphin, which the
-//! launcher does not offer today: `LocalDolphinInstallation.download_and_install` refuses).
+//! A Dolphin build's zip extracted into its folder (the downloaded Dolphin, which the
+//! launcher does not offer today: `LocalDolphinInstallation::download_and_install` refuses).
 
 use crate::error::InstallResult;
 use crate::fsx;

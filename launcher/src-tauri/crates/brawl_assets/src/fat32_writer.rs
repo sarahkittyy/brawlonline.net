@@ -127,7 +127,7 @@ struct DirSlots {
 
 pub struct Fat32Volume {
     fh: Option<File>,
-    /// The original's `Set` of changed FAT sectors, in the order they were added. `None` is `NaN`: the sector of
+    /// The changed FAT sectors, in the order they were first added. `None` is `NaN`: the sector of
     /// `setFat(undefined, ...)` (see `free_slots`).
     dirty_fat_sectors: Vec<Option<i64>>,
     /// Where the file is for a write with no position: Node writes at position `NaN` there and moves it on (its
@@ -281,7 +281,7 @@ impl Fat32Volume {
     }
 
     /// Makes every entry written from here on carry this date and time instead of the clock's (`None`: the clock
-    /// again). The original has no such thing; its tests and golden files replace `Date`.
+    /// again). For tests.
     pub fn set_now(&mut self, now: Option<FatDateTime>) {
         self.fixed_now = now;
     }
@@ -734,9 +734,9 @@ impl Fat32Volume {
         let n = (need - run.len()).div_ceil(per_cluster);
         let chain = self.chain(dir_cluster)?;
         let added = self.alloc(n)?;
-        // A folder with no cluster of its own (a damaged card) has nothing to link the new ones to: the original's
+        // A folder with no cluster of its own (a damaged card) has nothing to link the new ones to:
         // `setFat(undefined, ...)` changes no entry and marks FAT sector NaN as changed, which `flush` writes over
-        // the start of the image (PORT_NOTES.md, "Looks wrong in the original"). So here.
+        // the start of the image (README.md, "Decided behaviours").
         match chain.last() {
             Some(&last) => self.set_fat(last, added[0]),
             None => self.mark_dirty(None),

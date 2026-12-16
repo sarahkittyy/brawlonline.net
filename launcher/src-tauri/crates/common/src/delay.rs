@@ -1,4 +1,4 @@
-//! common/delay.ts.
+//! A wait of some milliseconds, with JavaScript's timer rules.
 
 /// `await delay(ms)`: a `setTimeout` of `ms` milliseconds. A timeout below 1 ms (also a negative
 /// or NaN one) is 1 ms, as Node's timers make it.

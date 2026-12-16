@@ -1,5 +1,3 @@
-//! common/badges.ts.
-//!
 //! Badges before a player's name and the icon an admin set in place of their primary main (docs/design/profiles.md
 //! §10). Only `pp-admin` gives them; the server sends each as an icon id, and the launcher builds the icon's address
 //! from it (`/v1/icons/<id>.png` on the accounts server). The server keeps the same places

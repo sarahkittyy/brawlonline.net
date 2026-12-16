@@ -1,5 +1,3 @@
-//! common/items.ts.
-//!
 //! P+'s ITEM SWITCH (`MatchRules.itemSwitch`, the menu record's 8 bytes at +0x818): what each bit is.
 //!
 //! Read off P+ v3.2 itself (2026-10-11, docs/game-code.md §14 "Item switch layout"): the ITEM SWITCH
@@ -127,8 +125,7 @@ pub fn item_on(item_switch: &[i32], bit: u32) -> bool {
     byte & (1 << (bit & 7)) != 0
 }
 
-/// A copy of the 8 bytes with `bit` set to `on`. Bits are 0 to 63 (the TypeScript, given a higher one, changes
-/// nothing either).
+/// A copy of the 8 bytes with `bit` set to `on`. Bits are 0 to 63 (a higher one changes nothing).
 pub fn with_item(item_switch: &[i32], bit: u32, on: bool) -> [i32; 8] {
     let mut out = [0; 8];
     for (i, byte) in out.iter_mut().enumerate() {
@@ -155,7 +152,7 @@ pub fn items_on(item_switch: &[i32]) -> Vec<ItemSwitchEntry> {
     item_switch_items().iter().filter(|e| item_on(item_switch, e.bit)).copied().collect()
 }
 
-/// What [`items_summary`] gives ("none", "all" or the count, as the TypeScript's value).
+/// What [`items_summary`] gives ("none", "all" or the count, as the page shows it).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemsSummary {
     None,
@@ -203,7 +200,7 @@ mod tests {
         assert!(ITEM_SWITCH.iter().enumerate().all(|(i, e)| e.bit as usize == i));
         assert_eq!(ITEM_SWITCH[0].name, "Smash Ball");
         assert_eq!(ITEM_SWITCH[36].name, "Smoke Ball");
-        // The kind is the category's, as the TypeScript computes it.
+        // The kind is the category's.
         assert!(ITEM_SWITCH.iter().all(|e| (e.category == "Setting") == (e.kind == ItemKind::Setting)));
     }
 

@@ -1,5 +1,5 @@
-//! games/ipc.ts: the channels between the page and the games store. What each takes and answers
-//! is in setup.rs, beside its handler.
+//! The channels between the page and the games store (the page's are in games/ipc.ts). What each
+//! takes and answers is in setup.rs, beside its handler.
 
 /// `{ refresh }` → `GamesState`
 pub const GAMES_GET_STATE: &str = "games_getState";

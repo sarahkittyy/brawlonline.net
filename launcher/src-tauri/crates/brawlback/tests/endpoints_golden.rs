@@ -1,8 +1,8 @@
-//! tests/golden/endpoints.json: Brawlback's endpoints as the page calls them (endpoints.golden.ts):
-//! setup.rs with the Dolphin manager, the settings manager, the social client and Electron's parts
+//! tests/golden/endpoints.json, recorded reference data: Brawlback's endpoints as the page calls them:
+//! setup.rs with the Dolphin manager, the settings manager, the social client and the app's parts
 //! stood in for, against the stand-in Brawlback server as a test set-up has it. Each step's answer,
 //! the states sent to the page, the calls made of the stand-ins, the log, what the server saw and the
-//! files are the original's. The steps are read from the file.
+//! files are as recorded. The steps are read from the file.
 
 use ppo_common::testing::loopback::again_when_held_up;
 use ppo_accounts::session_store::Cipher;
@@ -282,20 +282,20 @@ fn first_difference(path: &str, got: &Value, want: &Value) -> Option<String> {
                     return Some(d);
                 }
             }
-            (x.len() != y.len()).then(|| format!("{path}: {} items, the original has {}\n got {got:#}\nwant {want:#}", x.len(), y.len()))
+            (x.len() != y.len()).then(|| format!("{path}: {} items, expected {}\n got {got:#}\nwant {want:#}", x.len(), y.len()))
         }
         (Value::Object(x), Value::Object(y)) => {
             let (kx, ky): (Vec<_>, Vec<_>) = (x.keys().collect(), y.keys().collect());
             if kx != ky {
-                return Some(format!("{path}: keys {kx:?}, the original's {ky:?}"));
+                return Some(format!("{path}: keys {kx:?}, expected {ky:?}"));
             }
             x.iter().find_map(|(k, v)| first_difference(&format!("{path}.{k}"), v, &y[k]))
         }
-        _ => (!same(got, want)).then(|| format!("{path}: {got} where the original has {want}")),
+        _ => (!same(got, want)).then(|| format!("{path}: {got} where {want} was expected")),
     }
 }
 
-/// What the steps wait for, by name (the script's `conditions`), over the states sent in the step.
+/// What the steps wait for, by name (the recording's conditions), over the states sent in the step.
 fn holds(condition: &str, states: &[Value]) -> bool {
     match condition {
         "signedOut" => states.iter().any(|s| s["account"].is_null()),
@@ -345,9 +345,9 @@ impl Page {
 }
 
 #[tokio::test]
-async fn the_endpoints_do_what_the_originals_do() {
-    again_when_held_up("the_endpoints_do_what_the_originals_do", || async {
-        // The original answers by platform and arch (paths; no Brawlback release off Windows and x64
+async fn the_endpoints_do_what_was_recorded() {
+    again_when_held_up("the_endpoints_do_what_was_recorded", || async {
+        // The answers depend on the platform and arch (paths; no Brawlback release off Windows and x64
         // Linux): the file made on this system.
         let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(ppo_common::testing::platform_golden("endpoints.json"));
         let golden: Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
@@ -450,12 +450,12 @@ async fn the_endpoints_do_what_the_originals_do() {
         };
 
         let mut failures = Vec::new();
-        // (The original's channels in the order setup.ts made them; the registry lists them sorted.)
+        // (The recorded channels are in the order they were registered; the registry lists them sorted.)
         let mut want_channels: Vec<String> = golden["setup"]["channels"].as_array().unwrap().iter().map(|c| c.as_str().unwrap().to_owned()).collect();
         want_channels.sort();
         let got_setup = told(vec![("channels", json!(want_channels.clone())), ("returned", json!("function")), ("quitListeners", json!(1))], &page);
         if registry.channels() != want_channels {
-            failures.push(format!("channels {:?}, the original's {want_channels:?}", registry.channels()));
+            failures.push(format!("channels {:?}, expected {want_channels:?}", registry.channels()));
         }
         let mut want_setup = golden["setup"].clone();
         want_setup["channels"] = json!(want_channels);
@@ -517,8 +517,8 @@ async fn the_endpoints_do_what_the_originals_do() {
                     "quit" => handle.quit(),
                     other => panic!("no op {other}"),
                 }
-                // testing.ts' until() throws when the time is up, and the script's catch makes the step's
-                // answer that error (its settle and rooms skipped): on a computer Brawlback has no
+                // A wait that runs out makes the step's answer that error (its settle and rooms
+                // skipped): on a computer Brawlback has no
                 // release for (macOS, arm64 Linux) the set-up never runs and its waits time out.
                 if let Some(condition) = step["until"].as_str() {
                     let end = std::time::Instant::now() + Duration::from_millis(WAIT);

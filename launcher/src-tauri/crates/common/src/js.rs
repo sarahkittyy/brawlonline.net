@@ -1,6 +1,6 @@
 //! JavaScript's own behaviour where Rust's differs and the launcher's results depend on it: strings
 //! are UTF-16 (`length`, `slice`, default `sort()`), `trim()` has its own idea of white space,
-//! numbers print their own way. Not a file of the TypeScript: what its ports share.
+//! numbers print their own way.
 
 use std::cmp::Ordering;
 use std::time::Duration;
@@ -399,7 +399,8 @@ pub fn math_hypot(x: f64, y: f64) -> f64 {
 /// (third_party/v8/builtins/array-sort.tq) for an array of up to 63 items, where its minimum run is
 /// the whole array: the run at the start, then a binary insertion sort. It is used for any length:
 /// with a function that orders consistently every stable sort gives the same result, so it only
-/// differs from V8's merges for 64 items or more whose function is not consistent (PORT_NOTES.md).
+/// differs from V8's merges for 64 items or more whose function is not consistent ([`crate::js_sort`]
+/// is V8's whole sort).
 pub fn sort_by_number<T>(items: &mut Vec<T>, compare: impl Fn(&T, &T) -> f64) {
     let order = |a: &T, b: &T| -> Ordering {
         let v = compare(a, b);
@@ -447,7 +448,7 @@ pub fn sort_by_number<T>(items: &mut Vec<T>, compare: impl Fn(&T, &T) -> f64) {
 // ---- From ppo-dolphin-base's copy ----
 
 /// `x.toString(16)`, as V8 writes it (DoubleToRadixCString): the double's own hexadecimal digits,
-/// whole and fraction ("f800000", "ff.c", "-0.8"). (Only base 16, which game_data.ts uses: in a
+/// whole and fraction ("f800000", "ff.c", "-0.8"). (Only base 16, which ppo-dolphin-base's game_data uses: in a
 /// base that is not a power of two V8's digits past 2^53 are neither the number's nor zeros.)
 pub fn number_to_string_hex(x: f64) -> String {
     if !x.is_finite() {
@@ -556,7 +557,7 @@ mod tests {
         assert_eq!(timeout_duration(3e9), Duration::from_millis(1));
     }
 
-    /// tests/golden/js.json, made by js.golden.ts from JavaScript itself.
+    /// tests/golden/js.json: JavaScript's own answers, recorded.
     #[test]
     fn golden_js() {
         let golden: Value = serde_json::from_str(include_str!("../tests/golden/js.json")).unwrap();
@@ -605,7 +606,7 @@ mod tests {
         assert!(count > 2000, "{count} cases");
     }
 
-    /// tests/golden/js_numbers.txt.gz, made by js_numbers.golden.ts: `String(n)` of 150,000 doubles
+    /// tests/golden/js_numbers.txt.gz, JavaScript's recorded answers: `String(n)` of 150,000 doubles
     /// (any bits, decimals, single-precision values, halves, powers, subnormals, the edges of the
     /// exponent notation) and 30,000 `toFixed`.
     #[test]
@@ -630,7 +631,7 @@ mod tests {
                 wrong.push(format!("{line} is {mine}"));
             }
         }
-        assert_eq!(format!("{sum:016x}"), heading[3], "the doubles are the script's");
+        assert_eq!(format!("{sum:016x}"), heading[3], "the doubles are the recorded ones");
         assert!(wrong.is_empty(), "{} of {count} differ: {:?}", wrong.len(), &wrong[..wrong.len().min(10)]);
 
         let heading: Vec<&str> = lines.next().unwrap().split(' ').collect();

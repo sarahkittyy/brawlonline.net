@@ -1,6 +1,5 @@
-//! What this crate's TypeScript imports from packages that were not ported when it was written:
-//! the minimum of each, as it is there. Every item is listed in PORT_NOTES.md ("Needs from others")
-//! with where it comes from, and is to be replaced by the other crate's.
+//! What this crate needs of other crates it cannot depend on, or that it keeps its own copy of:
+//! the minimum of each. Each item marked TODO names the other crate's item that is to replace it.
 
 use crate::js::{string_to_number, JsNumber};
 use serde::{Deserialize, Serialize};
@@ -82,7 +81,8 @@ pub struct HighlightPlayItem {
     pub end_frame: JsNumber,
 }
 
-/// What the playback Dolphin shows of the launcher's list (highlight_playlist.ts, ReplayPlayback.h).
+/// What the playback Dolphin shows of the launcher's list (the page's highlight_playlist.ts,
+/// ReplayPlayback.h).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HighlightListView {
     pub marks: Vec<HighlightListMark>,
@@ -116,7 +116,7 @@ pub use ppo_common::file_exists::file_exists;
 
 /// `removeTree(p, { tries, delayMs })`: ppo-common's `remove_tree_node_with`, whose delete is
 /// `node_fs::rm` (libuv's): a file another program holds open (shared for delete) is left pending,
-/// so its folders stay and the next try's `lstat` of it fails with EPERM, as in the original.
+/// so its folders stay and the next try's `lstat` of it fails with EPERM.
 pub async fn remove_tree(p: &str, tries: u32, delay_ms: u64) -> Result<(), NodeError> {
     let options = ppo_common::remove_tree::RemoveTreeOptions { tries, delay_ms: delay_ms as f64 };
     ppo_common::remove_tree::remove_tree_node_with(p, options).await

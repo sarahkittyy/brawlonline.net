@@ -1,37 +1,27 @@
-//! When the database's opening goes on, as the launcher's start had it in the original.
+//! When the database's opening goes on during the launcher's start.
 //!
-//! create_database.ts ran on the main process's one thread. `createDatabase(path)`, called by
-//! `setupReplaysIpc` while `installModules` ran, did its first steps there and then, before
-//! `setupReplaysIpc` returned: "Using database at", the `user_version` read (better-sqlite3 is
-//! synchronous), "Current database user version is", and either "Backing up database to" (a file
-//! to make anew) or `new Kysely(...)` and "Applying SQLite PRAGMA settings...". Its first `await`
-//! came there, and everything after it ran on Node's event loop:
+//! A call of [`create_database`](crate::create_database) first does its first steps: "Using
+//! database at", the `user_version` read, "Current database user version is", and either "Backing
+//! up database to" (a file to make anew) or "Applying SQLite PRAGMA settings...". The rest waits
+//! for the app to be ready:
 //!
-//! - the backup's `rm` and `rename` (`fs/promises`): their answers come back through the loop;
-//! - the first statement (`PRAGMA journal_mode = WAL`): kysely-generic-sqlite's driver starts on
-//!   the first query, with `import('kysely')`, a dynamic import of kysely's ES module build (about
-//!   200 files, each read through the loop), and only then starts kysely-sqlite-worker's thread,
-//!   which opens the file. Each statement's answer comes back through the loop.
+//! - the backup's file calls (removing an old backup, moving the file aside);
+//! - opening the connection, and so every statement (the first is `PRAGMA journal_mode = WAL`).
 //!
-//! Electron turns the loop only once the app is ready (before `ready`, main.js has run but no
-//! answer is taken), so in the original no file call of the opening finished, and no statement was
-//! sent, before the app was ready. A second start of the launcher (one that handed its command line
-//! to the launcher already running and asked `app.quit()` before it was ready) ended at the first
-//! moment its loop had nothing to do after `ready`: the import of kysely's build was still being read
-//! then (seen with a probe on every file read: none of the worker's messages ever came, the worker
-//! was never made), so its main.log has "Applying SQLite PRAGMA settings..." and nothing of the
-//! database after it, and the file was never opened by the worker.
+//! So nothing of the database is touched before the app is ready, and a second start of the
+//! launcher (one that hands its command line to the launcher already running and quits before it
+//! is ready) never opens the file: its main.log has "Applying SQLite PRAGMA settings..." and
+//! nothing of the database after it.
 //!
-//! This crate opens the file on a thread of its own, so nothing ties it to the app's state unless
-//! the app says so:
+//! The file is opened on a thread of its own, so nothing ties it to the app's state unless the app
+//! says so:
 //!
 //! - [`expect_create`] / [`CreateStarted::wait`]: the app waits, around the setup that calls
-//!   [`create_database`](crate::create_database), until the call has done what the original did
-//!   before its first `await`, so the lines are where they were (before the next module's).
-//! - [`MAIN_LOOP`]: held, the backup's file calls wait (the app releases it when the app is ready).
-//! - [`DRIVER`]: held, the driver's start waits: the connection is not opened and no statement
-//!   runs (the app releases it when the app is ready, and never in a second start, whose end comes
-//!   before the original's driver could have started).
+//!   [`create_database`](crate::create_database), until the call has done its first steps, so
+//!   their lines come before the next module's.
+//! - [`MAIN_LOOP`]: held, the backup's file calls wait (the app releases it when it is ready).
+//! - [`DRIVER`]: held, the connection is not opened and no statement runs (the app releases it
+//!   when it is ready, and never in a second start).
 //!
 //! Both are released unless the app holds them, so a database opened outside the app (tests,
 //! tools) opens at once.
@@ -72,20 +62,19 @@ impl Gate {
     }
 }
 
-/// The original's file calls of the opening (the backup's `rm` and `rename`): answered on the main
-/// process's loop, which turns once the app is ready.
+/// The opening's file calls (the backup's removal of an old backup and move of the file): held
+/// until the app is ready.
 pub static MAIN_LOOP: Gate = Gate::new();
 
-/// The driver's start (kysely's `import('kysely')`, then the worker that opens the file), and so
-/// every statement: on the main process's loop, after the app is ready, and a long way into it.
+/// Opening the connection, and so every statement: held until the app is ready, and for good in a
+/// second start.
 pub static DRIVER: Gate = Gate::new();
 
 /// The next [`create_database`](crate::create_database) call's first steps, awaited by the app.
 static EXPECTED: Mutex<Option<std::sync::mpsc::Sender<()>>> = Mutex::new(None);
 
 /// Made by [`expect_create`]: [`CreateStarted::wait`] returns once the next call of
-/// [`create_database`](crate::create_database) has reached the point of the original's first
-/// `await`.
+/// [`create_database`](crate::create_database) has done its first steps.
 pub struct CreateStarted(std::sync::mpsc::Receiver<()>);
 
 /// Call before the setup that will call [`create_database`](crate::create_database) (on a task of
@@ -108,9 +97,9 @@ impl CreateStarted {
 }
 
 /// The waiting app's side, taken by a call of `create_database`.
-pub(crate) struct FirstAwait(Option<std::sync::mpsc::Sender<()>>);
+pub(crate) struct FirstSteps(Option<std::sync::mpsc::Sender<()>>);
 
-impl FirstAwait {
+impl FirstSteps {
     pub(crate) fn take() -> Self {
         Self(EXPECTED.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take())
     }
@@ -119,7 +108,7 @@ impl FirstAwait {
         Self(None)
     }
 
-    /// The original's first `await`: the app that waits goes on.
+    /// The call's first steps are done: the app that waits goes on.
     pub(crate) fn reached(&mut self) {
         if let Some(started) = self.0.take() {
             let _ = started.send(());
@@ -127,7 +116,7 @@ impl FirstAwait {
     }
 }
 
-impl Drop for FirstAwait {
+impl Drop for FirstSteps {
     /// A call that ends (or fails) before its first `await` lets the app go on too.
     fn drop(&mut self) {
         self.reached();

@@ -1,8 +1,8 @@
-//! The errors the games module throws and passes on: games.ts `GamesError` and `GamesCancelled`,
-//! pack.ts `PackError`, and what it gets from below (fetch's `TypeError`, Node's file system
-//! errors, remote_zip's). Not a file of the TypeScript.
+//! The errors the games module throws and passes on: `GamesError` and `GamesCancelled`, the
+//! packs' `PackError`, and what it gets from below (fetch's `TypeError`, Node's file system
+//! errors, remote_zip's).
 //!
-//! What the original does with an error: shows `err.message` (the page's error line), logs
+//! What is done with an error: the page's error line shows `err.message`, the log has
 //! `${err}` (`String(err)`: `<name>: <message>`), and tells a cancel and a `GamesError` apart by
 //! class. `name` is "Error" for every class here but fetch's ("TypeError"), an abort's
 //! ("AbortError") and a timeout's ("TimeoutError").

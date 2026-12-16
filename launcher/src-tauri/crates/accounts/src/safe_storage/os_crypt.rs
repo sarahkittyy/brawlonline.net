@@ -1,4 +1,4 @@
-//! Chromium's os_crypt (components/os_crypt/sync, as in Electron 34's Chromium 132), the parts
+//! Chromium's os_crypt (components/os_crypt/sync, as in Chromium 132), the parts
 //! that are arithmetic: how a text is encrypted once the key is there. The same on every system
 //! this is built for, so the macOS and Linux forms are tested on Windows too.
 
@@ -26,7 +26,7 @@ pub mod win {
     /// The text of a value that starts with "v10". `None` when it is not the key's.
     ///
     /// Chromium ends the whole process on a value of 3 to 14 bytes (it cuts the string past its
-    /// end: `out_of_range was thrown in -fno-exceptions mode`, seen with the launcher's Electron);
+    /// end: `out_of_range was thrown in -fno-exceptions mode`);
     /// here such a value is one that does not decrypt.
     pub fn decrypt(key: &[u8; KEY_LENGTH], ciphertext: &[u8]) -> Option<Vec<u8>> {
         let rest = ciphertext.strip_prefix(super::V10)?;
@@ -91,7 +91,7 @@ mod tests {
         let mut changed = sealed.clone();
         *changed.last_mut().unwrap() ^= 1;
         assert_eq!(win::decrypt(&key, &changed), None);
-        // What ends Electron's process, and a value that is only a nonce.
+        // What ends Chromium's process, and a value that is only a nonce.
         for len in 3..=15 {
             assert_eq!(win::decrypt(&key, &sealed[..len]), None, "{len}");
         }

@@ -1,11 +1,11 @@
-//! What the TypeScript took from Node's `Buffer` and from JavaScript's numbers, done the same way:
-//! reads that throw past the end (with Node's message), `buf[i]` that is `undefined` there, `subarray`
+//! The buffer reads and number rules the parsers follow (Node's `Buffer` and JavaScript's numbers):
+//! reads that fail past the end (with Node's message), `buf[i]` that is `undefined` there, `subarray`
 //! and `toString("latin1")` that clamp, `indexOf` from an offset, `Math.round`, `Math.hypot` and the
 //! 32-bit conversions of the bit operators.
 
 use std::fmt;
 
-/// An `Error` thrown by the TypeScript: its message, and which class it was where callers tell.
+/// An error: its message, and which class it is where callers tell.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
     pub message: String,
@@ -111,7 +111,7 @@ pub fn align(v: usize, a: usize) -> usize {
 // ---------------------------------------------------------------------------------------------------------------
 // Buffer.
 
-/// `buffer.constants.MAX_LENGTH` of the launcher's Electron.
+/// `buffer.constants.MAX_LENGTH` of Node 20: the largest buffer.
 pub const BUFFER_MAX_LENGTH: i64 = 34359738367;
 
 /// `Buffer.alloc(len)` for a length a file names: zeroed memory that is not touched until it is written, and an

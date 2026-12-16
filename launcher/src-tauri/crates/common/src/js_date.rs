@@ -1,7 +1,6 @@
 //! JavaScript's `Date` as V8 has it, where a replay's results depend on it: `Date.parse` (a replay's
 //! `startTime` is kept only when it parses, and V8 parses far more than ISO dates), `toISOString`,
-//! and local time (a replay's date from its file name, a kept spectated game's name). Not a file of
-//! the TypeScript.
+//! and local time (a replay's date from its file name, a kept spectated game's name).
 //!
 //! `Date.parse` is V8's src/date/dateparser-inl.h and dateparser.cc: the ES5 date-time format first,
 //! then its legacy parser over the same tokens. Local time is the IANA rules of the system's zone,
@@ -554,7 +553,7 @@ impl DayComposer {
                 year += 1900;
             }
         }
-        // (Smi::IsValid(year): 31 bits with pointer compression, Electron's.)
+        // (Smi::IsValid(year): 31 bits with pointer compression, as V8 is built for Chromium.)
         if !(-(1 << 30)..(1 << 30)).contains(&year) || !is_month(month) || !is_day(day) {
             return None;
         }

@@ -1,5 +1,3 @@
-//! common/input_delay.ts.
-//!
 //! The online input delay setting (`inputDelay`, Dolphin.ini `[Online] InputDelay`): the frames
 //! between a player's button press and the game using it, for that player's own inputs, as Slippi's
 //! delay frames.

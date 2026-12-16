@@ -1,6 +1,6 @@
-//! cards.json.gz (made by cards.golden.ts from pack.ts and card_files.ts): the same blobs (the cards
-//! built here with fat_image's builder, the rest from the file) through the same steps must give the
-//! same answers or errors, progress calls, ranges fetched and card files.
+//! cards.json.gz (the packs' and card files' steps, recorded): the same blobs (the cards built
+//! here with fat_image's builder, the rest from the file) through the same steps must give the
+//! recorded answers or errors, progress calls, ranges fetched and card files.
 
 use crate::common::{sha, TempDir};
 use crate::blobs::{blobs_of, Blobs};
@@ -304,7 +304,7 @@ impl Run<'_> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn packs_and_card_lists_as_pack_ts_and_card_files_ts() {
+async fn packs_and_card_lists_as_recorded() {
     let g = golden("cards.json.gz");
     let blobs = blobs_of(g["blobs"].as_object().unwrap());
     let steps = g["steps"].as_array().unwrap();

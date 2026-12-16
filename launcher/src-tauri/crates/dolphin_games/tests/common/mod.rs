@@ -1,4 +1,4 @@
-//! What games.test.ts's cases share: `makePack`, `makeCard`, `fakeStore`, `sha`, and a scratch folder.
+//! What the games tests share: packs, cards, a stand-in store, `sha`, and a scratch folder.
 #![allow(dead_code)]
 
 use ppo_dolphin_games::abort::Signal;
@@ -149,7 +149,8 @@ impl FakeStore {
     }
 }
 
-/// brawlback/testing.ts's `ZipSource`: an entry's data, or its bytes as another tool packed them with its method.
+/// A zip entry's data, or its bytes as another tool packed them with its method (as ppo-brawlback's
+/// `testing::ZipSource`).
 #[derive(Clone, Default)]
 pub struct ZipSource {
     pub name: String,
@@ -161,7 +162,8 @@ pub fn zip_source(name: &str, data: Vec<u8>) -> ZipSource {
     ZipSource { name: name.to_owned(), data, packed: None }
 }
 
-/// brawlback/testing.ts's `makeZip`: local headers, data, the central directory, the end record.
+/// A zip: local headers, data, the central directory, the end record (as ppo-brawlback's
+/// `testing::make_zip`).
 pub fn make_zip(files: &[ZipSource]) -> Vec<u8> {
     use ppo_dolphin_install::remote_zip::crc32;
     let mut parts: Vec<u8> = Vec::new();

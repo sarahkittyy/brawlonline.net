@@ -1,4 +1,4 @@
-//! move_game_files.ts: moves the netplay folder (`<userData>/netplay` by default: the User folder
+//! Moves the netplay folder (`<userData>/netplay` by default: the User folder
 //! with P+'s 2 GB SD card, P+'s files and the 2 GB patched copy of the card) to a folder chosen in
 //! Settings > Dolphin, so the game files need not stay on the system drive (player feedback
 //! 2026-10-12: setting the Dolphin executable to a copy on another drive left the launcher
@@ -65,7 +65,7 @@ async fn holds_game_files(dir: &str) -> bool {
     fsx::stat(&node_path::join(&[dir, "User"])).await.is_ok_and(|st| st.is_dir())
 }
 
-/// True if `folder` is the launcher's install folder or inside it (paths.ts launcherInstallFolder),
+/// True if `folder` is the launcher's install folder or inside it (`paths::launcher_install_folder`),
 /// where every launcher update deletes it.
 pub fn is_in_install_folder(folder: &str, install_folder: Option<&str>) -> bool {
     install_folder.is_some_and(|install| same_path(folder, install) || is_subdirectory(install, folder))

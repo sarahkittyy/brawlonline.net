@@ -1,9 +1,9 @@
-//! The schema's migrations (src/database/migrations), compiled in: the Electron launcher read
-//! them from a folder of scripts, by file name.
+//! The schema's migrations, compiled in.
 //!
-//! A migration's name is its TypeScript file's name without the extension, and is what the
-//! `kysely_migration` table holds: a database goes between the two launchers by these names. A
-//! module's name is the file's with an `m` before it (a Rust name cannot start with a digit).
+//! A migration's name (such as "20261020T2100_game_pplus_release") is what the `kysely_migration`
+//! table holds, and must not change: a database already has the names of the migrations it has
+//! had. A module's name is the migration's with an `m` before it (a Rust name cannot start with
+//! a digit).
 //!
 //! Each statement is the text kysely's schema builder compiled, so `sqlite_master` holds the same
 //! SQL whichever launcher made the database (tests/golden_schema.rs).

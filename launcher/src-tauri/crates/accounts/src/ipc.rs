@@ -1,4 +1,4 @@
-//! accounts/ipc.ts: the names of the accounts endpoints (the page's `ipc_accounts*`). Each takes
+//! The names of the accounts endpoints (launcher/src/accounts/ipc.ts, the page's `ipc_accounts*`). Each takes
 //! one object and answers an `AccountsResult` (`{ ok: true, value }` or `{ ok: false, error }`),
 //! but `accounts_serviceUrls`, which answers the service URLs. What each takes is in
 //! [`crate::setup`].

@@ -1,16 +1,15 @@
-//! accounts/types.ts.
+//! Types for the accounts API (server/crates/accounts, `src/api.rs`; the page's types are in
+//! launcher/src/accounts/types.ts).
 //!
-//! Types for the accounts API (server/crates/accounts, `src/api.rs`).
-//!
-//! The launcher talks to it from the main process (no CORS, and the session tokens never reach the
+//! The launcher talks to it from Rust, not the page (no CORS, and the session tokens never reach the
 //! renderer's storage). Endpoint names mirror the Slippi operations they replace: `createUserNew` ->
 //! signup, `signInWithEmailAndPassword` -> login, `getUser` -> me, `userInitNetplay` -> netplay,
 //! `userRename` -> rename.
 //!
-//! The TypeScript's types of the server's answers (`AccountsMe`, `PlayerProfile`, `RoomList`, ...)
-//! describe JSON the main process only passes along, so they have no struct here: an answer stays
-//! the [`Js`] value the server sent, with its keys in their order and the fields this version does
-//! not know. What the main process makes itself has a type: [`AccountsErrorBody`],
+//! The server's answers (`AccountsMe`, `PlayerProfile`, `RoomList`, ... in the page's types) are
+//! JSON the launcher only passes along, so they have no struct here: an answer stays the [`Js`]
+//! value the server sent, with its keys in their order and the fields this version does not know.
+//! What the launcher makes itself has a type: [`AccountsErrorBody`],
 //! [`AccountsResult`], [`BugReportSent`], [`LauncherSearchStatus`].
 
 use ppo_common::js_payload;
@@ -20,7 +19,7 @@ use serde::ser::{SerializeMap, Serializer};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-/// A JavaScript value the main process only passes along: what JSON can carry, or `undefined`
+/// A JavaScript value the launcher only passes along: what JSON can carry, or `undefined`
 /// (`Js(None)`), which the page can tell from `null`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Js(pub Option<Value>);
@@ -81,7 +80,7 @@ impl Js {
         self.0.as_ref().and_then(Value::as_str)
     }
 
-    /// `value[key]` where the TypeScript reads a field of an answer: the field of an object,
+    /// `value[key]` where a field of an answer is read: the field of an object,
     /// `undefined` of any other value that has properties, and for `null` and `undefined` the
     /// TypeError's message.
     pub fn get(&self, key: &str) -> Result<Js, String> {
@@ -191,7 +190,7 @@ impl Serialize for JsNumber {
 }
 
 /// Results cross the IPC boundary as values, not thrown errors, so the renderer can show the
-/// server's message without Electron's "Error invoking remote method" prefix:
+/// server's message as it is:
 /// `{ ok: true; value: T } | { ok: false; error: AccountsErrorBody }`.
 pub type AccountsResult<T = Js> = Result<T, AccountsErrorBody>;
 
@@ -241,7 +240,7 @@ impl Serialize for BugReportSent {
     }
 }
 
-/// `LauncherSearchStatus` (social/types.ts): the launcher's search as the server has it.
+/// `LauncherSearchStatus` (launcher/src/social/types.ts): the launcher's search as the server has it.
 #[derive(Debug, Clone, PartialEq)]
 pub enum LauncherSearchStatus {
     Searching,

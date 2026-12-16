@@ -1,4 +1,4 @@
-//! games.test.ts: "a card from a pack" and "the catalog".
+//! A card from a pack, and the catalog.
 
 mod common;
 

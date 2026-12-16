@@ -1,11 +1,11 @@
-//! common/launcher_update.ts.
+//! How the launcher takes a new version from its update feed, per system.
 
 use crate::product::MAC_SELF_UPDATE;
 use serde::{Deserialize, Serialize};
 
 /// How the launcher handles a new version from its update feed:
 ///
-/// - `install`: electron-updater downloads it in the background and "Install update" restarts into it
+/// - `install`: the launcher downloads it in the background and "Install update" restarts into it
 ///   (Slippi's behaviour; Windows and Linux).
 /// - `download`: the update is only found, not downloaded, and the update bar opens the website's
 ///   download instead (macOS when MAC_SELF_UPDATE is false: a build that is not Developer ID signed).
@@ -64,7 +64,7 @@ mod tests {
     }
 
     #[test]
-    fn the_mode_is_its_typescript_string() {
+    fn the_mode_is_its_page_string() {
         assert_eq!(serde_json::to_string(&Install).unwrap(), "\"install\"");
         assert_eq!(serde_json::to_string(&Download).unwrap(), "\"download\"");
     }

@@ -1,4 +1,4 @@
-//! Node's `os.tmpdir()` and `fs.mkdtemp()`, which dolphin_tool.ts and others use: ppo-common's
+//! Node's `os.tmpdir()` and `fs.mkdtemp()`, which dolphin_tool and others use: ppo-common's
 //! (`ppo_common::node_os`), given on here.
 
 use std::io;

@@ -1,5 +1,5 @@
-//! JavaScript's own behaviour where the TypeScript's results depend on it (PORTING.md, "Rules of the
-//! port"): `String(number)`, `Number(string)`, `trim()`, `Date.parse`, `toISOString()`, `Math.round`.
+//! JavaScript's own behaviour where what the page or a file gets depends on it: `String(number)`,
+//! `Number(string)`, `trim()`, `Date.parse`, `toISOString()`, `Math.round`.
 //!
 //! The number, text and date behaviour is ppo-common's (`ppo_common::js`, `js_date`), given on from
 //! here for the crates that use this module; `JsNumber` is ppo-common's too; the JSON writers are this crate's.

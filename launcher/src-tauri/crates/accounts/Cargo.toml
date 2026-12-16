@@ -1,6 +1,6 @@
 [package]
 name = "ppo-accounts"
-description = "The launcher's accounts: the HTTP client of the accounts API, the stored login sessions (sessions.json, encrypted as Electron's safeStorage does) and the accounts manager with its endpoints (src/accounts)"
+description = "The launcher's accounts: the HTTP client of the accounts API, the stored login sessions (sessions.json, encrypted as Electron's safeStorage does) and the accounts manager with its endpoints"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,16 +10,16 @@ publish.workspace = true
 ppo-core.workspace = true
 ppo-ipc.workspace = true
 ppo-common = { path = "../common" }
-# social/search_found.ts and social/types.ts (LauncherSearchStatus), which accounts/client.ts imports.
+# The search status the client reads (LauncherSearchStatus, SearchFound).
 ppo-social = { path = "../social" }
 futures.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
-# Node's fetch (undici) as a server sees it.
+# The HTTP client: requests as Node's fetch (undici) sends them.
 ppo-http = { path = "../http" }
 url = "2"
-# Electron's safeStorage (Chromium's os_crypt): AES-256-GCM on Windows, AES-128-CBC with a PBKDF2 key on macOS and Linux.
+# The session tokens' encryption (Chromium's os_crypt, as Electron's safeStorage uses it): AES-256-GCM on Windows, AES-128-CBC with a PBKDF2 key on macOS and Linux.
 aes-gcm = "0.10"
 aes = "0.8"
 cbc = { version = "0.1", features = ["alloc"] }

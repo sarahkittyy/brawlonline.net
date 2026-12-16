@@ -1,4 +1,4 @@
-//! peer_ping.ts. The connection check Brawlback's matchmaking asks for before it makes a match
+//! The connection check Brawlback's matchmaking asks for before it makes a match
 //! (`match_probe`): both candidates register one UDP socket with the server's rendezvous, learn each
 //! other's address from its manifest, and ping each other directly. As Brawlback's client does it
 //! (src-tauri/src/lib.rs run_peer_ping): ten pings 120 ms apart, the median round trip reported.

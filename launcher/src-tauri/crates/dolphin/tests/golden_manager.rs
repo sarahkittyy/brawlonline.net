@@ -1,5 +1,5 @@
-//! The steps of tests/golden/manager.golden.ts on the Rust manager: the same answers or errors,
-//! events, log lines, message boxes, stand-ins called, settings and files (see the script).
+//! tests/golden/manager.json, recorded reference data, replayed on the manager: the recorded answers or
+//! errors, events, log lines, message boxes, stand-ins called, settings and files.
 
 use futures::future::BoxFuture;
 use futures::FutureExt;
@@ -794,7 +794,7 @@ async fn snapshots(r: &mut Run) {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_manager_does_what_the_typescript_did() {
+async fn the_manager_does_what_was_recorded() {
     let golden: Value = serde_json::from_str(&std::fs::read_to_string(format!("{}/tests/golden/{}", env!("CARGO_MANIFEST_DIR"), ppo_common::testing::platform_golden("manager.json"))).unwrap()).unwrap();
     let tmp = tempfile::Builder::new().prefix("manager-").tempdir().unwrap();
     let dir = tmp.path().to_string_lossy().into_owned();

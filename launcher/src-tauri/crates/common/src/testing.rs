@@ -1,10 +1,10 @@
-//! For the ports' tests: JSON compared as JavaScript sees it, an object's key order included.
+//! For the crates' tests: JSON compared as JavaScript sees it, an object's key order included.
 //!
 //! The workspace builds serde_json with `preserve_order`, so a `Value`'s object keeps its keys in
 //! the order they were written; but `Value == Value` (and `assert_eq!` on values) compares objects
 //! as maps, without regard to that order. The page sees the order (`Object.keys`, `JSON.stringify`,
 //! iteration), and so does whoever reads a file, a request body or a log line: a golden file's
-//! order is the original's, and these compare it.
+//! order is the recorded one, and these compare it.
 
 use serde_json::Value;
 
@@ -63,7 +63,7 @@ pub fn assert_same_json(got: &Value, want: &Value, what: impl std::fmt::Display)
 /// For text the launcher writes (a file, a request body, a log line) whose golden holds the parsed
 /// value: the text reads as `want`, key order included, and is what `JSON.stringify(value, null,
 /// indent)` writes of it (`indent` 0: no indent), so its numbers are JavaScript's
-/// (`js_json::is_stringify_text`, PORTING.md "Numbers in text").
+/// (`js_json::is_stringify_text`).
 #[track_caller]
 pub fn assert_json_text(text: &str, indent: usize, want: &Value, what: impl std::fmt::Display) {
     let got: Value = serde_json::from_str(text).unwrap_or_else(|err| panic!("{what}: not JSON ({err}): {text}"));
@@ -196,7 +196,7 @@ pub fn assert_same_page_value(got: &Value, want: &Value, what: impl std::fmt::Di
     }
 }
 
-/// `assert_json_eq!` for what the page receives: the port's wire answer or event payload against
+/// `assert_json_eq!` for what the page receives: the wire answer or event payload against
 /// a golden recorded in the bridge's form (codec.ts `encode`), compared as `page_difference` does.
 /// Takes what `assert_json_eq!` takes (values, `Option`s, lists of them).
 #[macro_export]
@@ -222,7 +222,7 @@ macro_rules! assert_page_eq {
 }
 
 /// `value` with every object's keys sorted, at every depth: for comparing a part whose key order
-/// the original does not fix (a test applies it to both sides, and says why the order is free).
+/// nothing fixes (a test applies it to both sides, and says why the order is free).
 pub fn without_key_order(value: &Value) -> Value {
     match value {
         Value::Object(map) => {
@@ -246,8 +246,8 @@ pub const PLATFORM: &str = if cfg!(windows) {
     "linux"
 };
 
-/// The golden file to compare with on this system, for a golden whose original answers by
-/// platform: on Windows `name` itself (the file made there), elsewhere the file its script made on
+/// The golden file to compare with on this system, for a golden whose answers depend on the
+/// platform: on Windows `name` itself (the file recorded there), elsewhere the file recorded on
 /// that system, `process.platform` put before the first `.json` (`install.json` is
 /// `install.darwin.json` on macOS, `x.json.gz` is `x.linux.json.gz` on Linux).
 pub fn platform_golden(name: &str) -> String {

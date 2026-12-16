@@ -1,4 +1,4 @@
-//! games/pack.ts: a built-in game's SD card, made from the store's pack (docs/design/play-anything.md
+//! A built-in game's SD card, made from the store's pack (docs/design/play-anything.md
 //! section 6.2; tools/games/games.py writes the format).
 //!
 //! The card is cut into 64 KiB chunks. The index names each chunk by a hash and says where its bytes
@@ -57,7 +57,7 @@ pub enum ProgressPhase {
     Download,
 }
 
-/// `PackProgress` (and card_files.ts `FilesProgress`, the same).
+/// A card's progress, from a pack or from card files.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PackProgress {
     pub phase: ProgressPhase,

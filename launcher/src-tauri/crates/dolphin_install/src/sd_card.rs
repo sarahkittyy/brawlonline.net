@@ -1,4 +1,4 @@
-//! sd_card.ts: installs our game plugin (PPOnline.rel) into a launcher-managed copy of the user's
+//! Installs our game plugin (PPOnline.rel) into a launcher-managed copy of the user's
 //! P+ SD card, the way `tools/sdcard/patch_sd.py SRC DST --plugin PPOnline.rel` does. The user's
 //! own card and the template it was seeded from are only ever read.
 //!
@@ -67,7 +67,7 @@ pub enum SdInstallAction {
 }
 
 impl SdInstallAction {
-    /// The TypeScript's text.
+    /// The text, as the page and the log get it.
     pub fn as_str(self) -> &'static str {
         match self {
             SdInstallAction::Copied => "copied",
@@ -143,7 +143,7 @@ pub struct SdInstallOptions<'a> {
     /// (`SdCardInUseError`).
     pub in_use: bool,
     pub variant: Option<SdVariant<'a>>,
-    /// Files the copy has in place of the card's own (a mod's netplay Code Menu, netplay_menu.ts), written after the
+    /// Files the copy has in place of the card's own (a mod's netplay Code Menu, ppo-dolphin-mods), written after the
     /// plugin and read back like it. One the last install wrote and this one does not list gets the card's own back.
     pub files: &'a [SdFile],
 }
@@ -290,7 +290,7 @@ pub async fn patch_image(image: &str, data: &[u8], sd_path: &str, opts: PatchIma
     assert_not_protected(image, opts.protected_paths).await?;
     let (image_path, sd, bytes, remove) = (image.to_owned(), sd_path.to_owned(), data.to_vec(), opts.remove_paths.to_vec());
     // The writer is synchronous. What it found before writing is handed back with the outcome, so
-    // the log line about it comes also when the write fails, as in the original.
+    // the log line about it comes also when the write fails.
     let (before, written) = blocking(move || {
         let mut vol = crate::clock::open_writable(&image_path)?;
         let before = vol.check();
@@ -554,8 +554,8 @@ impl Install<'_> {
             return Ok(());
         }
         for sd_path in dropped {
-            // (the card is opened once in the original and read between the writes; it is only
-            // read, so opening it for each file gives the same)
+            // (the card is only read, so opening it for each file gives the same as opening it
+            // once and reading it between the writes)
             let (source_image, p) = (self.source_image.to_owned(), sd_path.clone());
             let own = blocking(move || {
                 let mut card = FatImage::open(&source_image)?;
@@ -797,7 +797,7 @@ pub async fn install_plugin_on_sd_card(opts: SdInstallOptions<'_>) -> InstallRes
         let remove_paths: Vec<String> = match at(manifest_plugin.as_ref(), &["sdPath"]) {
             _ if install.manifest.is_none() || same_sd_path => Vec::new(),
             Some(Value::String(old)) => vec![old.clone()],
-            // (a manifest whose plugin has no path: the original's delete throws on it)
+            // (a manifest whose plugin has no path: JavaScript's TypeError, as the log has always had it)
             _ => return Err(InstallError::of(ErrorKind::Type, "Cannot read properties of undefined (reading 'split')")),
         };
         patch_image(

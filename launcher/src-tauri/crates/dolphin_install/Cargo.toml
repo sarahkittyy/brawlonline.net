@@ -1,6 +1,6 @@
 [package]
 name = "ppo-dolphin-install"
-description = "Installing what the game runs on: the bundled Dolphin, Project+'s files from its release, the Brawl save, SD card images with the plugin, and moving the game files (src/dolphin/install, brawlback/remote_zip.ts)"
+description = "Installing what the game runs on: the bundled Dolphin, Project+'s files from its release, the Brawl save, SD card images with the plugin, and moving the game files"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,9 +11,9 @@ ppo-core.workspace = true
 ppo-ipc.workspace = true
 # product names, disk space messages, copy with progress, Node's fs errors and fetch.
 ppo-common = { path = "../common" }
-# types.ts, config/ (Dolphin.ini), app_image_env, brawl_online_build, Node's path.
+# The Dolphin types, config/ (Dolphin.ini), app_image_env, brawl_online_build, Node's path.
 ppo-dolphin-base = { path = "../dolphin_base" }
-# @settings/types (main_folder); js_json: JSON.parse as V8 parses, with its SyntaxError texts.
+# The Settings types (main_folder); js_json: JSON.parse as V8 parses, with its SyntaxError texts.
 ppo-settings = { path = "../settings" }
 # fat32 and fat32_writer: SD card images read and written.
 ppo-brawl-assets = { path = "../brawl_assets" }
@@ -27,7 +27,7 @@ chrono = { version = "0.4", default-features = false, features = ["std", "clock"
 flate2 = { version = "1", features = ["zlib-rs"] }
 # zlib.crc32 continued from a value.
 crc32fast = "1"
-# Deflate64 (zip method 9): what brawlback/inflate64.ts unpacks, until that file's port can be given in.
+# Deflate64 (zip method 9) entries of a remote zip.
 deflate64 = "0.1"
 regex = "1"
 # new URL(text): a download's file name, a file URL.

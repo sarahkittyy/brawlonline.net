@@ -1,6 +1,6 @@
 [package]
 name = "ppo-common"
-description = "What the launcher's modules share: src/common (product names, game data, settings' value rules) and src/utils (file copy, move, delete, download)"
+description = "What the launcher's modules share: product names, game data, settings' value rules, file copy, move, delete and download, and the JavaScript and Node rules the page, the files and the servers expect"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -18,13 +18,13 @@ tokio.workspace = true
 # An object's keys in JavaScript's order (js_value.rs).
 indexmap = "2"
 md-5 = "0.11"
-# Node's fetch for utils/download.ts and the ports (node_fetch.rs): requests written byte for byte as undici writes them.
+# Node's fetch for download.rs and the other crates (node_fetch.rs): requests written byte for byte as undici writes them.
 ppo-http = { path = "../http" }
 # net.isIP (node_net.rs).
 regex = "1"
 sha1 = "0.11"
 sha2 = "0.11"
-# Intl as V8 has it from Electron 34's ICU 74 (CLDR 44.1, Unicode 15.1): ICU4X 1.4 has the same data (intl.rs).
+# Intl as V8 has it from ICU 74 (CLDR 44.1, Unicode 15.1): ICU4X 1.4 has the same data (intl.rs).
 icu_collator = "~1.4.0"
 icu_locid = "~1.4.0"
 icu_locid_transform = "~1.4.0"

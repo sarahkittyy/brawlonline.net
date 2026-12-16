@@ -1,12 +1,10 @@
-//! common/profile.ts.
-//!
 //! What a player can put on their profile (docs/design/profiles.md): mains, a country and social media accounts. The
 //! server keeps the same lists and checks them (server/crates/common/src/profile.rs, countries.rs); keep both in step.
 
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
-/// A main: the stock icon key (brawl_assets/catalog.ts) and name.
+/// A main: the stock icon key (ppo-brawl-assets' catalog) and name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct Character {
     pub key: &'static str,
@@ -59,7 +57,7 @@ const CHARACTER_ROWS: [(&str, &str); 43] = [
     ("random", "Random"),
 ];
 
-/// P+'s roster as a profile's mains, in the picker's order, plus Random: the stock icon key (brawl_assets/catalog.ts)
+/// P+'s roster as a profile's mains, in the picker's order, plus Random: the stock icon key (ppo-brawl-assets' catalog)
 /// and name. Giga Bowser, Wario-Man and Brawl's Pokemon Trainer are left out (not picked on P+'s character select).
 pub const CHARACTERS: [Character; 43] = {
     let mut out = [Character { key: "", name: "" }; 43];
@@ -78,7 +76,7 @@ pub fn character_name(key: &str) -> Option<&'static str> {
     CHARACTER_ROWS.iter().find(|(k, _)| *k == key).map(|(_, name)| *name)
 }
 
-/// One of the social media a profile can link (`platform` is accounts/types.ts SocialPlatform).
+/// One of the social media a profile can link (`platform` is launcher/src/accounts/types.ts' SocialPlatform).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct SocialPlatformInfo {
     pub platform: &'static str,

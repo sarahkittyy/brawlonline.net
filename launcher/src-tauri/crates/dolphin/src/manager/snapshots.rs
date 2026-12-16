@@ -1,6 +1,5 @@
-//! The game switch snapshots made ahead and on EmissaryRecomp's request (manager.ts `startSnapshotMakers`,
-//! `_snapshotRequest`, `_cardFolder`, `_snapshotTargets`, `_lastSearchKeys`, `_snapshotInputs`, `_makeDolphinSnapshot`,
-//! `_makeEmissarySnapshot`). The makers themselves are dolphin_base's `SnapshotMakers` (snapshot_makers.ts).
+//! The game switch snapshots made ahead and on EmissaryRecomp's request. The makers themselves are
+//! dolphin_base's `SnapshotMakers`.
 
 use super::emissary_launch::{code_folders, from_emissary};
 use super::netplay::now_ms;
@@ -90,7 +89,7 @@ fn end(maker: &Arc<SpawnedMaker>) {
 }
 
 /// Waits for a maker's exit, its timeout or the abort. On the last two the caller ends it ([`end`]); its exit is
-/// then waited for on its own, `after` getting it (the original's exit listener still runs).
+/// then waited for on its own, `after` getting it (its exit is still logged).
 async fn wait_maker(
     maker: &Arc<SpawnedMaker>,
     signal: &AbortSignal,
@@ -113,7 +112,7 @@ async fn wait_maker(
 }
 
 impl DolphinManager {
-    /// Game switch snapshots made ahead (snapshot_makers.ts, docs/design/game-switch.md §4.4): while no game runs, each
+    /// Game switch snapshots made ahead (snapshot_makers, docs/design/game-switch.md §4.4): while no game runs, each
     /// installed game that plays online gets one, made by a hidden Dolphin of its own. Once the launcher is up.
     pub fn start_snapshot_makers(&self) {
         let mut state = self.state();

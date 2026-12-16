@@ -1,4 +1,4 @@
-//! protocol.test.ts, case by case.
+//! What Brawlback's server and its Dolphin expect (protocol.rs), case by case.
 use ppo_brawlback::protocol::*;
 use ppo_settings::js_value::JsValue;
 use serde_json::{json, Value};

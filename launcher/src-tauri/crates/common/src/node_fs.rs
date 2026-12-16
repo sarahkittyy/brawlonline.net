@@ -1,8 +1,7 @@
 //! Node's `fs.promises.rm(p, { recursive: true, force: true })` and
 //! `fs.promises.cp(from, to, { recursive: true, errorOnExist: true, force: false })`, as the
-//! launcher's Node (20.19) does them: the same order of calls on the system, the same errors
-//! ([`NodeError`]: code and text). Not a file of the TypeScript: what `utils/remove_tree.ts` and
-//! `utils/move_tree.ts` call.
+//! Node 20.19 does them: the same order of calls on the system, the same errors ([`NodeError`]: code
+//! and text). `remove_tree` and `move_tree` call them.
 //!
 //! Neither follows a link or a Windows junction into what it points to: a link is deleted, or
 //! copied, as a link.
@@ -246,8 +245,8 @@ pub async fn rm(path: impl AsRef<Path>, options: RmOptions) -> Result<(), NodeEr
     }
 }
 
-/// [`rm`] (the steps of `fs.promises.rm`, not `fs.rmSync`'s) on the calling thread, for a port
-/// that runs the original's awaited calls on a blocking thread of its own.
+/// [`rm`] (the steps of `fs.promises.rm`, not `fs.rmSync`'s) on the calling thread, for a caller
+/// that runs its file calls on a blocking thread of its own.
 pub fn rm_blocking(path: &Path, options: RmOptions) -> Result<(), NodeError> {
     libuv_delete::rm(path, options)
 }

@@ -1,15 +1,15 @@
 //! For tests that need a TCP connection of this computer to itself (a stand-in server on 127.0.0.1 that the
 //! code under test reaches over TCP, or a listener of the product's own).
 //!
-//! On the PC the port is developed on, connections of this computer to itself stop getting through for
+//! On the PC the launcher is developed on, connections of this computer to itself stop getting through for
 //! stretches of seconds to minutes, now and then and also when the PC is idle: every program's (plain
 //! Python too), to 127.0.0.1, ::1 and the PC's own network address alike, to a listener open for an hour as
 //! to one just opened, every try in the stretch (measured 2026-12-14: each connect given 0.5 s failed for
 //! minutes on end; outside such a stretch 0 of 750 failed). What starts one, measured 2026-12-15 with Node:
 //! a few thousand connections to 127.0.0.1 in a few seconds, from any process (3,621 in 2 s to a listener
 //! that answers, or a loop of connects to a port nothing listens on): after that connections stop getting
-//! through for about 20 to 25 s, and churn going on (tests of other crates, a golden script that connects
-//! case after case) keeps it going; 1 to 30 connects at a time did not start one. A connection the system gives up on takes 21 s
+//! through for about 20 to 25 s, and churn going on (tests of other crates connecting case after case)
+//! keeps it going; 1 to 30 connects at a time did not start one. A connection the system gives up on takes 21 s
 //! (WSAETIMEDOUT); a client with a shorter connect timeout fails sooner. A named pipe is not affected: a
 //! test that only needs "a server the code talks to" is better behind one (ppo-http's `socketPath`). Where
 //! TCP itself is what is tested, or the product itself listens on TCP, a test is made dependable here:

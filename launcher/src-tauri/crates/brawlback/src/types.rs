@@ -3,8 +3,8 @@
 //! and searches there while the game searches Unranked in ours. The first match found cancels the
 //! other search. A Brawlback match is played in Brawlback's Dolphin, on Project+'s unchanged card.
 //!
-//! The port of `types.ts`. Numbers the page gets are written as JavaScript writes them (`js_number`:
-//! a whole number without a fraction), so a state compares equal to the original's as JSON.
+//! The page's types are in launcher/src/dolphin/brawlback/types.ts. Numbers the page gets are written
+//! as JavaScript writes them (`js_number`: a whole number without a fraction).
 
 use serde::{Deserialize, Serialize};
 
@@ -234,7 +234,7 @@ pub struct BrawlbackJoinedRoom {
 }
 
 /// `BrawlbackState`: what the page gets (`brawlback_getState`, the `brawlback_state` event), its keys in
-/// the original's order.
+/// the page's order.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BrawlbackState {

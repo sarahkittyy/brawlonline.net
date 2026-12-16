@@ -1,4 +1,5 @@
-//! launcher/src/dolphin/rosetta/install_rosetta.ts
+//! Installing Rosetta 2 on an Apple silicon Mac (through osascript, which asks for an
+//! administrator's password).
 
 use ppo_common::node_exec::{exec_file_node, ErrorCode, ExecFileOptions};
 use ppo_core::Platform;
@@ -7,7 +8,7 @@ pub const INSTALL_ROSETTA_SCRIPT: &str = "
   do shell script \"/usr/sbin/softwareupdate --install-rosetta --agree-to-license\" with administrator privileges
 ";
 
-/// The program the original runs. Never run by a test: it asks for an administrator's password.
+/// The program run. Never run by a test: it asks for an administrator's password.
 pub const OSASCRIPT: &str = "/usr/bin/osascript";
 
 /// osascript's exit code: 0 when Rosetta was installed, 1 when osascript could not be run or was
@@ -36,8 +37,7 @@ pub async fn run_elevated(program: &str) -> i32 {
                 _ => 1,
             },
         },
-        // execFile threw inside the Promise's executor: the original's promise rejects there,
-        // which an exit code cannot say (no such start on macOS but a broken system's).
+        // The start itself failed (only on a broken macOS): 1.
         Err(_) => 1,
     }
 }

@@ -1,15 +1,14 @@
 //! lodash's `set` and `merge` (4.18.1), as the settings use them: `set(object, "settings.isoPath", value)`
 //! puts a change into the stored object (the SettingsManager's own copy, and electron-settings' copy
 //! read from the file), and `merge({}, defaults, stored)` is what `SettingsManager.get()` gives.
-//! Not a file of the TypeScript. (From ppo-settings' copy, moved here in work package 25.)
 //!
 //! Written from `_baseSet.js`, `_castPath.js`, `_isKey.js`, `_stringToPath.js`, `_baseMerge.js`,
 //! `_baseMergeDeep.js` and `_assignMergeValue.js`, for the values of [`JsValue`].
 
 use crate::js_value::{array_index, JsObject, JsValue, OBJECT_PROTOTYPE_KEYS};
 
-/// An array longer than this is not made by a path such as `a[4000000000]` (the original makes it, and
-/// then cannot write the file).
+/// An array longer than this is not made by a path such as `a[4000000000]` (lodash would make it, and
+/// the file could then not be written).
 const MAX_ARRAY_LENGTH: usize = 1 << 20;
 
 fn is_line_terminator(c: char) -> bool {
@@ -179,7 +178,7 @@ fn is_index(key: &str) -> bool {
 
 /// `array[key] = value` as far as the model has it: an element (the array grows, the gap is
 /// `undefined`) or `length`. False when nothing of the model changed (a property of another name,
-/// which the original sets and `JSON.stringify` never writes).
+/// which lodash sets and `JSON.stringify` never writes).
 fn set_on_array(items: &mut Vec<JsValue>, key: &str, value: JsValue) -> bool {
     if let Some(index) = array_index(key).map(|i| i as usize) {
         if index >= MAX_ARRAY_LENGTH {
@@ -238,7 +237,7 @@ pub fn set(object: &mut JsValue, path: &str, value: JsValue) {
         }
         let keep = match nested.get(key) {
             Some(own) => own.is_object(),
-            // A member every object has (`toString`): the original goes on into that function, which
+            // A member every object has (`toString`): lodash goes on into that function, which
             // nothing of the stored object shows.
             None if matches!(nested, JsValue::Object(_)) && OBJECT_PROTOTYPE_KEYS.contains(&key.as_str()) => return,
             None => false,
@@ -260,7 +259,7 @@ pub fn set(object: &mut JsValue, path: &str, value: JsValue) {
             },
             _ => return,
         };
-        // A Date or the like: the original sets a property on it, which is never written.
+        // A Date or the like: lodash sets a property on it, which is never written.
         if !matches!(nested, JsValue::Object(_) | JsValue::Array(_)) {
             return;
         }
@@ -371,7 +370,7 @@ mod tests {
         assert_eq!(path(""), Vec::<String>::new());
     }
 
-    /// lodash.json.gz (tests/golden/lodash.golden.ts): `set(object, path, value)` and
+    /// lodash.json.gz, lodash's recorded answers: `set(object, path, value)` and
     /// `merge({}, ...sources)` of the launcher's lodash, each result in the bridge's form (key order
     /// included) and as `JSON.stringify(result, null, 2)`.
     #[test]

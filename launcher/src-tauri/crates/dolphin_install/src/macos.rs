@@ -1,5 +1,6 @@
-//! macos.ts: our Dolphin.app copied out of its DMG. The paths are plain functions; the copy,
-//! chmod and chown run on any system as the original's do, the mount only on macOS (never run).
+//! Our Dolphin.app copied out of its DMG. The paths are plain functions; the copy,
+//! chmod and chown run on any system they are called on, the mount only on macOS. Nothing calls
+//! it today, and it has not been run.
 
 use crate::error::InstallResult;
 use crate::extract_dmg::{mount_dmg, unmount_dmg};

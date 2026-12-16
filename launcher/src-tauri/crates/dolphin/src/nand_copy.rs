@@ -1,4 +1,4 @@
-//! The snapshot maker's copy of the NAND (manager.ts `_makeDolphinSnapshot`):
+//! The snapshot maker's copy of the NAND:
 //! `fs.promises.cp(nand, <User>/Wii, { recursive: true, filter })` as Node 20's lib/internal/fs/cp
 //! does it, with the manager's filter (folders, and files under 64 MiB by `statSync`, which follows
 //! links; a path whose stat fails is left out).
@@ -7,9 +7,9 @@
 //! resolved against its folder when relative, and `symlink` of that, a folder link when what it
 //! reaches is a folder. On Windows that needs the symbolic-link right (Developer Mode or an
 //! administrator); without it the copy fails with `EPERM: operation not permitted, symlink ...` and
-//! the maker of that build is not started, as in the original.
+//! the maker of that build is not started.
 //!
-//! Only the copy into a folder that is not there is ported: the manager deletes the maker's User
+//! Only the copy into a folder that is not there is made: the manager deletes the maker's User
 //! folder before, so nothing is ever at the destination (where `cp`'s `force` would replace it).
 
 use ppo_common::node_error::NodeError;

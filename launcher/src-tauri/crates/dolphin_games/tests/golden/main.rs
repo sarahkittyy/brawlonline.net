@@ -1,6 +1,5 @@
-//! The golden files of this crate: what the launcher's TypeScript answered (each `<name>.json` or
-//! `<name>.json.gz` here was made by `<name>.golden.ts`, run as its first lines say), which this
-//! crate must answer too.
+//! The golden files of this crate: recorded answers (each `<name>.json` or `<name>.json.gz`),
+//! which this crate must give too.
 
 #[path = "../common/mod.rs"]
 mod common;
@@ -31,10 +30,10 @@ pub struct Diffs(Vec<String>);
 
 impl Diffs {
     pub fn check(&mut self, case: &str, what: &str, got: &str, want: &str) {
-        // The golden files were made by running the TypeScript on Windows: an answer that holds a path
-        // with Windows' separator after a masked folder (`<dir>\\x`) is Windows' answer, not this
-        // system's. On macOS and Linux such a case is let through when it differs, and printed
-        // (UNIX_BUILD.md).
+        // The golden files were recorded on Windows: an answer that holds a path with Windows'
+        // separator after a masked folder (`<dir>\\x`) is Windows' answer, not this system's. On
+        // macOS and Linux such a case is let through when it differs, and printed
+        // (launcher/src-tauri/UNIX_BUILD.md).
         if got != want && cfg!(not(windows)) && want.contains(">\\\\") {
             eprintln!("not compared on this system (Windows' answer): {case}: {what}");
             return;

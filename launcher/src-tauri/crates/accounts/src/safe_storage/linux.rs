@@ -1,7 +1,7 @@
 //! os_crypt_linux.cc, key_storage_linux.cc, key_storage_util_linux.cc, key_storage_libsecret.cc
-//! and base/nix/xdg_util.cc (Chromium 132, Electron 34): the key of the launcher on Linux.
+//! and base/nix/xdg_util.cc (Chromium 132): the key of the launcher on Linux.
 //!
-//! How Electron's safeStorage works there:
+//! How safeStorage works there:
 //! - The keyring is chosen by `--password-store=<name>` when given, else by the desktop
 //!   ([`desktop_environment`], [`select_backend`]): the Secret Service (libsecret) on GNOME,
 //!   Cinnamon, Deepin, Pantheon, UKUI, Unity and XFCE, KWallet on KDE 4 to 6, none elsewhere
@@ -16,12 +16,11 @@
 //! The arithmetic, the choice of the keyring and what is done with its password are here for
 //! every system, and tested. The keyring itself ([`Keyring`]):
 //! - the Secret Service ([`secret_service`]): written from Chromium's source, checked both ways on
-//!   2026-12-15 (UNIX_BUILD.md, "Linux, round four") on scratch gnome-keyrings: Electron 0.2.48
-//!   signed in first (its item "Chromium Safe Storage", application "Brawl Online") and the Rust
-//!   launcher on the same profile restored the session; and the Rust launcher signed in first,
-//!   stored the same item, and Electron restored the session.
-//! - KWallet: not ported. On KDE the Rust launcher has no key: it keeps `plain:` tokens (which
-//!   Electron reads) and cannot read the "v11" ones Electron stored (a new login once).
+//!   2026-12-15 (UNIX_BUILD.md, "Linux, round four") on scratch gnome-keyrings: a session stored by
+//!   Electron's safeStorage (its item "Chromium Safe Storage", application "Brawl Online") is
+//!   restored here on the same profile, and one stored here (the same item) is restored by it.
+//! - KWallet: not supported. On KDE the launcher has no key: it keeps `plain:` tokens and cannot
+//!   read "v11" ones stored with KWallet (a new login once).
 
 use super::os_crypt::{posix, V10, V11};
 use super::OsCrypt;
@@ -215,7 +214,7 @@ impl OsCrypt for LinuxOsCrypt {
 fn keyring_for(backend: Backend, app_name: &str) -> Option<Arc<dyn Keyring>> {
     match backend {
         Backend::GnomeLibsecret => Some(Arc::new(secret_service::SecretServiceKeyring::new(app_name))),
-        // (KWallet is not ported: see the top of this file.)
+        // (KWallet is not supported: see the top of this file.)
         Backend::Kwallet | Backend::Kwallet5 | Backend::Kwallet6 | Backend::BasicText => None,
     }
 }
@@ -246,8 +245,7 @@ pub mod secret_service {
     }
 
     impl SecretServiceKeyring {
-        /// `app_name`: `app.getName()` (Electron gives os_crypt the app's name as its
-        /// `application_name`).
+        /// `app_name`: the app's name, which os_crypt is given as its `application_name`.
         pub fn new(app_name: &str) -> Self {
             Self { application: app_name.to_owned() }
         }

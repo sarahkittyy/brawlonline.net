@@ -1,15 +1,14 @@
 //! os_crypt_mac.mm and keychain_password_mac.mm: the key of the launcher on macOS.
 //!
 //! The key is PBKDF2 of a password kept in the login Keychain as a generic password, service
-//! "<app name> Safe Storage", account "<app name> Key" (Electron's names, the app name appended to
-//! " Safe Storage" and " Key" as Electron's framework has them; Chromium's own are "Chromium Safe
-//! Storage" and "Chromium"). When there is none, a new password is stored: 16 random bytes in
+//! "<app name> Safe Storage", account "<app name> Key" (the names Electron's safeStorage gives it;
+//! Chromium's own are "Chromium Safe Storage" and "Chromium"). When there is none, a new password
+//! is stored: 16 random bytes in
 //! base64. The first use may ask the user to allow the Keychain's use.
 //!
 //! Checked on a Mac against a scratch keychain (`with_keychain`, the test below): the item's
 //! service and account, a new password stored when there is none, a second launcher reading the
-//! first one's tokens. Not checked against the Electron launcher's own item in a player's login
-//! Keychain (the test never touches the login Keychain).
+//! first one's tokens. The test never touches the login Keychain.
 
 use super::os_crypt::{posix, V10};
 use super::OsCrypt;
@@ -113,7 +112,7 @@ mod tests {
     }
 
     #[test]
-    fn the_key_is_a_password_kept_under_electrons_names_and_a_second_launcher_reads_the_tokens() {
+    fn the_key_is_a_password_kept_under_safe_storage_names_and_a_second_launcher_reads_the_tokens() {
         let path = std::env::temp_dir().join(format!("ppo-safe-storage-{}.keychain-db", std::process::id()));
         let scratch = Scratch(path.clone());
         let mut keychain = CreateOptions::new().password("scratch").create(&path).unwrap();

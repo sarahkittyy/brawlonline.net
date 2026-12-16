@@ -1,13 +1,11 @@
-//! session_store.ts `_save` from two calls at once (a login while another account's session is
-//! forgotten). The original's saves are not kept apart: both write the one `sessions.json.tmp`, and
-//! the rename that comes second may find it gone. tests/golden/session_race.probe.ts ran the
-//! TypeScript `set("a")` + `delete("old")` 200 times in a folder on C: and 200 in one on E: (this
-//! PC): both answered in 194 and 166 runs; otherwise exactly one of the two failed with
-//! "ENOENT: no such file or directory, rename '<dir>\sessions.json.tmp' -> '<dir>\sessions.json'"
-//! (`set` 3 and 16 times, `delete` 3 and 18 times). The file always held `{"a":"plain:ta"}` and
-//! nothing but `sessions.json` was left. Which happens is the threads' race, so this checks that
-//! every run here is one of those outcomes, and that a failure does come (200 runs, more until one
-//! fails, up to 2000): with the port's former one-save-at-a-time lock none ever did.
+//! The session store's save from two calls at once (a login while another account's session is
+//! forgotten). Saves are not kept apart: both write the one `sessions.json.tmp`, and the rename that
+//! comes second may find it gone. `set("a")` + `delete("old")` at once may both answer, or exactly
+//! one of the two fails with "ENOENT: no such file or directory, rename '<dir>\sessions.json.tmp' ->
+//! '<dir>\sessions.json'"; the file always holds `{"a":"plain:ta"}` and nothing but `sessions.json`
+//! is left. Which happens is the threads' race, so this checks that every run is one of those
+//! outcomes, and that a failure does come (200 runs, more until one fails, up to 2000): a
+//! one-save-at-a-time lock would keep it from coming.
 
 mod common;
 
@@ -23,7 +21,7 @@ fn outcome(result: Result<(), String>, dir: &str) -> String {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn two_saves_at_once_end_as_the_originals_do() {
+async fn two_saves_at_once_end_in_an_allowed_outcome() {
     let root = TempDir::new();
     let mut tally: BTreeMap<String, u32> = BTreeMap::new();
     let mut failed = 0;
@@ -63,7 +61,7 @@ async fn two_saves_at_once_end_as_the_originals_do() {
         format!("set: ok | delete: {rename_failed}{tail}"),
     ];
     for key in tally.keys() {
-        assert!(allowed.contains(key), "not an outcome of the original's: {key}\n{tally:#?}");
+        assert!(allowed.contains(key), "not an allowed outcome: {key}\n{tally:#?}");
     }
     assert!(failed > 0, "no save failed: the saves are kept apart");
 }

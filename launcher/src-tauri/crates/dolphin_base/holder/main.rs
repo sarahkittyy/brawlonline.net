@@ -2,7 +2,7 @@
 //! `<file>` for reading with the share mode `<share>` (`rw`: FILE_SHARE_READ | FILE_SHARE_WRITE,
 //! `rwd`: those and FILE_SHARE_DELETE), prints `held` and keeps it open until its standard input
 //! ends (the caller closes it, or exits), then exits 0. Exits 2 when the file cannot be opened.
-//! The golden scripts and the tests of deletes start it; it is never a real program.
+//! The tests of deletes start it; it is never a real program.
 
 use std::io::{Read, Write};
 

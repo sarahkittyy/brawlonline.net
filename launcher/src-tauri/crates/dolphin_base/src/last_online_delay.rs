@@ -1,7 +1,5 @@
-//! launcher/src/dolphin/last_online_delay.ts
-//!
 //! The delay of the player's last online game (settings `lastOnlineInputDelay`): what the offline input delay matches on
-//! Automatic, whose frames change with each game's ping (common/input_delay.ts `onlineFramesToMatch`). While the game
+//! Automatic, whose frames change with each game's ping (ppo_common::input_delay). While the game
 //! runs (our Dolphin or EmissaryRecomp), its `game-status.json` says the running game's delay (`inputDelay.current`,
 //! null outside an online game); each new value is kept.
 
@@ -39,7 +37,7 @@ pub trait LastOnlineDelayHost: Send + Sync + 'static {
     fn update_last_online_input_delay(&self, delay: i32) -> BoxFuture<'_, DolphinResult<()>>;
 }
 
-/// Stops the watch when called (the TypeScript's returned function), or when dropped.
+/// Stops the watch when called, or when dropped.
 pub struct LastOnlineDelayWatch(tokio::task::JoinHandle<()>);
 
 impl LastOnlineDelayWatch {

@@ -268,9 +268,9 @@ pub fn code_to_unicode(font: &RfntFont, code: u32) -> Option<u32> {
 }
 
 /// `new TextDecoder("shift_jis", { fatal: true }).decode(bytes)`'s first code point, for the one or two
-/// bytes of a code (tests/golden/font.json has the SHA-256 of the launcher's Electron's answers for every code).
+/// bytes of a code (tests/golden/font.json has the SHA-256 of the answers for every code).
 fn sjis_to_unicode(code: u32) -> Option<u32> {
-    // The decoder of the launcher's Electron (ICU 74) has no character under the lead byte 0xF9, where the
+    // Chromium's decoder (ICU 74) has no character under the lead byte 0xF9, where the
     // WHATWG table encoding_rs follows has the private use characters U+E69C..U+E757. Every other code agrees.
     if code >> 8 == 0xf9 {
         return None;

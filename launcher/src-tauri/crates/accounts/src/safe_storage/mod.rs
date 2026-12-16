@@ -1,18 +1,15 @@
-//! Electron's `safeStorage` (shell/browser/api/electron_api_safe_storage.cc over Chromium's
-//! os_crypt), which the session store encrypts the session tokens with: what this writes Electron
-//! reads in the same profile, and the reverse.
+//! The session tokens' encryption, as Electron's `safeStorage` does it
+//! (shell/browser/api/electron_api_safe_storage.cc over Chromium's os_crypt), so the sessions
+//! earlier launcher versions stored in a profile are read here, and the reverse.
 //!
 //! - Windows ([`windows`]): the key is in the profile's `Local State`, protected with DPAPI.
-//!   Checked both ways with the launcher's Electron (tests/electron_live.rs).
+//!   Checked both ways against Electron's safeStorage in scratch profiles.
 //! - macOS ([`mac`]): the key is derived from a password in the login Keychain. Written from
-//!   Chromium's source; the Keychain calls have not been run.
+//!   Chromium's source; checked against a scratch keychain.
 //! - Linux ([`linux`]): the key is derived from a password in the desktop's keyring. The choice of
-//!   the keyring and the arithmetic are tested; the Secret Service calls have not been run, and
-//!   KWallet is not ported.
+//!   the keyring and the arithmetic are tested; KWallet is not supported.
 //!
-//! Electron refuses safeStorage before the app is ready ("safeStorage cannot be used before app
-//! is ready", and `isEncryptionAvailable()` false). This has no such time: it is made when the
-//! accounts are set up.
+//! It is made when the accounts are set up, and usable at once.
 
 pub mod os_crypt;
 
@@ -27,7 +24,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 /// The system's half of os_crypt (`OSCrypt` in components/os_crypt/sync): the key and what is
-/// done with it. `None` is the original's `false`.
+/// done with it. `None` is os_crypt's `false`.
 pub trait OsCrypt: Send + Sync {
     /// `OSCrypt::IsEncryptionAvailable()`.
     fn is_encryption_available(&self) -> bool;
@@ -54,7 +51,7 @@ impl OsCrypt for Unavailable {
     }
 }
 
-/// Electron's `safeStorage`, with its error messages.
+/// The token encryption, with safeStorage's error messages.
 #[derive(Clone)]
 pub struct SafeStorage(Arc<dyn OsCrypt>);
 
@@ -63,8 +60,8 @@ impl SafeStorage {
         Self(os)
     }
 
-    /// The safeStorage of the launcher: `app_name` is `app.getName()` (the Keychain item is named
-    /// after it on macOS), `user_data` is `app.getPath("userData")` (the key is in its `Local
+    /// The safeStorage of the launcher: `app_name` is the app's name (the Keychain item is named
+    /// after it on macOS), `user_data` is the profile folder (the key is in its `Local
     /// State` on Windows, which is made here when the profile has none: see [`windows`]).
     pub fn for_app(app_name: &str, user_data: &Path) -> Self {
         #[cfg(windows)]

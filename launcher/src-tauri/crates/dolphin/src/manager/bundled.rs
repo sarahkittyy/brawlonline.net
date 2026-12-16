@@ -1,5 +1,4 @@
-//! The bundled Dolphin's install and repair (manager.ts `_installBundledDolphin`,
-//! `bundledDolphinReady`, `_repairBundledDolphin`).
+//! The bundled Dolphin's install and repair.
 
 use super::{deferred, DolphinManager, ManagerResult, Promise, LOG};
 use futures::FutureExt;

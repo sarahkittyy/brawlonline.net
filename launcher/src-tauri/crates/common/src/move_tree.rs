@@ -1,4 +1,4 @@
-//! utils/move_tree.ts.
+//! Moving a folder into place.
 // Moves a freshly written folder into place, waiting out (or copying past) a program that holds a
 // file in it.
 //
@@ -56,7 +56,7 @@ pub async fn move_tree(from: impl AsRef<Path>, to: impl AsRef<Path>, opts: MoveT
     .await
 }
 
-/// [`move_tree`] with the rename and the copy given (the TypeScript's `rename` and `cp` test hooks).
+/// [`move_tree`] with the rename and the copy given (for tests).
 /// `cp(from, to)` stands for `fs.promises.cp(from, to, { recursive: true, errorOnExist: true, force: false })`.
 pub async fn move_tree_using<R, RFut, C, CFut>(
     from: &Path,
@@ -98,7 +98,7 @@ where
             }
         }
     }
-    // `tries` of 0: the TypeScript throws `undefined` (without copyFallback) or fails on its message.
+    // `tries` of 0: no error to give; it is the TypeError of reading its message.
     let last_err = last_err.unwrap_or_else(|| NodeError::plain("Cannot read properties of undefined (reading 'message')"));
     if !copy_fallback {
         return Err(last_err);
@@ -133,9 +133,8 @@ pub async fn move_tree_node(from: impl AsRef<Path>, to: impl AsRef<Path>, opts: 
     )
     .await;
     let last_err = match result {
-        // Moved, or a failure that is not a held file's (thrown at once, the fallback not reached;
-        // `tries` of 0 is the TypeError reading `lastErr.message`, which the fallback's log line
-        // throws in the original).
+        // Moved, or a failure that is not a held file's (returned at once, the fallback not reached;
+        // `tries` of 0 is the TypeError reading `lastErr.message`).
         Ok(()) => return Ok(()),
         Err(err) if !opts.copy_fallback || !HELD_CODES.contains(&err.code.as_str()) => return Err(err),
         Err(err) => err,

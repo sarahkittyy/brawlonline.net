@@ -1,4 +1,4 @@
-//! migrate_to_latest.ts, with the part of kysely's `Migrator` it ran (`migrateToLatest`): the
+//! Bringing a database's schema up to date, as kysely's `Migrator.migrateToLatest` does it: the
 //! `kysely_migration` and `kysely_migration_lock` tables a database carries, the checks of what
 //! was run before, and each new migration with its row, all in one transaction.
 
@@ -46,11 +46,10 @@ pub struct MigrateToLatestOptions {
 
 /// Runs the migrations the database has not had yet, oldest first.
 ///
-/// `migration_folder` is where the Electron launcher read its migrations from. They are compiled
-/// in here ([`crate::migrations::all`]), so the folder is not read; it stays a parameter for the
-/// callers' sake (create_database logs it).
+/// The migrations are compiled in ([`crate::migrations::all`]), so `migration_folder` is not
+/// read; it stays a parameter for the callers' sake (create_database logs it).
 ///
-/// Fails as the original threw: "Error: Error migrating database: <the cause>".
+/// Fails with "Error: Error migrating database: <the cause>".
 pub fn migrate_to_latest(
     db: &Connection,
     migration_folder: &Path,

@@ -1,7 +1,7 @@
-//! endpoints.json (made by endpoints.golden.ts from setup.ts itself, with Electron stood in for):
-//! `ppo_accounts::setup` set up as each group sets it up (environment, platform, test mode,
-//! sessions.json), and its channels called with the page's payloads, sends the same requests,
-//! answers the same, logs the same lines and leaves the same sessions file.
+//! endpoints.json, recorded reference data: `ppo_accounts::setup` set up as each group sets it up
+//! (environment, platform, test mode, sessions.json), and its channels called with the page's
+//! payloads, sends the recorded requests, answers the same, logs the same lines and leaves the same
+//! sessions file.
 
 use ppo_common::testing::same_json;
 use ppo_accounts::config::service_urls_value;
@@ -118,12 +118,12 @@ fn read(path: &std::path::Path) -> Option<String> {
 }
 
 #[tokio::test]
-async fn every_channel_answers_as_setup_ts() {
-    // The endpoints reach the script's server over TCP (setup.ts' client takes the process's fetch, with no socketPath): run again only when connections of this computer to itself did not get through.
-    ppo_common::testing::loopback::again_when_held_up("every_channel_answers_as_setup_ts", every_channel_answers_as_setup_ts_once).await;
+async fn every_channel_answers_as_recorded() {
+    // The endpoints reach the test's server over TCP (the setup's client takes the process's fetch, with no socketPath): run again only when connections of this computer to itself did not get through.
+    ppo_common::testing::loopback::again_when_held_up("every_channel_answers_as_recorded", every_channel_answers_as_recorded_once).await;
 }
 
-async fn every_channel_answers_as_setup_ts_once() {
+async fn every_channel_answers_as_recorded_once() {
     let golden = golden();
     let captured = ppo_core::log::capture();
     let script = Arc::new(Mutex::new(Script::default()));

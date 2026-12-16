@@ -1,4 +1,4 @@
-//! The original's checks on values it got from JSON (`isRecord`, `isText`, `isInt`), `String(value)` and
+//! The checks on values read from JSON (`isRecord`, `isText`, `isInt`), `String(value)` and
 //! `JSON.stringify(value)` (compact), over `ppo_settings::js_value::JsValue`.
 
 use ppo_common::js;

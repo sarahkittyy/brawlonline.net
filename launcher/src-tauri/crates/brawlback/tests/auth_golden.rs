@@ -1,4 +1,5 @@
-//! tests/golden/auth.json: auth.ts and peer_ping.ts (auth.golden.ts).
+//! tests/golden/auth.json, recorded reference data: the sign-in (auth.rs) and the connection check
+//! (peer_ping.rs) over many inputs.
 
 use ppo_common::testing::loopback::again_when_held_up;
 use ppo_brawlback::auth::*;
@@ -21,7 +22,7 @@ fn s(v: &Value) -> &str {
 }
 
 #[test]
-fn authorize_and_callbacks_as_the_original() {
+fn authorize_and_callbacks_as_recorded() {
     let g = golden();
     for case in g["authorize"].as_array().unwrap() {
         let i = &case["input"];
@@ -43,7 +44,7 @@ fn authorize_and_callbacks_as_the_original() {
 }
 
 #[test]
-fn summaries_as_the_original() {
+fn summaries_as_recorded() {
     for case in golden()["summaries"].as_array().unwrap() {
         let samples: Vec<(String, Vec<Sample>)> = case["samples"]
             .as_array()
@@ -140,7 +141,7 @@ async fn udp() -> Arc<UdpSocket> {
     Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap())
 }
 
-/// One run_peer_ping against a stand-in rendezvous and peers, as auth.golden.ts' pingScenario.
+/// One run_peer_ping against a stand-in rendezvous and peers, as the recorded scenario has it.
 async fn ping_scenario(name: &'static str) -> Value {
     let (rendezvous, peer, silent) = (udp().await, udp().await, udp().await);
     let r_port = rendezvous.local_addr().unwrap().port();
@@ -271,7 +272,7 @@ async fn ping_scenario(name: &'static str) -> Value {
 }
 
 #[tokio::test]
-async fn peer_pings_as_the_original() {
+async fn peer_pings_as_recorded() {
     let g = golden();
     for case in g["pingFailures"].as_array().unwrap() {
         let request = PeerPingRequest {

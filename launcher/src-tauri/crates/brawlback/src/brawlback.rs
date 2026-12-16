@@ -1,4 +1,4 @@
-//! brawlback.ts. Brawlback crossplay's state and its moves (docs/design/brawlback-crossplay.md): the
+//! Brawlback crossplay's state and its moves (docs/design/brawlback-crossplay.md): the
 //! account, the set-up (Brawlback's Dolphin, Project+'s unchanged card, the disc's MD5), and the search
 //! on Brawlback's side that runs while the game searches Unranked on ours.
 //!
@@ -12,14 +12,13 @@
 //! The link to Brawlback's server is open only for a search and its match: the player is not
 //! listed as online there in between, where its other players could challenge them in vain.
 //!
-//! How the class is held: one handle (`Brawlback`, an `Arc` inside) whose fields sit behind one lock,
-//! taken only between two waits of the original. What the original does synchronously while it holds
-//! the floor (its log lines, `onChange`, closing a socket, stopping a match) is collected while the
-//! lock is held and done, in the same order, right after it is let go: listeners are never called with
-//! the lock held. The original's `void this.x()` runs `x` up to its first wait at once: here that part
-//! runs under the caller's lock and the rest is a spawned task. Messages of a link are handed on one
-//! after another by a task of their own, started once the link is the manager's (`this.socket = socket`
-//! comes before any message in the original).
+//! How the manager is held: one handle (`Brawlback`, an `Arc` inside) whose fields sit behind one lock,
+//! taken only between two waits. What a step does at once (its log lines, `onChange`, closing a socket,
+//! stopping a match) is collected while the lock is held and done, in the same order, right after it is
+//! let go: listeners are never called with the lock held. A step started without waiting for it runs up
+//! to its first wait at once, under the caller's lock, and the rest is a spawned task. Messages of a
+//! link are handed on one after another by a task of their own, started once the link is the
+//! manager's (so the link is the manager's before any message).
 
 use crate::auth::{sign_in_with_browser, OpenUrl, SignInError, SignInListener, SignInOptions, SignInResult, WARM_UP_WAIT_MS};
 use crate::controls::{controller_is_held_by_our_game, no_tag, our_pad, our_tag, pad_needs_our_game_to_let_go, ControllerTag, ControllerType, CarryOptions};
@@ -102,9 +101,9 @@ pub type PeerPingFn = Arc<dyn Fn(PeerPingRequest, AbortSignal) -> BoxFuture<'sta
 pub type StartMatchFn = Arc<dyn Fn(RunMatch) -> BoxFuture<'static, Result<MatchRun, InstallError>> + Send + Sync>;
 pub type SignInFn = Arc<dyn Fn(SignInOptions) -> BoxFuture<'static, Result<SignInResult, SignInError>> + Send + Sync>;
 
-/// `BrawlbackOptions`. The original's one `fetch` is two here: `fetch` (downloads, GitHub with its
-/// release page asked without following the redirect, Project+'s card: ppo-dolphin-install's) and
-/// `http` (Brawlback's server: server_api's).
+/// The manager's options. Two fetches: `fetch` (downloads, GitHub with its release page asked without
+/// following the redirect, Project+'s card: ppo-dolphin-install's) and `http` (Brawlback's server:
+/// server_api's).
 #[derive(Clone)]
 pub struct BrawlbackOptions {
     /// `<netplay>/brawlback`.
@@ -169,7 +168,7 @@ pub struct BrawlbackOptions {
 }
 
 impl BrawlbackOptions {
-    /// The options with what the original requires and nothing else.
+    /// The options with what is required and the defaults for the rest.
     pub fn new(root: &str, log: Log, on_change: Arc<dyn Fn(BrawlbackState) + Send + Sync>) -> Self {
         BrawlbackOptions {
             root: root.into(),
@@ -2241,7 +2240,7 @@ impl Brawlback {
         });
     }
 
-    /// Tests: the field alone, as the original's tests set `ourSearch` without its reconcile.
+    /// Tests: the field alone, without its reconcile.
     #[doc(hidden)]
     pub fn set_our_search_field(&self, search: OurSearch) {
         self.0.with(|c| c.st.our_search = search);
@@ -2254,7 +2253,7 @@ impl Brawlback {
         self.watch_rooms_value(ppo_common::js_value::JsValue::Bool(watching));
     }
 
-    /// [`Self::watch_rooms`] with the page's value as it came: brawlback.ts keeps it as it is and
+    /// [`Self::watch_rooms`] with the page's value as it came: it is kept as it is and
     /// compares the next one with `===` (an object or NaN is never the one before), and reads it as
     /// true or false where it is used.
     pub fn watch_rooms_value(&self, watching_as_given: ppo_common::js_value::JsValue) {

@@ -13,7 +13,7 @@ use crate::fat32::FatImage;
 use crate::js::{Error, Result};
 use crate::node_path;
 
-/// A file's bytes, shared between whoever read it and the caches that keep it (a `Buffer` in the original).
+/// A file's bytes, shared between whoever read it and the caches that keep it.
 pub type FileData = Arc<Vec<u8>>;
 
 /// A read-only tree of game files addressed by relative, slash-separated paths (e.g. "menu2/sc_title_en.pac").
@@ -161,7 +161,7 @@ pub struct DiscIsoOptions {
 /// `DolphinTool extract -i <image> -o <tmp> -p DATA -s /<path> -q`, which writes `<tmp>/DATA/files/<path>`.
 /// The Wii disc encryption is handled entirely by DolphinTool; no keys are used here.
 pub struct DiscIsoSource {
-    // What each path gave, an error too: the original keeps the promise.
+    // What each path gave, an error too.
     cache: HashMap<String, Result<Option<FileData>>>,
     iso_path: String,
     dolphin_tool_path: String,

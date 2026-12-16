@@ -1,4 +1,4 @@
-//! Node's `path` module (lib/path.js of Node 20, the launcher's Electron) for src/dolphin's ports:
+//! Node's `path` module (lib/path.js of Node 20) for the Dolphin crates:
 //! ppo-common's (`ppo_common::node_path`), given on here in the shape this crate's users call it
 //! (`sep()` as a `&str`, `resolve_from` and `relative_from` with the working folders given).
 //!

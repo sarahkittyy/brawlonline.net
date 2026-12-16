@@ -1,6 +1,6 @@
-//! sd_cards.json (made by sd_cards.golden.ts from sd_card.ts and sd_card_in_place.ts): the same
-//! steps on the same cards, with the same clock, must leave the same bytes, answers, errors, log
-//! lines and progress calls.
+//! sd_cards.json (the SD cards and the in-place cards, recorded): the same steps on the same
+//! cards, with the same clock, must leave the recorded bytes, answers, errors, log lines and
+//! progress calls.
 
 use crate::support::{join, TempDir};
 use crate::{golden, whole_numbers};
@@ -99,7 +99,7 @@ impl Ctx {
         json!({ "class": class, "message": message, "code": err.code })
     }
 
-    /// The script's `step`: the answer or error, the log lines and progress calls, then `look`'s fields.
+    /// The recording's `step`: the answer or error, the log lines and progress calls, then `look`'s fields.
     fn push(&mut self, name: &str, result: InstallResult<Value>, logs: &Log, progress: &Arc<Mutex<Vec<Value>>>, look: Map<String, Value>) {
         let mut step = Map::new();
         step.insert("name".into(), json!(name));
@@ -148,7 +148,7 @@ fn sink(logs: &Log) -> impl Fn(String) + Send + Sync + 'static {
     move |m| l.lock().unwrap().push(m)
 }
 
-/// The script's `writeOnCard`: the writer, its entries stamped with the fixed clock.
+/// The recording's `writeOnCard`: the writer, its entries stamped with the fixed clock.
 fn write_on_card(image: &str, sd_path: &str, data: &[u8]) {
     let mut vol = clock::open_writable(image).unwrap();
     vol.write_file(sd_path, data).unwrap();
@@ -246,7 +246,7 @@ fn make_cards(c: &Ctx) -> Cards {
     Cards { plain, names, full, fat16, wide, garbage }
 }
 
-/// A case of the script's `makeCase`.
+/// A case of the recording's `makeCase`.
 struct Case {
     dir: String,
     source: String,
@@ -363,7 +363,7 @@ fn card_tree(c: &Ctx, card: &str) -> Map<String, Value> {
     m
 }
 
-/// A card of the script's `place`.
+/// A card of the recording's `place`.
 struct Place {
     dir: String,
     image: String,
@@ -399,7 +399,7 @@ fn state_json(state: Option<InPlaceState>) -> Value {
 }
 
 #[tokio::test]
-async fn sd_cards_match_the_typescript() {
+async fn sd_cards_as_recorded() {
     let expected = golden("sd_cards.json");
     let _clock = crate::CLOCK.lock().unwrap_or_else(|e| e.into_inner());
     clock::fix_for_tests(Some(expected["clock"].as_i64().unwrap()));

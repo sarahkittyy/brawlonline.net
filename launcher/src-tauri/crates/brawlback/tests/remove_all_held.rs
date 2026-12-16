@@ -1,8 +1,8 @@
-//! install.ts `removeAll`'s removeTree is libuv's delete (ppo-common's `remove_tree_node`, Node's
+//! install.rs `remove_all`'s removeTree is libuv's delete (ppo-common's `remove_tree_node`, Node's
 //! `rm(root, { recursive: true, force: true })` tried again while a held file gives an error): a file
 //! another program holds open shared for delete is left pending, so the root's rmdir fails, then the
-//! pending file's lstat (EPERM), and removeAll rejects after its tries, as in the original. Rust's
-//! delete freed the file's name at once and the root went. Not in the original's tests.
+//! pending file's lstat (EPERM), and remove_all fails after its tries. (Rust's own delete would free the
+//! file's name at once and the root would go.)
 
 #[cfg(windows)]
 #[tokio::test]

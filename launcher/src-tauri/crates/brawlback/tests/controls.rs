@@ -1,5 +1,5 @@
-//! controls.test.ts, case by case, and transition_page.test.ts's "whether Brawlback's Dolphin has to wait
-//! for our game to be gone" (it tests controls.ts).
+//! The controls carried over to Brawlback's Dolphin (controls.rs), case by case, and whether Brawlback's
+//! Dolphin has to wait for our game to be gone.
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -345,7 +345,7 @@ fn is_read_replaced_added_and_taken_out_the_rest_kept() {
     assert_eq!(set_ini_section("[A]\nx = 1\n", "A", None), "");
 }
 
-// ---- whether Brawlback's Dolphin has to wait for our game to be gone (transition_page.test.ts) ----
+// ---- whether Brawlback's Dolphin has to wait for our game to be gone ----
 
 fn held_dir() -> (tempfile::TempDir, String) {
     let tmp = tempfile::tempdir().unwrap();

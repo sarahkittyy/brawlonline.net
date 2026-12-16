@@ -1,4 +1,4 @@
-//! common/types.ts: values several modules and the page share.
+//! Values several modules and the page share.
 
 use serde::{Deserialize, Serialize};
 
@@ -36,7 +36,7 @@ pub struct PortMapping {
 }
 
 impl IsoValidity {
-    /// The enum's value in TypeScript ("VALID", ...).
+    /// The enum's value on the page ("VALID", ...).
     pub fn as_str(self) -> &'static str {
         match self {
             IsoValidity::Valid => "VALID",
@@ -74,7 +74,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_enums_are_their_typescript_strings() {
+    fn the_enums_are_their_page_strings() {
         assert_eq!(serde_json::to_string(&IsoValidity::Unvalidated).unwrap(), "\"UNVALIDATED\"");
         assert_eq!(serde_json::to_string(&NatType::Symmetric).unwrap(), "\"SYMMETRIC\"");
         assert_eq!(

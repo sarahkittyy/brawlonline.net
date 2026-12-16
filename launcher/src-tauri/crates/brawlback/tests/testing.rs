@@ -1,4 +1,4 @@
-//! testing.rs' own checks (testing.ts has no test file): the hand-written zip reads back, and the
+//! testing.rs' own checks: the hand-written zip reads back, and the
 //! stand-in server answers a session, a WebSocket hello and a queue join as fake_brawlback.mjs does.
 
 use ppo_common::testing::loopback::again_when_held_up;

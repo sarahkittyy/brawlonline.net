@@ -1,4 +1,4 @@
-//! Development CLI for the Brawl asset extraction (the port of `src/brawl_assets/cli.ts`; not part of the launcher).
+//! Development CLI for the Brawl asset extraction (not part of the launcher).
 //!
 //!   cargo run -p ppo-brawl-assets --example cli -- --disc-folder <.../DATA/files> [--sd <sd.raw>] [--out <dir>]
 //!   cargo run -p ppo-brawl-assets --example cli -- --iso <game.iso> --dolphin-tool <DolphinTool.exe> ...
@@ -6,7 +6,7 @@
 //!   ... sounds [<regex>] [--details]                  lists the sound archive's sounds (id, name, type, file, group)
 //!   ... sound-export <name|id> <out.wav> [--origin disc|sd]   decodes one wave sound to a WAV file
 //!
-//! The filters are the `regex` crate's expressions (JavaScript's in the original: the same for plain ones).
+//! The filters are the `regex` crate's expressions.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -80,10 +80,10 @@ fn parse_args(argv: &[String]) -> Args {
 }
 
 const USAGE: &str = "Usage:
-  cli.ts (--disc-folder <dir> | --iso <image> --dolphin-tool <exe>) [--sd <sd.raw or folder>] [--out <dir>] [--all-costumes]
-  cli.ts (--disc-folder <dir> | --iso ...) [--sd ...] survey <disc|sd>:<path> [<regex>]
-  cli.ts (--disc-folder <dir> | --iso ...) [--sd ...] sounds [<regex>] [--details]
-  cli.ts (--disc-folder <dir> | --iso ...) [--sd ...] sound-export <name|id> <out.wav> [--origin disc|sd]";
+  cli (--disc-folder <dir> | --iso <image> --dolphin-tool <exe>) [--sd <sd.raw or folder>] [--out <dir>] [--all-costumes]
+  cli (--disc-folder <dir> | --iso ...) [--sd ...] survey <disc|sd>:<path> [<regex>]
+  cli (--disc-folder <dir> | --iso ...) [--sd ...] sounds [<regex>] [--details]
+  cli (--disc-folder <dir> | --iso ...) [--sd ...] sound-export <name|id> <out.wav> [--origin disc|sd]";
 
 fn disc_input(args: &Args) -> Result<DiscInput> {
     if let Some(path) = args.text("disc-folder") {
@@ -298,7 +298,7 @@ fn run() -> Result<()> {
         Some("sound-export") => return export_sound(&args, args.at(1), args.at(2)),
         _ => {}
     }
-    // The original's default is `.asset-cache` in the launcher's folder.
+    // The default is `.asset-cache` in the launcher's folder.
     let default_out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../.asset-cache");
     let out = args.text("out").map_or_else(|| default_out.to_string_lossy().into_owned(), str::to_string);
     let started = std::time::Instant::now();

@@ -1,9 +1,9 @@
 //! The writes that put a temporary file in place with `fs.promises.rename`, when something is at
 //! the target (a folder with a file, a read-only file, a file held open): the golden file of
-//! tests/golden/rename_errors.golden.ts. Compared: the answer or `String(err)` and `err.code`, the
+//! tests/golden/rename_errors.json. Compared: the answer or `String(err)` and `err.code`, the
 //! lines logged, the files left. Its own test binary: it collects the process's log.
 
-#[path = "port/support.rs"]
+#[path = "cases/support.rs"]
 #[allow(dead_code)]
 mod support;
 

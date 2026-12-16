@@ -1,6 +1,6 @@
-//! The launcher's look from the real game files of this machine, against what the original extracted from them
-//! (tests/golden/real_data.ts writes that into a folder; BRAWL_ASSETS_REFERENCE names it). Left out when the
-//! variable is not set: the folder holds art of the game and is not committed.
+//! The launcher's look from the real game files of this machine, against a reference folder of what was extracted
+//! from them before (BRAWL_ASSETS_REFERENCE names it). Left out when the variable is not set: the folder holds art
+//! of the game and is not committed.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -34,7 +34,7 @@ fn tree(dir: &Path) -> BTreeMap<String, String> {
 }
 
 #[test]
-fn the_real_game_files_give_the_files_the_original_gave() {
+fn the_real_game_files_give_the_reference_files() {
     let Ok(reference) = std::env::var("BRAWL_ASSETS_REFERENCE") else {
         eprintln!("skipped: BRAWL_ASSETS_REFERENCE is not set");
         return;

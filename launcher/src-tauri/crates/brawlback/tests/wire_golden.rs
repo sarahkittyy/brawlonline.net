@@ -1,4 +1,4 @@
-//! tests/golden/wire.json: server_api.ts and ws_client.ts (wire.golden.ts).
+//! tests/golden/wire.json, recorded reference data: server_api.rs and ws_client.rs over many inputs.
 
 use ppo_common::testing::loopback::checked_again_when_held_up;
 use ppo_brawlback::server_api::*;
@@ -26,7 +26,7 @@ fn account_json(a: &ppo_brawlback::types::BrawlbackAccount) -> Value {
 }
 
 #[test]
-fn addresses_and_accounts_as_the_original() {
+fn addresses_and_accounts_as_recorded() {
     let g = golden();
     for case in g["httpBase"].as_array().unwrap() {
         let url = case["url"].as_str().unwrap();
@@ -44,7 +44,7 @@ fn addresses_and_accounts_as_the_original() {
 }
 
 #[test]
-fn frames_as_the_original() {
+fn frames_as_recorded() {
     let g = golden();
     for case in g["encode"].as_array().unwrap() {
         let n = case["length"].as_u64().unwrap() as usize;
@@ -110,7 +110,7 @@ fn error_json(e: &ServerApiError) -> Value {
 }
 
 #[tokio::test]
-async fn server_calls_as_the_original() {
+async fn server_calls_as_recorded() {
     for case in golden()["server"].as_array().unwrap() {
         let server = case["server"].as_str().unwrap();
         let fetch = StandIn { answer: case["answer"].clone(), requests: Mutex::new(Vec::new()) };
@@ -133,7 +133,7 @@ async fn server_calls_as_the_original() {
     }
 }
 
-/// The stand-in WebSocket server of wire.golden.ts, for one scenario.
+/// The stand-in WebSocket server of the recorded scenarios, for one scenario.
 async fn ws_run(s: &Value) -> Value {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -249,13 +249,13 @@ fn regex_lite_port(text: &str) -> String {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn web_socket_as_the_original() {
+async fn web_socket_as_recorded() {
     for case in golden()["ws"].as_array().unwrap() {
         let mut wanted = case.clone();
         let scenario = wanted.as_object_mut().unwrap().shift_remove("scenario").unwrap();
-        // Over TCP, as the original's WebSocket client (Node's http) connects: a scenario is run again only
+        // Over TCP, as the WebSocket client (Node's http) connects: a scenario is run again only
         // when connections to 127.0.0.1 did not get through while it ran.
-        let what = format!("web_socket_as_the_original: {}", case["name"]);
+        let what = format!("web_socket_as_recorded: {}", case["name"]);
         let got = checked_again_when_held_up(&what, || ws_run(&scenario), |got| ppo_common::testing::json_difference(got, &wanted)).await;
         ppo_common::assert_json_eq!(got, wanted, "{}", case["name"]);
     }

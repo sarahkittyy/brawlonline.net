@@ -1,7 +1,7 @@
 //! node-stream-zip, as far as this crate's files use it: a zip on this computer opened
 //! (`new StreamZip.async({ file, storeEntries: true })`), its entries listed (`zip.entries()`) and
 //! one entry's data read piece by piece (`zip.stream(name)`), with the library's checks and their
-//! texts ("Bad archive", "Invalid CRC", ...). Not a file of the TypeScript.
+//! texts ("Bad archive", "Invalid CRC", ...).
 //!
 //! The pieces are the library's: the packed data is read 16 KB at a time (a Readable's
 //! `highWaterMark` in the launcher's Node), a stored entry hands those on, a deflated one what

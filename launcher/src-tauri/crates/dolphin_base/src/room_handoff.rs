@@ -1,5 +1,3 @@
-//! launcher/src/dolphin/room_handoff.ts
-//!
 //! Handing a room code from the launcher to the game (docs/rooms-protocol.md, "Launcher and game").
 //!
 //! Two small files in Dolphin's online folder (`<User>/Online/`, next to `user.json`, which
@@ -10,7 +8,7 @@
 //!   character select; a game that is starting reads it once it reaches the menus.
 //! - `game-status.json`, game -> launcher: `{version, state, screen, room, updatedAt, pid,
 //!   lastRequest, inputDelay, scene, game}` (`scene` and `game` for the Discord activity,
-//!   social/discord/setup.ts). Rewritten on every change and at least every 5 s. `state` is `idle` (menus, an
+//!   ppo-social's Discord presence). Rewritten on every change and at least every 5 s. `state` is `idle` (menus, an
 //!   idle online character select, a room) or `busy` (a match, a search, a single-player mode);
 //!   `lastRequest` answers the last `join-room.json` by its `id`.
 //!
@@ -96,7 +94,7 @@ pub struct LastRequest {
 }
 
 /// `game-status.json` as the game wrote it: an object whose `state` is `idle` or `busy`. The other
-/// fields are read as they are needed (the TypeScript casts the parsed JSON and checks no more).
+/// fields are read as they are needed (nothing more is checked).
 #[derive(Debug, Clone, PartialEq)]
 pub struct GameStatus(pub Map<String, Value>);
 
@@ -152,7 +150,7 @@ pub enum RoomHandOffResult {
     Busy,
     /// The game read the request and said no (`message` is its reason, if it gave one).
     Refused {
-        /// (Written `message: undefined` without one, as the TypeScript's object literal has it.)
+        /// (Written `message: undefined` without one, as the page has always had it.)
         #[serde(serialize_with = "ppo_ipc::js::undefined_if_none")]
         message: Option<String>,
     },
@@ -294,7 +292,7 @@ pub async fn clear_room_request(online_dir: &str, id: Option<&str>) -> bool {
             return false;
         };
         match &current {
-            // (`current.id` of null throws in the TypeScript: false too.)
+            // (`current.id` of null: false too.)
             Value::Null => return false,
             other => {
                 if other.get("id").and_then(Value::as_str) != Some(id) {

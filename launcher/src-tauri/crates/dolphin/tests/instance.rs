@@ -1,4 +1,4 @@
-//! instance.test.ts, and the port's own checks of how the process is started, ended and heard.
+//! The Dolphin instance: its cases, and checks of how the process is started, ended and heard.
 
 use futures::FutureExt;
 use ppo_dolphin::instance::{DolphinInstance, PlaybackDolphinInstance, SpawnOptions};
@@ -89,7 +89,7 @@ mod playback_dolphin_instance {
     }
 }
 
-// The port's own checks.
+// How the process is started, ended and heard.
 
 #[tokio::test]
 async fn the_child_gets_the_launchers_environment_with_its_own_added_and_its_exit_code() {

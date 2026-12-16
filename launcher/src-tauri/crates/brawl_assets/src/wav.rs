@@ -92,9 +92,9 @@ pub fn decode_wav(buf: &[u8]) -> Result<DecodedWav> {
                 return Err(Error::new("WAV: expected 16-bit PCM"));
             };
             if channel_count == 0 {
-                // No channels: `len / 0` frames. Not a number for an empty chunk (no frames); for any other the
-                // original counts Infinity frames, none of which has a channel to read: it never returns, and keeps
-                // its thread busy. So here (PORT_NOTES.md, "Looks wrong in the original").
+                // No channels: `len / 0` frames. Not a number for an empty chunk (no frames); for any other it is
+                // Infinity frames, none of which has a channel to read: it never returns, and keeps its thread busy
+                // (README.md, "Decided behaviours").
                 if len == 0 {
                     return Ok(DecodedWav { sample_rate, channels: Vec::new() });
                 }

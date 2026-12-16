@@ -1,4 +1,4 @@
-//! card_build.ts: Brawlback's SD card built on this computer from the player's own Project+ card,
+//! Brawlback's SD card built on this computer from the player's own Project+ card,
 //! with only the blocks that differ from the unchanged card fetched (in byte ranges) out of
 //! Project+'s plain sd.raw. The result is checked whole (its SHA-256) by the caller, as every card is.
 
@@ -189,8 +189,8 @@ async fn build(
                 let attempt: InstallResult<()> = async {
                     let headers = [("Range", format!("bytes={start}-{end}"))];
                     let sent = fetch.fetch(Request { url: &blocks.url, headers: &headers, signal: opts.signal });
-                    // (`await fetchFn(...)` hands over to the other workers before any answer is read,
-                    // so each starts its request first, as in the original)
+                    // (hands over to the other workers before any answer is read, so each starts its
+                    // request first)
                     tokio::task::yield_now().await;
                     let response = sent.await?;
                     if response.status != 206 {

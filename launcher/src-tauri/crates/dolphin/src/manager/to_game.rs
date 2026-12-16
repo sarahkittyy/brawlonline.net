@@ -1,5 +1,4 @@
-//! Settings handed to a running game through files in its online folder (manager.ts
-//! `sendInputDelayToGame` .. `sendChatSettingsToGame`).
+//! Settings handed to a running game through files in its online folder.
 
 use super::closing::{from_dolphin, mkdir_p};
 use super::{DolphinManager, ManagerResult, LOG};
@@ -27,7 +26,7 @@ fn or_unchanged(value: Option<f64>) -> String {
 
 impl DolphinManager {
     /// The Input Delay setting or the offline delay changed: a running netplay Dolphin (Play, a room,
-    /// Other Games, Project Punch) takes it from the next frame of its game (input_delay_handoff.ts).
+    /// Other Games, Project Punch) takes it from the next frame of its game (input_delay_handoff).
     /// Its Dolphin.ini has it already.
     pub async fn send_input_delay_to_game(&self, change: InputDelayChange) -> ManagerResult<()> {
         if !self.is_netplay_running() {
@@ -45,7 +44,7 @@ impl DolphinManager {
         Ok(())
     }
 
-    /// The Input Display setting changed (common/input_display.ts): a running game (Play, a room, a
+    /// The Input Display setting changed (ppo_common::input_display): a running game (Play, a room, a
     /// replay or a spectated game) moves its box at once. Each one's Dolphin.ini has it already.
     pub async fn send_input_display_to_game(&self, input_display: InputDisplaySettings) -> ManagerResult<()> {
         let mut dirs: Vec<String> = Vec::new();
@@ -77,7 +76,7 @@ impl DolphinManager {
         Ok(())
     }
 
-    /// Quick chat's messages (common/quick_chat.ts) for the game: quick-chat.json in the netplay online
+    /// Quick chat's messages (ppo_common::quick_chat) for the game: quick-chat.json in the netplay online
     /// folder, which Play's game and EmissaryRecomp read, and re-read when it changes while they run.
     pub async fn write_quick_chat(&self) -> ManagerResult<()> {
         let dir = self.netplay_online_dir();

@@ -111,7 +111,7 @@ pub fn decode_png(png: &[u8]) -> Result<DecodedPng> {
         .read_to_end(&mut raw)
         .map_err(|e| Error::new(e.to_string()))?;
     let stride = width as usize * 4;
-    // A size past what there is memory for is an error (a `RangeError` in the original), not the end of the process.
+    // A size past what there is memory for is an error (a `RangeError`), not the end of the process.
     let size = stride.checked_mul(height as usize).ok_or_else(|| Error::range("Array buffer allocation failed"))?;
     let mut out = crate::js::alloc_zeroed(size)?;
     for y in 0..height as usize {

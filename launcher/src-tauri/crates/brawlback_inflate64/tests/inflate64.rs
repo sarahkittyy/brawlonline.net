@@ -1,4 +1,4 @@
-//! inflate64.test.ts, case by case.
+//! Deflate64 streams and plain deflate streams the decoder must unpack, and the broken ones it must refuse.
 use std::path::PathBuf;
 
 use ppo_brawlback_inflate64::{inflate64_sync, Inflate64};

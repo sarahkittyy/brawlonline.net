@@ -3,7 +3,8 @@
 //! read from it, the command lines Dolphin is started with, and small helpers of the manager.
 //! Nothing here knows the manager, an install, a mod or a game: those crates build on this one.
 //!
-//! One module per TypeScript file, with its name; see PORT_NOTES.md for what is here and what is not.
+//! README.md has how other crates give this one what it needs, the decided behaviours and what the
+//! tests check.
 
 pub mod abort;
 pub mod error;

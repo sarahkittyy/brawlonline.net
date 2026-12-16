@@ -1,9 +1,7 @@
-//! utils/download.ts.
-//!
-//! The TypeScript calls Node's `fetch`. Here the request goes through a [`Transport`]:
-//! [`download`] uses `node_fetch::NodeFetch` (ppo-http's undici: Node's fetch, byte for byte, with its
-//! error texts); [`download_with`] takes any, which is how the tests run the same answers the
-//! TypeScript was given.
+//! A file downloaded to disk with progress, resumed where it can be. The request goes through a
+//! [`Transport`]: [`download`] uses `node_fetch::NodeFetch` (ppo-http's undici: Node's fetch, byte
+//! for byte, with its error texts); [`download_with`] takes any, which is how the tests give it
+//! scripted answers.
 
 use crate::fetch_error::JsError;
 use crate::file_exists::file_exists;
@@ -66,7 +64,7 @@ pub struct DownloadProgress {
     /// of bytes (see `total`).
     #[serde(skip)]
     pub total_bytes: u64,
-    /// The original's `totalBytes`: `Number()` of the header (Content-Range's total on a resumed part,
+    /// `totalBytes` as the page gets it: `Number()` of the header (Content-Range's total on a resumed part,
     /// else Content-Length, `0` without one), so NaN for one that is not a number, and a fraction, a
     /// negative number or Infinity as written. Written as `totalBytes`.
     #[serde(rename = "totalBytes")]
@@ -99,7 +97,7 @@ pub async fn download(options: DownloadOptions<'_>) -> Result<(), JsError> {
 
 /// [`download`] through `transport`.
 pub async fn download_with(transport: &dyn Transport, mut options: DownloadOptions<'_>) -> Result<(), JsError> {
-    // (the TypeScript calls itself again after a 416; this goes round)
+    // (after a 416 the download starts again; this goes round)
     loop {
         let file = options.destination_file;
         if !options.overwrite && !options.resume && file_exists(file).await {
@@ -264,7 +262,7 @@ mod tests {
         }
     }
 
-    /// tests/golden/download.json: the TypeScript's `download` with a scripted `fetch` in place of Node's (what it is
+    /// tests/golden/download.json, recorded reference data: `download` with a scripted `fetch` (what it is
     /// asked, what it answers: statuses, headers, bodies in pieces, bodies that fail part way, fetches that throw).
     /// For each scenario: the requests made, how the call ended, every progress report and the file afterwards.
     #[tokio::test]

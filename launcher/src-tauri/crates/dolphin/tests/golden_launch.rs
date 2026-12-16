@@ -1,7 +1,7 @@
-//! The steps of tests/golden/launch.golden.ts on the Rust manager: the launch paths on a made-up installed
-//! Project+ v3.2.1 with the stand-in as both Dolphins; the same answers or errors, events, log lines, message
-//! boxes, settings, files (a FAT card as its files) and the stand-in's command line, BRAWL_ONLINE_* environment
-//! and working folder (see the script).
+//! tests/golden/launch.json, recorded reference data, replayed on the manager: the launch paths on a made-up
+//! installed Project+ v3.2.1 with the stand-in as both Dolphins give the recorded answers or errors, events, log
+//! lines, message boxes, settings, files (a FAT card as its files) and the stand-in's command line, BRAWL_ONLINE_*
+//! environment and working folder.
 
 use futures::future::BoxFuture;
 use futures::FutureExt;
@@ -37,7 +37,7 @@ impl DolphinHost for Host {
     }
 
     fn show_message_box(&self, o: MessageBoxOptions) -> BoxFuture<'static, u32> {
-        // (As the script records the options object: `title` only when given.)
+        // (As the recording has the options object: `title` only when given.)
         let mut d = serde_json::Map::new();
         d.insert("type".into(), json!(o.kind));
         d.insert("buttons".into(), json!(o.buttons));
@@ -63,7 +63,7 @@ struct Run {
     manager: DolphinManager,
     settings: SettingsManager,
     events: Arc<Mutex<Vec<Value>>>,
-    /// Every log line since the step began (the script's `logged`, for waits).
+    /// Every log line since the step began (for waits).
     lines: Vec<String>,
     calls: Arc<Mutex<Vec<String>>>,
     steps: Vec<Value>,
@@ -116,7 +116,7 @@ impl Run {
         let s = Regex::new(r"\d{4}-\d{2}-\d{2}-\d{6}").unwrap().replace_all(&s, "<date>");
         let s = Regex::new("playback-comms-[0-9a-f]{24}").unwrap().replace_all(&s, "playback-comms-<id>");
         let s = Regex::new(r"render-[0-9a-z]+-(\d+)").unwrap().replace_all(&s, "render-<t>-$1");
-        // (instance.ts's random commandId, Math.random().toString(36).slice(2); the steps' own ids are shorter.)
+        // (The instance's random commandId, base-36 digits of a random number; the steps' own ids are shorter.)
         Regex::new(r#"(\\?"commandId\\?":\s*\\?")[0-9a-z]{8,}(\\?")"#).unwrap().replace_all(&s, "$1<random>$2").into_owned()
     }
 
@@ -688,7 +688,7 @@ impl Fetch for GitHub {
     }
 }
 
-/// "Play Project+ with: EmissaryRecomp" with a ready install made up here (launch.golden.ts emissaryPlays).
+/// "Play Project+ with: EmissaryRecomp" with a ready install made up here (the recording's EmissaryRecomp plays).
 async fn emissary_plays(r: &mut Run) {
     r.installed().await;
     r.set("isoPath", json!(r.at(&["disc.iso"]))).await;
@@ -1063,11 +1063,11 @@ fn val<T: serde::Serialize>(r: Result<T, ppo_dolphin_install::InstallError>) -> 
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_launch_paths_do_what_the_typescript_did() {
+async fn the_launch_paths_are_as_recorded() {
     // One step's Project+ download reaches its server over TCP (the release's URL comes from the
     // environment and goes to the crate's own fetch, which has no socketPath): run again only when
     // connections of this computer to itself did not get through (ppo_common::testing::loopback).
-    ppo_common::testing::loopback::again_when_held_up("the_launch_paths_do_what_the_typescript_did", the_launch_paths_once).await;
+    ppo_common::testing::loopback::again_when_held_up("the_launch_paths_are_as_recorded", the_launch_paths_once).await;
 }
 
 async fn the_launch_paths_once() {

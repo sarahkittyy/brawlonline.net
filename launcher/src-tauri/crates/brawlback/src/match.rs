@@ -1,4 +1,4 @@
-//! match.ts. One Brawlback match in Brawlback's Dolphin: the launch ticket, the process, and what it
+//! One Brawlback match in Brawlback's Dolphin: the launch ticket, the process, and what it
 //! reports through the ticket's status file while it connects to the other player and starts the game
 //! (Brawlback's client: src-tauri/src/lib.rs launch_dolphin).
 
@@ -91,7 +91,7 @@ pub struct MatchRun {
 }
 
 impl MatchRun {
-    /// A run of another making (`startMatch` stand-ins of brawlback.ts' tests): `stop()` calls `kill`.
+    /// A run of another making (the manager's tests' stand-in Dolphin): `stop()` calls `kill`.
     pub fn from_parts(ticket: LaunchTicket, kill: Box<dyn FnMut() + Send>, done: Shared<BoxFuture<'static, MatchEnd>>) -> Self {
         MatchRun { ticket, stopped: Arc::new(AtomicBool::new(false)), kill: Arc::new(Mutex::new(kill)), done }
     }
@@ -439,7 +439,7 @@ pub async fn run_match(opts: RunMatch) -> InstallResult<MatchRun> {
         })
     };
     let done = done.shared();
-    // The original's promise runs whether or not anyone waits for it.
+    // The run goes on whether or not anyone waits for it.
     tokio::spawn(done.clone());
     Ok(MatchRun { ticket, stopped, kill: Arc::new(Mutex::new(kill)), done })
 }

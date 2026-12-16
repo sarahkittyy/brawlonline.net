@@ -1,9 +1,9 @@
 //! The snapshot maker's NAND copy against Node's `fs.promises.cp` with the manager's filter:
-//! tests/golden/nand_copy.json (nand_copy.golden.js, run with the launcher's Electron as Node) on a
+//! tests/golden/nand_copy.json (recorded with Node 20) on a
 //! made-up NAND with links in it (to a file in it by an absolute and a relative target, to a folder
 //! outside it, a junction, a link whose target is gone, a link to a file of 64 MiB), a file of
 //! 64 MiB, a read-only file and a read-only folder. Making the links needs Windows' symbolic-link
-//! right (Developer Mode or an administrator), as the script does.
+//! right (Developer Mode or an administrator), as the recording did.
 
 #![cfg(windows)]
 

@@ -22,7 +22,7 @@ pub enum NodeKind {
 }
 
 impl NodeKind {
-    /// The TypeScript's name of the kind: "arc", "u8", "brres", "rfnt" or "data".
+    /// The kind's name, as the page and the JSON have it: "arc", "u8", "brres", "rfnt" or "data".
     pub fn name(self) -> &'static str {
         match self {
             NodeKind::Arc => "arc",
@@ -73,7 +73,7 @@ pub fn kind_of(buf: &[u8]) -> NodeKind {
     NodeKind::Data
 }
 
-/// The TypeScript's generator: nodes come one at a time, and an archive is only opened when the node
+/// The walk: nodes come one at a time, and an archive is only opened when the node
 /// after it is asked for, so a caller that stops early never meets a later archive's error.
 pub struct Walk {
     /// What is left to visit, the next one last.

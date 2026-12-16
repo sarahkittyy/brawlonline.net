@@ -352,8 +352,8 @@ impl FatImage {
         Ok(entries)
     }
 
-    /// The entry of a path, or `None`. (The original's is a promise that never rejects: a parent that cannot be
-    /// read is "not there". The `Result` is kept for the callers' `?`.)
+    /// The entry of a path, or `None`. (It never fails: a parent that cannot be read is "not there". The
+    /// `Result` is kept for the callers' `?`.)
     pub fn stat(&mut self, path: &str) -> Result<Option<FatDirEntry>> {
         let normalized = normalize(path);
         let parts: Vec<&str> = normalized.split('/').filter(|p| !p.is_empty()).collect();
@@ -435,7 +435,7 @@ impl FatImage {
     }
 
     /// A file's first `length` bytes (all of it when it is shorter), without reading the rest. A folder is "no such
-    /// file", as a missing path is. (A negative `length` gives no bytes, as the original's `subarray(0, n)` does.)
+    /// file", as a missing path is. (A negative `length` gives no bytes.)
     pub fn read_file_head(&mut self, path: &str, length: i64) -> Result<Vec<u8>> {
         let e = match self.stat(path)? {
             Some(e) if !e.is_directory => e,

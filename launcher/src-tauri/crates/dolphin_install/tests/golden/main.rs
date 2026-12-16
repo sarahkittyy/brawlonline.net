@@ -1,10 +1,9 @@
-//! The golden files of this crate: what the launcher's TypeScript answered (each `<name>.json` or
-//! `<name>.json.gz` here was printed by `<name>.golden.ts`, run as its first lines say), which
-//! this crate must answer too. A test binary of its own: some of these tests stop the clock.
+//! The golden files of this crate: recorded answers (each `<name>.json` or `<name>.json.gz`),
+//! which this crate must give too. A test binary of its own: some of these tests stop the clock.
 
-#[path = "../ported/support.rs"]
+#[path = "../cases/support.rs"]
 mod support;
-#[path = "../ported/zip.rs"]
+#[path = "../cases/zip.rs"]
 mod zip;
 
 mod brawl_save;
@@ -19,9 +18,9 @@ mod sd_cards;
 mod small_files;
 mod stand;
 
-/// The golden files were made by running the TypeScript on Windows. An expected step that holds
-/// Windows' answer, not this system's, is not compared on macOS and Linux, and its name is printed
-/// (UNIX_BUILD.md): a path with Windows' separator after a masked folder (`<root>\\x`) or a drive
+/// The golden files were recorded on Windows. An expected step that holds Windows' answer, not
+/// this system's, is not compared on macOS and Linux, and its name is printed
+/// (launcher/src-tauri/UNIX_BUILD.md): a path with Windows' separator after a masked folder (`<root>\\x`) or a drive
 /// (`C:\\x`); the disk space message's drive (`<drive>`, where other systems name the folder's
 /// disk); and on macOS the chunked copy's progress in 8 MiB steps (Windows cannot clone a file,
 /// APFS clones it and reports it done at once).

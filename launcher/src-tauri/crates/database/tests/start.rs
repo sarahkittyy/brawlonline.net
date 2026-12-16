@@ -1,6 +1,6 @@
-//! start.rs: an app that waits for `create_database` goes on once the call has done what the
-//! original did before its first `await` (its lines, nothing more), and the rest waits while the
-//! app holds the gates: the driver's start (no connection, no statement) and the backup's file calls.
+//! start.rs: an app that waits for `create_database` goes on once the call has done its first
+//! steps (their lines, nothing more), and the rest waits while the app holds the gates: the
+//! connection (no connection, no statement) and the backup's file calls.
 //!
 //! One test: the gates are the process's.
 
@@ -27,7 +27,7 @@ fn is_open(file: &Path) -> bool {
 }
 
 #[test]
-fn the_opening_stops_where_the_original_awaited_until_the_app_releases_it() {
+fn the_opening_waits_until_the_app_releases_it() {
     let dir: PathBuf = std::env::temp_dir().join(format!("ppo-database-start-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();

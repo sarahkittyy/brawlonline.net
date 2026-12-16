@@ -1,7 +1,7 @@
-//! testing.ts: helpers for this crate's tests. A zip written by hand, a wait for a condition, a Brawl
-//! save with name tags, and the stand-in for Brawlback's server (`tools/staging/fake_brawlback.mjs`,
-//! the one staging runs), ported here so that the Rust tests need no node: an HTTP server, its
-//! WebSocket, matchmaking, rooms and the UDP rendezvous, on 127.0.0.1.
+//! Helpers for this crate's tests. A zip written by hand, a wait for a condition, a Brawl save with
+//! name tags, and the stand-in for Brawlback's server (as `tools/staging/fake_brawlback.mjs`, the one
+//! staging runs, so that the Rust tests need no node): an HTTP server, its WebSocket, matchmaking,
+//! rooms and the UDP rendezvous, on 127.0.0.1.
 
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
@@ -741,8 +741,7 @@ impl FakeBrawlback {
     }
 
     /// The messages launchers sent whose text is not what JavaScript's `JSON.stringify` writes of
-    /// them (the original's `ws.send(JSON.stringify(message))`); none for a launcher that writes as
-    /// the original.
+    /// them (`ws.send(JSON.stringify(message))`); none for a launcher that writes as JavaScript does.
     pub fn messages_not_as_javascript_writes(&self) -> Vec<String> {
         self.fake.state.lock().unwrap().not_javascripts_text.clone()
     }

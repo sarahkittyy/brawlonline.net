@@ -1,4 +1,4 @@
-//! plus_family_sd_card_jobs.test.ts: DolphinManager's one card of a downloaded mod (install/sd_card_in_place.ts):
+//! DolphinManager's one card of a downloaded mod (dolphin_install's sd_card_in_place):
 //! made ready one job at a time per card, and the game switch snapshots' own (made ahead, `shown` false) not on the
 //! Play button.
 
@@ -47,7 +47,7 @@ impl Case {
     }
 
     /// Until the card job has called prepareCardInPlace `n` times (the start reads the disk first), at most a second
-    /// as the original's 200 x 5 ms.
+    /// (200 x 5 ms).
     async fn calls(&self, n: usize) {
         for _ in 0..200 {
             if self.count() >= n {
@@ -113,7 +113,7 @@ fn case() -> Case {
     Case { _tmp: tmp, dir, manager, calls, shown_events }
 }
 
-/// `_preparePlusFamilySdCard` on its own task (the original's promise runs while the test goes on).
+/// `prepare_plus_family_sd_card` on its own task (it runs while the test goes on).
 fn prepare(case: &Case, source: String, shown: bool) -> tokio::task::JoinHandle<Result<String, String>> {
     let manager = case.manager.clone();
     tokio::spawn(async move {

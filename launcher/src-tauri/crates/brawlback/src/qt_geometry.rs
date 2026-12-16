@@ -7,8 +7,6 @@
 //! screen when it has no geometry kept. So ours is handed to it before a match: its window opens
 //! where our game's was, at its size, and fullscreen goes to that screen; the hand-over window sits
 //! there too.
-//!
-//! The port of `qt_geometry.ts`.
 
 use ppo_common::js;
 use serde::Serialize;

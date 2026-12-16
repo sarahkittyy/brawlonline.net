@@ -1,6 +1,6 @@
-//! wire.json (made by wire.golden.ts from the TypeScript manager and client with Node's fetch
-//! against a raw TCP server): the same calls here send the same requests, byte for byte, read the
-//! same answers the same way, and leave the same sessions file.
+//! wire.json, recorded reference data (the manager's and client's calls against a raw TCP server):
+//! the same calls here send the recorded requests, byte for byte, read the same answers the same
+//! way, and leave the same sessions file.
 
 use ppo_common::testing::loopback;
 use ppo_accounts::client::{AccountsHttpClient, Thrown};
@@ -30,8 +30,8 @@ struct Script {
     log: Log,
 }
 
-/// The script's `RawServer`: answers each request with the next of the case's answers as its
-/// bytes are. One listener serves every case of a test, one after the other (the script makes a
+/// A raw server: answers each request with the next of the case's answers as its
+/// bytes are. One listener serves every case of a test, one after the other (the recording made a
 /// new one for each; on this computer connections to 127.0.0.1 stop being made for a while after
 /// some hundreds of new listeners), and a case's connections are closed when it ends.
 struct RawServer {
@@ -70,7 +70,7 @@ impl RawServer {
                             let mut chunk = [0u8; 16384];
                             match socket.read(&mut chunk).await {
                                 Ok(0) | Err(_) => {
-                                    // (kept open: the script's sockets are, until the case ends)
+                                    // (kept open: the recording's sockets were, until the case ends)
                                     std::future::pending::<()>().await;
                                 }
                                 Ok(n) => buf.extend_from_slice(&chunk[..n]),
@@ -372,7 +372,7 @@ async fn call_endpoint(base_url: String, root: &std::path::Path, method: &str, a
     }
     let mut registry = ppo_ipc::Registry::new();
     let mut app = ppo_core::AppInfo::for_tests(root);
-    // (no encryption, as the script's store has none: the launcher's own case of macOS in test mode)
+    // (no encryption, as the recording's store had none: the launcher's own case of macOS in test mode)
     app.platform = ppo_core::Platform::Mac;
     let env = move |name: &str| (name == "PPO_ACCOUNTS_URL").then(|| base_url.clone());
     let deps = ppo_accounts::AccountsSetup { app, env: Arc::new(env), test_mode_active: true };
@@ -409,7 +409,7 @@ async fn run(rig: &Rig, seed: &Value, case: &Value) -> Ran {
     if port_b != 0 {
         rig.b.play(answers("answersB"), fill.clone(), log.clone());
     }
-    // (a client of its own, as in the script: no connection is kept from one case to the next)
+    // (a client of its own, as in the recording: no connection is kept from one case to the next)
     let http = Arc::new(Fetch::default());
 
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("ppo-accounts-wire");
@@ -460,7 +460,7 @@ async fn run(rig: &Rig, seed: &Value, case: &Value) -> Ran {
     Ran { requests, result, threw, sessions_after: (after != seed_text).then_some(after) }
 }
 
-/// What differs between a run and the script's record of it.
+/// What differs between a run and the recording of it.
 fn differences(what: &str, expected: &Value, ran: &Ran, requests: bool) -> Vec<String> {
     let mut out = Vec::new();
     if requests {
@@ -501,12 +501,12 @@ fn differences(what: &str, expected: &Value, ran: &Ran, requests: bool) -> Vec<S
 }
 
 /// Runs a case and compares it. It stays on TCP (its cases reach two servers and a port nothing listens
-/// on, and the endpoints' cases go through setup.ts' client, which has no socketPath), and on the PC
+/// on, and the endpoints' cases go through the setup's client, which has no socketPath), and on the PC
 /// this is developed on connections of this computer to itself stop getting through for minutes at a
-/// time (the script that made the golden file met the same, and ran such a case again). A case that
-/// differs is run again only when a connection did not get through: ppo_common::testing::loopback's
-/// watcher saw one not get through while it ran, or fewer requests reached the server than the
-/// TypeScript's sent. At most `loopback::AGAIN` times, each printed with its reason.
+/// time. A case that differs is run again only when a connection did not get through:
+/// ppo_common::testing::loopback's watcher saw one not get through while it ran, or fewer requests
+/// reached the server than were recorded. At most `loopback::AGAIN` times, each printed with its
+/// reason.
 async fn check(rig: &Rig, seed: &Value, what: &str, case: &Value, expected: &Value, requests: bool) -> Vec<String> {
     let want = if requests { expected["requests"].as_array().map_or(0, Vec::len) } else { expected["asked"].as_u64().unwrap_or(0) as usize };
     let mut again = 0;
@@ -548,7 +548,7 @@ fn report(differences: Vec<String>, cases: usize) {
 }
 
 #[tokio::test]
-async fn every_call_sends_what_the_typescript_sends() {
+async fn every_call_sends_what_was_recorded() {
     let golden = golden();
     let rig = Rig::new().await;
     let mut differ = Vec::new();
@@ -561,7 +561,7 @@ async fn every_call_sends_what_the_typescript_sends() {
 }
 
 #[tokio::test]
-async fn every_answer_is_read_as_the_typescript_reads_it() {
+async fn every_answer_is_read_as_recorded() {
     let golden = golden();
     let rig = Rig::new().await;
     let mut differ = Vec::new();
@@ -580,7 +580,7 @@ async fn every_answer_is_read_as_the_typescript_reads_it() {
 }
 
 #[tokio::test]
-async fn every_failure_ends_as_in_the_typescript() {
+async fn every_failure_ends_as_recorded() {
     let golden = golden();
     let rig = Rig::new().await;
     let mut differ = Vec::new();
@@ -593,7 +593,7 @@ async fn every_failure_ends_as_in_the_typescript() {
 
 /// The cases that wait for the client's 15 s, beside each other.
 #[tokio::test]
-async fn the_15_seconds_end_as_in_the_typescript() {
+async fn the_15_seconds_end_as_recorded() {
     let golden = golden();
     let rigs = [Rig::new().await, Rig::new().await, Rig::new().await, Rig::new().await];
     let slow: Vec<&Value> = golden["failures"].as_array().unwrap().iter().filter(|case| case.get("slow").is_some()).collect();
@@ -615,7 +615,7 @@ async fn the_15_seconds_end_as_in_the_typescript() {
             panic!("waited {waited} s");
         };
         again += 1;
-        loopback::say(&format!("the_15_seconds_end_as_in_the_typescript: {reason} (waited {waited} s); running it again once connections get through ({again} of {})", loopback::AGAIN));
+        loopback::say(&format!("the_15_seconds_end_as_recorded: {reason} (waited {waited} s); running it again once connections get through ({again} of {})", loopback::AGAIN));
         through().await;
     };
     let mut differ = Vec::new();
@@ -625,7 +625,7 @@ async fn the_15_seconds_end_as_in_the_typescript() {
     report(differ, slow.len());
 }
 
-/// The endpoints of setup.ts, called as the page calls them (one object, a field that is
+/// The endpoints of [`ppo_accounts::setup`], called as the page calls them (one object, a field that is
 /// undefined left out), send and answer what the manager's methods do in wire.json.
 #[tokio::test]
 async fn every_endpoint_is_its_method() {

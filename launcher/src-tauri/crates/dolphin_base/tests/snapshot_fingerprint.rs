@@ -1,6 +1,6 @@
 //! The makers' fingerprint (SnapshotMakersOptions::fingerprint): a look whose fingerprint, targets' files and record
-//! are as the last whole look that left nothing to do sets nothing up again (board card, 2026-12-15). Not a port: the
-//! Electron launcher makes every look whole.
+//! are as the last whole look that left nothing to do sets nothing up again (board card, 2026-12-15). Without a
+//! fingerprint every look is whole.
 
 use ppo_dolphin_base::node_path;
 use ppo_dolphin_base::snapshot_makers::{
@@ -170,7 +170,7 @@ async fn settled(name: &str) -> Rig {
 }
 
 #[tokio::test]
-async fn without_a_fingerprint_every_look_sets_the_games_up_as_the_original_does() {
+async fn without_a_fingerprint_every_look_sets_the_games_up() {
     let r = rig("none", false);
     for _ in 0..4 {
         r.look().await;

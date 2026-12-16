@@ -1,4 +1,4 @@
-//! The blobs a golden script writes (_blobs.ts): cards built here with fat_image's builder from their
+//! The blobs a golden file names: cards built here with fat_image's builder from their
 //! trees, patterns, and the rest as pieces of the blobs before them, zeros and base64; each checked
 //! against its size and SHA-256.
 

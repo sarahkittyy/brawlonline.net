@@ -1,6 +1,6 @@
 //! The manager's fingerprint of what game switch snapshots are made from (DolphinManager::snapshot_fingerprint): the
-//! makers set the games up again only when it changes (board card, 2026-12-15). Not a port: the Electron launcher sets
-//! them up on every look.
+//! makers set the games up again only when it changes (board card, 2026-12-15). Earlier launchers set them up on every
+//! look.
 
 use futures::future::BoxFuture;
 use futures::FutureExt;

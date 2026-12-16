@@ -1,4 +1,4 @@
-//! games/card_files.ts: a built-in game's SD card as the files on it (tools/games/games.py writes
+//! A built-in game's SD card as the files on it (tools/games/games.py writes
 //! the format, `card.files`).
 //!
 //! card.index (pack.rs) cuts the card into 64 KiB chunks from its first byte, and two releases of a
@@ -429,7 +429,7 @@ pub async fn assemble_from_files(options: AssembleFromFiles<'_>) -> GamesResult<
             }
         }
     } else {
-        // Checked in batches of 256 pieces on the blocking thread (a progress at each 256th, as the original).
+        // Checked in batches of 256 pieces on the blocking thread (a progress at each 256th).
         let mut i = 0usize;
         while i < list.pieces.len() {
             throw_if_aborted(signal)?;

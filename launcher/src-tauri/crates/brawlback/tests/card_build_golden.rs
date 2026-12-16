@@ -1,4 +1,4 @@
-//! tests/golden/card_build.json: card_build.ts over many cards (card_build.golden.ts).
+//! tests/golden/card_build.json, recorded reference data: the card build over many cards.
 
 use ppo_brawlback::card_build::{block_runs, build_card_from_local, BuildOptions, CardBlocks};
 use ppo_dolphin_install::error::InstallResult;
@@ -21,7 +21,7 @@ fn nums(v: &Value) -> Vec<u64> {
 }
 
 #[test]
-fn block_runs_as_the_original() {
+fn block_runs_as_recorded() {
     for case in golden()["runs"].as_array().unwrap() {
         let runs = block_runs(&nums(&case["indexes"]), case["blockBytes"].as_u64().unwrap());
         let runs: Vec<Value> = runs.iter().map(|r| json!({"first": r.first, "count": r.count})).collect();
@@ -153,7 +153,7 @@ async fn run(s: &Value, root: &Path) -> Value {
 }
 
 #[tokio::test]
-async fn builds_as_the_original() {
+async fn builds_as_recorded() {
     let root = tempfile::Builder::new().prefix("bb-card-golden-").tempdir().unwrap();
     for case in golden()["builds"].as_array().unwrap() {
         let mut wanted = case.clone();

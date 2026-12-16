@@ -1,5 +1,5 @@
 //! The order of the migrations a database has had, against what kysely's Migrator gave
-//! (tests/golden/migration_order.golden.ts): `localeCompare` of names, and the "corrupted
+//! (recorded in tests/golden/migration_order.json): `localeCompare` of names, and the "corrupted
 //! migrations" errors, which name the first unknown or misplaced migration in that order.
 
 mod common;
@@ -82,7 +82,7 @@ fn the_errors_name_migrations_in_kyselys_order() {
                         .and_then(|rest| rest.strip_suffix(" is missing"));
                     match missing {
                         Some(missing) => {
-                            // By what the name reads as, as the script does.
+                            // By what the name reads as, as the recording did.
                             let mut select = db.prepare(r#"select rowid, cast("name" as blob) from "kysely_migration""#).unwrap();
                             let rows: Vec<(i64, Vec<u8>)> =
                                 select.query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap().map(|r| r.unwrap()).collect();

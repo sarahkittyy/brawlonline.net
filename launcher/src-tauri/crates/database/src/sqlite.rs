@@ -120,7 +120,7 @@ pub fn capture_statements<T>(f: impl FnOnce() -> T) -> (T, Vec<Statement>) {
     (answer, statements.unwrap_or_default())
 }
 
-/// create_database.ts `SHOULD_LOG_SQL`: `DEBUG_REPLAY_DATABASE=1` prints every statement.
+/// `DEBUG_REPLAY_DATABASE=1` prints every statement.
 fn should_log_sql() -> bool {
     static SHOULD_LOG_SQL: OnceLock<bool> = OnceLock::new();
     *SHOULD_LOG_SQL.get_or_init(|| std::env::var("DEBUG_REPLAY_DATABASE").as_deref() == Ok("1"))
@@ -194,8 +194,8 @@ pub fn run(db: &Connection, statement: &Statement) -> Result<RunResult, Database
 
 /// Runs a statement and gives its rows as better-sqlite3 gave them: one object per row, keyed by
 /// column name in column order, where a later column of the same name takes the earlier one's
-/// value (its place stays the first one's). What a query's rows were to the TypeScript, for a
-/// query written outside the repositories.
+/// value (its place stays the first one's). For a query written outside the repositories whose
+/// rows go to the page as they are.
 pub fn all_objects(db: &Connection, statement: &Statement) -> Result<Vec<Map<String, serde_json::Value>>, DatabaseError> {
     all(db, statement, |_, row| {
         let mut object = Map::new();
@@ -246,8 +246,8 @@ impl Columns {
         self.integer_or_null(row, name)?.ok_or_else(|| DatabaseError::error(format!("column {name} is null")))
     }
 
-    /// A REAL that is whole reads as the integer it is (JavaScript had one number type; the
-    /// Electron launcher could have written one into a row). Any other REAL is an error.
+    /// A REAL that is whole reads as the integer it is (earlier launchers, with JavaScript's one
+    /// number type, could have written one into a row). Any other REAL is an error.
     pub fn integer_or_null(&self, row: &Row<'_>, name: &str) -> Result<Option<i64>, DatabaseError> {
         match row.get_ref(self.index(name)?)? {
             ValueRef::Null => Ok(None),

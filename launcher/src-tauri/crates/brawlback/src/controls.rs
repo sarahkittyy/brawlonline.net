@@ -10,8 +10,6 @@
 //!
 //! The in-game controls (tap jump, the buttons' actions) are the name tag's, as in our game: the
 //! tag of the player's last lock-in travels with the search as Brawlback's "controller tag".
-//!
-//! The port of `controls.ts`.
 
 use std::path::PathBuf;
 
@@ -225,8 +223,7 @@ pub fn tag_from_save(save: &[u8], name: &str) -> Option<ControllerTag> {
 
 /// The name tag the player last locked in with in our game (our Dolphin keeps its name in
 /// `Online/last-tag.json`), with its controls from the Brawl save of the netplay NAND. None when the
-/// player plays without a tag. An error when a copy of the save is there but cannot be read (the
-/// original's rejection).
+/// player plays without a tag. An error when a copy of the save is there but cannot be read.
 pub async fn our_tag(our_user: &str) -> Result<ControllerTag, std::io::Error> {
     let mut name = String::new();
     if let Ok(bytes) = tokio::fs::read(join(&[our_user, "Online", "last-tag.json"])).await {
@@ -264,7 +261,7 @@ pub async fn our_tag(our_user: &str) -> Result<ControllerTag, std::io::Error> {
 
 // ---- the controller and its mapping ----
 
-/// `[Section] Key = value` in the original's object order.
+/// `[Section] Key = value`, in the order they are written.
 pub type IniChanges = Vec<(String, Vec<(String, String)>)>;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -297,8 +294,7 @@ pub struct CarryOptions {
 /// mapping files, and the player's controller (`our_pad`) as port 1 or Wii Remote 1. Returns what its
 /// Dolphin.ini gets; every port is written, set here or not. A controller our Dolphin reads through
 /// SDL moves to a backend Brawlback's Dolphin has when it has no SDL (bug #502, sdl_mapping.rs).
-/// An error is the original's rejection (a folder or file that cannot be written, a sysfs bitmap that
-/// is not hex).
+/// An error is a folder or file that cannot be written, or a sysfs bitmap that is not hex.
 pub async fn carry_over_controls(
     our_user: &str,
     their_user: &str,

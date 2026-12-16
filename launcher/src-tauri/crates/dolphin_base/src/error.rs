@@ -1,10 +1,9 @@
-//! A thrown JavaScript `Error`, as the TypeScript's functions throw them: its `message`. Where the
-//! message reaches the player (a toast, an endpoint's failure) it is the TypeScript's text.
+//! An error with its `message`, as a JavaScript `Error` has it. Where the message reaches the
+//! player (a toast, an endpoint's failure) it is the text the page has always shown.
 //!
 //! A failed file call is Node's error (`DolphinError::fs` and the others: "ENOENT: no such file or
 //! directory, open '...'"); an `io::Error` turned into one by `?` keeps Rust's text ("The system
-//! cannot find the file specified. (os error 2)") with Node's code in `code` (PORT_NOTES.md says
-//! where that is left).
+//! cannot find the file specified. (os error 2)") with Node's code in `code`.
 
 use crate::node_errors::node_error_code;
 use std::fmt;
@@ -14,8 +13,8 @@ pub struct DolphinError {
     pub message: String,
     /// Node's `err.code` when this was an I/O error ("ENOENT", "EPERM" ...).
     pub code: Option<&'static str>,
-    /// The `name` of an error class that sets one (disk_space.ts `DiskSpaceError`, app_updater.ts
-    /// `LauncherUpdateRequiredError`); `None` is a plain `Error`'s "Error".
+    /// The `name` of an error kind that sets one (`DiskSpaceError`, `LauncherUpdateRequiredError`);
+    /// `None` is a plain `Error`'s "Error".
     pub name: Option<&'static str>,
 }
 
@@ -82,7 +81,7 @@ impl From<std::io::Error> for DolphinError {
     }
 }
 
-/// A Node error as the original rethrows it: its message and code (a SystemError of fs.cp, whose
+/// A Node error passed on: its message and code (a SystemError of fs.cp, whose
 /// code is `ERR_...`, keeps the class's name).
 impl From<ppo_common::node_error::NodeError> for DolphinError {
     fn from(err: ppo_common::node_error::NodeError) -> Self {

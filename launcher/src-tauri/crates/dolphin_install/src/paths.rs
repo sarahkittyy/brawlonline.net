@@ -1,7 +1,7 @@
-//! paths.ts: where the Dolphin executable, the plugin, the netplay folder and the launcher's
+//! Where the Dolphin executable, the plugin, the netplay folder and the launcher's
 //! folders inside it are.
 //!
-//! As in the original, `platform` only chooses names: the paths are joined by the system's own
+//! `platform` only chooses names: the paths are joined by the system's own
 //! rules (`path.join`), whatever platform is asked about.
 
 use ppo_core::Platform;
@@ -28,7 +28,7 @@ pub fn installed_dolphin_executable(platform: Platform) -> String {
     }
 }
 
-/// paths.ts `DolphinPathEnv`.
+/// What the paths are worked out from: the platform, the environment and the launcher's folders.
 #[derive(Clone, Copy)]
 pub struct DolphinPathEnv<'a> {
     /// `process.env`: a variable's value, `None` when it is not set.
@@ -112,7 +112,7 @@ pub const PLUGIN_FILE_NAME: &str = "PPOnline.rel";
 /// Where the plugin goes on the P+ SD card (see docs/game-code.md section 2).
 pub const PLUGIN_SD_PATH: &str = "/Project+/pf/plugins/PPOnline.rel";
 
-/// paths.ts `PluginLocation`.
+/// Where the game plugin is, with its manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PluginLocation {
     /// The plugin binary.
@@ -128,7 +128,7 @@ pub struct PluginLocation {
 /// 2. Development: game-code's build output next to the launcher repo,
 ///    `<repo>/../game-code/PPOnline/PPOnline.rel` (no manifest).
 /// 3. Packaged: `<resources>/plugins/PPOnline.rel` with its manifest `<resources>/plugins/PPOnline.json`,
-///    shipped through electron-builder's `extraResources` (see PPLUS_PORTING.md, "Shipping the plugin").
+///    shipped as the package's extra resources (see PPLUS_PORTING.md, "Shipping the plugin").
 ///
 /// One plugin for every build of the game (game-code/PPOnline/include/variant.h; until 2026-12-06
 /// one per kind of build).

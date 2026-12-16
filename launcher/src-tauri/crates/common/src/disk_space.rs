@@ -1,9 +1,8 @@
-//! common/disk_space.ts.
-//!
 //! What the launcher tells a player whose disk is full (bug reports #68 and #91: a full C: drive
 //! showed "Error invoking remote method 'downloadDolphin': Error: ENOSPC: no space left on device,
-//! write", or the set-up toast's "close all Dolphin instances"). The main process words the message
-//! (dolphin/install/disk_space.ts); the renderer shows it as it is when it starts with the prefix.
+//! write", or the set-up toast's "close all Dolphin instances"). The launcher words the message
+//! (ppo-dolphin-install's disk_space); the page shows it as it is when it starts with the prefix
+//! (launcher/src/common/disk_space.ts).
 
 use crate::js;
 
@@ -21,8 +20,8 @@ pub fn format_bytes(n: f64) -> String {
     }
 }
 
-/// Whether an error's message (maybe through IPC, behind Electron's prefix) is a disk-full message.
-/// The TypeScript takes the error or a text; here it is the message.
+/// Whether an error's message (maybe behind the "Error invoking remote method" prefix) is a disk-full
+/// message.
 pub fn is_disk_space_error(message: &str) -> bool {
     message.contains(DISK_SPACE_MESSAGE_PREFIX)
 }
@@ -49,7 +48,7 @@ pub fn disk_space_message(space: DiskSpace<'_>) -> String {
     format!("{DISK_SPACE_MESSAGE_PREFIX} on {place} for {what}: {detail}. Free up space on {place}, then restart the launcher.")
 }
 
-/// An error's message without Electron's "Error invoking remote method '…': Error: " prefix
+/// An error's message without the "Error invoking remote method '…': Error: " prefix an endpoint's error may carry
 /// (`/^Error invoking remote method '[^']*': (\w*Error: )?/`).
 pub fn without_ipc_prefix(message: &str) -> &str {
     let Some(rest) = message.strip_prefix("Error invoking remote method '") else {
@@ -73,7 +72,7 @@ mod tests {
     use super::*;
     use serde_json::{json, Value};
 
-    /// dolphin/install/disk_space.test.ts, "disk-full messages".
+    /// Disk-full messages.
     #[test]
     fn name_the_drive_what_needs_the_room_the_sizes_and_what_to_do() {
         assert_eq!(

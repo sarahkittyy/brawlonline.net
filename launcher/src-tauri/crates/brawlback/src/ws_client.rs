@@ -1,4 +1,4 @@
-//! ws_client.ts: a small WebSocket client (RFC 6455) for Brawlback's server: text messages both
+//! A small WebSocket client (RFC 6455) for Brawlback's server: text messages both
 //! ways, pings answered, nothing else. The handshake goes through ppo-http's Node `http.request` /
 //! `https.request` (the request as Node writes it, Node's TLS roots, its error texts) and takes the
 //! connection from the `upgrade` outcome.
@@ -195,7 +195,7 @@ fn read_error(err: &std::io::Error) -> String {
 
 /// `openWebSocket(url, handlers, timeoutMs = 15_000)`: opens `url` (ws:// or wss://). Answers once
 /// the server accepted the upgrade; fails when it does not (the HTTP status, a network error, or
-/// the timeout), with the original's message.
+/// the timeout), with its message.
 pub async fn open_web_socket(url: &str, handlers: WsHandlers, timeout_ms: Option<u64>) -> Result<WsConnection, String> {
     let target = url::Url::parse(url).map_err(|_| "Invalid URL".to_owned())?;
     let secure = target.scheme() == "wss";

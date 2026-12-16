@@ -1,4 +1,4 @@
-//! JavaScript's and Node's own answers (tests/golden/js_v8.golden.ts, made for ppo-replays) against
+//! JavaScript's and Node's own answers, recorded (tests/golden/js_v8.json, the same as ppo-replays') against
 //! src/js.rs, js_date.rs, js_json.rs and node_path.rs: Date.parse and local time in six zones,
 //! toISOString, path.*, JSON.parse, numbers as text, Math.round, Math.hypot, Array.prototype.sort.
 

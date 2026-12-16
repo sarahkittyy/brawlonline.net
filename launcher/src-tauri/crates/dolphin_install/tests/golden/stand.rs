@@ -2,7 +2,7 @@
 //! pipe, reached by Node's fetch with undici's `connect: { socketPath }` (the same request bytes),
 //! as the release golden's. Connections to 127.0.0.1 on this PC are at times held up for seconds
 //! under load, or their packets lost, and these goldens then hung or failed. Elsewhere on
-//! 127.0.0.1, on the first free port from 18765 (the script's). Each stand-in runs on a thread and
+//! 127.0.0.1, on the first free port from 18765 (the recording's). Each stand-in runs on a thread and
 //! runtime of its own, so a test that blocks its own runtime does not hold its server up.
 
 use ppo_common::download::{Body, FetchResponse, Transport};
@@ -24,7 +24,7 @@ pub type Conn = tokio::net::TcpStream;
 /// A stand-in that listens.
 pub struct Stand {
     /// The port in the stand-in's address: on Windows nothing listens on it (the pipe does), it
-    /// only names the server in the requests' `Host`, as the script's port did (masked as `<port>`).
+    /// only names the server in the requests' `Host`, as the recording's port did (masked as `<port>`).
     pub port: u16,
     /// Node's fetch to the stand-in (`ppo_common::node_fetch`'s requests, made by the same undici
     /// on a dispatcher of its own).
@@ -102,7 +102,7 @@ pub async fn head(conn: &mut (impl AsyncRead + Unpin)) -> Option<Vec<u8>> {
 }
 
 /// Until the client has read what was written (on Windows FlushFileBuffers on the pipe waits for
-/// that), so that each write reaches it alone, as the script's did with time between them,
+/// that), so that each write reaches it alone, as the recording's did with time between them,
 /// however busy the PC is. Over TCP nothing to wait for.
 pub async fn delivered(conn: &Conn) {
     #[cfg(windows)]
@@ -120,7 +120,7 @@ pub async fn delivered(conn: &Conn) {
 }
 
 /// `socket.end()`: the end of the answer (on a pipe the end of the connection), then 50 ms before
-/// the connection is let go, as the script's.
+/// the connection is let go, as the recording's.
 pub async fn end(conn: Conn) {
     #[cfg(windows)]
     drop(conn);

@@ -1,6 +1,6 @@
 [package]
 name = "ppo-brawlback"
-description = "The launcher's support for Brawlback, another rollback build of the game with its own emulator, matchmaking server and SD card (src/dolphin/brawlback)"
+description = "The launcher's support for Brawlback, another rollback build of the game with its own emulator, matchmaking server and SD card"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,7 +12,7 @@ ppo-ipc.workspace = true
 ppo-common = { path = "../common" }
 # auth.rs: the sign-in listener's warm-up through Node's http (node_http).
 ppo-http = { path = "../http" }
-# inflate64.ts (its own crate: ppo-dolphin-install's remote_zip needs it too).
+# Deflate64 (its own crate: ppo-dolphin-install's remote_zip needs it too).
 ppo-brawlback-inflate64 = { path = "../brawlback_inflate64" }
 serde.workspace = true
 serde_json.workspace = true
@@ -26,7 +26,7 @@ ppo-dolphin-install = { path = "../dolphin_install" }
 ppo-dolphin-mods = { path = "../dolphin_mods" }
 # js_json / js_value: JSON.parse as V8 parses it (server messages, status files, game configs), values as JavaScript holds them.
 ppo-settings = { path = "../settings" }
-# accounts/session_store: the signed-in account, kept as the accounts module keeps its sessions (setup.rs).
+# session_store: the signed-in account, kept as the accounts module keeps its sessions (setup.rs).
 ppo-accounts = { path = "../accounts" }
 url = "2"
 # ws_client.rs: the key and the handshake's check (the request and wss:// are ppo-http's Node http).
@@ -38,9 +38,9 @@ md-5 = "0.11"
 hex = "0.4"
 # peer_ping.rs: udp6 sockets that take IPv4 too, as Node's.
 socket2 = "0.6"
-# testing.rs: makeZip's deflated entries.
+# testing.rs: make_zip's deflated entries.
 flate2 = "1"
-# brawlback.rs ourSearchOf: our own search as the social link has it (SocialState's queue).
+# brawlback.rs our_search_of: our own search as the social link has it (SocialState's queue).
 ppo-social = { path = "../social" }
 
 [dev-dependencies]

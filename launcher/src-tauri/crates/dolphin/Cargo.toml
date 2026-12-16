@@ -1,6 +1,6 @@
 [package]
 name = "ppo-dolphin"
-description = "The launcher's Dolphin core: the running emulator processes and the Dolphin manager that starts, closes, installs and moves them (src/dolphin: manager.ts, instance.ts, setup.ts, ipc.ts)"
+description = "The launcher's Dolphin core: the running emulator processes and the Dolphin manager that starts, closes, installs and moves them, and its endpoints"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,9 +11,9 @@ ppo-core.workspace = true
 ppo-ipc.workspace = true
 # Node's path, fs errors, product names, quick chat, input display, online games, test mode.
 ppo-common = { path = "../common" }
-# types.ts and the leaf files (quit_if_idle, crash_log, setup_progress, repeat_play, spawn_refused, ...).
+# The shared types and the leaf modules (quit_if_idle, crash_log, setup_progress, repeat_play, spawn_refused, ...).
 ppo-dolphin-base = { path = "../dolphin_base" }
-# install/: paths, the installation, the bundled Dolphin, moving the game files, Project+'s files.
+# Paths, the installation, the bundled Dolphin, moving the game files, Project+'s files.
 ppo-dolphin-install = { path = "../dolphin_install" }
 # The SettingsManager the manager reads and changes.
 ppo-settings = { path = "../settings" }
@@ -48,9 +48,9 @@ libc = "0.2"
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
 tempfile = "3"
-# The golden test scrubs what changes from run to run (UUIDs, times) as its script does.
+# The golden test scrubs what changes from run to run (UUIDs, times) as the recording did.
 regex = "1"
-# Real FAT cards for the card migration's tests (one_card_migration.test.ts makes them so).
+# Real FAT cards for the card migration's tests.
 ppo-brawl-assets = { path = "../brawl_assets" }
 # The payload golden is gzipped.
 flate2 = "1"

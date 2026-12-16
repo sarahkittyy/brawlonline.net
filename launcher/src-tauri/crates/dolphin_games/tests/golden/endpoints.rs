@@ -1,7 +1,7 @@
-//! endpoints.json.gz (made by endpoints.golden.ts from setup.ts): the same endpoints through the
-//! registry, the same stand-ins for the Dolphin manager, the mods manager, Electron's openPath and
-//! the downloads, on a scratch folder: the same answers as the bridge sends them, events, calls of
-//! the managers, URLs fetched, folders opened, log lines and trees on disk.
+//! endpoints.json.gz (the endpoints' steps, recorded): the endpoints through the registry, the
+//! same stand-ins for the Dolphin manager, the mods manager, opening a folder and the downloads,
+//! on a scratch folder: the recorded answers as the bridge sends them, events, calls of the
+//! managers, URLs fetched, folders opened, log lines and trees on disk.
 
 use crate::blobs::{blobs_of, Blobs};
 use crate::common::{response, sha, TempDir};
@@ -138,8 +138,8 @@ impl GamesMods for Mods {
         })
     }
     fn player_cards_of(&self, card_root: Option<String>, launcher_sha256: Option<String>) -> BoxFuture<'static, GamesResult<Vec<String>>> {
-        // (setup.ts passes `cardRoot: game.card.root`, undefined when the catalog has none, and
-        // `launcherSha256: ... ?? null`.)
+        // (`cardRoot` is the game's card root, undefined when the catalog has none, and
+        // `launcherSha256` null when there is none.)
         let arg = json!({ "cardRoot": card_root.map(Value::String).unwrap_or_else(ppo_ipc::js::undefined), "launcherSha256": launcher_sha256 });
         self.0.lock().unwrap().calls.push(json!(["playerCardsOf", arg]));
         Box::pin(async { Ok(Vec::new()) })
@@ -262,7 +262,7 @@ fn settled(events: &Value, moving: Option<&str>) -> Value {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_endpoints_answer_as_setup_ts_does() {
+async fn the_endpoints_answer_as_recorded() {
     let captured = ppo_core::log::capture();
     let g = golden("endpoints.json.gz");
     let blobs = Arc::new(blobs_of(g["blobs"].as_object().unwrap()));
@@ -387,7 +387,7 @@ async fn the_endpoints_answer_as_setup_ts_does() {
             }
             other => panic!("no op {other}"),
         };
-        // (What setup.ts starts without waiting; the start's saves take a little longer here.)
+        // (What the setup starts without waiting; the start's saves take a little longer.)
         tokio::time::sleep(std::time::Duration::from_millis(if op == "ready" { 300 } else { 50 })).await;
         let (calls, mut fetched, opened) = {
             let mut s = shared.lock().unwrap();
