@@ -230,6 +230,21 @@ pub async fn set_config_value(user_data: &str, section: &str, key: &str, value: 
     tokio::fs::write(&config, &text).await.map_err(|e| EmissaryError::io(&e, "open", &config))
 }
 
+/// A Multiview cell's Config.toml (docs/design/multiview.md §2.5): its game opens as a window, at the cell's
+/// rectangle when it is known (`<comm>.window.json`'s x, y, width, height), not in the display mode of the
+/// player's Config.toml copied in (fullscreen by default), which showed the game over the whole screen until it
+/// placed itself in the cell.
+pub fn multiview_window_config(text: &str, rect: Option<(i64, i64, u64, u64)>) -> String {
+    let mut text = set_toml_value(text, "video", "display_mode", &toml_string("windowed"));
+    if let Some((x, y, width, height)) = rect.filter(|r| r.2 > 0 && r.3 > 0) {
+        text = set_toml_value(&text, "video", "window_x", &x.to_string());
+        text = set_toml_value(&text, "video", "window_y", &y.to_string());
+        text = set_toml_value(&text, "video", "window_width", &width.to_string());
+        text = set_toml_value(&text, "video", "window_height", &height.to_string());
+    }
+    text
+}
+
 /// Sets `key = value` in `[section]` of a TOML text (adding either), leaving every other line as it was.
 pub fn set_toml_value(text: &str, section: &str, key: &str, value: &str) -> String {
     let mut lines = if text.is_empty() { Vec::new() } else { split_lines(text) };

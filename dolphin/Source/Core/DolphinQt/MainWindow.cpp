@@ -287,7 +287,10 @@ MainWindow::MainWindow(Core::System& system, std::unique_ptr<BootParameters> boo
   // An Other Games room whose game waits for its start (a lobby, or a joiner until the room says
   // whether its game runs): nothing shows until it boots; the launcher shows the room.
   m_mods_boot_waits = boot_parameters != nullptr && Online::ModsRoom::BootWaits();
-  if (!Settings::Instance().IsBatchModeEnabled() && !m_mods_boot_waits)
+  // A Multiview cell's game is a window of its own over the cell (ShowRenderWidget): the game list
+  // would only be a stray window in the middle of the screen.
+  if (!Settings::Instance().IsBatchModeEnabled() && !m_mods_boot_waits &&
+      !Gprb::Replay::Playback::GetWindowPlacement().multiview)
   {
     show();
   }

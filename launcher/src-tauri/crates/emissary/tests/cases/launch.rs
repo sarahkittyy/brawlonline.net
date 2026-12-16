@@ -276,6 +276,18 @@ mod launch_config {
     }
 
     #[test]
+    fn a_multiview_cell_opens_as_a_window_at_its_cell() {
+        let text = "[video]\ndisplay_mode = \"borderless\"\nwindow_x = 5\nresolution_multiplier = 2.25\n";
+        assert_eq!(
+            multiview_window_config(text, Some((-1270, 40, 634, 357))),
+            "[video]\ndisplay_mode = \"windowed\"\nwindow_x = -1270\nresolution_multiplier = 2.25\nwindow_y = 40\nwindow_width = 634\nwindow_height = 357\n"
+        );
+        // No rectangle yet (or an empty one): only out of fullscreen.
+        assert_eq!(multiview_window_config("", None), "[video]\ndisplay_mode = \"windowed\"\n");
+        assert_eq!(multiview_window_config("", Some((0, 0, 0, 10))), "[video]\ndisplay_mode = \"windowed\"\n");
+    }
+
+    #[test]
     fn leaves_out_nul_bytes_a_cut_short_write_left_and_keeps_the_settings_after_them() {
         // Bug report #592's file: 548 NULs, then what the recomp wrote (CRLF).
         let text = format!(

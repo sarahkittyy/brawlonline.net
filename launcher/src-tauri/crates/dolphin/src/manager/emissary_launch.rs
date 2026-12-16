@@ -1,6 +1,6 @@
 //! EmissaryRecomp as the netplay game or the playback program.
 
-use super::{error_text, DolphinManager, ManagerResult, LOG};
+use super::{error_text, map_get, DolphinManager, ManagerResult, LOG};
 use crate::instance::{start_now, DolphinInstance, SpawnOptions};
 use futures::future::BoxFuture;
 use futures::FutureExt;
@@ -18,7 +18,7 @@ use ppo_dolphin_install::paths::project_plus_store_folder;
 use ppo_dolphin_install::pplus_release::netplay_save_store;
 use ppo_dolphin_install::InstallError;
 use ppo_emissary::emissary::{PlayPrepared, Prepared};
-use ppo_emissary::launch::{config_ini_overrides, prepare_emissary_launch, seed_playback_user_data, set_config_value, CodeFolders, ConfigIniOverride, EmissaryLaunchInput};
+use ppo_emissary::launch::{config_ini_overrides, prepare_emissary_launch, multiview_window_config, seed_playback_user_data, set_config_value, CodeFolders, ConfigIniOverride, EmissaryLaunchInput};
 use ppo_emissary::types::{EmissaryFallback, EmissaryJob, EmissaryStatus};
 use std::sync::Arc;
 
@@ -133,6 +133,22 @@ impl DolphinManager {
         }
     }
 
+    /// A Multiview cell's game opens as a window at its cell (multiview_window_config), from the rectangle the
+    /// launcher keeps for playback instance `id` (set_playback_window), not fullscreen as the player's game may.
+    async fn write_multiview_window(&self, user_data: &str, id: &str) {
+        let window = map_get(&self.state().playback_windows, id).cloned();
+        let rect = window.and_then(|w| {
+            let int = |k: &str| w.get(k).and_then(|v| v.as_f64()).filter(|v| v.is_finite()).map(|v| v.round() as i64);
+            let (x, y, width, height) = (int("x")?, int("y")?, int("width")?, int("height")?);
+            Some((x, y, u64::try_from(width).ok()?, u64::try_from(height).ok()?))
+        });
+        let config = node_path::join(&[user_data, "Config.toml"]);
+        let existing = tokio::fs::read(&config).await.map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+        if let Err(err) = tokio::fs::write(&config, multiview_window_config(&existing, rect)).await {
+            LOG.warn(format!("EmissaryRecomp: the Multiview cell's window not written: {err}"));
+        }
+    }
+
     pub(crate) async fn emissary_playback(
         &self,
         sd_card_image: &str,
@@ -175,6 +191,9 @@ impl DolphinManager {
             let log = |message: &str| LOG.info(format!("(playback) {message}"));
             let mut env = prepare_emissary_launch(&input, &code_folders(), Some(&log)).await.map_err(from_emissary)?;
             self.write_background_audio(&input.user_data).await;
+            if root.starts_with("multiview-") {
+                self.write_multiview_window(&input.user_data, root).await;
+            }
             // Dolphin's Controllers window over the game (its Controls menu), on the same User folder.
             set_env(&mut env, "BRAWL_ONLINE_DOLPHIN", dolphin_exe.to_owned());
             Ok(Some(RecompStart { exe, version, env }))
