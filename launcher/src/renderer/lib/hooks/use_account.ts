@@ -76,6 +76,34 @@ export async function refreshUserData(backendService: BackendService) {
   }
 }
 
+/** Longest wait for a running refreshUserData before settledAccount answers with what there is. */
+const SETTLED_WAIT_MS = 20_000;
+
+/**
+ * The account's state once no refreshUserData is running: what Play checks the play key against. At the
+ * launcher's start the user is restored before its user data has come back, so a `brawlonline://` link the
+ * start was for (the website's Create private room) reached Play with no play key yet, and a player who has a
+ * connect code was asked to choose one.
+ */
+export async function settledAccount(): Promise<ReturnType<typeof useAccount.getState>> {
+  if (useAccount.getState().loading) {
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        unsubscribe();
+        resolve();
+      };
+      const timer = setTimeout(done, SETTLED_WAIT_MS);
+      const unsubscribe = useAccount.subscribe((state) => {
+        if (!state.loading) {
+          done();
+        }
+      });
+    });
+  }
+  return useAccount.getState();
+}
+
 export function clearUserData() {
   // Disregard any pending requests for user data.
   requestId += 1;

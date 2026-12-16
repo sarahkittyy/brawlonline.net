@@ -38,7 +38,7 @@ import {
 import { useDolphinStore } from "@/lib/dolphin/use_dolphin_store";
 import { usePlay, usePlayDialogs } from "@/lib/dolphin/use_play";
 import { cancelGameDownload, installGame, refreshGames, removeGame, useGames, watchGames } from "@/lib/games/use_games";
-import { useAccount, useIsAdmin } from "@/lib/hooks/use_account";
+import { settledAccount, useAccount, useIsAdmin } from "@/lib/hooks/use_account";
 import { useLoginModal } from "@/lib/hooks/use_login_modal";
 import { useSettings } from "@/lib/hooks/use_settings";
 import { useToasts } from "@/lib/hooks/use_toasts";
@@ -99,7 +99,6 @@ function missingText(missing: MissingGame): string {
 export const ModsTab = React.memo(function ModsTab() {
   const { modsService, backendService } = useServices();
   const currentUser = useAccount((store) => store.user);
-  const userData = useAccount((store) => store.userData);
   const { setActivateOnlineOpen } = usePlayDialogs();
   const play = usePlay();
   const { showError, showSuccess } = useToasts();
@@ -253,13 +252,14 @@ export const ModsTab = React.memo(function ModsTab() {
       openLogin();
       return false;
     }
+    const { userData } = await settledAccount();
     if (!userData?.playKey) {
       setActivateOnlineOpen(true);
       return false;
     }
     await backendService.assertPlayKey(userData.playKey);
     return true;
-  }, [currentUser, userData, openLogin, setActivateOnlineOpen, backendService]);
+  }, [currentUser, openLogin, setActivateOnlineOpen, backendService]);
 
   const start = useCallback(
     async (build: ModBuild, run: () => Promise<void>) => {

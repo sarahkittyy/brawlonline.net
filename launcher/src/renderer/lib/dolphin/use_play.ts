@@ -10,7 +10,7 @@ import { emissaryNeedsSetUp, useEmissary } from "@/lib/emissary/use_emissary";
 import type { EmissaryResume } from "@/lib/emissary/use_emissary_dialog";
 import { useEmissaryDialog } from "@/lib/emissary/use_emissary_dialog";
 import { installGame } from "@/lib/games/use_games";
-import { useAccount } from "@/lib/hooks/use_account";
+import { settledAccount, useAccount } from "@/lib/hooks/use_account";
 import { useAppStore } from "@/lib/hooks/use_app_store";
 import { useIsoVerification } from "@/lib/hooks/use_iso_verification";
 import { useOnlineGameStore } from "@/lib/hooks/use_online_game";
@@ -41,8 +41,6 @@ type PlayOptions = { offlineOnly?: boolean; bootGame?: boolean; resume?: Emissar
 export const usePlay = () => {
   const { dolphinService, backendService, modsService } = useServices();
   const currentUser = useAccount((store) => store.user);
-  const userData = useAccount((store) => store.userData);
-  const serverError = useAccount((store) => store.serverError);
   const isoPath = useSettings((store) => store.settings.isoPath) || undefined;
   const playWith = useSettings((store) => store.settings.playProjectPlusWith);
   const isOnline = useAppStore((state) => state.isOnline);
@@ -62,7 +60,9 @@ export const usePlay = () => {
           return false;
         }
 
-        // Ensure user has a valid play key
+        // Ensure user has a valid play key. Asked once the account's user data has come back: a link that
+        // started the launcher gets here before it has (settledAccount).
+        const { userData, serverError } = await settledAccount();
         if (!userData?.playKey && !serverError) {
           setActivateOnlineOpen(true);
           return false;
@@ -133,8 +133,6 @@ export const usePlay = () => {
       isOnline,
       launchNetplay,
       isoPath,
-      userData,
-      serverError,
       showError,
       backendService,
       setStartGameOpen,
