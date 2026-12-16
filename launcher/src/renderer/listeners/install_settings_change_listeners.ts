@@ -28,7 +28,7 @@ export function installSettingsChangeListeners({
   initReplayBrowser(true);
 
   // Progress of every ISO check (start-up, Settings, the quick start's ISO step).
-  window.electron.common.onIsoVerificationProgress((progress) => {
+  window.launcher.common.onIsoVerificationProgress((progress) => {
     useIsoVerification.getState().setProgress(progress);
   });
 
@@ -55,7 +55,7 @@ export function installSettingsChangeListeners({
     }
   };
 
-  window.electron.settings.onSettingChanged((updates) => {
+  window.launcher.settings.onSettingChanged((updates) => {
     // First apply updates to the settings store
     useSettingsStore.getState().applyUpdates(updates);
 
@@ -78,7 +78,7 @@ async function validateIsoFile(isoPath: string | null) {
   const currentRequestId = ++requestId;
   try {
     setIsValidating(true);
-    const isoCheckResult = await window.electron.common.checkValidIso(isoPath);
+    const isoCheckResult = await window.launcher.common.checkValidIso(isoPath);
     if (requestId !== currentRequestId) {
       // We've got a new request in already, so just do nothing.
       return;

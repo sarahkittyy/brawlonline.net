@@ -53,7 +53,7 @@ export const useFriendActions = () => {
   /** `to`: a player, or what was typed in the code box. Resolves to whether it went through. */
   const add = useCallback(
     async (to: SocialPlayer | string): Promise<boolean> => {
-      const result = await window.electron.social.sendFriendRequest(
+      const result = await window.launcher.social.sendFriendRequest(
         typeof to === "string" ? to : to.connectCode || to.uid,
       );
       if (!result.ok) {
@@ -72,7 +72,7 @@ export const useFriendActions = () => {
 
   const accept = useCallback(
     async (player: SocialPlayer) => {
-      const result = await window.electron.social.acceptFriend(player.uid);
+      const result = await window.launcher.social.acceptFriend(player.uid);
       if (result.ok) {
         showSuccess(Messages.nowFriends(player.displayName));
       } else {
@@ -84,7 +84,7 @@ export const useFriendActions = () => {
 
   const decline = useCallback(
     async (player: SocialPlayer) => {
-      const result = await window.electron.social.declineFriend(player.uid);
+      const result = await window.launcher.social.declineFriend(player.uid);
       if (!result.ok) {
         showError(result.message);
       }
@@ -94,7 +94,7 @@ export const useFriendActions = () => {
 
   const cancel = useCallback(
     async (player: SocialPlayer) => {
-      const result = await window.electron.social.cancelFriendRequest(player.uid);
+      const result = await window.launcher.social.cancelFriendRequest(player.uid);
       if (!result.ok) {
         showError(result.message);
       }
@@ -104,7 +104,7 @@ export const useFriendActions = () => {
 
   const remove = useCallback(
     async (player: SocialPlayer) => {
-      const result = await window.electron.social.removeFriend(player.uid);
+      const result = await window.launcher.social.removeFriend(player.uid);
       if (result.ok) {
         showInfo(Messages.removedFriend(player.displayName));
       } else {

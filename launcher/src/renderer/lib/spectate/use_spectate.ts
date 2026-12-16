@@ -27,7 +27,7 @@ export const useLiveGames = (pollMs: number = LIVE_POLL_MS, { feed = true, enabl
   );
   const query = useQuery({
     queryKey: ["liveGames", uid],
-    queryFn: () => window.electron.spectate.list(uid!),
+    queryFn: () => window.launcher.spectate.list(uid!),
     enabled: enabled && uid != null,
     refetchInterval,
     staleTime: feedOn ? Infinity : 0,
@@ -45,13 +45,13 @@ const IDLE: SpectateState = {
   waitingForGame: false,
 };
 
-/** What the launcher is watching (the main process's SpectateClient). */
+/** What the launcher is watching (the app's SpectateClient). */
 export const useSpectateState = (): SpectateState => {
   const [state, setState] = useState<SpectateState>(IDLE);
   useEffect(() => {
     let alive = true;
-    void window.electron.spectate.getState().then((s) => alive && setState(s));
-    const off = window.electron.spectate.onStateChange((s) => setState(s));
+    void window.launcher.spectate.getState().then((s) => alive && setState(s));
+    const off = window.launcher.spectate.onStateChange((s) => setState(s));
     return () => {
       alive = false;
       off();

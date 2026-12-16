@@ -1,6 +1,6 @@
 /**
- * The page's line to the Tauri launcher's Rust side (src-tauri/app). Everything the preload script
- * did through Electron's `ipcRenderer` goes through here.
+ * The page's line to the app (src-tauri/app): calls by channel name, events from the app, and the
+ * values the app put in the page before any script. Every call of the page's API ends up here.
  */
 import { decode, encode, wellFormed } from "../codec";
 
@@ -11,7 +11,7 @@ type TauriInternals = {
 };
 
 /**
- * `send(channel, [arg])` with `objects` (Files) alongside, which only the web view's own line can
+ * `send(channel, arg)` with `objects` (Files) alongside, which only the web view's own line can
  * carry: the Tauri call that `send` makes, written out as Tauri itself posts a call on that line.
  * Windows (WebView2); false where there is no such line.
  */
@@ -39,17 +39,17 @@ export function sendWithObjects(channel: string, args: unknown[], objects: unkno
   return true;
 }
 
-/** What the Rust side put in the page before any script (src-tauri/app/src/window.rs). */
+/** What the app put in the page before any script (src-tauri/app/src/window.rs). */
 export type BridgeStart = {
-  /** "win32", "darwin" or "linux", as Node's process.platform. */
+  /** "win32", "darwin" or "linux". */
   platform: string;
-  /** The launcher's working folder (Node's process.cwd() in Electron's preload). */
+  /** The launcher's working folder, against which relative paths resolve. */
   cwd: string;
   /** Windows' per-drive working folders ("=C:" and so on), which path.resolve reads. */
   driveCwds: Record<string, string>;
-  /** Where an `ipcRenderer.sendSync` asks: a URL the page fetches synchronously. */
+  /** Where a `sendSync` asks: a URL the page fetches synchronously. */
   syncUrl: string;
-  /** What Tauri wants with each call: for the one call written out by hand (electron.ts `getPathForFile`). */
+  /** What Tauri wants with each call: for the one call written out by hand (`sendWithObjects`). */
   invokeKey: string;
 };
 
@@ -64,9 +64,10 @@ function tauri(): TauriInternals {
   return globals.__TAURI_INTERNALS__;
 }
 
+/** `native`: the answer of one of the launcher's endpoints (false for electron-log's own channel). */
 type InvokeAnswer = { native: boolean; value: unknown };
 
-/** A call the Rust side answers itself (names start with "ppo:"), not one of the launcher's endpoints. */
+/** A call the app answers itself (names start with "ppo:"), not one of the launcher's endpoints. */
 export async function hostCall<T>(name: string, payload: unknown = {}): Promise<T> {
   const answer = (await tauri().invoke("ipc_invoke", {
     channel: name,
@@ -75,10 +76,15 @@ export async function hostCall<T>(name: string, payload: unknown = {}): Promise<
   return decode(answer.value) as T;
 }
 
-/** `ipcRenderer.invoke`: rejects with the text Electron gives a handler's failure. */
-export async function invoke(channel: string, payload: unknown): Promise<unknown> {
-  // Before the call, as Electron clones it: a value it cannot clone (a function, a symbol) rejects
-  // with the clone's own text, not as a failure of the remote method.
+/**
+ * Calls the app's handler of `channel` with `payload`. An endpoint's answer comes back as
+ * `{ result }` (utils/ipc.ts `MainEndpointResponse`); a failure rejects with
+ * "Error invoking remote method '<channel>': " and the handler's error, which the page's messages
+ * take off (common/disk_space.ts `withoutIpcPrefix`).
+ */
+export async function invoke(channel: string, payload?: unknown): Promise<unknown> {
+  // Encoded before the call: a value that cannot be sent (a function, a symbol) throws here, not as
+  // a failure of the handler.
   const encoded = encode(payload);
   let answer: InvokeAnswer;
   try {
@@ -88,22 +94,21 @@ export async function invoke(channel: string, payload: unknown): Promise<unknown
   }
   const value = decode(answer.value);
   if (!answer.native) {
-    // The old main process answered: its answer is already what Electron's handler returned.
+    // electron-log's own question (its options): the answer as it is.
     return value;
   }
-  // utils/ipc.ts wraps every handler's answer like this, with a SHA-1 of the payload that nothing in the page reads:
-  // it is left empty here rather than made on every call (board card, 2026-12-15: a copy of the payload, its JSON and
-  // its hash per call, every second for the game switch's question alone).
-  return { result: value, payloadHash: "" };
+  return { result: value };
 }
 
-export function send(channel: string, args: unknown[]): void {
-  // Encoded here, not later: Electron clones the arguments as `send` is called (and throws for a function).
+/** Tells the app's listener of `channel`; nothing comes back. */
+export function send(channel: string, ...args: unknown[]): void {
+  // Encoded here, not later: the values are taken as they are when `send` is called (and a function throws).
   const encoded = args.map(encode);
   void tauri().invoke("ipc_send", { channel, args: wellFormed(encoded) });
 }
 
-export function sendSync(channel: string, args: unknown[]): unknown {
+/** Asks the app and waits for the answer: for what the page needs before its first script runs. */
+export function sendSync(channel: string, ...args: unknown[]): unknown {
   const request = new XMLHttpRequest();
   request.open("POST", `${start.syncUrl}${encodeURIComponent(channel)}`, false);
   request.send(JSON.stringify(wellFormed(args.map(encode))));
@@ -113,17 +118,20 @@ export function sendSync(channel: string, args: unknown[]): unknown {
   return decode(JSON.parse(request.responseText));
 }
 
-type Listener = (event: unknown, ...args: unknown[]) => void;
+/** A listener of the events the app sends on a channel: the event's values. */
+export type ChannelListener = (...args: unknown[]) => void;
 
-const listeners = new Map<string, Listener[]>();
+const listeners = new Map<string, ChannelListener[]>();
 
-export function on(channel: string, listener: Listener): void {
+/** Listens to the events the app sends on `channel`. */
+export function on(channel: string, listener: ChannelListener): void {
   const list = listeners.get(channel) ?? [];
   list.push(listener);
   listeners.set(channel, list);
 }
 
-export function off(channel: string, listener: Listener): void {
+/** Stops `listener` (the last one added, if it was added more than once). */
+export function off(channel: string, listener: ChannelListener): void {
   const list = listeners.get(channel);
   if (!list) {
     return;
@@ -134,7 +142,7 @@ export function off(channel: string, listener: Listener): void {
   }
 }
 
-/** The Rust side calls this for each event the main process sends to the windows. */
+/** The app calls this for each event it sends to the page. */
 function deliver(channel: string, args: unknown[]): void {
   const list = listeners.get(channel);
   if (!list) {
@@ -143,13 +151,13 @@ function deliver(channel: string, args: unknown[]): void {
   const decoded = args.map(decode);
   for (const listener of [...list]) {
     try {
-      listener({ sender: null }, ...decoded);
+      listener(...decoded);
     } catch (err) {
       console.error(err);
     }
   }
 }
 
-// Where the Rust side reaches it (host.rs `deliver`): inside Tauri's own object, which its calls need
-// at its name anyway, so that the page's `window` has no name of the bridge's.
+// Where the app reaches it (host.rs `deliver`): inside Tauri's own object, which its calls need at
+// its name anyway, so that the page's `window` has no name of the bridge's.
 Object.defineProperty(tauri(), "ppoIpc", { value: Object.freeze({ deliver }), enumerable: false });

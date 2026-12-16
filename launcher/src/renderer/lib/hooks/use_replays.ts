@@ -75,7 +75,7 @@ export class ReplayPresenter {
 
     let folderToLoad: string;
     // If the stored folder doesn't exist, just default back to the root folder
-    if (currentFolder && (await window.electron.utils.pathExists(currentFolder))) {
+    if (currentFolder && (await window.launcher.utils.pathExists(currentFolder))) {
       folderToLoad = currentFolder;
     } else {
       folderToLoad = rootFolder;

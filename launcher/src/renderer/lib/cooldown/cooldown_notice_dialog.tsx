@@ -40,7 +40,7 @@ export const CooldownNoticeDialog = React.memo(function CooldownNoticeDialog() {
         .catch((err: unknown) => log.warn("Could not read the cooldown notice:", err));
     };
     check();
-    const off = window.electron.social.onEvent((event) => {
+    const off = window.launcher.social.onEvent((event) => {
       if (event.type === "account") {
         check();
       }

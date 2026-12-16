@@ -164,7 +164,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         lch.shot("12-create-room-in-game")
 
         # 3. The playback Dolphin open: not the game.
-        lch.eval("window.electron.dolphin.configureDolphin('playback')")
+        lch.eval("window.launcher.dolphin.configureDolphin('playback')")
         playback = wait_until(lambda: [d for d in dolphins_of(lch) if d != p.dolphin_pid], 60,
                               "the playback Dolphin")[0]
         log(f"playback Dolphin {playback}")

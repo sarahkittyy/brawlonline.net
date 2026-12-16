@@ -3,7 +3,7 @@ import Button from "@mui/material/Button";
 import InputBase from "@mui/material/InputBase";
 import Paper from "@mui/material/Paper";
 import Tooltip from "@mui/material/Tooltip";
-import type { OpenDialogOptions } from "electron";
+import type { OpenDialogOptions } from "main/types";
 import React from "react";
 
 import { PathInputMessages as Messages } from "./path_input.messages";
@@ -25,7 +25,7 @@ type PathInputProps = {
 export const PathInput = React.forwardRef<HTMLInputElement, PathInputProps>((props, ref) => {
   const { value, placeholder, endAdornment, onSelect, options, disabled, tooltipText, buttonText, error } = props;
   const onClick = async () => {
-    const result = await window.electron.common.showOpenDialog({ properties: ["openFile"], ...options });
+    const result = await window.launcher.common.showOpenDialog({ properties: ["openFile"], ...options });
     const res = result.filePaths;
     if (result.canceled || res.length === 0) {
       return;

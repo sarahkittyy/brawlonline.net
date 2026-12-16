@@ -14,11 +14,11 @@ let subscribed = false;
 
 /** Listens to main's state (once) and reads it. */
 export function watchGames() {
-  if (subscribed || !window.electron?.games) {
+  if (subscribed || !window.launcher?.games) {
     return;
   }
   subscribed = true;
-  window.electron.games.onState((state) => useGames.setState({ state }));
+  window.launcher.games.onState((state) => useGames.setState({ state }));
   void refreshGames(false);
 }
 
@@ -28,7 +28,7 @@ export function watchGames() {
  */
 export async function refreshGames(refresh = true): Promise<void> {
   try {
-    const state = await window.electron.games.getState(refresh);
+    const state = await window.launcher.games.getState(refresh);
     if (JSON.stringify(state) !== JSON.stringify(useGames.getState().state)) {
       useGames.setState({ state });
     }
@@ -44,7 +44,7 @@ export async function refreshGames(refresh = true): Promise<void> {
  */
 export async function installGame(id: string): Promise<boolean> {
   try {
-    useGames.setState({ state: await window.electron.games.install(id) });
+    useGames.setState({ state: await window.launcher.games.install(id) });
     return true;
   } catch (err) {
     if (!(err as { cancelled?: boolean }).cancelled) {
@@ -68,7 +68,7 @@ export async function installGameRelease(
   reason: KeptReleaseReason = "replay",
 ): Promise<boolean> {
   try {
-    useGames.setState({ state: await window.electron.games.installRelease(id, release, reason) });
+    useGames.setState({ state: await window.launcher.games.installRelease(id, release, reason) });
     return true;
   } catch (err) {
     if (!(err as { cancelled?: boolean }).cancelled) {
@@ -82,17 +82,17 @@ export async function installGameRelease(
   }
 }
 
-export const cancelGameDownload = () => void window.electron.games.cancel().catch(log.warn);
+export const cancelGameDownload = () => void window.launcher.games.cancel().catch(log.warn);
 
 export async function removeGame(id: string): Promise<void> {
-  await window.electron.games.remove(id);
+  await window.launcher.games.remove(id);
   await refreshGames(false);
 }
 
 /** Deletes an older release of a catalog game kept for replays. */
 export async function removeGameRelease(id: string, release: string): Promise<void> {
-  await window.electron.games.removeRelease(id, release);
+  await window.launcher.games.removeRelease(id, release);
   await refreshGames(false);
 }
 
-export const openGameFolder = (id: string) => window.electron.games.openFolder(id);
+export const openGameFolder = (id: string) => window.launcher.games.openFolder(id);

@@ -214,7 +214,7 @@ const dirname = (p: string) => p.slice(0, Math.max(p.lastIndexOf("/"), p.lastInd
 
 /** The replay folder (Settings > Replays: the root or an extra one) that holds `file`, else its own folder. */
 const replayRootOf = (file: string, roots: string[]): string => {
-  const holding = roots.filter((r) => r && window.electron.utils.isSubdirectory(r, file));
+  const holding = roots.filter((r) => r && window.launcher.utils.isSubdirectory(r, file));
   return holding.sort((a, b) => b.length - a.length)[0] ?? dirname(file);
 };
 
@@ -364,7 +364,7 @@ const RulesetLink = ({ ruleset }: { ruleset: { code: string; name: string; versi
     title={Messages.rulesetPage(ruleset.code)}
     onClick={(e) => {
       e.preventDefault();
-      window.electron.shell.openExternal(ruleset.link).catch(() => undefined);
+      window.launcher.shell.openExternal(ruleset.link).catch(() => undefined);
     }}
     style={{ fontSize: 12, color: "var(--text-secondary)" }}
   >

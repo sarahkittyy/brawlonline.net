@@ -11,7 +11,7 @@ import { LanguageSelectorMessages as Messages } from "./language_selector.messag
 
 const sortedSupportedLanguages = [...SUPPORTED_LANGUAGES].sort((a, b) => a.label.localeCompare(b.label));
 
-const configFlags = window.electron.bootstrap.flags;
+const configFlags = window.launcher.bootstrap.flags;
 
 export const LanguageSelector = React.memo(() => {
   const { i18nService } = useServices();

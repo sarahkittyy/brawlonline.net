@@ -415,7 +415,7 @@ class Launcher:
                 return
             except TimeoutError:
                 log(f"{self.name}: the drop was not taken; using the settings API instead")
-        self.eval("window.electron.settings.updateSettings([{key: 'isoPath', value: %s}])"
+        self.eval("window.launcher.settings.updateSettings([{key: 'isoPath', value: %s}])"
                   % json.dumps(path))
 
     def play(self) -> None:

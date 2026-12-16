@@ -4,7 +4,7 @@ import { create } from "zustand";
 
 /**
  * Where badge and main icons come from: the accounts server this launcher talks to (PPO_ACCOUNTS_URL for staging and
- * local servers), read from the main process once; the production one until then. Stories set it with `setIconBase`.
+ * local servers), read from the app once; the production one until then. Stories set it with `setIconBase`.
  */
 const useIconBase = create<{ base: string }>(() => ({ base: defaultServiceUrls.accountsApi }));
 
@@ -14,7 +14,7 @@ function askBase() {
     return;
   }
   asked = true;
-  const accounts = (window as any).electron?.accounts;
+  const accounts = (window as any).launcher?.accounts;
   if (typeof accounts?.getServiceUrls !== "function") {
     return;
   }

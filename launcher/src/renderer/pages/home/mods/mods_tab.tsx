@@ -72,7 +72,7 @@ export type OtherGamesLocationState = {
 /** How long a list stays shown while polls fail (as Home > Overview). */
 const STALE_AFTER_MS = 15_000;
 
-// The main process's message, without Electron's "Error invoking remote method '…': Error: ".
+// The app's message, without the "Error invoking remote method '…': Error: " of a failed call.
 const errorText = (err: unknown) => withoutIpcPrefix(err instanceof Error ? err.message : String(err));
 
 type MissingGame = Pick<
@@ -95,7 +95,7 @@ function missingText(missing: MissingGame): string {
     : Messages.discDiffersGame(missing.discLabel);
 }
 
-/** Home > Other Games: the games, mods and the room, from the main process's ModsManager. */
+/** Home > Other Games: the games, mods and the room, from the app's ModsManager. */
 export const ModsTab = React.memo(function ModsTab() {
   const { modsService, backendService } = useServices();
   const currentUser = useAccount((store) => store.user);
@@ -133,7 +133,7 @@ export const ModsTab = React.memo(function ModsTab() {
   // A room whose game the player does not have (a code typed in, or a public room), or has with
   // a part that differs (`closest`: a code typed in; the public rooms' list shows that itself).
   const [missing, setMissing] = useState<MissingGame | null>(null);
-  // A room whose SD card differs from the player's: asked before Dolphin starts (sd_listing.ts).
+  // A room whose SD card differs from the player's: asked before Dolphin starts (dolphin_mods' sd_listing.rs).
   const [sdAsk, setSdAsk] = useState<{
     buildId: string;
     code: string;
@@ -411,7 +411,7 @@ export const ModsTab = React.memo(function ModsTab() {
   /**
    * "Play offline" (the games sidebar's right click): the game alone, nothing online, so no
    * login. Project+ is the Play offline of the sidebar's Play (P+'s own card and save); any other game plays on its
-   * rooms' save (mods_manager.ts playOffline), what is here as it is, a catalog game not here downloaded first.
+   * rooms' save (dolphin_mods' mods_manager `play_offline`), what is here as it is, a catalog game not here downloaded first.
    */
   const playOffline = async (item: GameItem) => {
     if (starting) {
@@ -524,7 +524,7 @@ export const ModsTab = React.memo(function ModsTab() {
   const openGameFolder = (item: GameItem) => {
     const file = item.build?.sdPath ?? item.build?.launcherPath ?? item.build?.discPath;
     if (file) {
-      window.electron.shell.showItemInFolder(file);
+      window.launcher.shell.showItemInFolder(file);
     }
   };
 
@@ -578,7 +578,7 @@ export const ModsTab = React.memo(function ModsTab() {
   };
 
   const onAddFolder = async () => {
-    const result = await window.electron.common.showOpenDialog({ properties: ["openDirectory"] });
+    const result = await window.launcher.common.showOpenDialog({ properties: ["openDirectory"] });
     const folder = result.canceled ? null : result.filePaths[0];
     if (!folder) {
       return;
@@ -685,7 +685,7 @@ export const ModsTab = React.memo(function ModsTab() {
     const filter = editingGameCube
       ? { name: Messages.gcSaveFileFilter(), extensions: ["gci", "raw", "gcp"] }
       : { name: Messages.saveFileFilter(), extensions: ["bin"] };
-    const result = await window.electron.common.showOpenDialog(
+    const result = await window.launcher.common.showOpenDialog(
       from === "file" ? { properties: ["openFile"], filters: [filter] } : { properties: ["openDirectory"] },
     );
     const source = result.canceled ? null : result.filePaths[0];
@@ -714,7 +714,7 @@ export const ModsTab = React.memo(function ModsTab() {
       });
   };
 
-  // Each change is kept at once; the main process's checked codes come back.
+  // Each change is kept at once; the app's checked codes come back.
   const changeCodes = (next: ModBuildCodes) => {
     const id = codesFor;
     if (!id) {

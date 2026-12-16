@@ -2,10 +2,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// The settings store reads the main process's settings when it loads (use_settings.ts).
+// The settings store reads the app's settings when it loads (use_settings.ts).
 const updateSettings = vi.hoisted(() => {
   const update = vi.fn(async (_updates: { key: string; value: unknown }[]) => undefined);
-  (window as any).electron = {
+  (window as any).launcher = {
     settings: {
       getAppSettingsSync: () => ({ previousVersion: null, settings: { themeColor: null } }),
       updateSettings: update,

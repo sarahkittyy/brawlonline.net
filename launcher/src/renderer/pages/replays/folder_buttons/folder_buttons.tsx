@@ -19,8 +19,8 @@ export const FolderButtons = React.memo(({ className, row = false }: { className
   const { showInfo } = useToasts();
 
   const openFolder = async (folder: string) => {
-    // (Electron's error text, or "" when it opened.) The videos' folder is made with the first video.
-    if (await window.electron.shell.openPath(folder)) {
+    // (The failure's text, or "" when it opened.) The videos' folder is made with the first video.
+    if (await window.launcher.shell.openPath(folder)) {
       showInfo(Messages.folderNotThereYet(folder));
     }
   };

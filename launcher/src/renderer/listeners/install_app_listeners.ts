@@ -37,20 +37,20 @@ export function installAppListeners(services: Services) {
     useAccount.getState().setActiveAccountId(activeId);
   });
 
-  window.electron.common.onAppUpdateReady(() => {
+  window.launcher.common.onAppUpdateReady(() => {
     useAppStore.getState().setUpdateReady(true);
   });
 
-  window.electron.common.onAppUpdateDownloadProgress((progress) => {
+  window.launcher.common.onAppUpdateDownloadProgress((progress) => {
     useAppStore.getState().setUpdateDownloadProgress(progress);
     useAppStore.getState().setUpdateDownloadFailed(false);
   });
 
-  window.electron.common.onAppUpdateFailed(() => {
+  window.launcher.common.onAppUpdateFailed(() => {
     useAppStore.getState().setUpdateDownloadFailed(true);
   });
 
-  window.electron.common.onAppUpdateFound((version) => {
+  window.launcher.common.onAppUpdateFound((version) => {
     useAppStore.getState().setUpdateVersion(version);
   });
 
@@ -74,7 +74,7 @@ export function installAppListeners(services: Services) {
   // The server changed this account: an admin rename (the header, the account list and the
   // user.json the game reads all take the new name) or a ban (its session is gone, so reading the
   // account logs it out and the login page shows why).
-  window.electron.social.onEvent((event) => {
+  window.launcher.social.onEvent((event) => {
     if ((event.type === "account" || event.type === "banned") && authService.getCurrentUser()) {
       authService.refreshUser().catch((err) => log.warn("Could not read the account again:", err));
     }

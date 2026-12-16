@@ -22,7 +22,7 @@ export const AdvancedGroup = React.memo(() => {
   const [hardwareAcceleration, setHardwareAcceleration] = useHardwareAcceleration();
   const { showSuccess, showError } = useToasts();
   const onClear = React.useCallback(() => {
-    window.electron.common
+    window.launcher.common
       .clearTempFolder()
       .then(() => {
         showSuccess(Messages.clearFilesSuccess());

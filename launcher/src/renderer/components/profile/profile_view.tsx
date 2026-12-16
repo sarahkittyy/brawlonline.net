@@ -453,7 +453,7 @@ const SocialsRow = ({ socials, onCopyText }: { socials: ProfileSocial[]; onCopyT
             className={styles.socialButton}
             onClick={() => {
               if (s.url) {
-                window.electron.shell.openExternal(s.url).catch(() => undefined);
+                window.launcher.shell.openExternal(s.url).catch(() => undefined);
               } else {
                 onCopyText?.(s.handle);
               }
@@ -589,7 +589,7 @@ const WebLink = ({ link, onCopy }: { link: string; onCopy?: (link: string) => vo
           href={link}
           onClick={(e) => {
             e.preventDefault();
-            window.electron.shell.openExternal(link).catch(() => undefined);
+            window.launcher.shell.openExternal(link).catch(() => undefined);
           }}
         >
           {shown}

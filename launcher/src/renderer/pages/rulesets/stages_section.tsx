@@ -45,7 +45,7 @@ function askGameStageIcons(game: string, extractedAt: string) {
     return;
   }
   store.setState((s) => ({ byGame: { ...s.byGame, [game]: "loading" } }));
-  const api = window.electron?.gameAssets;
+  const api = window.launcher?.gameAssets;
   void (api ? api.gameStageIcons(game) : Promise.resolve(null))
     .catch(() => null)
     .then((icons) => {

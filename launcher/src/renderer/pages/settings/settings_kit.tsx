@@ -10,7 +10,7 @@ import Slider from "@mui/material/Slider";
 import Switch from "@mui/material/Switch";
 import Tooltip from "@mui/material/Tooltip";
 import { clsx } from "clsx";
-import type { OpenDialogOptions } from "electron";
+import type { OpenDialogOptions } from "main/types";
 import React from "react";
 
 import { PathInputMessages } from "@/components/path_input/path_input.messages";
@@ -433,7 +433,7 @@ export const SettingPath = ({
   error,
 }: SettingPathProps) => {
   const pick = async () => {
-    const result = await window.electron.common.showOpenDialog({ properties: ["openFile"], ...options });
+    const result = await window.launcher.common.showOpenDialog({ properties: ["openFile"], ...options });
     if (result.canceled || result.filePaths.length === 0) {
       return;
     }

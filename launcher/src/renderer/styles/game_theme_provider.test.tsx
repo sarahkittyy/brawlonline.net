@@ -2,9 +2,9 @@ import { useTheme } from "@mui/material/styles";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// The settings store reads the main process's settings when it loads (use_settings.ts). No game assets.
+// The settings store reads the app's settings when it loads (use_settings.ts). No game assets.
 vi.hoisted(() => {
-  (window as any).electron = {
+  (window as any).launcher = {
     settings: {
       getAppSettingsSync: () => ({ previousVersion: null, settings: { themeColor: null } }),
       updateSettings: async () => undefined,

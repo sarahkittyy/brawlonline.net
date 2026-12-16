@@ -1,5 +1,5 @@
 // The changelog popup, mounted once in app.tsx (docs/design/changelog.md). After an update
-// (changelogPending, main/changelog_version.ts) it asks accounts for the feed's first page once, of
+// (changelogPending, the platform crate's changelog_version.rs) it asks accounts for the feed's first page once, of
 // the changelogs published before this launcher was built; it opens when the newest of them is new to
 // this launcher (isNewChangelog), and closing it marks that one shown. So a release without patch
 // notes still shows the last release's to a launcher that skipped it, and nothing to one that saw
@@ -21,12 +21,12 @@ import { isNewChangelog } from "./changelog_html";
 import { launcherNotesFirst } from "./changelog_order";
 
 const markShown = (seenAt?: string) =>
-  window.electron.settings.updateSettings([
+  window.launcher.settings.updateSettings([
     { key: "changelogPending", value: false },
     ...(seenAt ? [{ key: "changelogSeenAt" as const, value: seenAt }] : []),
   ]);
 
-const testMode = window.electron.bootstrap.testMode === true;
+const testMode = window.launcher.bootstrap.testMode === true;
 
 export const ChangelogDialog = React.memo(function ChangelogDialog() {
   // As the page started: whether this start follows an update, and the last one shown.

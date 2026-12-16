@@ -178,7 +178,7 @@ const RenderJobRow = ({
           </Button>
         )}
         {job.state === "done" && output && (
-          <Button size="small" onClick={() => window.electron.shell.showItemInFolder(output)}>
+          <Button size="small" onClick={() => window.launcher.shell.showItemInFolder(output)}>
             {Messages.showInFolder()}
           </Button>
         )}

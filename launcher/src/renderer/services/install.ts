@@ -12,8 +12,8 @@ import createNotificationClient from "./notification/notification.service";
 import createReplayClient from "./replay/replay.service";
 import type { Services } from "./types";
 
-const isDevelopment = window.electron.bootstrap.isDevelopment;
-const configFlags = window.electron.bootstrap.flags;
+const isDevelopment = window.launcher.bootstrap.isDevelopment;
+const configFlags = window.launcher.bootstrap.flags;
 
 export async function installServices(): Promise<Services> {
   // Initialize i18n service first so that other services can show

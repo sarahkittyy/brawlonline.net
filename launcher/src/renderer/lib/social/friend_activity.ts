@@ -54,7 +54,7 @@ export const useFriendsLiveGames = (enabled: boolean) => {
   );
   return useQuery({
     queryKey: ["liveGames", uid],
-    queryFn: () => window.electron.spectate.list(uid!),
+    queryFn: () => window.launcher.spectate.list(uid!),
     enabled: enabled && uid != null,
     refetchInterval,
     staleTime: feedOn ? Infinity : 0,

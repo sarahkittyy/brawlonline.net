@@ -35,7 +35,7 @@ describe("a replay of a mod that isn't on this PC (card 1298)", () => {
     install.mockResolvedValue({ games: [] });
     installRelease.mockReset();
     installRelease.mockResolvedValue({ games: [] });
-    (window as any).electron = {
+    (window as any).launcher = {
       games: { install, installRelease, getState: vi.fn().mockResolvedValue({ games: [] }) },
     };
   });

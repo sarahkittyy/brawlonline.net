@@ -7,7 +7,7 @@ import { withThemeBackground } from "@/styles/with_theme_background";
 import { QuickStart } from "./quick_start";
 import { useQuickStart, useQuickStartStore } from "./use_quick_start";
 
-const isDevelopment = window.electron.bootstrap.isDevelopment;
+const isDevelopment = window.launcher.bootstrap.isDevelopment;
 
 export function createQuickStartPage(): { Page: React.ComponentType } {
   const Page = () => {

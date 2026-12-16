@@ -68,7 +68,7 @@ export const GameThemeProvider = ({ children }: React.PropsWithChildren) => {
   const themeColor = useShownThemeColor();
 
   React.useEffect(() => {
-    const api = window.electron?.gameAssets;
+    const api = window.launcher?.gameAssets;
     if (!api) {
       return;
     }

@@ -26,7 +26,7 @@ const isInside = (folder: string, root: string) => {
 };
 
 /**
- * The Brawl Online folder (dolphin/install/main_folder.ts): one folder for the game files (the
+ * The Brawl Online folder (dolphin_install's main_folder.rs): one folder for the game files (the
  * netplay folder, about 4 GB) and the replays, and a Move button that moves them all there
  * (DolphinManager.moveMainFolder). Until all of them are in it, a folder button for each opens
  * where it is now (its path on hover). The Play button shows the move's progress too.
@@ -61,8 +61,8 @@ export const MainFolder = () => {
   ];
 
   const open = async (folder: string) => {
-    // (Electron's error text, or "" when it opened.) The clips folder is made with the first video.
-    if (folder && (await window.electron.shell.openPath(folder))) {
+    // (The failure's text, or "" when it opened.) The clips folder is made with the first video.
+    if (folder && (await window.launcher.shell.openPath(folder))) {
       showInfo(Messages.folderNotThereYet(folder));
     }
   };

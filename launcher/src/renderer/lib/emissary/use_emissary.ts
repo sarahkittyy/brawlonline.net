@@ -12,18 +12,18 @@ let subscribed = false;
 
 /** Listens to main's state (once) and reads it. */
 export function watchEmissary() {
-  if (subscribed || !window.electron?.emissary) {
+  if (subscribed || !window.launcher?.emissary) {
     return;
   }
   subscribed = true;
-  window.electron.emissary.onState((state) => useEmissary.setState({ state }));
+  window.launcher.emissary.onState((state) => useEmissary.setState({ state }));
   void refreshEmissary(false);
 }
 
 /** Reads the state again; `refresh` asks GitHub for the latest release too. */
 export async function refreshEmissary(refresh = true): Promise<void> {
   try {
-    useEmissary.setState({ state: await window.electron.emissary.getState(refresh) });
+    useEmissary.setState({ state: await window.launcher.emissary.getState(refresh) });
   } catch (err) {
     log.warn(err);
   }
@@ -32,7 +32,7 @@ export async function refreshEmissary(refresh = true): Promise<void> {
 /** Download, update or prepare the game files. A failure shows in the state's `error`; Cancel is no error. */
 export async function installEmissary(): Promise<void> {
   try {
-    useEmissary.setState({ state: await window.electron.emissary.install() });
+    useEmissary.setState({ state: await window.launcher.emissary.install() });
   } catch (err) {
     if (!(err as { cancelled?: boolean }).cancelled) {
       log.warn(err);
@@ -41,10 +41,10 @@ export async function installEmissary(): Promise<void> {
   }
 }
 
-export const cancelEmissary = () => void window.electron.emissary.cancel().catch(log.warn);
+export const cancelEmissary = () => void window.launcher.emissary.cancel().catch(log.warn);
 
 export async function removeEmissary(): Promise<void> {
-  await window.electron.emissary.remove();
+  await window.launcher.emissary.remove();
   await refreshEmissary(false);
 }
 

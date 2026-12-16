@@ -64,7 +64,7 @@ export const BugReportDialog = ({
       return;
     }
     setSending(true);
-    window.electron.common
+    window.launcher.common
       .sendBugReport(uid, description.trim())
       .then((sent) => {
         if (sent.logsSent) {

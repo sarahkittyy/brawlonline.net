@@ -33,7 +33,7 @@ export const ModVersionsPage = React.memo(function ModVersionsPage() {
   const { showError } = useToasts();
 
   const readDisk = useCallback(() => {
-    void window.electron.games
+    void window.launcher.games
       .onDisk()
       .then(setDisk)
       .catch((err) => log.warn(err));
@@ -44,7 +44,7 @@ export const ModVersionsPage = React.memo(function ModVersionsPage() {
     void refreshGames(false);
     void refreshPPlusVersions();
     readDisk();
-    void window.electron.replays
+    void window.launcher.replays
       .versionCounts()
       .then(setCounts)
       .catch((err) => log.warn(err));
@@ -86,9 +86,9 @@ export const ModVersionsPage = React.memo(function ModVersionsPage() {
     void run(async () => {
       for (const row of rows) {
         if (row.target.kind === "pplus" && row.target.own) {
-          await window.electron.dolphin.removeProjectPlus();
+          await window.launcher.dolphin.removeProjectPlus();
         } else if (row.target.kind === "pplus") {
-          await window.electron.dolphin.removePPlusRelease(row.target.release);
+          await window.launcher.dolphin.removePPlusRelease(row.target.release);
         } else {
           await removeGameRelease(row.target.id, row.target.release);
         }
@@ -100,7 +100,7 @@ export const ModVersionsPage = React.memo(function ModVersionsPage() {
       const target = row.target;
       if (target.kind === "pplus" && target.own) {
         // (its progress shows on the Play button, as at start-up)
-        await window.electron.dolphin.getProjectPlus();
+        await window.launcher.dolphin.getProjectPlus();
       } else if (target.kind === "pplus") {
         const state = pplus.states.find((s) => s.release === target.release);
         if (pplus.current) {

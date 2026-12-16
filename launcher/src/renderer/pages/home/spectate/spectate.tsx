@@ -53,14 +53,14 @@ export const Spectate = React.memo(function Spectate() {
     };
   }, [library.items, library.coversUrl]);
 
-  // The main process keeps Auto play for the stream's end (also when this tab isn't showing).
+  // The app keeps Auto play for the stream's end (also when this tab isn't showing).
   useEffect(() => {
-    void window.electron.spectate.setAutoPlay(autoPlay);
+    void window.launcher.spectate.setAutoPlay(autoPlay);
   }, [autoPlay]);
   // And the games the games filter picked, the only ones Auto play picks from (as the filter, every game again when the
   // tab opens).
   const onPickedGamesChange = useCallback((games: readonly string[]) => {
-    void window.electron.spectate.setAutoPlayGames(games);
+    void window.launcher.spectate.setAutoPlayGames(games);
   }, []);
 
   const watch = async (game: LiveGameEntry) => {
@@ -73,7 +73,7 @@ export const Spectate = React.memo(function Spectate() {
       if (!(await ensureWatchGame(modsService, game.build))) {
         return;
       }
-      const result = await window.electron.spectate.watch(uid, game.id);
+      const result = await window.launcher.spectate.watch(uid, game.id);
       if (!result.ok) {
         showError(Messages.cantWatch(result.message));
         void query.refetch();

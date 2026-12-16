@@ -64,7 +64,7 @@ function useConversations(): ConversationSummary[] | null {
     let alive = true;
     const t = setTimeout(
       () => {
-        window.electron.social
+        window.launcher.social
           .conversations()
           .then((c) => alive && setList(c))
           .catch(() => alive && setList((l) => l ?? []));

@@ -175,7 +175,7 @@ export const SocialRoot = React.memo(function SocialRoot() {
   }, [launcherSearchSince, backendService, onSearchFound]);
 
   useEffect(() => {
-    return window.electron.social.onEvent((event) => {
+    return window.launcher.social.onEvent((event) => {
       if (event.type === "invite-answer") {
         const name = event.player.displayName;
         if (!event.accept) {

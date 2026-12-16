@@ -2,7 +2,6 @@ import { DEFAULT_CHAT_KEY } from "@common/chat_key";
 import { inputDelayForGame, normalizeInputDelay } from "@common/input_delay";
 import type { InputDisplaySettings } from "@common/input_display";
 import { DOLPHIN_INI_SECTION } from "@common/product";
-import { defaultAppSettings } from "@settings/default_settings";
 
 import type { IniFile } from "./ini_file";
 
@@ -133,10 +132,14 @@ export async function setOnlineSettings(iniFile: IniFile, options: Partial<Synce
   await iniFile.save();
 }
 
-export async function getOnlineSettings(iniFile: IniFile): Promise<SyncedDolphinSettings> {
+/**
+ * The synced settings in Dolphin.ini. `replayPath` is `defaultReplayPath` (the launcher's default
+ * replay folder) when the file has none.
+ */
+export async function getOnlineSettings(iniFile: IniFile, defaultReplayPath = ""): Promise<SyncedDolphinSettings> {
   const section = iniFile.getOrCreateSection(DOLPHIN_INI_SECTION);
 
-  const replayPath = section.get("ReplayDir", defaultAppSettings.settings.rootSlpPath);
+  const replayPath = section.get("ReplayDir", defaultReplayPath);
   const enableNetplayReplays = section.get("SaveReplays", "True") === "True";
   const enableMonthlySubfolders = section.get("ReplayMonthlyFolders", "True") === "True";
   const inputDelay = normalizeInputDelay(section.get("InputDelay", "0"));

@@ -222,7 +222,7 @@ export const FileList = React.memo(
 
     const handleRevealLocation = React.useCallback(() => {
       if (menuItem) {
-        window.electron.shell.showItemInFolder(files[menuItem.index].fullPath);
+        window.launcher.shell.showItemInFolder(files[menuItem.index].fullPath);
       }
       setMenuItem(undefined);
     }, [menuItem, files]);

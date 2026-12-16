@@ -43,7 +43,7 @@ export const useManualClips = () => {
     const now = useSettingsStore.getState().settings.manualClips;
     const next = now.filter((c) => clipKey(c.path, c.startFrame, c.endFrame) !== key);
     useSettingsStore.getState().applyUpdates([{ key: "manualClips", value: next }]);
-    void window.electron.settings.updateSettings([{ key: "manualClips", value: next }]);
+    void window.launcher.settings.updateSettings([{ key: "manualClips", value: next }]);
   }, []);
 
   return { clips, remove };

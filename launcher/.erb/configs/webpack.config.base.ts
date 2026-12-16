@@ -1,5 +1,6 @@
 /**
- * Base webpack config used across other specific configs
+ * Base webpack config of the page (webpack.config.renderer.prod.ts) and its bridge
+ * (webpack.config.tauri.bridge.ts).
  */
 
 import { execSync } from "child_process";
@@ -16,8 +17,6 @@ const buildDate = new Date().toISOString();
 const commitHash = execSync("git rev-parse --short HEAD").toString().trim();
 
 const configuration: webpack.Configuration = {
-  externals: [...Object.keys(pkg.dependencies || {})],
-
   stats: "errors-only",
 
   module: {
@@ -68,9 +67,8 @@ const configuration: webpack.Configuration = {
     new webpack.EnvironmentPlugin({
       NODE_ENV: "production",
 
-      // Environment Variables to expose in the renderer process
+      // Environment variables the page reads
       DEBUG_I18N: null,
-      DEBUG_REPLAY_DATABASE: null,
     }),
 
     new webpack.DefinePlugin({

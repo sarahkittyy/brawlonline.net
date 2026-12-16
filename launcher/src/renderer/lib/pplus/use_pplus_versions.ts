@@ -39,7 +39,7 @@ let loading: Promise<void> | null = null;
 /** Reads them again from main (after a download, a removal, or once at start). */
 export function refreshPPlusVersions(): Promise<void> {
   if (!loading) {
-    loading = window.electron.dolphin
+    loading = window.launcher.dolphin
       .getPPlusVersions()
       .then(({ current, states, ...more }) => usePPlusVersions.getState().setVersions(current, states, more))
       .catch(() => undefined)

@@ -95,7 +95,7 @@ export const ReplayFileStats = (props: ReplayFileStatsProps) => {
     }
   });
 
-  const handleRevealLocation = () => window.electron.shell.showItemInFolder(filePath);
+  const handleRevealLocation = () => window.launcher.shell.showItemInFolder(filePath);
 
   // We only want to show this full-screen error if we don't have a
   // file in the prop. i.e. the SLP manually opened.
@@ -174,7 +174,7 @@ export const ReplayFileStats = (props: ReplayFileStatsProps) => {
         ) : game.mode === GameMode.HOME_RUN_CONTEST ? (
           <HomeRunProfile file={file} stats={stadiumStats} />
         ) : filePath.toLowerCase().endsWith(".brep") ? (
-          // Ours (.brep): the stats (stats/brawl_stats.ts), then the game's highlights and L+R+Z clips.
+          // Ours (.brep): the stats (the replays crate's stats/brawl_stats.rs), then the game's highlights and L+R+Z clips.
           // (Keyed: each game opens on its own tab, a free-for-all on Highlights.)
           <BrepGame
             key={filePath}

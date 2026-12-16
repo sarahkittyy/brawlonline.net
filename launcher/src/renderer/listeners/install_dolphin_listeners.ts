@@ -32,7 +32,7 @@ export function installDolphinListeners({
     if (!errMsg) {
       return;
     }
-    if (exitCode == null || !window.electron.bootstrap.isWindows || !DLL_EXIT_CODES.includes(exitCode)) {
+    if (exitCode == null || !window.launcher.bootstrap.isWindows || !DLL_EXIT_CODES.includes(exitCode)) {
       showError(errMsg);
       return;
     }

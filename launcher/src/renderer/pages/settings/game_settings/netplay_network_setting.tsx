@@ -22,7 +22,7 @@ export const NetplayNetworkSetting = () => {
 
   React.useEffect(() => {
     // Read again when Dolphin closes: a VPN may have come up in the meantime.
-    void window.electron.common.listNetplayNetworks().then(setNetworks).catch(log.error);
+    void window.launcher.common.listNetplayNetworks().then(setNetworks).catch(log.error);
   }, [netplayDolphinOpen]);
 
   const options = React.useMemo(() => {

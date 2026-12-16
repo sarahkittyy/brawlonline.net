@@ -6,13 +6,10 @@
     "paths": {
       "@/*": ["renderer/*"],
       "@common/*": ["common/*"],
-      "@broadcast/*": ["broadcast/*"],
       "@dolphin/*": ["dolphin/*"],
       "@replays/*": ["replays/*"],
       "@settings/*": ["settings/*"],
-      "@console/*": ["console/*"],
       "@database/*": ["database/*"],
-      "@remote/*": ["remote/*"],
       "@accounts/*": ["accounts/*"],
       "@brawl_assets/*": ["brawl_assets/*"],
       "@game_assets/*": ["game_assets/*"],
@@ -53,5 +50,5 @@
     "transpileOnly": true,
     "require": ["dotenv/config", "tsconfig-paths/register"]
   },
-  "exclude": ["test", "release/build", "release/app/dist", ".erb/dll"]
+  "exclude": ["test", "release/build", "release/app/dist"]
 }

@@ -10,7 +10,7 @@ export const useFileDrag = () => {
       event.preventDefault();
       try {
         if (filePaths.length > 0) {
-          window.electron.common.onDragStart(filePaths);
+          window.launcher.common.onDragStart(filePaths);
         }
       } catch (err) {
         showError(err);

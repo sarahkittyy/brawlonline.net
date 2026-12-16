@@ -64,7 +64,7 @@ export const useTwitchStream = (uid: string | undefined): TwitchStream | null =>
 
 /** The twitch.tv page of a login, in the browser. */
 export const openTwitch = (login: string) => {
-  window.electron.shell.openExternal(`https://www.twitch.tv/${encodeURIComponent(login)}`).catch(() => undefined);
+  window.launcher.shell.openExternal(`https://www.twitch.tv/${encodeURIComponent(login)}`).catch(() => undefined);
 };
 
 /** When the player last opened Twitch's sign-in (null: not waiting for it). */
@@ -126,7 +126,7 @@ export const useTwitchActions = () => {
       try {
         const url = await backendService.twitchConnectUrl();
         start();
-        await window.electron.shell.openExternal(url);
+        await window.launcher.shell.openExternal(url);
       } catch (err) {
         showError(err);
       }

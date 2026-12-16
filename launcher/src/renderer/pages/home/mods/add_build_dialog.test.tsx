@@ -20,7 +20,7 @@ const moved: AddBuildInitial = {
 describe("AddBuildDialog", () => {
   it("says a game's disc that is gone is missing, until another is selected", async () => {
     const showOpenDialog = vi.fn(async () => ({ canceled: false, filePaths: ["D:\\Games\\Brawl.iso"] }));
-    (window as any).electron = { common: { showOpenDialog } };
+    (window as any).launcher = { common: { showOpenDialog } };
     const { findByText, queryByText, getAllByText } = render(
       <AddBuildDialog initial={moved} onClose={() => undefined} onAdd={async () => undefined} />,
     );
@@ -50,7 +50,7 @@ describe("AddBuildDialog", () => {
 
   it("offers the Brawl disc set in Settings in an empty disc box, until a disc is in it", async () => {
     const showOpenDialog = vi.fn(async () => ({ canceled: false, filePaths: ["D:/Mods/boot.elf"] }));
-    (window as any).electron = { common: { showOpenDialog } };
+    (window as any).launcher = { common: { showOpenDialog } };
     const onAdd = vi.fn(async () => undefined);
     const { getAllByText, getByText, getByDisplayValue, queryByText } = render(
       <AddBuildDialog

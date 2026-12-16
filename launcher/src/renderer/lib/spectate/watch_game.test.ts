@@ -11,7 +11,7 @@ describe("watching a mod's game (card 1298)", () => {
   beforeEach(() => {
     install.mockReset();
     install.mockResolvedValue({ games: [] });
-    (window as any).electron = { games: { install, getState: vi.fn().mockResolvedValue({ games: [] }) } };
+    (window as any).launcher = { games: { install, getState: vi.fn().mockResolvedValue({ games: [] }) } };
   });
   const mods = (has: boolean) => ({ hasOnlineGame: vi.fn().mockResolvedValue(has) });
 

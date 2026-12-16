@@ -6,7 +6,7 @@ import { useAppStore } from "@/lib/hooks/use_app_store";
 
 import { LauncherUpdate } from "./launcher_update";
 
-// The store reads window.electron when it is imported, so the stub is in place before the imports run.
+// The store reads window.launcher when it is imported, so the stub is in place before the imports run.
 const { openExternal, installAppUpdate, showError, bootstrap } = vi.hoisted(() => {
   const stub = {
     openExternal: vi.fn(async (_url: string) => undefined),
@@ -21,7 +21,7 @@ const { openExternal, installAppUpdate, showError, bootstrap } = vi.hoisted(() =
       arch: "x64",
     },
   };
-  (window as any).electron = {
+  (window as any).launcher = {
     bootstrap: stub.bootstrap,
     shell: { openExternal: stub.openExternal },
   };

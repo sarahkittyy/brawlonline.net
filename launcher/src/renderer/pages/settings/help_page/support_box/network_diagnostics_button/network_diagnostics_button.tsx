@@ -29,7 +29,7 @@ export const NetworkDiagnosticsButton = React.memo(() => {
     setIsLoading(true);
     setIsError(false);
     setNetworkInfo(undefined);
-    await window.electron.common
+    await window.launcher.common
       .runNetworkDiagnostics()
       .then(setNetworkInfo)
       .finally(() => setIsLoading(false));

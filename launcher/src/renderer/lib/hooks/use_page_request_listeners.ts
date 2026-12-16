@@ -30,6 +30,6 @@ export const usePageRequestListeners = () => {
 
   const { open } = useSettingsModal();
   React.useEffect(() => {
-    return window.electron.settings.onOpenSettingsPageRequest(open);
+    return window.launcher.settings.onOpenSettingsPageRequest(open);
   }, [open]);
 };

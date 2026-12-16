@@ -18,8 +18,8 @@ describe("the feeds in the page", () => {
   beforeEach(() => {
     listeners = [];
     asked = [];
-    (window as any).electron = {
-      ...(window as any).electron,
+    (window as any).launcher = {
+      ...(window as any).launcher,
       social: {
         onEvent: (fn: (event: SocialEvent) => void) => {
           listeners.push(fn);
@@ -47,7 +47,7 @@ describe("the feeds in the page", () => {
 
   it("puts the whole list, then its changes over the page's copy, the friends' rooms first", () => {
     mount();
-    // A page that mounts asks for the room list the main process may have already.
+    // A page that mounts asks for the room list the app may have already.
     expect(asked).toContainEqual({ rooms: true });
     send({
       type: "feed",

@@ -47,8 +47,8 @@ export const TrainingSettings = React.memo(function TrainingSettings() {
       onCancel={cancelProjectPunch}
       onPlay={() => void run(launchProjectPunch)}
       onRemove={() => void run(removeProjectPunch)}
-      onShowCard={() => state && window.electron.shell.showItemInFolder(state.cardPath)}
-      onOpenRepo={() => void window.electron.shell.openExternal(PROJECT_PUNCH_REPO_URL)}
+      onShowCard={() => state && window.launcher.shell.showItemInFolder(state.cardPath)}
+      onOpenRepo={() => void window.launcher.shell.openExternal(PROJECT_PUNCH_REPO_URL)}
     />
   );
 });

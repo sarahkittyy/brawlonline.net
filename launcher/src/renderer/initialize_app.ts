@@ -96,7 +96,7 @@ export async function initializeApp(services: Services) {
   // Check if there is an update to the launcher. Not waited for: its request has no timeout, so an
   // unreachable server held the loading screen until the connection gave up (minutes on Linux),
   // and a found update shows in the header's bar anyway (install_app_listeners.ts).
-  void window.electron.common.checkForAppUpdates().catch((err) => {
+  void window.launcher.common.checkForAppUpdates().catch((err) => {
     log.error(err);
   });
 
@@ -113,7 +113,7 @@ export async function initializeApp(services: Services) {
 
   // Show the update result after awaiting the promises since we load the app
   // via React.Suspense so nothing is visible anyway while the promises are being awaited.
-  const updateState = window.electron.bootstrap.updateState;
+  const updateState = window.launcher.bootstrap.updateState;
   if (updateState) {
     if (updateState.status === "succeeded") {
       notificationService.showInfo(Messages.updatedToVersion(PRODUCT_NAME, updateState.version));

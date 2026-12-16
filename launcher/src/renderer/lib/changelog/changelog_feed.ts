@@ -62,7 +62,7 @@ export const wantsEmissaryNotes = () => useSettingsStore.getState().settings.pla
 export async function fetchFeedPage(
   query: Omit<ChangelogPageQuery, "emissary"> & { emissary?: boolean },
 ): Promise<FeedPage> {
-  const accounts = window.electron.accounts;
+  const accounts = window.launcher.accounts;
   const { emissary = false, ...rest } = query;
   // The accounts server this launcher talks to (staging and local ones too): the pictures are there.
   const [page, urls] = await Promise.all([

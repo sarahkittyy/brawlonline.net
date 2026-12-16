@@ -26,7 +26,7 @@ export const ReplaysGroup = React.memo(() => {
           <Tooltip title={localReplayDir}>
             <SettingButton
               startIcon={<FolderOpenOutlinedIcon />}
-              onClick={() => void window.electron.shell.openPath(localReplayDir)}
+              onClick={() => void window.launcher.shell.openPath(localReplayDir)}
             >
               {Messages.openFolder()}
             </SettingButton>

@@ -21,18 +21,18 @@ let subscribed = false;
 
 /** Listens to main's state (once) and reads it. */
 export function watchProjectPunch() {
-  if (subscribed || !window.electron?.projectPunch) {
+  if (subscribed || !window.launcher?.projectPunch) {
     return;
   }
   subscribed = true;
-  window.electron.projectPunch.onState((state) => useProjectPunch.setState({ state }));
+  window.launcher.projectPunch.onState((state) => useProjectPunch.setState({ state }));
   void refreshProjectPunch(false);
 }
 
 /** Reads the state again; `refresh` asks GitHub for the latest release too. */
 export async function refreshProjectPunch(refresh = true): Promise<void> {
   try {
-    useProjectPunch.setState({ state: await window.electron.projectPunch.getState(refresh) });
+    useProjectPunch.setState({ state: await window.launcher.projectPunch.getState(refresh) });
   } catch (err) {
     log.warn(err);
   }
@@ -41,7 +41,7 @@ export async function refreshProjectPunch(refresh = true): Promise<void> {
 /** Download or update. A failure shows in the state's `error`; Cancel is no error. */
 export async function installProjectPunch(): Promise<void> {
   try {
-    const state = await window.electron.projectPunch.install();
+    const state = await window.launcher.projectPunch.install();
     useProjectPunch.setState({ state });
   } catch (err) {
     if (!(err as { cancelled?: boolean }).cancelled) {
@@ -51,9 +51,9 @@ export async function installProjectPunch(): Promise<void> {
   }
 }
 
-export const cancelProjectPunch = () => void window.electron.projectPunch.cancel().catch(log.warn);
+export const cancelProjectPunch = () => void window.launcher.projectPunch.cancel().catch(log.warn);
 
 export async function removeProjectPunch(): Promise<void> {
-  await window.electron.projectPunch.remove();
+  await window.launcher.projectPunch.remove();
   await refreshProjectPunch(false);
 }

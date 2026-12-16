@@ -64,7 +64,7 @@ vi.mock("@/lib/hooks/use_account", () => ({
 vi.mock("@/lib/hooks/use_toasts", () => ({
   useToasts: () => ({ showSuccess: () => undefined, showError: () => undefined, showInfo: () => undefined }),
 }));
-Object.assign(window, { electron: { social: { setIgnored: vi.fn() }, shell: { openExternal: vi.fn() } } });
+Object.assign(window, { launcher: { social: { setIgnored: vi.fn() }, shell: { openExternal: vi.fn() } } });
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 

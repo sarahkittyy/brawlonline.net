@@ -7,7 +7,7 @@ export const useAppUpdate = () => {
 
   const checkForAppUpdates = React.useCallback(async () => {
     try {
-      const result = await window.electron.common.checkForAppUpdates();
+      const result = await window.launcher.common.checkForAppUpdates();
       return result;
     } catch (err) {
       showError(err);
@@ -17,7 +17,7 @@ export const useAppUpdate = () => {
 
   const installAppUpdate = React.useCallback(async (): Promise<{ success: boolean; error?: string }> => {
     try {
-      return await window.electron.common.installAppUpdate();
+      return await window.launcher.common.installAppUpdate();
     } catch (err) {
       showError(err);
       return { success: false, error: String(err) };

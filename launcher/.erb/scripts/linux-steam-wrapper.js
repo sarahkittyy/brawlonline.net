@@ -1,19 +1,11 @@
-/* eslint-disable @typescript-eslint/no-var-requires */
-// afterPack hook, Linux only: puts a small sh wrapper where the Electron binary was.
+// The sh script the Linux package starts the launcher with (src-tauri/packaging/linux/package.mjs
+// puts it under the program's name, with the program beside it as <name>.bin).
 //
 // Steam starts a non-Steam game with its overlay in LD_PRELOAD
-// (ubuntu12_32/ and ubuntu12_64/gameoverlayrenderer.so). In the AppImage, where
-// chrome-sandbox can't be setuid, Chromium uses the user-namespace sandbox, and with
-// the overlay preloaded its zygote never sends the boot message: Electron aborts with
-// "FATAL:zygote_host_impl_linux.cc Check failed: . : Invalid argument (22)" before any
-// launcher code runs (bug report #47). The wrapper takes only the overlay out of
-// LD_PRELOAD, keeps the sandbox on, and saves the original value in
-// PPO_STEAM_LD_PRELOAD, which sanitizeAppImageEnv gives back to Dolphin.
-const fs = require("fs");
-const path = require("path");
-
-const REAL_SUFFIX = ".bin";
-
+// (ubuntu12_32/ and ubuntu12_64/gameoverlayrenderer.so), which is for games, not the launcher (bug
+// report #47: with it preloaded, the AppImage aborted before any launcher code ran). The wrapper
+// takes only the overlay out of LD_PRELOAD and saves the original value in PPO_STEAM_LD_PRELOAD,
+// which the launcher gives back to Dolphin (src-tauri/crates/dolphin_base/src/app_image_env).
 function wrapperScript(realName) {
   return `#!/bin/sh
 # Brawl Online: start the launcher without Steam's overlay preloaded (see
@@ -50,18 +42,5 @@ esac
 exec "$ppo_dir/${realName}" "$@"
 `;
 }
-
-module.exports = async function (context) {
-  if (context.electronPlatformName !== "linux") {
-    return;
-  }
-  const exeName = context.packager.executableName;
-  const exePath = path.join(context.appOutDir, exeName);
-  const realName = exeName + REAL_SUFFIX;
-  fs.renameSync(exePath, path.join(context.appOutDir, realName));
-  fs.writeFileSync(exePath, wrapperScript(realName), { mode: 0o755 });
-  fs.chmodSync(exePath, 0o755);
-  console.log(`afterPack: ${exeName} is now a wrapper for ${realName} (Steam overlay preload)`);
-};
 
 module.exports.wrapperScript = wrapperScript;

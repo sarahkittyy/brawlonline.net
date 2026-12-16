@@ -5,7 +5,7 @@ import { useCallback } from "react";
 import { create } from "zustand";
 import { combine } from "zustand/middleware";
 
-const initialState = window.electron.settings.getAppSettingsSync();
+const initialState = window.launcher.settings.getAppSettingsSync();
 console.log("initial state: ", initialState);
 
 /**
@@ -63,7 +63,7 @@ export function useSetting<K extends keyof SettingsSchema>(
   const setValue = useCallback(
     async (newValue: SettingsSchema[K]) => {
       // Type assertion needed due to complex conditional type in updateSetting
-      await window.electron.settings.updateSettings([{ key, value: newValue }]);
+      await window.launcher.settings.updateSettings([{ key, value: newValue }]);
     },
     [key],
   );

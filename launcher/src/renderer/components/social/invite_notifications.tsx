@@ -61,7 +61,7 @@ const RequestCard = ({ player }: { player: Friend }) => {
         type="button"
         className={clsx(styles.iconButton, styles.inviteClose)}
         aria-label={Messages.dismiss()}
-        onClick={() => void window.electron.social.dismissRequestPopup(player.uid)}
+        onClick={() => void window.launcher.social.dismissRequestPopup(player.uid)}
       >
         <CloseRoundedIcon style={{ fontSize: 15 }} />
       </button>
@@ -77,7 +77,7 @@ const InviteCard = ({ invite }: { invite: Invite }) => {
   const modsRoom = invite.kind === "mods" ? invite.modsRoom : undefined;
 
   const answer = async (accept: boolean) => {
-    const result = await window.electron.social.answerInvite(invite.id, accept);
+    const result = await window.launcher.social.answerInvite(invite.id, accept);
     if (!result.ok) {
       showError(result.message);
       return;
@@ -123,7 +123,7 @@ const InviteCard = ({ invite }: { invite: Invite }) => {
         type="button"
         className={clsx(styles.iconButton, styles.inviteClose)}
         aria-label={Messages.dismiss()}
-        onClick={() => void window.electron.social.dismissInvite(invite.id)}
+        onClick={() => void window.launcher.social.dismissInvite(invite.id)}
       >
         <CloseRoundedIcon style={{ fontSize: 15 }} />
       </button>

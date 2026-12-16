@@ -12,10 +12,10 @@ import { useSocial } from "@/lib/social/use_social";
  * services' hooks. The chat tabs are remembered per account across restarts (saved_tabs.ts).
  */
 export function installSocialListeners() {
-  const social = window.electron.social;
+  const social = window.launcher.social;
   installSavedTabs();
-  // The main process sends the parts of the state that changed: those that come before the whole state wait for it
-  // and go over it (they may be newer than it: the two come by different ways in the Tauri launcher).
+  // The app sends the parts of the state that changed: those that come before the whole state wait for it
+  // and go over it (they may be newer than it: the two come by different ways).
   let early: Partial<SocialState> | null = {};
   social.onStateChange((changes) => {
     if (early) {

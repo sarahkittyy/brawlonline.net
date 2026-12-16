@@ -21,14 +21,14 @@ export const EmissaryDialog = React.memo(function EmissaryDialog() {
   // Its state from the start: Play reads it, and the way to Add-ons glows by it (use_emissary_hint.ts).
   useEffect(() => watchEmissary(), []);
 
-  // The game's Update Now closed it (dolphin/emissary/update_watch.ts): Play starts the new version.
+  // The game's Update Now closed it (emissary's update_watch.rs): Play starts the new version.
   const playRef = useRef(play);
   playRef.current = play;
   useEffect(() => {
-    if (!window.electron?.emissary?.onRelaunch) {
+    if (!window.launcher?.emissary?.onRelaunch) {
       return;
     }
-    return window.electron.emissary.onRelaunch(() => {
+    return window.launcher.emissary.onRelaunch(() => {
       void playRef.current({ bootGame: true }).catch(log.warn);
     });
   }, []);
@@ -54,7 +54,7 @@ export const EmissaryDialog = React.memo(function EmissaryDialog() {
       onGet={() => void installEmissary()}
       onCancel={cancelEmissary}
       onPlay={() => void onPlay()}
-      onOpenRepo={() => void window.electron.shell.openExternal(EMISSARY_REPO_URL)}
+      onOpenRepo={() => void window.launcher.shell.openExternal(EMISSARY_REPO_URL)}
     />
   );
 });

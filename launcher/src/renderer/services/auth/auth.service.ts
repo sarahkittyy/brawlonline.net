@@ -89,7 +89,7 @@ class AuthClient implements AuthService {
       }
       this._verificationSentAt.set(user.uid, Date.now());
       log.info(`Sending email verification`);
-      await window.electron.accounts.resendVerificationEmail(user.uid);
+      await window.launcher.accounts.resendVerificationEmail(user.uid);
     }
   }
 
@@ -108,14 +108,14 @@ class AuthClient implements AuthService {
   }
 
   async resetPassword(email: string) {
-    await window.electron.accounts.requestPasswordReset(email.trim());
+    await window.launcher.accounts.requestPasswordReset(email.trim());
   }
 
   async updateDisplayName(displayName: string): Promise<void> {
     const user = this._multiAccountService.getActiveUser();
     Preconditions.checkExists(user, "User is not logged in.");
 
-    const updated = await window.electron.accounts.rename(user.uid, displayName);
+    const updated = await window.launcher.accounts.rename(user.uid, displayName);
     this._multiAccountService.setUserRecord(updated);
   }
 
@@ -123,7 +123,7 @@ class AuthClient implements AuthService {
     const user = this._multiAccountService.getActiveUser();
     Preconditions.checkExists(user, "User is not logged in.");
 
-    const updated = await window.electron.accounts.changeEmail(user.uid, email.trim());
+    const updated = await window.launcher.accounts.changeEmail(user.uid, email.trim());
     // The server sent the new address its verification email.
     this._verificationSentAt.set(user.uid, Date.now());
     this._multiAccountService.setUserRecord(updated);

@@ -201,8 +201,8 @@ describe("OnlinePlayers friends (docs/design/friends.md)", () => {
       manifest: { stocks: opts.disc === false ? {} : { marth: { file: "theme/stocks/marth.png" } } },
     } as any);
     useAccount.setState({ user: { uid: "me" }, userData: { playKey: {} } } as any);
-    (window as any).electron = {
-      ...(window as any).electron,
+    (window as any).launcher = {
+      ...(window as any).launcher,
       social: { sendFriendRequest, acceptFriend: vi.fn(), declineFriend: vi.fn(), cancelFriendRequest: vi.fn() },
       spectate: { list: async () => ({ games: opts.live ?? [] }), watch },
     };

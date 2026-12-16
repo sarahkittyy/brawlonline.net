@@ -6,7 +6,7 @@
  * shows in the game, at its top right.
  *
  * The netplay game's room watch (a room's game watched while sitting out) has the same Clip and Render: its asks come
- * as statuses of ROOM_WATCH_INSTANCE_ID (dolphin/room_watch_files.ts), and its seek bar gets this overlay too.
+ * as statuses of ROOM_WATCH_INSTANCE_ID (dolphin_base's room_watch_files.rs), and its seek bar gets this overlay too.
  *
  * Mounted once for the whole window (app/create.tsx).
  */
@@ -182,7 +182,7 @@ export const usePlaybackOverlay = () => {
         shownSeq.set(run, show.seq);
         const output = tracked.get(show.id)?.job?.output;
         if (output) {
-          window.electron.shell.showItemInFolder(output);
+          window.launcher.shell.showItemInFolder(output);
         }
       }
     });

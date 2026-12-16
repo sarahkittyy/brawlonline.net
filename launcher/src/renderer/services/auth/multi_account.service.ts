@@ -3,8 +3,8 @@
  *
  * Manages several signed-in accounts (up to 5), like Slippi's launcher did with
  * one Firebase app per account. Sessions are opaque tokens from our accounts
- * service; the main process stores them (encrypted with the OS keychain when
- * available) and makes every API call, so the renderer only ever names an
+ * service; the app stores them (encrypted with the OS keychain when
+ * available) and makes every API call, so the page only ever names an
  * account by its uid.
  *
  * ## Account Switching
@@ -34,7 +34,7 @@ const MAX_ACCOUNTS_TO_RESTORE = 5;
  */
 const RESTORE_WAIT_MS = 4000;
 
-const accounts = () => window.electron.accounts;
+const accounts = () => window.launcher.accounts;
 
 function isSessionExpired(err: unknown): boolean {
   return err instanceof AccountsError && SESSION_EXPIRED_CODES.has(err.code);
@@ -100,7 +100,7 @@ class MultiAccountClient implements MultiAccountService {
    */
   private _loadStoredAccounts(): void {
     try {
-      const settings = window.electron.settings.getAppSettingsSync();
+      const settings = window.launcher.settings.getAppSettingsSync();
       const accountData = settings.accounts;
 
       if (accountData && Array.isArray(accountData.list)) {
@@ -147,7 +147,7 @@ class MultiAccountClient implements MultiAccountService {
         list: this._accounts,
       };
 
-      await window.electron.settings.updateSettings([{ key: "accounts", value: accountData }]);
+      await window.launcher.settings.updateSettings([{ key: "accounts", value: accountData }]);
 
       // Notify listeners of accounts change
       this._notifyAccountsChanged();

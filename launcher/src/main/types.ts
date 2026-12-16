@@ -5,13 +5,43 @@ export type ConfigFlags = {
   enableI18n: boolean;
 };
 
+/** A filter of the file dialog: its name, and the extensions it shows (without the dot). */
+export type FileFilter = {
+  name: string;
+  extensions: string[];
+};
+
+/** What the file dialog (`common.showOpenDialog`) takes; it answers `{ canceled, filePaths }`. */
+export type OpenDialogOptions = {
+  title?: string;
+  /** The file or folder it starts at. */
+  defaultPath?: string;
+  /** The text of the button that confirms. */
+  buttonLabel?: string;
+  filters?: FileFilter[];
+  /** What it picks and how; none given is `["openFile"]`. */
+  properties?: Array<
+    | "openFile"
+    | "openDirectory"
+    | "multiSelections"
+    | "showHiddenFiles"
+    | "createDirectory"
+    | "promptToCreate"
+    | "noResolveAliases"
+    | "treatPackageAsDirectory"
+    | "dontAddToRecent"
+  >;
+  /** macOS: the text above the dialog's buttons. */
+  message?: string;
+};
+
 /** How the last launcher update went, shown once after the restart. */
 export type UpdateState = {
   status: "succeeded" | "failed";
   version: string;
 };
 
-/** What the page is told about the launcher and the PC once, before it starts (window.electron.bootstrap). */
+/** What the page is told about the launcher and the PC once, before it starts (window.launcher.bootstrap). */
 export type AppBootstrap = {
   operatingSystem: string;
   flags: ConfigFlags;
