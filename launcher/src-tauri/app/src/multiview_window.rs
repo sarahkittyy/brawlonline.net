@@ -106,6 +106,18 @@ impl MultiviewWindow for AppMultiviewWindow {
             false
         }
     }
+
+    fn game_window_shown(&self, pid: u32) -> Option<bool> {
+        #[cfg(windows)]
+        {
+            Some(platform::has_window(pid))
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = pid;
+            None
+        }
+    }
 }
 
 /// The cells and the whole grid in the screen's pixels, from the window's page as it is now. None while
@@ -229,8 +241,8 @@ fn build(app: &AppHandle, host: &Arc<Host>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The page: the grid, each cell empty (a screen with a plus) or its players' names, the one under a
-/// dragged row lit.
+/// The page: the grid, each cell empty (a screen with a plus, and why its last game was refused) or its
+/// players' names, the one under a dragged row lit.
 const PAGE: &str = r##"<!doctype html><html><head><meta charset="utf-8"><title>Multiview</title><style>
 html,body{margin:0;height:100%;background:#0e0b14;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;user-select:none;cursor:default}
 #grid{box-sizing:border-box;height:100%;padding:6px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:6px}
@@ -238,12 +250,14 @@ html,body{margin:0;height:100%;background:#0e0b14;overflow:hidden;font-family:sy
 .cell.filled{border-style:solid;background:#000}
 .cell.hover{border:3px solid #b28cff;background:rgba(178,140,255,.18)}
 .cell svg{width:64px;height:64px;opacity:.28}
+.cell .why{position:absolute;left:12px;right:12px;bottom:12px;font-size:13px;font-weight:500;color:#ff9a9a}
 .cell.hover svg{opacity:.8}
 </style></head><body><div id="grid"></div><script>
 var icon='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 7.5v6M9 10.5h6"/></svg>';
 window.show=function(v){var g=document.getElementById('grid');var cells=(v&&v.cells)||[{},{},{},{}];var html='';
 for(var i=0;i<4;i++){var c=cells[i]||{};var cls='cell'+(c.filled?' filled':'')+(v&&v.hover===i?' hover':'');
-var inner=c.filled?(c.names||'').replace(/[&<>"]/g,function(ch){return '&#'+ch.charCodeAt(0)+';'}):icon;
+var esc=function(t){return (t||'').replace(/[&<>"]/g,function(ch){return '&#'+ch.charCodeAt(0)+';'})};
+var inner=c.filled?esc(c.names):icon+(c.message?'<div class="why">'+esc(c.message)+'</div>':'');
 html+='<div class="'+cls+'">'+inner+'</div>';}
 g.innerHTML=html;};
 window.show(null);
@@ -267,7 +281,8 @@ mod platform {
     use windows::core::BOOL;
     use windows::Win32::Foundation::{HWND, LPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{
-        EnumWindows, GetWindow, GetWindowThreadProcessId, IsWindowVisible, SetWindowPos, GW_OWNER, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        EnumWindows, GetWindow, GetWindowThreadProcessId, IsWindowVisible, SetWindowPos, GW_OWNER, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOSIZE,
     };
 
     struct Found {
@@ -299,13 +314,22 @@ mod platform {
         found.windows
     }
 
-    /// The games' windows on top, in order (the last on top), none of them given the keyboard.
+    /// Whether `pid` shows a window (its game's, once it booted).
+    pub fn has_window(pid: u32) -> bool {
+        !windows_of(pid).is_empty()
+    }
+
+    /// The games' windows on top, in order (the last on top), none of them given the keyboard. Through the
+    /// topmost band and back out (HWND_NOTOPMOST puts it above every other window): HWND_TOP alone leaves a
+    /// window of a process in the background under the window in front.
     pub fn raise(pids: &[u32]) {
+        let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
         for &pid in pids {
             for hwnd in windows_of(pid) {
                 // SAFETY: a window of another process; SetWindowPos only reorders it.
                 unsafe {
-                    let _ = SetWindowPos(hwnd, Some(HWND_TOP), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                    let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, flags);
+                    let _ = SetWindowPos(hwnd, Some(HWND_NOTOPMOST), 0, 0, 0, 0, flags);
                 }
             }
         }

@@ -19,7 +19,7 @@
 use crate::chain::detach;
 use crate::setup::{destructure, handle, Parts};
 use crate::spectate_client::SpectateClient;
-use crate::types::{SpectateState, SpectateStatus};
+use crate::types::{SpectateState, SpectateStatus, WatchResult};
 use crate::uid::Uid;
 use ppo_core::Scope;
 use ppo_ipc::{Events, Registry, Success};
@@ -89,6 +89,8 @@ pub trait MultiviewWindow: Send + Sync {
     /// Puts the windows of these processes above it, the last on top, without the keyboard. False when this
     /// platform leaves it to the games themselves (they raise their own windows when their file says so).
     fn raise_games(&self, pids: &[u32]) -> bool;
+    /// Whether the process `pid` shows a window yet, where the launcher raises the games itself (else None).
+    fn game_window_shown(&self, pid: u32) -> Option<bool>;
 }
 
 struct Drag {
@@ -108,6 +110,10 @@ struct State {
     request_seq: [u64; CELLS],
     /// Multiview Replays' folder of each stream (set) watched.
     folders: HashMap<String, String>,
+    /// The process of each cell's game whose window was put above Multiview once it showed.
+    raised_pid: [Option<u32>; CELLS],
+    /// Why each cell's last game was refused (its message shows in the empty cell).
+    refused: [Option<String>; CELLS],
 }
 
 struct Inner {
@@ -304,11 +310,24 @@ impl Multiview {
             return;
         }
         LOG.info(format!("multiview: cell {} watches {}", cell + 1, stream.as_str().unwrap_or_default()));
+        self.0.state.lock().unwrap().refused[cell] = None;
         self.place();
-        match self.0.cells[cell].watch_value(uid, Some(&stream)).await {
-            Ok(result) if result.ok() => {}
-            Ok(result) => LOG.warn(format!("multiview: cell {}: {}", cell + 1, serde_json::to_string(&result).unwrap_or_default())),
-            Err(err) => LOG.error(err.js_string()),
+        let refused = match self.0.cells[cell].watch_value(uid, Some(&stream)).await {
+            Ok(WatchResult::Ok) => None,
+            Ok(result @ WatchResult::Refused { .. }) => {
+                LOG.warn(format!("multiview: cell {}: {}", cell + 1, serde_json::to_string(&result).unwrap_or_default()));
+                let WatchResult::Refused { message } = result else { unreachable!() };
+                Some(message)
+            }
+            Err(err) => {
+                let text = err.js_string();
+                LOG.error(&text);
+                Some(text)
+            }
+        };
+        if refused.is_some() {
+            self.0.state.lock().unwrap().refused[cell] = refused;
+            self.changed();
         }
         self.raise_games();
     }
@@ -321,6 +340,7 @@ impl Multiview {
                 state.zoomed = None;
             }
             state.request_seq[cell] = 0;
+            state.refused[cell] = None;
         }
         self.0.cells[cell].stop();
         self.0.parts.dolphin.close_playback_dolphin(CELL_IDS[cell]);
@@ -348,6 +368,9 @@ impl Multiview {
 
     /// A cell's game asked for its zoom or its close (`multiviewRequest`, a new `seq`).
     fn on_status(&self, cell: usize, status: Option<&Value>) {
+        if status.is_some() {
+            self.raise_new_window(cell);
+        }
         let request = status.and_then(|st| st.get("multiviewRequest"));
         let seq = request.and_then(|r| r.get("seq")).and_then(Value::as_u64).unwrap_or(0);
         let action = {
@@ -373,6 +396,26 @@ impl Multiview {
             }
             _ => {}
         }
+    }
+
+    /// A cell's game window opens behind the launcher (Windows gives a new window of a process in the
+    /// background no place above the one in front): once it shows, the games go above Multiview. Once per
+    /// process (a new one when the cell's engine restarts).
+    fn raise_new_window(&self, cell: usize) {
+        let Some(pid) = self.0.parts.dolphin.playback_pid(CELL_IDS[cell]) else { return };
+        {
+            let state = self.0.state.lock().unwrap();
+            if state.raised_pid[cell] == Some(pid) || state.layout.is_none() || state.drag.is_some() {
+                return;
+            }
+        }
+        match self.0.window.game_window_shown(pid) {
+            Some(false) => return,
+            Some(true) => LOG.info(format!("multiview: cell {}'s game window showed; the games go on top", cell + 1)),
+            None => {}
+        }
+        self.0.state.lock().unwrap().raised_pid[cell] = Some(pid);
+        self.raise_games();
     }
 
     fn drag_start(&self, uid: Uid, stream: Value) -> bool {
@@ -425,9 +468,9 @@ impl Multiview {
 
     /// Something shown changed: the window's page and Spectate's are told.
     fn changed(&self) {
-        let cells: Vec<Value> = self.0.cells.iter().map(|client| cell_view(&client.get_state())).collect();
         let view = {
             let state = self.0.state.lock().unwrap();
+            let cells: Vec<Value> = self.0.cells.iter().zip(&state.refused).map(|(client, refused)| cell_view(&client.get_state(), refused.as_deref())).collect();
             if state.layout.is_none() {
                 return self.0.events.emit(MULTIVIEW_STATE_CHANGED_EVENT, json!({ "state": { "open": false } }));
             }
@@ -477,10 +520,14 @@ impl Multiview {
     }
 }
 
-/// A cell as the window's page draws it: empty, or its players' names (teams: joined).
-fn cell_view(state: &SpectateState) -> Value {
+/// A cell as the window's page draws it: empty (with why its last game was refused, if it was), or its
+/// players' names (teams: joined).
+fn cell_view(state: &SpectateState, refused: Option<&str>) -> Value {
     if state.status == SpectateStatus::Idle {
-        return json!({ "filled": false });
+        return match refused.filter(|r| !r.is_empty()) {
+            Some(message) => json!({ "filled": false, "message": message }),
+            None => json!({ "filled": false }),
+        };
     }
     json!({ "filled": true, "names": sides(&state.entry).join(" vs ") })
 }
@@ -526,6 +573,9 @@ mod tests {
         closed: Vec<String>,
         above: Vec<bool>,
         shown: Vec<Value>,
+        pids: HashMap<String, u32>,
+        window_shown: bool,
+        raised: Vec<Vec<u32>>,
     }
 
     #[derive(Clone, Default)]
@@ -560,6 +610,9 @@ mod tests {
             self.0.lock().unwrap().windows.insert(id.to_owned(), window);
             Box::pin(async {})
         }
+        fn playback_pid(&self, id: &str) -> Option<u32> {
+            self.0.lock().unwrap().pids.get(id).copied()
+        }
     }
 
     impl SpectateSettings for Stand {
@@ -583,8 +636,12 @@ mod tests {
         fn show(&self, view: Value) {
             self.0.lock().unwrap().shown.push(view);
         }
-        fn raise_games(&self, _pids: &[u32]) -> bool {
+        fn raise_games(&self, pids: &[u32]) -> bool {
+            self.0.lock().unwrap().raised.push(pids.to_vec());
             true
+        }
+        fn game_window_shown(&self, _pid: u32) -> Option<bool> {
+            Some(self.0.lock().unwrap().window_shown)
         }
     }
 
@@ -657,6 +714,35 @@ mod tests {
         // The window closed: every cell's game closed, every window file gone.
         assert_eq!(w.closed.len(), 1 + CELLS);
         assert!(w.windows.values().all(Option::is_none));
+    }
+
+    #[tokio::test]
+    async fn a_game_window_goes_on_top_once_it_shows() {
+        let stand = Stand::default();
+        let m = multiview(&stand);
+        m.set_cells(Some(layout()));
+        let status = json!({});
+        // Its process runs, its window isn't there yet: nothing raised.
+        stand.0.lock().unwrap().pids.insert("multiview-3".to_owned(), 41);
+        m.on_status(2, Some(&status));
+        assert!(stand.0.lock().unwrap().raised.is_empty());
+        // The window shows: raised, once.
+        stand.0.lock().unwrap().window_shown = true;
+        m.on_status(2, Some(&status));
+        m.on_status(2, Some(&status));
+        assert_eq!(stand.0.lock().unwrap().raised.len(), 1);
+        // A new process for the cell (its engine restarted): raised again.
+        stand.0.lock().unwrap().pids.insert("multiview-3".to_owned(), 42);
+        m.on_status(2, Some(&status));
+        assert_eq!(stand.0.lock().unwrap().raised.len(), 2);
+    }
+
+    #[test]
+    fn a_refused_game_says_why_in_its_empty_cell() {
+        let idle = SpectateState::idle();
+        assert_eq!(cell_view(&idle, None), json!({ "filled": false }));
+        assert_eq!(cell_view(&idle, Some("")), json!({ "filled": false }));
+        assert_eq!(cell_view(&idle, Some("No.")), json!({ "filled": false, "message": "No." }));
     }
 
     #[test]

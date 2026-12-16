@@ -34,6 +34,7 @@ Home > Spectate's **Multiview** button opens it (pressed while it is open), 1280
 - A Spectate row (or the featured game) dragged with the mouse from the main window onto a cell: the cell watches that stream. The drag is the page's pointer, held by the row (`use_multiview.ts`), not the system's drag and drop (two web views of two windows); the cell is the one under the pointer when the button is let go, read by the app (`cursor_position`).
 - While a row is dragged Multiview is above every window (always on top), so its cells show and the one under the pointer lights up (polled every 50 ms). After the drop it goes back under the games.
 - A drop on a cell with a game replaces it (the same playback process switches stream). A stream already in another cell stays there.
+- A game the cell can't play (its mod's card missing, the game over) leaves the cell empty with the refusal's message at its bottom, until the cell watches another game or is cleared.
 - A drag needs 6 px of movement; less is the row's click (watch in the playback window, as before).
 - Not built: dragging one cell onto another (a game's window covers its cell, so there is nothing of Multiview's to grab).
 
@@ -55,6 +56,7 @@ Each cell's game reads `<comm>.window.json` (`ReplayPlayback.h` `WindowPlacement
 - `multiview`: the window has no frame (Dolphin: `Qt::FramelessWindowHint`, render-to-main ignored; recomp: `SDL_SetWindowBordered(false)`), and its place is never saved as the window's own.
 - `raise`: a count; when it changes the game puts its window on top without taking the keyboard.
 - Windows: when Multiview gets the keyboard the launcher itself puts the games' windows (found by process id) back above it, the zoomed one last. Elsewhere the games do it themselves from `raise`.
+- Windows: a cell's game window opens behind the launcher (Windows gives no place in front to a new window of a process in the background), so the launcher also puts the games on top as soon as a cell's new game process shows its window (checked at each status read; once per process). Its raise goes through the topmost band and back out (`HWND_TOPMOST`, then `HWND_NOTOPMOST`): `HWND_TOP` alone left the game under the window in front.
 - Not built: minimizing Multiview leaves the games where they are.
 
 ### 2.6 Scoreboards
