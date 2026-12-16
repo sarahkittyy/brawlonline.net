@@ -205,7 +205,7 @@ jobs:
         run: |
           # Dolphin's Linux build dependencies (dolphin/Tools/docker/linux-build.Dockerfile) and
           # qmake6 for linuxdeploy's Qt plugin; the launcher's (WebKitGTK 4.1, GTK 3, libsoup 3,
-          # src-tauri/UNIX_BUILD.md) and what packaging/linux copies into the AppImage for a system without
+          # src-tauri/packaging/linux/README.md) and what packaging/linux copies into the AppImage for a system without
           # WebKitGTK (its README.md, "Building"). Our own self-hosted runners have them in their image.
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends \
@@ -371,7 +371,7 @@ jobs:
         run: |
           # Dolphin's Linux build dependencies (dolphin/Tools/docker/linux-build.Dockerfile) and
           # qmake6 for linuxdeploy's Qt plugin; the launcher's (WebKitGTK 4.1, GTK 3, libsoup 3,
-          # src-tauri/UNIX_BUILD.md) and what packaging/linux copies into the AppImage for a system without
+          # src-tauri/packaging/linux/README.md) and what packaging/linux copies into the AppImage for a system without
           # WebKitGTK (its README.md, "Building"). Our own self-hosted runners have them in their image.
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends \

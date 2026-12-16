@@ -124,9 +124,9 @@ fn never<T: Send + 'static>() -> BoxFuture<'static, T> {
 }
 
 /// The Settings file as the second start sees it: read and `setSync` as always, `set` never done.
-struct SecondStartSettings(ppo_settings::electron_settings::ElectronSettings);
+struct SecondStartSettings(ppo_settings::settings_file::SettingsFile);
 
-impl ppo_settings::electron_settings::SettingsStore for SecondStartSettings {
+impl ppo_settings::settings_file::SettingsStore for SecondStartSettings {
     fn get_sync(&self) -> Result<ppo_common::js_value::JsValue, ppo_settings::SettingsError> {
         self.0.get_sync()
     }
@@ -182,7 +182,7 @@ pub fn install(registry: &mut Registry, events: Events, s: &Arc<HostServices>, f
     let settings = match start {
         Start::First => SettingsManager::new(&app, events.clone())?,
         Start::Second => SettingsManager::with_store(
-            Arc::new(SecondStartSettings(ppo_settings::electron_settings::ElectronSettings::new(&app.paths.user_data))),
+            Arc::new(SecondStartSettings(ppo_settings::settings_file::SettingsFile::new(&app.paths.user_data))),
             ppo_settings::default_settings::default_app_settings(&app),
             events.clone(),
         )?,

@@ -259,7 +259,7 @@ fn a_full_log_becomes_the_old_log() {
 }
 
 // Windows' answer: the golden file was made on Windows, and the end that is kept is the file's last
-// bytes, so with one-byte line ends it starts two bytes earlier in the text (UNIX_BUILD.md).
+// bytes, so with one-byte line ends it starts two bytes earlier in the text (packaging/linux/README.md).
 #[cfg(windows)]
 #[test]
 fn a_log_that_cannot_take_its_old_name_keeps_its_end() {

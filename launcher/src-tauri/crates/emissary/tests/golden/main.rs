@@ -159,7 +159,7 @@ fn pure() {
 /// channels (answers, state events, log, settings calls, current.json as written).
 // Windows' answer: the stand-in releases of the golden run hold Windows downloads only, so on macOS
 // and Linux the install finds no download for this computer and every later step differs; the
-// paths in the answers have Windows' separator too (UNIX_BUILD.md).
+// paths in the answers have Windows' separator too (packaging/linux/README.md).
 #[cfg(windows)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn endpoints() {

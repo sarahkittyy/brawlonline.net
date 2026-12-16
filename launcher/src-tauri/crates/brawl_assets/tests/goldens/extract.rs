@@ -630,7 +630,7 @@ fn the_look_is_extracted_as_recorded() {
             }
             if case["fn"] == "source" {
                 // The case rules of the file system: a name asked in capitals ("MENU2/A.PAC") is the
-                // file on Windows and macOS, and no file on Linux (UNIX_BUILD.md).
+                // file on Windows and macOS, and no file on Linux (packaging/linux/README.md).
                 let other_case = case["in"].to_string().contains("MENU2/A.PAC");
                 source(&sources, case).filter(|_| {
                     let windows = cfg!(target_os = "linux") && other_case;

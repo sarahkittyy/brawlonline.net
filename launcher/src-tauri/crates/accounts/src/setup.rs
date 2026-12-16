@@ -65,7 +65,7 @@ pub fn setup(registry: &mut Registry, _events: Events, deps: AccountsSetup) -> A
     // `first, |m, p| call`: the endpoint's handler, with the manager and the payload. `first` is the
     // first field the handler reads: no payload or null is the TypeError naming it ("Cannot
     // destructure property ..."). A BigInt in the payload is an error after the handler ran (the
-    // payload's hash, as utils/ipc.ts makes it, cannot be made).
+    // payload's JSON check after the handler, js_payload::hashed, fails).
     macro_rules! endpoint {
         ($channel:expr, $first:expr, |$m:ident, $p:ident| $call:expr) => {{
             let manager = manager.clone();

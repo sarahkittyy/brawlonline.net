@@ -1,5 +1,5 @@
-// A stand-in for DolphinTool's sdhash and sdcompare in sd_listing's golden test (sd_listing.golden.ts and
-// sd_listing.rs). It runs as `node <sdhash|sdcompare> ...` with NODE_OPTIONS="--require <this file>", and exits
+// A stand-in for DolphinTool's sdhash and sdcompare in sd_listing's golden test
+// (sd_listing.rs). It runs as `node <sdhash|sdcompare> ...` with NODE_OPTIONS="--require <this file>", and exits
 // before Node looks for the module named by the subcommand. The card argument (-i) names what it does.
 const fs = require("fs");
 const path = require("path");

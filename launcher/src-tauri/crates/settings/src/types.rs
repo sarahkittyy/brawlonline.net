@@ -1,6 +1,6 @@
 //! The settings' shape (the page's are launcher/src/settings/types.ts).
 //!
-//! The settings' shape. The fields are in the order `default_settings.ts` writes them: that is the
+//! The settings' shape. The fields are in the order of the defaults (default_settings.rs): that is the
 //! order of the object the page is given (`getAppSettingsSync`).
 //!
 //! The Settings file is the player's and can hold anything, so these structs are a **reading** of the
@@ -361,7 +361,7 @@ pub struct SettingsSchema {
     pub discord_buttons: bool,
 }
 
-/// Every key of [`SettingsSchema`] as the page names it, in `default_settings.ts`'s order: the
+/// Every key of [`SettingsSchema`] as the page names it, in the defaults' order (default_settings.rs): the
 /// settings nested under "settings" in the stored object.
 pub const SETTINGS_KEYS: [&str; 50] = [
     "isoPath",

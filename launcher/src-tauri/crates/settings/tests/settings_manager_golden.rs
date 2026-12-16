@@ -10,7 +10,7 @@
 
 use ppo_ipc::{Events, RecordedEvents};
 use ppo_settings::default_settings::default_app_settings_at;
-use ppo_settings::electron_settings::ElectronSettings;
+use ppo_settings::settings_file::SettingsFile;
 use ppo_settings::js_value::JsValue;
 use ppo_settings::{SettingUpdate, SettingsManager};
 use serde_json::{json, Value};
@@ -196,7 +196,7 @@ fn settings_manager_golden() {
         let events: Arc<Mutex<Vec<Value>>> = Arc::default();
 
         let start = |run: &mut Run, want: &Value, what: &str| -> Option<SettingsManager> {
-            match SettingsManager::with_store(Arc::new(ElectronSettings::new(&dir)), defaults.clone(), Events::new(told.clone())) {
+            match SettingsManager::with_store(Arc::new(SettingsFile::new(&dir)), defaults.clone(), Events::new(told.clone())) {
                 Err(err) => {
                     run.same(&format!("{what}: error"), places.clean(&err.to_string()), want["error"].as_str().unwrap_or("(none)").to_owned());
                     run.same_file(&format!("{what}: file"), &file, &want["file"]);

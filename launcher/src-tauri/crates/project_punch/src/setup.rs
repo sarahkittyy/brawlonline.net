@@ -106,7 +106,7 @@ fn tag(v: &JsValue) -> Option<&str> {
     }
 }
 
-/// The IPC wrapper (utils/ipc.ts): after the handler answered, the payload is written with
+/// The IPC wrapper (ppo_common::js_payload::hashed): after the handler answered, the payload is written with
 /// `JSON.stringify` for its hash, which throws for a BigInt anywhere in it or an object that
 /// contains itself (whichever it meets first); the endpoint then rejects with that, after what the
 /// handler did. It writes `payload || {}`: a payload of 0n is written as `{}`, no error.

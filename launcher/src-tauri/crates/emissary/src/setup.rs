@@ -310,7 +310,7 @@ async fn auto_update(h: &EmissaryHandle, last_auto_update: &mut f64) {
 /// The four endpoints. Each takes its payload as the bridge sent it (`handle_wire`), any value
 /// (ppo_common::js_payload): getState destructures `refresh` (no payload or null rejects with V8's
 /// TypeError before the add-on is made), and every endpoint rejects with the IPC hash's error
-/// (utils/ipc.ts) for a BigInt in its payload after what it did.
+/// (ppo_common::js_payload::hashed) for a BigInt in its payload after what it did.
 fn register(registry: &mut Registry, handle: &EmissaryHandle) {
     let h = handle.clone();
     registry.handle_wire(EMISSARY_GET_STATE, move |raw: Value| {

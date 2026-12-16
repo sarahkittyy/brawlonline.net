@@ -10,7 +10,7 @@ The page began as a fork of the [Slippi Launcher](https://github.com/project-sli
 
 - `src-tauri/`: the app, in Rust on [Tauri](https://tauri.app). The window is the system's web view (WebView2 on Windows, WKWebView on macOS, WebKitGTK on Linux). Every service the page uses (accounts, Dolphin, replays, settings, the social stream, the launcher's own update) is a crate under `src-tauri/crates/`. See [src-tauri/README.md](src-tauri/README.md).
 - `src/renderer/`: the page, React and TypeScript.
-- `src/tauri/bridge/`: the script that runs in the page before its own and gives it `window.electron`, the API the page calls (`src/main/preload.ts`); every call goes to the app's Rust handlers. `src/*/ipc.ts` and `src/*/api.ts` name the endpoints and their payloads.
+- `src/tauri/bridge/`: the script that runs in the page before its own and gives it `window.launcher`, the API the page calls (`src/main/preload.ts`); every call goes to the app's Rust handlers. `src/*/ipc.ts` and `src/*/api.ts` name the endpoints and their payloads.
 
 ## Game assets are never bundled
 

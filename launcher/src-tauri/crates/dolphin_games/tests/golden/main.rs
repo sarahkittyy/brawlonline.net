@@ -33,7 +33,7 @@ impl Diffs {
         // The golden files were recorded on Windows: an answer that holds a path with Windows'
         // separator after a masked folder (`<dir>\\x`) is Windows' answer, not this system's. On
         // macOS and Linux such a case is let through when it differs, and printed
-        // (launcher/src-tauri/UNIX_BUILD.md).
+        // (launcher/src-tauri/packaging/linux/README.md).
         if got != want && cfg!(not(windows)) && want.contains(">\\\\") {
             eprintln!("not compared on this system (Windows' answer): {case}: {what}");
             return;

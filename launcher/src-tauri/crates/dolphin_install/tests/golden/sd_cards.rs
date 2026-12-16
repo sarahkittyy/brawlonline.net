@@ -127,7 +127,7 @@ impl Ctx {
             let got = self.steps.get(i).unwrap_or_else(|| panic!("no step {}", want["name"]));
             // The case rules of Windows' file system: "patchImage: protected" names the card in capitals,
             // which is the card on Windows (and macOS) and another path on Linux, so there the file is
-            // written and the card of the next two steps is not the golden file's (UNIX_BUILD.md).
+            // written and the card of the next two steps is not the golden file's (packaging/linux/README.md).
             let after_protected = ["patchImage: a bad name", "patchImage: too large"].iter().any(|n| want["name"] == *n);
             if cfg!(target_os = "linux") && after_protected && whole_numbers(got.clone()) != whole_numbers(want.clone()) {
                 eprintln!("not compared on this system (Windows' answer): {}", want["name"]);

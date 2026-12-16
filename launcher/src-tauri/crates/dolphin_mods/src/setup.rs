@@ -275,7 +275,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
     // Brawl Online's own P+ follows the Brawl disc and P+'s install (the tab asks again when either changes).
     // Each endpoint takes its payload as the page sent it, whatever it is (payload.rs): read as the
     // handler's destructuring and the manager's code read it, and after an answer, written for
-    // utils/ipc.ts's hash (a BigInt in it fails the call).
+    // the wrapper's hash (a BigInt in it fails the call).
     let m = mods.clone();
     registry.handle_wire(MODS_GET_STATE, move |raw: Value| {
         let m = m.clone();

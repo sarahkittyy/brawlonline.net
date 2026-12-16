@@ -1,5 +1,5 @@
 //! The launcher's settings: their shape and defaults ([`types`], [`default_settings`]), the Settings
-//! file ([`electron_settings`]), the [`SettingsManager`] every module reads and changes them through,
+//! file ([`settings_file`]), the [`SettingsManager`] every module reads and changes them through,
 //! what a changed setting does besides being stored ([`setup`]) and the page's two endpoints
 //! ([`ipc`]).
 //!
@@ -84,7 +84,7 @@
 //! payloads, recorded on Windows) run on Windows only: they hold Windows paths and error texts.
 
 pub mod default_settings;
-pub mod electron_settings;
+pub mod settings_file;
 pub mod ipc;
 pub mod settings_manager;
 pub mod setup;
@@ -94,7 +94,7 @@ pub mod types;
 // this crate's), given on under this crate's names for its users.
 pub use ppo_common::{js_json, js_value, lodash};
 
-pub use electron_settings::SettingsError;
+pub use settings_file::SettingsError;
 pub use settings_manager::{Saved, SettingChangeEvent, SettingsManager, Unsubscribe};
 pub use setup::{setup, DolphinInstallationForSettings, DolphinManagerForSettings, InputDelayForGame, SettingsSetup, WithOwnReplayFolder};
 pub use types::{AppSettings, SettingUpdate, SettingsSchema};

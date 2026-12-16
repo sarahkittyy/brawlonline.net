@@ -411,7 +411,7 @@ fn fat_images_are_built_read_and_written_as_recorded() {
                 if cfg!(not(windows)) && name == "folder" {
                     // Windows' answer: libuv on Windows opens a folder for writing and fails at the read;
                     // on macOS and Linux the open fails (EISDIR, "open '<path>'"). Not compared there
-                    // (UNIX_BUILD.md).
+                    // (packaging/linux/README.md).
                     let drop_writable = |text: &str| {
                         let mut v: Value = serde_json::from_str(text).unwrap();
                         v.as_object_mut().unwrap().remove("writable");

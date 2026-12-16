@@ -55,7 +55,7 @@ impl Diffs {
         // The golden file was recorded on Windows: an answer that holds a path
         // with Windows' separator after a masked folder (`<dir>\\x`) is Windows' answer, not this
         // system's. On macOS and Linux such a check is let through when it differs, and printed
-        // (UNIX_BUILD.md).
+        // (packaging/linux/README.md).
         if g != w && cfg!(not(windows)) && w.contains(">\\\\") {
             eprintln!("not compared on this system (Windows' answer): {case}");
             return;

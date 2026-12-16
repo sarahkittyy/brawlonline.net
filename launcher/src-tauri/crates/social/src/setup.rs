@@ -52,7 +52,7 @@ fn destructure<'a>(payload: &'a Value, first: &str) -> IpcResult<&'a Value> {
     Ok(payload)
 }
 
-/// A main endpoint's handler as the IPC wrapper (utils/ipc.ts) runs it: after the handler, the payload is
+/// A main endpoint's handler as the IPC wrapper (ppo_common::js_payload::hashed) runs it: after the handler, the payload is
 /// written as JSON for its hash, which fails for a BigInt in it (the handler has run by then).
 fn handle<F, Fut>(registry: &mut Registry, channel: &str, handler: F)
 where

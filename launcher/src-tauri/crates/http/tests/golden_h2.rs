@@ -11,7 +11,7 @@ mod common;
 
 use common::h2_server::H2Server;
 use common::*;
-use ppo_http::electron_net::{Api, NetCall, NetSession};
+use ppo_http::chromium_net::{Api, NetCall, NetSession};
 use ppo_http::undici::Redirect;
 use ppo_http::{AbortController, Signal, Trust};
 use serde_json::{json, Value};

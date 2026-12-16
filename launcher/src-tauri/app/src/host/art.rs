@@ -30,7 +30,7 @@
 use futures::future::BoxFuture;
 use ppo_dolphin_base::error::{DolphinError, DolphinResult};
 use ppo_dolphin_base::search_game_art::{ArtImage, ArtResponse, SearchGameArtHost};
-use ppo_http::electron_net::{Api, NetCall, NetSession};
+use ppo_http::chromium_net::{Api, NetCall, NetSession};
 use ppo_http::{Signal, Trust};
 
 /// A decoded picture: RGBA, colours premultiplied by alpha (Skia's N32 premul).

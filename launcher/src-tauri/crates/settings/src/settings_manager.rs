@@ -10,7 +10,7 @@
 //! only waits for the Settings file; dropping it does not stop the save.
 
 use crate::default_settings::default_app_settings;
-use crate::electron_settings::{ElectronSettings, SettingsError, SettingsStore};
+use crate::settings_file::{SettingsFile, SettingsError, SettingsStore};
 use crate::ipc::{SettingChanged, SETTING_CHANGED_EVENT};
 use crate::js_value::{JsObject, JsValue, OBJECT_PROTOTYPE_KEYS};
 use crate::lodash;
@@ -185,7 +185,7 @@ impl SettingsManager {
     /// The launcher's manager, on `<userData>/Settings`. An error (a Settings file that is not JSON,
     /// or that cannot be written when the start's fixes save) stops the launcher.
     pub fn new(app: &AppInfo, events: Events) -> Result<Self, SettingsError> {
-        Self::with_store(Arc::new(ElectronSettings::new(&app.paths.user_data)), default_app_settings(app), events)
+        Self::with_store(Arc::new(SettingsFile::new(&app.paths.user_data)), default_app_settings(app), events)
     }
 
     /// The manager on another store and with the defaults given (tests).

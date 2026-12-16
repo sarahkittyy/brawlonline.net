@@ -62,7 +62,7 @@ fn success() -> Value {
     json!({ "success": true })
 }
 
-/// The wrapper around a handler (as the page's utils/ipc.ts has it): the payload as the page sent it (the bridge's value, any
+/// The wrapper around a handler (ppo_common::js_payload): the payload as the page sent it (the bridge's value, any
 /// value at all: `handle_wire`), and after the handler's answer the payload's hash, whose `JSON.stringify` rejects a
 /// BigInt or an object that contains itself (ppo-common's `js_payload::hashed`).
 fn handle<O, F, Fut>(registry: &mut Registry, channel: &str, handler: F)

@@ -158,8 +158,8 @@ mod golden {
         golden()["channels"].as_array().unwrap().iter().filter(|step| step["channel"] == channel).cloned().collect()
     }
 
-    /// What the page gets after the handler answered: the bridge's hash of the payload can still
-    /// reject (src/utils/ipc.ts' JSON.stringify), else the answer.
+    /// What the page gets after the handler answered: the endpoint wrapper's JSON check of the
+    /// payload can still reject (a BigInt or a cycle in it), else the answer.
     fn after_hash(payload: &JsValue, answer: Value) -> Value {
         match js_payload::json_failure(payload) {
             Some(err) => json!({ "error": err.js_string() }),

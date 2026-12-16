@@ -247,7 +247,7 @@ impl Registry {
     }
 }
 
-/// Where events for the page go: every window (utils/ipc.ts `notifyAll`).
+/// Where events for the page go: every window.
 pub trait EventSink: Send + Sync {
     fn emit(&self, channel: &str, payload: Value);
 }

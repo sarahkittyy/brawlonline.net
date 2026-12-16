@@ -201,7 +201,7 @@ window while it runs when the launcher has none.
 
 ## Behaviours to know
 
-- Endpoints take the bridge's value as it came, with V8's destructuring errors and utils/ipc.ts's
+- Endpoints take the bridge's value as it came, with V8's destructuring errors and the endpoint wrapper's
   BigInt error after the work. `checkValidIso` with a path that is no text answers "UNVALIDATED"; a
   relative path's error names the resolved path. `sendBugReport` hands uid and description on as they
   came (`AccountsForMain::send_bug_report_values`).

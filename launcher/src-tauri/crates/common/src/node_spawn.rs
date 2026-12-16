@@ -136,15 +136,15 @@ pub fn node_env_pairs(env: &[(String, String)]) -> Vec<(String, String)> {
 /// `String(process.env.XDG_CURRENT_DESKTOP)`, so `"undefined"` on Windows, whatever the variable
 /// was. Electron set it in earlier launchers, so the programs the launcher starts have always seen it
 /// (tests/golden/node_exec.json).
-pub fn electron_env_additions() -> Vec<(String, String)> {
+pub fn child_env_additions() -> Vec<(String, String)> {
     let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "undefined".to_owned());
     vec![("ORIGINAL_XDG_CURRENT_DESKTOP".to_owned(), desktop)]
 }
 
-/// Puts [`electron_env_additions`] into the launcher's own environment: the app calls it first
+/// Puts [`child_env_additions`] into the launcher's own environment: the app calls it first
 /// thing, before any thread starts.
-pub fn init_electron_env() {
-    for (name, value) in electron_env_additions() {
+pub fn init_child_env() {
+    for (name, value) in child_env_additions() {
         std::env::set_var(name, value);
     }
 }

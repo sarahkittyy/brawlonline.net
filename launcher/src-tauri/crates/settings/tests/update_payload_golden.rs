@@ -6,7 +6,7 @@
 
 use ppo_ipc::{Events, RecordedEvents, Registry};
 use ppo_settings::default_settings::default_app_settings_at;
-use ppo_settings::electron_settings::ElectronSettings;
+use ppo_settings::settings_file::SettingsFile;
 use ppo_settings::js_value::JsValue;
 use ppo_settings::setup::handle_update_settings;
 use ppo_settings::SettingsManager;
@@ -58,7 +58,7 @@ async fn update_payload_golden() {
         let dir = root.join(format!("profile-{index}"));
         fs::create_dir_all(&dir).unwrap();
         let told = RecordedEvents::new();
-        let manager = SettingsManager::with_store(Arc::new(ElectronSettings::new(&dir)), defaults.clone(), Events::new(told.clone())).unwrap();
+        let manager = SettingsManager::with_store(Arc::new(SettingsFile::new(&dir)), defaults.clone(), Events::new(told.clone())).unwrap();
         let mut registry = Registry::new();
         handle_update_settings(&mut registry, manager.clone());
 

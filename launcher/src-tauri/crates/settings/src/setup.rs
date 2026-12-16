@@ -299,7 +299,7 @@ pub fn setup(registry: &mut Registry, deps: SettingsSetup) {
 /// - anything else `for...of` goes through (a text by its characters, a Map by its entries, a Set, a typed array)
 ///   gives its items as updates; an item's `key` and `value` are its own properties (a primitive's, a list's are
 ///   undefined), the key any value (`PageUpdate`), and the windows are told `updates` as it was sent;
-/// - after the handler, the payload is written as JSON for its hash (utils/ipc.ts): a BigInt in it rejects then, the
+/// - after the handler, the payload is written as JSON for its hash (js_payload::hashed): a BigInt in it rejects then, the
 ///   change made and saved.
 ///
 /// Also: a key that is a RegExp, a wrapper object or a Date is its `String()` (a RegExp "/a.b/gi" is the path `"/a"`
@@ -315,7 +315,7 @@ pub fn handle_update_settings(registry: &mut Registry, settings: SettingsManager
         async move {
             let (updates, sent) = updates_of(&payload, &settings)?;
             settings.update_settings_from_page(updates, sent).await?;
-            // The IPC hash (utils/ipc.ts): JSON.stringify of the payload throws for a BigInt and for a cycle.
+            // The IPC hash: JSON.stringify of the payload throws for a BigInt and for a cycle.
             ppo_common::js_payload::hashed(&JsValue::from_wire(&payload), Success::OK)
         }
     });
@@ -815,7 +815,7 @@ fn list_own_replay_folder(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::electron_settings::SettingsStore;
+    use crate::settings_file::SettingsStore;
     use crate::settings_manager::tests::defaults;
     use crate::test_support::log_lock;
     use crate::SettingUpdate;

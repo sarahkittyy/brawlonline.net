@@ -257,7 +257,7 @@ async fn golden_starts_and_collects_as_node() {
     }
     // The launcher's own process: what it adds to its environment, and a child given it.
     let launcher = &g["electron"];
-    let added: Vec<Value> = node_spawn::electron_env_additions().into_iter().map(|(k, v)| json!([k, v])).collect();
+    let added: Vec<Value> = node_spawn::child_env_additions().into_iter().map(|(k, v)| json!([k, v])).collect();
     if let Some(difference) = ppo_common::testing::json_difference(&json!(added), &launcher["electronAdded"]) {
         failures.push(format!("the launcher's additions to its environment: {difference}"));
     }

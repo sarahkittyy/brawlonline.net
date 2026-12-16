@@ -9,7 +9,7 @@
 use super::rules::{create_http_error, safe_stringify_json, CodedError, DownloadProgress, ProgressCallbackTransform};
 use super::js_value::{JsObject, JsValue};
 use base64_engine::encode as base64;
-use ppo_http::electron_net::{Api, NetCall, NetResponse, NetSession};
+use ppo_http::chromium_net::{Api, NetCall, NetResponse, NetSession};
 use ppo_http::undici::Redirect;
 use ppo_http::{HttpError, Trust};
 use sha2::{Digest, Sha256, Sha512};
@@ -165,7 +165,7 @@ impl HttpExecutor {
     /// The headers electron-updater sets on the request (`setHeader`, in this order): the given ones, then
     /// `configureRequestOptions`' `User-Agent` (unless given) and `Cache-Control`. Chromium adds `Host`,
     /// `Connection`, the `Sec-Fetch-*` lines, `Accept-Encoding` and `Accept-Language` around them
-    /// (ppo-http's Chromium net, `ppo_http::electron_net`).
+    /// (ppo-http's Chromium net, `ppo_http::chromium_net`).
     pub fn request_headers(&self, given: &[(String, String)]) -> Vec<(String, String)> {
         let mut headers: Vec<(String, String)> = given.to_vec();
         if !given.iter().any(|(k, _)| k == "User-Agent") {

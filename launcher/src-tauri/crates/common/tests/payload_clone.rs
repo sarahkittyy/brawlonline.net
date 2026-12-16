@@ -4,7 +4,7 @@
 //! `Registry::handle_wire` reads it (`JsValue::from_wire`), described as the recording describes a
 //! value, and compared.
 //!
-//! Each case's hash (what utils/ipc.ts's `JSON.stringify` of the payload throws after the handler:
+//! Each case's hash (what the endpoint wrapper's `JSON.stringify` of the payload throws after the handler:
 //! a BigInt's error, a cycle's lines) is compared with `js_payload::json_failure` of the same value.
 //!
 //! What the bridge gives otherwise, each checked as named below: a hole in a list made in the preload
@@ -120,7 +120,7 @@ fn a_handler_reads_every_kind_of_payload_as_the_page_sends_it() {
             if got.to_string() != want.to_string() {
                 wrong.push(format!("{what}:\n   got: {got}\n  want: {want}"));
             }
-            // utils/ipc.ts's hash after the handler: what it throws, as js_payload::hashed throws it.
+            // The wrapper's hash after the handler: what it throws, as js_payload::hashed throws it.
             let hash = js_payload::json_failure(&value).map(|err| err.js_string());
             if hash.as_deref() != expected.get("hash").and_then(Value::as_str) {
                 wrong.push(format!("{what}: the hash throws {hash:?}, expected {:?}", expected.get("hash")));

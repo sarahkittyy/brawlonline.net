@@ -213,7 +213,7 @@ fn brief(v: &Value) -> String {
 /// The golden files were recorded on Windows. An expected answer that holds a
 /// path with Windows' separator after a masked folder (`<tmp>\\x`) is Windows' answer, not this
 /// system's: on macOS and Linux a case that differs is let through when its answer is one, and its
-/// input printed (UNIX_BUILD.md).
+/// input printed (packaging/linux/README.md).
 #[allow(dead_code)]
 pub fn windows_answer(case: &Value, expected: &Value) -> bool {
     if cfg!(windows) {

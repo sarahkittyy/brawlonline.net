@@ -6,7 +6,7 @@
 //! it uses (no cookies, IndexedDB, sessionStorage or caches). Earlier launcher versions ran the page
 //! in Chromium, which kept it in `<userData>/Local Storage/leveldb`; the web view keeps it in its
 //! own profile (WebView2: `<userData>/webview/EBWebView/Default/Local Storage/leveldb`), empty at
-//! its first start. The page's preload (src/main/preload.ts, run by the bridge) asks
+//! its first start. The page's API (src/main/preload.ts, built into the bridge) asks
 //! `takeLegacyLocalStorage` once, at app://launcher, before any page script, and writes what it gets
 //! into its localStorage if that is still empty. This answers it with:
 //!

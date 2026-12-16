@@ -233,7 +233,7 @@ pub fn has_bigint(v: &JsValue) -> bool {
     }
 }
 
-/// utils/ipc.ts's wrapper: after the handler answered, the payload is written with
+/// The endpoints' wrapper (ppo_common::js_payload::hashed): after the handler answered, the payload is written with
 /// `JSON.stringify` for its hash, which throws for a BigInt anywhere in it; the endpoint then
 /// rejects with that. It writes `payload || {}`: a falsy payload (0n) is written as `{}`, no error.
 pub fn hashed<T>(payload: &JsValue, answer: T) -> Result<T, IpcError> {

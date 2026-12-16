@@ -5,7 +5,7 @@
 mod common;
 
 use common::*;
-use ppo_http::electron_net::{Api, NetCall, NetSession};
+use ppo_http::chromium_net::{Api, NetCall, NetSession};
 use ppo_http::undici::Redirect;
 use ppo_http::{Signal, Trust};
 use serde_json::{json, Value};

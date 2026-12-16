@@ -10,7 +10,7 @@
 
 pub mod conn;
 pub mod decode;
-pub mod electron_net;
+pub mod chromium_net;
 pub mod errno;
 pub mod error;
 pub mod exchange;

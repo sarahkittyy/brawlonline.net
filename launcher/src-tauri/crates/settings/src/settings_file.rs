@@ -70,7 +70,7 @@ impl From<SettingsError> for IpcError {
 }
 
 /// The Settings file's store, as far as the SettingsManager calls it. The launcher's is
-/// [`ElectronSettings`]; a test's can hold each save back as a busy disk does.
+/// [`SettingsFile`]; a test's can hold each save back as a busy disk does.
 pub trait SettingsStore: Send + Sync + 'static {
     /// `electronSettings.getSync()`: everything stored.
     fn get_sync(&self) -> Result<JsValue, SettingsError>;
@@ -83,7 +83,7 @@ pub trait SettingsStore: Send + Sync + 'static {
 
 /// The Settings file of a profile folder.
 #[derive(Debug, Clone)]
-pub struct ElectronSettings {
+pub struct SettingsFile {
     /// `app.getPath("userData")`.
     dir: String,
 }
@@ -93,7 +93,7 @@ pub const FILE_NAME: &str = "Settings";
 /// `config.numSpaces`, used since `prettify` is on.
 const NUM_SPACES: usize = 2;
 
-impl ElectronSettings {
+impl SettingsFile {
     pub fn new(user_data: impl AsRef<Path>) -> Self {
         Self { dir: user_data.as_ref().to_string_lossy().into_owned() }
     }
@@ -166,7 +166,7 @@ impl ElectronSettings {
     }
 }
 
-impl SettingsStore for ElectronSettings {
+impl SettingsStore for SettingsFile {
     fn get_sync(&self) -> Result<JsValue, SettingsError> {
         self.load_settings(true)
     }
@@ -193,7 +193,7 @@ mod tests {
     use super::*;
     use crate::test_support::scratch;
 
-    fn text(store: &ElectronSettings) -> String {
+    fn text(store: &SettingsFile) -> String {
         fs::read_to_string(store.file()).unwrap()
     }
 
@@ -207,7 +207,7 @@ mod tests {
     fn a_profile_without_settings_gets_an_empty_file_and_its_folder() {
         let root = scratch("es-new");
         let dir = root.join("deep").join("userData");
-        let store = ElectronSettings::new(&dir);
+        let store = SettingsFile::new(&dir);
         assert_eq!(store.get_sync().unwrap(), JsValue::Object(JsObject::new()));
         assert_eq!(text(&store), "{}");
         assert_eq!(names(&dir), ["Settings"]);
@@ -217,7 +217,7 @@ mod tests {
     #[test]
     fn a_change_rewrites_the_whole_file_and_keeps_what_it_does_not_know() {
         let root = scratch("es-set");
-        let store = ElectronSettings::new(&root);
+        let store = SettingsFile::new(&root);
         fs::write(store.file(), "{\"later\":{\"b\":1,\"a\":[1,2]},\n\n\"settings\":{\"potatoMode\":false,\"unknown\":\"kept\"}}").unwrap();
         store.set_sync("settings.potatoMode", &JsValue::Bool(true)).unwrap();
         futures::executor::block_on(store.set("settings.isoPath".into(), JsValue::String("D:\\Brawl.iso".into()))).unwrap();
@@ -234,7 +234,7 @@ mod tests {
     #[test]
     fn a_file_that_is_not_json_is_an_error_and_is_left_alone() {
         let root = scratch("es-bad");
-        let store = ElectronSettings::new(&root);
+        let store = SettingsFile::new(&root);
         fs::write(store.file(), "{\"settings\": {").unwrap();
         let err = store.get_sync().unwrap_err();
         assert_eq!(err.to_string(), "SyntaxError: Expected property name or '}' in JSON at position 14 (line 1 column 15)");
@@ -252,7 +252,7 @@ mod tests {
     #[test]
     fn a_file_that_holds_no_object_is_written_back_as_it_was_read() {
         let root = scratch("es-number");
-        let store = ElectronSettings::new(&root);
+        let store = SettingsFile::new(&root);
         fs::write(store.file(), " 5 ").unwrap();
         store.set_sync("settings.potatoMode", &JsValue::Bool(true)).unwrap();
         assert_eq!(text(&store), "5");
@@ -266,7 +266,7 @@ mod tests {
     #[test]
     fn a_read_only_settings_file_refuses_the_save_as_node_says_it() {
         let root = scratch("es-readonly");
-        let store = ElectronSettings::new(&root);
+        let store = SettingsFile::new(&root);
         fs::write(store.file(), "{}").unwrap();
         let mut permissions = fs::metadata(store.file()).unwrap().permissions();
         permissions.set_readonly(true);
@@ -289,7 +289,7 @@ mod tests {
         let root = scratch("es-nofolder");
         // The profile folder's place is taken by a file.
         fs::write(root.join("file"), "x").unwrap();
-        let store = ElectronSettings::new(root.join("file").join("userData"));
+        let store = SettingsFile::new(root.join("file").join("userData"));
         let err = store.get_sync().unwrap_err();
         assert_eq!(err.name, "Error");
         assert!(!err.code.is_empty(), "{err}");

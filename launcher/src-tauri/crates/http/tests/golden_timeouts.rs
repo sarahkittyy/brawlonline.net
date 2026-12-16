@@ -11,7 +11,7 @@
 mod common;
 
 use common::{describe, free_ports, latin1, same_json, test_certificate};
-use ppo_http::electron_net::{Api, NetCall, NetSession};
+use ppo_http::chromium_net::{Api, NetCall, NetSession};
 use ppo_http::node_http::{Agent, NodeHttp, Options, Outcome};
 use ppo_http::undici::{Fetch, Limits, RequestInit};
 use ppo_http::Trust;

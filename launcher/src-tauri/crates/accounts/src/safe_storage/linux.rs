@@ -16,7 +16,7 @@
 //! The arithmetic, the choice of the keyring and what is done with its password are here for
 //! every system, and tested. The keyring itself ([`Keyring`]):
 //! - the Secret Service ([`secret_service`]): written from Chromium's source, checked both ways on
-//!   2026-12-15 (UNIX_BUILD.md, "Linux, round four") on scratch gnome-keyrings: a session stored by
+//!   2026-12-15 (packaging/linux/README.md) on scratch gnome-keyrings: a session stored by
 //!   Electron's safeStorage (its item "Chromium Safe Storage", application "Brawl Online") is
 //!   restored here on the same profile, and one stored here (the same item) is restored by it.
 //! - KWallet: not supported. On KDE the launcher has no key: it keeps `plain:` tokens and cannot

@@ -276,7 +276,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: MainSetup) -> Update
     let deps = Arc::new(deps);
 
     // Every endpoint takes the bridge's value (handle_wire), any payload, and rejects with
-    // utils/ipc.ts's BigInt error after the handler (js_payload::hashed).
+    // the endpoint wrapper's BigInt error after the handler (js_payload::hashed).
     let d = deps.clone();
     registry.handle_wire(CHECK_VALID_ISO, move |raw: Value| {
         let d = d.clone();

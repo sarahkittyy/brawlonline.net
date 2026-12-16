@@ -13,7 +13,7 @@ mod common;
 
 use common::describe;
 use ppo_http::conn::libuv;
-use ppo_http::electron_net::{Api, NetCall, NetSession};
+use ppo_http::chromium_net::{Api, NetCall, NetSession};
 use ppo_http::node_http::{Agent, NodeHttp, Options};
 use ppo_http::undici::{Fetch, RequestInit};
 use ppo_http::Trust;

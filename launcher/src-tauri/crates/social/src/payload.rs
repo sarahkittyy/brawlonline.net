@@ -242,7 +242,7 @@ pub fn to_json(v: &Value) -> Result<Option<Value>, IpcError> {
     }))
 }
 
-/// The IPC wrapper (utils/ipc.ts): after the handler, the payload is written with `JSON.stringify` (for
+/// The IPC wrapper (ppo_common::js_payload::hashed): after the handler, the payload is written with `JSON.stringify` (for
 /// its hash), which throws for a BigInt anywhere in it; the endpoint then rejects with that. It
 /// writes `payload || {}`: a falsy payload (0n) is written as `{}`, no error.
 /// (ppo-common's `json_failure`: also a BigInt object's error and, for an object that contains

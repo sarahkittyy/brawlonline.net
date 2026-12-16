@@ -66,7 +66,7 @@ fn main() {
     // ORIGINAL_XDG_CURRENT_DESKTOP is set in the launcher's own environment as it starts, so every
     // program the launcher starts has it (ppo_common::node_spawn): first of all, before any thread
     // exists.
-    ppo_common::node_spawn::init_electron_env();
+    ppo_common::node_spawn::init_child_env();
     let context = tauri::generate_context!();
     let _ = log::set_logger(&StderrLog);
     log::set_max_level(if std::env::var_os("PPO_LOG_DEBUG").is_some() { log::LevelFilter::Debug } else { log::LevelFilter::Info });

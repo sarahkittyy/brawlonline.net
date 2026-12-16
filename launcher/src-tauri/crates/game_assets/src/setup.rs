@@ -305,7 +305,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: GameAssetsSetup) -> 
         events.emit(GAME_ASSETS_STATE_CHANGED_EVENT, StateAnswer { state: state.clone() });
     });
 
-    // (Each endpoint takes the bridge's value, any payload; the IPC hash (utils/ipc.ts) then rejects
+    // (Each endpoint takes the bridge's value, any payload; the IPC hash then rejects
     // for a BigInt in it, after the handler: ppo_common::js_payload::hashed.)
     registry.handle_wire(GET_GAME_ASSETS_STATE, {
         let manager = manager.clone();
