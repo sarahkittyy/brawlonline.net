@@ -91,6 +91,12 @@ pub trait MultiviewWindow: Send + Sync {
     fn raise_games(&self, pids: &[u32]) -> bool;
     /// Whether the process `pid` shows a window yet, where the launcher raises the games itself (else None).
     fn game_window_shown(&self, pid: u32) -> Option<bool>;
+    /// The volume (0-1) of the process `pid`'s sound in the system's mixer (Windows' per-app volume). None
+    /// before its sound starts, and where the platform has no such volume.
+    fn game_volume(&self, pid: u32) -> Option<f32>;
+    /// Sets the process `pid`'s volume in the system's mixer. False when it has no sound yet (or the
+    /// platform has no such volume).
+    fn set_game_volume(&self, pid: u32, volume: f32) -> bool;
 }
 
 struct Drag {
@@ -114,6 +120,14 @@ struct State {
     raised_pid: [Option<u32>; CELLS],
     /// Why each cell's last game was refused (its message shows in the empty cell).
     refused: [Option<String>; CELLS],
+    /// Each cell's game's process and when it was first seen (a count: the highest is the last opened).
+    opened: [Option<(u32, u64)>; CELLS],
+    opened_count: u64,
+    /// The process of each cell's game whose mixer volume is settled: set to the last opened game's, or
+    /// kept as it came when there was none to follow.
+    volume_pid: [Option<u32>; CELLS],
+    /// The last opened game's volume as last read: a new game follows it when no other game plays.
+    last_volume: Option<f32>,
 }
 
 struct Inner {
@@ -222,8 +236,9 @@ impl Multiview {
         };
         if closed {
             LOG.info("multiview: closed");
+            self.remember_volume(None);
             for cell in 0..CELLS {
-                self.clear(cell);
+                self.clear_cell(cell);
             }
         }
         self.place();
@@ -334,6 +349,11 @@ impl Multiview {
 
     /// Empties `cell`: it stops watching and its game closes.
     pub fn clear(&self, cell: usize) {
+        self.remember_volume(Some(cell));
+        self.clear_cell(cell);
+    }
+
+    fn clear_cell(&self, cell: usize) {
         {
             let mut state = self.0.state.lock().unwrap();
             if state.zoomed == Some(cell) {
@@ -341,6 +361,8 @@ impl Multiview {
             }
             state.request_seq[cell] = 0;
             state.refused[cell] = None;
+            state.opened[cell] = None;
+            state.volume_pid[cell] = None;
         }
         self.0.cells[cell].stop();
         self.0.parts.dolphin.close_playback_dolphin(CELL_IDS[cell]);
@@ -370,6 +392,7 @@ impl Multiview {
     fn on_status(&self, cell: usize, status: Option<&Value>) {
         if status.is_some() {
             self.raise_new_window(cell);
+            self.match_volume(cell);
         }
         let request = status.and_then(|st| st.get("multiviewRequest"));
         let seq = request.and_then(|r| r.get("seq")).and_then(Value::as_u64).unwrap_or(0);
@@ -416,6 +439,76 @@ impl Multiview {
         }
         self.0.state.lock().unwrap().raised_pid[cell] = Some(pid);
         self.raise_games();
+    }
+
+    /// Each cell's game's process, as the engines' manager has them now.
+    fn pids(&self) -> [Option<u32>; CELLS] {
+        std::array::from_fn(|c| self.0.parts.dolphin.playback_pid(CELL_IDS[c]))
+    }
+
+    /// The last opened of the games playing now whose volume is settled (not `except`'s): its cell and
+    /// process.
+    fn newest_settled(state: &State, pids: &[Option<u32>; CELLS], except: Option<usize>) -> Option<(usize, u32)> {
+        (0..CELLS)
+            .filter(|&c| Some(c) != except)
+            .filter_map(|c| {
+                let pid = pids[c]?;
+                let (opened, when) = state.opened[c]?;
+                (opened == pid && state.volume_pid[c] == Some(pid)).then_some((c, pid, when))
+            })
+            .max_by_key(|&(_, _, when)| when)
+            .map(|(c, pid, _)| (c, pid))
+    }
+
+    /// A cell's game takes the mixer volume (Windows' per-app volume) of the game opened before it: the last
+    /// opened of the other games playing, or with none, the volume the last one had as it closed. Once per
+    /// process, as soon as its sound starts; with nothing to follow it keeps the volume it came with, and
+    /// the next one follows that.
+    fn match_volume(&self, cell: usize) {
+        let pids = self.pids();
+        let Some(pid) = pids[cell] else { return };
+        let source = {
+            let mut state = self.0.state.lock().unwrap();
+            if state.volume_pid[cell] == Some(pid) {
+                return;
+            }
+            if state.opened[cell].map(|(p, _)| p) != Some(pid) {
+                state.opened_count += 1;
+                state.opened[cell] = Some((pid, state.opened_count));
+            }
+            Self::newest_settled(&state, &pids, Some(cell))
+        };
+        // Its sound hasn't started (or this platform has no per-app volume): not yet.
+        let Some(own) = self.0.window.game_volume(pid) else { return };
+        let followed = source.and_then(|(other, other_pid)| self.0.window.game_volume(other_pid).map(|v| (Some(other), v)));
+        let target = followed.or_else(|| self.0.state.lock().unwrap().last_volume.map(|v| (None, v)));
+        let volume = match target {
+            Some((_, volume)) if (volume - own).abs() < 0.001 => volume,
+            Some((from, volume)) => {
+                if !self.0.window.set_game_volume(pid, volume) {
+                    return;
+                }
+                let from = from.map_or_else(|| "the last closed game's".to_owned(), |c| format!("cell {}'s", c + 1));
+                LOG.info(format!("multiview: cell {}'s game's volume {} -> {} ({from})", cell + 1, percent(own), percent(volume)));
+                volume
+            }
+            None => own,
+        };
+        let mut state = self.0.state.lock().unwrap();
+        state.volume_pid[cell] = Some(pid);
+        state.last_volume = Some(volume);
+    }
+
+    /// Before games close: the volume of the last opened one playing (when it is `only`'s, if given), for
+    /// the next game when no other plays.
+    fn remember_volume(&self, only: Option<usize>) {
+        let pids = self.pids();
+        let newest = Self::newest_settled(&self.0.state.lock().unwrap(), &pids, None);
+        let Some((cell, pid)) = newest.filter(|&(c, _)| only.is_none_or(|o| o == c)) else { return };
+        if let Some(volume) = self.0.window.game_volume(pid) {
+            LOG.info(format!("multiview: cell {}'s game closes at volume {}", cell + 1, percent(volume)));
+            self.0.state.lock().unwrap().last_volume = Some(volume);
+        }
     }
 
     fn drag_start(&self, uid: Uid, stream: Value) -> bool {
@@ -520,6 +613,11 @@ impl Multiview {
     }
 }
 
+/// A mixer volume as the mixer shows it (`44`).
+fn percent(volume: f32) -> String {
+    format!("{:.0}", volume * 100.0)
+}
+
 /// A cell as the window's page draws it: empty (with why its last game was refused, if it was), or its
 /// players' names (teams: joined).
 fn cell_view(state: &SpectateState, refused: Option<&str>) -> Value {
@@ -576,6 +674,8 @@ mod tests {
         pids: HashMap<String, u32>,
         window_shown: bool,
         raised: Vec<Vec<u32>>,
+        /// Each process's mixer volume, once its sound started.
+        volumes: HashMap<u32, f32>,
     }
 
     #[derive(Clone, Default)]
@@ -642,6 +742,12 @@ mod tests {
         }
         fn game_window_shown(&self, _pid: u32) -> Option<bool> {
             Some(self.0.lock().unwrap().window_shown)
+        }
+        fn game_volume(&self, pid: u32) -> Option<f32> {
+            self.0.lock().unwrap().volumes.get(&pid).copied()
+        }
+        fn set_game_volume(&self, pid: u32, volume: f32) -> bool {
+            self.0.lock().unwrap().volumes.get_mut(&pid).map(|v| *v = volume).is_some()
         }
     }
 
@@ -735,6 +841,64 @@ mod tests {
         stand.0.lock().unwrap().pids.insert("multiview-3".to_owned(), 42);
         m.on_status(2, Some(&status));
         assert_eq!(stand.0.lock().unwrap().raised.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_new_game_takes_the_last_opened_games_volume() {
+        let stand = Stand::default();
+        let m = multiview(&stand);
+        m.set_cells(Some(layout()));
+        let status = json!({});
+        let start = |cell: usize, pid: u32| {
+            stand.0.lock().unwrap().pids.insert(CELL_IDS[cell].to_owned(), pid);
+        };
+        let sound = |pid: u32, volume: f32| {
+            stand.0.lock().unwrap().volumes.insert(pid, volume);
+        };
+        let volume = |pid: u32| stand.0.lock().unwrap().volumes[&pid];
+        // The first game: nothing to follow, it keeps its own.
+        start(0, 41);
+        sound(41, 0.8);
+        m.on_status(0, Some(&status));
+        assert_eq!(volume(41), 0.8);
+        // Turned down in the mixer; the second game takes it once its sound starts.
+        sound(41, 0.44);
+        start(1, 42);
+        m.on_status(1, Some(&status));
+        sound(42, 1.0);
+        m.on_status(1, Some(&status));
+        assert_eq!(volume(42), 0.44);
+        // Once per process: turned up again, it stays.
+        sound(42, 0.6);
+        m.on_status(1, Some(&status));
+        assert_eq!(volume(42), 0.6);
+        // The third follows the second (the last opened), not the first.
+        start(2, 43);
+        sound(43, 1.0);
+        m.on_status(2, Some(&status));
+        assert_eq!(volume(43), 0.6);
+        // The window closes with the third at 0.3: the next game, with none playing, takes 0.3.
+        sound(43, 0.3);
+        m.set_cells(None);
+        stand.0.lock().unwrap().pids.clear();
+        m.set_cells(Some(layout()));
+        start(3, 50);
+        sound(50, 1.0);
+        m.on_status(3, Some(&status));
+        assert_eq!(volume(50), 0.3);
+        // A cell closed from its game: the last opened still playing is followed.
+        start(0, 51);
+        sound(51, 1.0);
+        m.on_status(0, Some(&status));
+        assert_eq!(volume(51), 0.3);
+        sound(51, 0.7);
+        sound(50, 0.2);
+        m.clear(0);
+        stand.0.lock().unwrap().pids.remove(CELL_IDS[0]);
+        start(1, 52);
+        sound(52, 1.0);
+        m.on_status(1, Some(&status));
+        assert_eq!(volume(52), 0.2);
     }
 
     #[test]

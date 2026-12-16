@@ -118,6 +118,30 @@ impl MultiviewWindow for AppMultiviewWindow {
             None
         }
     }
+
+    fn game_volume(&self, pid: u32) -> Option<f32> {
+        #[cfg(windows)]
+        {
+            audio::volume(pid)
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = pid;
+            None
+        }
+    }
+
+    fn set_game_volume(&self, pid: u32, volume: f32) -> bool {
+        #[cfg(windows)]
+        {
+            audio::set_volume(pid, volume)
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = (pid, volume);
+            false
+        }
+    }
 }
 
 /// The cells and the whole grid in the screen's pixels, from the window's page as it is now. None while
@@ -333,6 +357,84 @@ mod platform {
                 }
             }
         }
+    }
+}
+
+/// Windows' per-app volume (the Volume mixer's): the audio sessions of a process, on every playing device.
+#[cfg(windows)]
+mod audio {
+    use windows::core::Interface;
+    use windows::Win32::Media::Audio::{
+        eRender, AudioSessionStateExpired, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator,
+        DEVICE_STATE_ACTIVE,
+    };
+    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_MULTITHREADED};
+
+    /// COM for this thread while it lasts (a thread that has it already keeps its own).
+    struct Com(bool);
+
+    impl Com {
+        fn new() -> Self {
+            // SAFETY: paired with CoUninitialize in Drop when it succeeded.
+            Com(unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok())
+        }
+    }
+
+    impl Drop for Com {
+        fn drop(&mut self) {
+            if self.0 {
+                // SAFETY: this thread's successful CoInitializeEx.
+                unsafe { CoUninitialize() };
+            }
+        }
+    }
+
+    /// The volume controls of `pid`'s sessions on the active output devices (the default one's first, as
+    /// the enumeration gives them).
+    fn sessions(pid: u32) -> windows::core::Result<Vec<ISimpleAudioVolume>> {
+        let mut found = Vec::new();
+        // SAFETY: COM calls on this thread's apartment (`Com` in the callers); every object is released as
+        // it drops.
+        unsafe {
+            let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+            let list = devices.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
+            for d in 0..list.GetCount()? {
+                let Ok(device) = list.Item(d) else { continue };
+                let Ok(manager) = device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else { continue };
+                let Ok(each) = manager.GetSessionEnumerator() else { continue };
+                for i in 0..each.GetCount().unwrap_or(0) {
+                    let Ok(session) = each.GetSession(i) else { continue };
+                    let Ok(control) = session.cast::<IAudioSessionControl2>() else { continue };
+                    if control.GetProcessId().ok() != Some(pid) || control.GetState().ok() == Some(AudioSessionStateExpired) {
+                        continue;
+                    }
+                    if let Ok(volume) = session.cast::<ISimpleAudioVolume>() {
+                        found.push(volume);
+                    }
+                }
+            }
+        }
+        Ok(found)
+    }
+
+    /// `pid`'s volume in the mixer, once it has a sound session.
+    pub fn volume(pid: u32) -> Option<f32> {
+        let _com = Com::new();
+        let first = sessions(pid).ok()?.into_iter().next()?;
+        // SAFETY: a plain query of the session's volume.
+        unsafe { first.GetMasterVolume() }.ok()
+    }
+
+    /// Sets `pid`'s volume in the mixer on each of its sessions; false when it has none yet.
+    pub fn set_volume(pid: u32, volume: f32) -> bool {
+        let _com = Com::new();
+        let Ok(found) = sessions(pid) else { return false };
+        let mut set = false;
+        for session in found {
+            // SAFETY: sets the session's volume; no event context (null).
+            set |= unsafe { session.SetMasterVolume(volume.clamp(0.0, 1.0), std::ptr::null()) }.is_ok();
+        }
+        set
     }
 }
 
