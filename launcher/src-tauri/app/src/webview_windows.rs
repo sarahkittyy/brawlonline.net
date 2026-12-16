@@ -311,6 +311,14 @@ fn attach_as(kind: Kind, window: &WebviewWindow, host: Arc<Host>, page: String, 
         .context("the web view")
 }
 
+/// The launcher's icon on another of its windows (Multiview's), as the main window has it.
+pub fn set_window_icon(window: &WebviewWindow, host: &Host) {
+    if let Ok(hwnd) = window.hwnd() {
+        // SAFETY: the window is this thread's, alive while `window` is.
+        unsafe { set_icon(HWND(hwnd.0 as *mut std::ffi::c_void), host) };
+    }
+}
+
 /// The window's own icon (assets/icon.ico, whose title bar and taskbar
 /// sizes are the ball alone). Left as the program's where the assets are not next to the build.
 unsafe fn set_icon(hwnd: HWND, host: &Host) {

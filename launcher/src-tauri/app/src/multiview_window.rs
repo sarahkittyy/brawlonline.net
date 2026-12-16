@@ -183,7 +183,10 @@ fn build(app: &AppHandle, host: &Arc<Host>) -> anyhow::Result<()> {
     }
     let window = builder.build()?;
     #[cfg(windows)]
-    crate::webview_windows::attach_plain(&window, host.clone())?;
+    {
+        crate::webview_windows::attach_plain(&window, host.clone())?;
+        crate::webview_windows::set_window_icon(&window, host);
+    }
     #[cfg(target_os = "linux")]
     crate::linux::webview::attach(&window, host.clone(), crate::linux::webview::Kind::HandOver)?;
     #[cfg(target_os = "macos")]
