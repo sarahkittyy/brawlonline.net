@@ -809,11 +809,13 @@ jobs:
 
   windows-tests:
     # The launcher crates' Rust tests on Windows, on a runner of their own beside the windows job
-    # (they need neither Dolphin nor the package); publish needs both. cargo-nextest runs the tests
-    # side by side, each in a process of its own (launcher/src-tauri/.config/nextest.toml). Until
-    # 2026-12-16 they ran at the end of the windows job: `cargo test` built them in release (~14
-    # min, not cached) and ran the ~200 test programs one after another (~23 min).
-    if: ${{ !inputs.windows_from_run }}
+    # (they need neither Dolphin nor the package). cargo-nextest runs the tests side by side, each
+    # in a process of its own (launcher/src-tauri/.config/nextest.toml). Off unless the repository
+    # variable CLIENT_WINDOWS_TESTS is "true": they are run on Sarah's PC before a push instead
+    # (docs/ci.md, "Launcher tests"); when on, publish waits for them. Until 2026-12-16 they ran at
+    # the end of the windows job: `cargo test` built them in release (~14 min, not cached) and ran
+    # the ~200 test programs one after another (~23 min).
+    if: ${{ vars.CLIENT_WINDOWS_TESTS == 'true' && !inputs.windows_from_run }}
     needs: plugin
     concurrency:
       group: client-windows-tests${{ needs.plugin.outputs.publish != 'true' && '-dry-run' || '' }}
@@ -1164,7 +1166,7 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.plugin.outputs.publish == 'true' && needs.linux.result == 'success' &&
       (needs.windows.result == 'success' || (inputs.windows_from_run && needs.windows.result == 'skipped')) &&
-      (needs.windows-tests.result == 'success' || (inputs.windows_from_run && needs.windows-tests.result == 'skipped')) }}
+      (needs.windows-tests.result == 'success' || needs.windows-tests.result == 'skipped') }}
     concurrency:
       group: client-publish
       cancel-in-progress: false
