@@ -1,11 +1,11 @@
-//! One SD card per downloaded game (install/sd_card_in_place.ts). Launchers before it played a mod online on a copy
+//! One SD card per downloaded game (ppo-dolphin-install's sd_card_in_place.rs). Launchers before it played a mod online on a copy
 //! of its card with our plugin (`<netplay>/pponline-sd-<id>/sd.raw`) and never deleted one. Once, at the start of a
 //! launcher with one card per game, each copy goes: one made from a downloaded game's card as it is now takes that
 //! card's place, the card's own files it has ours in place of kept beside it; every other copy is deleted.
 //!
-//! The port of `mods/one_card.ts`. The JSON files are read as `JSON.parse` reads them (`JsValue`), and the values the
-//! original passes along untyped (a manifest's written files, an installed.json's launcher path) stay `JsValue`s.
-//! What the original throws on a damaged file (a TypeError, Node's ERR_INVALID_ARG_TYPE) is an `Err` with its text.
+//! The JSON files are read as `JSON.parse` reads them (`JsValue`), and the values passed along
+//! untyped (a manifest's written files, an installed.json's launcher path) stay `JsValue`s. A damaged
+//! file gives an `Err` with the text JavaScript would throw (a TypeError, Node's ERR_INVALID_ARG_TYPE).
 
 use ppo_common::js::number_to_string;
 use ppo_common::js_value::{JsObject, JsValue};
@@ -61,7 +61,7 @@ fn put(map: &mut Map<String, Value>, key: &str, value: &JsValue) {
 }
 
 impl CardCopy {
-    /// The copy as the original's object, keys in its order, absent values left out.
+    /// The copy as a JSON object, keys in their order, absent values left out.
     pub fn to_json(&self) -> Value {
         let mut out = Map::new();
         out.insert("dir".into(), json!(self.dir));
@@ -241,8 +241,8 @@ pub fn plan_card_copies_sync(netplay_dir: &str, games_dir: &str) -> Result<Vec<C
     Ok(out)
 }
 
-/// The TypeError of `...(manifest.files ?? []).map(...)` on a `files` that is no array, as the original (run by ts-node)
-/// words it.
+/// The TypeError of `...(manifest.files ?? []).map(...)` on a `files` that is no array, as V8 words it for the
+/// source's names.
 const NOT_A_FUNCTION: &str = "(manifest.files ?? []).map is not a function or its return value is not iterable";
 
 /// `${value}` (`String(value)`).

@@ -1,4 +1,4 @@
-//! makeWad of wad.test.ts, for the ported tests and the golden ones.
+//! A WAD for the tests, the cases and the golden ones.
 #![allow(dead_code)]
 
 use sha1::{Digest, Sha1};

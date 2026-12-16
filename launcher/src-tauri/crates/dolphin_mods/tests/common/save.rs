@@ -1,4 +1,4 @@
-//! makeDataBin of save_import.test.ts.
+//! `make_data_bin`: an exported Wii save (data.bin) for the tests.
 #![allow(dead_code)]
 
 use aes::cipher::{BlockEncryptMut, KeyIvInit};

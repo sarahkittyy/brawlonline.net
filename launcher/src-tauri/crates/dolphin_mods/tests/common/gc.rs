@@ -1,4 +1,4 @@
-//! gc_save.test.ts' helpers: a save's directory entry, a `.gci`, a memory card image.
+//! GameCube save helpers: a save's directory entry, a `.gci`, a memory card image.
 
 use ppo_dolphin_mods::gc_save::{DENTRY_SIZE, GC_BLOCK_SIZE};
 
@@ -55,7 +55,7 @@ pub fn card(saves: &[Save], places: &[Vec<usize>], backup_newer: bool) -> Vec<u8
     card_sized(saves, places, backup_newer, 64)
 }
 
-/// [`card`] of `total` blocks (gc_saves.golden.ts).
+/// [`card`] of `total` blocks (as gc_saves.json's cards were made).
 pub fn card_sized(saves: &[Save], places: &[Vec<usize>], backup_newer: bool, total: usize) -> Vec<u8> {
     let mut c = vec![0u8; total * GC_BLOCK_SIZE];
     let mut dir = vec![0xffu8; GC_BLOCK_SIZE];
@@ -103,14 +103,14 @@ fn patch_cut(mut data: Vec<u8>, spec: &serde_json::Value) -> Vec<u8> {
     data
 }
 
-/// gc_saves.golden.ts' `buildCard`.
+/// A card image as gc_saves.json's `spec` describes it.
 pub fn card_of(spec: &serde_json::Value) -> Vec<u8> {
     let saves: Vec<Save> = spec["saves"].as_array().unwrap().iter().map(save_of).collect();
     let places: Vec<Vec<usize>> = spec["places"].as_array().unwrap().iter().map(|p| p.as_array().unwrap().iter().map(|b| b.as_u64().unwrap() as usize).collect()).collect();
     patch_cut(card_sized(&saves, &places, spec["backupNewer"].as_bool().unwrap(), spec["total"].as_u64().unwrap() as usize), spec)
 }
 
-/// gc_saves.golden.ts' `buildGci`.
+/// A `.gci` as gc_saves.json's `spec` describes it.
 pub fn gci_of(spec: &serde_json::Value) -> Vec<u8> {
     let mut g = gci(&save_of(&spec["save"]));
     g.extend(std::iter::repeat(7u8).take(spec["extra"].as_u64().unwrap() as usize));

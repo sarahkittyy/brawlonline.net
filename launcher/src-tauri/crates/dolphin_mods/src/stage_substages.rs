@@ -5,8 +5,6 @@
 //! +0x2C. When one of those files is not on the card the game crashes in the match's loading (Cobalt X 1.35's
 //! Shadow Moses, bug report #559). Our copy of such a card has the nearest variant before the missing one (else
 //! after it) under the missing one's name, for a stage that has some of its variants on the card.
-//!
-//! The port of `mods/stage_substages.ts`.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;

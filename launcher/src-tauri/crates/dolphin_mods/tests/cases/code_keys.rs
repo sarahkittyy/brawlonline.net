@@ -1,4 +1,4 @@
-//! code_keys.test.ts
+//! Cases of src/code_keys.rs.
 
 use ppo_dolphin_mods::code_keys::*;
 use ppo_dolphin_mods::types::{ModCode, ModCodeKind};

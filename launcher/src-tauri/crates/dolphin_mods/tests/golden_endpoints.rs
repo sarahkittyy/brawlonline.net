@@ -1,6 +1,7 @@
-//! The steps of tests/golden/endpoints.golden.ts on setup.rs: every channel invoked as the page
-//! does, with the same stand-ins, and the same answers or rejections, events, calls of the managers
-//! and log lines (see the script). One test in a binary of its own: it points USERPROFILE and APPDATA
+//! The steps of tests/golden/endpoints.json on setup.rs: every channel invoked as the page does,
+//! with the recording's stand-ins (for the shell, the settings, the Dolphin manager, the accounts
+//! manager and the disc checks), and the same answers or rejections as the bridge sends them, events,
+//! calls of the managers and log lines. One test in a binary of its own: it points USERPROFILE and APPDATA
 //! at its scratch folder and collects the process's log.
 
 #[path = "common/mod.rs"]
@@ -264,7 +265,7 @@ impl Run {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn every_channel_answers_as_setup_ts_does() {
+async fn every_channel_answers_as_recorded() {
     let golden: Value = serde_json::from_str(&std::fs::read_to_string(format!("{}/tests/golden/{}", env!("CARGO_MANIFEST_DIR"), ppo_common::testing::platform_golden("endpoints.json"))).unwrap()).unwrap();
     let tmp = common::TempDir::new("mods-endpoints-");
     let dir = tmp.str();
@@ -306,7 +307,7 @@ async fn every_channel_answers_as_setup_ts_does() {
         steps: Vec::new(),
     };
 
-    // The disc checks, as the script's stand-ins answer.
+    // The disc checks, as the recording's stand-ins answer.
     let mut base = ModsManagerOptions::new(Arc::new(|| async { Ok(String::new()) }.boxed()));
     base.disc_identity = Some(Arc::new(|_tool, disc, _progress| {
         let answer = if disc.contains("melee") { "aa".repeat(20) } else { BRAWL_DISC.to_owned() };

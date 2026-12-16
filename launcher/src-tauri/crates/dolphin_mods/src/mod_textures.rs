@@ -4,7 +4,7 @@
 //! (`General.LoadPath`) with custom textures on, unless that Dolphin has them off. Both are command-line settings
 //! (mods_args), never written to an ini.
 //!
-//! The port of `mods/mod_textures.ts`. Each async function has a `_sync` twin.
+//! Each async function has a `_sync` twin.
 
 use std::collections::HashSet;
 

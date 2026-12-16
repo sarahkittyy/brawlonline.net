@@ -1,6 +1,6 @@
 //! Dolphin's command line for a Brawl Mods room or an offline game (docs/design/brawl-mods.md §3, §6.5).
 //!
-//! The port of `mods/mods_args.ts`. `--mods-room`'s JSON has its keys in the order `ModsManager` builds the object
+//! `--mods-room`'s JSON has its keys in the order `ModsManager` builds the object
 //! (a host's `lobby` before its `codes`), which is what JSON.stringify writes.
 
 use ppo_common::node_error::NodeError;

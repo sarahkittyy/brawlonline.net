@@ -1,4 +1,4 @@
-//! disc_info.test.ts
+//! Cases of src/disc_info.rs.
 
 use std::sync::{Arc, Mutex};
 

@@ -1,4 +1,4 @@
-//! template_saves.test.ts
+//! Cases of src/template_saves.rs.
 
 use ppo_dolphin_mods::template_saves::*;
 

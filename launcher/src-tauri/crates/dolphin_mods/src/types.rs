@@ -4,10 +4,10 @@
 //! Dolphin with one and the room to open or join (`--mods-room`), and shows the room from the
 //! file Dolphin writes (`mods-room.json`).
 //!
-//! The port of `mods/types.ts`. Field names are the TypeScript's; an optional field (`x?: T`) is
-//! left out when `None`; one that may also be `null` (`x?: T | null`) is `Option<Option<T>>`
+//! Field names are those of the page's types (launcher/src/dolphin/mods/types.ts); an optional field
+//! (`x?: T`) is left out when `None`; one that may also be `null` (`x?: T | null`) is `Option<Option<T>>`
 //! (`None` absent, `Some(None)` null). Fields are declared in the type's order: the manager writes
-//! its objects in its own literals' order (see PORT_NOTES.md, "How other crates use this").
+//! its objects in its own literals' order (README.md, "Values").
 //! `ModsService` (the manager's interface) is the manager package's.
 
 use serde::{Deserialize, Serialize};
@@ -42,7 +42,7 @@ pub enum WiimoteExtension {
     Classic,
 }
 
-/// A GameCube port or Wii Remote set up in Dolphin's Controllers settings (`controllers.ts`).
+/// A GameCube port or Wii Remote set up in Dolphin's Controllers settings (`controllers.rs`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SetUpController {
     /// The port or Wii Remote number (1-4).
@@ -81,11 +81,11 @@ impl DiscPlatform {
     }
 }
 
-/// Each part's hash (`build_hash.ts`): the disc's contents' SHA-1, the launcher's SHA-256, and
+/// Each part's hash (`build_hash.rs`): the disc's contents' SHA-1, the launcher's SHA-256, and
 /// whether there is an SD card (its contents are the room host's: not part of the build hash).
 /// `sdCard` is the card's root (DolphinTool sdhash: BLAKE2b-256 of its manifest), which rooms
 /// compare (docs/design/brawl-mods.md §6.5); null for no card, absent until it was hashed.
-/// `codes`: the card's codeset the build boots with (card_codes.ts cardCodesKey), absent for none.
+/// `codes`: the card's codeset the build boots with (card_codes.rs cardCodesKey), absent for none.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModBuildParts {
@@ -98,7 +98,7 @@ pub struct ModBuildParts {
     pub codes: Option<Option<String>>,
 }
 
-/// A Gecko codeset on a game's SD card (card_codes.ts, docs/design/sd-only-mods.md): its .gct and
+/// A Gecko codeset on a game's SD card (card_codes.rs, docs/design/sd-only-mods.md): its .gct and
 /// its gc.txt / gameconfig.txt, as paths in the card.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CardCodeset {
@@ -129,7 +129,7 @@ pub struct ModBuild {
     pub launcher_path: Option<String>,
     /// The SD card image the build reads, or null.
     pub sd_path: Option<String>,
-    /// Without a launcher, the card's codes Dolphin installs at boot (card_codes.ts): null for none
+    /// Without a launcher, the card's codes Dolphin installs at boot (card_codes.rs): null for none
     /// on the card, absent until the card was looked at.
     #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::serde_js::nullable")]
     pub card_codes: Option<Option<CardCodeset>>,
@@ -169,7 +169,7 @@ pub struct ModBuild {
     /// The catalog's release its files are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub catalog_release: Option<String>,
-    /// The build of mm's games table its card and boot file are (plus_family.ts
+    /// The build of mm's games table its card and boot file are (plus_family.rs
     /// identifyPlusFamilyCard, `rex-0.5`). Null: none; absent: not checked yet.
     #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::serde_js::nullable")]
     pub plus_family: Option<Option<String>>,
@@ -328,7 +328,7 @@ impl ModBuild {
     }
 }
 
-/// What "Add a mod folder" found (`folder_import.ts`).
+/// What "Add a mod folder" found (`folder_import.rs`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModFolderParts {
@@ -476,7 +476,7 @@ pub struct ModLastRequest {
 }
 
 /// `<User>/Online/mods-room.json`, written by Dolphin (design §3). Room status files are read
-/// whole as JSON (`room_files.ts`): the manager keeps what Dolphin wrote as a `serde_json::Value`
+/// whole as JSON (`room_files.rs`): the manager keeps what Dolphin wrote as a `serde_json::Value`
 /// where its key order or unknown fields reach the page; this type is for reading fields.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -591,7 +591,7 @@ pub struct ModBuildFiles {
 }
 
 /// A save in the player's own Dolphin (`ModSaveInfo.ownDolphin`): a `SaveSummary` (its `bytes`
-/// too, which the TypeScript type leaves out but the object has), `near` for one in the folder
+/// too, which the page's type leaves out but the object has), `near` for one in the folder
 /// of the game's launcher or SD card.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ModOwnDolphinSave {
@@ -605,7 +605,7 @@ pub struct ModOwnDolphinSave {
     pub near: Option<bool>,
 }
 
-/// A Wii game's save in its build's store (`save_import.ts`), which the game plays in rooms.
+/// A Wii game's save in its build's store (`save_import.rs`), which the game plays in rooms.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModSaveInfo {
@@ -636,7 +636,7 @@ fn truthy_uid<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Optio
 pub struct ModsHostOptions {
     pub build_id: String,
     pub public: bool,
-    /// The signed-in player: `None` where the original's `uid` is falsy, else its `String()`, which
+    /// The signed-in player: `None` where the page's `uid` is falsy, else its `String()`, which
     /// is empty for a truthy value with no text (`[]`) as setup.rs reads the page's. An empty text
     /// in JSON is none.
     #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "truthy_uid")]
@@ -669,8 +669,8 @@ pub enum ModSdCardCheck {
 pub enum ModsSdChoice {
     Yes,
     Overwrite,
-    /// Another truthy value the page sent as `sdSync` (in the bridge's form): the original passes it
-    /// on as it is, into the room's file (`JSON.stringify`, which throws there for a BigInt or a
+    /// Another truthy value the page sent as `sdSync` (in the bridge's form): passed on as it is,
+    /// into the room's file (`JSON.stringify`, which throws there for a BigInt or a
     /// value that contains itself).
     Other(Value),
 }

@@ -3,14 +3,12 @@
 //!
 //!   "brawl-mods-build-v3\n" + "disc:<sha1>\n" + "launcher:<sha256 or ->\n" + "sd:<card or ->\n"
 //!
-//! The disc's is the SHA-1 of its contents (`disc_info.ts`: DolphinTool reads every format), so an
+//! The disc's is the SHA-1 of its contents (`disc_info.rs`: DolphinTool reads every format), so an
 //! ISO and an RVZ of the same disc are the same build. The launcher is hashed as a file. Of the SD
 //! card only whether the build has one counts: in a room everyone plays the host's card (Dolphin
 //! fetches the chunks a joiner's own card does not have), so a card the player wrote to (a mod's
 //! settings, played offline) still joins any room of the same mod. A build is hashed again only
 //! when a part's size or modification time changed (`hashKey`).
-//!
-//! The port of `mods/build_hash.ts`.
 
 use std::sync::Arc;
 
@@ -22,14 +20,14 @@ use crate::types::ModBuildParts;
 pub use crate::build_hash_text::{combine_build_hash, BUILD_HASH_PREFIX};
 
 /// `buildHashKey`'s version: a game whose key has another was hashed by an older launcher.
-/// v4: the disc is its game data (disc_info.ts discIdentity), not its contents' SHA-1. v5: a WBFS
+/// v4: the disc is its game data (disc_info.rs discIdentity), not its contents' SHA-1. v5: a WBFS
 /// without Brawl's Masterpieces partitions (USB Loader GX) has its game data too (bug report #110).
 pub const BUILD_HASH_VERSION: &str = "v5";
 
 /// `ByteProgress`: `(done, total)`, JavaScript numbers.
 pub type Progress = Arc<dyn Fn(f64, f64) + Send + Sync>;
 
-/// The disc's part (`disc_info.ts` discIdentity), reporting the disc's bytes done if it can.
+/// The disc's part (`disc_info.rs` discIdentity), reporting the disc's bytes done if it can.
 pub type DiscDigest = Arc<dyn Fn(String, Option<Progress>) -> BoxFuture<'static, Result<String, NodeError>> + Send + Sync>;
 
 /// `Pick<ModBuild, "discPath" | "launcherPath" | "sdPath">`.
@@ -69,7 +67,7 @@ pub async fn build_hash_key(build: &BuildPaths) -> Result<String, NodeError> {
 }
 
 /// "<size>:<mtimeMs>" of the SD card ("-" for none): when it changes, its root is taken again
-/// (`sd_hash.ts`), not the disc's hash.
+/// (`sd_hash.rs`), not the disc's hash.
 pub async fn sd_hash_key(sd_path: Option<&str>) -> Result<String, NodeError> {
     match sd_path.filter(|s| !s.is_empty()) {
         None => Ok("-".to_owned()),

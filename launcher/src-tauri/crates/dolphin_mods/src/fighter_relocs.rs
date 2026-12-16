@@ -17,8 +17,7 @@
 //! values the mod's authors wrote, on every machine. Only arguments of collision events (`06xxxxxx`), none of which
 //! takes a pointer: an event elsewhere whose offset argument is not typed 2 (Chief's `00090100`) still needs its entry.
 //!
-//! The port of `mods/fighter_relocs.ts` (main's 7518f791f). Offsets are `i64` (the original's numbers: no sum of two
-//! words overflows).
+//! Offsets are `i64` (JavaScript numbers' range: no sum of two words overflows).
 
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -92,7 +91,7 @@ pub fn stray_collision_relocs(pac: &[u8]) -> Vec<u32> {
     // Every word read lies before the table, which `moveset` found inside the file.
     let data = (MOVESET_AT + DATA_BASE) as i64;
     let u32_of = |offset: i64| i64::from(u32_at(pac, (data + offset) as usize));
-    // (The original's Map: a repeated target keeps its first place and its last index. The result is sorted, so the
+    // (An insertion-ordered map: a repeated target keeps its first place and its last index. The result is sorted, so the
     // order the targets are visited in does not show.)
     let mut targets: HashMap<i64, u32> = HashMap::new();
     let mut order: Vec<i64> = Vec::new();
@@ -136,7 +135,7 @@ pub fn stray_collision_relocs(pac: &[u8]) -> Vec<u32> {
 
 /// `pac` with relocation entries `entries` taken off its moveset's table: the entries after them and the sections and
 /// names that follow move up, the bytes freed at the end are zero, and every size is as it was. `Borrowed` (the
-/// original's same Buffer) for a file that is not a moveset or no entries.
+/// same bytes) for a file that is not a moveset or no entries.
 pub fn without_relocs<'a>(pac: &'a [u8], entries: &[u32]) -> Cow<'a, [u8]> {
     let Some(m) = moveset(pac) else {
         return Cow::Borrowed(pac);

@@ -1,4 +1,4 @@
-//! mod_textures.test.ts
+//! Cases of src/mod_textures.rs.
 
 use ppo_common::node_path::{dirname, join};
 use ppo_dolphin_mods::mod_textures::*;

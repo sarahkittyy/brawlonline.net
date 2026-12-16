@@ -1,4 +1,4 @@
-//! folder_import.test.ts
+//! Cases of src/folder_import.rs.
 
 use ppo_common::node_path::{dirname, join};
 use ppo_dolphin_mods::folder_import::*;

@@ -1,5 +1,4 @@
-//! The cases of `launcher/src/dolphin/mods/*.test.ts`, one module per test file, each test with
-//! the original's name in snake_case.
+//! The crate's cases, one module per module of the crate.
 
 #[path = "../common/mod.rs"]
 mod common;

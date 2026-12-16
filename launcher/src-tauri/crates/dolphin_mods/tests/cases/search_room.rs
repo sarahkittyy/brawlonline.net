@@ -1,4 +1,4 @@
-//! search_room.test.ts
+//! Cases of src/search_room.rs.
 
 use ppo_dolphin_mods::search_room::*;
 use ppo_dolphin_mods::types::ModRoomBuild;

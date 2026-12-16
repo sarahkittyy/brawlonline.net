@@ -1,6 +1,6 @@
 //! Rooms: join by code, the SD card question, host, join, lobbies, playing offline, launching and
-//! closing, and Play's search room (mods_manager.ts `joinByCode`, `checkRoomCards`, `host` to
-//! `discAloneBuild`, `launch` to `startPolling`).
+//! closing, and Play's search room (`join_by_code`, `check_room_cards`, `host` to
+//! `disc_alone_build`, `launch` to `start_polling`).
 
 use std::sync::Arc;
 
@@ -22,7 +22,7 @@ use crate::search_room::{search_move_target, search_room_slots_to_close, SearchR
 use crate::sd_listing::{check_room_card, compare_sd_listing, read_sd_listing};
 
 /// What a lobby's starter boots its game with (docs/design/room-lobby.md): the room's codes from its own lists, and
-/// the folder of the save the game starts from (room_save.ts: the host's, from the room), None for none.
+/// the folder of the save the game starts from (room_save.rs: the host's, from the room), None for none.
 #[derive(Debug, Clone)]
 struct LobbyStart {
     codes: Vec<RoomCode>,
@@ -44,7 +44,7 @@ fn join_arg(code: &str, build: ModRoomBuild, controller: ModsController) -> Mods
     ModsJoinArg { join: code.to_owned(), build, controller, sd_sync: None, sd_listing: None, starter: None, codes: None, start_save: None }
 }
 
-/// `hostSave`'s answer: `key` and `dir` are None (the original's nulls) when no save was found anywhere, with `store`
+/// `host_save`'s answer: `key` and `dir` are None (null) when no save was found anywhere, with `store`
 /// true (bug report #725).
 struct HostSave {
     key: Option<String>,
@@ -61,7 +61,7 @@ pub struct MoveSearchOptions {
     pub uid: String,
 }
 
-/// The room's `status.room` read as `ModRoom`, field by field as the original reads the object
+/// The room's `status.room` read as `ModRoom`, field by field as optional reads of the object
 /// Dolphin wrote: a field missing or of another type is its type's empty value (a slot's player
 /// is there when the slot has a truthy `player`, whatever its fields).
 fn status_room(status: Option<&Value>) -> Option<ModRoom> {
@@ -182,7 +182,7 @@ impl ModsManager {
     }
 
     /// `check_room_cards` with the games' ids as setup.rs read them from the page's value: an
-    /// error of theirs comes after the tool's path is asked for, where the original's loop starts.
+    /// error of theirs comes after the tool's path is asked for, where the loop over them starts.
     pub async fn check_room_cards_js(&self, uid: String, room_root: String, build_ids: ModsResult<Vec<String>>) -> ModsResult<Map<String, Value>> {
         let tool = self.tool().await?;
         let user_dir = self.user();
@@ -244,7 +244,7 @@ impl ModsManager {
         // A lobby (Sarah's board, 2026-12-04, docs/design/room-lobby.md): its game waits for the host's Start, and the
         // members who can boot it start with the host, on inputs only. The codes' keys let them find the codes in their
         // own lists.
-        // The save its game starts from, the host's (room_save.ts; bug reports #461, #485): the room lists its key.
+        // The save its game starts from, the host's (room_save.rs; bug reports #461, #485): the room lists its key.
         let save = match self.host_save(&build, options.uid.as_deref()).await {
             Ok(save) => save,
             Err(err) => {
@@ -494,7 +494,7 @@ impl ModsManager {
     /// What this player boots a lobby's game with, when it can boot it with the others (docs/design/room-lobby.md): the
     /// room is a lobby that has not started, plays exactly this game (its build and SD card), and every one of its
     /// codes is in this player's own lists (the game's codes, the Codes dialog's lists, then the code database), found
-    /// by its key. A room whose game starts from the host's save (`build.save`, room_save.ts) needs that save from the
+    /// by its key. A room whose game starts from the host's save (`build.save`, room_save.rs) needs that save from the
     /// server, and for a Brawl game P+'s empty collect.vff here. None: it cannot, and joining loads the host's game after the start.
     async fn lobby_start(&self, build: &Obj, room_value: Option<&Value>, uid: Option<&str>) -> ModsResult<Option<LobbyStart>> {
         let Some(room_value) = room_value else {
@@ -565,7 +565,7 @@ impl ModsManager {
         }
     }
 
-    /// The save the host's lobby starts from (room_save.ts), put on the server for its starters and unpacked here; None
+    /// The save the host's lobby starts from (room_save.rs), put on the server for its starters and unpacked here; None
     /// for none (the game makes its own). The host's own save of the game: its store (a Wii game's title folder, a
     /// GameCube game's memory card), which a catalog game's makers' save starts once; for a Brawl game with none yet, the
     /// catalog's, else for the built-in P+ P+'s own (`NetplaySave`), without collect.vff, for which every machine adds
@@ -656,7 +656,7 @@ impl ModsManager {
     }
 
     /// The player's game of `sourceId`'s disc alone, no launcher and no SD card, for a room of the
-    /// plain disc (room_match.ts `discOnly`): added to the list the first time, with the disc's hash
+    /// plain disc (room_match.rs `disc_only`): added to the list the first time, with the disc's hash
     /// the source already has (the disc is not read again).
     async fn disc_alone_build(&self, source_id: &str) -> ModsResult<Obj> {
         let source = self.find_build(source_id)?;
@@ -826,7 +826,7 @@ impl ModsManager {
         }
     }
 
-    /// A search's room moves to another search's room of the same game (search_room.ts searchMoveTarget): only when
+    /// A search's room moves to another search's room of the same game (search_room.rs `search_move_target`): only when
     /// that room is still there with a seat free and is exactly this game (its build and card), so the join asks
     /// nothing; then this room is left and that one joined. A join that fails opens this player's room again.
     pub async fn move_search(&self, options: MoveSearchOptions) -> ModsResult<()> {
@@ -884,8 +884,8 @@ impl ModsManager {
 
     /// Two searches waiting alone, each in its own room of the very same game, become one room: while this search's room
     /// is alone with its slots closed, the public rooms are read every few seconds, and once another search's room of
-    /// exactly its game has been listed a few seconds, the one of the two with the later code moves (search_room.ts
-    /// searchMoveTarget). Never a room of the player's own (one their Dolphin left behind, still listed).
+    /// exactly its game has been listed a few seconds, the one of the two with the later code moves (search_room.rs
+    /// `search_move_target`). Never a room of the player's own (one their Dolphin left behind, still listed).
     fn find_search_to_join(&self) {
         let builds = self.builds();
         let mut st = self.state();

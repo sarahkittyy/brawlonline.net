@@ -1,4 +1,4 @@
-//! controllers.test.ts
+//! Cases of src/controllers.rs.
 
 use ppo_dolphin_mods::controllers::{default_controller_kind, device_label, read_dolphin_controllers};
 use ppo_dolphin_mods::types::{DolphinControllers, ModsController, SetUpController, WiimoteExtension};

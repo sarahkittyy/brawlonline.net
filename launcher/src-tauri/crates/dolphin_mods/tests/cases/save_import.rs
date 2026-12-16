@@ -1,4 +1,4 @@
-//! save_import.test.ts
+//! Cases of src/save_import.rs.
 
 use ppo_dolphin_mods::save_import::*;
 

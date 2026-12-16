@@ -8,8 +8,8 @@
 //! dnet.cmnu's same lines (the k-th line of a text in data.cmnu is the k-th line of that text in
 //! dnet.cmnu).
 //!
-//! The port of `mods/netplay_menu.ts`. Offsets are `i64` (the original's numbers: a menu's first
-//! address below 0x804E0000 gives a negative walk end).
+//! Offsets are `i64` (JavaScript numbers' range: a menu's first address below 0x804E0000 gives a
+//! negative walk end).
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -153,8 +153,8 @@ pub struct AddonTable {
 }
 
 /// data.cmnu's add-on table: the run of line addresses after its pages, as [offset, line offsets];
-/// `None` when there is none. `Err` is the RangeError Node's `readUInt32BE` throws where the original
-/// starts reading before the file (a walk end below zero: a menu with no lines whose first address is
+/// `None` when there is none. `Err` is the RangeError Node's `readUInt32BE` throws where a read
+/// starts before the file (a walk end below zero: a menu with no lines whose first address is
 /// below 0x804E0000).
 pub fn addon_table(menu: &[u8], entries: &CodeMenuEntries) -> Result<Option<AddonTable>, String> {
     let len = menu.len() as i64;
@@ -207,7 +207,7 @@ fn value_line(entries: &CodeMenuEntries, prefix: &str) -> Option<i64> {
 /// has it OFF whatever the file says (online_menu.cpp codeMenuOff) and gives back the player's own when they leave;
 /// the session's setup key has its value, OFF on every machine (PeerData).
 ///
-/// `Err` is the RangeError Node's `readUInt32BE` / `writeUInt32BE` throws where the original reads or writes past a
+/// `Err` is the RangeError Node's `readUInt32BE` / `writeUInt32BE` throws for a read or write past a
 /// file's end (a line too near the end of its menu for its default).
 pub fn activation_as_offline(dnet: &[u8], data: &[u8]) -> Result<Option<Vec<u8>>, Error> {
     let from = value_line(&code_menu_entries(data), ACTIVATION);
@@ -241,8 +241,8 @@ fn write_u32be(buf: &mut [u8], value: u32, off: i64) -> Result<(), Error> {
 /// offline one does: each add-on index built for data.cmnu pointing at dnet.cmnu's same lines, and dnet.cmnu with
 /// data.cmnu's add-on table (its slots holding dnet.cmnu's lines; the file as long as data.cmnu when that is longer)
 /// and data.cmnu's Code Menu Activation (`activation_as_offline`). Nothing for a card whose netplay menu needs none of
-/// that. Reads the card (a few small files); a card it cannot read gets nothing. The original's `activationOnly`
-/// left out (false): `netplay_menu_fix_with` takes it.
+/// that. Reads the card (a few small files); a card it cannot read gets nothing. `activation_only` is false:
+/// `netplay_menu_fix_with` takes it.
 pub async fn netplay_menu_fix(image: &str, folder: &str, log: Option<Arc<dyn Fn(&str) + Send + Sync>>) -> Vec<CardFile> {
     netplay_menu_fix_with(image, folder, log, false).await
 }

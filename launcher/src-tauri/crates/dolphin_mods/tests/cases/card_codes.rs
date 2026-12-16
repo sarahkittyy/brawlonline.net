@@ -1,4 +1,4 @@
-//! card_codes.test.ts. Its fourth and fifth cases call `withCardCodes` of `mods_manager.ts`
+//! Cases of src/card_codes.rs. Its fourth and fifth cases call the manager's `with_card_codes`
 //! (`ppo_dolphin_mods::mods_manager::with_card_codes`).
 
 use ppo_brawl_assets::fat32::{BufferReader, FatImage};

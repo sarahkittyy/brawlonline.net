@@ -1,6 +1,6 @@
-//! `mods_manager.test.ts`: the manager with stand-ins for the settings, the Dolphin manager, the
-//! disc checks (`discIdentity`, `readDiscInfo`), the accounts server's stores and the room lookup.
-//! Each `describe` is a module, each case a test with the original's name in snake_case.
+//! The manager with stand-ins for the settings, the Dolphin manager, the disc checks
+//! (`disc_identity`, `read_disc_info`), the accounts server's stores and the room lookup. Each
+//! group of cases is a module.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -35,8 +35,7 @@ const OLD_DISC: &str = "0e95949ac585f357e79fcd34b20670b5dca97ac2";
 const ANY_STRING: &str = "\u{0}any string";
 
 // ---------------------------------------------------------------------------------------------
-// The original's module-level stand-ins (`tmp`, `netplayRunning`, the two disc_info mocks) are one
-// rig per test.
+// The stand-ins (`tmp`, `netplayRunning`, the two disc_info stand-ins) are one rig per test.
 
 struct Rig {
     tmp: TempDir,
@@ -63,8 +62,7 @@ type Launches = Arc<Mutex<Vec<Value>>>;
 type Offline = Arc<Mutex<Vec<(Value, Option<ModsOfflineSaves>)>>>;
 type Closers = Arc<Mutex<Vec<OnClose>>>;
 
-/// The Dolphin manager: the four methods the original's stand-in has; the others throw as calling a
-/// method the stand-in lacks does.
+/// The Dolphin manager: four methods; the others throw as calling a method the stand-in lacks does.
 struct Dolphin {
     user: String,
     running: Arc<AtomicBool>,

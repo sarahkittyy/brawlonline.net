@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 
 use crate::common::{golden, TempDir};
 
-/// room_saves.golden.ts' `bytes`.
+/// A file's bytes as room_saves.json's `spec` describes them.
 fn bytes(spec: &Value) -> Vec<u8> {
     let (size, seed, kind) = (spec[0].as_u64().unwrap() as usize, spec[1].as_u64().unwrap() as u32, spec[2].as_u64().unwrap());
     match kind {

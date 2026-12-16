@@ -1,4 +1,4 @@
-//! codes.test.ts
+//! Cases of src/codes.rs.
 
 use ppo_dolphin_mods::code_rules::*;
 use ppo_dolphin_mods::codes::*;
@@ -63,7 +63,7 @@ fn give_their_codes_as_dolphin_reads_them() {
         ]
         .join("\r\n"),
     );
-    // (In codes.ts' order: name, kind, lines and enabled, then author and notes when there are.)
+    // (In the page's order: name, kind, lines and enabled, then author and notes when there are.)
     let got: Vec<serde_json::Value> = ini.codes.iter().map(|c| serde_json::to_value(c).unwrap()).collect();
     ppo_common::assert_json_eq!(
         got,

@@ -1,13 +1,12 @@
-//! A payload as the Electron launcher's main process had it: a structured clone of what the page
-//! sent, any value at all, which the endpoints' code takes as JavaScript takes it (a property of a
-//! number is `undefined`, a template literal writes a value's `String`, Node's path functions
-//! refuse what is no text). Not a file of the TypeScript: what setup.ts's handlers and the
-//! manager's methods they call do with a value of another shape than ipc.ts names, with V8's and
-//! Node's texts. Checked by tests/golden_payload.rs against tests/golden/payload.json.
+//! A payload as the endpoints take it: a structured clone of what the page sent, any value at all,
+//! which the endpoints' code takes as JavaScript takes it (a property of a number is `undefined`, a
+//! template literal writes a value's `String`, Node's path functions refuse what is no text): what
+//! setup.rs's handlers and the manager's methods they call do with a value of another shape than the
+//! page's ipc.ts names, with V8's and Node's texts. Checked by tests/golden_payload.rs against
+//! tests/golden/payload.json.
 //!
-//! The texts that name a variable are those of the launcher's bundle (release/app/dist/main/app.js,
-//! esbuild's minified names: `e.trim is not a function`), which the Electron launcher runs; run from
-//! the TypeScript the names are the source's (`code.trim is not a function`).
+//! The texts that name a variable use esbuild's minified names (`e.trim is not a function`), as
+//! earlier launchers' bundles wrote them; the source's names would be `code.trim is not a function`.
 
 use ppo_common::js::number_to_string;
 use ppo_common::js_date;
@@ -18,7 +17,7 @@ use serde_json::Value;
 use crate::mods_manager::{ModsError, ModsResult};
 
 /// The payload as a handler's code had it: the handlers are registered with `handle_wire`, so this
-/// is the bridge's value, where no payload (undefined) and null are two things, as in Electron.
+/// is the bridge's value, where no payload (undefined) and null are two things.
 pub fn of(payload: &Value) -> JsValue {
     JsValue::from_wire(payload)
 }
@@ -74,7 +73,7 @@ pub fn destructure(v: &JsValue, key: &str) -> ModsResult<JsValue> {
 }
 
 /// `new Date(ms).toString()` with the zone's IANA name in the parentheses (V8 writes ICU's long
-/// name there, "Central European Standard Time", which is not made here: PORT_NOTES.md).
+/// name there, "Central European Standard Time", which is not made here).
 pub fn date_text(ms: f64) -> String {
     let tz = js_date::local_zone();
     let Some(f) = js_date::local_fields(ms, &tz) else {
@@ -241,7 +240,7 @@ pub fn id_arg(v: &JsValue) -> String {
 /// The id of no game (a value that is no text equals no game's id).
 pub const NO_ID: &str = "\u{0}(not text)";
 
-/// `Array.from(v)` of a value read as text (`cleanName`, codes.ts's `clean`): a text's characters, a
+/// `Array.from(v)` of a value read as text (`cleanName`, codes.rs's `clean`): a text's characters, a
 /// list's elements' texts; undefined and null are not iterable; anything else has no length, so
 /// none. An element kept is one `>= " "` and not DEL (compared as JavaScript compares it with a
 /// text: a number with 0, anything else by its text).

@@ -3,7 +3,7 @@
 //! joiner's launcher fetches it by the room's card root and compares it with its own card (`DolphinTool
 //! sdcompare`), then asks.
 //!
-//! The port of `mods/sd_listing.ts`. What `parseSdCompare` and the compare give (`Extract<ModSdCardCheck,
+//! What `parseSdCompare` and the compare give (`Extract<ModSdCardCheck,
 //! { kind: "differs" }>`) is a `ModSdCardCheck::Differs`.
 
 use std::future::Future;
@@ -45,8 +45,8 @@ impl SdListingStore for NoListings {
     }
 }
 
-/// Runs DolphinTool; its stdout, or its error line. (Each output read whole and decoded once: Node decodes each
-/// chunk, see PORT_NOTES.md's deviations.)
+/// Runs DolphinTool; its stdout, or its error line. (Each output is read whole and decoded once, so a
+/// multi-byte character split between two pieces reads whole.)
 async fn run_tool(tool_path: &str, args: &[&str]) -> Result<String, NodeError> {
     // spawn(toolPath, args, { windowsHide: true }): as Node starts it (node_spawn).
     let owned: Vec<String> = args.iter().map(|a| a.to_string()).collect();

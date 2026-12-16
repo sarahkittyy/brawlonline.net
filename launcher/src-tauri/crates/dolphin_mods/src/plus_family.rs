@@ -8,7 +8,7 @@
 //! one the online core sends to mm (BrawlOnline/Online/GameBuild.h) and mm's games table lists
 //! (server/config/games.json): only the releases listed there play, and two releases never meet.
 //!
-//! The port of `mods/plus_family.ts`. `games.json` is read at build time from `server/config`.
+//! `games.json` is read at build time from `server/config`.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -241,7 +241,7 @@ pub async fn identify_plus_family_card(game: &PlusFamilyGame, pplus_boot_file: &
 }
 
 /// [`identify_plus_family_card`] against another list of builds (the tests' stand-in for changing
-/// a build's `codes` in place, as the TypeScript tests do).
+/// a build's `codes` in place).
 pub async fn identify_plus_family_card_in(
     builds: &[PlusFamilyBuild],
     game: &PlusFamilyGame,
@@ -304,7 +304,7 @@ fn split_game_build(game_build: Option<&str>) -> Option<(&str, &str)> {
 }
 
 /// The supported mod entry a replay was recorded on, from its game build (`<folder>:<hash>`,
-/// replay_format.ts `gameBuild`), or null for Project+, recordings with no build, or an unlisted
+/// ppo-replays' replay_format.rs `gameBuild`), or null for Project+, recordings with no build, or an unlisted
 /// mod release.
 pub fn replay_mod_build(game_build: Option<&str>) -> Option<&'static PlusFamilyBuild> {
     let (folder, code) = split_game_build(game_build)?;

@@ -14,7 +14,7 @@
 //! opens only those; a hack that keeps the game code under another maker has its own). The saves it
 //! replaces go to `<netplay User>/SaveBackups/<16 hex>/<time>/GC`.
 //!
-//! The port of `mods/gc_save.ts`. The file work runs on a blocking thread; each async function has
+//! The file work runs on a blocking thread; each async function has
 //! a `_sync` twin.
 
 use std::fs;

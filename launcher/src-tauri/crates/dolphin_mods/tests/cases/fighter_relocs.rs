@@ -1,4 +1,4 @@
-//! fighter_relocs.test.ts (main's 7518f791f)
+//! Cases of src/fighter_relocs.rs (7518f791f).
 
 use std::borrow::Cow;
 use std::sync::{Arc, Mutex};

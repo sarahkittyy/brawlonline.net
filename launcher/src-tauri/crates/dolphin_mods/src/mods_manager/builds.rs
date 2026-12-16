@@ -1,5 +1,5 @@
 //! The player's games: the built-in and catalog games, adding, editing and removing a game, and
-//! hashing (mods_manager.ts `refreshBuiltIn` to `logGames`, `doHash`, `cardRoot`, `checkFiles`).
+//! hashing (`refresh_built_in` to `log_games`, `do_hash`, `card_root`, `check_files`).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -218,7 +218,7 @@ impl ModsManager {
 
     /// Brawl Online's own Project+ in the list (`ModBuild.builtIn`; playable through Other Games with
     /// no setup): the Brawl disc set in Settings with the netplay User folder's P+ netplay launcher and
-    /// SD card. Play writes our plugin into that one card (install/sd_card_in_place.ts), and a start
+    /// SD card. Play writes our plugin into that one card (ppo-dolphin-install's sd_card_in_place.rs), and a start
     /// from here takes it off first, so this plays P+ itself, without our online menus. It comes
     /// once P+ is installed and the disc set, follows them when they change, and goes while one is
     /// missing (its save stays in its store, named by its hash). A game the player added with the
@@ -320,7 +320,7 @@ impl ModsManager {
 
     /// A game the player added that is a catalog game file for file (its card's root and its launcher are the
     /// catalog's, as last checked, and neither changed since), with both files still where they were picked: it is
-    /// that game (games.ts adopt).
+    /// that game (ppo-dolphin-games' games.rs adopt).
     pub async fn own_copy_of(&self, card_root: Option<&str>, launcher_sha256: Option<&str>) -> ModsResult<Option<OwnCopy>> {
         for b in self.builds() {
             // A card-only game (launcherSha256 null): one of the player's games of that card alone.
@@ -354,7 +354,7 @@ impl ModsManager {
 
     /// The cards of the player's own games that are the catalog game `game` (its launcher file, or its card as the
     /// catalog has it, as last checked), whatever was written to them since: a download of that game copies what they
-    /// have (games.ts playerCards). Only cards still where they were picked.
+    /// have (ppo-dolphin-games' games.rs playerCards). Only cards still where they were picked.
     pub async fn player_cards_of(&self, card_root: Option<&str>, launcher_sha256: Option<&str>) -> Vec<String> {
         let mut cards: Vec<String> = Vec::new();
         for b in self.builds() {
@@ -644,7 +644,7 @@ impl ModsManager {
             }
         }
         // First in the list, P+ then Brawl. (Rooms take them last of the games on their disc:
-        // room_match.ts.)
+        // room_match.rs.)
         let build_id = id_of(&build);
         let rest: Vec<Obj> = self.builds().into_iter().filter(|b| id_of(b) != build_id).collect();
         let (pplus, others): (Vec<Obj>, Vec<Obj>) = if kind == BuiltInKind::Brawl {
@@ -918,7 +918,7 @@ impl ModsManager {
     }
 
     /// A downloaded game that plays online: its one card is written by online play (our plugin and files, the game's
-    /// own writes; install/sd_card_in_place.ts), so its time changes after each, and its root (an 8 GB card read) is
+    /// own writes; ppo-dolphin-install's sd_card_in_place.rs), so its time changes after each, and its root (an 8 GB card read) is
     /// only worth taking for a room of that very game.
     fn card_written_online(&self, build: &Obj) -> bool {
         truthy(build.get("catalogId")) && truthy(build.get("plusFamily")) && self.0.dolphin.is_downloaded_card(text(build, "sdPath"))
@@ -963,7 +963,7 @@ impl ModsManager {
         next.boxed()
     }
 
-    /// The build of mm's games table a game is, by its card and boot file (plus_family.ts): how the launcher knows a game
+    /// The build of mm's games table a game is, by its card and boot file (plus_family.rs): how the launcher knows a game
     /// the player added is REX or Cobalt, a plugin game (its colour, its queues), though no catalog game took it in.
     async fn plus_family_of(&self, build: &Obj) -> Option<String> {
         let sd = truthy_text(build, "sdPath")?;

@@ -4,8 +4,7 @@
 //! parts: then only a game with its exact build hash plays it. A room of the disc alone (no launcher, no card) is
 //! played with the disc of any of the player's games on it (`disc_only`).
 //!
-//! The port of `mods/room_match.ts`. The builds in a `RoomMatch` are references into the list given (the original's
-//! are the same objects).
+//! The builds in a `RoomMatch` are references into the list given.
 
 use ppo_dolphin_base::brawl_disc::BRAWL_NTSC_U_DISC;
 use serde::Serialize;
@@ -49,7 +48,7 @@ pub struct RoomMatch<'a> {
 }
 
 /// The build hash of a disc played alone, no launcher and no SD card (`combineBuildHash`), by the disc's part: the
-/// main process's, for a room to tell it plays the plain disc.
+/// manager's, for a room to tell it plays the plain disc.
 pub type DiscAloneHash<'f> = &'f dyn Fn(&str) -> Option<String>;
 
 fn truthy(s: Option<&str>) -> bool {

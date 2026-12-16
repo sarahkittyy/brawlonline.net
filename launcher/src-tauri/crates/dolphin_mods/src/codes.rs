@@ -1,7 +1,7 @@
 //! A room's Gecko and Action Replay codes (docs/design/room-codes.md): the lists the Codes dialog
 //! shows (the player's own Dolphin's, the recommended ones, Dolphin's own, the code database's),
-//! what a game starts with, and what its room runs. The port of `mods/codes.ts`; its two JSON
-//! tables are read from `launcher/src/dolphin/mods/` where they are.
+//! what a game starts with, and what its room runs. Its two JSON tables (`dolphin_codes.json`,
+//! `recommended_codes.json`) are read from `launcher/src/dolphin/mods/` where they are.
 
 use std::sync::OnceLock;
 
@@ -38,8 +38,8 @@ pub fn game_ini_names(game_id: &str, revision: Option<f64>) -> Vec<String> {
     names
 }
 
-/// A code with whether it is on (`ModCode & { enabled: boolean }`), its keys in the original's
-/// order.
+/// A code with whether it is on (`ModCode & { enabled: boolean }`), its keys in the page's order
+/// (name, kind, lines, enabled, then author and notes).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct IniCode {
     pub name: String,
@@ -223,7 +223,7 @@ fn truthy(v: &Value) -> bool {
     }
 }
 
-/// Brawl Online's recommended codes for the game (`table`: the original's default is
+/// Brawl Online's recommended codes for the game (`table`: normally
 /// recommended_codes.json, [`recommended_table`]), by its exact ID, each with whether a game starts
 /// with it on.
 pub fn recommended_codes(game_id: &str, table: &Value) -> Vec<IniCode> {
@@ -354,7 +354,7 @@ fn same_code<A: CodeParts, B: CodeParts>(a: &A, b: &B) -> bool {
 }
 
 /// The dialog's lists: a code shows once, in the first list that has it (Yours, Your Dolphin,
-/// Dolphin, the database). (`recommended`: the original's default is none.)
+/// Dolphin, the database). (`recommended`: none when there are no recommended codes.)
 pub fn code_lists(own: &OwnCodes, dolphin: &IniCodes, yours: &[ModCode], recommended: &[IniCode]) -> ModCodeLists {
     let mut own_codes: Vec<ModCode> = Vec::new();
     for c in own.ini.codes.iter().map(IniCode::plain) {
@@ -419,7 +419,7 @@ pub fn starting_codes(own: &IniCodes, dolphin: &IniCodes, recommended: &[IniCode
 /// A game's codes with this launcher's recommended codes, when the player never changed them (and
 /// when it is not known whether they did, only if none are on and they added none): the recommended
 /// ones on before go, the ones on by default now come on. `None` when nothing changes (the
-/// original answers the same object, and its caller tells the two apart by identity).
+/// caller then keeps what it has).
 pub fn update_recommended(codes: &ModBuildCodes, recommended: &[IniCode]) -> Option<ModBuildCodes> {
     let key = recommended_key(recommended);
     if codes.changed == Some(true) || codes.recommended == key {

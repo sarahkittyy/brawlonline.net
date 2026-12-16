@@ -1,6 +1,6 @@
 //! A build's hash as text and its SHA-256: the renderer's room list tells a room's mod by its hash
-//! (renderer/pages/home/mods/game_items.ts), and build_hash.ts hashes builds with the same
-//! function. The port of `mods/build_hash_text.ts`.
+//! (renderer/pages/home/mods/game_items.ts), and build_hash.rs hashes builds with the same
+//! function.
 
 use crate::hash::sha256_hex;
 use crate::types::{CardCodeset, ModBuildParts};
@@ -14,7 +14,7 @@ pub fn card_codes_part(codes: &CardCodeset) -> String {
 
 /// Combines the parts' hashes (hex, or null for a part the build does not have).
 pub fn combine_build_hash(parts: &ModBuildParts) -> String {
-    // The card's codeset (card_codes.ts) only when the build boots with one, so every other build keeps its hash.
+    // The card's codeset (card_codes.rs) only when the build boots with one, so every other build keeps its hash.
     let codes = match parts.codes.as_ref().and_then(|c| c.as_deref()).filter(|c| !c.is_empty()) {
         Some(codes) => format!("codes:{codes}\n"),
         None => String::new(),

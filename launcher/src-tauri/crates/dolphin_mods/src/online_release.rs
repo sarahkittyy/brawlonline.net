@@ -3,14 +3,12 @@
 //! and still change fighters: mm cannot tell the two apart and pairs them, and the match desyncs.
 //! So Play, the queue and a switch to the game take a card of the newest release only, and the
 //! games manager brings the update first.
-//!
-//! The port of `mods/online_release.ts`.
 
 use serde::{Deserialize, Serialize};
 
 use crate::types::ModBuild;
 
-/// A catalog game's newest release, as the catalog has it now (games.ts `newestRelease`).
+/// A catalog game's newest release, as the catalog has it now (ppo-dolphin-games' games.rs `newestRelease`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogNewest {

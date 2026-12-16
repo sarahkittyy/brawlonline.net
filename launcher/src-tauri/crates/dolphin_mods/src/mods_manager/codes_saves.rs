@@ -1,5 +1,5 @@
-//! A game's codes and its saves (mods_manager.ts `codeLists` to `buildCodes`, `saveInfo` to
-//! `saveDataDir`, `importSaveNearBuild` to `inNetplayUser`).
+//! A game's codes and its saves (`code_lists` to `build_codes`, `save_info` to `save_data_dir`,
+//! `import_save_near_build` to `in_netplay_user`).
 
 use ppo_common::node_path;
 use serde_json::Value;
@@ -67,7 +67,7 @@ impl ModsManager {
     /// `setCodes` with the page's `codes`, whatever they are (setup.rs): the game's checks, then
     /// cleanCodes' reads of them as JavaScript makes them (`codes.yours.map`, each code's
     /// `Array.from(c.name)` and `c.lines.map`), then `set_codes`. A code past those reads whose
-    /// fields are of other types than ModCode's is refused (PORT_NOTES.md).
+    /// fields are of other types than ModCode's is refused with the registry's text (README.md).
     pub async fn set_codes_js(&self, id: &str, codes: &JsValue) -> ModsResult<Value> {
         let build = self.find_build(id)?;
         if truthy_text(&build, "launcherPath").is_some() {
@@ -483,7 +483,7 @@ impl ModsManager {
 
     /// The save in the Dolphin folder the build's launcher or SD card is in (`findDolphinSaveNear`),
     /// None for none. Not P+'s own save (a card in the netplay User folder): no build starts from it
-    /// (template_saves.ts).
+    /// (template_saves.rs).
     pub(crate) async fn save_near_build(&self, build: &Obj) -> ModsResult<Option<String>> {
         let Some(title_id) = truthy_text(build, "titleId") else {
             return Ok(None);

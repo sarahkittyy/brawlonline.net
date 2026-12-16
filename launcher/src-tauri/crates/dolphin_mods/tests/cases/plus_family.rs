@@ -1,4 +1,4 @@
-//! plus_family.test.ts
+//! Cases of src/plus_family.rs.
 
 use ppo_brawl_assets::testing::fat_image::pattern;
 use ppo_dolphin_install::sd_card::{install_plugin_on_sd_card, read_file_hash_from_image, sha256, PluginBinary, SdInstallAction, SdInstallOptions};
@@ -31,7 +31,7 @@ fn key_of(folder: &str, boot: &[u8], codesets: &[Vec<u8>]) -> String {
     game_key(folder, Some(&sha256(boot)), &refs)
 }
 
-/// The builds with `id`'s codes changed (the TypeScript tests change them in place).
+/// The builds with `id`'s codes changed.
 fn with_codes(id: &str, codes: Vec<String>) -> (Vec<PlusFamilyBuild>, PlusFamilyBuild) {
     let mut builds = plus_family_builds().to_vec();
     let b = builds.iter_mut().find(|b| b.id == id).unwrap();

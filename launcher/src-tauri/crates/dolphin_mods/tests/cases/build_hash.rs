@@ -1,4 +1,4 @@
-//! build_hash.test.ts
+//! Cases of src/build_hash.rs.
 
 use std::sync::{Arc, Mutex};
 

@@ -1,4 +1,4 @@
-//! online_release.test.ts
+//! Cases of src/online_release.rs.
 
 use ppo_dolphin_mods::online_release::{catalog_games_first, on_newest_release, CatalogNewest};
 use ppo_dolphin_mods::types::{ModBuild, ModBuildParts};

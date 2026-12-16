@@ -1,4 +1,4 @@
-//! gc_save.test.ts
+//! Cases of src/gc_save.rs.
 
 use ppo_dolphin_mods::gc_save::*;
 

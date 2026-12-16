@@ -1,4 +1,4 @@
-//! one_card.json: one_card (the original has no test file).
+//! one_card.json: one_card.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, UNIX_EPOCH};

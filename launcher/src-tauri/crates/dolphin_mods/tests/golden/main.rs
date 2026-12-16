@@ -1,5 +1,5 @@
-//! The golden files of tests/golden, made by running the TypeScript (`<name>.golden.ts`), each
-//! compared with what the port gives for the same inputs.
+//! The golden files of tests/golden (recorded reference answers, Windows paths; `.darwin` and
+//! `.linux` variants where paths differ), each compared with what the crate gives for the same inputs.
 
 #[path = "../common/mod.rs"]
 mod common;

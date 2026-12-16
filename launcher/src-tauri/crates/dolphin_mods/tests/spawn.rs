@@ -1,4 +1,4 @@
-//! How the SD card checks start DolphinTool, against the original (tests/golden/spawn.golden.ts):
+//! How the SD card checks start DolphinTool, against the recording (tests/golden/spawn.json):
 //! the stand-in program (ppo-common's node_probe, built as this crate's `ppo-dolphin-mods-probe`) in
 //! DolphinTool's place sees the same command line, environment, working folder, start-up flags,
 //! handles, console and job, and `sd_card_root`, `read_sd_listing` and `compare_sd_listing` answer

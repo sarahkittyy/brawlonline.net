@@ -21,7 +21,7 @@
 //!   part is printable ASCII without `\ / : * ? " < > |`, at most 80 characters, as Dolphin writes NAND names on the
 //!   disk, escaped); a path ending in `/` is an empty folder (size 0). No two paths differ only in case.
 //!
-//! The port of `mods/room_save.ts`. The file work runs on a blocking thread; each async function has a `_sync` twin.
+//! The file work runs on a blocking thread; each async function has a `_sync` twin.
 
 use std::fs;
 use std::path::Path;
@@ -383,7 +383,7 @@ pub fn unpack_room_save(buf: &[u8], key: &str) -> Result<Vec<RoomSaveEntry>, Roo
 static CHECKED_VFF: Mutex<Option<(String, String)>> = Mutex::new(None);
 
 /// The empty collect.vff every machine of a lobby adds to the room's save: P+'s own (NetplaySave), when it is the one
-/// every player has (`expected`: the original's default is `EMPTY_COLLECT_VFF_SHA256`). `None` otherwise: this
+/// every player has (`expected`: normally `EMPTY_COLLECT_VFF_SHA256`). `None` otherwise: this
 /// player's game cannot start with the others.
 pub async fn empty_collect_vff(user_folder: &str, expected: &str) -> Result<Option<String>, NodeError> {
     let (u, e) = (user_folder.to_owned(), expected.to_owned());

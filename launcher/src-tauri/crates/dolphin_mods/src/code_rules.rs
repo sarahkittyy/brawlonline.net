@@ -1,5 +1,5 @@
-//! The rules a room's codes keep (docs/design/room-codes.md), shared by the launcher's main process
-//! and the Codes dialog: what Dolphin runs, and what fits a room. The port of `mods/code_rules.ts`.
+//! The rules a room's codes keep (docs/design/room-codes.md), the same as the Codes dialog's
+//! (launcher/src/dolphin/mods/code_rules.ts): what Dolphin runs, and what fits a room.
 
 use ppo_common::js::{is_white_space, json_string, length, trim};
 
@@ -156,7 +156,7 @@ pub fn fits_room<C: CodeParts>(codes: &[C]) -> bool {
         && length(&codes_json(codes.iter().map(|c| (c.name(), c.kind(), c.lines())))) <= MAX_ROOM_CODES_JSON
 }
 
-/// A code a room's Dolphin runs (`{ name, kind, lines }`): code_keys.ts' `RoomCode`.
+/// A code a room's Dolphin runs (`{ name, kind, lines }`): `code_keys::RoomCode`.
 pub use crate::code_keys::RoomCode;
 
 /// What a room's Dolphin runs (`--mods-room`'s "codes", MachineSession.cpp ParseCodes).

@@ -1,8 +1,6 @@
 //! A lobby's codes (docs/design/room-lobby.md): the host's room lists each code's key beside its
 //! name, and a member boots the lobby's game only on codes its own launcher has, found by those
 //! keys. Nothing of the host's code runs on a member's machine then.
-//!
-//! The port of `mods/code_keys.ts`.
 
 use std::collections::HashMap;
 

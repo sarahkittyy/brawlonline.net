@@ -1,4 +1,4 @@
-//! mods_args.test.ts
+//! Cases of src/mods_args.rs.
 
 use ppo_common::node_path::{join, resolve};
 use ppo_common::test_mode::{inactive_test_mode, TestModeOptions};

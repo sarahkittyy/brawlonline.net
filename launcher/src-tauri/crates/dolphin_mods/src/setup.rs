@@ -1,7 +1,6 @@
-//! The port of `mods/setup.ts` (`setupModsIpc`): the mods manager made with the accounts server's
-//! rooms, card listings and room saves, its start-up jobs, its events to the page, and a handler for
-//! each channel of ipc.rs. The Dolphin manager and the accounts manager are traits here (see
-//! PORT_NOTES.md, "Needs from others"); what the page gets is the original's.
+//! The mods endpoints: the mods manager made with the accounts server's rooms, card listings and room
+//! saves, its start-up jobs, its events to the page, and a handler for each channel of ipc.rs. The
+//! Dolphin manager and the accounts manager are traits here (README.md).
 
 use std::sync::Arc;
 
@@ -36,7 +35,7 @@ pub struct AccountsFailure {
 
 pub type AccountsResult<T> = Result<T, AccountsFailure>;
 
-/// What setup.ts calls of the AccountsManager.
+/// What the endpoints call of the accounts manager.
 pub trait ModsAccounts: Send + Sync {
     /// `accountsManager.modRoom(uid, code)`: the room (`PublicModRoom`, as JSON).
     fn mod_room(&self, uid: &str, code: &str) -> BoxFuture<'static, AccountsResult<Value>>;
@@ -55,7 +54,7 @@ pub trait ModsAccounts: Send + Sync {
 /// The builds DolphinManager plays replays and renders of a supported mod with (`dolphinManager.modBuilds`).
 pub type ModBuildsFn = Arc<dyn Fn() -> Vec<Value> + Send + Sync>;
 
-/// What setup.ts calls of the DolphinManager beyond what the manager does (`ModsDolphin`).
+/// What the endpoints call of the Dolphin manager beyond what the mods manager does (`ModsDolphin`).
 pub trait ModsDolphinSetup: Send + Sync {
     /// `await dolphinManager.bundledDolphinReady()`
     fn bundled_dolphin_ready(&self) -> BoxFuture<'static, ModsResult<()>>;
@@ -67,7 +66,7 @@ pub trait ModsDolphinSetup: Send + Sync {
     fn launch_plus_family_dolphin(&self, build: Value) -> BoxFuture<'static, ModsResult<Value>>;
 }
 
-/// What `setupModsIpc` took, and what it used of Electron.
+/// What [`setup`] takes, the shell's `open_path` among them.
 pub struct ModsSetup {
     pub settings: Arc<dyn ModsSettings>,
     pub dolphin: Arc<dyn ModsDolphin>,
@@ -208,7 +207,7 @@ fn plus_family_game(b: &Obj) -> PlusFamilyGame {
     PlusFamilyGame { sd_path: text(b, "sdPath").map(str::to_owned), launcher_path: text(b, "launcherPath").map(str::to_owned) }
 }
 
-/// setup.ts. Returns the manager (the app hands it to dolphin/games' setup as its `GamesMods`).
+/// Registers the channels. Returns the manager (the app hands it to dolphin/games' setup as its `GamesMods`).
 pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsManager {
     let ModsSetup { settings, dolphin, dolphin_setup, accounts, open_path, base } = deps;
     let ds = dolphin_setup.clone();
@@ -366,7 +365,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
     });
 
     // Configured builds for DolphinManager when playing/rendering replays of a supported mod (the catalog's first).
-    // Only the games the launcher downloaded: online play writes into their one card (install/sd_card_in_place.ts), and
+    // Only the games the launcher downloaded: online play writes into their one card (ppo-dolphin-install's sd_card_in_place.rs), and
     // a card the player added (their own REX, updated as its makers go) is theirs.
     let downloaded: Arc<dyn Fn() -> Vec<Obj> + Send + Sync> = {
         let (m, d) = (mods.clone(), dolphin.clone());
@@ -514,7 +513,7 @@ pub fn setup(registry: &mut Registry, events: Events, deps: ModsSetup) -> ModsMa
             let p = js::of(&raw);
             let request = js::destructure(&p, "request")?;
             // (No room: refused before the request is read. A request of another shape than
-            // ModRoomRequest's to a room is refused here: PORT_NOTES.md.)
+            // ModRoomRequest's to a room is refused here with the registry's text: README.md.)
             if !m.get_state().running {
                 return Err(ModsError::new("No Brawl Mods room is open.").into());
             }

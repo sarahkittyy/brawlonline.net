@@ -1,5 +1,5 @@
-//! The steps of tests/golden/manager.golden.ts on the Rust manager, with the same stand-ins: the
-//! same answers or errors, events, log lines and Dolphins launched (see the script). One test in a
+//! The 45 steps of tests/golden/manager.json on the manager, with the recording's stand-ins: the
+//! same answers or errors, events, log lines and Dolphins launched. One test in a
 //! binary of its own, as it collects the process's log.
 
 #[path = "common/mod.rs"]
@@ -197,7 +197,7 @@ impl Run {
 }
 
 /// The same lines, those of each named game in the same order: the built-in Project+ and Brawl are
-/// hashed at once (as in the original), and their lines interleave as the two tasks run.
+/// hashed at once, and their lines interleave as the two tasks run.
 fn interleaved(got: &Value, want: &Value, names: &[&str]) -> bool {
     let lines = |v: &Value| v.as_array().cloned().unwrap_or_default().into_iter().map(|l| l.as_str().unwrap_or_default().to_owned()).collect::<Vec<_>>();
     let (got, want) = (lines(got), lines(want));
@@ -220,7 +220,7 @@ fn val<T: serde::Serialize>(r: ModsResult<T>) -> ModsResult<Value> {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_manager_does_what_the_typescript_did() {
+async fn the_manager_does_what_was_recorded() {
     let golden: Value = serde_json::from_str(&std::fs::read_to_string(format!("{}/tests/golden/{}", env!("CARGO_MANIFEST_DIR"), ppo_common::testing::platform_golden("manager.json"))).unwrap()).unwrap();
     let tmp = common::TempDir::new("mods-golden-");
     let dir = tmp.str();

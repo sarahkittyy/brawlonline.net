@@ -3,8 +3,6 @@
 //! count as zero, so leftover deleted data never makes two cards differ). DolphinTool keeps the
 //! chunks' hashes in the netplay User folder's cache (`-u`), where a room's Dolphin finds them:
 //! a card is read once, not again when it hosts.
-//!
-//! The port of `mods/sd_hash.ts`.
 
 use std::sync::Arc;
 use std::time::Duration;

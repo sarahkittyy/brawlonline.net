@@ -87,7 +87,7 @@ pub fn golden_gz(name: &str) -> serde_json::Value {
 }
 
 /// JSON.stringify writes a lone surrogate as `\udXXX`; a Rust string cannot hold one, and the
-/// port's string functions (ppo_common::js::slice) give U+FFFD in its place, so the golden text
+/// crate's string functions (ppo_common::js::slice) give U+FFFD in its place, so the golden text
 /// is read with the same.
 fn lone_surrogates_to_replacement(text: &str) -> String {
     let b = text.as_bytes();

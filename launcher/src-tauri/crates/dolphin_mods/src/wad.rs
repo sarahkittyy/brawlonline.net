@@ -7,8 +7,6 @@
 //! and every content's ID, index, type, size and SHA-1. Dolphin checks each content against that
 //! SHA-1 when it installs the WAD at boot (ES ImportContentEnd), so a WAD whose contents do not
 //! match its TMD does not boot at all, and two WADs with the same TMD fields install the same bytes.
-//!
-//! The port of `mods/wad.ts`.
 
 use ppo_common::node_error::NodeError;
 use sha1::{Digest, Sha1};

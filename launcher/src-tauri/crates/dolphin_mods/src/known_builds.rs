@@ -1,11 +1,9 @@
 //! Names for common discs and mods (docs/design/brawl-mods.md §4). Only names: an unknown disc or
 //! mod plays the same way, under the name the player gave it.
 //!
-//! Discs by their part in a build (`disc_info.ts` discIdentity: a Wii disc's game data, in any
+//! Discs by their part in a build (`disc_info.rs` discIdentity: a Wii disc's game data, in any
 //! format); mods by the SHA-256 of their launcher file (their SD card is not part of a build: rooms
 //! play the host's).
-//!
-//! The port of `mods/known_builds.ts`.
 
 use ppo_dolphin_base::brawl_disc::BRAWL_NTSC_U_DISC;
 

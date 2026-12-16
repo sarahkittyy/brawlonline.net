@@ -5,8 +5,6 @@
 //! file. A card that kept the ASL and params but dropped the stage files (REX Raturdays TE 1.2.0) gets each param
 //! the room's ASL names replaced with a stand-in's: the card's own Online Training when it ships one, else Hammer
 //! Express. Nothing for a card whose room has its files, has no ASL for it, or has neither stand-in.
-//!
-//! The port of `mods/room_stage.ts`.
 
 use std::sync::Arc;
 
@@ -77,7 +75,7 @@ pub fn stex_stage_file(param: &[u8]) -> Option<String> {
 }
 
 /// Whether the card's stage files have `name`'s (`STG<name>.pac`, or one of its substages' `STG<name>_<sub>.pac`).
-/// (`toUpperCase` and the index after the stem in UTF-16 units, as the original.)
+/// (`toUpperCase` and the index after the stem in UTF-16 units, as JavaScript counts them.)
 fn has_stage_file(files: &[String], name: &str) -> bool {
     let stem: Vec<u16> = format!("STG{name}").to_uppercase().encode_utf16().collect();
     files.iter().any(|f| {

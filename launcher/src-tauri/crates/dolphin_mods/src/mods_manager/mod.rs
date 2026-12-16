@@ -1,28 +1,27 @@
-//! The Brawl Mods tab's state in the main process (docs/design/brawl-mods.md §3, §4, §8): the
+//! The Brawl Mods tab's state in the app (docs/design/brawl-mods.md §3, §4, §8): the
 //! player's builds (settings `modBuilds`), their hashes, and the room our Dolphin runs.
 //!
-//! The port of `mods/mods_manager.ts`. Its methods are in files by area: this one (the state, the
+//! Its methods are in files by area: this one (the state, the
 //! events, the small helpers, the code database), `builds.rs` (the built-in and catalog games, the
 //! player's games, hashing), `rooms.rs` (rooms: join by code, host, join, lobbies, Play's search,
 //! launching and closing), `codes_saves.rs` (codes and saves).
 //!
 //! Design (as `ppo-dolphin`'s manager):
 //! - **One manager, a handle.** `ModsManager(Arc<Inner>)`: clones are the same manager.
-//! - **The single thread.** The class's fields are in `State`, behind one `std::sync::Mutex`, taken
-//!   for one run of synchronous code between two waits of the original and let go before any
-//!   `.await` and any listener. A read of the builds and the write of the list made from it (the
-//!   original's `saveBuilds(this.builds().map(...))`, with no wait between) is done under
-//!   `builds_lock`, so two tasks never write over each other's list.
+//! - **One lock at a time.** The manager's fields are in `State`, behind one `std::sync::Mutex`, taken
+//!   for one run of synchronous code between two waits and let go before any `.await` and any
+//!   listener. A read of the builds and the write of the list made from it (with no wait between)
+//!   is done under `builds_lock`, so two tasks never write over each other's list.
 //! - **Builds are the JavaScript objects.** A build is the stored object (`Obj`, the bridge's form:
-//!   an `undefined` value is its tag), changed as the original changes it (`{ ...b, x }` keeps the
+//!   an `undefined` value is its tag), changed as a spread changes an object (`{ ...b, x }` keeps the
 //!   keys' places and adds new ones last; `delete` takes the key out), so settings.json and the page
-//!   get the keys in the original's order. `typed()` reads one as `types::ModBuild` for the
+//!   get the keys in the order they were stored in. `typed()` reads one as `types::ModBuild` for the
 //!   functions of the other files.
 //! - **Promises in fields.** `hashing`, `rehashing` and `builtInRefresh` are shared futures of tasks
 //!   that run by themselves (`tokio::spawn`), as a promise runs whether or not anyone waits for it;
-//!   a fire-and-forget call of the original (`void this.x()`) is a spawned task.
+//!   work nobody waits for is a spawned task.
 //! - **The Dolphin manager, the settings and the servers** are traits and closures
-//!   (`ModsDolphin`, `ModsSettings`, `ModsManagerOptions`): see PORT_NOTES.md, "Needs from others".
+//!   (`ModsDolphin`, `ModsSettings`, `ModsManagerOptions`): see README.md.
 
 mod builds;
 mod codes_saves;
@@ -57,7 +56,7 @@ use crate::types::*;
 
 pub(crate) const LOG: Scope = Scope::new("dolphin/mods");
 
-/// A build as the original holds it: the JavaScript object, in the bridge's form.
+/// A build as the manager holds it: the stored JavaScript object, in the bridge's form.
 pub type Obj = Map<String, Value>;
 
 /// The code database Dolphin's Download Codes reads (codes.rc24.xyz, geckocodes.org's mirror): a
@@ -87,7 +86,7 @@ const LISTING_KEEP_MS: f64 = 10.0 * 60_000.0;
 /// game's save (`seedCatalogSave`): the game's id. Dolphin copies only the title's save out of a store.
 pub const CATALOG_SAVE_MARK: &str = ".catalog-save";
 
-/// An error of the manager: what the original throws, as `String(err)` shows it (`name: message`)
+/// An error of the manager, as `String(err)` shows it (`name: message`)
 /// and as the page gets it (`message`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModsError {
@@ -213,7 +212,7 @@ pub type DiscIdentityFn = Arc<dyn Fn(String, String, Option<ByteProgress>) -> Bo
 /// The tests' `vi.spyOn(mods, "join")` as `joinByCode` calls it.
 pub type JoinHook = Arc<dyn Fn(ModsJoinOptions) -> BoxFuture<'static, ModsResult<ModsJoinResult>> + Send + Sync>;
 
-/// The constructor's arguments after `settings` and `dolphin`, with the original's defaults.
+/// The manager's arguments after `settings` and `dolphin`; each left `None` takes its default.
 pub struct ModsManagerOptions {
     /// `toolPath`: DolphinTool (the bundled Dolphin's, once it is installed).
     pub tool_path: ToolPathFn,
@@ -234,9 +233,9 @@ pub struct ModsManagerOptions {
     pub collect_vff: Option<CollectVffFn>,
     /// `Date.now()` (tests and golden runs give their own clock). Default: the system's.
     pub now: Option<Arc<dyn Fn() -> f64 + Send + Sync>>,
-    /// `readDiscInfo` (the tests' mock of disc_info.ts). Default: DolphinTool's header.
+    /// `read_disc_info` (the tests' stand-in for disc_info.rs). Default: DolphinTool's header.
     pub read_disc_info: Option<ReadDiscInfoFn>,
-    /// `discIdentity` (the tests' mock of disc_info.ts). Default: the disc's game data or SHA-1.
+    /// `disc_identity` (the tests' stand-in for disc_info.rs). Default: the disc's game data or SHA-1.
     pub disc_identity: Option<DiscIdentityFn>,
     /// `fetch` of the default code database (golden runs give a stand-in). Default: Node's.
     pub code_database_fetch: Option<Arc<dyn ppo_common::download::Transport + Send>>,
@@ -268,7 +267,7 @@ type Done = Shared<BoxFuture<'static, ()>>;
 /// (Dolphin reads a single request file: two written at once left one open).
 #[derive(Debug, Clone)]
 struct Search {
-    /// Which search this is (the original compares the object).
+    /// Which search this is.
     id: u64,
     closing: bool,
     asked_slot: i64,
@@ -323,7 +322,7 @@ struct State {
     built_in_refresh: Done,
     /// The catalog's games on this computer (dolphin/games), once told; None before.
     catalog_games: Option<Vec<InstalledGame>>,
-    /// A catalog game's newest release (games.ts `newestRelease`, set by dolphin/games).
+    /// A catalog game's newest release (ppo-dolphin-games' games.rs `newestRelease`, set by its setup).
     catalog_newest: Option<CatalogNewestHook>,
     /// The catalog games Delete locally took off.
     removed_catalog: HashSet<String>,
@@ -999,7 +998,7 @@ impl ModsManager {
     }
 
     /// `set_controller` with what the page sent, kept as it is (setup.rs). A room running is told
-    /// a controller this port knows; another value is not written to it (PORT_NOTES.md).
+    /// a controller the manager knows (`gc`, `wiimote`); another value is not written to it (README.md).
     pub async fn set_controller_js(&self, value: &ppo_common::js_value::JsValue) -> ModsResult<()> {
         self.0.settings.update_setting("modsController", value.to_wire()).await?;
         self.emit_state();
@@ -1071,7 +1070,7 @@ impl ModsManager {
         }
     }
 
-    /// Where the public rooms are read from (dolphin/mods/setup.ts: the accounts server).
+    /// Where the public rooms are read from (setup.rs: the accounts server).
     pub fn set_room_list(&self, list: ListRoomsFn) {
         self.state().list_rooms = Some(list);
     }

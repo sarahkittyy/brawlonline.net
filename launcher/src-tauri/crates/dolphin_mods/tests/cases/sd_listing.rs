@@ -1,4 +1,4 @@
-//! sd_listing.test.ts
+//! Cases of src/sd_listing.rs.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

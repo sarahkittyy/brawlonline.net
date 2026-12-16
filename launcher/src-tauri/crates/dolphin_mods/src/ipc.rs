@@ -1,5 +1,5 @@
-//! mods/ipc.ts: the channels between the page and the mods manager. What each takes and answers
-//! is in setup.rs, beside its handler.
+//! The channels between the page and the mods manager (the page's side is
+//! launcher/src/dolphin/mods/ipc.ts). What each takes and answers is in setup.rs, beside its handler.
 
 /// `{}` → `ModsState`
 pub const MODS_GET_STATE: &str = "mods_getState";
@@ -63,7 +63,7 @@ pub const MODS_DATABASE_CODES: &str = "mods_databaseCodes";
 /// To the page: `ModsEvent`
 pub const MODS_EVENT: &str = "mods_event";
 
-/// Every channel the page invokes, in ipc.ts's order.
+/// Every channel the page invokes, in the order of the page's ipc.ts.
 pub const CHANNELS: [&str; 29] = [
     MODS_GET_STATE,
     MODS_ADD_BUILD,

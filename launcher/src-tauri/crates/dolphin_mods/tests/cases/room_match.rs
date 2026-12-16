@@ -1,4 +1,4 @@
-//! room_match.test.ts
+//! Cases of src/room_match.rs.
 
 use ppo_dolphin_base::brawl_disc::BRAWL_NTSC_U_DISC;
 use ppo_dolphin_mods::room_match::*;

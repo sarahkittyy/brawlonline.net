@@ -7,8 +7,6 @@
 //! controls ("NoTap") for good (prod: REX, vanilla Brawl). Dolphin now starts such a build without
 //! a save; a build's store that holds a Brawl save is deleted here once, so the game makes its own
 //! next time. Other games' stores (another title) never had P+'s save and are left alone.
-//!
-//! The port of `mods/template_saves.ts`.
 
 use std::fs;
 use std::path::Path;
@@ -34,7 +32,7 @@ fn is_directory(p: &str) -> bool {
 
 /// Deletes every build store in `<user_folder>/Saves` that holds a Brawl save, unless that was done
 /// before; returns the stores deleted. Run while no Dolphin uses the User folder.
-/// (`log` defaults to nothing in the original: pass `|_| {}`.)
+/// (For no log, pass `|_| {}`.)
 pub async fn clear_template_seeded_saves(user_folder: &str, log: impl Fn(&str) + Send + 'static) -> Result<Vec<String>, NodeError> {
     let u = user_folder.to_owned();
     blocking(move || clear_template_seeded_saves_sync(&u, &log)).await

@@ -1,13 +1,11 @@
 //! The launcher's hand-off with a Brawl Mods room (docs/design/brawl-mods.md §3): two files in
-//! Dolphin's online folder (`<User>/Online/`), as for P+ rooms (room_handoff.ts):
+//! Dolphin's online folder (`<User>/Online/`), as for P+ rooms (ppo-dolphin-base's room_handoff.rs):
 //!
 //! - `mods-request.json`, launcher -> Dolphin: `{version: 1, id, op, slot?, open?, public?,
 //!   createdAt}`, written atomically; Dolphin reads and deletes it within half a second and answers
 //!   in the status's `lastRequest`.
 //! - `mods-room.json`, Dolphin -> launcher: the room as mm shows it and the session, on every
 //!   change and at least every 5 s.
-//!
-//! The port of `mods/room_files.ts`.
 
 use std::fs;
 

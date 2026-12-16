@@ -6,7 +6,7 @@
 //!
 //! A save comes from either
 //! - a `data.bin`: a save exported by Dolphin (Export Wii Save) or a Wii's Data Management, the
-//!   files encrypted with the Wii's SD key (Dolphin's `Core/HW/WiiSave.cpp`, ported), or
+//!   files encrypted with the Wii's SD key (read as Dolphin's `Core/HW/WiiSave.cpp` reads it), or
 //! - a folder: a Dolphin User folder, its `Wii` folder (a NAND root), or the save's own folder.
 //!
 //! The store's files are plain host files. One the store's `fst.bin` does not list gets owner 0,
@@ -17,7 +17,7 @@
 //! The save it replaces goes to `<netplay User>/SaveBackups/<16 hex>/<time>/data`; the newest
 //! `KEEP_BACKUPS` are kept.
 //!
-//! The port of `mods/save_import.ts`. The file work runs on a blocking thread; each async
+//! The file work runs on a blocking thread; each async
 //! function has a `_sync` twin for callers already on one.
 
 use std::fs;
@@ -483,7 +483,7 @@ pub fn summarize_save_sync(folder: &str) -> Result<SaveSummary, NodeError> {
             if is_dir {
                 walk(&p, summary, newest)?;
             } else if is_file {
-                // A file gone between the listing and the stat rejects, as the original's stat does.
+                // A file gone between the listing and the stat rejects, as Node's stat does.
                 let s = fs::metadata(&p).map_err(|e| NodeError::from_io(&e, "stat", &p))?;
                 summary.files += 1.0;
                 summary.bytes += s.len() as f64;

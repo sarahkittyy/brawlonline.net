@@ -1,4 +1,4 @@
-//! stage_substages.test.ts
+//! Cases of src/stage_substages.rs.
 
 use std::sync::{Arc, Mutex};
 

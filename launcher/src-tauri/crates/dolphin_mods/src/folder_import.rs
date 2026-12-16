@@ -1,8 +1,6 @@
 //! "Add a mod folder" (docs/design/brawl-mods.md §8): most Brawl mods ship as a whole Dolphin folder (Brawl Minus,
 //! REX, Project+): a launcher (`.dol` or `.elf`) under `Launcher/`, and maybe an SD card image under the User folder.
 //! This finds them so the player only picks the folder.
-//!
-//! The port of `mods/folder_import.ts`.
 
 use ppo_common::js::{compare, is_white_space, slice, trim};
 use ppo_common::node_error::NodeError;

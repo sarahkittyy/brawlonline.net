@@ -1,4 +1,4 @@
-//! room_files.test.ts (its fifth case tests `mods_manager.ts`' `normalizeRoomCode`).
+//! Cases of src/room_files.rs (its fifth case tests the manager's `normalize_room_code`).
 
 use ppo_common::js_value::JsValue;
 use ppo_dolphin_mods::room_files::*;

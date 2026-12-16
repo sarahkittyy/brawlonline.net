@@ -1,4 +1,4 @@
-//! room_save.test.ts
+//! Cases of src/room_save.rs.
 
 use ppo_dolphin_mods::hash::sha256_hex;
 use ppo_dolphin_mods::room_save::*;

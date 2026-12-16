@@ -1,9 +1,7 @@
 //! Play's search on Home > Other Games (docs/design/play-anything.md section 5): rooms for two,
 //! joined only by a game on the very same release, and two searches waiting alone in their own
-//! rooms of it made one. Shared by the main process (the room's slots) and the renderer (which room
-//! a search joins).
-//!
-//! The port of `mods/search_room.ts`.
+//! rooms of it made one. The manager uses it for the room's slots, and the page has the same rules
+//! (launcher/src/dolphin/mods/search_room.ts) for which room a search joins.
 
 use std::cmp::Ordering;
 

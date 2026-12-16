@@ -8,7 +8,7 @@
 //! that are not played online (`game_hidden_stages`) gets them off the pages of this file and of the card's other
 //! presets.
 //!
-//! The port of `mods/netplay_stages.ts`. Stage ids are `u32` (ppo-common's `game_stages`).
+//! Stage ids are `u32` (ppo-common's `game_stages`).
 
 use std::collections::HashSet;
 use std::sync::Arc;

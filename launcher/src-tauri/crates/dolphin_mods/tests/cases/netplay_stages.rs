@@ -1,4 +1,4 @@
-//! netplay_stages.test.ts
+//! Cases of src/netplay_stages.rs.
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};

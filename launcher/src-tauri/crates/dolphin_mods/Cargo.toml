@@ -1,6 +1,6 @@
 [package]
 name = "ppo-dolphin-mods"
-description = "Other Games: what a mod build is (the hashes of its disc, SD card and codes), Gecko code files and game ini sections, Wii and GameCube saves, SD card listings, Dolphin's command lines for a room, the mods manager and its endpoints (src/dolphin/mods)"
+description = "Other Games: what a mod build is (the hashes of its disc, SD card and codes), Gecko code files and game ini sections, Wii and GameCube saves, SD card listings, Dolphin's command lines for a room, the mods manager and its endpoints"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -19,7 +19,7 @@ ppo-brawl-assets = { path = "../brawl_assets" }
 ppo-dolphin-install = { path = "../dolphin_install" }
 # The manager's settings (SettingsManager is a ModsSettings).
 ppo-settings = { path = "../settings" }
-# InstalledGame and CatalogNewest (games/types.ts), and the GamesMods the games' setup takes.
+# InstalledGame and CatalogNewest, and the GamesMods the games' setup takes.
 ppo-dolphin-games = { path = "../dolphin_games" }
 # The manager's maps in JavaScript's insertion order (hashing, hashProgress).
 indexmap = "2"

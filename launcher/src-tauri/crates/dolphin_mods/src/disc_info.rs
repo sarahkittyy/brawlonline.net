@@ -2,7 +2,7 @@
 //! the same: `header -j` (the game ID, the internal name, the revision; a Wii disc has a title ID) and `verify -a
 //! sha1` (the SHA-1 of the disc's contents). A plain disc image's SHA-1 is the file's, hashed here with progress.
 //!
-//! The port of `mods/disc_info.ts`. Errors are `NodeError`s (DolphinTool's runner's `DolphinError`s carried over
+//! Errors are `NodeError`s (DolphinTool's runner's `DolphinError`s carried over
 //! with their message and code).
 
 use std::sync::Arc;

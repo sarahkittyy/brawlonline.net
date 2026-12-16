@@ -1,4 +1,4 @@
-//! netplay_menu.test.ts
+//! Cases of src/netplay_menu.rs.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};

@@ -1,4 +1,4 @@
-//! The controllers set up in Dolphin's Controllers settings. The port of `mods/controllers.ts`.
+//! The controllers set up in Dolphin's Controllers settings.
 
 use ppo_common::js::{string_to_number, trim};
 use ppo_common::node_path::join;

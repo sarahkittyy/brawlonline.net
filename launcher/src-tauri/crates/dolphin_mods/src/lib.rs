@@ -1,9 +1,10 @@
-//! Other Games (launcher/src/dolphin/mods): what a
+//! Other Games: what a
 //! mod build is (the hashes of its disc, SD card and codes, which both players' launchers must
 //! compute alike), Gecko code files and Dolphin's game ini sections, Wii and GameCube saves, SD
 //! card listings, Dolphin's command lines for a room, the mods manager and its endpoints.
 //!
-//! One module per TypeScript file, with its name; see PORT_NOTES.md for what is here and what is not.
+//! The page's side of the channels is launcher/src/dolphin/mods/api.ts and ipc.ts. README.md says how
+//! the crate is set up, the rules its values follow and the behaviours to know.
 
 pub mod hash;
 pub mod serde_js;

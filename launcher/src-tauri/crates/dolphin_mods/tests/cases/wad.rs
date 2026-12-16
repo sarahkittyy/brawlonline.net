@@ -1,4 +1,4 @@
-//! wad.test.ts
+//! Cases of src/wad.rs.
 
 use ppo_dolphin_mods::wad::*;
 

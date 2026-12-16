@@ -3,7 +3,7 @@
 //! launcher: Dolphin installs the codes at boot as Gecko OS did (CardCodes.cpp). The same rules as
 //! tools/sdcard/card_codes.py.
 //!
-//! The port of `mods/card_codes.ts`. Card reads run on a blocking thread; each async function has a `_sync` twin.
+//! Card reads run on a blocking thread; each async function has a `_sync` twin.
 //! Errors are `ppo_brawl_assets::js::Error` (the FAT reader's, and Node's file system errors through `Error::node`).
 
 use ppo_brawl_assets::fat32::FatImage;
@@ -93,7 +93,7 @@ pub fn find_card_codesets(image: &mut FatImage, game_id: &str) -> Vec<CardCodese
     let id = game_id.to_lowercase();
     let mut root_config: Option<String> = None;
     for p in ROOT_CONFIGS {
-        // (The original's stat never rejects: what cannot be read is not there.)
+        // (A stat that fails is no rejection: what cannot be read is not there.)
         if let Ok(Some(e)) = image.stat(p) {
             if !e.is_directory {
                 root_config = Some(p.to_owned());

@@ -1,14 +1,14 @@
-//! The 29 endpoints given payloads of every wrong shape (tests/golden/payload.golden.ts), on the same
-//! two games and stand-ins as setup.ts was: the answer or the rejection's text, the events, the calls
+//! The 29 endpoints given payloads of every wrong shape (tests/golden/payload.json), on the same two
+//! games and stand-ins as the recording: the answer or the rejection's text, the events, the calls
 //! made of the managers and the log's lines. After each step a Dolphin started is closed and the
-//! settings are put back, as the script does. One test in a binary of its own: it points
+//! settings are put back, as in the recording. One test in a binary of its own: it points
 //! USERPROFILE, APPDATA and TZ at its own and collects the process's log.
 //!
-//! Two things the golden file has that the port cannot give, each compared as named here (a null
-//! payload and an `undefined` in a list are compared with the original's own steps: the handlers
-//! take the bridge's value, where undefined and null are two things):
-//! - texts that name a variable are the launcher's bundle's (`n.trim is not a function`), where the
-//!   golden script ran the TypeScript (`code.trim is not a function`);
+//! Two things the golden file has otherwise than the launcher, each compared as named here (a null
+//! payload and an `undefined` in a list are compared step by step: the handlers take the bridge's
+//! value, where undefined and null are two things):
+//! - texts that name a variable are esbuild's minified names in the launcher (`n.trim is not a
+//!   function`), the source's in the recording (`code.trim is not a function`);
 //! - a Date's text names its zone by the IANA name (V8: ICU's long name).
 #![cfg(windows)]
 
@@ -32,7 +32,7 @@ use serde_json::{json, Value};
 
 const BRAWL_DISC: &str = "a56ffa9437ddf80f4e4fa9c9bfddc7094d216483";
 
-/// The TypeScript's names in V8's texts, and the launcher's bundle's (release/app/dist/main/app.js).
+/// The source's names in V8's texts, and the minified ones the launcher writes.
 const BUNDLE_NAMES: [(&str, &str); 4] = [
     ("code.trim is not a function", "n.trim is not a function"),
     ("options.buildIds is not iterable", "e.buildIds is not iterable"),
@@ -204,7 +204,7 @@ async fn settle(mods: &ModsManager, ms: u64) {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_endpoints_take_any_payload_as_the_original_did() {
+async fn the_endpoints_take_any_payload() {
     let file: Value = serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/payload.json")).unwrap()).unwrap();
     // (The golden file's dates are in its zone.)
     std::env::set_var("TZ", file["zone"].as_str().unwrap());
@@ -235,7 +235,7 @@ async fn the_endpoints_take_any_payload_as_the_original_did() {
     let log = ppo_core::log::capture();
     let mut registry = Registry::new();
 
-    // The disc checks, as the script's stand-ins answer.
+    // The disc checks, as the recording's stand-ins answer.
     let mut base = ModsManagerOptions::new(Arc::new(|| async { Ok(String::new()) }.boxed()));
     let c = calls.clone();
     base.disc_identity = Some(Arc::new(move |_tool, disc, _progress| {

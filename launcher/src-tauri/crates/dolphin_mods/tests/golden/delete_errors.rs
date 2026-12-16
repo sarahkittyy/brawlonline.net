@@ -2,8 +2,8 @@
 //! another program holds it open (with and without FILE_SHARE_DELETE). Its `rm(store, { recursive:
 //! true, force: true })` is libuv's (ppo-common's `node_fs::rm_blocking`): the read-only file is
 //! deleted, a held one fails the clean-up with EBUSY or, held shared for delete, is left pending and
-//! fails it with ENOTEMPTY. The golden script's holder is ppo-dolphin-base's stand-in program; here
-//! the test holds the file itself with the same share mode (Windows sees another handle either way).
+//! fails it with ENOTEMPTY. The recording's holder was ppo-dolphin-base's stand-in program; here the
+//! test holds the file itself with the same share mode (Windows sees another handle either way).
 
 use crate::common::{golden, TempDir};
 use ppo_dolphin_mods::template_saves::clear_template_seeded_saves_sync;
@@ -11,7 +11,7 @@ use serde_json::{json, Map, Value};
 use std::path::Path;
 use std::sync::Mutex;
 
-/// The golden script's `listing`: a file pending deletion is one Node's lstat refuses (EPERM).
+/// The recording's `listing`: a file pending deletion is one Node's lstat refuses (EPERM).
 #[cfg(windows)]
 fn listing(dir: &Path, prefix: &str) -> Vec<String> {
     use std::os::windows::fs::OpenOptionsExt;

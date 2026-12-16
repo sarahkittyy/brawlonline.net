@@ -1,4 +1,4 @@
-//! room_stage.test.ts
+//! Cases of src/room_stage.rs.
 
 use std::sync::{Arc, Mutex};
 
