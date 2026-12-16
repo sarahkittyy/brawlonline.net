@@ -1,9 +1,8 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-vi.mock("electron", () => ({ app: { getPath: () => os.tmpdir(), getName: () => "test", isPackaged: false } }));
 import { getChatKey, getOnlineSettings, setChatKey, setOnlineSettings } from "./config";
 import { IniFile } from "./ini_file";
 

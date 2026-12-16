@@ -1,0 +1,3072 @@
+{
+ "zone": "Europe/Stockholm",
+ "steps": [
+  {
+   "channel": "checkValidIso",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "error": "TypeError: Cannot destructure property 'path' of 'undefined' as it is undefined.",
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "payload null",
+   "payload": null,
+   "error": "TypeError: Cannot destructure property 'path' of 'object null' as it is null.",
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "path": {
+     "$ppo": "undefined"
+    },
+    "valid": "UNVALIDATED"
+   },
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "result": {
+    "path": {
+     "$ppo": "undefined"
+    },
+    "valid": "UNVALIDATED"
+   },
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "path": {
+     "$ppo": "undefined"
+    },
+    "valid": "UNVALIDATED"
+   },
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "path": {
+     "$ppo": "undefined"
+    },
+    "valid": "UNVALIDATED"
+   },
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "path": {
+     "$ppo": "undefined"
+    },
+    "valid": "UNVALIDATED"
+   },
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "path": {
+     "$ppo": "undefined"
+    },
+    "valid": "UNVALIDATED"
+   },
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "path": {
+     "$ppo": "undefined"
+    },
+    "valid": "UNVALIDATED"
+   },
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "path": {
+     "$ppo": "undefined"
+    },
+    "valid": "UNVALIDATED"
+   },
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "path": {
+     "$ppo": "undefined"
+    },
+    "valid": "UNVALIDATED"
+   },
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "extra field",
+   "payload": {
+    "path": "<dir>\\none.iso",
+    "extra": 1
+   },
+   "result": {
+    "path": "<dir>\\none.iso",
+    "valid": "INVALID"
+   },
+   "asked": [],
+   "temp": false,
+   "log": [
+    "warn (main/check_iso): ISO check of <dir>\\none.iso failed (ENOENT), treating the image as invalid: Error: ENOENT: no such file or directory, stat '<dir>\\none.iso'"
+   ]
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "extra BigInt",
+   "payload": {
+    "path": "<dir>\\none.iso",
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "asked": [],
+   "temp": false,
+   "log": [
+    "warn (main/check_iso): ISO check of <dir>\\none.iso failed (ENOENT), treating the image as invalid: Error: ENOENT: no such file or directory, stat '<dir>\\none.iso'"
+   ]
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path missing",
+   "payload": {},
+   "result": {
+    "path": {
+     "$ppo": "undefined"
+    },
+    "valid": "UNVALIDATED"
+   },
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path undefined",
+   "payload": {
+    "path": {
+     "$ppo": "undefined"
+    }
+   },
+   "result": {
+    "path": {
+     "$ppo": "undefined"
+    },
+    "valid": "UNVALIDATED"
+   },
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path null",
+   "payload": {
+    "path": null
+   },
+   "result": {
+    "path": null,
+    "valid": "UNVALIDATED"
+   },
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path 5",
+   "payload": {
+    "path": 5
+   },
+   "result": {
+    "path": 5,
+    "valid": "INVALID"
+   },
+   "asked": [],
+   "temp": false,
+   "log": [
+    "warn (main/check_iso): ISO check of 5 failed (ERR_INVALID_ARG_TYPE), treating the image as invalid: TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string or an instance of Buffer or URL. Received type number (5)"
+   ]
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path 0",
+   "payload": {
+    "path": 0
+   },
+   "result": {
+    "path": 0,
+    "valid": "UNVALIDATED"
+   },
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path -1.5",
+   "payload": {
+    "path": -1.5
+   },
+   "result": {
+    "path": -1.5,
+    "valid": "INVALID"
+   },
+   "asked": [],
+   "temp": false,
+   "log": [
+    "warn (main/check_iso): ISO check of -1.5 failed (ERR_INVALID_ARG_TYPE), treating the image as invalid: TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string or an instance of Buffer or URL. Received type number (-1.5)"
+   ]
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path NaN",
+   "payload": {
+    "path": {
+     "$ppo": "number",
+     "v": "NaN"
+    }
+   },
+   "result": {
+    "path": {
+     "$ppo": "number",
+     "v": "NaN"
+    },
+    "valid": "UNVALIDATED"
+   },
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path \"x\"",
+   "payload": {
+    "path": "x"
+   },
+   "result": {
+    "path": "x",
+    "valid": "INVALID"
+   },
+   "asked": [],
+   "temp": false,
+   "log": [
+    "warn (main/check_iso): ISO check of x failed (ENOENT), treating the image as invalid: Error: ENOENT: no such file or directory, stat 'D:\\code\\pm_rollback\\.claude\\worktrees\\tauri-launcher\\launcher\\x'"
+   ]
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path \"\"",
+   "payload": {
+    "path": ""
+   },
+   "result": {
+    "path": "",
+    "valid": "UNVALIDATED"
+   },
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path \"5\"",
+   "payload": {
+    "path": "5"
+   },
+   "result": {
+    "path": "5",
+    "valid": "INVALID"
+   },
+   "asked": [],
+   "temp": false,
+   "log": [
+    "warn (main/check_iso): ISO check of 5 failed (ENOENT), treating the image as invalid: Error: ENOENT: no such file or directory, stat 'D:\\code\\pm_rollback\\.claude\\worktrees\\tauri-launcher\\launcher\\5'"
+   ]
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path true",
+   "payload": {
+    "path": true
+   },
+   "result": {
+    "path": true,
+    "valid": "INVALID"
+   },
+   "asked": [],
+   "temp": false,
+   "log": [
+    "warn (main/check_iso): ISO check of true failed (ERR_INVALID_ARG_TYPE), treating the image as invalid: TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string or an instance of Buffer or URL. Received type boolean (true)"
+   ]
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path false",
+   "payload": {
+    "path": false
+   },
+   "result": {
+    "path": false,
+    "valid": "UNVALIDATED"
+   },
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path []",
+   "payload": {
+    "path": []
+   },
+   "result": {
+    "path": [],
+    "valid": "INVALID"
+   },
+   "asked": [],
+   "temp": false,
+   "log": [
+    "warn (main/check_iso): ISO check of  failed (ERR_INVALID_ARG_TYPE), treating the image as invalid: TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string or an instance of Buffer or URL. Received an instance of Array"
+   ]
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path [\"x\"]",
+   "payload": {
+    "path": [
+     "x"
+    ]
+   },
+   "result": {
+    "path": [
+     "x"
+    ],
+    "valid": "INVALID"
+   },
+   "asked": [],
+   "temp": false,
+   "log": [
+    "warn (main/check_iso): ISO check of x failed (ERR_INVALID_ARG_TYPE), treating the image as invalid: TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string or an instance of Buffer or URL. Received an instance of Array"
+   ]
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path {}",
+   "payload": {
+    "path": {}
+   },
+   "result": {
+    "path": {},
+    "valid": "INVALID"
+   },
+   "asked": [],
+   "temp": false,
+   "log": [
+    "warn (main/check_iso): ISO check of [object Object] failed (ERR_INVALID_ARG_TYPE), treating the image as invalid: TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string or an instance of Buffer or URL. Received an instance of Object"
+   ]
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path {a: 1}",
+   "payload": {
+    "path": {
+     "a": 1
+    }
+   },
+   "result": {
+    "path": {
+     "a": 1
+    },
+    "valid": "INVALID"
+   },
+   "asked": [],
+   "temp": false,
+   "log": [
+    "warn (main/check_iso): ISO check of [object Object] failed (ERR_INVALID_ARG_TYPE), treating the image as invalid: TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string or an instance of Buffer or URL. Received an instance of Object"
+   ]
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path 1n",
+   "payload": {
+    "path": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "asked": [],
+   "temp": false,
+   "log": [
+    "warn (main/check_iso): ISO check of 1 failed (ERR_INVALID_ARG_TYPE), treating the image as invalid: TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string or an instance of Buffer or URL. Received type bigint (1n)"
+   ]
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path 0n",
+   "payload": {
+    "path": {
+     "$ppo": "bigint",
+     "v": "0"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "checkValidIso",
+   "name": "path Date",
+   "payload": {
+    "path": {
+     "$ppo": "date",
+     "v": 0
+    }
+   },
+   "result": {
+    "path": {
+     "$ppo": "date",
+     "v": 0
+    },
+    "valid": "INVALID"
+   },
+   "asked": [],
+   "temp": false,
+   "log": [
+    "warn (main/check_iso): ISO check of Thu Jan 01 1970 01:00:00 GMT+0100 (Central European Standard Time) failed (ERR_INVALID_ARG_TYPE), treating the image as invalid: TypeError [ERR_INVALID_ARG_TYPE]: The \"path\" argument must be of type string or an instance of Buffer or URL. Received an instance of Date"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "error": "TypeError: Cannot destructure property 'uid' of 'undefined' as it is undefined.",
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "payload null",
+   "payload": null,
+   "error": "TypeError: Cannot destructure property 'uid' of 'object null' as it is null.",
+   "asked": [],
+   "temp": false,
+   "log": []
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     {
+      "$ppo": "undefined"
+     },
+     {
+      "description": {
+       "$ppo": "undefined"
+      },
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     {
+      "$ppo": "undefined"
+     },
+     {
+      "description": {
+       "$ppo": "undefined"
+      },
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     {
+      "$ppo": "undefined"
+     },
+     {
+      "description": {
+       "$ppo": "undefined"
+      },
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     {
+      "$ppo": "undefined"
+     },
+     {
+      "description": {
+       "$ppo": "undefined"
+      },
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     {
+      "$ppo": "undefined"
+     },
+     {
+      "description": {
+       "$ppo": "undefined"
+      },
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "asked": [
+    [
+     "sendBugReport",
+     {
+      "$ppo": "undefined"
+     },
+     {
+      "description": {
+       "$ppo": "undefined"
+      },
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     {
+      "$ppo": "undefined"
+     },
+     {
+      "description": {
+       "$ppo": "undefined"
+      },
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     {
+      "$ppo": "undefined"
+     },
+     {
+      "description": {
+       "$ppo": "undefined"
+      },
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     {
+      "$ppo": "undefined"
+     },
+     {
+      "description": {
+       "$ppo": "undefined"
+      },
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     {
+      "$ppo": "undefined"
+     },
+     {
+      "description": {
+       "$ppo": "undefined"
+      },
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "extra field",
+   "payload": {
+    "uid": "u1",
+    "description": "it broke",
+    "extra": 1
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "extra BigInt",
+   "payload": {
+    "uid": "u1",
+    "description": "it broke",
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid missing",
+   "payload": {
+    "description": "it broke"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     {
+      "$ppo": "undefined"
+     },
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid undefined",
+   "payload": {
+    "uid": {
+     "$ppo": "undefined"
+    },
+    "description": "it broke"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     {
+      "$ppo": "undefined"
+     },
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid null",
+   "payload": {
+    "uid": null,
+    "description": "it broke"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     null,
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid 5",
+   "payload": {
+    "uid": 5,
+    "description": "it broke"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     5,
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid 0",
+   "payload": {
+    "uid": 0,
+    "description": "it broke"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     0,
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid -1.5",
+   "payload": {
+    "uid": -1.5,
+    "description": "it broke"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     -1.5,
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid NaN",
+   "payload": {
+    "uid": {
+     "$ppo": "number",
+     "v": "NaN"
+    },
+    "description": "it broke"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     {
+      "$ppo": "number",
+      "v": "NaN"
+     },
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid \"x\"",
+   "payload": {
+    "uid": "x",
+    "description": "it broke"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "x",
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid \"\"",
+   "payload": {
+    "uid": "",
+    "description": "it broke"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "",
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid \"5\"",
+   "payload": {
+    "uid": "5",
+    "description": "it broke"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "5",
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid true",
+   "payload": {
+    "uid": true,
+    "description": "it broke"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     true,
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid false",
+   "payload": {
+    "uid": false,
+    "description": "it broke"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     false,
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid []",
+   "payload": {
+    "uid": [],
+    "description": "it broke"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     [],
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid [\"x\"]",
+   "payload": {
+    "uid": [
+     "x"
+    ],
+    "description": "it broke"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     [
+      "x"
+     ],
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid {}",
+   "payload": {
+    "uid": {},
+    "description": "it broke"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     {},
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid {a: 1}",
+   "payload": {
+    "uid": {
+     "a": 1
+    },
+    "description": "it broke"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     {
+      "a": 1
+     },
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid 1n",
+   "payload": {
+    "uid": {
+     "$ppo": "bigint",
+     "v": "1"
+    },
+    "description": "it broke"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "asked": [
+    [
+     "sendBugReport",
+     {
+      "$ppo": "bigint",
+      "v": "1"
+     },
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid 0n",
+   "payload": {
+    "uid": {
+     "$ppo": "bigint",
+     "v": "0"
+    },
+    "description": "it broke"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "asked": [
+    [
+     "sendBugReport",
+     {
+      "$ppo": "bigint",
+      "v": "0"
+     },
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "uid Date",
+   "payload": {
+    "uid": {
+     "$ppo": "date",
+     "v": 0
+    },
+    "description": "it broke"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     {
+      "$ppo": "date",
+      "v": 0
+     },
+     {
+      "description": "it broke",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description missing",
+   "payload": {
+    "uid": "u1"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": {
+       "$ppo": "undefined"
+      },
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description undefined",
+   "payload": {
+    "uid": "u1",
+    "description": {
+     "$ppo": "undefined"
+    }
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": {
+       "$ppo": "undefined"
+      },
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description null",
+   "payload": {
+    "uid": "u1",
+    "description": null
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": null,
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description 5",
+   "payload": {
+    "uid": "u1",
+    "description": 5
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": 5,
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description 0",
+   "payload": {
+    "uid": "u1",
+    "description": 0
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": 0,
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description -1.5",
+   "payload": {
+    "uid": "u1",
+    "description": -1.5
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": -1.5,
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description NaN",
+   "payload": {
+    "uid": "u1",
+    "description": {
+     "$ppo": "number",
+     "v": "NaN"
+    }
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": {
+       "$ppo": "number",
+       "v": "NaN"
+      },
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description \"x\"",
+   "payload": {
+    "uid": "u1",
+    "description": "x"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": "x",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description \"\"",
+   "payload": {
+    "uid": "u1",
+    "description": ""
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": "",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description \"5\"",
+   "payload": {
+    "uid": "u1",
+    "description": "5"
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": "5",
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description true",
+   "payload": {
+    "uid": "u1",
+    "description": true
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": true,
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description false",
+   "payload": {
+    "uid": "u1",
+    "description": false
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": false,
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description []",
+   "payload": {
+    "uid": "u1",
+    "description": []
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": [],
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description [\"x\"]",
+   "payload": {
+    "uid": "u1",
+    "description": [
+     "x"
+    ]
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": [
+       "x"
+      ],
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description {}",
+   "payload": {
+    "uid": "u1",
+    "description": {}
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": {},
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description {a: 1}",
+   "payload": {
+    "uid": "u1",
+    "description": {
+     "a": 1
+    }
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": {
+       "a": 1
+      },
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description 1n",
+   "payload": {
+    "uid": "u1",
+    "description": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": {
+       "$ppo": "bigint",
+       "v": "1"
+      },
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description 0n",
+   "payload": {
+    "uid": "u1",
+    "description": {
+     "$ppo": "bigint",
+     "v": "0"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": {
+       "$ppo": "bigint",
+       "v": "0"
+      },
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "sendBugReport",
+   "name": "description Date",
+   "payload": {
+    "uid": "u1",
+    "description": {
+     "$ppo": "date",
+     "v": 0
+    }
+   },
+   "result": {
+    "ok": true,
+    "value": {
+     "id": 12,
+     "logsSent": true
+    }
+   },
+   "asked": [
+    [
+     "sendBugReport",
+     "u1",
+     {
+      "description": {
+       "$ppo": "date",
+       "v": 0
+      },
+      "launcherVersion": "0.2.46 (development)",
+      "platform": "Windows 11 x64"
+     }
+    ]
+   ],
+   "temp": false,
+   "log": [
+    "info (main/listeners): Bug report #12 sent with its logs"
+   ]
+  },
+  {
+   "channel": "clearTempFolder",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "result": {
+    "success": true
+   },
+   "asked": [],
+   "temp": true,
+   "log": []
+  },
+  {
+   "channel": "clearTempFolder",
+   "name": "payload null",
+   "payload": null,
+   "result": {
+    "success": true
+   },
+   "asked": [],
+   "temp": true,
+   "log": []
+  },
+  {
+   "channel": "clearTempFolder",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "success": true
+   },
+   "asked": [],
+   "temp": true,
+   "log": []
+  },
+  {
+   "channel": "clearTempFolder",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "result": {
+    "success": true
+   },
+   "asked": [],
+   "temp": true,
+   "log": []
+  },
+  {
+   "channel": "clearTempFolder",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "success": true
+   },
+   "asked": [],
+   "temp": true,
+   "log": []
+  },
+  {
+   "channel": "clearTempFolder",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "success": true
+   },
+   "asked": [],
+   "temp": true,
+   "log": []
+  },
+  {
+   "channel": "clearTempFolder",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "success": true
+   },
+   "asked": [],
+   "temp": true,
+   "log": []
+  },
+  {
+   "channel": "clearTempFolder",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "asked": [],
+   "temp": true,
+   "log": []
+  },
+  {
+   "channel": "clearTempFolder",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "success": true
+   },
+   "asked": [],
+   "temp": true,
+   "log": []
+  },
+  {
+   "channel": "clearTempFolder",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "success": true
+   },
+   "asked": [],
+   "temp": true,
+   "log": []
+  },
+  {
+   "channel": "clearTempFolder",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "success": true
+   },
+   "asked": [],
+   "temp": true,
+   "log": []
+  },
+  {
+   "channel": "clearTempFolder",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "asked": [],
+   "temp": true,
+   "log": []
+  },
+  {
+   "channel": "clearTempFolder",
+   "name": "extra field",
+   "payload": {
+    "extra": 1
+   },
+   "result": {
+    "success": true
+   },
+   "asked": [],
+   "temp": true,
+   "log": []
+  },
+  {
+   "channel": "clearTempFolder",
+   "name": "extra BigInt",
+   "payload": {
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "asked": [],
+   "temp": true,
+   "log": []
+  },
+  {
+   "channel": "downloadLogs",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "downloadLogs",
+   "name": "payload null",
+   "payload": null,
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "downloadLogs",
+   "name": "payload 5",
+   "payload": 5,
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "downloadLogs",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "downloadLogs",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "downloadLogs",
+   "name": "payload []",
+   "payload": [],
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "downloadLogs",
+   "name": "payload true",
+   "payload": true,
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "downloadLogs",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "answered": false,
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "log": []
+  },
+  {
+   "channel": "downloadLogs",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "downloadLogs",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "downloadLogs",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "downloadLogs",
+   "name": "payload {}",
+   "payload": {},
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "downloadLogs",
+   "name": "extra field",
+   "payload": {
+    "extra": 1
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "downloadLogs",
+   "name": "extra BigInt",
+   "payload": {
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "answered": false,
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "log": []
+  },
+  {
+   "channel": "installUpdate",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "installUpdate",
+   "name": "payload null",
+   "payload": null,
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "installUpdate",
+   "name": "payload 5",
+   "payload": 5,
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "installUpdate",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "installUpdate",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "installUpdate",
+   "name": "payload []",
+   "payload": [],
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "installUpdate",
+   "name": "payload true",
+   "payload": true,
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "installUpdate",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "answered": false,
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "log": []
+  },
+  {
+   "channel": "installUpdate",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "installUpdate",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "installUpdate",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "installUpdate",
+   "name": "payload {}",
+   "payload": {},
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "installUpdate",
+   "name": "extra field",
+   "payload": {
+    "extra": 1
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "installUpdate",
+   "name": "extra BigInt",
+   "payload": {
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "answered": false,
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "log": []
+  },
+  {
+   "channel": "checkForUpdate",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "checkForUpdate",
+   "name": "payload null",
+   "payload": null,
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "checkForUpdate",
+   "name": "payload 5",
+   "payload": 5,
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "checkForUpdate",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "checkForUpdate",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "checkForUpdate",
+   "name": "payload []",
+   "payload": [],
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "checkForUpdate",
+   "name": "payload true",
+   "payload": true,
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "checkForUpdate",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "answered": false,
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "log": []
+  },
+  {
+   "channel": "checkForUpdate",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "checkForUpdate",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "checkForUpdate",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "checkForUpdate",
+   "name": "payload {}",
+   "payload": {},
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "checkForUpdate",
+   "name": "extra field",
+   "payload": {
+    "extra": 1
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "checkForUpdate",
+   "name": "extra BigInt",
+   "payload": {
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "answered": false,
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "log": []
+  },
+  {
+   "channel": "requiredLauncherUpdate",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "requiredLauncherUpdate",
+   "name": "payload null",
+   "payload": null,
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "requiredLauncherUpdate",
+   "name": "payload 5",
+   "payload": 5,
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "requiredLauncherUpdate",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "requiredLauncherUpdate",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "requiredLauncherUpdate",
+   "name": "payload []",
+   "payload": [],
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "requiredLauncherUpdate",
+   "name": "payload true",
+   "payload": true,
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "requiredLauncherUpdate",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "answered": false,
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "log": []
+  },
+  {
+   "channel": "requiredLauncherUpdate",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "requiredLauncherUpdate",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "requiredLauncherUpdate",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "requiredLauncherUpdate",
+   "name": "payload {}",
+   "payload": {},
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "requiredLauncherUpdate",
+   "name": "extra field",
+   "payload": {
+    "extra": 1
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "requiredLauncherUpdate",
+   "name": "extra BigInt",
+   "payload": {
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "answered": false,
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "log": []
+  },
+  {
+   "channel": "runNetworkDiagnostics",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "runNetworkDiagnostics",
+   "name": "payload null",
+   "payload": null,
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "runNetworkDiagnostics",
+   "name": "payload 5",
+   "payload": 5,
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "runNetworkDiagnostics",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "runNetworkDiagnostics",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "runNetworkDiagnostics",
+   "name": "payload []",
+   "payload": [],
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "runNetworkDiagnostics",
+   "name": "payload true",
+   "payload": true,
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "runNetworkDiagnostics",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "answered": false,
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "log": []
+  },
+  {
+   "channel": "runNetworkDiagnostics",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "runNetworkDiagnostics",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "runNetworkDiagnostics",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "runNetworkDiagnostics",
+   "name": "payload {}",
+   "payload": {},
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "runNetworkDiagnostics",
+   "name": "extra field",
+   "payload": {
+    "extra": 1
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "runNetworkDiagnostics",
+   "name": "extra BigInt",
+   "payload": {
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "answered": false,
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "log": []
+  },
+  {
+   "channel": "listNetplayNetworks",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "listNetplayNetworks",
+   "name": "payload null",
+   "payload": null,
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "listNetplayNetworks",
+   "name": "payload 5",
+   "payload": 5,
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "listNetplayNetworks",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "listNetplayNetworks",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "listNetplayNetworks",
+   "name": "payload []",
+   "payload": [],
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "listNetplayNetworks",
+   "name": "payload true",
+   "payload": true,
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "listNetplayNetworks",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "answered": false,
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "log": []
+  },
+  {
+   "channel": "listNetplayNetworks",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "listNetplayNetworks",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "listNetplayNetworks",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "listNetplayNetworks",
+   "name": "payload {}",
+   "payload": {},
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "listNetplayNetworks",
+   "name": "extra field",
+   "payload": {
+    "extra": 1
+   },
+   "answered": true,
+   "log": []
+  },
+  {
+   "channel": "listNetplayNetworks",
+   "name": "extra BigInt",
+   "payload": {
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "answered": false,
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "log": []
+  }
+ ]
+}

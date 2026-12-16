@@ -83,7 +83,7 @@ vi.mock("@/lib/hooks/use_toasts", () => ({
 }));
 
 const setIgnored = vi.fn(async () => undefined);
-Object.assign(window, { electron: { social: { setIgnored }, shell: { openExternal: vi.fn(async () => undefined) } } });
+Object.assign(window, { launcher: { social: { setIgnored }, shell: { openExternal: vi.fn(async () => undefined) } } });
 
 function open(uid: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

@@ -1,0 +1,62 @@
+{
+ "cases": [
+  {
+   "setup": "read-only",
+   "result": [
+    "0123456789abcdef"
+   ],
+   "logged": [
+    "Cleared the Brawl saves of 1 build(s) that started from P+'s save: 0123456789abcdef"
+   ],
+   "whileHeld": [
+    ".pplus-template-saves-cleared"
+   ],
+   "after": [
+    ".pplus-template-saves-cleared"
+   ]
+  },
+  {
+   "setup": "held",
+   "error": "Error: EBUSY: resource busy or locked, unlink '<tmp>\\c1\\Saves\\0123456789abcdef\\title\\00010000\\52534245\\data\\banner.bin'",
+   "code": "EBUSY",
+   "logged": [],
+   "whileHeld": [
+    "0123456789abcdef/",
+    "0123456789abcdef/title/",
+    "0123456789abcdef/title/00010000/",
+    "0123456789abcdef/title/00010000/52534245/",
+    "0123456789abcdef/title/00010000/52534245/data/",
+    "0123456789abcdef/title/00010000/52534245/data/banner.bin: banner"
+   ],
+   "after": [
+    "0123456789abcdef/",
+    "0123456789abcdef/title/",
+    "0123456789abcdef/title/00010000/",
+    "0123456789abcdef/title/00010000/52534245/",
+    "0123456789abcdef/title/00010000/52534245/data/",
+    "0123456789abcdef/title/00010000/52534245/data/banner.bin: banner"
+   ]
+  },
+  {
+   "setup": "held shared for delete",
+   "error": "Error: ENOTEMPTY: directory not empty, rmdir '<tmp>\\c2\\Saves\\0123456789abcdef\\title\\00010000\\52534245\\data'",
+   "code": "ENOTEMPTY",
+   "logged": [],
+   "whileHeld": [
+    "0123456789abcdef/",
+    "0123456789abcdef/title/",
+    "0123456789abcdef/title/00010000/",
+    "0123456789abcdef/title/00010000/52534245/",
+    "0123456789abcdef/title/00010000/52534245/data/",
+    "0123456789abcdef/title/00010000/52534245/data/banner.bin (EPERM)"
+   ],
+   "after": [
+    "0123456789abcdef/",
+    "0123456789abcdef/title/",
+    "0123456789abcdef/title/00010000/",
+    "0123456789abcdef/title/00010000/52534245/",
+    "0123456789abcdef/title/00010000/52534245/data/"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,141 @@
+{
+ "cases": [
+  {
+   "call": "clearInputDelayRequest",
+   "setup": "read-only",
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "call": "clearInputDelayRequest",
+   "setup": "held",
+   "result": null,
+   "whileHeld": [
+    "input-delay.json: old"
+   ],
+   "after": [
+    "input-delay.json: old"
+   ]
+  },
+  {
+   "call": "clearInputDelayRequest",
+   "setup": "held shared for delete",
+   "result": null,
+   "whileHeld": [
+    "input-delay.json (EPERM)"
+   ],
+   "after": []
+  },
+  {
+   "call": "clearRoomRequest",
+   "setup": "read-only",
+   "result": true,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "call": "clearRoomRequest",
+   "setup": "held",
+   "result": false,
+   "whileHeld": [
+    "join-room.json: old"
+   ],
+   "after": [
+    "join-room.json: old"
+   ]
+  },
+  {
+   "call": "clearRoomRequest",
+   "setup": "held shared for delete",
+   "result": true,
+   "whileHeld": [
+    "join-room.json (EPERM)"
+   ],
+   "after": []
+  },
+  {
+   "call": "deletePlayKeyFile",
+   "setup": "read-only",
+   "result": null,
+   "whileHeld": [],
+   "after": []
+  },
+  {
+   "call": "deletePlayKeyFile",
+   "setup": "held",
+   "error": "Error: EBUSY: resource busy or locked, unlink '<tmp>\\c7\\user.json'",
+   "code": "EBUSY",
+   "whileHeld": [
+    "user.json: old"
+   ],
+   "after": [
+    "user.json: old"
+   ]
+  },
+  {
+   "call": "deletePlayKeyFile",
+   "setup": "held shared for delete",
+   "result": null,
+   "whileHeld": [
+    "user.json (EPERM)"
+   ],
+   "after": []
+  },
+  {
+   "call": "keepCrashLog",
+   "setup": "read-only",
+   "result": "<tmp>\\c9\\crash-2026-10-11-141305.log",
+   "whileHeld": [
+    "crash-2026-10-11-141105.log: b",
+    "crash-2026-10-11-141205.log: c",
+    "crash-2026-10-11-141305.log: run",
+    "dolphin.log: run"
+   ],
+   "after": [
+    "crash-2026-10-11-141105.log: b",
+    "crash-2026-10-11-141205.log: c",
+    "crash-2026-10-11-141305.log: run",
+    "dolphin.log: run"
+   ]
+  },
+  {
+   "call": "keepCrashLog",
+   "setup": "held",
+   "error": "Error: EBUSY: resource busy or locked, unlink '<tmp>\\c10\\crash-2026-10-11-141005.log'",
+   "code": "EBUSY",
+   "whileHeld": [
+    "crash-2026-10-11-141005.log: old",
+    "crash-2026-10-11-141105.log: b",
+    "crash-2026-10-11-141205.log: c",
+    "crash-2026-10-11-141305.log: run",
+    "dolphin.log: run"
+   ],
+   "after": [
+    "crash-2026-10-11-141005.log: old",
+    "crash-2026-10-11-141105.log: b",
+    "crash-2026-10-11-141205.log: c",
+    "crash-2026-10-11-141305.log: run",
+    "dolphin.log: run"
+   ]
+  },
+  {
+   "call": "keepCrashLog",
+   "setup": "held shared for delete",
+   "result": "<tmp>\\c11\\crash-2026-10-11-141305.log",
+   "whileHeld": [
+    "crash-2026-10-11-141005.log (EPERM)",
+    "crash-2026-10-11-141105.log: b",
+    "crash-2026-10-11-141205.log: c",
+    "crash-2026-10-11-141305.log: run",
+    "dolphin.log: run"
+   ],
+   "after": [
+    "crash-2026-10-11-141105.log: b",
+    "crash-2026-10-11-141205.log: c",
+    "crash-2026-10-11-141305.log: run",
+    "dolphin.log: run"
+   ]
+  }
+ ]
+}

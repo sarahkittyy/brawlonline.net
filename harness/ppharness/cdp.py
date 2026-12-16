@@ -1,6 +1,6 @@
 """A minimal Chrome DevTools Protocol client (standard library only).
 
-Used to drive the Electron launcher's renderer in end-to-end runs: evaluate JavaScript, set the
+Used to drive the launcher's page in end-to-end runs: evaluate JavaScript, set the
 files of an ``<input type=file>``, and take screenshots of the app window only (``Page.
 captureScreenshot`` renders the page itself, never the desktop).
 

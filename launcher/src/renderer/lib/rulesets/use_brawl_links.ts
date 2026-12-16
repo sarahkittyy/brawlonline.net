@@ -56,7 +56,7 @@ export const useBrawlLinks = () => {
       if (link.kind === "watch") {
         navigate("/main/spectate");
         try {
-          const result = await window.electron.spectate.watch(uid, link.stream);
+          const result = await window.launcher.spectate.watch(uid, link.stream);
           if (!result.ok) {
             showError(SpectateMessages.cantWatch(result.message));
           }
@@ -91,7 +91,7 @@ export const useBrawlLinks = () => {
 
   useEffect(() => {
     const take = () => {
-      window.electron.common
+      window.launcher.common
         .takeBrawlLinks()
         .then(async (links) => {
           for (const link of links) {
@@ -101,7 +101,7 @@ export const useBrawlLinks = () => {
         .catch(log.error);
     };
     take();
-    return window.electron.common.onBrawlLink(take);
+    return window.launcher.common.onBrawlLink(take);
   }, [handle]);
 };
 

@@ -8,14 +8,14 @@ Neither Dolphin nor EmissaryRecomp shows one of their own: every released Dolphi
 
 ## How
 
-- **Discord application** `1574665391597162608` ("Brawl Online", Sarah's), in `social/discord/types.ts`.
-- **Main process** (`social/discord/`): `DiscordRpc` talks to the Discord app's local IPC socket
+- **Discord application** `1574665391597162608` ("Brawl Online", Sarah's), in `launcher/src-tauri/crates/social/src/discord/types.rs`.
+- **The app** (`launcher/src-tauri/crates/social/src/discord/`): `DiscordRpc` talks to the Discord app's local IPC socket
   (`discord-ipc-0..9`: Windows pipes, Unix sockets incl. Flatpak/Snap), retries every 15 s while there is
   something to show, sends at most one update per 4 s (Discord takes 5 per 20 s). The member list shows
   the first line (`status_display_type` 2). `discord_gameState` reads what the Dolphins show:
   `game-status.json` (`screen`, `scene`, `game`; docs/rooms-protocol.md), which game the netplay Dolphin
   plays, and the replay the playback Dolphin plays (its header).
-- **Renderer** (`renderer/lib/discord/`): builds the activity (the main process has no i18n) from the social
+- **The page** (`launcher/src/renderer/lib/discord/`): builds the activity (the app has no i18n) from the social
   stream (search, set: mode, opponents, game number, wins, live stream; the player's room), the room list
   (room name, ruleset, listed or not), Spectate's state, the player's rank, and the Dolphins' state; polls the
   Dolphins every 3 s while the setting is on.

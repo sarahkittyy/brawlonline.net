@@ -37,7 +37,7 @@ export const useLiveFeed = (active: boolean) => {
 };
 
 /**
- * Keeps the room list and live games queries filled from the feeds (mounted once, in SocialRoot): the main process
+ * Keeps the room list and live games queries filled from the feeds (mounted once, in SocialRoot): the app
  * sends each list whole once, then only its changes, which go over this page's copy. While the launcher is
  * quiet (launcher_quiet.ts) Home's lists keep what they show and get the latest when it wakes; the Discord activity's
  * own room list query follows always (it reads beside a game).
@@ -53,7 +53,7 @@ export const useSocialFeeds = () => {
       const want = useLiveWanted.getState().count > 0 && !useLauncherQuiet.getState().quiet;
       if (want !== last) {
         last = want;
-        void window.electron.social.setFeeds({ live: want });
+        void window.launcher.social.setFeeds({ live: want });
       }
     };
     sync();
@@ -71,7 +71,7 @@ export const useSocialFeeds = () => {
     }
     let heldRooms: RoomList | undefined;
     let heldLive: LiveList | undefined;
-    // Each feed's list as the main process sent it: its events after the first are the changes to it.
+    // Each feed's list as the app sent it: its events after the first are the changes to it.
     const copies: Partial<Record<Feed, Record<string, unknown>>> = {};
     // The feeds whose whole list was asked for again and has not come yet.
     const asked = new Set<Feed>();
@@ -80,15 +80,13 @@ export const useSocialFeeds = () => {
       const want = feed === "rooms" || (useLiveWanted.getState().count > 0 && !useLauncherQuiet.getState().quiet);
       if (want && !asked.has(feed)) {
         asked.add(feed);
-        void window.electron.social.setFeeds({ [feed]: true });
+        void window.launcher.social.setFeeds({ [feed]: true });
       }
     };
     const putRooms = (list: RoomList) => queryClient.setQueryData(["publicRooms", uid], list);
-    const putLive = (list: LiveList) => {
-      queryClient.setQueryData(["liveGames", uid], list);
-      queryClient.setQueryData(["liveGames", uid, "friends"], list);
-    };
-    const offEvents = window.electron.social.onEvent((event) => {
+    // (The Friends tab reads Spectate's query: friend_activity.ts.)
+    const putLive = (list: LiveList) => queryClient.setQueryData(["liveGames", uid], list);
+    const offEvents = window.launcher.social.onEvent((event) => {
       if (event.type !== "feed") {
         return;
       }
@@ -137,7 +135,7 @@ export const useSocialFeeds = () => {
         heldLive = undefined;
       }
     });
-    // The room list the main process has already (a page loaded again, another account): it sends it whole again.
+    // The room list the app has already (a page loaded again, another account): it sends it whole again.
     askWhole("rooms");
     return () => {
       offEvents();

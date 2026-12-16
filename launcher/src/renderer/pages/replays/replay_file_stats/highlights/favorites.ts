@@ -21,7 +21,7 @@ export const useFavoriteHighlights = () => {
     const now = useSettingsStore.getState().settings.favoriteHighlights;
     const next = now.includes(key) ? now.filter((k) => k !== key) : [...now, key];
     useSettingsStore.getState().applyUpdates([{ key: "favoriteHighlights", value: next }]);
-    void window.electron.settings.updateSettings([{ key: "favoriteHighlights", value: next }]);
+    void window.launcher.settings.updateSettings([{ key: "favoriteHighlights", value: next }]);
   }, []);
 
   return { favorites: set, toggle };

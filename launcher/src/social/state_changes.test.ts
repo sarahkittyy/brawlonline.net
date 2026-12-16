@@ -39,7 +39,7 @@ describe("stateChanges", () => {
   it("is only the parts whose value changed, though the client made new lists around the same entries", () => {
     const a = player("a");
     const before = state([a]);
-    // As social_client.ts syncOnline makes it on a player's coming: a new online list, and new conversations and
+    // As the social crate's social_client.rs `sync_online` makes it on a player's coming: a new online list, and new conversations and
     // invites around the same entries.
     const now = {
       ...before,

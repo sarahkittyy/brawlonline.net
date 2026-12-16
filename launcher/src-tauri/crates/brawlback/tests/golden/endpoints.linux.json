@@ -1,0 +1,782 @@
+{
+ "stepsRun": [
+  {
+   "name": "the state at the start",
+   "op": "invoke",
+   "channel": "brawlback_getState",
+   "payload": {}
+  },
+  {
+   "name": "the start ends the stored session",
+   "op": "wait",
+   "until": "signedOut"
+  },
+  {
+   "name": "connect",
+   "op": "invoke",
+   "channel": "brawlback_connect",
+   "payload": {
+    "mode": "sign-in"
+   },
+   "until": "setUpFailed"
+  },
+  {
+   "name": "set up again",
+   "op": "invoke",
+   "channel": "brawlback_setUp",
+   "payload": {},
+   "until": "setUpFailed"
+  },
+  {
+   "name": "cancel the job",
+   "op": "invoke",
+   "channel": "brawlback_cancelJob",
+   "payload": {}
+  },
+  {
+   "name": "watch rooms",
+   "op": "invoke",
+   "channel": "brawlback_watchRooms",
+   "payload": {
+    "watching": true
+   },
+   "until": "roomsListed"
+  },
+  {
+   "name": "join a room that is not there",
+   "op": "invoke",
+   "channel": "brawlback_joinRoom",
+   "payload": {
+    "id": "nope",
+    "password": "x"
+   }
+  },
+  {
+   "name": "leave the room",
+   "op": "invoke",
+   "channel": "brawlback_leaveRoom",
+   "payload": {}
+  },
+  {
+   "name": "stop watching rooms",
+   "op": "invoke",
+   "channel": "brawlback_watchRooms",
+   "payload": {
+    "watching": false
+   }
+  },
+  {
+   "name": "the disc changes",
+   "op": "setting",
+   "key": "isoPath",
+   "value": "disc.iso",
+   "until": "discUnknown"
+  },
+  {
+   "name": "crossplay off",
+   "op": "setting",
+   "key": "brawlbackCrossplay",
+   "value": false,
+   "until": "disabled"
+  },
+  {
+   "name": "our game opens",
+   "op": "netplay",
+   "running": true
+  },
+  {
+   "name": "our Unranked search",
+   "op": "social",
+   "queue": {
+    "state": "searching",
+    "mode": "unranked",
+    "since": "2026-12-14T10:00:00.000Z"
+   }
+  },
+  {
+   "name": "our game closes",
+   "op": "netplayClosed"
+  },
+  {
+   "name": "the match hook",
+   "op": "inMatch"
+  },
+  {
+   "name": "cancel connecting",
+   "op": "invoke",
+   "channel": "brawlback_cancelConnect",
+   "payload": {}
+  },
+  {
+   "name": "remove",
+   "op": "invoke",
+   "channel": "brawlback_remove",
+   "payload": {}
+  },
+  {
+   "name": "disconnect",
+   "op": "invoke",
+   "channel": "brawlback_disconnect",
+   "payload": {}
+  },
+  {
+   "name": "the netplay folder moves",
+   "op": "folder",
+   "folder": "netplay2"
+  },
+  {
+   "name": "the state of the new folder",
+   "op": "invoke",
+   "channel": "brawlback_getState",
+   "payload": {}
+  },
+  {
+   "name": "connect without a mode",
+   "op": "invoke",
+   "channel": "brawlback_connect",
+   "payload": {},
+   "until": "setUpFailed"
+  },
+  {
+   "name": "quit",
+   "op": "quit"
+  }
+ ],
+ "setup": {
+  "channels": [
+   "brawlback_getState",
+   "brawlback_connect",
+   "brawlback_cancelConnect",
+   "brawlback_disconnect",
+   "brawlback_setUp",
+   "brawlback_cancelJob",
+   "brawlback_remove",
+   "brawlback_watchRooms",
+   "brawlback_joinRoom",
+   "brawlback_leaveRoom"
+  ],
+  "returned": "function",
+  "quitListeners": 1,
+  "states": [],
+  "calls": [
+   [
+    "setBrawlbackMatch"
+   ],
+   [
+    "onSettingChange",
+    "isoPath"
+   ],
+   [
+    "onSettingChange",
+    "brawlbackCrossplay"
+   ]
+  ],
+  "log": [
+   "warn (dolphin/brawlback): PPO_BRAWLBACK_DOLPHIN_ARGS is not a JSON array of strings",
+   "warn (dolphin/brawlback): PPO_BRAWLBACK_DOLPHIN_INI is not a JSON object of sections",
+   "warn (dolphin/brawlback): Brawlback's server is ws://127.0.0.1:<port> (PPO_BRAWLBACK_SERVER)"
+  ],
+  "opened": [],
+  "server": [],
+  "userData": {
+   "account": "{\"id\":\"stale-account\",\"username\":\"stale\",\"display_name\":\"Stale Player\",\"avatar_url\":\"https://avatars.test/a.png\"}",
+   "sessions": {
+    "version": 1,
+    "sessions": {
+     "brawlback": "stale-token"
+    }
+   }
+  },
+  "netplay": []
+ },
+ "steps": [
+  {
+   "step": "the state at the start",
+   "answer": {
+    "status": "unsupported",
+    "folder": "<dir>/netplay/brawlback",
+    "account": {
+     "id": "stale-account",
+     "username": "stale",
+     "displayName": "Stale Player",
+     "avatarUrl": null
+    },
+    "dolphin": {
+     "installed": null,
+     "latest": null
+    },
+    "cardReady": false,
+    "cardBytes": 2097152000,
+    "disc": {
+     "status": "none",
+     "md5": null
+    },
+    "job": null,
+    "enabled": false,
+    "connection": "off",
+    "online": null,
+    "queue": "idle",
+    "match": null,
+    "room": null,
+    "error": null
+   },
+   "states": [
+    {
+     "status": "unsupported",
+     "folder": "<dir>/netplay/brawlback",
+     "account": {
+      "id": "stale-account",
+      "username": "stale",
+      "displayName": "Stale Player",
+      "avatarUrl": null
+     },
+     "dolphin": {
+      "installed": null,
+      "latest": null
+     },
+     "cardReady": false,
+     "cardBytes": 2097152000,
+     "disc": {
+      "status": "none",
+      "md5": null
+     },
+     "job": null,
+     "enabled": false,
+     "connection": "off",
+     "online": null,
+     "queue": "idle",
+     "match": null,
+     "room": null,
+     "error": null
+    }
+   ],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": "{\"id\":\"stale-account\",\"username\":\"stale\",\"display_name\":\"Stale Player\",\"avatar_url\":\"https://avatars.test/a.png\"}",
+    "sessions": {
+     "version": 1,
+     "sessions": {
+      "brawlback": "stale-token"
+     }
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "the start ends the stored session",
+   "answer": {
+    "thrown": "Error: Timed out waiting for signedOut"
+   },
+   "states": [],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": "{\"id\":\"stale-account\",\"username\":\"stale\",\"display_name\":\"Stale Player\",\"avatar_url\":\"https://avatars.test/a.png\"}",
+    "sessions": {
+     "version": 1,
+     "sessions": {
+      "brawlback": "stale-token"
+     }
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "connect",
+   "answer": {
+    "thrown": "Error: Timed out waiting for setUpFailed"
+   },
+   "states": [],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": "{\"id\":\"stale-account\",\"username\":\"stale\",\"display_name\":\"Stale Player\",\"avatar_url\":\"https://avatars.test/a.png\"}",
+    "sessions": {
+     "version": 1,
+     "sessions": {
+      "brawlback": "stale-token"
+     }
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "set up again",
+   "answer": {
+    "thrown": "Error: Timed out waiting for setUpFailed"
+   },
+   "states": [],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": "{\"id\":\"stale-account\",\"username\":\"stale\",\"display_name\":\"Stale Player\",\"avatar_url\":\"https://avatars.test/a.png\"}",
+    "sessions": {
+     "version": 1,
+     "sessions": {
+      "brawlback": "stale-token"
+     }
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "cancel the job",
+   "answer": {
+    "success": true
+   },
+   "states": [],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": "{\"id\":\"stale-account\",\"username\":\"stale\",\"display_name\":\"Stale Player\",\"avatar_url\":\"https://avatars.test/a.png\"}",
+    "sessions": {
+     "version": 1,
+     "sessions": {
+      "brawlback": "stale-token"
+     }
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "watch rooms",
+   "answer": {
+    "thrown": "Error: Timed out waiting for roomsListed"
+   },
+   "states": [],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": "{\"id\":\"stale-account\",\"username\":\"stale\",\"display_name\":\"Stale Player\",\"avatar_url\":\"https://avatars.test/a.png\"}",
+    "sessions": {
+     "version": 1,
+     "sessions": {
+      "brawlback": "stale-token"
+     }
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "join a room that is not there",
+   "answer": {
+    "ok": false,
+    "message": "That room is gone."
+   },
+   "states": [],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": "{\"id\":\"stale-account\",\"username\":\"stale\",\"display_name\":\"Stale Player\",\"avatar_url\":\"https://avatars.test/a.png\"}",
+    "sessions": {
+     "version": 1,
+     "sessions": {
+      "brawlback": "stale-token"
+     }
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "leave the room",
+   "answer": {
+    "success": true
+   },
+   "states": [],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": "{\"id\":\"stale-account\",\"username\":\"stale\",\"display_name\":\"Stale Player\",\"avatar_url\":\"https://avatars.test/a.png\"}",
+    "sessions": {
+     "version": 1,
+     "sessions": {
+      "brawlback": "stale-token"
+     }
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "stop watching rooms",
+   "answer": {
+    "success": true
+   },
+   "states": [],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": "{\"id\":\"stale-account\",\"username\":\"stale\",\"display_name\":\"Stale Player\",\"avatar_url\":\"https://avatars.test/a.png\"}",
+    "sessions": {
+     "version": 1,
+     "sessions": {
+      "brawlback": "stale-token"
+     }
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "the disc changes",
+   "answer": null,
+   "states": [
+    {
+     "status": "unsupported",
+     "folder": "<dir>/netplay/brawlback",
+     "account": {
+      "id": "stale-account",
+      "username": "stale",
+      "displayName": "Stale Player",
+      "avatarUrl": null
+     },
+     "dolphin": {
+      "installed": null,
+      "latest": null
+     },
+     "cardReady": false,
+     "cardBytes": 2097152000,
+     "disc": {
+      "status": "unknown",
+      "md5": null
+     },
+     "job": null,
+     "enabled": false,
+     "connection": "off",
+     "online": null,
+     "queue": "idle",
+     "match": null,
+     "room": null,
+     "error": null
+    }
+   ],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": "{\"id\":\"stale-account\",\"username\":\"stale\",\"display_name\":\"Stale Player\",\"avatar_url\":\"https://avatars.test/a.png\"}",
+    "sessions": {
+     "version": 1,
+     "sessions": {
+      "brawlback": "stale-token"
+     }
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "crossplay off",
+   "answer": null,
+   "states": [],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": "{\"id\":\"stale-account\",\"username\":\"stale\",\"display_name\":\"Stale Player\",\"avatar_url\":\"https://avatars.test/a.png\"}",
+    "sessions": {
+     "version": 1,
+     "sessions": {
+      "brawlback": "stale-token"
+     }
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "our game opens",
+   "answer": null,
+   "states": [],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": "{\"id\":\"stale-account\",\"username\":\"stale\",\"display_name\":\"Stale Player\",\"avatar_url\":\"https://avatars.test/a.png\"}",
+    "sessions": {
+     "version": 1,
+     "sessions": {
+      "brawlback": "stale-token"
+     }
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "our Unranked search",
+   "answer": null,
+   "states": [],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": "{\"id\":\"stale-account\",\"username\":\"stale\",\"display_name\":\"Stale Player\",\"avatar_url\":\"https://avatars.test/a.png\"}",
+    "sessions": {
+     "version": 1,
+     "sessions": {
+      "brawlback": "stale-token"
+     }
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "our game closes",
+   "answer": null,
+   "states": [],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": "{\"id\":\"stale-account\",\"username\":\"stale\",\"display_name\":\"Stale Player\",\"avatar_url\":\"https://avatars.test/a.png\"}",
+    "sessions": {
+     "version": 1,
+     "sessions": {
+      "brawlback": "stale-token"
+     }
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "the match hook",
+   "answer": false,
+   "states": [],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": "{\"id\":\"stale-account\",\"username\":\"stale\",\"display_name\":\"Stale Player\",\"avatar_url\":\"https://avatars.test/a.png\"}",
+    "sessions": {
+     "version": 1,
+     "sessions": {
+      "brawlback": "stale-token"
+     }
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "cancel connecting",
+   "answer": {
+    "success": true
+   },
+   "states": [],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": "{\"id\":\"stale-account\",\"username\":\"stale\",\"display_name\":\"Stale Player\",\"avatar_url\":\"https://avatars.test/a.png\"}",
+    "sessions": {
+     "version": 1,
+     "sessions": {
+      "brawlback": "stale-token"
+     }
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "remove",
+   "answer": {
+    "success": true
+   },
+   "states": [],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": "{\"id\":\"stale-account\",\"username\":\"stale\",\"display_name\":\"Stale Player\",\"avatar_url\":\"https://avatars.test/a.png\"}",
+    "sessions": {
+     "version": 1,
+     "sessions": {
+      "brawlback": "stale-token"
+     }
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "disconnect",
+   "answer": {
+    "success": true
+   },
+   "states": [
+    {
+     "status": "unsupported",
+     "folder": "<dir>/netplay/brawlback",
+     "account": null,
+     "dolphin": {
+      "installed": null,
+      "latest": null
+     },
+     "cardReady": false,
+     "cardBytes": 2097152000,
+     "disc": {
+      "status": "unknown",
+      "md5": null
+     },
+     "job": null,
+     "enabled": false,
+     "connection": "off",
+     "online": null,
+     "queue": "idle",
+     "match": null,
+     "room": null,
+     "error": null
+    }
+   ],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": null,
+    "sessions": {
+     "version": 1,
+     "sessions": {}
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "the netplay folder moves",
+   "answer": null,
+   "states": [],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": null,
+    "sessions": {
+     "version": 1,
+     "sessions": {}
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "the state of the new folder",
+   "answer": {
+    "status": "unsupported",
+    "folder": "<dir>/netplay2/brawlback",
+    "account": null,
+    "dolphin": {
+     "installed": null,
+     "latest": null
+    },
+    "cardReady": false,
+    "cardBytes": 2097152000,
+    "disc": {
+     "status": "unknown",
+     "md5": null
+    },
+    "job": null,
+    "enabled": false,
+    "connection": "off",
+    "online": null,
+    "queue": "idle",
+    "match": null,
+    "room": null,
+    "error": null
+   },
+   "states": [
+    {
+     "status": "unsupported",
+     "folder": "<dir>/netplay2/brawlback",
+     "account": null,
+     "dolphin": {
+      "installed": null,
+      "latest": null
+     },
+     "cardReady": false,
+     "cardBytes": 2097152000,
+     "disc": {
+      "status": "unknown",
+      "md5": null
+     },
+     "job": null,
+     "enabled": false,
+     "connection": "off",
+     "online": null,
+     "queue": "idle",
+     "match": null,
+     "room": null,
+     "error": null
+    }
+   ],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": null,
+    "sessions": {
+     "version": 1,
+     "sessions": {}
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "connect without a mode",
+   "answer": {
+    "thrown": "Error: Timed out waiting for setUpFailed"
+   },
+   "states": [],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": null,
+    "sessions": {
+     "version": 1,
+     "sessions": {}
+    }
+   },
+   "netplay": []
+  },
+  {
+   "step": "quit",
+   "answer": null,
+   "states": [],
+   "calls": [],
+   "log": [],
+   "opened": [],
+   "server": [],
+   "userData": {
+    "account": null,
+    "sessions": {
+     "version": 1,
+     "sessions": {}
+    }
+   },
+   "netplay": []
+  }
+ ]
+}

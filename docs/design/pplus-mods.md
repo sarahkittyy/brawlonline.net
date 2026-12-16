@@ -118,12 +118,12 @@ online core Dolphin and EmissaryRecomp share):
   folder and the folders above it that has any (`GameBuild CodeFolders`). Every build before kept
   them in its file folder; Combo Mode 1.2.1 loads its files from `/ComboMode+/rsbe/` and keeps its
   codesets (and `Source/`, its Code Menu add-ons) in `/ComboMode+/`. Its key is
-  `ComboMode+/rsbe:<hash of /ComboMode+/'s codesets>`. The launcher (`plus_family.ts codeFolders`,
+  `ComboMode+/rsbe:<hash of /ComboMode+/'s codesets>`. The launcher (`plus_family.rs code_folders`,
   EmissaryRecomp's `readNetplayCodeset`, the netplay Code Menu fix), `game_key.py`,
   `mod_template.py` and the harness's recomp instances follow the same rule.
 
 `tools/gamecode/game_key.py CARD FOLDER BOOT_FILE` computes it from a card image; the launcher has
-the same function (`mods/plus_family.ts gameKey`); the three agree on a test vector.
+the same function (`dolphin_mods/src/plus_family.rs game_key`); the three agree on a test vector.
 
 Dolphin resolves the key once per boot, when GameBridge first finds the plugin's block (the game
 is up; a few seconds after boot), before it services anything the game asks. The online connection
@@ -405,8 +405,8 @@ choices at boot other folders' codesets). Its releases are on GitHub
   4, 4, 4 and 2) but The Pit `0x45`, a smaller Final Destination, which no list has (the user's
   list, 2026-12-13). The Pit is not played online at all (board card, 2026-12-13): our copy of the
   card takes it off the first page of `SwitchFF.rss` and of its presets `Switch00`-`02` (the game
-  loads a preset's page table with its switch; `game_stages.ts HIDDEN`, `netplay_stages.ts
-  withoutStages`: the page table without its slot, the stages after it one place on with their
+  loads a preset's page table with its switch; `game_stages.ts HIDDEN`, `netplay_stages.rs
+  without_stages`: the page table without its slot, the stages after it one place on with their
   random switch bits), so the netplay boot's stage select (online, and offline play there) shows 13
   on page 1, which Combo's own `MenSelmapPos_TopN` lays out as rows of 3, 4, 4 and 2. mm's
   `stageSelect` leaves it out (no ruleset of Combo may name it) and the Rulesets page does not offer
@@ -442,7 +442,7 @@ choices at boot other folders' codesets). Its releases are on GitHub
   and every game of ours boots the Netplay Launcher, offline too (the store has no other), so L + R +
   D-pad Down never opened it: no Debug Mode, hitbox display or Special Modes in Training or Versus,
   in Dolphin or EmissaryRecomp. Our copy of the card gets `data.cmnu`'s activation into `dnet.cmnu`
-  (`netplay_menu.ts activationAsOffline`, with the other card fixes), and Other Games' Play offline
+  (`netplay_menu.rs activation_as_offline`, with the other card fixes), and Other Games' Play offline
   writes that one file too (a room keeps the card's own). Online the plugin has it OFF whatever the
   file says (`codeMenuOff`), as on P+, whose menu has Default. Checked in the harness on Combo's
   card: L + R + D-pad Down on the offline Versus CSS opens it, and Debug Mode ON sets `0x80583FFF`.
@@ -507,9 +507,9 @@ choices at boot other folders' codesets). Its releases are on GitHub
 - **The Code Menu**: its `dnet.cmnu` has every line where `data.cmnu` has it, so its add-ons
   (MECH_HUB and the rest) need no fix.
 
-## 4. The launcher (main process)
+## 4. The launcher
 
-`mods/plus_family.ts`: the supported builds (`PLUS_FAMILY_BUILDS`) are mm's games table itself,
+`dolphin_mods/src/plus_family.rs`: the supported builds (`plus_family_builds`) are mm's games table itself,
 bundled with the launcher (`server/config/games.json` without its first entry, Project+: id,
 name, folder, the keys of its boots, and `ownLauncher` for a build that boots its own launcher,
 REX), so a build is listed once; the client workflow builds on a change of that file too.
@@ -533,7 +533,7 @@ downloaded one, never written, and a copy with the plugin (`<netplay>/pponline-s
 Now online play only uses cards the launcher downloaded (`<netplay>/games/<id>/sd.raw`, and a
 release kept for replays under `releases/`; never a card the player added, nor a game that was the
 player's own copy) and P+'s `User/Wii/sd.raw`, and writes into them
-(`install/sd_card_in_place.ts`):
+(`dolphin_install/src/sd_card_in_place.rs`):
 
 - `prepareCardInPlace` writes the files of ours (the plugin, the fixes) that the card lacks, after
   keeping the card's own file at each path beside it (`<card>.online/originals/`, or that it had
@@ -546,7 +546,7 @@ player's own copy) and P+'s `User/Wii/sd.raw`, and writes into them
 - An update makes the next release's card beside the card (`sd.raw.next`) and renames it into its
   place: the one time two cards are on the disk. The games manager then forgets what was kept
   (`forgetCardInPlace`). Its pieces are checked by hash, so the files we wrote are downloaded again.
-- At the first start of this launcher (`startCardMigration`, mods/one_card.ts), each copy made from
+- At the first start of this launcher (`start_card_migration`, dolphin_mods/src/one_card.rs), each copy made from
   a downloaded game's card as it is now is renamed into the card's place (no byte copied; the card
   keeps what the game wrote to it online), the card's own files kept first from the card itself; a
   game that was the player's own copy gets the copy as the launcher's card and their files are left
@@ -557,7 +557,7 @@ player's own copy) and P+'s `User/Wii/sd.raw`, and writes into them
   8 GB read) only for a room of that game: not for Play offline, nor to match another game's room
   (`hashBuild` `cardRoot: false`).
 
-**The netplay Code Menu's add-ons** (`mods/netplay_menu.ts`, board card 2026-12-09). Booted for
+**The netplay Code Menu's add-ons** (`dolphin_mods/src/netplay_menu.rs`, board card 2026-12-09). Booted for
 netplay (P+'s Netplay Launcher, `NETPLAY.GCT`), as every online game and the plugin's own offline
 play are, the game loads `pf/menu3/dnet.cmnu` to `0x804E0000` instead of `data.cmnu`. Code Menu
 Builder add-ons find their lines through addresses fixed when the menu is built: the add-on's index
@@ -590,7 +590,7 @@ both); Brawl Minus and Legacy TE have no Code Menu. A Cobalt player on an older 
 the mechanics on, and nothing in the setup tells the two apart: a match between them desyncs once
 one of them is used. A Cobalt replay recorded before this plays back with them off.
 
-**The waiting room's stage** (`mods/room_stage.ts`, board card 2026-12-09). Unranked's and Ranked's
+**The waiting room's stage** (`dolphin_mods/src/room_stage.rs`, board card 2026-12-09). Unranked's and Ranked's
 waiting room is Brawl's own one-player match on stage kind `0x37` (Online Training), which P+'s
 stage files load as the card has it: `pf/stage/stageslot/37.asl` names a param for each held button
 (`Training`, `Training_L`, ...), each `stageinfo/<name>.param` (STEX) the stage file
@@ -608,7 +608,7 @@ plays kind `0x37`, as its stage select has no Training Room. Nothing for a card 
 (`stageinfo/Online_Training.param`: Brawl's stage name `ONLINETRAINING` and module `st_otrain.rel`, its own
 `melee/STGONLINETRAINING.pac`): a card with that param and its file gets it in place of Hammer Express.
 
-**A random stage variant without its file** (`mods/stage_substages.ts`, bug report #559). A param
+**A random stage variant without its file** (`dolphin_mods/src/stage_substages.rs`, bug report #559). A param
 whose operation type (+0x16) is random picks its substage with `randi(range)` (+0x17) from the
 suffixes at +0x2C each time the stage loads (`StageFiles.asm`). Cobalt X 1.35's
 `Shadow_Moses_R.param` lists six (`05_Mesa_Rex` last) and the card has five, so one load in six
@@ -621,7 +621,7 @@ stems with variants on the disc. Of the catalog's cards only Cobalt X's Shadow M
 
 With Settings > Game > "Play Project+ with: EmissaryRecomp", Cobalt, Project+ Ex and REX play in
 the recomp instead, as Play does (`_launchEmissary`): the same card copy as its `sd.raw`, the
-folder's `NETPLAY.GCT` and `gc.txt` as its codes (`emissary/launch.ts`), and
+folder's `NETPLAY.GCT` and `gc.txt` as its codes (`emissary/src/launch.rs`), and
 `BRAWL_ONLINE_BOOT_FILE` the file Dolphin would have booted (section 2). Only a release whose core
 reads that variable plays a mod (`EmissaryFeatures.plusFamily`, found in its program as the other
 switches are): an older one would say nothing of the build and mm would take it for P+, so Dolphin
@@ -644,7 +644,7 @@ IPC for the screens to come: `mods_onlineBuildOf {id}` (is this game a supported
 games (`ModBuild.catalogId`, `docs/design/play-anything.md`) live in `mods.builds()` alongside
 player-added games, so both work for online play and replay playback; `DolphinManager.runningCatalogId`
 blocks updating or deleting a catalog game while it is running online, `build.missing` entries are
-skipped, and Brawlback's P+ dual-queue (`brawlback/setup.ts`) ignores Unranked searches while a mod
+skipped, and Brawlback's P+ dual-queue (`brawlback/src/setup.rs`) ignores Unranked searches while a mod
 is running.
 
 ## 5. Tests
@@ -655,7 +655,7 @@ is running.
   modes, Direct between builds, a room's build, its stages and record),
   `crates/e2e/tests/games.rs` (the same against Postgres and both services: the queue, the record,
   the history, no rating, the room list).
-- Launcher: `mods/plus_family.test.ts` (the list from mm's table, REX's own launcher and game
+- Launcher: the `plus_family` tests (the list from mm's table, REX's own launcher and game
   settings).
 - The contract: `harness/tests/test_build_profile.py` (on every build: the profile the plugin
   publishes, the plugin on the card being the one its entry names, Dolphin's log line, the ONLINE
@@ -788,7 +788,7 @@ Punch's button, Project+'s own, is not there.
 **A mod's files.** Switched to a mod, the launcher gets that mod, not Project+. The netplay set-up
 takes only what a mod needs of P+'s release: its two launcher DOLs (Cobalt, a P+Ex build, boots
 from P+'s Netplay Launcher) and the Brawl save template, read out of the pinned release zip by
-Range requests (about 17 MB of its 1.85 GB; `install/pplus_boot_files.ts`, each file checked
+Range requests (about 17 MB of its 1.85 GB; `dolphin_install/src/pplus_boot_files.rs`, each file checked
 against a SHA-256 pinned there, since the zip's own can't be checked without all of it). Then the
 mod comes from Other Games' catalog (mm's table names its entry, `catalogId`: `cobalt-x`, `rex`),
 as soon as it is picked (or the launcher starts in it), unless one of the player's games already is

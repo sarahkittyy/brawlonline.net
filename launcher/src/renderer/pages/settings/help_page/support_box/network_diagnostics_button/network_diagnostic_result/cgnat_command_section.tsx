@@ -16,7 +16,7 @@ export const CgnatCommandSection = ({ address }: CgnatCommandSectionProps) => {
   const onCgnatCommandShowHide = () => {
     setCgnatCommandHidden(!cgnatCommandHidden);
   };
-  const tracerouteCommand = window.electron.bootstrap.isWindows ? "tracert" : "traceroute";
+  const tracerouteCommand = window.launcher.bootstrap.isWindows ? "tracert" : "traceroute";
   const cgnatCommand = `${tracerouteCommand} ${address}`;
   const displayedCgnatCommand = `${tracerouteCommand} ${cgnatCommandHidden ? hiddenIpAddress : address}`;
   const [cgnatCommandCopied, setCgnatCommandCopied] = React.useState(false);

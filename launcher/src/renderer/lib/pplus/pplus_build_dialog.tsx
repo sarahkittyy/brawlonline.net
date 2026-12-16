@@ -43,8 +43,8 @@ async function downloadAndPlay() {
   }
   usePPlusBuildDialog.setState({ view: { kind: "working" } });
   try {
-    await window.electron.dolphin.replaceProjectPlusCard();
-    const result = await window.electron.dolphin.launchNetplayDolphin({ bootGame: build.bootGame });
+    await window.launcher.dolphin.replaceProjectPlusCard();
+    const result = await window.launcher.dolphin.launchNetplayDolphin({ bootGame: build.bootGame });
     if (result.status === "wrongPPlusBuild") {
       usePPlusBuildDialog.setState({
         view: { kind: "error", message: Messages.stillWrong(pplusReleaseLabel(result.cardRelease)) },
@@ -132,7 +132,7 @@ export const PPlusBuildDialog = () => {
  * popup, for screenshots.
  */
 export function installPPlusBuildDialogPreview() {
-  if (!window.electron.bootstrap.testMode) {
+  if (!window.launcher.bootstrap.testMode) {
     return;
   }
   const w = window as unknown as { __brawlTest?: Record<string, unknown> };

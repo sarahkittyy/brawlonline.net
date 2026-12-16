@@ -1,5 +1,5 @@
 /**
- * Replays > Highlights: every replay's highlights and L+R+Z clips in one list (all_highlights.ts
+ * Replays > Highlights: every replay's highlights and L+R+Z clips in one list (the replays crate's highlights/all_highlights.rs
  * finds them: the ones already known at once, the others as they are found, one replay at a time),
  * playable and renderable as on a replay's stats page. A select at the start of the toolbar: All
  * highlights, My Highlights (this machine's player's: the replay's recorder), Opponent Highlights

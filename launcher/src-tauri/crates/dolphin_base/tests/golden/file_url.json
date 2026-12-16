@@ -1,0 +1,381 @@
+{
+ "node": "20.19.1",
+ "cases": [
+  {
+   "url": "file:///C:/pictures/art.png",
+   "path": "C:\\pictures\\art.png"
+  },
+  {
+   "url": "file:///c:/pictures/art.png",
+   "path": "c:\\pictures\\art.png"
+  },
+  {
+   "url": "file:///Z:/a%20b/c.png",
+   "path": "Z:\\a b\\c.png"
+  },
+  {
+   "url": "file:///C:/a%2fb.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must not include encoded \\ or / characters"
+  },
+  {
+   "url": "file:///C:/a%2Fb.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must not include encoded \\ or / characters"
+  },
+  {
+   "url": "file:///C:/a%5cb.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must not include encoded \\ or / characters"
+  },
+  {
+   "url": "file:///C:/a%5Cb.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must not include encoded \\ or / characters"
+  },
+  {
+   "url": "file:///C:/a%2",
+   "error": "URIError: URI malformed"
+  },
+  {
+   "url": "file:///C:/a%",
+   "error": "URIError: URI malformed"
+  },
+  {
+   "url": "file:///C:/a%25b",
+   "path": "C:\\a%b"
+  },
+  {
+   "url": "file:///C:/%E2%82%AC.png",
+   "path": "C:\\€.png"
+  },
+  {
+   "url": "file:///C:/%E0%A4%A",
+   "error": "URIError: URI malformed"
+  },
+  {
+   "url": "file:///C:/%E0%A4%41",
+   "error": "URIError: URI malformed"
+  },
+  {
+   "url": "file:///C:/%C0%80",
+   "error": "URIError: URI malformed"
+  },
+  {
+   "url": "file:///C:/%ED%A0%80",
+   "error": "URIError: URI malformed"
+  },
+  {
+   "url": "file:///C:/%F4%90%80%80",
+   "error": "URIError: URI malformed"
+  },
+  {
+   "url": "file:///C:/%FF",
+   "error": "URIError: URI malformed"
+  },
+  {
+   "url": "file:///C:/%ZZ",
+   "error": "URIError: URI malformed"
+  },
+  {
+   "url": "file:///C:/%G0",
+   "error": "URIError: URI malformed"
+  },
+  {
+   "url": "file:///C:/ü/é.png",
+   "path": "C:\\ü\\é.png"
+  },
+  {
+   "url": "file:///C:/日本/絵.png",
+   "path": "C:\\日本\\絵.png"
+  },
+  {
+   "url": "file:///C:/a b/c.png",
+   "path": "C:\\a b\\c.png"
+  },
+  {
+   "url": "file:///C:/a\tb/c.png",
+   "path": "C:\\ab\\c.png"
+  },
+  {
+   "url": "file:///C:/a\nb",
+   "path": "C:\\ab"
+  },
+  {
+   "url": "file:///C:/a?query=1#hash",
+   "path": "C:\\a"
+  },
+  {
+   "url": "file:///C:/a#hash",
+   "path": "C:\\a"
+  },
+  {
+   "url": "file:///C:/../x.png",
+   "path": "C:\\x.png"
+  },
+  {
+   "url": "file:///C:/a/./b/../c.png",
+   "path": "C:\\a\\c.png"
+  },
+  {
+   "url": "file:///C:/a/%2e%2e/b.png",
+   "path": "C:\\b.png"
+  },
+  {
+   "url": "file:///C:",
+   "path": "C:"
+  },
+  {
+   "url": "file:///C:/",
+   "path": "C:\\"
+  },
+  {
+   "url": "file:///C|/x.png",
+   "path": "C:\\x.png"
+  },
+  {
+   "url": "file:///C|",
+   "path": "C:"
+  },
+  {
+   "url": "file:C:/x.png",
+   "path": "C:\\x.png"
+  },
+  {
+   "url": "file:C:\\x\\y.png",
+   "path": "C:\\x\\y.png"
+  },
+  {
+   "url": "file:/C:/x.png",
+   "path": "C:\\x.png"
+  },
+  {
+   "url": "file://C:/x.png",
+   "path": "C:\\x.png"
+  },
+  {
+   "url": "file:////C:/x.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file:\\\\C:\\x.png",
+   "path": "C:\\x.png"
+  },
+  {
+   "url": "file:///x.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file:///",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file://",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file:",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file:x.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file:///1:/x.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file:///CC:/x.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file:///C/x.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file://server/share/x.png",
+   "path": "\\\\server\\share\\x.png"
+  },
+  {
+   "url": "file://SERVER/Share/x.png",
+   "path": "\\\\server\\Share\\x.png"
+  },
+  {
+   "url": "file://server/share/a%20b.png",
+   "path": "\\\\server\\share\\a b.png"
+  },
+  {
+   "url": "file://server/share/a%2fb.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must not include encoded \\ or / characters"
+  },
+  {
+   "url": "file://server",
+   "path": "\\\\server\\"
+  },
+  {
+   "url": "file://server/",
+   "path": "\\\\server\\"
+  },
+  {
+   "url": "file://localhost/C:/x.png",
+   "path": "C:\\x.png"
+  },
+  {
+   "url": "file://LOCALHOST/C:/x.png",
+   "path": "C:\\x.png"
+  },
+  {
+   "url": "file://localhost/x.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file://xn--nxasmq6b/share/x.png",
+   "path": "\\\\βόλοσ\\share\\x.png"
+  },
+  {
+   "url": "file://bücher/share/x.png",
+   "path": "\\\\bücher\\share\\x.png"
+  },
+  {
+   "url": "file://1.2.3.4/share/x.png",
+   "path": "\\\\1.2.3.4\\share\\x.png"
+  },
+  {
+   "url": "file://0x7f.1/share/x.png",
+   "path": "\\\\127.0.0.1\\share\\x.png"
+  },
+  {
+   "url": "file://[::1]/share/x.png",
+   "path": "\\\\[::1]\\share\\x.png"
+  },
+  {
+   "url": "file://[::1",
+   "error": "TypeError: Invalid URL"
+  },
+  {
+   "url": "file://host:80/x.png",
+   "error": "TypeError: Invalid URL"
+  },
+  {
+   "url": "file://%41/x.png",
+   "path": "\\\\a\\x.png"
+  },
+  {
+   "url": "file://a%20b/x.png",
+   "error": "TypeError: Invalid URL"
+  },
+  {
+   "url": "file://a b/x.png",
+   "error": "TypeError: Invalid URL"
+  },
+  {
+   "url": "file://user@host/x.png",
+   "error": "TypeError: Invalid URL"
+  },
+  {
+   "url": "file:////server/share/x.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file:\\\\server\\share\\x.png",
+   "path": "\\\\server\\share\\x.png"
+  },
+  {
+   "url": "file://server/C:/x.png",
+   "path": "\\\\server\\C:\\x.png"
+  },
+  {
+   "url": "file://-/x.png",
+   "path": "\\\\-\\x.png"
+  },
+  {
+   "url": "file://xn--/x.png",
+   "error": "TypeError: Invalid URL"
+  },
+  {
+   "url": "file://a..b/x.png",
+   "path": "\\\\a..b\\x.png"
+  },
+  {
+   "url": "file:///C:/a%00b",
+   "path": "C:\\a\u0000b"
+  },
+  {
+   "url": "file:///C:/a\u0000b",
+   "path": "C:\\a\u0000b"
+  },
+  {
+   "url": "file:///C:/ x",
+   "path": "C:\\ x"
+  },
+  {
+   "url": "file:///C:/a%7Fb",
+   "path": "C:\\ab"
+  },
+  {
+   "url": "file:///D:/a/b/c/d/e/f/g.png",
+   "path": "D:\\a\\b\\c\\d\\e\\f\\g.png"
+  },
+  {
+   "url": "file: ///C:/x.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": " file:///C:/x.png",
+   "path": "C:\\x.png"
+  },
+  {
+   "url": "file:///C:/x.png ",
+   "path": "C:\\x.png"
+  },
+  {
+   "url": "file://///C:/x.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file://////C:/x.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file:////c|/x.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file:///c|",
+   "path": "c:"
+  },
+  {
+   "url": "file:///c|x",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file:///C:x",
+   "path": "C:x"
+  },
+  {
+   "url": "file://\\\\C:/x.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file:/\\/\\C:/x.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file:\t////C:/x.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file:////C|",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file:////server/C:/x.png",
+   "error": "TypeError [ERR_INVALID_FILE_URL_PATH]: File URL path must be absolute"
+  },
+  {
+   "url": "file:///C:/a|b",
+   "path": "C:\\a|b"
+  },
+  {
+   "url": "file:///C:/C|/x",
+   "path": "C:\\C|\\x"
+  }
+ ]
+}

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { useAccount } from "@/lib/hooks/use_account";
 import { useLauncherQuiet } from "@/lib/launcher_quiet";
+import { useSharedPoll } from "@/lib/shared_poll";
 import { useLiveFeed, useLiveFeedOn } from "@/lib/social/feeds";
 
 /**
@@ -37,18 +38,25 @@ export function activityOf(
 /** How often the live games are read while the Friends tab is shown (the Spectate tab reads them every 3 s). */
 export const FRIENDS_LIVE_POLL_MS = 10_000;
 
-/** `GET /v1/live` for the Friends tab: which friends play a game others can watch. */
+/**
+ * `GET /v1/live` for the Friends tab: which friends play a game others can watch. Spectate's query (use_spectate.ts),
+ * so the two tabs shown together read the list once, at the faster of their two polls.
+ */
 export const useFriendsLiveGames = (enabled: boolean) => {
   const uid = useAccount((s) => s.user?.uid);
   const quiet = useLauncherQuiet((s) => s.quiet);
   // The social stream's live games feed fills this query too (feeds.ts).
   useLiveFeed(enabled);
   const feedOn = useLiveFeedOn();
+  const refetchInterval = useSharedPoll(
+    `liveGames:${uid}`,
+    quiet || feedOn || !enabled || uid == null ? false : FRIENDS_LIVE_POLL_MS,
+  );
   return useQuery({
-    queryKey: ["liveGames", uid, "friends"],
-    queryFn: () => window.electron.spectate.list(uid!),
+    queryKey: ["liveGames", uid],
+    queryFn: () => window.launcher.spectate.list(uid!),
     enabled: enabled && uid != null,
-    refetchInterval: quiet || feedOn ? false : FRIENDS_LIVE_POLL_MS,
+    refetchInterval,
     staleTime: feedOn ? Infinity : 0,
     retry: false,
   });

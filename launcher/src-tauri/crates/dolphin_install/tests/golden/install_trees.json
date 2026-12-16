@@ -1,0 +1,2180 @@
+{
+ "steps": [
+  {
+   "name": "fresh install",
+   "progress": [
+    [
+     0,
+     728372
+    ],
+    [
+     131077,
+     728372
+    ],
+    [
+     262154,
+     728372
+    ],
+    [
+     396226,
+     728372
+    ],
+    [
+     527300,
+     728372
+    ],
+    [
+     728372,
+     728372
+    ]
+   ],
+   "logs": [
+    "Installing Dolphin 0.1.1 from <root>\\bundles\\v1 into <root>\\dest\\a\\netplay (was none)",
+    "Dolphin 0.1.1 installed (5 files)"
+   ],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "c7dfa3c8654b624f37e2c6e397a5a2798cd1f37cbd9e278c9ebb194c7b14668f"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/GameSettings",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/GameSettings/RSBE01.ini",
+     "kind": "file",
+     "size": 5,
+     "sha256": "d83ccbb792c04f1dec9bdf43b6a926140f1acf0e3df6c46a33cb77f2d0d3ed6d"
+    },
+    {
+     "path": "Sys/Resources",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/Resources/a.png",
+     "kind": "file",
+     "size": 3000,
+     "sha256": "e1830181e25f373aedc4921fd2351f8967c49cb3b8fe7f96010705ea1f57bb81"
+    },
+    {
+     "path": "Sys/Rollback",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/Rollback/gp-v22.json",
+     "kind": "file",
+     "size": 2,
+     "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+     "path": "dll",
+     "kind": "dir"
+    },
+    {
+     "path": "dll/one.dll",
+     "kind": "file",
+     "size": 70000,
+     "sha256": "bca09f4a757d5571c7d9f3341d4301f3c391c090826acc1a3013c6bcb7c01722"
+    },
+    {
+     "path": "dolphin.json",
+     "kind": "file",
+     "size": 172,
+     "sha256": "6e424242b22e427e483ee3709acb479e94fc1fbda4d1948e3f76bc01da947098"
+    }
+   ],
+   "manifestText": "{\n  \"version\": \"0.1.1\",\n  \"executable\": \"Dolphin.exe\",\n  \"entries\": [\n    \"Dolphin.exe\",\n    \"Sys\",\n    \"dll\"\n  ],\n  \"files\": 5,\n  \"size\": 73012,\n  \"built\": \"2026-10-01\"\n}\n",
+   "result": {
+    "action": "installed",
+    "manifest": {
+     "version": "0.1.1",
+     "executable": "Dolphin.exe",
+     "entries": [
+      "Dolphin.exe",
+      "Sys",
+      "dll"
+     ],
+     "files": 5,
+     "size": 73012,
+     "built": "2026-10-01"
+    }
+   }
+  },
+  {
+   "name": "same version again",
+   "progress": [],
+   "logs": [],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "c7dfa3c8654b624f37e2c6e397a5a2798cd1f37cbd9e278c9ebb194c7b14668f"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/GameSettings",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/GameSettings/RSBE01.ini",
+     "kind": "file",
+     "size": 5,
+     "sha256": "d83ccbb792c04f1dec9bdf43b6a926140f1acf0e3df6c46a33cb77f2d0d3ed6d"
+    },
+    {
+     "path": "Sys/Resources",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/Resources/a.png",
+     "kind": "file",
+     "size": 3000,
+     "sha256": "e1830181e25f373aedc4921fd2351f8967c49cb3b8fe7f96010705ea1f57bb81"
+    },
+    {
+     "path": "Sys/Rollback",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/Rollback/gp-v22.json",
+     "kind": "file",
+     "size": 2,
+     "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+     "path": "dll",
+     "kind": "dir"
+    },
+    {
+     "path": "dll/one.dll",
+     "kind": "file",
+     "size": 70000,
+     "sha256": "bca09f4a757d5571c7d9f3341d4301f3c391c090826acc1a3013c6bcb7c01722"
+    },
+    {
+     "path": "dolphin.json",
+     "kind": "file",
+     "size": 172,
+     "sha256": "6e424242b22e427e483ee3709acb479e94fc1fbda4d1948e3f76bc01da947098"
+    }
+   ],
+   "manifestText": "{\n  \"version\": \"0.1.1\",\n  \"executable\": \"Dolphin.exe\",\n  \"entries\": [\n    \"Dolphin.exe\",\n    \"Sys\",\n    \"dll\"\n  ],\n  \"files\": 5,\n  \"size\": 73012,\n  \"built\": \"2026-10-01\"\n}\n",
+   "result": {
+    "action": "unchanged",
+    "manifest": {
+     "version": "0.1.1",
+     "executable": "Dolphin.exe",
+     "entries": [
+      "Dolphin.exe",
+      "Sys",
+      "dll"
+     ],
+     "files": 5,
+     "size": 73012,
+     "built": "2026-10-01"
+    }
+   }
+  },
+  {
+   "name": "a file went missing",
+   "progress": [
+    [
+     0,
+     728372
+    ],
+    [
+     131077,
+     728372
+    ],
+    [
+     262154,
+     728372
+    ],
+    [
+     396226,
+     728372
+    ],
+    [
+     527300,
+     728372
+    ],
+    [
+     728372,
+     728372
+    ]
+   ],
+   "logs": [
+    "The installed Dolphin 0.1.1 lacks Sys\\Rollback\\gp-v22.json (or has another size): installing it again",
+    "Installing Dolphin 0.1.1 from <root>\\bundles\\v1 into <root>\\dest\\a\\netplay (was 0.1.1)",
+    "Dolphin 0.1.1 installed (5 files)"
+   ],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "c7dfa3c8654b624f37e2c6e397a5a2798cd1f37cbd9e278c9ebb194c7b14668f"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/GameSettings",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/GameSettings/RSBE01.ini",
+     "kind": "file",
+     "size": 5,
+     "sha256": "d83ccbb792c04f1dec9bdf43b6a926140f1acf0e3df6c46a33cb77f2d0d3ed6d"
+    },
+    {
+     "path": "Sys/Resources",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/Resources/a.png",
+     "kind": "file",
+     "size": 3000,
+     "sha256": "e1830181e25f373aedc4921fd2351f8967c49cb3b8fe7f96010705ea1f57bb81"
+    },
+    {
+     "path": "Sys/Rollback",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/Rollback/gp-v22.json",
+     "kind": "file",
+     "size": 2,
+     "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+     "path": "dll",
+     "kind": "dir"
+    },
+    {
+     "path": "dll/one.dll",
+     "kind": "file",
+     "size": 70000,
+     "sha256": "bca09f4a757d5571c7d9f3341d4301f3c391c090826acc1a3013c6bcb7c01722"
+    },
+    {
+     "path": "dolphin.json",
+     "kind": "file",
+     "size": 172,
+     "sha256": "6e424242b22e427e483ee3709acb479e94fc1fbda4d1948e3f76bc01da947098"
+    }
+   ],
+   "manifestText": "{\n  \"version\": \"0.1.1\",\n  \"executable\": \"Dolphin.exe\",\n  \"entries\": [\n    \"Dolphin.exe\",\n    \"Sys\",\n    \"dll\"\n  ],\n  \"files\": 5,\n  \"size\": 73012,\n  \"built\": \"2026-10-01\"\n}\n",
+   "result": {
+    "action": "installed",
+    "manifest": {
+     "version": "0.1.1",
+     "executable": "Dolphin.exe",
+     "entries": [
+      "Dolphin.exe",
+      "Sys",
+      "dll"
+     ],
+     "files": 5,
+     "size": 73012,
+     "built": "2026-10-01"
+    }
+   }
+  },
+  {
+   "name": "a file changed size",
+   "progress": [
+    [
+     0,
+     728372
+    ],
+    [
+     131077,
+     728372
+    ],
+    [
+     262154,
+     728372
+    ],
+    [
+     396226,
+     728372
+    ],
+    [
+     527300,
+     728372
+    ],
+    [
+     728372,
+     728372
+    ]
+   ],
+   "logs": [
+    "The installed Dolphin 0.1.1 lacks Sys\\GameSettings\\RSBE01.ini (or has another size): installing it again",
+    "Installing Dolphin 0.1.1 from <root>\\bundles\\v1 into <root>\\dest\\a\\netplay (was 0.1.1)",
+    "Dolphin 0.1.1 installed (5 files)"
+   ],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "c7dfa3c8654b624f37e2c6e397a5a2798cd1f37cbd9e278c9ebb194c7b14668f"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/GameSettings",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/GameSettings/RSBE01.ini",
+     "kind": "file",
+     "size": 5,
+     "sha256": "d83ccbb792c04f1dec9bdf43b6a926140f1acf0e3df6c46a33cb77f2d0d3ed6d"
+    },
+    {
+     "path": "Sys/Resources",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/Resources/a.png",
+     "kind": "file",
+     "size": 3000,
+     "sha256": "e1830181e25f373aedc4921fd2351f8967c49cb3b8fe7f96010705ea1f57bb81"
+    },
+    {
+     "path": "Sys/Rollback",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/Rollback/gp-v22.json",
+     "kind": "file",
+     "size": 2,
+     "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+     "path": "dll",
+     "kind": "dir"
+    },
+    {
+     "path": "dll/one.dll",
+     "kind": "file",
+     "size": 70000,
+     "sha256": "bca09f4a757d5571c7d9f3341d4301f3c391c090826acc1a3013c6bcb7c01722"
+    },
+    {
+     "path": "dolphin.json",
+     "kind": "file",
+     "size": 172,
+     "sha256": "6e424242b22e427e483ee3709acb479e94fc1fbda4d1948e3f76bc01da947098"
+    }
+   ],
+   "manifestText": "{\n  \"version\": \"0.1.1\",\n  \"executable\": \"Dolphin.exe\",\n  \"entries\": [\n    \"Dolphin.exe\",\n    \"Sys\",\n    \"dll\"\n  ],\n  \"files\": 5,\n  \"size\": 73012,\n  \"built\": \"2026-10-01\"\n}\n",
+   "result": {
+    "action": "installed",
+    "manifest": {
+     "version": "0.1.1",
+     "executable": "Dolphin.exe",
+     "entries": [
+      "Dolphin.exe",
+      "Sys",
+      "dll"
+     ],
+     "files": 5,
+     "size": 73012,
+     "built": "2026-10-01"
+    }
+   }
+  },
+  {
+   "name": "update",
+   "progress": [
+    [
+     0,
+     393225
+    ],
+    [
+     131077,
+     393225
+    ],
+    [
+     262152,
+     393225
+    ],
+    [
+     393225,
+     393225
+    ]
+   ],
+   "logs": [
+    "Installing Dolphin 0.1.2 from <root>\\bundles\\v2 into <root>\\dest\\a\\netplay (was 0.1.1)",
+    "Dolphin 0.1.2 installed (3 files)"
+   ],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "2eff30641a7775b077f0d0982c448580a2aba186593bbb7568e58391bc6048f4"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/new.txt",
+     "kind": "file",
+     "size": 3,
+     "sha256": "11507a0e2f5e69d5dfa40a62a1bd7b6ee57e6bcd85c67c9b8431b36fff21c437"
+    },
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/sd.raw",
+     "kind": "file",
+     "size": 4,
+     "sha256": "8367cd66fdd136bba8ba23f8805bb050dd6289401c8ec3b0be44a3c233eef90d"
+    },
+    {
+     "path": "dolphin.json",
+     "kind": "file",
+     "size": 147,
+     "sha256": "6460451c018f6878746658e6eb9bac1c3d519a65c3e8171535c3035d9dcb366f"
+    },
+    {
+     "path": "plugins",
+     "kind": "dir"
+    },
+    {
+     "path": "plugins/p.dll",
+     "kind": "file",
+     "size": 1,
+     "sha256": "148de9c5a7a44d19e56cd9ae1a554bf67847afb0c58f6e12fa29ac7ddfca9940"
+    },
+    {
+     "path": "pplus-versions",
+     "kind": "dir"
+    },
+    {
+     "path": "pplus-versions/x",
+     "kind": "file",
+     "size": 4,
+     "sha256": "79f076abdd19a752db7267bfff2f9022161d120dea919fdaca2ffdfc24ca8c96"
+    }
+   ],
+   "manifestText": "{\n  \"version\": \"0.1.2\",\n  \"executable\": \"Dolphin.exe\",\n  \"entries\": [\n    \"Dolphin.exe\",\n    \"Sys\",\n    \"plugins\"\n  ],\n  \"files\": 3,\n  \"size\": 9\n}\n",
+   "result": {
+    "action": "installed",
+    "manifest": {
+     "version": "0.1.2",
+     "executable": "Dolphin.exe",
+     "entries": [
+      "Dolphin.exe",
+      "Sys",
+      "plugins"
+     ],
+     "files": 3,
+     "size": 9
+    }
+   }
+  },
+  {
+   "name": "other launcher version",
+   "progress": [],
+   "logs": [
+    "The bundled Dolphin (<root>\\bundles\\v2) is 0.1.2, not the launcher's 0.2.0: the launcher's last update did not replace every file"
+   ],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "2eff30641a7775b077f0d0982c448580a2aba186593bbb7568e58391bc6048f4"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/new.txt",
+     "kind": "file",
+     "size": 3,
+     "sha256": "11507a0e2f5e69d5dfa40a62a1bd7b6ee57e6bcd85c67c9b8431b36fff21c437"
+    },
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/sd.raw",
+     "kind": "file",
+     "size": 4,
+     "sha256": "8367cd66fdd136bba8ba23f8805bb050dd6289401c8ec3b0be44a3c233eef90d"
+    },
+    {
+     "path": "dolphin.json",
+     "kind": "file",
+     "size": 147,
+     "sha256": "6460451c018f6878746658e6eb9bac1c3d519a65c3e8171535c3035d9dcb366f"
+    },
+    {
+     "path": "plugins",
+     "kind": "dir"
+    },
+    {
+     "path": "plugins/p.dll",
+     "kind": "file",
+     "size": 1,
+     "sha256": "148de9c5a7a44d19e56cd9ae1a554bf67847afb0c58f6e12fa29ac7ddfca9940"
+    },
+    {
+     "path": "pplus-versions",
+     "kind": "dir"
+    },
+    {
+     "path": "pplus-versions/x",
+     "kind": "file",
+     "size": 4,
+     "sha256": "79f076abdd19a752db7267bfff2f9022161d120dea919fdaca2ffdfc24ca8c96"
+    }
+   ],
+   "manifestText": "{\n  \"version\": \"0.1.2\",\n  \"executable\": \"Dolphin.exe\",\n  \"entries\": [\n    \"Dolphin.exe\",\n    \"Sys\",\n    \"plugins\"\n  ],\n  \"files\": 3,\n  \"size\": 9\n}\n",
+   "error": {
+    "class": "Error",
+    "message": "The launcher's copy of Dolphin is from version 0.1.2, not 0.2.0: its last update did not replace every file. Download Brawl Online again from https://brawlonline.net and install it over this one; your settings, games and save are kept.",
+    "code": null
+   }
+  },
+  {
+   "name": "staging of the launcher's version",
+   "progress": [
+    [
+     0,
+     131078
+    ],
+    [
+     131078,
+     131078
+    ]
+   ],
+   "logs": [
+    "Installing Dolphin 0.2.0-staging.abc from <root>\\bundles\\v020 into <root>\\dest\\a\\netplay (was 0.1.2)",
+    "Dolphin 0.2.0-staging.abc installed (1 files)"
+   ],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 6,
+     "sha256": "3d2431a7d4303d27da4fe90b387d47f6ca52c847c52a6e7350ed5929ceec9542"
+    },
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/sd.raw",
+     "kind": "file",
+     "size": 4,
+     "sha256": "8367cd66fdd136bba8ba23f8805bb050dd6289401c8ec3b0be44a3c233eef90d"
+    },
+    {
+     "path": "dolphin.json",
+     "kind": "file",
+     "size": 133,
+     "sha256": "2ba38bbef53b8513e3083b88ec16f4434504767c638c97a50098ddbf13798367"
+    },
+    {
+     "path": "pplus-versions",
+     "kind": "dir"
+    },
+    {
+     "path": "pplus-versions/x",
+     "kind": "file",
+     "size": 4,
+     "sha256": "79f076abdd19a752db7267bfff2f9022161d120dea919fdaca2ffdfc24ca8c96"
+    }
+   ],
+   "manifestText": "{\n  \"version\": \"0.2.0-staging.abc\",\n  \"executable\": \"Dolphin.exe\",\n  \"entries\": [\n    \"Dolphin.exe\"\n  ],\n  \"files\": 1,\n  \"size\": 6\n}\n",
+   "result": {
+    "action": "installed",
+    "manifest": {
+     "version": "0.2.0-staging.abc",
+     "executable": "Dolphin.exe",
+     "entries": [
+      "Dolphin.exe"
+     ],
+     "files": 1,
+     "size": 6
+    }
+   }
+  },
+  {
+   "name": "old bundle, own install kept",
+   "progress": [],
+   "logs": [
+    "The bundled Dolphin (<root>\\bundles\\v2) is 0.1.2, not the launcher's 0.2.0: the launcher's last update did not replace every file",
+    "The installed Dolphin 0.2.0-staging.abc is the launcher's own and complete: keeping it"
+   ],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 6,
+     "sha256": "3d2431a7d4303d27da4fe90b387d47f6ca52c847c52a6e7350ed5929ceec9542"
+    },
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/sd.raw",
+     "kind": "file",
+     "size": 4,
+     "sha256": "8367cd66fdd136bba8ba23f8805bb050dd6289401c8ec3b0be44a3c233eef90d"
+    },
+    {
+     "path": "dolphin.json",
+     "kind": "file",
+     "size": 133,
+     "sha256": "2ba38bbef53b8513e3083b88ec16f4434504767c638c97a50098ddbf13798367"
+    },
+    {
+     "path": "pplus-versions",
+     "kind": "dir"
+    },
+    {
+     "path": "pplus-versions/x",
+     "kind": "file",
+     "size": 4,
+     "sha256": "79f076abdd19a752db7267bfff2f9022161d120dea919fdaca2ffdfc24ca8c96"
+    }
+   ],
+   "manifestText": "{\n  \"version\": \"0.2.0-staging.abc\",\n  \"executable\": \"Dolphin.exe\",\n  \"entries\": [\n    \"Dolphin.exe\"\n  ],\n  \"files\": 1,\n  \"size\": 6\n}\n",
+   "result": {
+    "action": "unchanged",
+    "manifest": {
+     "version": "0.2.0-staging.abc",
+     "executable": "Dolphin.exe",
+     "entries": [
+      "Dolphin.exe"
+     ],
+     "files": 1,
+     "size": 6
+    }
+   }
+  },
+  {
+   "name": "short bundle",
+   "progress": [],
+   "logs": [
+    "The bundled Dolphin 0.1.3 (<root>\\bundles\\short) has 1 of 2 files, 5 of 8 bytes: not installing it"
+   ],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "Error",
+    "message": "The launcher's copy of Dolphin 0.1.3 is incomplete (1 of its 2 files): its last update or install did not finish. Download Brawl Online again from https://brawlonline.net and install it over this one; your settings, games and save are kept.",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle without its executable (win32)",
+   "progress": [],
+   "logs": [
+    "The bundled Dolphin 0.1.4 (<root>\\bundles\\noexe) has 1 of 2 files, 3 of 8 bytes: not installing it",
+    "The bundled Dolphin lacks Dolphin.exe: an antivirus most likely quarantined it"
+   ],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "Error",
+    "message": "Your antivirus removed Dolphin.exe from the launcher's copy of Dolphin 0.1.4: it mistakes it for a threat. Restore Dolphin.exe from its quarantine (Windows Security: Virus & threat protection > Protection history, or your own antivirus), add <root>\\bundles\\noexe and <root>\\dest\\b\\netplay to its exclusions, then start the launcher again. Installing Brawl Online again only helps once the antivirus allows it.",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle without its executable (linux)",
+   "progress": [],
+   "logs": [
+    "The bundled Dolphin 0.1.4 (<root>\\bundles\\noexe) has 1 of 2 files, 3 of 8 bytes: not installing it",
+    "The bundled Dolphin lacks Dolphin.exe: an antivirus most likely quarantined it"
+   ],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "Error",
+    "message": "Your antivirus removed Dolphin.exe from the launcher's copy of Dolphin 0.1.4: it mistakes it for a threat. Restore Dolphin.exe from its quarantine, add <root>\\bundles\\noexe and <root>\\dest\\b\\netplay to its exclusions, then start the launcher again. Installing Brawl Online again only helps once the antivirus allows it.",
+    "code": null
+   }
+  },
+  {
+   "name": "bad entry",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "Error",
+    "message": "Bad entry in the bundled Dolphin's manifest: games",
+    "code": null
+   }
+  },
+  {
+   "name": "no manifest",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "Error",
+    "message": "The bundled Dolphin (<root>\\bundles\\none) has no valid dolphin.json. Reinstall the launcher.",
+    "code": null
+   }
+  },
+  {
+   "name": "manifest without totals",
+   "progress": [
+    [
+     0,
+     6
+    ],
+    [
+     6,
+     6
+    ]
+   ],
+   "logs": [
+    "Installing Dolphin 0.1.6 from <root>\\bundles\\nototals into <root>\\dest\\c\\netplay (was none)",
+    "Dolphin 0.1.6 installed (0 files)"
+   ],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "d448ea8e070a5b9c57659d8555c786068f0086b09e77d268e4803234b817d6f1"
+    },
+    {
+     "path": "dolphin.json",
+     "kind": "file",
+     "size": 136,
+     "sha256": "c44c871b493b3b60fbde562d32a411bf07bcec25e4b87cee82002eac3f1a2e6f"
+    }
+   ],
+   "manifestText": "{\n  \"version\": \"0.1.6\",\n  \"executable\": \"Dolphin.exe\",\n  \"entries\": [\n    \"Dolphin.exe\"\n  ],\n  \"files\": 0,\n  \"size\": 6,\n  \"note\": \"x\"\n}\n",
+   "result": {
+    "action": "installed",
+    "manifest": {
+     "version": "0.1.6",
+     "executable": "Dolphin.exe",
+     "entries": [
+      "Dolphin.exe"
+     ],
+     "files": 0,
+     "size": 6,
+     "note": "x"
+    }
+   }
+  },
+  {
+   "name": "no room",
+   "progress": [],
+   "logs": [
+    "Installing Dolphin 0.1.1 from <root>\\bundles\\v1 into <root>\\dest\\e\\netplay (was none)"
+   ],
+   "tree": [],
+   "manifestText": null,
+   "error": {
+    "class": "DiskSpaceError",
+    "message": "Not enough disk space on <drive> for Dolphin: 210 MB needed, 1 MB free. Free up space on <drive>, then restart the launcher.",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle entries: 0",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "Error",
+    "message": "Bad entry in the bundled Dolphin's manifest: 0",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle entries: false",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "Error",
+    "message": "Bad entry in the bundled Dolphin's manifest: false",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle entries: null",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "Error",
+    "message": "Bad entry in the bundled Dolphin's manifest: null",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle entries: 5",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "TypeError",
+    "message": "name.includes is not a function",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle entries: true",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "TypeError",
+    "message": "name.includes is not a function",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle entries: object",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "TypeError",
+    "message": "name.includes is not a function",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle entries: array with a slash",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "Error",
+    "message": "Bad entry in the bundled Dolphin's manifest: a,/",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle entries: array with a backslash",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "Error",
+    "message": "Bad entry in the bundled Dolphin's manifest: x,\\",
+    "code": null
+   }
+  },
+  {
+   "name": "bundle entries: array",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "TypeError",
+    "message": "The \"path\" argument must be of type string. Received an instance of Array",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
+   "name": "bundle entries: nested",
+   "progress": [],
+   "logs": [],
+   "tree": null,
+   "manifestText": null,
+   "error": {
+    "class": "Error",
+    "message": "Bad entry in the bundled Dolphin's manifest: /",
+    "code": null
+   }
+  },
+  {
+   "name": "installed entries: same version",
+   "progress": [],
+   "logs": [],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "889538a5fc517c93d41fcc5fc99ca8e027e98873b97f616a35649a3a0abd8a0a"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/x.ini",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    },
+    {
+     "path": "dolphin.json",
+     "kind": "file",
+     "size": 93,
+     "sha256": "053ebfa57c93e46b63c0119edead1b6b099eb0ce14866eba0408b5f9cb6dea28"
+    }
+   ],
+   "manifestText": "{\"version\":\"0.1.7\",\"executable\":\"Dolphin.exe\",\"entries\":[5,\"Dolphin.exe\"],\"files\":1,\"size\":5}",
+   "result": {
+    "action": "unchanged",
+    "manifest": {
+     "version": "0.1.7",
+     "executable": "Dolphin.exe",
+     "entries": [
+      "Dolphin.exe"
+     ],
+     "files": 1,
+     "size": 5
+    }
+   }
+  },
+  {
+   "name": "installed entries: null",
+   "progress": [],
+   "logs": [
+    "Installing Dolphin 0.1.7 from <root>\\bundles\\odd-good into <root>\\dest\\h-null\\netplay (was 0.1.0)"
+   ],
+   "tree": [
+    {
+     "path": ".old-dolphin",
+     "kind": "dir"
+    },
+    {
+     "path": ".old-dolphin/<time>",
+     "kind": "dir"
+    },
+    {
+     "path": ".old-dolphin/<time>/Sys",
+     "kind": "dir"
+    },
+    {
+     "path": ".old-dolphin/<time>/Sys/x.ini",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    },
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "889538a5fc517c93d41fcc5fc99ca8e027e98873b97f616a35649a3a0abd8a0a"
+    }
+   ],
+   "manifestText": null,
+   "error": {
+    "class": "TypeError",
+    "message": "Cannot read properties of null (reading 'includes')",
+    "code": null
+   }
+  },
+  {
+   "name": "installed entries: array",
+   "progress": [],
+   "logs": [
+    "Installing Dolphin 0.1.7 from <root>\\bundles\\odd-good into <root>\\dest\\h-array\\netplay (was 0.1.0)"
+   ],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "889538a5fc517c93d41fcc5fc99ca8e027e98873b97f616a35649a3a0abd8a0a"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/x.ini",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    }
+   ],
+   "manifestText": null,
+   "error": {
+    "class": "TypeError",
+    "message": "The \"path\" argument must be of type string. Received an instance of Array",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
+   "name": "installed entries: skipped array, then an object",
+   "progress": [],
+   "logs": [
+    "Installing Dolphin 0.1.7 from <root>\\bundles\\odd-good into <root>\\dest\\h-skipped-array-then-an-object\\netplay (was 0.1.0)"
+   ],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "889538a5fc517c93d41fcc5fc99ca8e027e98873b97f616a35649a3a0abd8a0a"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/x.ini",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    }
+   ],
+   "manifestText": null,
+   "error": {
+    "class": "TypeError",
+    "message": "name.includes is not a function",
+    "code": null
+   }
+  },
+  {
+   "name": "installed entries: skipped arrays",
+   "progress": [],
+   "logs": [
+    "Installing Dolphin 0.1.7 from <root>\\bundles\\odd-good into <root>\\dest\\h-skipped-arrays\\netplay (was 0.1.0)"
+   ],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "889538a5fc517c93d41fcc5fc99ca8e027e98873b97f616a35649a3a0abd8a0a"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/x.ini",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    }
+   ],
+   "manifestText": null,
+   "error": {
+    "class": "TypeError",
+    "message": "name.includes is not a function",
+    "code": null
+   }
+  },
+  {
+   "name": "installed entries: numbers",
+   "progress": [],
+   "logs": [
+    "Installing Dolphin 0.1.7 from <root>\\bundles\\odd-good into <root>\\dest\\h-numbers\\netplay (was 0.1.0)"
+   ],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "889538a5fc517c93d41fcc5fc99ca8e027e98873b97f616a35649a3a0abd8a0a"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/x.ini",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    }
+   ],
+   "manifestText": null,
+   "error": {
+    "class": "TypeError",
+    "message": "name.includes is not a function",
+    "code": null
+   }
+  },
+  {
+   "name": "installed entries: launcher's own",
+   "progress": [],
+   "logs": [
+    "The bundled Dolphin (<root>\\bundles\\odd-good) is 0.1.7, not the launcher's 0.2.0: the launcher's last update did not replace every file"
+   ],
+   "tree": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 5,
+     "sha256": "889538a5fc517c93d41fcc5fc99ca8e027e98873b97f616a35649a3a0abd8a0a"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/x.ini",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    },
+    {
+     "path": "dolphin.json",
+     "kind": "file",
+     "size": 93,
+     "sha256": "d4400834995bc0f5def9258a3e3078e9c21f01374433bfdc7091b9f7c628eff1"
+    }
+   ],
+   "manifestText": "{\"version\":\"0.2.0\",\"executable\":\"Dolphin.exe\",\"entries\":[\"Dolphin.exe\",9],\"files\":1,\"size\":5}",
+   "error": {
+    "class": "TypeError",
+    "message": "The \"path\" argument must be of type string. Received type number (9)",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
+   "name": "bundleTotals",
+   "result": {
+    "files": 5,
+    "size": 73012
+   }
+  },
+  {
+   "name": "firstMissingFile",
+   "result": "Sys"
+  },
+  {
+   "name": "bundledDolphinSource",
+   "result": [
+    "C:\\app\\resources\\dolphin",
+    null,
+    "D:\\b"
+   ]
+  },
+  {
+   "name": "isOtherReleaseDolphin",
+   "result": [
+    true,
+    false,
+    false,
+    false
+   ]
+  },
+  {
+   "name": "otherReleaseDolphinMessage",
+   "result": [
+    "Brawl Online's Dolphin is still version 0.2.26, not 0.2.30: the launcher's last update could not replace it, so the server turns it away. Restart your computer, then download Brawl Online again from https://brawlonline.net and install it over this one (C:\\Users\\a\\OneDrive - X\\BO); your settings, games and save are kept. Choose a folder outside OneDrive: C:\\Users\\a\\OneDrive - X\\BO is in one, and OneDrive can keep old files there.",
+    "Brawl Online's Dolphin is still version 0.2.26, not 0.2.30: the launcher's last update could not replace it, so the server turns it away. Restart your computer, then download Brawl Online again from https://brawlonline.net and install it over this one (C:\\BO); your settings, games and save are kept."
+   ]
+  },
+  {
+   "name": "inOneDriveFolder",
+   "result": [
+    true,
+    false,
+    true,
+    false
+   ]
+  },
+  {
+   "name": "move by rename",
+   "progress": [],
+   "logs": [
+    "Game files moved from <root>\\m1\\netplay to <root>\\m1\\D\\BO; renamed: games, pplus, User"
+   ],
+   "from": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 3,
+     "sha256": "9095bdb859308b62acf04036ffd4adfe366d7f737d276eb6c46ae434f3816c9b"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/GameSettings",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/GameSettings/x.ini",
+     "kind": "file",
+     "size": 3,
+     "sha256": "518b67e652531c5fe7e25d6b2c3b4ef6224e7d90da2091967dd47eb082b26a19"
+    },
+    {
+     "path": "dolphin.json",
+     "kind": "file",
+     "size": 93,
+     "sha256": "b813301733a2a751ed93defb08c8bf3134bf28594d68135249d2858bdb0f3bd3"
+    },
+    {
+     "path": "mine.txt",
+     "kind": "file",
+     "size": 8,
+     "sha256": "d13f674761f4859ed9e19144917ceca33a484208211deb42f3a8bc698eca7a0b"
+    }
+   ],
+   "to": [
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Config",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Config/Dolphin.ini",
+     "kind": "file",
+     "size": 10,
+     "sha256": "a371ee2822ab833c1349cbe193bf4b9292d6ab6b49a22b525fc1dcd95aa933c1"
+    },
+    {
+     "path": "User/Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/sd.raw",
+     "kind": "file",
+     "size": 300000,
+     "sha256": "08f166476de183f7a1b2874d544d37912aaf8d19b92013e1aafe233ba231024a"
+    },
+    {
+     "path": "games",
+     "kind": "dir"
+    },
+    {
+     "path": "games/a",
+     "kind": "dir"
+    },
+    {
+     "path": "games/a/b.bin",
+     "kind": "file",
+     "size": 5000,
+     "sha256": "fe37e819748823c862291095a4be52e0ba25af60f7bfdc3f84ffb44da7196c82"
+    },
+    {
+     "path": "pplus",
+     "kind": "dir"
+    },
+    {
+     "path": "pplus/pplus.json",
+     "kind": "file",
+     "size": 2,
+     "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    }
+   ],
+   "result": {
+    "renamed": [
+     "games",
+     "pplus",
+     "User"
+    ],
+    "copied": []
+   }
+  },
+  {
+   "name": "move by copy",
+   "copiedMtimeIsWholeMs": true,
+   "progress": [
+    [
+     0,
+     305012
+    ],
+    [
+     0,
+     305012
+    ],
+    [
+     5000,
+     305012
+    ],
+    [
+     5000,
+     305012
+    ],
+    [
+     5002,
+     305012
+    ],
+    [
+     5002,
+     305012
+    ],
+    [
+     5012,
+     305012
+    ],
+    [
+     5012,
+     305012
+    ],
+    [
+     305012,
+     305012
+    ],
+    [
+     305012,
+     305012
+    ]
+   ],
+   "logs": [
+    "Game files moved from <root>\\m2\\netplay to <root>\\m2\\D\\BO; copied: games, pplus, User"
+   ],
+   "from": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 3,
+     "sha256": "9095bdb859308b62acf04036ffd4adfe366d7f737d276eb6c46ae434f3816c9b"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/GameSettings",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/GameSettings/x.ini",
+     "kind": "file",
+     "size": 3,
+     "sha256": "518b67e652531c5fe7e25d6b2c3b4ef6224e7d90da2091967dd47eb082b26a19"
+    },
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Config",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Config/Dolphin.ini",
+     "kind": "file",
+     "size": 10,
+     "sha256": "a371ee2822ab833c1349cbe193bf4b9292d6ab6b49a22b525fc1dcd95aa933c1"
+    },
+    {
+     "path": "User/Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/sd.raw",
+     "kind": "file",
+     "size": 300000,
+     "sha256": "08f166476de183f7a1b2874d544d37912aaf8d19b92013e1aafe233ba231024a"
+    },
+    {
+     "path": "dolphin.json",
+     "kind": "file",
+     "size": 93,
+     "sha256": "b813301733a2a751ed93defb08c8bf3134bf28594d68135249d2858bdb0f3bd3"
+    },
+    {
+     "path": "games",
+     "kind": "dir"
+    },
+    {
+     "path": "games/a",
+     "kind": "dir"
+    },
+    {
+     "path": "games/a/b.bin",
+     "kind": "file",
+     "size": 5000,
+     "sha256": "fe37e819748823c862291095a4be52e0ba25af60f7bfdc3f84ffb44da7196c82"
+    },
+    {
+     "path": "mine.txt",
+     "kind": "file",
+     "size": 8,
+     "sha256": "d13f674761f4859ed9e19144917ceca33a484208211deb42f3a8bc698eca7a0b"
+    },
+    {
+     "path": "pplus",
+     "kind": "dir"
+    },
+    {
+     "path": "pplus/pplus.json",
+     "kind": "file",
+     "size": 2,
+     "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    }
+   ],
+   "to": [
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Config",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Config/Dolphin.ini",
+     "kind": "file",
+     "size": 10,
+     "sha256": "a371ee2822ab833c1349cbe193bf4b9292d6ab6b49a22b525fc1dcd95aa933c1"
+    },
+    {
+     "path": "User/Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/sd.raw",
+     "kind": "file",
+     "size": 300000,
+     "sha256": "08f166476de183f7a1b2874d544d37912aaf8d19b92013e1aafe233ba231024a"
+    },
+    {
+     "path": "games",
+     "kind": "dir"
+    },
+    {
+     "path": "games/a",
+     "kind": "dir"
+    },
+    {
+     "path": "games/a/b.bin",
+     "kind": "file",
+     "size": 5000,
+     "sha256": "fe37e819748823c862291095a4be52e0ba25af60f7bfdc3f84ffb44da7196c82"
+    },
+    {
+     "path": "pplus",
+     "kind": "dir"
+    },
+    {
+     "path": "pplus/pplus.json",
+     "kind": "file",
+     "size": 2,
+     "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    }
+   ],
+   "result": {
+    "renamed": [],
+    "copied": [
+     "games",
+     "pplus",
+     "User"
+    ]
+   }
+  },
+  {
+   "name": "removeGameFiles",
+   "tree": [
+    {
+     "path": "mine.txt",
+     "kind": "file",
+     "size": 8,
+     "sha256": "d13f674761f4859ed9e19144917ceca33a484208211deb42f3a8bc698eca7a0b"
+    }
+   ]
+  },
+  {
+   "name": "a failed move is put back",
+   "progress": [],
+   "logs": [
+    "Moving <root>\\m3\\netplay to <root>\\m3\\D\\BO failed (in use); putting it back"
+   ],
+   "from": [
+    {
+     "path": "Dolphin.exe",
+     "kind": "file",
+     "size": 3,
+     "sha256": "9095bdb859308b62acf04036ffd4adfe366d7f737d276eb6c46ae434f3816c9b"
+    },
+    {
+     "path": "Sys",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/GameSettings",
+     "kind": "dir"
+    },
+    {
+     "path": "Sys/GameSettings/x.ini",
+     "kind": "file",
+     "size": 3,
+     "sha256": "518b67e652531c5fe7e25d6b2c3b4ef6224e7d90da2091967dd47eb082b26a19"
+    },
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Config",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Config/Dolphin.ini",
+     "kind": "file",
+     "size": 10,
+     "sha256": "a371ee2822ab833c1349cbe193bf4b9292d6ab6b49a22b525fc1dcd95aa933c1"
+    },
+    {
+     "path": "User/Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/sd.raw",
+     "kind": "file",
+     "size": 300000,
+     "sha256": "08f166476de183f7a1b2874d544d37912aaf8d19b92013e1aafe233ba231024a"
+    },
+    {
+     "path": "dolphin.json",
+     "kind": "file",
+     "size": 93,
+     "sha256": "b813301733a2a751ed93defb08c8bf3134bf28594d68135249d2858bdb0f3bd3"
+    },
+    {
+     "path": "games",
+     "kind": "dir"
+    },
+    {
+     "path": "games/a",
+     "kind": "dir"
+    },
+    {
+     "path": "games/a/b.bin",
+     "kind": "file",
+     "size": 5000,
+     "sha256": "fe37e819748823c862291095a4be52e0ba25af60f7bfdc3f84ffb44da7196c82"
+    },
+    {
+     "path": "mine.txt",
+     "kind": "file",
+     "size": 8,
+     "sha256": "d13f674761f4859ed9e19144917ceca33a484208211deb42f3a8bc698eca7a0b"
+    },
+    {
+     "path": "pplus",
+     "kind": "dir"
+    },
+    {
+     "path": "pplus/pplus.json",
+     "kind": "file",
+     "size": 2,
+     "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    }
+   ],
+   "to": [],
+   "error": {
+    "class": "Error",
+    "message": "in use",
+    "code": "EBUSY"
+   }
+  },
+  {
+   "name": "target: empty",
+   "result": {
+    "folder": "<root>\\t1\\new",
+    "kind": "move"
+   }
+  },
+  {
+   "name": "target: copy of the game files",
+   "result": {
+    "folder": "<root>\\m1\\D\\BO",
+    "kind": "adopt"
+   }
+  },
+  {
+   "name": "target: in use",
+   "error": {
+    "class": "GameFilesMoveError",
+    "message": "The game files are already in <root>\\t3\\netplay.",
+    "code": null
+   }
+  },
+  {
+   "name": "target: inside",
+   "error": {
+    "class": "GameFilesMoveError",
+    "message": "Choose a folder outside <root>\\t4\\netplay.",
+    "code": null
+   }
+  },
+  {
+   "name": "target: install folder",
+   "error": {
+    "class": "GameFilesMoveError",
+    "message": "<root>\\t5\\BO\\game is inside the launcher's install folder (<root>\\t5\\BO), which every launcher update deletes. Choose a folder outside it.",
+    "code": null
+   }
+  },
+  {
+   "name": "target: has other things",
+   "result": {
+    "folder": "<root>\\m2\\Brawl Online",
+    "kind": "move"
+   }
+  },
+  {
+   "name": "chooseMainFolder mf/bo",
+   "result": "<root>\\mf\\bo"
+  },
+  {
+   "name": "chooseMainFolder mf/new",
+   "result": "<root>\\mf\\new"
+  },
+  {
+   "name": "chooseMainFolder mf/full",
+   "error": {
+    "class": "MainFolderError",
+    "message": "<root>\\mf\\full\\Brawl Online already exists and is not empty.",
+    "code": null
+   }
+  },
+  {
+   "name": "chooseMainFolder mf/file",
+   "result": "<root>\\mf\\file\\Brawl Online"
+  },
+  {
+   "name": "chooseMainFolder mf/m",
+   "result": "<root>\\mf\\m"
+  },
+  {
+   "name": "rebaseSettings",
+   "result": [
+    {
+     "key": "extraSlpPaths",
+     "value": [
+      "<root>\\Final",
+      "<root>\\Final\\x",
+      "<root>\\other"
+     ]
+    },
+    {
+     "key": "clipsFolder",
+     "value": "<root>\\Final\\Clips"
+    },
+    {
+     "key": "favoriteHighlights",
+     "value": [
+      "<root>\\Final\\a|b.brep|combo|1",
+      "no-bars",
+      "x|y",
+      "<root>\\Final\\c.brep|k|2"
+     ]
+    },
+    {
+     "key": "manualClips",
+     "value": [
+      {
+       "path": "<root>\\Final\\c.brep",
+       "startFrame": 1,
+       "extra": true
+      },
+      {
+       "startFrame": 2,
+       "path": "elsewhere"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "rebaseSettings: clips null",
+   "error": {
+    "class": "TypeError",
+    "message": "Cannot read properties of null (reading 'path')",
+    "code": null
+   }
+  },
+  {
+   "name": "rebaseSettings: clips null, no move",
+   "error": {
+    "class": "TypeError",
+    "message": "Cannot read properties of null (reading 'path')",
+    "code": null
+   }
+  },
+  {
+   "name": "rebaseSettings: clips no path",
+   "error": {
+    "class": "TypeError",
+    "message": "The \"paths[0]\" argument must be of type string. Received undefined",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
+   "name": "rebaseSettings: clips no path, no move",
+   "result": []
+  },
+  {
+   "name": "rebaseSettings: clips a number",
+   "error": {
+    "class": "TypeError",
+    "message": "The \"paths[0]\" argument must be of type string. Received type number (5)",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
+   "name": "rebaseSettings: clips an array",
+   "error": {
+    "class": "TypeError",
+    "message": "The \"paths[0]\" argument must be of type string. Received an instance of Array",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
+   "name": "rebaseSettings: clips an object",
+   "error": {
+    "class": "TypeError",
+    "message": "The \"paths[0]\" argument must be of type string. Received an instance of Object",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
+   "name": "rebaseSettings: clips null path",
+   "error": {
+    "class": "TypeError",
+    "message": "The \"paths[0]\" argument must be of type string. Received null",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
+   "name": "rebaseSettings: clips a text",
+   "error": {
+    "class": "TypeError",
+    "message": "The \"paths[0]\" argument must be of type string. Received undefined",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
+   "name": "rebaseSettings: clips true",
+   "error": {
+    "class": "TypeError",
+    "message": "The \"paths[0]\" argument must be of type string. Received type boolean (true)",
+    "code": "ERR_INVALID_ARG_TYPE"
+   }
+  },
+  {
+   "name": "seed",
+   "progress": [
+    [
+     0,
+     3149233
+    ],
+    [
+     0,
+     3149233
+    ],
+    [
+     3000,
+     3149233
+    ],
+    [
+     3000,
+     3149233
+    ],
+    [
+     3000,
+     3149233
+    ],
+    [
+     3148733,
+     3149233
+    ],
+    [
+     3148733,
+     3149233
+    ],
+    [
+     3148733,
+     3149233
+    ],
+    [
+     3149233,
+     3149233
+    ],
+    [
+     3149233,
+     3149233
+    ]
+   ],
+   "logs": [
+    "info [dolphin/localInstallation] Seeding Dolphin User folder <root>\\seed\\data\\User from <root>\\seed\\template",
+    "info [dolphin/localInstallation] Seeded 3 files (3149233 bytes) in <time> s"
+   ],
+   "tree": [
+    {
+     "path": "Config",
+     "kind": "dir"
+    },
+    {
+     "path": "Config/Dolphin.ini",
+     "kind": "file",
+     "size": 4,
+     "sha256": "3fd30542fe3f61b14bd4a4b2dc0b6fb30fa6f63ebce52dd1778aaa8c4dc02cff"
+    },
+    {
+     "path": "Launcher",
+     "kind": "dir"
+    },
+    {
+     "path": "Launcher/Project+ Netplay Launcher.dol",
+     "kind": "file",
+     "size": 3000,
+     "sha256": "003164e6603fa379c3e677ac09e2b6e5b761d47bd7418e9e5642196d2d26f536"
+    },
+    {
+     "path": "Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "Wii/sd.raw",
+     "kind": "file",
+     "size": 3145733,
+     "sha256": "0a77a6d744c7b61424619bb4d653797ac6eaa32e6f27b0a64eea41906a41c891"
+    },
+    {
+     "path": "Wii/title",
+     "kind": "dir"
+    },
+    {
+     "path": "Wii/title/data.bin",
+     "kind": "file",
+     "size": 500,
+     "sha256": "2e8322731870c662672d6974af4af3ebf6e6245b19a68f9c83e36763c5234523"
+    }
+   ],
+   "result": null
+  },
+  {
+   "name": "importConfig: over a User folder",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Config",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Config/Dolphin.ini",
+     "kind": "file",
+     "size": 10,
+     "sha256": "79905e4bfab58cea7ddd6d7541493e6fd8c868d4803288f053a5328d5efb136a"
+    },
+    {
+     "path": "User/Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/title",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/title/x.bin",
+     "kind": "file",
+     "size": 100,
+     "sha256": "80f93e8c7d0e1e083e6aab0b073011d858d092951eb4bb2d595cd43173e04704"
+    },
+    {
+     "path": "User/ini-link",
+     "kind": "link",
+     "target": "<root>\\imp\\old-a\\User\\Config\\Dolphin.ini"
+    },
+    {
+     "path": "User/keep.txt",
+     "kind": "file",
+     "size": 4,
+     "sha256": "3fd30542fe3f61b14bd4a4b2dc0b6fb30fa6f63ebce52dd1778aaa8c4dc02cff"
+    },
+    {
+     "path": "User/wii-link",
+     "kind": "link",
+     "target": "<root>\\imp\\old-a\\User\\Wii"
+    }
+   ],
+   "result": null
+  },
+  {
+   "name": "importConfig: into a new folder",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Config",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Config/Dolphin.ini",
+     "kind": "file",
+     "size": 10,
+     "sha256": "79905e4bfab58cea7ddd6d7541493e6fd8c868d4803288f053a5328d5efb136a"
+    },
+    {
+     "path": "User/Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/title",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/title/x.bin",
+     "kind": "file",
+     "size": 100,
+     "sha256": "80f93e8c7d0e1e083e6aab0b073011d858d092951eb4bb2d595cd43173e04704"
+    },
+    {
+     "path": "User/ini-link",
+     "kind": "link",
+     "target": "<root>\\imp\\old-a\\User\\Config\\Dolphin.ini"
+    },
+    {
+     "path": "User/wii-link",
+     "kind": "link",
+     "target": "<root>\\imp\\old-a\\User\\Wii"
+    }
+   ],
+   "result": null
+  },
+  {
+   "name": "importConfig: no User folder",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    }
+   ],
+   "result": null
+  },
+  {
+   "name": "importConfig: the same folder",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/x",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    }
+   ],
+   "error": {
+    "class": "NodeError",
+    "message": "Invalid src or dest: cp returned EINVAL (src and dest cannot be the same) \\\\?\\<root>\\imp\\d\\User",
+    "code": "ERR_FS_CP_EINVAL"
+   }
+  },
+  {
+   "name": "importConfig: into itself",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    }
+   ],
+   "error": {
+    "class": "NodeError",
+    "message": "Invalid src or dest: cp returned EINVAL (cannot copy \\\\?\\<root>\\imp\\e\\User to a subdirectory of self \\\\?\\<root>\\imp\\e\\User\\inside\\User) \\\\?\\<root>\\imp\\e\\User\\inside\\User",
+    "code": "ERR_FS_CP_EINVAL"
+   }
+  },
+  {
+   "name": "importConfig: a folder over a file",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Config",
+     "kind": "file",
+     "size": 6,
+     "sha256": "7365d029861e32c521f8089b00a6fb32daf0615025b69b599d1ce53501b845c2"
+    }
+   ],
+   "error": {
+    "class": "NodeError",
+    "message": "Cannot overwrite non-directory with directory: cp returned EISDIR (cannot overwrite non-directory \\\\?\\<root>\\imp\\f\\User\\Config with directory \\\\?\\<root>\\imp\\old-f\\User\\Config) \\\\?\\<root>\\imp\\f\\User\\Config",
+    "code": "ERR_FS_CP_DIR_TO_NON_DIR"
+   }
+  },
+  {
+   "name": "importConfig: a file over a folder",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/x",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    }
+   ],
+   "error": {
+    "class": "NodeError",
+    "message": "Cannot overwrite directory with non-directory: cp returned ENOTDIR (cannot overwrite directory \\\\?\\<root>\\imp\\g\\User\\Wii with non-directory \\\\?\\<root>\\imp\\old-g\\User\\Wii) \\\\?\\<root>\\imp\\g\\User\\Wii",
+    "code": "ERR_FS_CP_NON_DIR_TO_DIR"
+   }
+  },
+  {
+   "name": "importConfig: a link over a file",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/l",
+     "kind": "file",
+     "size": 6,
+     "sha256": "7365d029861e32c521f8089b00a6fb32daf0615025b69b599d1ce53501b845c2"
+    }
+   ],
+   "error": {
+    "class": "Error",
+    "message": "EEXIST: file already exists, symlink '<root>\\imp\\old-h\\User\\target.txt' -> '<root>\\imp\\h\\User\\l'",
+    "code": "EEXIST"
+   }
+  },
+  {
+   "name": "importConfig: a link over a link inside its target",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/deeper",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/deeper/y",
+     "kind": "file",
+     "size": 1,
+     "sha256": "a1fce4363854ff888cff4b8e7875d600c2682390412a8cf79b37d0b11148b0fa"
+    },
+    {
+     "path": "User/Wii/x",
+     "kind": "file",
+     "size": 1,
+     "sha256": "2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881"
+    },
+    {
+     "path": "User/Wii-link",
+     "kind": "link",
+     "target": "<root>\\imp\\i\\User\\Wii"
+    }
+   ],
+   "error": {
+    "class": "NodeError",
+    "message": "Cannot overwrite symlink in subdirectory of self: cp returned EINVAL (cannot overwrite <root>\\imp\\i\\User\\Wii with <root>\\imp\\i\\User\\Wii\\deeper) \\\\?\\<root>\\imp\\i\\User\\Wii-link",
+    "code": "ERR_FS_CP_SYMLINK_TO_SUBDIRECTORY"
+   }
+  },
+  {
+   "name": "importConfig: a folder link over a link to a folder inside it",
+   "tree": [
+    {
+     "path": "User",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/deeper",
+     "kind": "dir"
+    },
+    {
+     "path": "User/Wii/deeper/y",
+     "kind": "file",
+     "size": 1,
+     "sha256": "a1fce4363854ff888cff4b8e7875d600c2682390412a8cf79b37d0b11148b0fa"
+    },
+    {
+     "path": "User/Wii-link",
+     "kind": "link",
+     "target": "<root>\\imp\\j\\User\\Wii\\deeper"
+    }
+   ],
+   "error": {
+    "class": "NodeError",
+    "message": "Invalid src or dest: cp returned EINVAL (cannot copy <root>\\imp\\j\\User\\Wii to a subdirectory of self <root>\\imp\\j\\User\\Wii\\deeper) \\\\?\\<root>\\imp\\j\\User\\Wii-link",
+    "code": "ERR_FS_CP_EINVAL"
+   }
+  }
+ ]
+}

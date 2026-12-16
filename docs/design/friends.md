@@ -1,6 +1,6 @@
 # Friends (design)
 
-_2026-11-14. Sarah's board card for a friends list, two rounds of mockups and her answers. Server: `server/crates/accounts/src/friends.rs`, migration `0036_friends.sql`. Launcher: `launcher/src/social/` (main process), `launcher/src/renderer/pages/home/overview/online_players/` (the Online / Friends panel), `components/social/` (pill, menu, pop-ups). Wire format: `docs/social-protocol.md` §7 and `docs/rooms-protocol.md` (`room-public`)._
+_2026-11-14. Sarah's board card for a friends list, two rounds of mockups and her answers. Server: `server/crates/accounts/src/friends.rs`, migration `0036_friends.sql`. Launcher: `launcher/src-tauri/crates/social/` (the app), `launcher/src/renderer/pages/home/overview/online_players/` (the Online / Friends panel), `components/social/` (pill, menu, pop-ups). Wire format: `docs/social-protocol.md` §7 and `docs/rooms-protocol.md` (`room-public`)._
 
 ## 1. Decisions
 

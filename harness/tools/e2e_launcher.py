@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The whole path a real player takes, end to end on one machine, twice side by side:
 
-    launcher (Electron, its own profile) -> log in -> Play
+    launcher (its own profile) -> log in -> Play
       -> Dolphin.exe (Qt, windowed, D3D11, muted) with the launcher-patched SD card (PPOnline.rel)
       -> the game's own menus: main menu -> PLAY ONLINE -> WITH FRIENDS -> a character -> START
       -> the other player's connect code on Brawl's keypad -> START
@@ -10,7 +10,7 @@
          game 1 on a random legal stage, back to the CSS, the loser picks game 2's stage on the
          stage select, game 2, back to the CSS (harness/tools/online_set.py).
 
-Two launcher instances run with separate Electron user-data dirs (``PPO_USER_DATA_DIR``), each
+Two launcher instances run with separate profile folders (``PPO_USER_DATA_DIR``), each
 logs in as its own account through the launcher's login form and presses Play. The launcher's
 test mode passes ``--harness-port`` (``PPO_HARNESS_PORT``) and a few Dolphin settings
 (``PPO_DOLPHIN_EXTRA_ARGS``) through to Dolphin; everything in the game is then driven with
@@ -24,7 +24,9 @@ desktop) and the game through the harness ``screenshot``. Everything goes to
     python harness/tools/e2e_launcher.py --prefix e2el --keep
     python harness/tools/e2e_launcher.py --direct-dolphin    # skip the launchers (debugging)
 
-Needs: the launcher built (``npm run build`` in launcher/), Dolphin built, the plugin built
+Needs: the launcher built (``npm run build`` in launcher/ for the page, ``cargo build -p
+brawl-online-launcher`` in launcher/src-tauri for the program; ``PPO_LAUNCHER_EXE`` names another
+build of the program), Dolphin built, the plugin built
 (``game-code/build.sh``), the server binaries (``cargo build --workspace`` in server/), the
 portable Postgres (server/README.md), a Brawl NTSC-U disc image (rev 1 or 2) and
 ``run/template-user`` (P+'s User folder: launcher DOLs and SD card).
@@ -113,11 +115,16 @@ def find_iso(explicit: str | None) -> Path:
     raise SystemExit("no Brawl disc image found (--iso)")
 
 
-def electron_exe() -> Path:
-    exe = LAUNCHER / "node_modules" / "electron" / "dist" / ("electron.exe" if _platform.IS_WINDOWS
-                                                             else "electron")
+def launcher_exe() -> Path:
+    """The launcher's program, unpackaged: PPO_LAUNCHER_EXE, else the debug build in
+    CARGO_TARGET_DIR (or launcher/src-tauri/target). It reads the page from release/app/dist."""
+    if os.environ.get("PPO_LAUNCHER_EXE"):
+        exe = Path(os.environ["PPO_LAUNCHER_EXE"])
+    else:
+        target = Path(os.environ.get("CARGO_TARGET_DIR") or LAUNCHER / "src-tauri" / "target")
+        exe = target / "debug" / ("brawl-online.exe" if _platform.IS_WINDOWS else "brawl-online")
     if not exe.exists():
-        raise SystemExit(f"{exe} not found (npm install in launcher/)")
+        raise SystemExit(f"{exe} not found (cargo build -p brawl-online-launcher in launcher/src-tauri)")
     return exe
 
 
@@ -127,7 +134,7 @@ def launcher_build_stale() -> list[str]:
     e2e run once drove a bundle built before the Brawl Online rename and still saw "PlusOnline
     Online Rules")."""
     app = LAUNCHER / "release" / "app" / "dist"
-    bundles = [app / "main" / "main.js", app / "renderer" / "renderer.js"]
+    bundles = [app / "renderer" / "renderer.js", app / "tauri" / "bridge.js"]
     built = min(b.stat().st_mtime for b in bundles if b.exists()) if all(
         b.exists() for b in bundles) else 0.0
     why: list[str] = []
@@ -289,7 +296,7 @@ class Launcher:
         self._log_f = open(self.profile.parent / f"{self.name}-launcher.log", "wb")  # noqa: SIM115
         # The built launcher, unpackaged (launcher/PPLUS_PORTING.md, "Test mode"): test mode is
         # on, and PPO_REMOTE_DEBUGGING_PORT / PPO_USER_DATA_DIR come from the environment.
-        cmd = [str(electron_exe()), "release/app"]
+        cmd = [str(launcher_exe())]
         log(f"{self.name}: launcher {' '.join(cmd)}")
         self.proc = subprocess.Popen(cmd, cwd=LAUNCHER, env=self.env, stdout=self._log_f,
                                      stderr=subprocess.STDOUT, **_platform.popen_kwargs())
@@ -408,7 +415,7 @@ class Launcher:
                 return
             except TimeoutError:
                 log(f"{self.name}: the drop was not taken; using the settings API instead")
-        self.eval("window.electron.settings.updateSettings([{key: 'isoPath', value: %s}])"
+        self.eval("window.launcher.settings.updateSettings([{key: 'isoPath', value: %s}])"
                   % json.dumps(path))
 
     def play(self) -> None:
@@ -557,7 +564,7 @@ def dolphin_extra_args(be: OnlineBackend) -> list[str]:
 
 
 def launcher_env(p: Player, be: OnlineBackend, profile: Path, dolphin: Path, cdp_port: int) -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("PPO_", "ELECTRON_"))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PPO_")}
     env.update({
         "PPO_TEST_MODE": "1",
         "PPO_USER_DATA_DIR": str(profile),

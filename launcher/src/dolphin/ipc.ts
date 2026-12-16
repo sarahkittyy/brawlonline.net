@@ -62,7 +62,7 @@ export const ipc_getDolphinPaths = makeEndpoint.main(
   <{ executable: string; userFolder: string; playKeyFile: string; gameFilesFolder: string }>_,
 );
 
-/** Settings > Dolphin: moves the game files and the replays into the Brawl Online folder `folder` (main_folder.ts). */
+/** Settings > Dolphin: moves the game files and the replays into the Brawl Online folder `folder` (dolphin_install's main_folder.rs). */
 export const ipc_moveMainFolder = makeEndpoint.main("moveMainFolder", <{ folder: string }>_, <MainFolderMoveOutcome>_);
 
 export const ipc_storePlayKeyFile = makeEndpoint.main("storePlayKeyFile", <{ key: PlayKey }>_, <SuccessPayload>_);
@@ -159,7 +159,7 @@ export const ipc_replaceProjectPlusCard = makeEndpoint.main(
   <SuccessPayload>_,
 );
 
-/** Closes the netplay Dolphin if it is open without a game (quit_if_idle.ts); `closed`: none is open now. */
+/** Closes the netplay Dolphin if it is open without a game (dolphin_base's quit_if_idle.rs); `closed`: none is open now. */
 export const ipc_closeNetplayIfIdle = makeEndpoint.main("closeNetplayIfIdle", <EmptyPayload>_, <{ closed: boolean }>_);
 
 /**

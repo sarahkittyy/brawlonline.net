@@ -1,0 +1,37 @@
+[package]
+name = "ppo-dolphin-games"
+description = "Other games the launcher downloads and keeps up to date by itself: the catalog read from the site, the store's packs and card lists, the makers' downloads, installed games and their older releases, and the endpoints"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-core.workspace = true
+ppo-ipc.workspace = true
+# js (UTF-16 length, trim, toFixed), node_path, node_zlib (inflateSync).
+ppo-common = { path = "../common" }
+# js_json: JSON.parse and JSON.stringify(value, null, 2) as V8 does them; toISOString.
+ppo-settings = { path = "../settings" }
+# fat32: a card's files and where they are on it (card_files localPieces).
+ppo-brawl-assets = { path = "../brawl_assets" }
+# remote_zip (the makers' zips), sd_card_in_place (forgetCardInPlace), disk_space, fetch.
+ppo-dolphin-install = { path = "../dolphin_install" }
+# abort (AbortController), node_path.
+ppo-dolphin-base = { path = "../dolphin_base" }
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+# zlib.inflateRawSync (the packs' chunks and pieces, the save).
+flate2 = { version = "1", features = ["zlib-rs"] }
+sha2 = "0.11"
+# new URL(text, base): the catalog's addresses.
+url = "2"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+# Inflating the test's Deflate64 fixture.
+ppo-brawlback-inflate64 = { path = "../brawlback_inflate64" }
+# tests/pack.rs: Node's fetch (ppo-http's undici) to the stand-in server behind a named pipe (socketPath).
+ppo-http = { path = "../http" }

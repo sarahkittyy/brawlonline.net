@@ -53,7 +53,7 @@ export const ipc_modsPlayOffline = makeEndpoint.main("mods_playOffline", <{ buil
 export const ipc_modsJoin = makeEndpoint.main("mods_join", <ModsJoinOptions>_, <ModsJoinResult>_);
 
 /**
- * A game that is a supported mod of Project+ (Cobalt, P+Ex; plus_family.ts) plays online in the
+ * A game that is a supported mod of Project+ (Cobalt, P+Ex; dolphin_mods' plus_family.rs) plays online in the
  * P+ flow too: matchmaking and rooms in the game's own menus, with other players of that build
  * (docs/design/pplus-mods.md §4). `mods_onlineBuildOf` says whether a game is one (its card is
  * read, nothing starts); `mods_playOnline` starts it.

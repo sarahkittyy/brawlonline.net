@@ -58,7 +58,7 @@ const PlayerInfoDisplay = ({ isTeams, players, gameBuild }: PlayerInfoDisplayPro
 type GameProfileHeaderProps = {
   players: PlayerInfoType[];
   isTeams: boolean;
-  /** The recording's build (replay_format.ts `gameBuild`), for a mod's own fighters' pictures. */
+  /** The recording's build (the replays crate's replay_format.rs `gameBuild`), for a mod's own fighters' pictures. */
   gameBuild?: string | null;
   index?: number;
   total?: number;

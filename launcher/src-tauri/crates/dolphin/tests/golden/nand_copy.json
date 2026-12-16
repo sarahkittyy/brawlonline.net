@@ -1,0 +1,308 @@
+{
+ "source": [
+  {
+   "name": "big-link",
+   "link": "<tmp>\\Wii\\big.img",
+   "reaches": "nothing",
+   "readOnly": false
+  },
+  {
+   "name": "big.img",
+   "size": 67108864,
+   "text": null,
+   "readOnly": false
+  },
+  {
+   "name": "conf-absolute",
+   "link": "<tmp>\\Wii\\shared2\\sys\\SYSCONF",
+   "reaches": "nothing",
+   "readOnly": false
+  },
+  {
+   "name": "conf-relative",
+   "link": "shared2\\sys\\SYSCONF",
+   "reaches": "file",
+   "readOnly": false
+  },
+  {
+   "name": "dangling",
+   "link": "<tmp>\\outside\\gone.txt",
+   "reaches": "nothing",
+   "readOnly": false
+  },
+  {
+   "name": "readonly.bin",
+   "size": 2,
+   "text": "ro",
+   "readOnly": false
+  },
+  {
+   "name": "rofolder",
+   "folder": true,
+   "readOnly": false
+  },
+  {
+   "name": "rofolder/in.txt",
+   "size": 2,
+   "text": "in",
+   "readOnly": false
+  },
+  {
+   "name": "sd-junction",
+   "link": "<tmp>\\outside\\sd\\",
+   "reaches": "folder",
+   "readOnly": false
+  },
+  {
+   "name": "sd-link",
+   "link": "<tmp>\\outside\\sd",
+   "reaches": "folder",
+   "readOnly": false
+  },
+  {
+   "name": "shared2",
+   "folder": true,
+   "readOnly": false
+  },
+  {
+   "name": "shared2/sys",
+   "folder": true,
+   "readOnly": false
+  },
+  {
+   "name": "shared2/sys/SYSCONF",
+   "size": 4,
+   "text": "conf",
+   "readOnly": false
+  },
+  {
+   "name": "title",
+   "folder": true,
+   "readOnly": false
+  },
+  {
+   "name": "title/00010000",
+   "folder": true,
+   "readOnly": false
+  },
+  {
+   "name": "title/00010000/52534245",
+   "folder": true,
+   "readOnly": false
+  },
+  {
+   "name": "title/00010000/52534245/data",
+   "folder": true,
+   "readOnly": false
+  },
+  {
+   "name": "title/00010000/52534245/data/rsbe.dat",
+   "size": 4,
+   "text": "save",
+   "readOnly": false
+  },
+  {
+   "name": "title/shared-relative",
+   "link": "..\\shared2",
+   "reaches": "folder",
+   "readOnly": false
+  }
+ ],
+ "cases": [
+  {
+   "dest": "<tmp>\\User\\Wii",
+   "error": null,
+   "files": [
+    {
+     "name": "conf-absolute",
+     "link": "<tmp>\\Wii\\shared2\\sys\\SYSCONF",
+     "reaches": "file",
+     "readOnly": false
+    },
+    {
+     "name": "conf-relative",
+     "link": "<tmp>\\Wii\\shared2\\sys\\SYSCONF",
+     "reaches": "file",
+     "readOnly": false
+    },
+    {
+     "name": "readonly.bin",
+     "size": 2,
+     "text": "ro",
+     "readOnly": true
+    },
+    {
+     "name": "rofolder",
+     "folder": true,
+     "readOnly": true
+    },
+    {
+     "name": "rofolder/in.txt",
+     "size": 2,
+     "text": "in",
+     "readOnly": false
+    },
+    {
+     "name": "sd-junction",
+     "link": "<tmp>\\outside\\sd",
+     "reaches": "folder",
+     "readOnly": false
+    },
+    {
+     "name": "sd-link",
+     "link": "<tmp>\\outside\\sd",
+     "reaches": "folder",
+     "readOnly": false
+    },
+    {
+     "name": "shared2",
+     "folder": true,
+     "readOnly": false
+    },
+    {
+     "name": "shared2/sys",
+     "folder": true,
+     "readOnly": false
+    },
+    {
+     "name": "shared2/sys/SYSCONF",
+     "size": 4,
+     "text": "conf",
+     "readOnly": false
+    },
+    {
+     "name": "title",
+     "folder": true,
+     "readOnly": false
+    },
+    {
+     "name": "title/00010000",
+     "folder": true,
+     "readOnly": false
+    },
+    {
+     "name": "title/00010000/52534245",
+     "folder": true,
+     "readOnly": false
+    },
+    {
+     "name": "title/00010000/52534245/data",
+     "folder": true,
+     "readOnly": false
+    },
+    {
+     "name": "title/00010000/52534245/data/rsbe.dat",
+     "size": 4,
+     "text": "save",
+     "readOnly": false
+    },
+    {
+     "name": "title/shared-relative",
+     "link": "<tmp>\\Wii\\shared2",
+     "reaches": "folder",
+     "readOnly": false
+    }
+   ]
+  },
+  {
+   "dest": "<tmp>\\User again\\Wii",
+   "error": null,
+   "files": [
+    {
+     "name": "conf-absolute",
+     "link": "<tmp>\\Wii\\shared2\\sys\\SYSCONF",
+     "reaches": "file",
+     "readOnly": false
+    },
+    {
+     "name": "conf-relative",
+     "link": "<tmp>\\Wii\\shared2\\sys\\SYSCONF",
+     "reaches": "file",
+     "readOnly": false
+    },
+    {
+     "name": "readonly.bin",
+     "size": 2,
+     "text": "ro",
+     "readOnly": true
+    },
+    {
+     "name": "rofolder",
+     "folder": true,
+     "readOnly": true
+    },
+    {
+     "name": "rofolder/in.txt",
+     "size": 2,
+     "text": "in",
+     "readOnly": false
+    },
+    {
+     "name": "sd-junction",
+     "link": "<tmp>\\outside\\sd",
+     "reaches": "folder",
+     "readOnly": false
+    },
+    {
+     "name": "sd-link",
+     "link": "<tmp>\\outside\\sd",
+     "reaches": "folder",
+     "readOnly": false
+    },
+    {
+     "name": "shared2",
+     "folder": true,
+     "readOnly": false
+    },
+    {
+     "name": "shared2/sys",
+     "folder": true,
+     "readOnly": false
+    },
+    {
+     "name": "shared2/sys/SYSCONF",
+     "size": 4,
+     "text": "conf",
+     "readOnly": false
+    },
+    {
+     "name": "title",
+     "folder": true,
+     "readOnly": false
+    },
+    {
+     "name": "title/00010000",
+     "folder": true,
+     "readOnly": false
+    },
+    {
+     "name": "title/00010000/52534245",
+     "folder": true,
+     "readOnly": false
+    },
+    {
+     "name": "title/00010000/52534245/data",
+     "folder": true,
+     "readOnly": false
+    },
+    {
+     "name": "title/00010000/52534245/data/rsbe.dat",
+     "size": 4,
+     "text": "save",
+     "readOnly": false
+    },
+    {
+     "name": "title/shared-relative",
+     "link": "<tmp>\\Wii\\shared2",
+     "reaches": "folder",
+     "readOnly": false
+    }
+   ]
+  },
+  {
+   "dest": "<tmp>\\User missing\\Wii",
+   "error": null,
+   "files": null
+  }
+ ]
+}

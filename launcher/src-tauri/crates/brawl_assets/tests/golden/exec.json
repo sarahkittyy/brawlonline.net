@@ -1,0 +1,13 @@
+{"fixtures":[
+
+],"cases":[
+{"fn":"discIsoRead","what":"a text file","tool":"<dir>\\tool.txt","iso":"disc.iso","out":{"error":"DolphinTool failed to extract /a.pac: spawn UNKNOWN"}},
+{"fn":"discIsoRead","what":"a file with no extension","tool":"<dir>\\tool","iso":"disc.iso","out":{"error":"DolphinTool failed to extract /a.pac: spawn <dir>\\tool ENOENT"}},
+{"fn":"discIsoRead","what":"a folder","tool":"<dir>\\a folder","iso":"disc.iso","out":{"error":"DolphinTool failed to extract /a.pac: spawn <dir>\\a folder ENOENT"}},
+{"fn":"discIsoRead","what":"a batch file","tool":"<dir>\\tool.bat","iso":"disc.iso","out":{"error":"DolphinTool failed to extract /a.pac: spawn EINVAL"}},
+{"fn":"discIsoRead","what":"a name with no extension beside the same name with .exe","tool":"<dir>\\pair","iso":"disc.iso","out":{"error":"DolphinTool failed to extract /a.pac: spawn UNKNOWN"}},
+{"fn":"discIsoRead","what":"fails, printing to stderr","tool":"C:\\Windows\\System32\\where.exe","iso":"disc.iso","out":{"error":"DolphinTool failed to extract /a.pac: ERROR: Invalid pattern is specified in \"path:pattern\"."}},
+{"fn":"discIsoRead","what":"fails, printing to stdout","tool":"C:\\Windows\\System32\\tzutil.exe","iso":"disc.iso","out":{"error":"DolphinTool failed to extract /a.pac: TZUTIL: Invalid command line parameter extract.\r\nUse TZUTIL /? for a list of valid parameters."}},
+{"fn":"discIsoRead","what":"succeeds, printing","tool":"C:\\Windows\\System32\\attrib.exe","iso":"disc.iso","out":{"ok":null}},
+{"fn":"discIsoRead","what":"prints more than 16 MiB","tool":"C:\\Windows\\System32\\findstr.exe","iso":"big.iso","out":{"error":{"start":"DolphinTool failed to extract /a.pac: ","line":"<dir>\\big.iso:extract this line of the disc\r\n","length":16777216}}}
+]}

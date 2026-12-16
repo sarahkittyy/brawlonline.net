@@ -4,7 +4,7 @@ import type { IsoValidity, NatType, PortMapping, Presence } from "@common/types"
 import type { EmptyPayload, SuccessPayload } from "utils/ipc";
 import { _, makeEndpoint } from "utils/ipc";
 
-import type { NetplayNetwork } from "./netplay_networks";
+import type { NetplayNetwork, OpenDialogOptions } from "./types";
 
 export const ipc_checkValidIso = makeEndpoint.main(
   "checkValidIso",
@@ -39,7 +39,7 @@ export const ipc_installUpdate = makeEndpoint.main(
 
 export const ipc_showOpenDialog = makeEndpoint.main(
   "showOpenDialog",
-  <Electron.OpenDialogOptions>_,
+  <OpenDialogOptions>_,
   <{ filePaths: string[]; canceled: boolean }>_,
 );
 
@@ -51,7 +51,7 @@ export const ipc_runNetworkDiagnostics = makeEndpoint.main(
   <{ address: string; cgnat: Presence; natType: NatType; portMapping: PortMapping }>_,
 );
 
-/** The PC's IPv4 addresses, for Settings' "Network for online games" (main/netplay_networks.ts). */
+/** The PC's IPv4 addresses, for Settings' "Network for online games" (src-tauri/crates/main/src/netplay_networks.rs). */
 export const ipc_listNetplayNetworks = makeEndpoint.main(
   "listNetplayNetworks",
   <EmptyPayload>_,

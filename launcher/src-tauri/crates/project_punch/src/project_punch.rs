@@ -1,0 +1,1004 @@
+//! Project Punch (https://github.com/WispSSBM/ProjectPunch, MIT, by
+//! Wisp), a Syriinge plugin for Project+ that adds frame advance, overlays, a ledgedash HUD and more
+//! to Training mode. Offline only.
+//!
+//! It cannot run beside our online plugin (both load into P+'s Syringe heap) and it acts in Versus
+//! matches, so it gets an SD card of its own, made once and kept: `<netplay>/project-punch/sd.raw`, a
+//! copy of P+'s plain card with the release's `Project+/` files written on it, booted with P+'s
+//! Offline Launcher. Its BootToCSS code is changed on that card only to boot to Training
+//! (patch_boot_to_training), and Gecko codes there give Training to the first port with a
+//! controller, and to any port that presses a button on its character select (MENU_PAD_CODES). The release comes from GitHub (the repo's latest release, its zip,
+//! checked against GitHub's sha256 digest). An update rewrites only Project Punch's files on the
+//! kept card; a new P+ release makes the card again. Removing it deletes the folder.
+
+use crate::error::{io, PpError, PpResult};
+use crate::types::*;
+use futures::future::BoxFuture;
+use ppo_brawl_assets::fat32::FatImage;
+use ppo_brawl_assets::fat32_writer::Fat32Volume;
+use ppo_common::copy_file::{copy_file_with_progress, CopyOptions};
+use ppo_common::download::{FetchResponse, Transport};
+use ppo_common::fetch_error::{fetch_error_message, fetch_retrying, JsError, NO_ANSWER_RETRY_MS};
+use ppo_common::node_error::NodeError;
+use ppo_common::{js, node_path};
+use ppo_dolphin_install::disk_space::{as_disk_space_error, ensure_free_space};
+use ppo_dolphin_install::paths::PLUGIN_SD_PATH;
+use ppo_dolphin_install::stream_zip::StreamZip;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+pub const PROJECT_PUNCH_FOLDER: &str = "project-punch";
+pub const PROJECT_PUNCH_REPO: &str = "WispSSBM/ProjectPunch";
+pub const PROJECT_PUNCH_API: &str = "https://api.github.com/repos/WispSSBM/ProjectPunch/releases";
+const DOWNLOAD_PREFIX: &str = "https://github.com/WispSSBM/ProjectPunch/releases/download/";
+
+const CARD_NAME: &str = "sd.raw";
+const MANIFEST_NAME: &str = "manifest.json";
+const MAX_ZIP: f64 = 16.0 * 1024.0 * 1024.0;
+const MAX_FILES: usize = 200;
+const MAX_FILE: u64 = 16 * 1024 * 1024;
+const MAX_TOTAL: u64 = 64 * 1024 * 1024;
+const RELEASE_TTL_MS: f64 = 10.0 * 60.0 * 1000.0;
+const CARD_SYNC_BYTES: u64 = 64 * 1024 * 1024;
+const USER_AGENT: &str = "BrawlOnline-Launcher";
+
+/// P+'s codesets that hold BootToCSS: the Offline Launcher's (booted here) and the Netplay Launcher's.
+pub const BOOT_CODESETS: [&str; 2] = ["/Project+/BOOST.GCT", "/Project+/NETBOOST.GCT"];
+
+// BootToCSS v5.4's last port check and its default case, as assembled into the codeset: blt
+// LOOP_START; addi r4,r21,0x1B54 ("sqVsMelee"); li r5,0; b %END%; then the Start case.
+const BOOT_DEFAULT_CASE: [u32; 6] = [0x41a0ff84, 0x38951b54, 0x38a00000, 0x48000038, 0x38951c94, 0x38a00014];
+// addi r4,r21,0x1870: "sqTraining" (the code's loadTraining), what L/R at boot picks.
+const BOOT_TRAINING: u32 = 0x38951870;
+
+fn sha256(data: &[u8]) -> String {
+    Sha256::digest(data).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn word(data: &[u8], at: usize) -> u32 {
+    u32::from_be_bytes([data[at], data[at + 1], data[at + 2], data[at + 3]])
+}
+
+/// `data` (a codeset) with BootToCSS's default case booting to Training instead of Versus, or None
+/// when the code is not there. A codeset patched already (an update of the kept card) is found too.
+pub fn patch_boot_to_training(data: &[u8]) -> Option<Vec<u8>> {
+    let mut off = 0;
+    while off + BOOT_DEFAULT_CASE.len() * 4 <= data.len() {
+        let found = BOOT_DEFAULT_CASE.iter().enumerate().all(|(i, w)| {
+            let v = word(data, off + i * 4);
+            v == *w || (i == 1 && v == BOOT_TRAINING)
+        });
+        if found {
+            let mut out = data.to_vec();
+            out[off + 4..off + 8].copy_from_slice(&BOOT_TRAINING.to_be_bytes());
+            return Some(out);
+        }
+        off += 4;
+    }
+    None
+}
+
+// The controller that plays Training (bug report #613): Gecko codes, run each frame from the
+// codeset, give the menu decision pad to the first GameCube port with a controller while the
+// decision pad's own port has none (gfPadStatus at 0x805BAD00 + 0x40 * port, +0x38 0xFF: no
+// controller). `first_port_codes` writes the codes.
+const PAD_ERROR: u32 = 0x805bad38;
+
+fn first_port_codes() -> Vec<u32> {
+    let mut words: Vec<u32> = Vec::new();
+    let at = |port: u32| (PAD_ERROR + 0x40 * port) & 0x01ff_ffff;
+    for d in 0..4u32 {
+        words.extend([0x48000000, 0x805a00e0, 0xde000000, 0x80009400, 0x58010000, 0x1c, 0xde000000, 0x80009400]);
+        words.extend([0x30000024, d, 0x28000000 | at(d), 0x00ffff00]);
+        for n in (0..4u32).rev() {
+            if n != d {
+                words.extend([0x2a000000 | at(n), 0x00ffff00, 0x14000024, n, 0xe2000001, 0]);
+            }
+        }
+        words.extend([0xe0000000, 0x80008000]);
+    }
+    words
+}
+
+// Any port takes Training's character select by pressing a button there (bug report #727, GEMZ#93,
+// launcher 0.2.48: a Steam Controller on port 1 kept Training, and the GameCube controller in the
+// adapter's port 4 never moved the hand). The codes above leave the select to port 1 while port 1
+// has a controller, idle or not. The select's player (muSelCharPlayerArea 0, scSelctCharacter +0x400
+// -> muSelCharTask, +0x44) reads the port in its +0x1DC, which it takes from the decision pad when
+// it opens and which goes on to the match (gmPlayerInitData's controller); written there, the hand
+// follows the new port from the next frame. So, on the character select of sqTraining only (the
+// scene manager's sequence and scene names), the first GameCube port holding a button (gfPadStatus
+// +0x2: what the system pads keep of the buttons, 0xE080 not buttons) gets area 0 and the decision
+// pad, which a later visit opens with. `take_over_codes` writes the codes.
+const PAD_BUTTONS: u32 = 0x805bad02;
+const IS_POINTER: [u32; 2] = [0xde000000, 0x80009400];
+
+fn take_over_codes() -> Vec<u32> {
+    // A pointer check is an if of its own: in a port's branch, which one endif closes, the pointers
+    // checked before are loaded again without one.
+    let load = |offset: u32, check: bool| {
+        let mut w = vec![0x58010000, offset];
+        if check {
+            w.extend(IS_POINTER);
+        }
+        w
+    };
+    let scene_manager = |check: bool| {
+        let mut w = vec![0x48000000, 0x805a0060];
+        if check {
+            w.extend(IS_POINTER);
+        }
+        w
+    };
+    let area = |check: bool| [scene_manager(check), load(0x4, check), load(0x400, check), load(0x44, check)].concat();
+    let mut words = [scene_manager(true), load(0x10, true), load(0, true), vec![0x30000000, 0x73715472, 0x30000004, 0x61696e69]].concat();
+    words.extend([scene_manager(true), load(0x4, true), load(0, true), vec![0x30000000, 0x73635365, 0x30000004, 0x6c637443]].concat());
+    words.extend(area(true));
+    for n in (0..4u32).rev() {
+        let at = (PAD_BUTTONS + 0x40 * n) & 0x01ff_ffff;
+        words.extend([0x2a000000 | at, 0xe0800000, 0x140001dc, n]);
+        words.extend([vec![0x48000000, 0x805a00e0], load(0x1c, false), vec![0x14000024, n], area(false), vec![0xe2000001, 0]].concat());
+    }
+    words.extend([0xe0000000, 0x80008000]);
+    words
+}
+
+fn to_bytes(words: &[u32]) -> Vec<u8> {
+    words.iter().flat_map(|w| w.to_be_bytes()).collect()
+}
+
+/// The Training controller codes (MENU_PAD_CODES).
+pub fn menu_pad_codes_bytes() -> &'static [u8] {
+    static CODES: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    CODES.get_or_init(|| to_bytes(&[first_port_codes(), take_over_codes()].concat()))
+}
+
+/// What older launchers put before the codeset's end (since bug report #613 until #727: the first
+/// port only): OLDER_MENU_PAD_CODES.
+pub fn older_menu_pad_codes() -> &'static [Vec<u8>] {
+    static CODES: std::sync::OnceLock<Vec<Vec<u8>>> = std::sync::OnceLock::new();
+    CODES.get_or_init(|| vec![to_bytes(&first_port_codes())])
+}
+
+const GCT_END: [u8; 8] = [0xf0, 0, 0, 0, 0, 0, 0, 0];
+/// The Offline Launcher reads BOOST.GCT to 0x80550010; P+'s codesets end below 0x80560000.
+pub const MAX_BOOST_CODESET: usize = 0x80560000 - 0x80550010;
+
+fn includes(hay: &[u8], needle: &[u8]) -> bool {
+    needle.is_empty() || hay.windows(needle.len()).any(|w| w == needle)
+}
+
+/// `data` (a codeset) with MENU_PAD_CODES before its end, in place of an older launcher's codes
+/// there; the same `data` when they are there already; None when it does not end as a codeset does
+/// or would grow past MAX_BOOST_CODESET.
+pub fn add_menu_pad_codes(data: &[u8]) -> Option<Vec<u8>> {
+    let codes = menu_pad_codes_bytes();
+    if includes(data, codes) {
+        return Some(data.to_vec());
+    }
+    if data.len() < 16 || data.len() % 8 != 0 || data[data.len() - 8..] != GCT_END {
+        return None;
+    }
+    let mut body = &data[..data.len() - 8];
+    if let Some(older) = older_menu_pad_codes().iter().find(|c| body.len() >= c.len() && body[body.len() - c.len()..] == c[..]) {
+        body = &body[..body.len() - older.len()];
+    }
+    if body.len() + codes.len() + GCT_END.len() > MAX_BOOST_CODESET {
+        return None;
+    }
+    let mut out = body.to_vec();
+    out.extend_from_slice(codes);
+    out.extend_from_slice(&GCT_END);
+    Some(out)
+}
+
+/// `/^[\w.+-]{1,40}$/` (its length in UTF-16 units; the characters are ASCII).
+fn is_tag(tag: &str) -> bool {
+    !tag.is_empty() && tag.len() <= 40 && tag.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.+-".contains(&b))
+}
+
+/// A release as GitHub's API describes it (`/releases/latest`, `/releases/tags/<tag>`).
+pub fn parse_release(v: &Value) -> PpResult<ProjectPunchRelease> {
+    let tag = v.get("tag_name").and_then(Value::as_str).filter(|t| is_tag(t));
+    let assets = v.get("assets").and_then(Value::as_array);
+    let (Some(tag), Some(assets)) = (tag, assets) else {
+        return Err(PpError::punch("GitHub sent no Project Punch release."));
+    };
+    let asset = assets.iter().find(|a| a.get("name").and_then(Value::as_str).is_some_and(|n| n.len() >= 4 && n[n.len() - 4..].eq_ignore_ascii_case(".zip")));
+    let no_zip = || PpError::punch(format!("Project Punch {tag} has no zip to download."));
+    let Some(asset) = asset else { return Err(no_zip()) };
+    let url = asset.get("browser_download_url").and_then(Value::as_str).filter(|u| u.starts_with(DOWNLOAD_PREFIX));
+    let size = asset.get("size").and_then(Value::as_f64).filter(|s| *s > 0.0 && *s <= MAX_ZIP);
+    let (Some(url), Some(size)) = (url, size) else { return Err(no_zip()) };
+    // /^sha256:([0-9a-f]{64})$/i
+    let digest = asset.get("digest").and_then(Value::as_str).and_then(|d| {
+        let hex = d.get(..7).filter(|p| p.eq_ignore_ascii_case("sha256:")).map(|_| &d[7..])?;
+        (hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit())).then(|| hex.to_lowercase())
+    });
+    Ok(ProjectPunchRelease { version: tag.to_owned(), asset_name: asset["name"].as_str().unwrap_or_default().to_owned(), url: url.to_owned(), size, sha256: digest })
+}
+
+/// The SD path of a zip entry under its `Project+/` folder (`/Project+/...`), or None for anything else.
+pub fn card_path_of(entry_name: &str) -> Option<String> {
+    let name = entry_name.replace('\\', "/");
+    let parts: Vec<&str> = name.split('/').filter(|p| !p.is_empty() && *p != ".").collect();
+    let at = parts.iter().position(|p| p.to_lowercase() == "project+")?;
+    if at == parts.len() - 1 || parts.iter().any(|p| *p == ".." || p.contains(':')) {
+        return None;
+    }
+    let mut out = vec!["Project+"];
+    out.extend_from_slice(&parts[at + 1..]);
+    Some(format!("/{}", out.join("/")))
+}
+
+/// `encodeURIComponent(text)`.
+fn encode_uri_component(text: &str) -> String {
+    let mut out = String::new();
+    for b in text.bytes() {
+        if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// The clone hook of copyFileWithProgress (tests).
+pub type CloneHook = Arc<dyn Fn(String, String) -> BoxFuture<'static, Result<(), NodeError>> + Send + Sync>;
+
+/// What a `ProjectPunch` store is made with.
+#[derive(Clone)]
+pub struct ProjectPunchOptions {
+    /// `<netplay>/project-punch`.
+    pub root: String,
+    /// P+'s plain card (`<netplay User>/Wii/sd.raw`): only read.
+    pub source_card: Arc<dyn Fn() -> String + Send + Sync>,
+    /// The P+ release the launcher plays (the card is made again when it changes).
+    pub pplus_release: Arc<dyn Fn() -> String + Send + Sync>,
+    /// The release the card is on, when it is not `release` (P+'s build fingerprints), else None.
+    pub other_pplus_build: Arc<dyn Fn(String, String) -> BoxFuture<'static, Option<String>> + Send + Sync>,
+    /// Install this tag instead of the latest (`PPO_PROJECT_PUNCH_TAG`, to test updates).
+    pub tag: Option<String>,
+    /// `None`: Node's fetch.
+    pub fetch: Option<Arc<dyn Transport + Send + Sync>>,
+    pub log: Option<Arc<dyn Fn(String) + Send + Sync>>,
+    pub on_change: Option<Arc<dyn Fn(ProjectPunchState) + Send + Sync>>,
+    pub clone: Option<CloneHook>,
+}
+
+#[derive(Clone, Default)]
+struct Abort {
+    aborted: Arc<AtomicBool>,
+    notify: Arc<tokio::sync::Notify>,
+}
+
+impl Abort {
+    fn abort(&self) {
+        self.aborted.store(true, Ordering::SeqCst);
+        self.notify.notify_waiters();
+    }
+    fn aborted(&self) -> bool {
+        self.aborted.load(Ordering::SeqCst)
+    }
+    async fn wait(&self) {
+        loop {
+            let notified = self.notify.notified();
+            if self.aborted() {
+                return;
+            }
+            notified.await;
+        }
+    }
+}
+
+#[derive(Default)]
+struct St {
+    release: Option<ProjectPunchRelease>,
+    release_at: f64,
+    release_error: Option<String>,
+    job: Option<ProjectPunchJob>,
+    abort: Option<Abort>,
+    last_error: Option<String>,
+    running: bool,
+    last_report: f64,
+}
+
+struct Inner {
+    opts: ProjectPunchOptions,
+    lock: tokio::sync::Mutex<()>,
+    st: Mutex<St>,
+}
+
+type Written = Vec<(String, Vec<u8>)>;
+
+#[derive(Clone)]
+pub struct ProjectPunch(Arc<Inner>);
+
+/// Node's `fetch` through ppo-common.
+struct NodeTransport;
+
+impl Transport for NodeTransport {
+    fn fetch<'a>(&'a self, url: &'a str, headers: &'a [(&'static str, String)]) -> ppo_common::download::BoxFuture<'a, Result<FetchResponse, JsError>> {
+        ppo_common::node_fetch::NodeFetch.fetch(url, headers)
+    }
+}
+
+async fn read_body(res: FetchResponse, abort: Option<&Abort>, mut on_piece: impl FnMut(usize) -> PpResult<()>) -> Result<Vec<u8>, BodyError> {
+    let mut all = Vec::new();
+    if let Some(mut body) = res.body {
+        loop {
+            let piece = match abort {
+                Some(a) => tokio::select! {
+                    biased;
+                    () = a.wait() => return Err(BodyError::Aborted),
+                    p = body.chunk() => p,
+                },
+                None => body.chunk().await,
+            };
+            match piece {
+                Ok(Some(p)) => {
+                    all.extend_from_slice(&p);
+                    on_piece(p.len()).map_err(BodyError::Punch)?;
+                }
+                Ok(None) => break,
+                Err(e) => return Err(BodyError::Js(e)),
+            }
+        }
+    }
+    Ok(all)
+}
+
+enum BodyError {
+    Aborted,
+    Js(JsError),
+    Punch(PpError),
+}
+
+impl ProjectPunch {
+    pub fn new(opts: ProjectPunchOptions) -> Self {
+        ProjectPunch(Arc::new(Inner { opts, lock: tokio::sync::Mutex::new(()), st: Mutex::new(St::default()) }))
+    }
+
+    fn st(&self) -> std::sync::MutexGuard<'_, St> {
+        self.0.st.lock().unwrap()
+    }
+
+    fn log(&self, message: String) {
+        if let Some(log) = &self.0.opts.log {
+            log(message);
+        }
+    }
+
+    fn transport(&self) -> Arc<dyn Transport + Send + Sync> {
+        self.0.opts.fetch.clone().unwrap_or_else(|| Arc::new(NodeTransport))
+    }
+
+    pub fn root(&self) -> &str {
+        &self.0.opts.root
+    }
+
+    pub fn card_image(&self) -> String {
+        node_path::join(&[&self.0.opts.root, CARD_NAME])
+    }
+
+    fn manifest_file(&self) -> String {
+        node_path::join(&[&self.0.opts.root, MANIFEST_NAME])
+    }
+
+    /// Its Dolphin is open (or closed): the card is neither updated nor removed meanwhile.
+    pub fn set_running(&self, running: bool) {
+        self.st().running = running;
+        self.emit_later();
+    }
+
+    async fn read_manifest(&self) -> Option<Value> {
+        let text = tokio::fs::read(self.manifest_file()).await.ok()?;
+        let m: Value = serde_json::from_slice(&text).ok()?;
+        (m.get("v").and_then(Value::as_f64) == Some(1.0) && m.get("version").is_some_and(Value::is_string) && m.get("files").is_some_and(Value::is_array)).then_some(m)
+    }
+
+    async fn emit(&self) {
+        if let Some(on_change) = self.0.opts.on_change.clone() {
+            on_change(self.state(false).await);
+        }
+    }
+
+    fn emit_later(&self) {
+        let me = self.clone();
+        tokio::spawn(async move { me.emit().await });
+    }
+
+    /// The latest release (asked again after 10 minutes, or with `refresh`), None when GitHub can't be reached.
+    pub async fn latest(&self, refresh: bool) -> Option<ProjectPunchRelease> {
+        {
+            let st = self.st();
+            if st.release.is_some() && !refresh && js::date_now() - st.release_at < RELEASE_TTL_MS {
+                return st.release.clone();
+            }
+        }
+        let url = match &self.0.opts.tag {
+            Some(tag) => format!("{PROJECT_PUNCH_API}/tags/{}", encode_uri_component(tag)),
+            None => format!("{PROJECT_PUNCH_API}/latest"),
+        };
+        let transport = self.transport();
+        let headers: [(&'static str, String); 2] = [("Accept", "application/vnd.github+json".into()), ("User-Agent", USER_AGENT.into())];
+        let result: Result<ProjectPunchRelease, String> = async {
+            let res = fetch_retrying(
+                || transport.fetch(&url, &headers),
+                || false,
+                |err: &JsError| self.log(format!("Project Punch: no answer from GitHub, asking again ({})", fetch_error_message(err))),
+                &NO_ANSWER_RETRY_MS,
+            )
+            .await
+            .map_err(|e| fetch_error_message(&e))?;
+            if !(200..=299).contains(&res.status) {
+                return Err(format!("GitHub answered HTTP {}", res.status));
+            }
+            let body = match read_body(res, None, |_| Ok(())).await {
+                Ok(body) => body,
+                Err(BodyError::Js(e)) => return Err(fetch_error_message(&e)),
+                Err(_) => return Err("This operation was aborted".into()),
+            };
+            // `await res.json()`: the body as UTF-8 (a BOM dropped, bad bytes replaced) through
+            // JSON.parse, whose SyntaxError's message is the error.
+            let text = String::from_utf8_lossy(&body);
+            let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+            let v: Value = ppo_common::js_json::parse(text)?.to_plain();
+            parse_release(&v).map_err(|e| e.message)
+        }
+        .await;
+        let mut st = self.st();
+        match result {
+            Ok(release) => {
+                st.release = Some(release);
+                st.release_at = js::date_now();
+                st.release_error = None;
+            }
+            Err(message) => {
+                st.release_error = Some(message.clone());
+                drop(st);
+                self.log(format!("Project Punch: could not read the latest release ({message})"));
+                return self.st().release.clone();
+            }
+        }
+        st.release.clone()
+    }
+
+    pub async fn state(&self, refresh: bool) -> ProjectPunchState {
+        if refresh {
+            self.latest(true).await;
+        }
+        let manifest = self.read_manifest().await;
+        let card_bytes = tokio::fs::metadata(self.card_image()).await.map_or(0.0, |m| m.len() as f64);
+        let source_bytes = tokio::fs::metadata((self.0.opts.source_card)()).await.map_or(0.0, |m| m.len() as f64);
+        let installed = manifest.filter(|_| card_bytes > 0.0);
+        let pplus = (self.0.opts.pplus_release)();
+        let needs_card = match &installed {
+            None => true,
+            Some(m) => m.get("pplusRelease").and_then(Value::as_str) != Some(pplus.as_str()) || card_bytes != source_bytes,
+        };
+        let st = self.st();
+        let latest = st.release.clone();
+        let version = installed.as_ref().and_then(|m| m["version"].as_str().map(str::to_owned));
+        let up_to_date = installed.is_some() && !needs_card && latest.as_ref().is_none_or(|l| Some(&l.version) == version.as_ref());
+        ProjectPunchState {
+            folder: self.0.opts.root.clone(),
+            card_path: self.card_image(),
+            installed: installed.map(|m| ProjectPunchInstalled {
+                version: version.clone().unwrap_or_default(),
+                card_bytes,
+                pplus_release: m.get("pplusRelease").cloned().unwrap_or(Value::Null),
+                boots_to_training: m.get("bootsToTraining").cloned().unwrap_or(Value::Null),
+                installed_at: m.get("installedAt").cloned().unwrap_or(Value::Null),
+            }),
+            latest_error: if latest.is_some() { None } else { st.release_error.clone() },
+            download_bytes: if up_to_date { 0.0 } else { latest.as_ref().map_or(0.0, |l| l.size) },
+            latest,
+            needs_card,
+            up_to_date,
+            job: st.job.clone(),
+            running: st.running,
+            error: st.last_error.clone(),
+        }
+    }
+
+    /// The card to boot, or an error when there is none or it must be made again first. Its
+    /// codesets are brought up to date first (patch_codesets).
+    pub async fn card_for_play(&self) -> PpResult<String> {
+        let s = self.state(false).await;
+        if s.installed.is_none() {
+            return Err(PpError::punch("Project Punch is not downloaded."));
+        }
+        if s.needs_card {
+            return Err(PpError::punch("Project Punch's SD card is from another Project+ version. Update it first."));
+        }
+        if self.st().job.is_some() {
+            return Err(PpError::punch("Project Punch is being updated."));
+        }
+        if !self.st().running {
+            let _lock = self.0.lock.lock().await;
+            let (written, logs) = change_card(self.card_image(), |vol| {
+                let (written, _, logs) = patch_codesets(vol)?;
+                Ok((written.clone(), (written, logs)))
+            })
+            .await?;
+            for l in logs {
+                self.log(l);
+            }
+            if !written.is_empty() {
+                self.log(format!("Project Punch: brought {} up to date on its card", written.iter().map(|w| w.0.clone()).collect::<Vec<_>>().join(", ")));
+            }
+        }
+        Ok(self.card_image())
+    }
+
+    /// Stops a download or card copy that is running.
+    pub fn cancel(&self) {
+        if let Some(a) = &self.st().abort {
+            a.abort();
+        }
+    }
+
+    fn progress(&self, phase: JobPhase, current: f64, total: f64) {
+        let mut changed = false;
+        let report;
+        {
+            let mut st = self.st();
+            if let Some(job) = st.job.as_mut() {
+                if job.phase != phase {
+                    *job = ProjectPunchJob { kind: job.kind, phase, current, total };
+                    changed = true;
+                }
+            }
+            // throttleProgress(..., 150)
+            let t = js::date_now();
+            report = current == 0.0 || current >= total || t - st.last_report >= 150.0;
+            if report {
+                st.last_report = t;
+                if let Some(job) = st.job.as_mut() {
+                    job.current = current;
+                    job.total = total;
+                }
+            }
+        }
+        if changed {
+            self.emit_later();
+        }
+        if report && self.st().job.is_some() {
+            self.emit_later();
+        }
+    }
+
+    /// Downloads the latest release (or the pinned tag) and puts it on the card: a fresh copy of
+    /// P+'s card when there is none or it is from another P+ release, else only its files are rewritten.
+    pub async fn install(&self) -> PpResult<ProjectPunchState> {
+        if self.st().running {
+            return Err(PpError::punch("Close Project Punch's game first."));
+        }
+        if self.st().job.is_some() {
+            return Err(PpError::punch("Project Punch is already being downloaded."));
+        }
+        let abort = Abort::default();
+        {
+            let mut st = self.st();
+            st.abort = Some(abort.clone());
+            st.last_error = None;
+        }
+        let before = self.read_manifest().await;
+        {
+            let mut st = self.st();
+            st.job = Some(ProjectPunchJob { kind: if before.is_some() { JobKind::Update } else { JobKind::Install }, phase: JobPhase::Download, current: 0.0, total: 0.0 });
+            st.last_report = f64::NEG_INFINITY;
+        }
+        self.emit().await;
+        let result = {
+            let _lock = self.0.lock.lock().await;
+            self.install_inner(&abort).await
+        };
+        if let Err(err) = &result {
+            if !err.is_cancelled() {
+                self.st().last_error = Some(err.message.clone());
+                self.log(format!("Project Punch: {}", err.message));
+            } else {
+                self.log("Project Punch: cancelled".into());
+            }
+        }
+        // The zip is only needed while its files are written (also after a failure or Cancel).
+        let _ = ppo_common::node_fs::rm(node_path::join(&[&self.0.opts.root, "download"]), RM_RF).await;
+        {
+            let mut st = self.st();
+            st.job = None;
+            st.abort = None;
+        }
+        self.emit().await;
+        result?;
+        Ok(self.state(false).await)
+    }
+
+    async fn install_inner(&self, abort: &Abort) -> PpResult<()> {
+        let check = || if abort.aborted() { Err(PpError::cancelled()) } else { Ok(()) };
+        let Some(release) = self.latest(true).await else {
+            let why = self.st().release_error.clone().unwrap_or_else(|| "no answer".into());
+            return Err(PpError::punch(format!("Could not reach GitHub to download Project Punch ({why}).")));
+        };
+        check()?;
+        let root = self.0.opts.root.clone();
+        tokio::fs::create_dir_all(&root).await.map_err(|e| io(&e, "mkdir", &root))?;
+        let zip = self.download(&release, abort).await?;
+        check()?;
+        let files = read_zip(zip.clone(), release.version.clone()).await?;
+        check()?;
+
+        let source = (self.0.opts.source_card)();
+        let Ok(source_stat) = tokio::fs::metadata(&source).await else {
+            return Err(PpError::punch(format!("Project+'s SD card was not found at {source}. Press Play once to get Project+.")));
+        };
+        let source_size = source_stat.len();
+        let pplus_release = (self.0.opts.pplus_release)();
+        if let Some(other) = (self.0.opts.other_pplus_build)(source.clone(), pplus_release.clone()).await {
+            return Err(PpError::punch(format!("Project+'s SD card is on Project+ {other}, not {pplus_release}. Press Play first.")));
+        }
+        let before = self.read_manifest().await;
+        let card_size = tokio::fs::metadata(self.card_image()).await.map_or(0, |m| m.len());
+        // The manifest goes first: an interrupted card is never taken for a whole one.
+        rm_file(&self.manifest_file()).await?;
+        let boots_to_training = match &before {
+            Some(b) if b.get("pplusRelease").and_then(Value::as_str) == Some(pplus_release.as_str()) && card_size == source_size => {
+                self.progress(JobPhase::Card, 0.0, 1.0);
+                let previous: Vec<String> = b["files"].as_array().into_iter().flatten().filter_map(|f| f.get("path").and_then(Value::as_str).map(str::to_owned)).collect();
+                let boots = self.write_files(self.card_image(), files.clone(), previous).await?;
+                self.progress(JobPhase::Card, 1.0, 1.0);
+                boots
+            }
+            _ => self.fresh_card(&source, source_size, files.clone(), abort).await?,
+        };
+        let manifest = json!({
+            "v": 1,
+            "version": release.version,
+            "files": files.iter().map(|(p, d)| json!({ "path": p, "sha256": sha256(d), "size": d.len() })).collect::<Vec<_>>(),
+            "pplusRelease": pplus_release,
+            "bootsToTraining": boots_to_training,
+            "sourceSize": source_size,
+            "installedAt": ppo_settings::js_json::date_to_iso_string(js::date_now()).unwrap_or_default(),
+        });
+        let tmp = format!("{}.tmp", self.manifest_file());
+        let text = serde_json::to_string_pretty(&manifest).unwrap_or_default() + "\n";
+        tokio::fs::write(&tmp, text).await.map_err(|e| io(&e, "open", &tmp))?;
+        ppo_common::node_fs::rename(&tmp, self.manifest_file()).await.map_err(PpError::from)?;
+        rm_file(&zip).await?;
+        self.log(format!(
+            "Project Punch {} {} on {} ({} files{})",
+            release.version,
+            match &before {
+                Some(b) => format!("replaced {}", b["version"].as_str().unwrap_or_default()),
+                None => "installed".into(),
+            },
+            self.card_image(),
+            files.len(),
+            if boots_to_training { ", boots to Training" } else { "" }
+        ));
+        Ok(())
+    }
+
+    async fn download(&self, release: &ProjectPunchRelease, abort: &Abort) -> PpResult<String> {
+        let base = node_path::basename(&release.asset_name);
+        let safe: String = base.chars().map(|c| if c.is_ascii_alphanumeric() || "_.+-".contains(c) { c } else { '_' }).collect();
+        let dir = node_path::join(&[&self.0.opts.root, "download"]);
+        let file = node_path::join(&[&dir, &safe]);
+        tokio::fs::create_dir_all(&dir).await.map_err(|e| io(&e, "mkdir", &dir))?;
+        let transport = self.transport();
+        let headers: [(&'static str, String); 1] = [("User-Agent", USER_AGENT.into())];
+        let res = {
+            let fetched = fetch_retrying(
+                || {
+                    let t = transport.clone();
+                    let (url, headers) = (release.url.clone(), headers.clone());
+                    let a = abort.clone();
+                    async move {
+                        tokio::select! {
+                            biased;
+                            () = a.wait() => Err(JsError::error("This operation was aborted")),
+                            r = t.fetch(&url, &headers) => r,
+                        }
+                    }
+                },
+                || abort.aborted(),
+                |err: &JsError| self.log(format!("Project Punch: no answer from GitHub, asking again ({})", fetch_error_message(err))),
+                &NO_ANSWER_RETRY_MS,
+            )
+            .await;
+            match fetched {
+                Ok(res) => res,
+                Err(err) => {
+                    if abort.aborted() {
+                        return Err(PpError::cancelled());
+                    }
+                    return Err(PpError::punch(format!("Could not download Project Punch ({})", fetch_error_message(&err))));
+                }
+            }
+        };
+        if !(200..=299).contains(&res.status) || res.body.is_none() {
+            return Err(PpError::punch(format!("Could not download Project Punch: HTTP {}", res.status)));
+        }
+        let mut got = 0usize;
+        let size = release.size;
+        let data = read_body(res, Some(abort), |n| {
+            got += n;
+            if got as f64 > MAX_ZIP {
+                return Err(PpError::punch("Project Punch's download is larger than expected."));
+            }
+            self.progress(JobPhase::Download, got as f64, size.max(got as f64));
+            Ok(())
+        })
+        .await;
+        let data = match data {
+            Ok(d) => d,
+            Err(_) if abort.aborted() => return Err(PpError::cancelled()),
+            Err(BodyError::Punch(e)) => return Err(e),
+            Err(BodyError::Js(e)) => return Err(PpError { kind: crate::error::Kind::Error, name: if e.class == ppo_common::fetch_error::ErrorClass::TypeError { "TypeError" } else { "Error" }.into(), message: e.message().to_owned(), install: None }),
+            Err(BodyError::Aborted) => return Err(PpError::cancelled()),
+        };
+        if data.len() as f64 != release.size || release.sha256.as_ref().is_some_and(|s| sha256(&data) != *s) {
+            return Err(PpError::punch("Project Punch's download is damaged (its size or sha256 does not match). Try again."));
+        }
+        write_file_in_three_calls(&file, data).await?;
+        Ok(file)
+    }
+
+    async fn fresh_card(&self, source: &str, source_size: u64, files: Written, abort: &Abort) -> PpResult<bool> {
+        let card = self.card_image();
+        let partial = format!("{card}.partial");
+        rm_file(&card).await?;
+        rm_file(&partial).await?;
+        const WHAT: &str = "Project Punch's SD card";
+        ensure_free_space(&self.0.opts.root, source_size as f64, WHAT, None).await?;
+        self.log(format!("Project Punch: copying Project+'s SD card {source} to {partial}"));
+        let result: PpResult<bool> = async {
+            let me = self.clone();
+            let a = abort.clone();
+            let clone = self.0.opts.clone.clone().map(|f| {
+                Box::new(move |s: &std::path::Path, d: &std::path::Path| f(s.to_string_lossy().into_owned(), d.to_string_lossy().into_owned()))
+                    as Box<dyn FnOnce(&std::path::Path, &std::path::Path) -> ppo_common::copy_file::BoxFuture<'static, Result<(), NodeError>> + Send>
+            });
+            copy_file_with_progress::<PpError>(
+                source,
+                &partial,
+                CopyOptions {
+                    on_progress: Some(Box::new(move |c, t| {
+                        if a.aborted() {
+                            return Err(PpError::cancelled());
+                        }
+                        me.progress(JobPhase::Card, c as f64, t as f64);
+                        Ok(())
+                    })),
+                    sync_every: CARD_SYNC_BYTES,
+                    clone,
+                    ..CopyOptions::default()
+                },
+            )
+            .await?;
+            if abort.aborted() {
+                return Err(PpError::cancelled());
+            }
+            let boots = self.write_files(partial.clone(), files, Vec::new()).await?;
+            ppo_common::node_fs::rename(&partial, &card).await.map_err(PpError::from)?;
+            Ok(boots)
+        }
+        .await;
+        match result {
+            Ok(b) => Ok(b),
+            Err(err) => {
+                let _ = rm_file(&partial).await;
+                match err.install.clone() {
+                    Some(install) => Err(as_disk_space_error(install, &self.0.opts.root, WHAT, Some(source_size as f64), None).await.into()),
+                    None => Err(err),
+                }
+            }
+        }
+    }
+
+    /// Writes the release's files on `image` (deleting the previous release's that it no longer
+    /// has, and our online plugin should it be there), sets BootToCSS to Training, then checks the
+    /// FAT and reads every file back. True when the boot code was found.
+    async fn write_files(&self, image: String, files: Written, previous: Vec<String>) -> PpResult<bool> {
+        let (boots, logs) = change_card(image, move |vol| {
+            let keep: Vec<String> = files.iter().map(|f| f.0.to_lowercase()).collect();
+            for p in previous.iter().map(String::as_str).chain([PLUGIN_SD_PATH]) {
+                if !keep.contains(&p.to_lowercase()) {
+                    vol.delete(p)?;
+                }
+            }
+            for (p, d) in &files {
+                vol.write_file(p, d)?;
+            }
+            let (written, boots, logs) = patch_codesets(vol)?;
+            let mut all = files.clone();
+            all.extend(written);
+            Ok((all, (boots, logs)))
+        })
+        .await?;
+        for l in logs {
+            self.log(l);
+        }
+        Ok(boots.iter().any(|b| b == BOOT_CODESETS[0]))
+    }
+
+    /// Deletes the card and everything else in the folder.
+    pub async fn remove(&self) -> PpResult<()> {
+        if self.st().running {
+            return Err(PpError::punch("Close Project Punch's game first."));
+        }
+        if self.st().job.is_some() {
+            return Err(PpError::punch("Project Punch is being downloaded. Cancel that first."));
+        }
+        {
+            let _lock = self.0.lock.lock().await;
+            ppo_common::node_fs::rm(&self.0.opts.root, RM_RF).await?;
+        }
+        self.st().last_error = None;
+        self.log(format!("Project Punch: removed {}", self.0.opts.root));
+        self.emit().await;
+        Ok(())
+    }
+}
+
+/// `{ recursive: true, force: true }` of `fs.promises.rm`.
+const RM_RF: ppo_common::node_fs::RmOptions = ppo_common::node_fs::RmOptions { recursive: true, force: true, max_retries: 0, retry_delay: 100 };
+
+/// `fs.promises.rm(file, { force: true })`, libuv's calls (ppo-common's `node_fs::rm`): a file another
+/// program holds open shared for delete is left pending, one held without it is EBUSY.
+async fn rm_file(path: &str) -> PpResult<()> {
+    Ok(ppo_common::node_fs::rm(path, ppo_common::node_fs::RmOptions { force: true, ..Default::default() }).await?)
+}
+
+// The file calls after the download's last progress, one after the other.
+//
+// A state asked for with `void this.emit()` (a progress, a new phase) reads `job`, `lastError` and
+// the release only after its three file calls (the manifest's read, the card's stat, P+'s card's
+// stat), each a trip through Node's thread pool. Between the download's last progress and the
+// install recording a zip that cannot be read, there are at least seven such trips, one
+// after the other: `writeFile` of the zip (open, write, close), node-stream-zip's open (open,
+// fstat, a read of the end) and its `close()`. So that progress state is made before the error is
+// set and is sent with `error: null`, and only then the state with the error; where the error
+// comes with no file call between (a damaged download), the progress state carries it. With two
+// trips there (the whole write, the whole zip read in one blocking call) the progress state at
+// times read the error already, so these two make all the trips: the write as three, and the zip's
+// file opened, its size asked and closed around the read.
+
+/// `fs.promises.writeFile(file, data)`: open, write, close, each a blocking call of its own.
+async fn write_file_in_three_calls(file: &str, data: Vec<u8>) -> PpResult<()> {
+    use tokio::io::AsyncWriteExt;
+    let mut f = tokio::fs::File::create(file).await.map_err(|e| io(&e, "open", file))?;
+    f.write_all(&data).await.map_err(|e| io(&e, "write", file))?;
+    f.flush().await.map_err(|e| io(&e, "write", file))?;
+    let f = f.into_std().await;
+    let _ = tokio::task::spawn_blocking(move || drop(f)).await;
+    Ok(())
+}
+
+/// The release's files out of its zip: entries under `Project+/`, our plugin left out.
+async fn read_zip(file: String, version: String) -> PpResult<Written> {
+    // node-stream-zip's open and fstat (the read below reports their failures, as it did).
+    let handle = match tokio::fs::File::open(&file).await {
+        Ok(f) => {
+            let _ = f.metadata().await;
+            Some(f.into_std().await)
+        }
+        Err(_) => None,
+    };
+    let read = read_zip_blocking(file, version).await;
+    // `await zip.close()`.
+    let _ = tokio::task::spawn_blocking(move || drop(handle)).await;
+    read
+}
+
+async fn read_zip_blocking(file: String, version: String) -> PpResult<Written> {
+    tokio::task::spawn_blocking(move || {
+        let read = || -> PpResult<Written> {
+            let zip = StreamZip::open(&file)?;
+            let mut files: Written = Vec::new();
+            let mut total = 0u64;
+            for e in zip.entries().iter().filter(|e| !e.is_directory) {
+                let Some(sd_path) = card_path_of(&e.name) else { continue };
+                if sd_path.to_lowercase() == PLUGIN_SD_PATH.to_lowercase() {
+                    continue;
+                }
+                total += e.size;
+                if files.len() >= MAX_FILES || e.size > MAX_FILE || total > MAX_TOTAL {
+                    return Err(PpError::punch(format!("Project Punch {version}'s zip is larger than expected.")));
+                }
+                let mut stream = zip.stream(&e.name)?;
+                let mut data = Vec::new();
+                while let Some(piece) = stream.next()? {
+                    data.extend_from_slice(&piece);
+                }
+                files.push((sd_path, data));
+            }
+            // /^\/Project\+\/pf\/plugins\/[^/]+\.rel$/i
+            let is_plugin = |p: &str| {
+                let l = p.to_lowercase();
+                l.strip_prefix("/project+/pf/plugins/").is_some_and(|rest| rest.len() > 4 && rest.ends_with(".rel") && !rest.contains('/'))
+            };
+            if !files.iter().any(|f| is_plugin(&f.0)) {
+                return Err(PpError::punch(format!("Project Punch {version}'s zip has no plugin in Project+/pf/plugins.")));
+            }
+            Ok(files)
+        };
+        read().map_err(|err| if err.is_punch() { err } else { PpError::punch(format!("Project Punch {version}'s zip could not be read: {}", err.message)) })
+    })
+    .await
+    .unwrap_or_else(|e| Err(PpError::error(e.to_string())))
+}
+
+/// The card's codesets with BootToCSS booting to Training and the Training controller codes; only
+/// a codeset that changes is written. `(written, boots, log lines)`.
+fn patch_codesets(vol: &mut Fat32Volume) -> PpResult<(Written, Vec<String>, Vec<String>)> {
+    let mut written: Written = Vec::new();
+    let mut boots = Vec::new();
+    let mut logs = Vec::new();
+    for codeset in BOOT_CODESETS {
+        if vol.lookup(codeset)?.is_none() {
+            continue;
+        }
+        let before = vol.read_file(codeset)?;
+        let Some(training) = patch_boot_to_training(&before) else {
+            logs.push(format!("Project Punch: no BootToCSS default case in {codeset}; it boots as P+ does"));
+            continue;
+        };
+        boots.push(codeset.to_owned());
+        let data = match add_menu_pad_codes(&training) {
+            Some(d) => d,
+            None => {
+                logs.push(format!("Project Punch: {codeset} took no Training controller codes (no codeset end, or no room); Training plays on port 1 only"));
+                training
+            }
+        };
+        if data != before {
+            vol.write_file(codeset, &data)?;
+            written.push((codeset.to_owned(), data));
+        }
+    }
+    Ok((written, boots, logs))
+}
+
+/// Runs `change` on `image` opened for writing, then checks the FAT (no problem it did not have
+/// before) and reads back the files `change` returns as written.
+async fn change_card<T: Send + 'static>(image: String, change: impl FnOnce(&mut Fat32Volume) -> PpResult<(Written, T)> + Send + 'static) -> PpResult<T> {
+    tokio::task::spawn_blocking(move || -> PpResult<T> {
+        let mut vol = Fat32Volume::open_with(&image, true)?;
+        let run = (|| -> PpResult<(Vec<String>, Written, T, Vec<String>)> {
+            let before = vol.check();
+            let (written, extra) = change(&mut vol)?;
+            vol.flush()?;
+            let after = vol.check();
+            Ok((before, written, extra, after))
+        })();
+        let closed = vol.close();
+        let (before, written, extra, after) = run?;
+        closed?;
+        let added: Vec<String> = after.into_iter().filter(|p| !before.contains(p)).collect();
+        if !added.is_empty() {
+            return Err(PpError::punch(format!("Project Punch's SD card failed its check: {}", added.iter().take(3).cloned().collect::<Vec<_>>().join("; "))));
+        }
+        if written.is_empty() {
+            return Ok(extra);
+        }
+        let mut fat = FatImage::open(&image)?;
+        let check = (|| -> PpResult<()> {
+            for (p, d) in &written {
+                if sha256(&fat.read_file(p)?) != sha256(d) {
+                    return Err(PpError::punch(format!("{p} does not read back from Project Punch's SD card.")));
+                }
+            }
+            Ok(())
+        })();
+        let _ = fat.close();
+        check?;
+        Ok(extra)
+    })
+    .await
+    .unwrap_or_else(|e| Err(PpError::error(e.to_string())))
+}

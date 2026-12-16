@@ -14,7 +14,7 @@ import type { OnlineGameLaunchResult, PlusFamilyLaunchResult } from "../types";
  * the first one of the kind plugged in, of the ones set up in its Controllers settings. */
 export type ModsController = "gc" | "wiimote";
 
-/** A GameCube port or Wii Remote set up in Dolphin's Controllers settings (`controllers.ts`). */
+/** A GameCube port or Wii Remote set up in Dolphin's Controllers settings (dolphin_mods' controllers.rs). */
 export type SetUpController = {
   /** The port or Wii Remote number (1-4). */
   index: number;
@@ -32,11 +32,11 @@ export type DolphinControllers = { gc: SetUpController[]; wiimote: SetUpControll
 
 export type DiscPlatform = "wii" | "gamecube";
 
-/** Each part's hash (`build_hash.ts`): the disc's contents' SHA-1, the launcher's SHA-256, and
+/** Each part's hash (dolphin_mods' build_hash.rs): the disc's contents' SHA-1, the launcher's SHA-256, and
  * whether there is an SD card (its contents are the room host's: not part of the build hash).
  * `sdCard` is the card's root (DolphinTool sdhash: BLAKE2b-256 of its manifest), which rooms
  * compare (docs/design/brawl-mods.md §6.5); null for no card, absent until it was hashed. */
-/** `codes`: the card's codeset the build boots with (card_codes.ts cardCodesKey), absent for none. */
+/** `codes`: the card's codeset the build boots with (dolphin_mods' card_codes.rs `card_codes_key`), absent for none. */
 export type ModBuildParts = {
   disc: string;
   launcher: string | null;
@@ -45,7 +45,7 @@ export type ModBuildParts = {
   codes?: string | null;
 };
 
-/** A Gecko codeset on a game's SD card (card_codes.ts, docs/design/sd-only-mods.md): its .gct and its gc.txt /
+/** A Gecko codeset on a game's SD card (dolphin_mods' card_codes.rs, docs/design/sd-only-mods.md): its .gct and its gc.txt /
  * gameconfig.txt, as paths in the card. */
 export type CardCodeset = { gct: string; config: string | null };
 
@@ -62,7 +62,7 @@ export type ModBuild = {
   launcherPath: string | null;
   /** The SD card image the build reads, or null. */
   sdPath: string | null;
-  /** Without a launcher, the card's codes Dolphin installs at boot (card_codes.ts): null for none on the card,
+  /** Without a launcher, the card's codes Dolphin installs at boot (dolphin_mods' card_codes.rs): null for none on the card,
    * absent until the card was looked at. */
   cardCodes?: CardCodeset | null;
   /** From the disc's header (DolphinTool), null until read. */
@@ -93,7 +93,7 @@ export type ModBuild = {
   catalogId?: string;
   /** The catalog's release its files are. */
   catalogRelease?: string;
-  /** The build of mm's games table its card and boot file are (plus_family.ts identifyPlusFamilyCard, `rex-0.5`):
+  /** The build of mm's games table its card and boot file are (dolphin_mods' plus_family.rs `identify_plus_family_card`, `rex-0.5`):
    * a game the player added that is a plugin game though no catalog game took it in. Null: none; absent: not
    * checked yet (ModsManager checks it with each hash, and once at start). */
   plusFamily?: string | null;
@@ -156,7 +156,7 @@ export function defaultController(build: Pick<ModBuild, "gameId" | "platform" | 
   return "gc";
 }
 
-/** What "Add a mod folder" found (`folder_import.ts`). */
+/** What "Add a mod folder" found (dolphin_mods' folder_import.rs). */
 export type ModFolderParts = { name: string; launcherPath: string | null; sdPath: string | null };
 
 /** A slot's player as Dolphin's `mods-room.json` shows it. */
@@ -190,7 +190,7 @@ export type ModRoomBuild = {
   /** Each code's key (`codeKey`), in the same order: a lobby's member finds the codes in its own lists by them
    * (docs/design/room-lobby.md). Absent: none, or an older host. */
   codeKeys?: string[];
-  /** The key of the save a lobby's game starts from (room_save.ts): a member starts with the host only with the
+  /** The key of the save a lobby's game starts from (dolphin_mods' room_save.rs): a member starts with the host only with the
    * same one. Absent: the game starts with no save. */
   save?: string;
 };
@@ -344,7 +344,7 @@ export type ModBuildFile = "disc" | "launcher" | "sd";
 /** A game as it is now (a Brawl mod moved to the Settings disc just now), and its files that are gone. */
 export type ModBuildFiles = { build: ModBuild; missing: ModBuildFile[] };
 
-/** A Wii game's save in its build's store (`save_import.ts`), which the game plays in rooms. */
+/** A Wii game's save in its build's store (dolphin_mods' save_import.rs), which the game plays in rooms. */
 export type ModSaveInfo = {
   /** The save's folder. */
   folder: string;
@@ -450,7 +450,7 @@ export interface ModsService {
   host(options: ModsHostOptions): Promise<void>;
   /** Plays the game offline: no room, its rooms' save. */
   playOffline(buildId: string): Promise<void>;
-  /** The supported mod of Project+ the game is (mm's id and its name; plus_family.ts), or null:
+  /** The supported mod of Project+ the game is (mm's id and its name; dolphin_mods' plus_family.rs), or null:
    * such a game also plays online in P+'s own menus, with `playOnline`. */
   onlineBuildOf(id: string): Promise<{ id: string; name: string } | null>;
   /** Starts the game in the P+ online flow: matchmaking and rooms with players of its build. */
@@ -466,7 +466,7 @@ export interface ModsService {
   /** Joins rooms of the mod whose build hash is `roomHash` with this game from now on (null: the
    * launcher's own pick again). */
   setRoomGame(roomHash: string, buildId: string | null): Promise<void>;
-  /** The codesets on an SD card for a game on this disc (card_codes.ts); none for a game whose codes no card holds. */
+  /** The codesets on an SD card for a game on this disc (dolphin_mods' card_codes.rs); none for a game whose codes no card holds. */
   cardCodesets(sdPath: string, discPath: string): Promise<CardCodeset[]>;
   /** What joining the room with each game would download of its SD card, by build id. */
   checkRoomCards(options: ModsRoomCardsOptions): Promise<Record<string, ModSdCardCheck>>;

@@ -1,0 +1,15 @@
+# Golden files and fixtures that are bytes. launcher/.gitattributes makes every file text with LF
+# line ends, which turns the CR LF pairs inside these into LF when they are committed.
+*.gz binary
+*.zip binary
+*.sqlite binary
+*.dat binary
+# LevelDB files of the page storage fixtures (app/tests/fixtures/legacy_local_storage).
+app/tests/fixtures/legacy_local_storage/**/*.ldb binary
+app/tests/fixtures/legacy_local_storage/**/*.log binary
+MANIFEST-* binary
+CURRENT binary
+LOCK binary
+# The search game art's pictures and their reference PNGs (app/tests/fixtures/native_image): bytes.
+app/tests/fixtures/native_image/inputs/** binary
+app/tests/fixtures/native_image/reference/** binary

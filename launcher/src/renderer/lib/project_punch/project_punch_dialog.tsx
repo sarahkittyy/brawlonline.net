@@ -42,7 +42,7 @@ export const ProjectPunchDialog = React.memo(function ProjectPunchDialog() {
       onCancel={cancelProjectPunch}
       onPlay={() => void play()}
       onRetry={() => void refreshProjectPunch(true)}
-      onOpenRepo={() => void window.electron.shell.openExternal(PROJECT_PUNCH_REPO_URL)}
+      onOpenRepo={() => void window.launcher.shell.openExternal(PROJECT_PUNCH_REPO_URL)}
     />
   );
 });

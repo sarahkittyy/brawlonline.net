@@ -1,0 +1,54 @@
+[package]
+name = "ppo-emissary"
+description = "EmissaryRecomp, Brawl as a native PC program beside the emulator: its releases, downloads, files, settings, state, how it is started and closed, and the module's endpoints"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-core.workspace = true
+ppo-ipc.workspace = true
+# fetchRetrying and fetchErrorMessage, removeTree, moveTree, throttleProgress, Node's path and fs errors, test mode, Date.parse.
+ppo-common = { path = "../common" }
+# room_handoff (game-status.json).
+ppo-dolphin-base = { path = "../dolphin_base" }
+# disk_space (ensureFreeSpace, asDiskSpaceError), brawl_save, its stream_zip (node-stream-zip).
+ppo-dolphin-install = { path = "../dolphin_install" }
+# fat32: the SD card's codes.
+ppo-brawl-assets = { path = "../brawl_assets" }
+# js_json: JSON.parse as V8 (its SyntaxError texts).
+ppo-settings = { path = "../settings" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+futures.workspace = true
+regex = "1"
+url = "2"
+sha2 = "0.11"
+memchr = "2"
+
+[[test]]
+name = "cases"
+path = "tests/cases/main.rs"
+
+[[test]]
+name = "golden"
+path = "tests/golden/main.rs"
+
+[target.'cfg(windows)'.dependencies]
+# fs.symlink(target, path, "junction") (libuv's fs__create_junction).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_Security"] }
+
+[target.'cfg(unix)'.dependencies]
+# process.kill(pid, "SIGTERM").
+libc = "0.2"
+
+# The stand-in program put where tar, the game, DolphinTool and taskkill would be (tests/spawn.rs):
+# ppo-common's node_probe, built here so that this crate's tests have it. Never a real program.
+[[bin]]
+name = "ppo-emissary-probe"
+path = "../common/node_probe/main.rs"
+test = false
+doctest = false
+bench = false

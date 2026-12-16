@@ -228,7 +228,7 @@ export const ModsMessages = {
   fixPartTooltip: () => "Click to change it in your game.",
   noJoinDisc: () => "Wrong disc",
 
-  // Joining with an SD card that differs: asked before Dolphin starts (sd_listing.ts), or by
+  // Joining with an SD card that differs: asked before Dolphin starts (dolphin_mods' sd_listing.rs), or by
   // Dolphin (its sd_sync) for a card that only turned out different there.
   sdSyncTitle: () => "Your SD card is different",
   sdAskBody: (mb: string, files: number) =>

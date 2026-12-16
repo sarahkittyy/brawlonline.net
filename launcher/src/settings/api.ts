@@ -1,5 +1,5 @@
 /* eslint-disable import/no-default-export */
-import { ipcRenderer } from "electron";
+import { sendSync } from "tauri/bridge/host";
 
 import { ipc_openSettingsModalEvent, ipc_settingChangedEvent, ipc_updateSettings } from "./ipc";
 import type { AppSettings, SettingUpdate } from "./types";
@@ -9,12 +9,12 @@ export default {
    * Get settings synchronously (called once on app init)
    */
   getAppSettingsSync() {
-    return ipcRenderer.sendSync("getAppSettingsSync") as AppSettings;
+    return sendSync("getAppSettingsSync") as AppSettings;
   },
 
   /**
-   * Subscribe to incremental setting changes from main process
-   * This is the primary mechanism for keeping renderer in sync
+   * Subscribe to incremental setting changes from the app
+   * This is the primary mechanism for keeping the page in sync
    */
   onSettingChanged(handle: (updates: SettingUpdate[]) => void) {
     const { destroy } = ipc_settingChangedEvent.renderer!.handle(async ({ updates }) => {

@@ -464,7 +464,7 @@ const AddFriendBox = ({ onClose }: { onClose: () => void }) => {
     }
     setBusy(true);
     try {
-      const r = await window.electron.social.sendFriendRequest(typed);
+      const r = await window.launcher.social.sendFriendRequest(typed);
       if (!r.ok) {
         setResult({ ok: false, text: r.message });
         return;

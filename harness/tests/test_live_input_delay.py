@@ -44,7 +44,7 @@ CHANGES = [(4, 4), (2, 2), (0, 1), (3, 3)]
 
 
 def request_delay(user_dir: Path, delay: int) -> str:
-    """What the launcher writes (launcher/src/dolphin/input_delay_handoff.ts), atomically."""
+    """What the launcher writes (launcher/src-tauri/crates/dolphin_base/src/input_delay_handoff.rs), atomically."""
     online = Path(user_dir) / "Online"
     online.mkdir(parents=True, exist_ok=True)
     rid = str(uuid.uuid4())

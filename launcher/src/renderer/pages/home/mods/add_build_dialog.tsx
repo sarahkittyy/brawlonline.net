@@ -41,7 +41,7 @@ export type AddBuildInitial = {
   /** Files of the game that are no longer where they were picked: each shows red with what to do until another
    * is selected. */
   missing?: ModBuildFile[];
-  /** The game plays on the Brawl disc set in Settings (a Brawl mod; `followBrawlDisc` in mods_manager.ts): its disc
+  /** The game plays on the Brawl disc set in Settings (a Brawl mod; `follow_brawl_disc` in dolphin_mods' mods_manager): its disc
    * is not shown, unless it is missing. */
   settingsDisc?: boolean;
   /** The Brawl disc set in Settings: an empty disc box offers it ("Use my Brawl disc"), for a Brawl mod. */
@@ -100,7 +100,7 @@ const CardCodesLine = ({
   );
 };
 
-/** The edit window's save data (`save_import.ts`, a GameCube game's `gc_save.ts`): what rooms play,
+/** The edit window's save data (dolphin_mods' save_import.rs, a GameCube game's gc_save.rs): what rooms play,
  * imported from a data.bin (a .gci or a memory card) or a Dolphin folder, and its folder. */
 export type SaveSectionProps = {
   /** A GameCube game: its memory card's saves. */

@@ -31,7 +31,7 @@ export function closeThemeColorPicker() {
  */
 export async function saveThemeColor(color: string | null) {
   useSettingsStore.getState().applyUpdates([{ key: "themeColor", value: color }]);
-  await window.electron.settings.updateSettings([{ key: "themeColor", value: color }]);
+  await window.launcher.settings.updateSettings([{ key: "themeColor", value: color }]);
 }
 
 /** Opens the picker from Settings: Settings closes, Home shows behind it, and closing it goes back to Settings. */

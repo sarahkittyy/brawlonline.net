@@ -1,6 +1,6 @@
 import LanOutlinedIcon from "@mui/icons-material/LanOutlined";
 import log from "electron-log";
-import type { NetplayNetwork } from "main/netplay_networks";
+import type { NetplayNetwork } from "main/types";
 import React from "react";
 
 import { Dropdown } from "@/components/form/dropdown";
@@ -22,7 +22,7 @@ export const NetplayNetworkSetting = () => {
 
   React.useEffect(() => {
     // Read again when Dolphin closes: a VPN may have come up in the meantime.
-    void window.electron.common.listNetplayNetworks().then(setNetworks).catch(log.error);
+    void window.launcher.common.listNetplayNetworks().then(setNetworks).catch(log.error);
   }, [netplayDolphinOpen]);
 
   const options = React.useMemo(() => {

@@ -1,0 +1,5661 @@
+{
+ "electron": "34.5.8",
+ "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36",
+ "locale": "en-US",
+ "cases": [
+  {
+   "name": "fetch: GET",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/a"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /a HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "2"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "ok"
+    }
+   ]
+  },
+  {
+   "name": "fetch: GET with a query and non-ASCII path",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/ä b?q=ö&x=1"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /%C3%A4%20b?q=%C3%B6&x=1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "2"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "ok"
+    }
+   ]
+  },
+  {
+   "name": "fetch: headers, odd case, duplicates",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/h",
+     "headers": [
+      [
+       "X-Custom",
+       "One"
+      ],
+      [
+       "x-custom",
+       "Two"
+      ],
+      [
+       "ACCEPT",
+       "text/plain"
+      ],
+      [
+       "accept-language",
+       "sv"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /h HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\naccept: text/plain\r\naccept-language: sv\r\nx-custom: One, Two\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "2"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "ok"
+    }
+   ]
+  },
+  {
+   "name": "fetch: User-Agent and Accept-Encoding of the caller's",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/h",
+     "headers": [
+      [
+       "User-Agent",
+       "ua/1"
+      ],
+      [
+       "Accept-Encoding",
+       "identity"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /h HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\naccept-encoding: identity\r\nuser-agent: ua/1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "2"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "ok"
+    }
+   ]
+  },
+  {
+   "name": "fetch: a Range",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/r",
+     "headers": [
+      [
+       "Range",
+       "bytes=5-"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /r HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: identity\r\nAccept-Language: en-US\r\nRange: bytes=5-\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "2"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "ok"
+    }
+   ]
+  },
+  {
+   "name": "fetch: electron-updater's feed request",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/latest.yml?noCache=1abc",
+     "headers": [
+      [
+       "x-user-staging-id",
+       "6f1c"
+      ],
+      [
+       "User-Agent",
+       "electron-builder"
+      ],
+      [
+       "Cache-Control",
+       "no-cache"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 14\r\nConnection: close\r\n\r\nversion: 1.0.0"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /latest.yml?noCache=1abc HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\ncache-control: no-cache\r\nuser-agent: electron-builder\r\nx-user-staging-id: 6f1c\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "14"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "version: 1.0.0"
+    }
+   ]
+  },
+  {
+   "name": "fetch: electron-updater's download request",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/file.exe",
+     "headers": [
+      [
+       "accept",
+       "*/*"
+      ],
+      [
+       "User-Agent",
+       "electron-builder"
+      ],
+      [
+       "Cache-Control",
+       "no-cache"
+      ]
+     ],
+     "redirect": "manual"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nMZ"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /file.exe HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\naccept: */*\r\ncache-control: no-cache\r\nuser-agent: electron-builder\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "2"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "MZ"
+    }
+   ]
+  },
+  {
+   "name": "fetch: POST text",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "method": "POST",
+     "path": "/p",
+     "body": "{\"a\":1}",
+     "headers": [
+      [
+       "Content-Type",
+       "application/json"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /p HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 7\r\ncontent-type: application/json\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{\"a\":1}"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "2"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "ok"
+    }
+   ]
+  },
+  {
+   "name": "fetch: POST bytes",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "method": "POST",
+     "path": "/p",
+     "body": "\u0000ÿ",
+     "bodyKind": "bytes"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /p HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n\u0000ÿ"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "2"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "ok"
+    }
+   ]
+  },
+  {
+   "name": "fetch: POST without a body",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "method": "POST",
+     "path": "/p"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /p HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 0\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "2"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "ok"
+    }
+   ]
+  },
+  {
+   "name": "fetch: PUT without a body",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "method": "PUT",
+     "path": "/p"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "PUT /p HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 0\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "2"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "ok"
+    }
+   ]
+  },
+  {
+   "name": "fetch: HEAD",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "method": "HEAD",
+     "path": "/p"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "HEAD /p HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "10"
+      ]
+     ],
+     "body": ""
+    }
+   ]
+  },
+  {
+   "name": "fetch: DELETE",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "method": "DELETE",
+     "path": "/p"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "DELETE /p HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "2"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "ok"
+    }
+   ]
+  },
+  {
+   "name": "fetch: 301 after GET",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/from",
+     "headers": [
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 301 Moved\r\nLocation: /to?x=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /to?x=1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "7"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "arrived"
+    }
+   ]
+  },
+  {
+   "name": "fetch: 301 after POST",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "method": "POST",
+     "path": "/from",
+     "body": "{}",
+     "headers": [
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 301 Moved\r\nLocation: /to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\ncontent-type: application/json\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{}"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /to HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "7"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "arrived"
+    }
+   ]
+  },
+  {
+   "name": "fetch: 302 after GET",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/from",
+     "headers": [
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /to?x=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /to?x=1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "7"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "arrived"
+    }
+   ]
+  },
+  {
+   "name": "fetch: 302 after POST",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "method": "POST",
+     "path": "/from",
+     "body": "{}",
+     "headers": [
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\ncontent-type: application/json\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{}"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /to HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "7"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "arrived"
+    }
+   ]
+  },
+  {
+   "name": "fetch: 303 after GET",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/from",
+     "headers": [
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 303 Moved\r\nLocation: /to?x=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /to?x=1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "7"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "arrived"
+    }
+   ]
+  },
+  {
+   "name": "fetch: 303 after POST",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "method": "POST",
+     "path": "/from",
+     "body": "{}",
+     "headers": [
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 303 Moved\r\nLocation: /to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\ncontent-type: application/json\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{}"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /to HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "7"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "arrived"
+    }
+   ]
+  },
+  {
+   "name": "fetch: 307 after GET",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/from",
+     "headers": [
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 307 Moved\r\nLocation: /to?x=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /to?x=1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "7"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "arrived"
+    }
+   ]
+  },
+  {
+   "name": "fetch: 307 after POST",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "method": "POST",
+     "path": "/from",
+     "body": "{}",
+     "headers": [
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 307 Moved\r\nLocation: /to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\ncontent-type: application/json\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{}"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "POST /to HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\ncontent-type: application/json\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{}"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "7"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "arrived"
+    }
+   ]
+  },
+  {
+   "name": "fetch: 308 after GET",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/from",
+     "headers": [
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 308 Moved\r\nLocation: /to?x=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /to?x=1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "7"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "arrived"
+    }
+   ]
+  },
+  {
+   "name": "fetch: 308 after POST",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "method": "POST",
+     "path": "/from",
+     "body": "{}",
+     "headers": [
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 308 Moved\r\nLocation: /to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\ncontent-type: application/json\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{}"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "POST /to HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\ncontent-type: application/json\r\nx-keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{}"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "7"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "arrived"
+    }
+   ]
+  },
+  {
+   "name": "fetch: 302 manual",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/from",
+     "redirect": "manual"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "Redirect was cancelled"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: 302 error",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/from",
+     "redirect": "error"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "Attempted to redirect, but redirect policy was 'error'"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: redirect to another origin",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/from",
+     "headers": [
+      [
+       "Authorization",
+       "Bearer t"
+      ],
+      [
+       "X-Other",
+       "y"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: http://127.0.0.1:PORT1/other\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 5\r\nConnection: close\r\n\r\nthere"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nauthorization: Bearer t\r\nx-other: y\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 1,
+     "port": 1,
+     "bytes": "GET /other HTTP/1.1\r\nHost: 127.0.0.1:<p1>\r\nConnection: keep-alive\r\nauthorization: Bearer t\r\nx-other: y\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "5"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "there"
+    }
+   ]
+  },
+  {
+   "name": "fetch: 21 redirects",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/0"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /2\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /3\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /4\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /5\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /6\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /7\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /8\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /9\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /10\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /11\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /12\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /13\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /14\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /15\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /16\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /17\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /18\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /19\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /20\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /21\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /0 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 2,
+     "port": 0,
+     "bytes": "GET /2 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 3,
+     "port": 0,
+     "bytes": "GET /3 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 4,
+     "port": 0,
+     "bytes": "GET /4 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 5,
+     "port": 0,
+     "bytes": "GET /5 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 6,
+     "port": 0,
+     "bytes": "GET /6 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 7,
+     "port": 0,
+     "bytes": "GET /7 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 8,
+     "port": 0,
+     "bytes": "GET /8 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 9,
+     "port": 0,
+     "bytes": "GET /9 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 10,
+     "port": 0,
+     "bytes": "GET /10 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 11,
+     "port": 0,
+     "bytes": "GET /11 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 12,
+     "port": 0,
+     "bytes": "GET /12 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 13,
+     "port": 0,
+     "bytes": "GET /13 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 14,
+     "port": 0,
+     "bytes": "GET /14 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 15,
+     "port": 0,
+     "bytes": "GET /15 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 16,
+     "port": 0,
+     "bytes": "GET /16 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 17,
+     "port": 0,
+     "bytes": "GET /17 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 18,
+     "port": 0,
+     "bytes": "GET /18 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 19,
+     "port": 0,
+     "bytes": "GET /19 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 20,
+     "port": 0,
+     "bytes": "GET /20 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_TOO_MANY_REDIRECTS"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: status words of the server's",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/s"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 Fine Thanks\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /s HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "Fine Thanks",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "0"
+      ]
+     ],
+     "body": ""
+    }
+   ]
+  },
+  {
+   "name": "fetch: no status words",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/s"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 404\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /s HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 404,
+     "statusText": "",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "0"
+      ]
+     ],
+     "body": ""
+    }
+   ]
+  },
+  {
+   "name": "fetch: repeated answer headers",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/s"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nSet-Cookie: a=1\r\nX-B: one\r\nx-b: two\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /s HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "0"
+      ],
+      [
+       "set-cookie",
+       "a=1"
+      ],
+      [
+       "x-b",
+       "one, two"
+      ]
+     ],
+     "body": ""
+    }
+   ]
+  },
+  {
+   "name": "fetch: gzip",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/z"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 40\r\nConnection: close\r\n\r\n\u001f\b\u0000\u0000\u0000\u0000\u0000\u0000\nKÎÏ-(J-.NMQ(I­(ÑQH& \u0000\u0000ï771\u0000\u0000\u0000"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /z HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-encoding",
+       "gzip"
+      ],
+      [
+       "content-length",
+       "40"
+      ]
+     ],
+     "body": "compressed text, compressed text, compressed text"
+    }
+   ]
+  },
+  {
+   "name": "fetch: deflate (zlib)",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/z"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Encoding: deflate\r\nContent-Length: 28\r\nConnection: close\r\n\r\nxKÎÏ-(J-.NMQ(I­(ÑQH& \u0000\u0000Ú\u0015\u0012ç"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /z HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-encoding",
+       "deflate"
+      ],
+      [
+       "content-length",
+       "28"
+      ]
+     ],
+     "body": "compressed text, compressed text, compressed text"
+    }
+   ]
+  },
+  {
+   "name": "fetch: deflate (raw)",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/z"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Encoding: deflate\r\nContent-Length: 22\r\nConnection: close\r\n\r\nKÎÏ-(J-.NMQ(I­(ÑQH& \u0000\u0000"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /z HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-encoding",
+       "deflate"
+      ],
+      [
+       "content-length",
+       "22"
+      ]
+     ],
+     "body": "compressed text, compressed text, compressed text"
+    }
+   ]
+  },
+  {
+   "name": "fetch: br",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/z"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Encoding: br\r\nContent-Length: 30\r\nConnection: close\r\n\r\n\u001b0\u0000ø\u001d©S»q\rÂ2F§Úðªì­:©§@Gí]\u0002"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /z HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-encoding",
+       "br"
+      ],
+      [
+       "content-length",
+       "30"
+      ]
+     ],
+     "body": "compressed text, compressed text, compressed text"
+    }
+   ]
+  },
+  {
+   "name": "fetch: damaged gzip",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/z"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 15\r\nConnection: close\r\n\r\nnot gzip at all"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /z HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-encoding",
+       "gzip"
+      ],
+      [
+       "content-length",
+       "15"
+      ]
+     ],
+     "bodyError": {
+      "name": "Error",
+      "message": "net::ERR_CONTENT_DECODING_FAILED"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: unknown encoding",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/z"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Encoding: snappy\r\nContent-Length: 49\r\nConnection: close\r\n\r\ncompressed text, compressed text, compressed text"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /z HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-encoding",
+       "snappy"
+      ],
+      [
+       "content-length",
+       "49"
+      ]
+     ],
+     "body": "compressed text, compressed text, compressed text"
+    }
+   ]
+  },
+  {
+   "name": "fetch: chunked",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/s"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n4\r\nabcd\r\n3\r\nefg\r\n0\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /s HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "transfer-encoding",
+       "chunked"
+      ]
+     ],
+     "body": "abcdefg"
+    }
+   ]
+  },
+  {
+   "name": "fetch: a length longer than the body",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/bad"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\nshort"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /bad HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "10"
+      ]
+     ],
+     "bodyError": {
+      "name": "Error",
+      "message": "net::ERR_CONTENT_LENGTH_MISMATCH"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: not HTTP",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/bad"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "hello there\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /bad HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_INVALID_HTTP_RESPONSE"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: closed before an answer",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/bad"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "",
+     "then": "destroy"
+    },
+    {
+     "raw": "",
+     "then": "destroy"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /bad HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_EMPTY_RESPONSE"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: nothing listens",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/none",
+     "port": 2
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_CONNECTION_REFUSED"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: restricted port 1",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/x",
+     "at": 1
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: restricted port 25",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/x",
+     "at": 25
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: restricted port 10080",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/x",
+     "at": 10080
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: restricted port 26",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/x",
+     "at": 26
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_CONNECTION_REFUSED"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: restricted port 4190",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/x",
+     "at": 4190
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_CONNECTION_REFUSED"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: restricted port 6679",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/x",
+     "at": 6679
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_CONNECTION_REFUSED"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: restricted port 0",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/x",
+     "at": 0
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_ADDRESS_INVALID"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: restricted port over https",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/x",
+     "at": 25,
+     "scheme": "https"
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: redirect to a restricted port",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/from"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: http://127.0.0.1:25/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: kept alive",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/1"
+    },
+    {
+     "api": "fetch",
+     "path": "/2",
+     "waitMs": 100
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\none",
+     "then": "keep"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\ntwo",
+     "then": "keep"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /2 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "content-length",
+       "3"
+      ]
+     ],
+     "body": "one"
+    },
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "content-length",
+       "3"
+      ]
+     ],
+     "body": "two"
+    }
+   ]
+  },
+  {
+   "name": "fetch: https GET",
+   "tls": true,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/tls"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /tls HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    }
+   ],
+   "alpn": [
+    [
+     "h2",
+     "http/1.1"
+    ]
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-length",
+       "2"
+      ],
+      [
+       "content-type",
+       "text/plain"
+      ]
+     ],
+     "body": "ok"
+    }
+   ]
+  },
+  {
+   "name": "fetch: https kept alive",
+   "tls": true,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/1"
+    },
+    {
+     "api": "fetch",
+     "path": "/2",
+     "waitMs": 100
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\none",
+     "then": "keep"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\ntwo",
+     "then": "keep"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /2 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    }
+   ],
+   "alpn": [
+    [
+     "h2",
+     "http/1.1"
+    ]
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "content-length",
+       "3"
+      ]
+     ],
+     "body": "one"
+    },
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "content-length",
+       "3"
+      ]
+     ],
+     "body": "two"
+    }
+   ]
+  },
+  {
+   "name": "request: GET",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/a"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /a HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "2",
+      "Connection",
+      "close"
+     ],
+     "body": "ok",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: GET with a query and non-ASCII path",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/ä b?q=ö&x=1"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /%C3%A4%20b?q=%C3%B6&x=1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "2",
+      "Connection",
+      "close"
+     ],
+     "body": "ok",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: headers, odd case, duplicates",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/h",
+     "headers": [
+      [
+       "X-Custom",
+       "One"
+      ],
+      [
+       "x-custom",
+       "Two"
+      ],
+      [
+       "ACCEPT",
+       "text/plain"
+      ],
+      [
+       "accept-language",
+       "sv"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /h HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nx-custom: Two\r\nACCEPT: text/plain\r\naccept-language: sv\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "2",
+      "Connection",
+      "close"
+     ],
+     "body": "ok",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: User-Agent and Accept-Encoding of the caller's",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/h",
+     "headers": [
+      [
+       "User-Agent",
+       "ua/1"
+      ],
+      [
+       "Accept-Encoding",
+       "identity"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /h HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nUser-Agent: ua/1\r\nAccept-Encoding: identity\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "2",
+      "Connection",
+      "close"
+     ],
+     "body": "ok",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: a Range",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/r",
+     "headers": [
+      [
+       "Range",
+       "bytes=5-"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /r HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nRange: bytes=5-\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: identity\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "2",
+      "Connection",
+      "close"
+     ],
+     "body": "ok",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: electron-updater's feed request",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/latest.yml?noCache=1abc",
+     "headers": [
+      [
+       "x-user-staging-id",
+       "6f1c"
+      ],
+      [
+       "User-Agent",
+       "electron-builder"
+      ],
+      [
+       "Cache-Control",
+       "no-cache"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 14\r\nConnection: close\r\n\r\nversion: 1.0.0"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /latest.yml?noCache=1abc HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nx-user-staging-id: 6f1c\r\nUser-Agent: electron-builder\r\nCache-Control: no-cache\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "14",
+      "Connection",
+      "close"
+     ],
+     "body": "version: 1.0.0",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: electron-updater's download request",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/file.exe",
+     "headers": [
+      [
+       "accept",
+       "*/*"
+      ],
+      [
+       "User-Agent",
+       "electron-builder"
+      ],
+      [
+       "Cache-Control",
+       "no-cache"
+      ]
+     ],
+     "redirect": "manual"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nMZ"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /file.exe HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\naccept: */*\r\nUser-Agent: electron-builder\r\nCache-Control: no-cache\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "2",
+      "Connection",
+      "close"
+     ],
+     "body": "MZ",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: POST text",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "method": "POST",
+     "path": "/p",
+     "body": "{\"a\":1}",
+     "headers": [
+      [
+       "Content-Type",
+       "application/json"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /p HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 7\r\nContent-Type: application/json\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{\"a\":1}"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "2",
+      "Connection",
+      "close"
+     ],
+     "body": "ok",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: POST bytes",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "method": "POST",
+     "path": "/p",
+     "body": "\u0000ÿ",
+     "bodyKind": "bytes"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /p HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n\u0000ÿ"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "2",
+      "Connection",
+      "close"
+     ],
+     "body": "ok",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: POST without a body",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "method": "POST",
+     "path": "/p"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /p HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 0\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "2",
+      "Connection",
+      "close"
+     ],
+     "body": "ok",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: PUT without a body",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "method": "PUT",
+     "path": "/p"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "PUT /p HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 0\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "2",
+      "Connection",
+      "close"
+     ],
+     "body": "ok",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: HEAD",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "method": "HEAD",
+     "path": "/p"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "HEAD /p HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Length",
+      "10",
+      "Connection",
+      "close"
+     ],
+     "body": "",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: DELETE",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "method": "DELETE",
+     "path": "/p"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "DELETE /p HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "2",
+      "Connection",
+      "close"
+     ],
+     "body": "ok",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: 301 after GET",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/from",
+     "headers": [
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 301 Moved\r\nLocation: /to?x=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /to?x=1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "7",
+      "Connection",
+      "close"
+     ],
+     "body": "arrived",
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 301,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/to?x=1",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/to?x=1"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "request: 301 after POST",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "method": "POST",
+     "path": "/from",
+     "body": "{}",
+     "headers": [
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 301 Moved\r\nLocation: /to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\nContent-Type: application/json\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{}"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /to HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "7",
+      "Connection",
+      "close"
+     ],
+     "body": "arrived",
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 301,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/to",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/to"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "request: 302 after GET",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/from",
+     "headers": [
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /to?x=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /to?x=1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "7",
+      "Connection",
+      "close"
+     ],
+     "body": "arrived",
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/to?x=1",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/to?x=1"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "request: 302 after POST",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "method": "POST",
+     "path": "/from",
+     "body": "{}",
+     "headers": [
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\nContent-Type: application/json\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{}"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /to HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "7",
+      "Connection",
+      "close"
+     ],
+     "body": "arrived",
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/to",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/to"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "request: 303 after GET",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/from",
+     "headers": [
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 303 Moved\r\nLocation: /to?x=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /to?x=1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "7",
+      "Connection",
+      "close"
+     ],
+     "body": "arrived",
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 303,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/to?x=1",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/to?x=1"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "request: 303 after POST",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "method": "POST",
+     "path": "/from",
+     "body": "{}",
+     "headers": [
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 303 Moved\r\nLocation: /to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\nContent-Type: application/json\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{}"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /to HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "7",
+      "Connection",
+      "close"
+     ],
+     "body": "arrived",
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 303,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/to",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/to"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "request: 307 after GET",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/from",
+     "headers": [
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 307 Moved\r\nLocation: /to?x=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /to?x=1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "7",
+      "Connection",
+      "close"
+     ],
+     "body": "arrived",
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 307,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/to?x=1",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/to?x=1"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "request: 307 after POST",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "method": "POST",
+     "path": "/from",
+     "body": "{}",
+     "headers": [
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 307 Moved\r\nLocation: /to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\nContent-Type: application/json\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{}"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "POST /to HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\nContent-Type: application/json\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{}"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "7",
+      "Connection",
+      "close"
+     ],
+     "body": "arrived",
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 307,
+        "method": "POST",
+        "redirectUrl": "http://127.0.0.1:<p0>/to",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/to"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "request: 308 after GET",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/from",
+     "headers": [
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 308 Moved\r\nLocation: /to?x=1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /to?x=1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "7",
+      "Connection",
+      "close"
+     ],
+     "body": "arrived",
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 308,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/to?x=1",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/to?x=1"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "request: 308 after POST",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "method": "POST",
+     "path": "/from",
+     "body": "{}",
+     "headers": [
+      [
+       "Content-Type",
+       "application/json"
+      ],
+      [
+       "X-Keep",
+       "1"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 308 Moved\r\nLocation: /to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 7\r\nConnection: close\r\n\r\narrived"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "POST /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\nContent-Type: application/json\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{}"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "POST /to HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nContent-Length: 2\r\nContent-Type: application/json\r\nX-Keep: 1\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n{}"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "7",
+      "Connection",
+      "close"
+     ],
+     "body": "arrived",
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 308,
+        "method": "POST",
+        "redirectUrl": "http://127.0.0.1:<p0>/to",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/to"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "request: 302 manual",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/from",
+     "redirect": "manual"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/to",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/to"
+         ]
+        }
+       }
+      },
+      "abort"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "request: 302 error",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/from",
+     "redirect": "error"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /to\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "Attempted to redirect, but redirect policy was 'error'"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: redirect to another origin",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/from",
+     "headers": [
+      [
+       "Authorization",
+       "Bearer t"
+      ],
+      [
+       "X-Other",
+       "y"
+      ]
+     ]
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: http://127.0.0.1:PORT1/other\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 5\r\nConnection: close\r\n\r\nthere"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nAuthorization: Bearer t\r\nX-Other: y\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 1,
+     "port": 1,
+     "bytes": "GET /other HTTP/1.1\r\nHost: 127.0.0.1:<p1>\r\nConnection: keep-alive\r\nAuthorization: Bearer t\r\nX-Other: y\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "5",
+      "Connection",
+      "close"
+     ],
+     "body": "there",
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p1>/other",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "http://127.0.0.1:<p1>/other"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "request: 21 redirects",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/0"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /2\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /3\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /4\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /5\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /6\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /7\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /8\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /9\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /10\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /11\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /12\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /13\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /14\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /15\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /16\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /17\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /18\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /19\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /20\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    },
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: /21\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /0 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 1,
+     "port": 0,
+     "bytes": "GET /1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 2,
+     "port": 0,
+     "bytes": "GET /2 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 3,
+     "port": 0,
+     "bytes": "GET /3 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 4,
+     "port": 0,
+     "bytes": "GET /4 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 5,
+     "port": 0,
+     "bytes": "GET /5 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 6,
+     "port": 0,
+     "bytes": "GET /6 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 7,
+     "port": 0,
+     "bytes": "GET /7 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 8,
+     "port": 0,
+     "bytes": "GET /8 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 9,
+     "port": 0,
+     "bytes": "GET /9 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 10,
+     "port": 0,
+     "bytes": "GET /10 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 11,
+     "port": 0,
+     "bytes": "GET /11 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 12,
+     "port": 0,
+     "bytes": "GET /12 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 13,
+     "port": 0,
+     "bytes": "GET /13 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 14,
+     "port": 0,
+     "bytes": "GET /14 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 15,
+     "port": 0,
+     "bytes": "GET /15 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 16,
+     "port": 0,
+     "bytes": "GET /16 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 17,
+     "port": 0,
+     "bytes": "GET /17 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 18,
+     "port": 0,
+     "bytes": "GET /18 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 19,
+     "port": 0,
+     "bytes": "GET /19 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 20,
+     "port": 0,
+     "bytes": "GET /20 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_TOO_MANY_REDIRECTS"
+     },
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/1",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/1"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/2",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/2"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/3",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/3"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/4",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/4"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/5",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/5"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/6",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/6"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/7",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/7"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/8",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/8"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/9",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/9"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/10",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/10"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/11",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/11"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/12",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/12"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/13",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/13"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/14",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/14"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/15",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/15"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/16",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/16"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/17",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/17"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/18",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/18"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/19",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/19"
+         ]
+        }
+       }
+      },
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:<p0>/20",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "/20"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "request: status words of the server's",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/s"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 Fine Thanks\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /s HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "Fine Thanks",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Length",
+      "0",
+      "Connection",
+      "close"
+     ],
+     "body": "",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: no status words",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/s"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 404\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /s HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 404,
+     "statusMessage": "",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Length",
+      "0",
+      "Connection",
+      "close"
+     ],
+     "body": "",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: repeated answer headers",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/s"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nSet-Cookie: a=1\r\nX-B: one\r\nx-b: two\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /s HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Set-Cookie",
+      "a=1",
+      "X-B",
+      "one",
+      "x-b",
+      "two",
+      "Content-Length",
+      "0",
+      "Connection",
+      "close"
+     ],
+     "body": "",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: gzip",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/z"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 40\r\nConnection: close\r\n\r\n\u001f\b\u0000\u0000\u0000\u0000\u0000\u0000\nKÎÏ-(J-.NMQ(I­(ÑQH& \u0000\u0000ï771\u0000\u0000\u0000"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /z HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Encoding",
+      "gzip",
+      "Content-Length",
+      "40",
+      "Connection",
+      "close"
+     ],
+     "body": "compressed text, compressed text, compressed text",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: deflate (zlib)",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/z"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Encoding: deflate\r\nContent-Length: 28\r\nConnection: close\r\n\r\nxKÎÏ-(J-.NMQ(I­(ÑQH& \u0000\u0000Ú\u0015\u0012ç"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /z HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Encoding",
+      "deflate",
+      "Content-Length",
+      "28",
+      "Connection",
+      "close"
+     ],
+     "body": "compressed text, compressed text, compressed text",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: deflate (raw)",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/z"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Encoding: deflate\r\nContent-Length: 22\r\nConnection: close\r\n\r\nKÎÏ-(J-.NMQ(I­(ÑQH& \u0000\u0000"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /z HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Encoding",
+      "deflate",
+      "Content-Length",
+      "22",
+      "Connection",
+      "close"
+     ],
+     "body": "compressed text, compressed text, compressed text",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: br",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/z"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Encoding: br\r\nContent-Length: 30\r\nConnection: close\r\n\r\n\u001b0\u0000ø\u001d©S»q\rÂ2F§Úðªì­:©§@Gí]\u0002"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /z HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Encoding",
+      "br",
+      "Content-Length",
+      "30",
+      "Connection",
+      "close"
+     ],
+     "body": "compressed text, compressed text, compressed text",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: damaged gzip",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/z"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 15\r\nConnection: close\r\n\r\nnot gzip at all"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /z HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_CONTENT_DECODING_FAILED"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: unknown encoding",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/z"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Encoding: snappy\r\nContent-Length: 49\r\nConnection: close\r\n\r\ncompressed text, compressed text, compressed text"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /z HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Encoding",
+      "snappy",
+      "Content-Length",
+      "49",
+      "Connection",
+      "close"
+     ],
+     "body": "compressed text, compressed text, compressed text",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: chunked",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/s"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n4\r\nabcd\r\n3\r\nefg\r\n0\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /s HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Transfer-Encoding",
+      "chunked",
+      "Connection",
+      "close"
+     ],
+     "body": "abcdefg",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: a length longer than the body",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/bad"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Length: 10\r\nConnection: close\r\n\r\nshort"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /bad HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_CONTENT_LENGTH_MISMATCH"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: not HTTP",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/bad"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "hello there\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /bad HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_INVALID_HTTP_RESPONSE"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: closed before an answer",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/bad"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "",
+     "then": "destroy"
+    },
+    {
+     "raw": "",
+     "then": "destroy"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /bad HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_EMPTY_RESPONSE"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: nothing listens",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/none",
+     "port": 2
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_CONNECTION_REFUSED"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: restricted port 1",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/x",
+     "at": 1
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: restricted port 25",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/x",
+     "at": 25
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: restricted port 10080",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/x",
+     "at": 10080
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: restricted port 26",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/x",
+     "at": 26
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_CONNECTION_REFUSED"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: restricted port 4190",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/x",
+     "at": 4190
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_CONNECTION_REFUSED"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: restricted port 6679",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/x",
+     "at": 6679
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_CONNECTION_REFUSED"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: restricted port 0",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/x",
+     "at": 0
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_ADDRESS_INVALID"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: restricted port over https",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/x",
+     "at": 25,
+     "scheme": "https"
+    }
+   ],
+   "answers": [],
+   "requests": [],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     },
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: redirect to a restricted port",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/from"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 302 Moved\r\nLocation: http://127.0.0.1:25/x\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /from HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "error": {
+      "name": "Error",
+      "message": "net::ERR_UNSAFE_PORT"
+     },
+     "events": [
+      {
+       "redirect": {
+        "statusCode": 302,
+        "method": "GET",
+        "redirectUrl": "http://127.0.0.1:25/x",
+        "responseHeaders": {
+         "connection": [
+          "close"
+         ],
+         "content-length": [
+          "0"
+         ],
+         "location": [
+          "http://127.0.0.1:25/x"
+         ]
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "request: kept alive",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/1"
+    },
+    {
+     "api": "request",
+     "path": "/2",
+     "waitMs": 100
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\none",
+     "then": "keep"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\ntwo",
+     "then": "keep"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /2 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Length",
+      "3"
+     ],
+     "body": "one",
+     "events": []
+    },
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Length",
+      "3"
+     ],
+     "body": "two",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: https GET",
+   "tls": true,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/tls"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /tls HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "alpn": [
+    [
+     "h2",
+     "http/1.1"
+    ]
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Type",
+      "text/plain",
+      "Content-Length",
+      "2",
+      "Connection",
+      "close"
+     ],
+     "body": "ok",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "request: https kept alive",
+   "tls": true,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/1"
+    },
+    {
+     "api": "request",
+     "path": "/2",
+     "waitMs": 100
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\none",
+     "then": "keep"
+    },
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\ntwo",
+     "then": "keep"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /1 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    },
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /2 HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "alpn": [
+    [
+     "h2",
+     "http/1.1"
+    ]
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Length",
+      "3"
+     ],
+     "body": "one",
+     "events": []
+    },
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Length",
+      "3"
+     ],
+     "body": "two",
+     "events": []
+    }
+   ]
+  },
+  {
+   "name": "fetch: timeout before the answer",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/slow",
+     "timeoutMs": 400
+    }
+   ],
+   "answers": [
+    {
+     "raw": "",
+     "then": "hang"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /slow HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "error": {
+      "name": "TimeoutError",
+      "message": "The operation was aborted due to timeout",
+      "code": 23
+     }
+    }
+   ]
+  },
+  {
+   "name": "fetch: zstd",
+   "tls": false,
+   "calls": [
+    {
+     "api": "fetch",
+     "path": "/z"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Encoding: zstd\r\nContent-Length: 58\r\nConnection: close\r\n\r\n(µ/ý 1\u0001\u0000compressed text, compressed text, compressed text"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /z HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\nCookie: a=1\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "status": 200,
+     "statusText": "OK",
+     "url": "",
+     "redirected": false,
+     "type": "default",
+     "headers": [
+      [
+       "connection",
+       "close"
+      ],
+      [
+       "content-encoding",
+       "zstd"
+      ],
+      [
+       "content-length",
+       "58"
+      ]
+     ],
+     "body": "compressed text, compressed text, compressed text"
+    }
+   ]
+  },
+  {
+   "name": "request: zstd",
+   "tls": false,
+   "calls": [
+    {
+     "api": "request",
+     "path": "/z"
+    }
+   ],
+   "answers": [
+    {
+     "raw": "HTTP/1.1 200 OK\r\nContent-Encoding: zstd\r\nContent-Length: 58\r\nConnection: close\r\n\r\n(µ/ý 1\u0001\u0000compressed text, compressed text, compressed text"
+    }
+   ],
+   "requests": [
+    {
+     "conn": 0,
+     "port": 0,
+     "bytes": "GET /z HTTP/1.1\r\nHost: 127.0.0.1:<p0>\r\nConnection: keep-alive\r\nSec-Fetch-Site: none\r\nSec-Fetch-Mode: no-cors\r\nSec-Fetch-Dest: empty\r\nUser-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) BrawlOnline/0.1.0 Chrome/132.0.6834.210 Electron/34.5.8 Safari/537.36\r\nAccept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US\r\n\r\n"
+    }
+   ],
+   "results": [
+    {
+     "statusCode": 200,
+     "statusMessage": "OK",
+     "httpVersion": "1.1",
+     "rawHeaders": [
+      "Content-Encoding",
+      "zstd",
+      "Content-Length",
+      "58",
+      "Connection",
+      "close"
+     ],
+     "body": "compressed text, compressed text, compressed text",
+     "events": []
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1205 @@
+{
+ "zone": "Europe/Stockholm",
+ "steps": [
+  {
+   "channel": "gameAssets_getState",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getState",
+   "name": "payload null",
+   "payload": null,
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getState",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getState",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getState",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getState",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getState",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getState",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getState",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getState",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getState",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getState",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getState",
+   "name": "extra field",
+   "payload": {
+    "extra": 1
+   },
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getState",
+   "name": "extra BigInt",
+   "payload": {
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "error": "TypeError: Cannot destructure property 'game' of 'undefined' as it is undefined.",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "payload null",
+   "payload": null,
+   "error": "TypeError: Cannot destructure property 'game' of 'object null' as it is null.",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard undefined"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard undefined"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard undefined"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard undefined"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard undefined"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [
+    "findGameCard undefined"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard undefined"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard undefined"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard undefined"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard undefined"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "extra field",
+   "payload": {
+    "game": "cobalt",
+    "extra": 1
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "extra BigInt",
+   "payload": {
+    "game": "cobalt",
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game missing",
+   "payload": {},
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard undefined"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game undefined",
+   "payload": {
+    "game": {
+     "$ppo": "undefined"
+    }
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard undefined"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game null",
+   "payload": {
+    "game": null
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game 5",
+   "payload": {
+    "game": 5
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game 0",
+   "payload": {
+    "game": 0
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard 0"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game -1.5",
+   "payload": {
+    "game": -1.5
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game NaN",
+   "payload": {
+    "game": {
+     "$ppo": "number",
+     "v": "NaN"
+    }
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard NaN"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game \"x\"",
+   "payload": {
+    "game": "x"
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game \"\"",
+   "payload": {
+    "game": ""
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard "
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game \"5\"",
+   "payload": {
+    "game": "5"
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game true",
+   "payload": {
+    "game": true
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game false",
+   "payload": {
+    "game": false
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard false"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game []",
+   "payload": {
+    "game": []
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game [\"x\"]",
+   "payload": {
+    "game": [
+     "x"
+    ]
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game {}",
+   "payload": {
+    "game": {}
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game {a: 1}",
+   "payload": {
+    "game": {
+     "a": 1
+    }
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game 1n",
+   "payload": {
+    "game": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game 0n",
+   "payload": {
+    "game": {
+     "$ppo": "bigint",
+     "v": "0"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [
+    "findGameCard 0"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game Date",
+   "payload": {
+    "game": {
+     "$ppo": "date",
+     "v": 0
+    }
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game \"pplus\"",
+   "payload": {
+    "game": "pplus"
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game \"constructor\"",
+   "payload": {
+    "game": "constructor"
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard constructor"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game \"toString\"",
+   "payload": {
+    "game": "toString"
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard toString"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game RegExp",
+   "payload": {
+    "game": {
+     "$ppo": "regexp",
+     "source": "a.b",
+     "flags": "gi"
+    }
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game new Number(1)",
+   "payload": {
+    "game": {
+     "$ppo": "numberObject",
+     "v": 1
+    }
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game new Boolean(false)",
+   "payload": {
+    "game": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game new String(\"x\")",
+   "payload": {
+    "game": {
+     "$ppo": "stringObject",
+     "v": "x"
+    }
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game Object(1n)",
+   "payload": {
+    "game": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game cycle",
+   "payload": {
+    "game": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 1
+     }
+    }
+   },
+   "error": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle",
+   "events": [],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_getGameStageIcons",
+   "name": "game new String(\"pplus\")",
+   "payload": {
+    "game": {
+     "$ppo": "stringObject",
+     "v": "pplus"
+    }
+   },
+   "result": {
+    "stages": null
+   },
+   "events": [],
+   "calls": [
+    "findGameCard pplus"
+   ],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_extract",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [
+    [
+     "gameAssets_stateChanged",
+     {
+      "state": {
+       "status": "NONE",
+       "manifest": null
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_extract",
+   "name": "payload null",
+   "payload": null,
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [
+    [
+     "gameAssets_stateChanged",
+     {
+      "state": {
+       "status": "NONE",
+       "manifest": null
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_extract",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [
+    [
+     "gameAssets_stateChanged",
+     {
+      "state": {
+       "status": "NONE",
+       "manifest": null
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_extract",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [
+    [
+     "gameAssets_stateChanged",
+     {
+      "state": {
+       "status": "NONE",
+       "manifest": null
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_extract",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [
+    [
+     "gameAssets_stateChanged",
+     {
+      "state": {
+       "status": "NONE",
+       "manifest": null
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_extract",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [
+    [
+     "gameAssets_stateChanged",
+     {
+      "state": {
+       "status": "NONE",
+       "manifest": null
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_extract",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [
+    [
+     "gameAssets_stateChanged",
+     {
+      "state": {
+       "status": "NONE",
+       "manifest": null
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_extract",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [
+    [
+     "gameAssets_stateChanged",
+     {
+      "state": {
+       "status": "NONE",
+       "manifest": null
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_extract",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [
+    [
+     "gameAssets_stateChanged",
+     {
+      "state": {
+       "status": "NONE",
+       "manifest": null
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_extract",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [
+    [
+     "gameAssets_stateChanged",
+     {
+      "state": {
+       "status": "NONE",
+       "manifest": null
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_extract",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [
+    [
+     "gameAssets_stateChanged",
+     {
+      "state": {
+       "status": "NONE",
+       "manifest": null
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_extract",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [
+    [
+     "gameAssets_stateChanged",
+     {
+      "state": {
+       "status": "NONE",
+       "manifest": null
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_extract",
+   "name": "extra field",
+   "payload": {
+    "extra": 1
+   },
+   "result": {
+    "state": {
+     "status": "NONE",
+     "manifest": null
+    }
+   },
+   "events": [
+    [
+     "gameAssets_stateChanged",
+     {
+      "state": {
+       "status": "NONE",
+       "manifest": null
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  },
+  {
+   "channel": "gameAssets_extract",
+   "name": "extra BigInt",
+   "payload": {
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [
+    [
+     "gameAssets_stateChanged",
+     {
+      "state": {
+       "status": "NONE",
+       "manifest": null
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "log": []
+  }
+ ]
+}

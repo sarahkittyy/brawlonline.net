@@ -1,0 +1,1980 @@
+{
+ "zone": "Europe/Stockholm",
+ "steps": [
+  {
+   "channel": "projectPunch_getState",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "error": "TypeError: Cannot destructure property 'refresh' of 'undefined' as it is undefined.",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "payload null",
+   "payload": null,
+   "error": "TypeError: Cannot destructure property 'refresh' of 'object null' as it is null.",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": null,
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": null,
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": null,
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": null,
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": null,
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": null,
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "extra field",
+   "payload": {
+    "refresh": false,
+    "extra": 1
+   },
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": null,
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "extra BigInt",
+   "payload": {
+    "refresh": false,
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "refresh missing",
+   "payload": {},
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": null,
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "refresh null",
+   "payload": {
+    "refresh": null
+   },
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": null,
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "refresh 5",
+   "payload": {
+    "refresh": 5
+   },
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404",
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)"
+   ]
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "refresh -1.5",
+   "payload": {
+    "refresh": -1.5
+   },
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404",
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)"
+   ]
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "refresh NaN",
+   "payload": {
+    "refresh": {
+     "$ppo": "number",
+     "v": "NaN"
+    }
+   },
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404",
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "refresh \"x\"",
+   "payload": {
+    "refresh": "x"
+   },
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404",
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)"
+   ]
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "refresh \"\"",
+   "payload": {
+    "refresh": ""
+   },
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404",
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "refresh \"5\"",
+   "payload": {
+    "refresh": "5"
+   },
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404",
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)"
+   ]
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "refresh \"Alpha\"",
+   "payload": {
+    "refresh": "Alpha"
+   },
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404",
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)"
+   ]
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "refresh true",
+   "payload": {
+    "refresh": true
+   },
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404",
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)"
+   ]
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "refresh false",
+   "payload": {
+    "refresh": false
+   },
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404",
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "refresh []",
+   "payload": {
+    "refresh": []
+   },
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404",
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)"
+   ]
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "refresh [\"x\"]",
+   "payload": {
+    "refresh": [
+     "x"
+    ]
+   },
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404",
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)"
+   ]
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "refresh {}",
+   "payload": {
+    "refresh": {}
+   },
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404",
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)"
+   ]
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "refresh {a: 1}",
+   "payload": {
+    "refresh": {
+     "a": 1
+    }
+   },
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404",
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)"
+   ]
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "refresh 1n",
+   "payload": {
+    "refresh": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)"
+   ]
+  },
+  {
+   "channel": "projectPunch_getState",
+   "name": "refresh Date",
+   "payload": {
+    "refresh": {
+     "$ppo": "date",
+     "v": 0
+    }
+   },
+   "result": {
+    "folder": "<dir>/netplay/project-punch",
+    "cardPath": "<dir>/netplay/project-punch/sd.raw",
+    "installed": null,
+    "latest": null,
+    "latestError": "GitHub answered HTTP 404",
+    "needsCard": true,
+    "upToDate": false,
+    "downloadBytes": 0,
+    "job": null,
+    "running": false,
+    "error": null
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)"
+   ]
+  },
+  {
+   "channel": "projectPunch_install",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   },
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": {
+       "kind": "install",
+       "phase": "download",
+       "current": 0,
+       "total": 0
+      },
+      "running": false,
+      "error": null
+     }
+    ],
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+     }
+    ]
+   ],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)",
+    "warn (dolphin/project_punch): Project Punch: Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   ]
+  },
+  {
+   "channel": "projectPunch_install",
+   "name": "payload null",
+   "payload": null,
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   },
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": {
+       "kind": "install",
+       "phase": "download",
+       "current": 0,
+       "total": 0
+      },
+      "running": false,
+      "error": null
+     }
+    ],
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+     }
+    ]
+   ],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)",
+    "warn (dolphin/project_punch): Project Punch: Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   ]
+  },
+  {
+   "channel": "projectPunch_install",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   },
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": {
+       "kind": "install",
+       "phase": "download",
+       "current": 0,
+       "total": 0
+      },
+      "running": false,
+      "error": null
+     }
+    ],
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+     }
+    ]
+   ],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)",
+    "warn (dolphin/project_punch): Project Punch: Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   ]
+  },
+  {
+   "channel": "projectPunch_install",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   },
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": {
+       "kind": "install",
+       "phase": "download",
+       "current": 0,
+       "total": 0
+      },
+      "running": false,
+      "error": null
+     }
+    ],
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+     }
+    ]
+   ],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)",
+    "warn (dolphin/project_punch): Project Punch: Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   ]
+  },
+  {
+   "channel": "projectPunch_install",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   },
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": {
+       "kind": "install",
+       "phase": "download",
+       "current": 0,
+       "total": 0
+      },
+      "running": false,
+      "error": null
+     }
+    ],
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+     }
+    ]
+   ],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)",
+    "warn (dolphin/project_punch): Project Punch: Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   ]
+  },
+  {
+   "channel": "projectPunch_install",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   },
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": {
+       "kind": "install",
+       "phase": "download",
+       "current": 0,
+       "total": 0
+      },
+      "running": false,
+      "error": null
+     }
+    ],
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+     }
+    ]
+   ],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)",
+    "warn (dolphin/project_punch): Project Punch: Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   ]
+  },
+  {
+   "channel": "projectPunch_install",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": {
+       "kind": "install",
+       "phase": "download",
+       "current": 0,
+       "total": 0
+      },
+      "running": false,
+      "error": null
+     }
+    ],
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+     }
+    ]
+   ],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)",
+    "warn (dolphin/project_punch): Project Punch: Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   ]
+  },
+  {
+   "channel": "projectPunch_install",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   },
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": {
+       "kind": "install",
+       "phase": "download",
+       "current": 0,
+       "total": 0
+      },
+      "running": false,
+      "error": null
+     }
+    ],
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+     }
+    ]
+   ],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)",
+    "warn (dolphin/project_punch): Project Punch: Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   ]
+  },
+  {
+   "channel": "projectPunch_install",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   },
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": {
+       "kind": "install",
+       "phase": "download",
+       "current": 0,
+       "total": 0
+      },
+      "running": false,
+      "error": null
+     }
+    ],
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+     }
+    ]
+   ],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)",
+    "warn (dolphin/project_punch): Project Punch: Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   ]
+  },
+  {
+   "channel": "projectPunch_install",
+   "name": "extra field",
+   "payload": {
+    "extra": 1
+   },
+   "result": {
+    "ok": false,
+    "cancelled": false,
+    "message": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   },
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": {
+       "kind": "install",
+       "phase": "download",
+       "current": 0,
+       "total": 0
+      },
+      "running": false,
+      "error": null
+     }
+    ],
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+     }
+    ]
+   ],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)",
+    "warn (dolphin/project_punch): Project Punch: Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   ]
+  },
+  {
+   "channel": "projectPunch_install",
+   "name": "extra BigInt",
+   "payload": {
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": {
+       "kind": "install",
+       "phase": "download",
+       "current": 0,
+       "total": 0
+      },
+      "running": false,
+      "error": null
+     }
+    ],
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": "Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+     }
+    ]
+   ],
+   "calls": [],
+   "fetched": [
+    "https://api.github.com/repos/WispSSBM/ProjectPunch/releases/latest"
+   ],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: could not read the latest release (GitHub answered HTTP 404)",
+    "warn (dolphin/project_punch): Project Punch: Could not reach GitHub to download Project Punch (GitHub answered HTTP 404)."
+   ]
+  },
+  {
+   "channel": "projectPunch_cancel",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_cancel",
+   "name": "payload null",
+   "payload": null,
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_cancel",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_cancel",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_cancel",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_cancel",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_cancel",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_cancel",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_cancel",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_cancel",
+   "name": "extra field",
+   "payload": {
+    "extra": 1
+   },
+   "result": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_cancel",
+   "name": "extra BigInt",
+   "payload": {
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_remove",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "removeCardWithEmissaryLinks",
+     "<dir>/netplay/project-punch/sd.raw"
+    ]
+   ],
+   "fetched": [],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: removed <dir>/netplay/project-punch"
+   ]
+  },
+  {
+   "channel": "projectPunch_remove",
+   "name": "payload null",
+   "payload": null,
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "removeCardWithEmissaryLinks",
+     "<dir>/netplay/project-punch/sd.raw"
+    ]
+   ],
+   "fetched": [],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: removed <dir>/netplay/project-punch"
+   ]
+  },
+  {
+   "channel": "projectPunch_remove",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "removeCardWithEmissaryLinks",
+     "<dir>/netplay/project-punch/sd.raw"
+    ]
+   ],
+   "fetched": [],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: removed <dir>/netplay/project-punch"
+   ]
+  },
+  {
+   "channel": "projectPunch_remove",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "removeCardWithEmissaryLinks",
+     "<dir>/netplay/project-punch/sd.raw"
+    ]
+   ],
+   "fetched": [],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: removed <dir>/netplay/project-punch"
+   ]
+  },
+  {
+   "channel": "projectPunch_remove",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "removeCardWithEmissaryLinks",
+     "<dir>/netplay/project-punch/sd.raw"
+    ]
+   ],
+   "fetched": [],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: removed <dir>/netplay/project-punch"
+   ]
+  },
+  {
+   "channel": "projectPunch_remove",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "removeCardWithEmissaryLinks",
+     "<dir>/netplay/project-punch/sd.raw"
+    ]
+   ],
+   "fetched": [],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: removed <dir>/netplay/project-punch"
+   ]
+  },
+  {
+   "channel": "projectPunch_remove",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "removeCardWithEmissaryLinks",
+     "<dir>/netplay/project-punch/sd.raw"
+    ]
+   ],
+   "fetched": [],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: removed <dir>/netplay/project-punch"
+   ]
+  },
+  {
+   "channel": "projectPunch_remove",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "removeCardWithEmissaryLinks",
+     "<dir>/netplay/project-punch/sd.raw"
+    ]
+   ],
+   "fetched": [],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: removed <dir>/netplay/project-punch"
+   ]
+  },
+  {
+   "channel": "projectPunch_remove",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "removeCardWithEmissaryLinks",
+     "<dir>/netplay/project-punch/sd.raw"
+    ]
+   ],
+   "fetched": [],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: removed <dir>/netplay/project-punch"
+   ]
+  },
+  {
+   "channel": "projectPunch_remove",
+   "name": "extra field",
+   "payload": {
+    "extra": 1
+   },
+   "result": {
+    "success": true
+   },
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "removeCardWithEmissaryLinks",
+     "<dir>/netplay/project-punch/sd.raw"
+    ]
+   ],
+   "fetched": [],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: removed <dir>/netplay/project-punch"
+   ]
+  },
+  {
+   "channel": "projectPunch_remove",
+   "name": "extra BigInt",
+   "payload": {
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "events": [
+    [
+     "projectPunch_state",
+     {
+      "folder": "<dir>/netplay/project-punch",
+      "cardPath": "<dir>/netplay/project-punch/sd.raw",
+      "installed": null,
+      "latest": null,
+      "latestError": "GitHub answered HTTP 404",
+      "needsCard": true,
+      "upToDate": false,
+      "downloadBytes": 0,
+      "job": null,
+      "running": false,
+      "error": null
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "removeCardWithEmissaryLinks",
+     "<dir>/netplay/project-punch/sd.raw"
+    ]
+   ],
+   "fetched": [],
+   "log": [
+    "warn (dolphin/project_punch): Project Punch: removed <dir>/netplay/project-punch"
+   ]
+  },
+  {
+   "channel": "projectPunch_play",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "error": "Error: Project Punch is not downloaded.",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_play",
+   "name": "payload null",
+   "payload": null,
+   "error": "Error: Project Punch is not downloaded.",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_play",
+   "name": "payload 5",
+   "payload": 5,
+   "error": "Error: Project Punch is not downloaded.",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_play",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "error": "Error: Project Punch is not downloaded.",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_play",
+   "name": "payload []",
+   "payload": [],
+   "error": "Error: Project Punch is not downloaded.",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_play",
+   "name": "payload true",
+   "payload": true,
+   "error": "Error: Project Punch is not downloaded.",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_play",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "Error: Project Punch is not downloaded.",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_play",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "error": "Error: Project Punch is not downloaded.",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_play",
+   "name": "payload {}",
+   "payload": {},
+   "error": "Error: Project Punch is not downloaded.",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_play",
+   "name": "extra field",
+   "payload": {
+    "extra": 1
+   },
+   "error": "Error: Project Punch is not downloaded.",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  },
+  {
+   "channel": "projectPunch_play",
+   "name": "extra BigInt",
+   "payload": {
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "Error: Project Punch is not downloaded.",
+   "events": [],
+   "calls": [],
+   "fetched": [],
+   "log": []
+  }
+ ]
+}

@@ -1,0 +1,131 @@
+{
+ "cases": [
+  {
+   "name": "folder.iso",
+   "checkIsoHeader": {
+    "message": "EISDIR: illegal operation on a directory, read",
+    "stack": "Error: EISDIR: illegal operation on a directory, read",
+    "code": "EISDIR",
+    "errno": -4068,
+    "syscall": "read",
+    "path": null,
+    "keys": [
+     "errno",
+     "code",
+     "syscall"
+    ]
+   },
+   "verifyIsoDetailed": {
+    "message": "EISDIR: illegal operation on a directory, read",
+    "stack": "Error: EISDIR: illegal operation on a directory, read",
+    "code": "EISDIR",
+    "errno": -4068,
+    "syscall": "read",
+    "path": null,
+    "keys": [
+     "errno",
+     "code",
+     "syscall"
+    ]
+   },
+   "verifyIsoCached": {
+    "message": "EISDIR: illegal operation on a directory, read",
+    "stack": "Error: EISDIR: illegal operation on a directory, read",
+    "code": "EISDIR",
+    "errno": -4068,
+    "syscall": "read",
+    "path": null,
+    "keys": [
+     "errno",
+     "code",
+     "syscall"
+    ]
+   }
+  },
+  {
+   "name": "missing.iso",
+   "checkIsoHeader": {
+    "message": "ENOENT: no such file or directory, open '%DIR%missing.iso'",
+    "stack": "Error: ENOENT: no such file or directory, open '%DIR%missing.iso'",
+    "code": "ENOENT",
+    "errno": -4058,
+    "syscall": "open",
+    "path": "%DIR%missing.iso",
+    "keys": [
+     "errno",
+     "code",
+     "syscall",
+     "path"
+    ]
+   },
+   "verifyIsoDetailed": {
+    "message": "Error verifying ISO: File %DIR%missing.iso does not exist",
+    "stack": "Error: Error verifying ISO: File %DIR%missing.iso does not exist",
+    "code": null,
+    "errno": null,
+    "syscall": null,
+    "path": null,
+    "keys": []
+   },
+   "verifyIsoCached": {
+    "message": "ENOENT: no such file or directory, stat '%DIR%missing.iso'",
+    "stack": "Error: ENOENT: no such file or directory, stat '%DIR%missing.iso'",
+    "code": "ENOENT",
+    "errno": -4058,
+    "syscall": "stat",
+    "path": "%DIR%missing.iso",
+    "keys": [
+     "errno",
+     "code",
+     "syscall",
+     "path"
+    ]
+   }
+  },
+  {
+   "name": "locked.iso",
+   "checkIsoHeader": {
+    "message": "EBUSY: resource busy or locked, open '%DIR%locked.iso'",
+    "stack": "Error: EBUSY: resource busy or locked, open '%DIR%locked.iso'",
+    "code": "EBUSY",
+    "errno": -4082,
+    "syscall": "open",
+    "path": "%DIR%locked.iso",
+    "keys": [
+     "errno",
+     "code",
+     "syscall",
+     "path"
+    ]
+   },
+   "verifyIsoDetailed": {
+    "message": "EBUSY: resource busy or locked, open '%DIR%locked.iso'",
+    "stack": "Error: EBUSY: resource busy or locked, open '%DIR%locked.iso'",
+    "code": "EBUSY",
+    "errno": -4082,
+    "syscall": "open",
+    "path": "%DIR%locked.iso",
+    "keys": [
+     "errno",
+     "code",
+     "syscall",
+     "path"
+    ]
+   },
+   "verifyIsoCached": {
+    "message": "EBUSY: resource busy or locked, open '%DIR%locked.iso'",
+    "stack": "Error: EBUSY: resource busy or locked, open '%DIR%locked.iso'",
+    "code": "EBUSY",
+    "errno": -4082,
+    "syscall": "open",
+    "path": "%DIR%locked.iso",
+    "keys": [
+     "errno",
+     "code",
+     "syscall",
+     "path"
+    ]
+   }
+  }
+ ]
+}

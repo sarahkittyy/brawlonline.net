@@ -1,0 +1,50 @@
+[package]
+name = "ppo-main"
+description = "The main module's services: the disc image check, network diagnostics, the logs zip, the GPU and hang watchers, the launcher's own update, and the module's endpoints"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-core.workspace = true
+ppo-ipc.workspace = true
+ppo-common = { path = "../common" }
+ppo-dolphin-base = { path = "../dolphin_base" }
+ppo-platform = { path = "../platform" }
+# JSON.parse as V8 does it, with its messages (the signature check reads PowerShell's answer with it).
+ppo-settings = { path = "../settings" }
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+crc32fast = "1"
+flate2 = "1"
+getrandom = "0.3"
+regex = "1"
+socket2 = "0.6"
+url = "2"
+# The update engine (electron-updater's rules): the feed and the download as Chromium's net writes them
+# (net.request in the session "electron-updater").
+ppo-http = { path = "../http" }
+sha1 = "0.10"
+sha2 = "0.10"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+
+# The stand-in program put where wevtutil, powershell and tracert would be (tests/spawn.rs): ppo-common's
+# node_probe, built here so that this crate's tests have it. Never a real program.
+[[bin]]
+name = "ppo-main-probe"
+path = "../common/node_probe/main.rs"
+test = false
+doctest = false
+bench = false

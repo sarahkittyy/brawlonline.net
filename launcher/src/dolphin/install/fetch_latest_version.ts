@@ -24,7 +24,7 @@ const log = electronLog.scope("dolphin/fetchLatestVersion");
  * To enable updates later: serve `GET /v1/dolphin/latest?purpose=&beta=` from the
  * accounts service (backend-design.md section 2.4) returning this shape, call it
  * here, and DolphinManager will download and install it with the existing
- * installers in this folder (download.ts, windows.ts, macos.ts, linux.ts).
+ * installers (src-tauri/crates/dolphin_install: download.rs, windows.rs, macos.rs, linux.rs).
  */
 export async function fetchLatestVersion(
   dolphinType: DolphinLaunchType,

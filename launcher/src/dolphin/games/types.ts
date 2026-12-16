@@ -74,7 +74,7 @@ export type CatalogGame = {
     index: StoreFile & { sha256: string };
     /** Our store's pack, in parts; none when the store does not serve the game. */
     parts: StoreFile[];
-    /** The card as its files (card_files.ts): what a download is made from where the catalog has it, so an update
+    /** The card as its files (dolphin_games' card_files.rs): what a download is made from where the catalog has it, so an update
      * fetches the files that changed wherever they are on the card. */
     files?: StoreFile & { sha256: string };
     /** Our store's packs of its pieces (also older releases' packs: releases share them); absent when the store
@@ -123,7 +123,7 @@ export function gameDownloadBytes(game: CatalogGame): number {
 /**
  * A picture for a mod the player added themselves: the catalog's `icons`, so a picture is added or changed without
  * a launcher release. Told by its SD card (`card`, the card's root as rooms compare it), or else by its launcher
- * file's SHA-256 (`launcher`, as known_builds.ts names mods). The card says more: REX Raturdays TE boots with the
+ * file's SHA-256 (`launcher`, as dolphin_mods' known_builds.rs names mods). The card says more: REX Raturdays TE boots with the
  * very file REX's offline build does, and only their cards differ, so a rule with a card comes before one with a
  * launcher alone.
  */

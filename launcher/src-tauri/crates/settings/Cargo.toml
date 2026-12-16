@@ -1,0 +1,27 @@
+[package]
+name = "ppo-settings"
+description = "The launcher's settings: the Settings file in the profile folder (electron-settings' JSON format), the manager every module reads and changes them through, and the page's endpoints"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-core.workspace = true
+ppo-ipc.workspace = true
+ppo-common = { path = "../common" }
+# DolphinLaunchType, the installations' trait (setup.rs), Node's path.join and dirname.
+ppo-dolphin-base = { path = "../dolphin_base" }
+# changelog_version's LaunchVersionSettings, which the SettingsManager is.
+ppo-platform = { path = "../platform" }
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+# An object's keys in JavaScript's order.
+indexmap = "2"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+# The larger golden files are gzipped.
+flate2 = "1"

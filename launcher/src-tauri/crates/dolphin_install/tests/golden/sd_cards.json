@@ -1,0 +1,2700 @@
+{
+ "clock": 1790858096789,
+ "sourceTime": 1790000000,
+ "steps": [
+  {
+   "name": "cards",
+   "cards": [
+    {
+     "path": "fat16.raw",
+     "kind": "file",
+     "size": 2597376,
+     "sha256": "e5034e1239a25d7bf4bab36469ebdd29cba724744689d494870067b10ebed641"
+    },
+    {
+     "path": "full.raw",
+     "kind": "file",
+     "size": 34340864,
+     "sha256": "95a822ff9c35ca31492016f4a599fb2e4c26964b8592da79a0eeeac08ab07fb4"
+    },
+    {
+     "path": "garbage.raw",
+     "kind": "file",
+     "size": 4096,
+     "sha256": "19d955f76b1158ce08c60ace2de01211faee0881a53264b0e7fd033f700fdaa1"
+    },
+    {
+     "path": "names.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "dd928bb63a2addc8240ef156767f7a9e1b7b26e8f3ecd4120db5edc29d30e9f2"
+    },
+    {
+     "path": "plain.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "080f02e704c1a8b733fb2d1d25b1d0c40f7839f5e8fe6a2ae5149d9c3e7c256b"
+    },
+    {
+     "path": "wide.raw",
+     "kind": "file",
+     "size": 288345088,
+     "sha256": "09d325258f6d4f2d872f3c114dfaa8198ae0c2c5879081397e14049d750cc4a4"
+    }
+   ]
+  },
+  {
+   "name": "install: fresh copy",
+   "result": {
+    "image": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "copied"
+   },
+   "logs": [
+    "Copying the SD card <root>\\install\\a\\User\\Wii\\sd.raw to <root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "SD card copied in 0.0 s, patched; 0.0 s in all"
+   ],
+   "progress": [
+    [
+     0,
+     34336768
+    ],
+    [
+     8388608,
+     34336768
+    ],
+    [
+     16777216,
+     34336768
+    ],
+    [
+     25165824,
+     34336768
+    ],
+    [
+     33554432,
+     34336768
+    ],
+    [
+     34336768,
+     34336768
+    ]
+   ],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "5992da094f3fefb72a09911129c892e21ce741217162e37efdf083da91ef2f5f"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: unchanged",
+   "result": {
+    "image": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "unchanged"
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "5992da094f3fefb72a09911129c892e21ce741217162e37efdf083da91ef2f5f"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: another plugin",
+   "result": {
+    "image": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "replaced"
+   },
+   "logs": [
+    "SD card plugin replaced: /Project+/pf/plugins/PPOnline.rel (5573a71cffba)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "92f0ecbedf2609d47a057b5c52978bb5487ea20563684f2b9795cf2b4ff1b40b"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: the plugin on the copy changed",
+   "result": {
+    "image": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "repaired"
+   },
+   "logs": [
+    "The plugin on <root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw does not match (6cb118e2e4961e3c54bbecf8729e605d67caceb575914a5639955994228f1785); rewriting it",
+    "SD card plugin repaired: /Project+/pf/plugins/PPOnline.rel (5573a71cffba)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "92f0ecbedf2609d47a057b5c52978bb5487ea20563684f2b9795cf2b4ff1b40b"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: with files",
+   "result": {
+    "image": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "replaced"
+   },
+   "logs": [
+    "SD card plugin replaced: /Project+/pf/plugins/PPOnline.rel (5573a71cffba)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"562a6647d272fce34e57994f7b39af96ae268f717f7e9b0c597f9cad0e74ea93\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/Ünïcode extra file.gct\",\n      \"sha256\": \"011df375921c6182cf472a4ebdaa39a874be807c701b5e4eeaf927b9263fedae\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "1a92631aaabd6a2924fa4965b9034d9bbdcef4a66578da8950b4040c96643d75"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"562a6647d272fce34e57994f7b39af96ae268f717f7e9b0c597f9cad0e74ea93\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/Ünïcode extra file.gct\",\n      \"sha256\": \"011df375921c6182cf472a4ebdaa39a874be807c701b5e4eeaf927b9263fedae\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: files unchanged",
+   "result": {
+    "image": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "unchanged"
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"562a6647d272fce34e57994f7b39af96ae268f717f7e9b0c597f9cad0e74ea93\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/Ünïcode extra file.gct\",\n      \"sha256\": \"011df375921c6182cf472a4ebdaa39a874be807c701b5e4eeaf927b9263fedae\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "1a92631aaabd6a2924fa4965b9034d9bbdcef4a66578da8950b4040c96643d75"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"562a6647d272fce34e57994f7b39af96ae268f717f7e9b0c597f9cad0e74ea93\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/Ünïcode extra file.gct\",\n      \"sha256\": \"011df375921c6182cf472a4ebdaa39a874be807c701b5e4eeaf927b9263fedae\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: a file on the copy changed",
+   "result": {
+    "image": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "repaired"
+   },
+   "logs": [
+    "/Project+/codes/Ünïcode extra file.gct on <root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw does not match (d86cf0d258bf7b8679659b507a520922531e0fb10627c84057317201ff43feb7); rewriting it",
+    "SD card plugin repaired: /Project+/pf/plugins/PPOnline.rel (5573a71cffba)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"562a6647d272fce34e57994f7b39af96ae268f717f7e9b0c597f9cad0e74ea93\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/Ünïcode extra file.gct\",\n      \"sha256\": \"011df375921c6182cf472a4ebdaa39a874be807c701b5e4eeaf927b9263fedae\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "1a92631aaabd6a2924fa4965b9034d9bbdcef4a66578da8950b4040c96643d75"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"562a6647d272fce34e57994f7b39af96ae268f717f7e9b0c597f9cad0e74ea93\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/Ünïcode extra file.gct\",\n      \"sha256\": \"011df375921c6182cf472a4ebdaa39a874be807c701b5e4eeaf927b9263fedae\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: files dropped",
+   "result": {
+    "image": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "replaced"
+   },
+   "logs": [
+    "SD card copy: /Project+/codes/netplay.gct is the card's own again",
+    "SD card plugin replaced: /Project+/pf/plugins/PPOnline.rel (5573a71cffba)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "1e3067fed28edb2084850eea1b3e6ffae4d9692152fe55c90a1b23aeb267ea5b"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: another plugin path",
+   "result": {
+    "image": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "replaced"
+   },
+   "logs": [
+    "SD card plugin replaced: /Project+/pf/plugins/Other Name.rel (5573a71cffba)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/Other Name.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "4a6dc796ee7d49aeae5cb1974069592106f0a32b65c186f0dbea94e47b296a3c"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/Other Name.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "in use: up to date",
+   "result": {
+    "image": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "unchanged"
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/Other Name.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "4a6dc796ee7d49aeae5cb1974069592106f0a32b65c186f0dbea94e47b296a3c"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/Other Name.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "in use: plugin changed",
+   "error": {
+    "class": "SdCardInUseError",
+    "message": "The SD card copy <root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw needs an update, but another Dolphin has it open (the plugin changed).",
+    "code": null
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/Other Name.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "4a6dc796ee7d49aeae5cb1974069592106f0a32b65c186f0dbea94e47b296a3c"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/Other Name.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "in use: files changed",
+   "error": {
+    "class": "SdCardInUseError",
+    "message": "The SD card copy <root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw needs an update, but another Dolphin has it open (its netplay files changed).",
+    "code": null
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/Other Name.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "4a6dc796ee7d49aeae5cb1974069592106f0a32b65c186f0dbea94e47b296a3c"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/Other Name.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "in use: the source card changed",
+   "error": {
+    "class": "SdCardInUseError",
+    "message": "The SD card copy <root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw needs an update, but another Dolphin has it open (the source card changed).",
+    "code": null
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/Other Name.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "4a6dc796ee7d49aeae5cb1974069592106f0a32b65c186f0dbea94e47b296a3c"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"5573a71cffbaf2d5862b97ceb131aae1b8533cbc4cb4d04e9142ecc3022a259c\",\n    \"size\": 40000,\n    \"sdPath\": \"/Project+/pf/plugins/Other Name.rel\",\n    \"from\": \"plugin-2.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: the source card changed",
+   "result": {
+    "image": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "copied"
+   },
+   "logs": [
+    "Copying the SD card <root>\\install\\a\\User\\Wii\\sd.raw to <root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "SD card copied in 0.0 s, patched; 0.0 s in all"
+   ],
+   "progress": [
+    [
+     0,
+     34336768
+    ],
+    [
+     8388608,
+     34336768
+    ],
+    [
+     16777216,
+     34336768
+    ],
+    [
+     25165824,
+     34336768
+    ],
+    [
+     33554432,
+     34336768
+    ],
+    [
+     34336768,
+     34336768
+    ]
+   ],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "5992da094f3fefb72a09911129c892e21ce741217162e37efdf083da91ef2f5f"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: the copy is short",
+   "result": {
+    "image": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "copied"
+   },
+   "logs": [
+    "The SD card copy <root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw has 34336256 bytes, its card 34336768; copying it again",
+    "Copying the SD card <root>\\install\\a\\User\\Wii\\sd.raw to <root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "SD card copied in 0.0 s, patched; 0.0 s in all"
+   ],
+   "progress": [
+    [
+     0,
+     34336768
+    ],
+    [
+     8388608,
+     34336768
+    ],
+    [
+     16777216,
+     34336768
+    ],
+    [
+     25165824,
+     34336768
+    ],
+    [
+     33554432,
+     34336768
+    ],
+    [
+     34336768,
+     34336768
+    ]
+   ],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "5992da094f3fefb72a09911129c892e21ce741217162e37efdf083da91ef2f5f"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: a variant",
+   "result": {
+    "image": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "copied"
+   },
+   "logs": [
+    "Copying the SD card <root>\\install\\a\\User\\Wii\\sd.raw to <root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "SD card copied in 0.0 s, patched; 0.0 s in all"
+   ],
+   "progress": [
+    [
+     0,
+     34336768
+    ],
+    [
+     8388608,
+     34336768
+    ],
+    [
+     16777216,
+     34336768
+    ],
+    [
+     25165824,
+     34336768
+    ],
+    [
+     33554432,
+     34336768
+    ],
+    [
+     34336768,
+     34336768
+    ]
+   ],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"variant\": \"pplus-2.29\",\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "8e0373bddc18fc1b3dea79c46c37a43734d56e0fc49c1139aee7ca071d0c7f83"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"variant\": \"pplus-2.29\",\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: the variant again",
+   "result": {
+    "image": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "unchanged"
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"variant\": \"pplus-2.29\",\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "8e0373bddc18fc1b3dea79c46c37a43734d56e0fc49c1139aee7ca071d0c7f83"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"variant\": \"pplus-2.29\",\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: a variant that fails",
+   "error": {
+    "class": "Error",
+    "message": "the variant failed",
+    "code": null
+   },
+   "logs": [
+    "Copying the SD card <root>\\install\\a\\User\\Wii\\sd.raw to <root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw"
+   ],
+   "progress": [
+    [
+     0,
+     34336768
+    ],
+    [
+     8388608,
+     34336768
+    ],
+    [
+     16777216,
+     34336768
+    ],
+    [
+     25165824,
+     34336768
+    ],
+    [
+     33554432,
+     34336768
+    ],
+    [
+     34336768,
+     34336768
+    ]
+   ],
+   "tree": [],
+   "manifestText": null
+  },
+  {
+   "name": "install: an unreadable manifest",
+   "result": {
+    "image": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\a\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "copied"
+   },
+   "logs": [
+    "Copying the SD card <root>\\install\\a\\User\\Wii\\sd.raw to <root>\\install\\a\\userData\\netplay\\pponline-sd\\sd.raw",
+    "SD card copied in 0.0 s, patched; 0.0 s in all"
+   ],
+   "progress": [
+    [
+     0,
+     34336768
+    ],
+    [
+     8388608,
+     34336768
+    ],
+    [
+     16777216,
+     34336768
+    ],
+    [
+     25165824,
+     34336768
+    ],
+    [
+     33554432,
+     34336768
+    ],
+    [
+     34336768,
+     34336768
+    ]
+   ],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "5992da094f3fefb72a09911129c892e21ce741217162e37efdf083da91ef2f5f"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: in use, no copy",
+   "error": {
+    "class": "SdCardInUseError",
+    "message": "The SD card copy <root>\\install\\a\\elsewhere\\sd.raw needs an update, but another Dolphin has it open (no copy).",
+    "code": null
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "5992da094f3fefb72a09911129c892e21ce741217162e37efdf083da91ef2f5f"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: no room",
+   "error": {
+    "class": "DiskSpaceError",
+    "message": "Not enough disk space on <drive> for the SD card copy: 244 MB needed, 1 MB free. Free up space on <drive>, then restart the launcher.",
+    "code": null
+   },
+   "logs": [
+    "Copying the SD card <root>\\install\\a\\User\\Wii\\sd.raw to <root>\\install\\a\\small\\sd.raw"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "5992da094f3fefb72a09911129c892e21ce741217162e37efdf083da91ef2f5f"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: a clone",
+   "result": {
+    "image": "<root>\\install\\a\\cloned\\sd.raw",
+    "manifest": "<root>\\install\\a\\cloned\\manifest.json",
+    "action": "copied"
+   },
+   "logs": [
+    "Copying the SD card <root>\\install\\a\\User\\Wii\\sd.raw to <root>\\install\\a\\cloned\\sd.raw",
+    "SD card cloned in 0.0 s, patched; 0.0 s in all"
+   ],
+   "progress": [
+    [
+     34336768,
+     34336768
+    ]
+   ],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "5992da094f3fefb72a09911129c892e21ce741217162e37efdf083da91ef2f5f"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: inside the template",
+   "error": {
+    "class": "SdCardError",
+    "message": "Refusing to modify <root>\\install\\a\\template-user\\copy\\sd.raw: it is the user's original SD card or template (<root>\\install\\a\\template-user).",
+    "code": null
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "5992da094f3fefb72a09911129c892e21ce741217162e37efdf083da91ef2f5f"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: the copy is the source",
+   "error": {
+    "class": "SdCardError",
+    "message": "Refusing to modify <root>\\install\\a\\User\\Wii\\sd.raw: it is the user's original SD card or template (<root>\\install\\a\\User\\Wii\\sd.raw).",
+    "code": null
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "5992da094f3fefb72a09911129c892e21ce741217162e37efdf083da91ef2f5f"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "install: no source card",
+   "error": {
+    "class": "SdCardError",
+    "message": "The Project+ SD card was not found at <root>\\install\\a\\missing.raw.",
+    "code": null
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "5992da094f3fefb72a09911129c892e21ce741217162e37efdf083da91ef2f5f"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\a\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000060000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "names: fresh copy",
+   "result": {
+    "image": "<root>\\install\\b\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\b\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "copied"
+   },
+   "logs": [
+    "Copying the SD card <root>\\install\\b\\User\\Wii\\sd.raw to <root>\\install\\b\\userData\\netplay\\pponline-sd\\sd.raw",
+    "SD card <root>\\install\\b\\userData\\netplay\\pponline-sd\\sd.raw.partial already had FAT problems before patching: 1 allocated clusters are not reachable (lost chains)",
+    "SD card copied in 0.0 s, patched; 0.0 s in all"
+   ],
+   "progress": [
+    [
+     0,
+     34336768
+    ],
+    [
+     8388608,
+     34336768
+    ],
+    [
+     16777216,
+     34336768
+    ],
+    [
+     25165824,
+     34336768
+    ],
+    [
+     33554432,
+     34336768
+    ],
+    [
+     34336768,
+     34336768
+    ]
+   ],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\b\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "32efa6e9aea196b9b6a5f8c210681e270b79dcca08cd0e5418219929a7eea825"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\b\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "names: with files",
+   "result": {
+    "image": "<root>\\install\\b\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\b\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "replaced"
+   },
+   "logs": [
+    "SD card <root>\\install\\b\\userData\\netplay\\pponline-sd\\sd.raw already had FAT problems before patching: 1 allocated clusters are not reachable (lost chains)",
+    "SD card <root>\\install\\b\\userData\\netplay\\pponline-sd\\sd.raw already had FAT problems before patching: 1 allocated clusters are not reachable (lost chains)",
+    "SD card plugin replaced: /Project+/pf/plugins/PPOnline.rel (54283da71471)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\b\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/pf/fighter/日本語/ファイル.txt\",\n      \"sha256\": \"d6a72136c605fe8bbe1d86df83226127a7446049085e58fc461e0b6c5b38990e\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "406d3beae83cb7641b4b92f668cbfae33a3947b6a6bc3c8491ec186b9fd4f3ed"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\b\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/pf/fighter/日本語/ファイル.txt\",\n      \"sha256\": \"d6a72136c605fe8bbe1d86df83226127a7446049085e58fc461e0b6c5b38990e\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "names: files dropped",
+   "result": {
+    "image": "<root>\\install\\b\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\b\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "replaced"
+   },
+   "logs": [
+    "SD card <root>\\install\\b\\userData\\netplay\\pponline-sd\\sd.raw already had FAT problems before patching: 1 allocated clusters are not reachable (lost chains)",
+    "SD card <root>\\install\\b\\userData\\netplay\\pponline-sd\\sd.raw already had FAT problems before patching: 1 allocated clusters are not reachable (lost chains)",
+    "SD card copy: /Project+/pf/fighter/日本語/ファイル.txt is the card's own again",
+    "SD card plugin replaced: /Project+/pf/plugins/PPOnline.rel (54283da71471)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\b\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "88546a80c6988bf76a512a1d140b7aba27e239633e217d038dfbae379887367d"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\b\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34336768,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "full: fresh copy, replays pruned",
+   "result": {
+    "image": "<root>\\install\\f\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\f\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "copied"
+   },
+   "logs": [
+    "Copying the SD card <root>\\install\\f\\User\\Wii\\sd.raw to <root>\\install\\f\\userData\\netplay\\pponline-sd\\sd.raw",
+    "SD card <root>\\install\\f\\userData\\netplay\\pponline-sd\\sd.raw.partial had little free space: deleted 1 of P+'s oldest replays, 1.5 MB free now",
+    "SD card copied in 0.0 s, patched; 0.0 s in all"
+   ],
+   "progress": [
+    [
+     0,
+     34340864
+    ],
+    [
+     8388608,
+     34340864
+    ],
+    [
+     16777216,
+     34340864
+    ],
+    [
+     25165824,
+     34340864
+    ],
+    [
+     33554432,
+     34340864
+    ],
+    [
+     34340864,
+     34340864
+    ]
+   ],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\f\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34340864,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34340864,
+     "sha256": "18dbc9a380213702786096694c1a83ecfedc012a773856f6132afc0afec83100"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\f\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34340864,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "full: a plugin too large",
+   "error": {
+    "class": "FatError",
+    "message": "the SD card image is full",
+    "code": null
+   },
+   "logs": [
+    "SD card <root>\\install\\f\\userData\\netplay\\pponline-sd\\sd.raw had little free space: deleted 2 of P+'s oldest replays, 2.4 MB free now",
+    "Patching <root>\\install\\f\\userData\\netplay\\pponline-sd\\sd.raw in place failed (the SD card image is full); recreating it",
+    "Copying the SD card <root>\\install\\f\\User\\Wii\\sd.raw to <root>\\install\\f\\userData\\netplay\\pponline-sd\\sd.raw",
+    "SD card <root>\\install\\f\\userData\\netplay\\pponline-sd\\sd.raw.partial had little free space: deleted 3 of P+'s oldest replays, 2.4 MB free now"
+   ],
+   "progress": [
+    [
+     0,
+     34340864
+    ],
+    [
+     8388608,
+     34340864
+    ],
+    [
+     16777216,
+     34340864
+    ],
+    [
+     25165824,
+     34340864
+    ],
+    [
+     33554432,
+     34340864
+    ],
+    [
+     34340864,
+     34340864
+    ]
+   ],
+   "tree": [],
+   "manifestText": null
+  },
+  {
+   "name": "full: pruned to nothing",
+   "result": {
+    "image": "<root>\\install\\f\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\f\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "copied"
+   },
+   "logs": [
+    "Copying the SD card <root>\\install\\f\\User\\Wii\\sd.raw to <root>\\install\\f\\userData\\netplay\\pponline-sd\\sd.raw",
+    "SD card <root>\\install\\f\\userData\\netplay\\pponline-sd\\sd.raw.partial had little free space: deleted 3 of P+'s oldest replays, 2.4 MB free now",
+    "SD card copied in 0.0 s, patched; 0.0 s in all"
+   ],
+   "progress": [
+    [
+     0,
+     34340864
+    ],
+    [
+     8388608,
+     34340864
+    ],
+    [
+     16777216,
+     34340864
+    ],
+    [
+     25165824,
+     34340864
+    ],
+    [
+     33554432,
+     34340864
+    ],
+    [
+     34340864,
+     34340864
+    ]
+   ],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\f\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34340864,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"1094d79a2df85517f2d4a416d2fdd481a44185ad741c227b895aea4d4fc73a79\",\n    \"size\": 600000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-4.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34340864,
+     "sha256": "14a30bb6173b2475b02dc84cef219e889c0495ffddae74d61dd5095250c8d3cc"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\f\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 34340864,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"1094d79a2df85517f2d4a416d2fdd481a44185ad741c227b895aea4d4fc73a79\",\n    \"size\": 600000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-4.rel\"\n  },\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "fat16: not FAT32",
+   "error": {
+    "class": "FatError",
+    "message": "no FAT32 volume found",
+    "code": null
+   },
+   "logs": [
+    "Copying the SD card <root>\\install\\s16\\User\\Wii\\sd.raw to <root>\\install\\s16\\userData\\netplay\\pponline-sd\\sd.raw",
+    "Could not delete P+'s old replays on <root>\\install\\s16\\userData\\netplay\\pponline-sd\\sd.raw.partial: no FAT32 volume found"
+   ],
+   "progress": [
+    [
+     0,
+     2597376
+    ],
+    [
+     2597376,
+     2597376
+    ]
+   ],
+   "tree": [],
+   "manifestText": null
+  },
+  {
+   "name": "wide: fresh copy",
+   "result": {
+    "image": "<root>\\install\\w\\userData\\netplay\\pponline-sd\\sd.raw",
+    "manifest": "<root>\\install\\w\\userData\\netplay\\pponline-sd\\manifest.json",
+    "action": "copied"
+   },
+   "logs": [
+    "Copying the SD card <root>\\install\\w\\User\\Wii\\sd.raw to <root>\\install\\w\\userData\\netplay\\pponline-sd\\sd.raw",
+    "SD card copied in 0.0 s, patched; 0.0 s in all"
+   ],
+   "progress": [
+    [
+     0,
+     288345088
+    ],
+    [
+     8388608,
+     288345088
+    ],
+    [
+     16777216,
+     288345088
+    ],
+    [
+     25165824,
+     288345088
+    ],
+    [
+     33554432,
+     288345088
+    ],
+    [
+     41943040,
+     288345088
+    ],
+    [
+     50331648,
+     288345088
+    ],
+    [
+     58720256,
+     288345088
+    ],
+    [
+     67108864,
+     288345088
+    ],
+    [
+     75497472,
+     288345088
+    ],
+    [
+     83886080,
+     288345088
+    ],
+    [
+     92274688,
+     288345088
+    ],
+    [
+     100663296,
+     288345088
+    ],
+    [
+     109051904,
+     288345088
+    ],
+    [
+     117440512,
+     288345088
+    ],
+    [
+     125829120,
+     288345088
+    ],
+    [
+     134217728,
+     288345088
+    ],
+    [
+     142606336,
+     288345088
+    ],
+    [
+     150994944,
+     288345088
+    ],
+    [
+     159383552,
+     288345088
+    ],
+    [
+     167772160,
+     288345088
+    ],
+    [
+     176160768,
+     288345088
+    ],
+    [
+     184549376,
+     288345088
+    ],
+    [
+     192937984,
+     288345088
+    ],
+    [
+     201326592,
+     288345088
+    ],
+    [
+     209715200,
+     288345088
+    ],
+    [
+     218103808,
+     288345088
+    ],
+    [
+     226492416,
+     288345088
+    ],
+    [
+     234881024,
+     288345088
+    ],
+    [
+     243269632,
+     288345088
+    ],
+    [
+     251658240,
+     288345088
+    ],
+    [
+     260046848,
+     288345088
+    ],
+    [
+     268435456,
+     288345088
+    ],
+    [
+     276824064,
+     288345088
+    ],
+    [
+     285212672,
+     288345088
+    ],
+    [
+     288345088,
+     288345088
+    ]
+   ],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\w\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 288345088,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"562a6647d272fce34e57994f7b39af96ae268f717f7e9b0c597f9cad0e74ea93\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 288345088,
+     "sha256": "a8f9c840412f8ca3c71cff62122fe25377e8d6c9ee6379a069666f3f22989426"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\w\\\\User\\\\Wii\\\\sd.raw\",\n    \"size\": 288345088,\n    \"mtimeMs\": 1790000000000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"562a6647d272fce34e57994f7b39af96ae268f717f7e9b0c597f9cad0e74ea93\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "garbage: not a card",
+   "error": {
+    "class": "FatError",
+    "message": "no FAT32 volume found",
+    "code": null
+   },
+   "logs": [
+    "Copying the SD card <root>\\install\\g\\User\\Wii\\sd.raw to <root>\\install\\g\\userData\\netplay\\pponline-sd\\sd.raw",
+    "Could not delete P+'s old replays on <root>\\install\\g\\userData\\netplay\\pponline-sd\\sd.raw.partial: no FAT32 volume found"
+   ],
+   "progress": [
+    [
+     0,
+     4096
+    ],
+    [
+     4096,
+     4096
+    ]
+   ],
+   "tree": [],
+   "manifestText": null
+  },
+  {
+   "name": "loadPlugin: no manifest",
+   "result": {
+    "sha256": "54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba",
+    "size": 18000,
+    "source": "<root>\\plugin\\PPOnline.rel"
+   },
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "loadPlugin: good",
+   "result": {
+    "sha256": "54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba",
+    "size": 18000,
+    "source": "<root>\\plugin\\PPOnline.rel"
+   },
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "loadPlugin: wrong size",
+   "error": {
+    "class": "SdCardError",
+    "message": "The online game plugin (<root>\\plugin\\PPOnline.rel) does not match its manifest. Reinstall the launcher.",
+    "code": null
+   },
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "loadPlugin: wrong hash",
+   "error": {
+    "class": "SdCardError",
+    "message": "The online game plugin (<root>\\plugin\\PPOnline.rel) does not match its manifest. Reinstall the launcher.",
+    "code": null
+   },
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "loadPlugin: hash not text",
+   "error": {
+    "class": "SdCardError",
+    "message": "The online game plugin (<root>\\plugin\\PPOnline.rel) does not match its manifest. Reinstall the launcher.",
+    "code": null
+   },
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "loadPlugin: not json",
+   "error": {
+    "class": "SdCardError",
+    "message": "The online game plugin's manifest (<root>\\plugin\\not json.json) is missing or unreadable.",
+    "code": null
+   },
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "loadPlugin: no binary, packaged",
+   "error": {
+    "class": "SdCardError",
+    "message": "The online game plugin was not found at <root>\\plugin\\none.rel. Reinstall the launcher.",
+    "code": null
+   },
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "loadPlugin: no binary, development",
+   "error": {
+    "class": "SdCardError",
+    "message": "The online game plugin was not found at <root>\\plugin\\none.rel. Build game-code/PPOnline or set PPO_PLUGIN_PATH.",
+    "code": null
+   },
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "loadPlugin: manifest missing",
+   "error": {
+    "class": "SdCardError",
+    "message": "The online game plugin's manifest (<root>\\plugin\\none.json) is missing or unreadable.",
+    "code": null
+   },
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "pruneGameReplays: enough room",
+   "result": {
+    "deleted": 0,
+    "freeBytes": 1020416
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34340864,
+     "sha256": "95a822ff9c35ca31492016f4a599fb2e4c26964b8592da79a0eeeac08ab07fb4"
+    }
+   ]
+  },
+  {
+   "name": "pruneGameReplays: two go",
+   "result": {
+    "deleted": 1,
+    "freeBytes": 1532416
+   },
+   "logs": [
+    "SD card <root>\\lone\\prune\\sd.raw had little free space: deleted 1 of P+'s oldest replays, 1.5 MB free now"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34340864,
+     "sha256": "dfcaa4de9982d7a4a896c63b4fabe27b37f50a80b18f0720fa376caf124d2ace"
+    }
+   ]
+  },
+  {
+   "name": "pruneGameReplays: protected",
+   "error": {
+    "class": "SdCardError",
+    "message": "Refusing to modify <root>\\lone\\prune\\sd.raw: it is the user's original SD card or template (<root>\\lone\\prune).",
+    "code": null
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34340864,
+     "sha256": "dfcaa4de9982d7a4a896c63b4fabe27b37f50a80b18f0720fa376caf124d2ace"
+    }
+   ]
+  },
+  {
+   "name": "pruneGameReplays: all go",
+   "result": {
+    "deleted": 2,
+    "freeBytes": 2556416
+   },
+   "logs": [
+    "SD card <root>\\lone\\prune\\sd.raw had little free space: deleted 2 of P+'s oldest replays, 2.4 MB free now"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34340864,
+     "sha256": "f9f8b133a66f68d1a95b86e6819fe89321e114caea3ae465a926059bd6e06105"
+    }
+   ]
+  },
+  {
+   "name": "pruneGameReplays: FAT16",
+   "error": {
+    "class": "FatError",
+    "message": "no FAT32 volume found",
+    "code": null
+   },
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "patchImage: a new file",
+   "result": null,
+   "logs": [
+    "SD card <root>\\lone\\patch\\sd.raw already had FAT problems before patching: 1 allocated clusters are not reachable (lost chains)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "f74f60a515ebb2ff48641eddd5716d762303d70af2b6cb201128abcb40c231c0"
+    }
+   ]
+  },
+  {
+   "name": "patchImage: removing and replacing",
+   "result": null,
+   "logs": [
+    "SD card <root>\\lone\\patch\\sd.raw already had FAT problems before patching: 1 allocated clusters are not reachable (lost chains)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "310884d41ce244e4b5a6c935b47d9fd7bb42a5e4e2c70819519d67914d352bc8"
+    }
+   ]
+  },
+  {
+   "name": "patchImage: protected",
+   "error": {
+    "class": "SdCardError",
+    "message": "Refusing to modify <root>\\lone\\patch\\sd.raw: it is the user's original SD card or template (<ROOT>\\LONE\\PATCH\\SD.RAW).",
+    "code": null
+   },
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "patchImage: a bad name",
+   "error": {
+    "class": "FatError",
+    "message": "invalid file name: \"bad*name.bin\"",
+    "code": null
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "4b34f987712542aeb34ebbb0208776e9b79eab946dd50b64a81827a2154f686b"
+    }
+   ]
+  },
+  {
+   "name": "patchImage: too large",
+   "error": {
+    "class": "FatError",
+    "message": "the SD card image is full",
+    "code": null
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "4b34f987712542aeb34ebbb0208776e9b79eab946dd50b64a81827a2154f686b"
+    }
+   ]
+  },
+  {
+   "name": "readFileHashFromImage: sd.raw /Project+/pf/plugins/New Plugin.rel",
+   "result": "752898a75ec89804c11ade99edcf7f2f8944fa650fe91942fd66e29232f276a2",
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "readFileHashFromImage: sd.raw /project+/PF/plugins/new plugin.REL",
+   "result": "752898a75ec89804c11ade99edcf7f2f8944fa650fe91942fd66e29232f276a2",
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "readFileHashFromImage: sd.raw /Project+/pf",
+   "result": null,
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "readFileHashFromImage: sd.raw /none",
+   "result": null,
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "readFileHashFromImage: names.raw /Project+/pf/fighter/日本語/ファイル.txt",
+   "result": "a0f83e9c657184dc40cd92198933956a77fcf47ee9aa581048b1dcdbb626fb81",
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "readFileHashFromImage: fat16.raw /Project+",
+   "result": null,
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "readFileHashFromImage: garbage.raw /x",
+   "result": null,
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "readFileHashFromImage: none.raw /x",
+   "result": null,
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "describeSdCard: plain.raw",
+   "result": "34336768 bytes, 2 fighter folders, unreadable or empty: empty",
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "describeSdCard: names.raw",
+   "result": "34336768 bytes, 2 fighter folders",
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "describeSdCard: full.raw",
+   "result": "34340864 bytes, not readable: FAT: not a directory: /Project+/pf/fighter",
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "describeSdCard: fat16.raw",
+   "result": "2597376 bytes, not readable: FAT: not a directory: /Project+/pf/fighter",
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "describeSdCard: garbage.raw",
+   "result": "4096 bytes, not readable: FAT: no MBR or boot sector signature",
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "describeSdCard: none.raw",
+   "result": "none",
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "statSdSource",
+   "result": {
+    "path": "<root>\\cards\\plain.raw",
+    "size": 34336768,
+    "mtimeMs": 1790000000000
+   },
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "statSdSource: none",
+   "result": null,
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "assertNotProtected: inside",
+   "error": {
+    "class": "SdCardError",
+    "message": "Refusing to modify <root>\\lone\\x\\y: it is the user's original SD card or template (<root>\\lone\\X).",
+    "code": null
+   },
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "assertNotProtected: same file",
+   "error": {
+    "class": "SdCardError",
+    "message": "Refusing to modify <root>\\lone\\patch\\sd.raw: it is the user's original SD card or template (<root>\\lone\\patch\\sd.raw).",
+    "code": null
+   },
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "assertNotProtected: beside",
+   "result": null,
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "relocatePatchedSdSource: not from it",
+   "result": false,
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "relocatePatchedSdSource: moved",
+   "result": true,
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "manifest.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\w\\\\Moved\\\\sd.raw\",\n    \"size\": 288345088,\n    \"mtimeMs\": 1790000005000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"562a6647d272fce34e57994f7b39af96ae268f717f7e9b0c597f9cad0e74ea93\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    },
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 288345088,
+     "sha256": "a8f9c840412f8ca3c71cff62122fe25377e8d6c9ee6379a069666f3f22989426"
+    }
+   ],
+   "manifestText": "{\n  \"version\": 1,\n  \"source\": {\n    \"path\": \"<root>\\\\install\\\\w\\\\Moved\\\\sd.raw\",\n    \"size\": 288345088,\n    \"mtimeMs\": 1790000005000\n  },\n  \"plugin\": {\n    \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\",\n    \"size\": 18000,\n    \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n    \"from\": \"plugin-1.rel\"\n  },\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"562a6647d272fce34e57994f7b39af96ae268f717f7e9b0c597f9cad0e74ea93\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "relocatePatchedSdSource: no manifest",
+   "result": false,
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "in place: written",
+   "result": {
+    "image": "<root>\\inplace\\i\\sd.raw",
+    "action": "written"
+   },
+   "logs": [
+    "SD card <root>\\inplace\\i\\sd.raw: wrote /Project+/pf/plugins/PPOnline.rel, wrote /Project+/codes/netplay.gct, wrote /Project+/Nouveau dossier/données.bin (written)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "4af2440c55f533cd131ff9a66db00299b77dd201e12058e656939e2cc5070412"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals/0.bin",
+     "kind": "file",
+     "size": 1200,
+     "sha256": "658f5f37861126ceceabb6d56b70f2a18a08f87b6cb34dbeda1dc9ae0db16060"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"a492b184a13a6cb8674081d81132dfbe03e2d5997e7a263ba0bcffb013724e09\"\n    },\n    {\n      \"sdPath\": \"/Project+/Nouveau dossier/données.bin\",\n      \"sha256\": \"8a47b2377a9e600deef56cfa81b1c02ee8dc1cfa4079951859305e2c7a3ffad6\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\"\n    },\n    {\n      \"sdPath\": \"/Project+/Nouveau dossier/données.bin\",\n      \"file\": null\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"a492b184a13a6cb8674081d81132dfbe03e2d5997e7a263ba0bcffb013724e09\"\n    },\n    {\n      \"sdPath\": \"/Project+/Nouveau dossier/données.bin\",\n      \"sha256\": \"8a47b2377a9e600deef56cfa81b1c02ee8dc1cfa4079951859305e2c7a3ffad6\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\"\n    },\n    {\n      \"sdPath\": \"/Project+/Nouveau dossier/données.bin\",\n      \"file\": null\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "in place: unchanged",
+   "result": {
+    "image": "<root>\\inplace\\i\\sd.raw",
+    "action": "unchanged"
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "4af2440c55f533cd131ff9a66db00299b77dd201e12058e656939e2cc5070412"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals/0.bin",
+     "kind": "file",
+     "size": 1200,
+     "sha256": "658f5f37861126ceceabb6d56b70f2a18a08f87b6cb34dbeda1dc9ae0db16060"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"a492b184a13a6cb8674081d81132dfbe03e2d5997e7a263ba0bcffb013724e09\"\n    },\n    {\n      \"sdPath\": \"/Project+/Nouveau dossier/données.bin\",\n      \"sha256\": \"8a47b2377a9e600deef56cfa81b1c02ee8dc1cfa4079951859305e2c7a3ffad6\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\"\n    },\n    {\n      \"sdPath\": \"/Project+/Nouveau dossier/données.bin\",\n      \"file\": null\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"a492b184a13a6cb8674081d81132dfbe03e2d5997e7a263ba0bcffb013724e09\"\n    },\n    {\n      \"sdPath\": \"/Project+/Nouveau dossier/données.bin\",\n      \"sha256\": \"8a47b2377a9e600deef56cfa81b1c02ee8dc1cfa4079951859305e2c7a3ffad6\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\"\n    },\n    {\n      \"sdPath\": \"/Project+/Nouveau dossier/données.bin\",\n      \"file\": null\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "in place: in use, unchanged",
+   "result": {
+    "image": "<root>\\inplace\\i\\sd.raw",
+    "action": "unchanged"
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "4af2440c55f533cd131ff9a66db00299b77dd201e12058e656939e2cc5070412"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals/0.bin",
+     "kind": "file",
+     "size": 1200,
+     "sha256": "658f5f37861126ceceabb6d56b70f2a18a08f87b6cb34dbeda1dc9ae0db16060"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"a492b184a13a6cb8674081d81132dfbe03e2d5997e7a263ba0bcffb013724e09\"\n    },\n    {\n      \"sdPath\": \"/Project+/Nouveau dossier/données.bin\",\n      \"sha256\": \"8a47b2377a9e600deef56cfa81b1c02ee8dc1cfa4079951859305e2c7a3ffad6\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\"\n    },\n    {\n      \"sdPath\": \"/Project+/Nouveau dossier/données.bin\",\n      \"file\": null\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"a492b184a13a6cb8674081d81132dfbe03e2d5997e7a263ba0bcffb013724e09\"\n    },\n    {\n      \"sdPath\": \"/Project+/Nouveau dossier/données.bin\",\n      \"sha256\": \"8a47b2377a9e600deef56cfa81b1c02ee8dc1cfa4079951859305e2c7a3ffad6\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\"\n    },\n    {\n      \"sdPath\": \"/Project+/Nouveau dossier/données.bin\",\n      \"file\": null\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "in place: in use, a change",
+   "error": {
+    "class": "SdCardInUseError",
+    "message": "The SD card <root>\\inplace\\i\\sd.raw needs a change, but another of our games has it open.",
+    "code": null
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "4af2440c55f533cd131ff9a66db00299b77dd201e12058e656939e2cc5070412"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals/0.bin",
+     "kind": "file",
+     "size": 1200,
+     "sha256": "658f5f37861126ceceabb6d56b70f2a18a08f87b6cb34dbeda1dc9ae0db16060"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"a492b184a13a6cb8674081d81132dfbe03e2d5997e7a263ba0bcffb013724e09\"\n    },\n    {\n      \"sdPath\": \"/Project+/Nouveau dossier/données.bin\",\n      \"sha256\": \"8a47b2377a9e600deef56cfa81b1c02ee8dc1cfa4079951859305e2c7a3ffad6\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\"\n    },\n    {\n      \"sdPath\": \"/Project+/Nouveau dossier/données.bin\",\n      \"file\": null\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"a492b184a13a6cb8674081d81132dfbe03e2d5997e7a263ba0bcffb013724e09\"\n    },\n    {\n      \"sdPath\": \"/Project+/Nouveau dossier/données.bin\",\n      \"sha256\": \"8a47b2377a9e600deef56cfa81b1c02ee8dc1cfa4079951859305e2c7a3ffad6\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\"\n    },\n    {\n      \"sdPath\": \"/Project+/Nouveau dossier/données.bin\",\n      \"file\": null\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "in place: one dropped",
+   "result": {
+    "image": "<root>\\inplace\\i\\sd.raw",
+    "action": "written"
+   },
+   "logs": [
+    "SD card <root>\\inplace\\i\\sd.raw: wrote /Project+/codes/netplay.gct (written)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "2ccefd4874988d32b16c530c5d4d592deb8d128575f185c6afbfab7b1d3cc6f2"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    },\n    {\n      \"sdPath\": \"/PROJECT+/nouveau dossier/DONNÉES.BIN\",\n      \"sha256\": \"8a47b2377a9e600deef56cfa81b1c02ee8dc1cfa4079951859305e2c7a3ffad6\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    },\n    {\n      \"sdPath\": \"/Project+/Nouveau dossier/données.bin\",\n      \"file\": null\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    },\n    {\n      \"sdPath\": \"/PROJECT+/nouveau dossier/DONNÉES.BIN\",\n      \"sha256\": \"8a47b2377a9e600deef56cfa81b1c02ee8dc1cfa4079951859305e2c7a3ffad6\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    },\n    {\n      \"sdPath\": \"/Project+/Nouveau dossier/données.bin\",\n      \"file\": null\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "in place: the card changed under us",
+   "result": {
+    "image": "<root>\\inplace\\i\\sd.raw",
+    "action": "written"
+   },
+   "logs": [
+    "/Project+/pf/plugins/PPOnline.rel on <root>\\inplace\\i\\sd.raw is not what was written there: left as it is",
+    "SD card <root>\\inplace\\i\\sd.raw: deleted /PROJECT+/nouveau dossier/DONNÉES.BIN, wrote /Project+/codes/netplay.gct (written)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "aec921ffdbf508296693f94c77dcc5681aead6a43fcf512f48c75724491b14bc"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals/0.bin",
+     "kind": "file",
+     "size": 1200,
+     "sha256": "658f5f37861126ceceabb6d56b70f2a18a08f87b6cb34dbeda1dc9ae0db16060"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"a492b184a13a6cb8674081d81132dfbe03e2d5997e7a263ba0bcffb013724e09\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"a492b184a13a6cb8674081d81132dfbe03e2d5997e7a263ba0bcffb013724e09\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "in place: restored",
+   "result": {
+    "image": "<root>\\inplace\\i\\sd.raw",
+    "action": "restored"
+   },
+   "logs": [
+    "SD card <root>\\inplace\\i\\sd.raw: wrote /Project+/codes/netplay.gct (restored)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "cf0eaec53738d2370599e3cf89176e18acb5bcb978cef8b4bb911db8f1245765"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [],\n  \"originals\": [],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [],\n  \"originals\": [],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "in place: restored again",
+   "result": {
+    "image": "<root>\\inplace\\i\\sd.raw",
+    "action": "unchanged"
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "cf0eaec53738d2370599e3cf89176e18acb5bcb978cef8b4bb911db8f1245765"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [],\n  \"originals\": [],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [],\n  \"originals\": [],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "in place: forget",
+   "result": null,
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "cf0eaec53738d2370599e3cf89176e18acb5bcb978cef8b4bb911db8f1245765"
+    }
+   ],
+   "stateText": null
+  },
+  {
+   "name": "readInPlaceState: none",
+   "result": null,
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "in place: a state of another version",
+   "result": {
+    "image": "<root>\\inplace\\i\\sd.raw",
+    "action": "written"
+   },
+   "logs": [
+    "SD card <root>\\inplace\\i\\sd.raw: wrote /Project+/pf/plugins/PPOnline.rel (written)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "6b0dcd6e3b322f15ed5c90121798fbf1c57181d0dc599a526b136e1a8b11e149"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals/0.bin",
+     "kind": "file",
+     "size": 50,
+     "sha256": "1825cd3cb0b9e3a610b74c42e9cb53b803c5c18706768400149cb7f6ab05904d"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": \"0.bin\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": \"0.bin\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "in place, names: written",
+   "result": {
+    "image": "<root>\\inplace\\n\\sd.raw",
+    "action": "written"
+   },
+   "logs": [
+    "SD card <root>\\inplace\\n\\sd.raw: wrote /Project+/pf/fighter/日本語/ファイル.txt, wrote /a file with a rather long name.bin (written)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "d7154df6d973b87a5fec03f5990d45b32ffceabeeb1a3fefd0da0714d22d314b"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals/0.bin",
+     "kind": "file",
+     "size": 100,
+     "sha256": "a0f83e9c657184dc40cd92198933956a77fcf47ee9aa581048b1dcdbb626fb81"
+    },
+    {
+     "path": "sd.raw.online/originals/1.bin",
+     "kind": "file",
+     "size": 1300,
+     "sha256": "5fd24afd32ef8a306954fe621d10298d063b74d1853f7f7c48a67c4c4dc37246"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/fighter/日本語/ファイル.txt\",\n      \"sha256\": \"7fe780a7cd22b91ce4382dd0f50c6ad0446f2b09278b6c38bb4dbf71fc01e3d5\"\n    },\n    {\n      \"sdPath\": \"/a file with a rather long name.bin\",\n      \"sha256\": \"9160dd7c515665673e51b172d4c666ebd82df76144f6f03776bc52915eb68850\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/fighter/日本語/ファイル.txt\",\n      \"file\": \"0.bin\"\n    },\n    {\n      \"sdPath\": \"/a file with a rather long name.bin\",\n      \"file\": \"1.bin\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/fighter/日本語/ファイル.txt\",\n      \"sha256\": \"7fe780a7cd22b91ce4382dd0f50c6ad0446f2b09278b6c38bb4dbf71fc01e3d5\"\n    },\n    {\n      \"sdPath\": \"/a file with a rather long name.bin\",\n      \"sha256\": \"9160dd7c515665673e51b172d4c666ebd82df76144f6f03776bc52915eb68850\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/fighter/日本語/ファイル.txt\",\n      \"file\": \"0.bin\"\n    },\n    {\n      \"sdPath\": \"/a file with a rather long name.bin\",\n      \"file\": \"1.bin\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "readInPlaceState: names",
+   "result": {
+    "version": 1,
+    "written": [
+     {
+      "sdPath": "/Project+/pf/fighter/日本語/ファイル.txt",
+      "sha256": "7fe780a7cd22b91ce4382dd0f50c6ad0446f2b09278b6c38bb4dbf71fc01e3d5"
+     },
+     {
+      "sdPath": "/a file with a rather long name.bin",
+      "sha256": "9160dd7c515665673e51b172d4c666ebd82df76144f6f03776bc52915eb68850"
+     }
+    ],
+    "originals": [
+     {
+      "sdPath": "/Project+/pf/fighter/日本語/ファイル.txt",
+      "file": "0.bin"
+     },
+     {
+      "sdPath": "/a file with a rather long name.bin",
+      "file": "1.bin"
+     }
+    ],
+    "updatedAt": "2026-10-01T12:34:56.789Z"
+   },
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "in place, names: restored",
+   "result": {
+    "image": "<root>\\inplace\\n\\sd.raw",
+    "action": "restored"
+   },
+   "logs": [
+    "SD card <root>\\inplace\\n\\sd.raw: wrote /Project+/pf/fighter/日本語/ファイル.txt, wrote /a file with a rather long name.bin (restored)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "5db6bfd82d6860646d420e5fc779875fb4f30b5ba29c6c097ac5a193f7e0e57a"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [],\n  \"originals\": [],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [],\n  \"originals\": [],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "in place, full: replays pruned",
+   "result": {
+    "image": "<root>\\inplace\\full\\sd.raw",
+    "action": "written"
+   },
+   "logs": [
+    "SD card <root>\\inplace\\full\\sd.raw had little free space: deleted 1 of P+'s oldest replays, 1.5 MB free now",
+    "SD card <root>\\inplace\\full\\sd.raw: wrote /Project+/pf/plugins/PPOnline.rel (written)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34340864,
+     "sha256": "18dbc9a380213702786096694c1a83ecfedc012a773856f6132afc0afec83100"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "in place, full: too large",
+   "error": {
+    "class": "FatError",
+    "message": "the SD card image is full",
+    "code": null
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34340864,
+     "sha256": "18dbc9a380213702786096694c1a83ecfedc012a773856f6132afc0afec83100"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    },\n    {\n      \"sdPath\": \"/huge.bin\",\n      \"sha256\": \"15dc9f5edc5924b519a5be25b584188a8538e6ef449506f358da9502735a45e1\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    },\n    {\n      \"sdPath\": \"/huge.bin\",\n      \"file\": null\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    },\n    {\n      \"sdPath\": \"/huge.bin\",\n      \"sha256\": \"15dc9f5edc5924b519a5be25b584188a8538e6ef449506f358da9502735a45e1\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    },\n    {\n      \"sdPath\": \"/huge.bin\",\n      \"file\": null\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "in place: FAT16",
+   "error": {
+    "class": "FatError",
+    "message": "no FAT32 volume found",
+    "code": null
+   },
+   "logs": [
+    "Could not delete P+'s old replays on <root>\\inplace\\fat16\\sd.raw: no FAT32 volume found"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 2597376,
+     "sha256": "e5034e1239a25d7bf4bab36469ebdd29cba724744689d494870067b10ebed641"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "in place: no card",
+   "error": {
+    "class": "SdCardError",
+    "message": "The game's SD card was not found at <root>\\inplace\\none.raw.",
+    "code": null
+   },
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "in place: a folder",
+   "error": {
+    "class": "SdCardError",
+    "message": "The game's SD card was not found at <root>\\inplace.",
+    "code": null
+   },
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "waitForCard: no card",
+   "error": {
+    "class": "Error",
+    "message": "ENOENT: no such file or directory, open '<root>\\inplace\\none.raw'",
+    "code": "ENOENT"
+   },
+   "logs": [],
+   "progress": []
+  },
+  {
+   "name": "recordCardInPlace",
+   "result": null,
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "2ad31995b790741910a1fa2d28ef4793aa0706728cfadc1fdd01b0f641428478"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals/0.bin",
+     "kind": "file",
+     "size": 1200,
+     "sha256": "658f5f37861126ceceabb6d56b70f2a18a08f87b6cb34dbeda1dc9ae0db16060"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"a492b184a13a6cb8674081d81132dfbe03e2d5997e7a263ba0bcffb013724e09\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"a492b184a13a6cb8674081d81132dfbe03e2d5997e7a263ba0bcffb013724e09\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "recordCardInPlace, then restored",
+   "result": {
+    "image": "<root>\\inplace\\record\\sd.raw",
+    "action": "restored"
+   },
+   "logs": [
+    "SD card <root>\\inplace\\record\\sd.raw: deleted /Project+/pf/plugins/PPOnline.rel, wrote /Project+/codes/netplay.gct (restored)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "92d48360a611ab324e7bfeccacc828d1fc91bf7c1d96e292184dcd45586105c9"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [],\n  \"originals\": [],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [],\n  \"originals\": [],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "cardOnlineFiles: made",
+   "result": [
+    {
+     "sdPath": "/Project+/codes/netplay.gct",
+     "sha256": "cfc100e04800bd5ca9ac62cf3af766e212a3f2e15f512b2b440cca71be3ea9cc"
+    },
+    {
+     "sdPath": "/Project+/extra.bin",
+     "sha256": "22131daef52a97602b9f3b23015dab408174ca1ebe199ebeb2233ef6fa952be0"
+    }
+   ],
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "080f02e704c1a8b733fb2d1d25b1d0c40f7839f5e8fe6a2ae5149d9c3e7c256b"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/files",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/files/0.bin",
+     "kind": "file",
+     "size": 1000,
+     "sha256": "cfc100e04800bd5ca9ac62cf3af766e212a3f2e15f512b2b440cca71be3ea9cc"
+    },
+    {
+     "path": "sd.raw.online/files/1.bin",
+     "kind": "file",
+     "size": 10,
+     "sha256": "22131daef52a97602b9f3b23015dab408174ca1ebe199ebeb2233ef6fa952be0"
+    },
+    {
+     "path": "sd.raw.online/files.json",
+     "kind": "file",
+     "text": "{\n  \"key\": \"k1\",\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\",\n      \"sha256\": \"cfc100e04800bd5ca9ac62cf3af766e212a3f2e15f512b2b440cca71be3ea9cc\"\n    },\n    {\n      \"sdPath\": \"/Project+/extra.bin\",\n      \"file\": \"1.bin\",\n      \"sha256\": \"22131daef52a97602b9f3b23015dab408174ca1ebe199ebeb2233ef6fa952be0\"\n    }\n  ]\n}\n"
+    }
+   ],
+   "stateText": null,
+   "made": 1,
+   "recordText": "{\n  \"key\": \"k1\",\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\",\n      \"sha256\": \"cfc100e04800bd5ca9ac62cf3af766e212a3f2e15f512b2b440cca71be3ea9cc\"\n    },\n    {\n      \"sdPath\": \"/Project+/extra.bin\",\n      \"file\": \"1.bin\",\n      \"sha256\": \"22131daef52a97602b9f3b23015dab408174ca1ebe199ebeb2233ef6fa952be0\"\n    }\n  ]\n}\n"
+  },
+  {
+   "name": "cardOnlineFiles: kept",
+   "result": [
+    {
+     "sdPath": "/Project+/codes/netplay.gct",
+     "sha256": "cfc100e04800bd5ca9ac62cf3af766e212a3f2e15f512b2b440cca71be3ea9cc"
+    },
+    {
+     "sdPath": "/Project+/extra.bin",
+     "sha256": "22131daef52a97602b9f3b23015dab408174ca1ebe199ebeb2233ef6fa952be0"
+    }
+   ],
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "080f02e704c1a8b733fb2d1d25b1d0c40f7839f5e8fe6a2ae5149d9c3e7c256b"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/files",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/files/0.bin",
+     "kind": "file",
+     "size": 1000,
+     "sha256": "cfc100e04800bd5ca9ac62cf3af766e212a3f2e15f512b2b440cca71be3ea9cc"
+    },
+    {
+     "path": "sd.raw.online/files/1.bin",
+     "kind": "file",
+     "size": 10,
+     "sha256": "22131daef52a97602b9f3b23015dab408174ca1ebe199ebeb2233ef6fa952be0"
+    },
+    {
+     "path": "sd.raw.online/files.json",
+     "kind": "file",
+     "text": "{\n  \"key\": \"k1\",\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\",\n      \"sha256\": \"cfc100e04800bd5ca9ac62cf3af766e212a3f2e15f512b2b440cca71be3ea9cc\"\n    },\n    {\n      \"sdPath\": \"/Project+/extra.bin\",\n      \"file\": \"1.bin\",\n      \"sha256\": \"22131daef52a97602b9f3b23015dab408174ca1ebe199ebeb2233ef6fa952be0\"\n    }\n  ]\n}\n"
+    }
+   ],
+   "stateText": null,
+   "made": 1,
+   "recordText": "{\n  \"key\": \"k1\",\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\",\n      \"sha256\": \"cfc100e04800bd5ca9ac62cf3af766e212a3f2e15f512b2b440cca71be3ea9cc\"\n    },\n    {\n      \"sdPath\": \"/Project+/extra.bin\",\n      \"file\": \"1.bin\",\n      \"sha256\": \"22131daef52a97602b9f3b23015dab408174ca1ebe199ebeb2233ef6fa952be0\"\n    }\n  ]\n}\n"
+  },
+  {
+   "name": "cardOnlineFiles: written",
+   "result": {
+    "image": "<root>\\inplace\\online\\sd.raw",
+    "action": "written"
+   },
+   "logs": [
+    "SD card <root>\\inplace\\online\\sd.raw: wrote /Project+/pf/plugins/PPOnline.rel, wrote /Project+/codes/netplay.gct (written)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "2ad31995b790741910a1fa2d28ef4793aa0706728cfadc1fdd01b0f641428478"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/files",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/files/0.bin",
+     "kind": "file",
+     "size": 1000,
+     "sha256": "cfc100e04800bd5ca9ac62cf3af766e212a3f2e15f512b2b440cca71be3ea9cc"
+    },
+    {
+     "path": "sd.raw.online/files/1.bin",
+     "kind": "file",
+     "size": 10,
+     "sha256": "22131daef52a97602b9f3b23015dab408174ca1ebe199ebeb2233ef6fa952be0"
+    },
+    {
+     "path": "sd.raw.online/files.json",
+     "kind": "file",
+     "text": "{\n  \"key\": \"k1\",\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\",\n      \"sha256\": \"cfc100e04800bd5ca9ac62cf3af766e212a3f2e15f512b2b440cca71be3ea9cc\"\n    },\n    {\n      \"sdPath\": \"/Project+/extra.bin\",\n      \"file\": \"1.bin\",\n      \"sha256\": \"22131daef52a97602b9f3b23015dab408174ca1ebe199ebeb2233ef6fa952be0\"\n    }\n  ]\n}\n"
+    },
+    {
+     "path": "sd.raw.online/originals",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals/0.bin",
+     "kind": "file",
+     "size": 1200,
+     "sha256": "658f5f37861126ceceabb6d56b70f2a18a08f87b6cb34dbeda1dc9ae0db16060"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"a492b184a13a6cb8674081d81132dfbe03e2d5997e7a263ba0bcffb013724e09\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"a492b184a13a6cb8674081d81132dfbe03e2d5997e7a263ba0bcffb013724e09\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+  },
+  {
+   "name": "cardOnlineFiles: another key, in use",
+   "error": {
+    "class": "SdCardInUseError",
+    "message": "The SD card <root>\\inplace\\online\\sd.raw needs a change, but another of our games has it open.",
+    "code": null
+   },
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "2ad31995b790741910a1fa2d28ef4793aa0706728cfadc1fdd01b0f641428478"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/files",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/files/0.bin",
+     "kind": "file",
+     "size": 1000,
+     "sha256": "cfc100e04800bd5ca9ac62cf3af766e212a3f2e15f512b2b440cca71be3ea9cc"
+    },
+    {
+     "path": "sd.raw.online/files/1.bin",
+     "kind": "file",
+     "size": 10,
+     "sha256": "22131daef52a97602b9f3b23015dab408174ca1ebe199ebeb2233ef6fa952be0"
+    },
+    {
+     "path": "sd.raw.online/files.json",
+     "kind": "file",
+     "text": "{\n  \"key\": \"k1\",\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\",\n      \"sha256\": \"cfc100e04800bd5ca9ac62cf3af766e212a3f2e15f512b2b440cca71be3ea9cc\"\n    },\n    {\n      \"sdPath\": \"/Project+/extra.bin\",\n      \"file\": \"1.bin\",\n      \"sha256\": \"22131daef52a97602b9f3b23015dab408174ca1ebe199ebeb2233ef6fa952be0\"\n    }\n  ]\n}\n"
+    },
+    {
+     "path": "sd.raw.online/originals",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/originals/0.bin",
+     "kind": "file",
+     "size": 1200,
+     "sha256": "658f5f37861126ceceabb6d56b70f2a18a08f87b6cb34dbeda1dc9ae0db16060"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"a492b184a13a6cb8674081d81132dfbe03e2d5997e7a263ba0bcffb013724e09\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"sha256\": \"54283da7147153974041f6255035ce1422ba15f2fd3ceacbf7ba1284499e9eba\"\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"sha256\": \"a492b184a13a6cb8674081d81132dfbe03e2d5997e7a263ba0bcffb013724e09\"\n    }\n  ],\n  \"originals\": [\n    {\n      \"sdPath\": \"/Project+/pf/plugins/PPOnline.rel\",\n      \"file\": null\n    },\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\"\n    }\n  ],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n",
+   "made": 1,
+   "recordText": "{\n  \"key\": \"k1\",\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\",\n      \"sha256\": \"cfc100e04800bd5ca9ac62cf3af766e212a3f2e15f512b2b440cca71be3ea9cc\"\n    },\n    {\n      \"sdPath\": \"/Project+/extra.bin\",\n      \"file\": \"1.bin\",\n      \"sha256\": \"22131daef52a97602b9f3b23015dab408174ca1ebe199ebeb2233ef6fa952be0\"\n    }\n  ]\n}\n"
+  },
+  {
+   "name": "cardOnlineFiles: another key",
+   "result": [
+    {
+     "sdPath": "/Project+/codes/netplay.gct",
+     "sha256": "18ea3ddc8059cf50268d826463014a6c04332917de2f99786e1ee05179132cba"
+    },
+    {
+     "sdPath": "/Project+/extra.bin",
+     "sha256": "ab4fa94cea93ab3d6e8161e966828a50e4ce047029f1eb4f41ee0e224939599d"
+    }
+   ],
+   "logs": [
+    "SD card <root>\\inplace\\online\\sd.raw: deleted /Project+/pf/plugins/PPOnline.rel, wrote /Project+/codes/netplay.gct (restored)"
+   ],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "92d48360a611ab324e7bfeccacc828d1fc91bf7c1d96e292184dcd45586105c9"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/files",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/files/0.bin",
+     "kind": "file",
+     "size": 1000,
+     "sha256": "18ea3ddc8059cf50268d826463014a6c04332917de2f99786e1ee05179132cba"
+    },
+    {
+     "path": "sd.raw.online/files/1.bin",
+     "kind": "file",
+     "size": 10,
+     "sha256": "ab4fa94cea93ab3d6e8161e966828a50e4ce047029f1eb4f41ee0e224939599d"
+    },
+    {
+     "path": "sd.raw.online/files.json",
+     "kind": "file",
+     "text": "{\n  \"key\": \"k2\",\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\",\n      \"sha256\": \"18ea3ddc8059cf50268d826463014a6c04332917de2f99786e1ee05179132cba\"\n    },\n    {\n      \"sdPath\": \"/Project+/extra.bin\",\n      \"file\": \"1.bin\",\n      \"sha256\": \"ab4fa94cea93ab3d6e8161e966828a50e4ce047029f1eb4f41ee0e224939599d\"\n    }\n  ]\n}\n"
+    },
+    {
+     "path": "sd.raw.online/originals",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [],\n  \"originals\": [],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [],\n  \"originals\": [],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n",
+   "made": 2,
+   "recordText": "{\n  \"key\": \"k2\",\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\",\n      \"sha256\": \"18ea3ddc8059cf50268d826463014a6c04332917de2f99786e1ee05179132cba\"\n    },\n    {\n      \"sdPath\": \"/Project+/extra.bin\",\n      \"file\": \"1.bin\",\n      \"sha256\": \"ab4fa94cea93ab3d6e8161e966828a50e4ce047029f1eb4f41ee0e224939599d\"\n    }\n  ]\n}\n"
+  },
+  {
+   "name": "cardOnlineFiles: a kept file changed",
+   "result": [
+    {
+     "sdPath": "/Project+/codes/netplay.gct",
+     "sha256": "c2d47e580519d7e69f59fba51d1e8cd71638ce8cf98776ea4252bf5b06407664"
+    },
+    {
+     "sdPath": "/Project+/extra.bin",
+     "sha256": "860535bdb7e6cf7e76ff265da67e701d8ba29188417448af19f76e43c0d33797"
+    }
+   ],
+   "logs": [],
+   "progress": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "kind": "file",
+     "size": 34336768,
+     "sha256": "92d48360a611ab324e7bfeccacc828d1fc91bf7c1d96e292184dcd45586105c9"
+    },
+    {
+     "path": "sd.raw.online",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/files",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/files/0.bin",
+     "kind": "file",
+     "size": 1000,
+     "sha256": "c2d47e580519d7e69f59fba51d1e8cd71638ce8cf98776ea4252bf5b06407664"
+    },
+    {
+     "path": "sd.raw.online/files/1.bin",
+     "kind": "file",
+     "size": 10,
+     "sha256": "860535bdb7e6cf7e76ff265da67e701d8ba29188417448af19f76e43c0d33797"
+    },
+    {
+     "path": "sd.raw.online/files.json",
+     "kind": "file",
+     "text": "{\n  \"key\": \"k2\",\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\",\n      \"sha256\": \"c2d47e580519d7e69f59fba51d1e8cd71638ce8cf98776ea4252bf5b06407664\"\n    },\n    {\n      \"sdPath\": \"/Project+/extra.bin\",\n      \"file\": \"1.bin\",\n      \"sha256\": \"860535bdb7e6cf7e76ff265da67e701d8ba29188417448af19f76e43c0d33797\"\n    }\n  ]\n}\n"
+    },
+    {
+     "path": "sd.raw.online/originals",
+     "kind": "dir"
+    },
+    {
+     "path": "sd.raw.online/state.json",
+     "kind": "file",
+     "text": "{\n  \"version\": 1,\n  \"written\": [],\n  \"originals\": [],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n"
+    }
+   ],
+   "stateText": "{\n  \"version\": 1,\n  \"written\": [],\n  \"originals\": [],\n  \"updatedAt\": \"2026-10-01T12:34:56.789Z\"\n}\n",
+   "made": 3,
+   "recordText": "{\n  \"key\": \"k2\",\n  \"files\": [\n    {\n      \"sdPath\": \"/Project+/codes/netplay.gct\",\n      \"file\": \"0.bin\",\n      \"sha256\": \"c2d47e580519d7e69f59fba51d1e8cd71638ce8cf98776ea4252bf5b06407664\"\n    },\n    {\n      \"sdPath\": \"/Project+/extra.bin\",\n      \"file\": \"1.bin\",\n      \"sha256\": \"860535bdb7e6cf7e76ff265da67e701d8ba29188417448af19f76e43c0d33797\"\n    }\n  ]\n}\n"
+  }
+ ]
+}

@@ -3,23 +3,22 @@
   "tasks": [
     {
       "type": "npm",
-      "label": "Start Webpack Dev",
-      "script": "start:renderer",
+      "script": "start",
+      "label": "Build the page and run the launcher",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "type": "npm",
+      "script": "watch:renderer",
+      "label": "Rebuild the page on every change",
       "options": {
         "cwd": "${workspaceFolder}"
       },
       "isBackground": true,
-      "problemMatcher": {
-        "owner": "custom",
-        "pattern": {
-          "regexp": "____________"
-        },
-        "background": {
-          "activeOnStart": true,
-          "beginsPattern": "Compiling\\.\\.\\.$",
-          "endsPattern": "(Compiled successfully|Failed to compile)\\.$"
-        }
-      }
+      "problemMatcher": []
     }
   ]
 }

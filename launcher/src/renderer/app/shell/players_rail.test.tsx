@@ -23,7 +23,7 @@ function renderFolded(tab: "online" | "friends") {
   localStorage.setItem("PLAYERS_RAIL", JSON.stringify("folded"));
   localStorage.setItem("ONLINE_PANEL_TAB", JSON.stringify(tab));
   useAccount.setState({ user: { uid: "me" }, userData: { playKey: {} } } as any);
-  (window as any).electron = { ...(window as any).electron, spectate: { list: async () => ({ games: [] }) } };
+  (window as any).launcher = { ...(window as any).launcher, spectate: { list: async () => ({ games: [] }) } };
   const state: SocialState = {
     status: "online",
     you: "me",

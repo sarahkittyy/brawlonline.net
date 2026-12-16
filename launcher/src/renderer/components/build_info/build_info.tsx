@@ -7,7 +7,7 @@ import { useToasts } from "@/lib/hooks/use_toasts";
 
 import { BuildInfoMessages as Messages } from "./build_info.messages";
 
-const osInfo = window.electron.bootstrap.operatingSystem;
+const osInfo = window.launcher.bootstrap.operatingSystem;
 
 const appVersion = __VERSION__;
 const buildDate = new Date(__DATE__);

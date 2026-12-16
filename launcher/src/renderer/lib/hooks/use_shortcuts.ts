@@ -2,7 +2,7 @@ import mousetrap from "mousetrap";
 import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 
-const isMac = window.electron.bootstrap.isMac;
+const isMac = window.launcher.bootstrap.isMac;
 
 // Map Ctrl + 1 to be the first page, Ctrl + 2 to be the second page etc.
 export const usePageNavigationShortcuts = (paths: string[]) => {

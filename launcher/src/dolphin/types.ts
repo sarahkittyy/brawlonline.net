@@ -17,7 +17,7 @@ export type SearchGameLook = {
 export type ReplayCommunication = {
   /**
    * Ours, `highlights`: the queue's replays from each item's startFrame to its endFrame (ReplayPlayback.h);
-   * `render`: the same, written to `output` (an MP4) by the render Dolphin (render_queue.ts).
+   * `render`: the same, written to `output` (an MP4) by the render Dolphin (dolphin_base's render_queue.rs).
    */
   mode: "normal" | "mirror" | "queue" | "highlights" | "render"; // default normal
   output?: string;
@@ -50,7 +50,7 @@ export type ReplayCommunication = {
   autoPlay?: boolean;
   /**
    * Ours: the stars on the seek bar. `highlights` from a list (highlight_playlist.ts): the list's of that replay; a
-   * replay played (`normal` / `queue`, replay_marks.ts): its highlights, hotkey clips and manual clips, each with
+   * replay played (`normal` / `queue`, the replays crate's highlights/replay_marks.rs): its highlights, hotkey clips and manual clips, each with
    * the replay's `path`.
    */
   marks?: PlaybackMark[];
@@ -90,7 +90,7 @@ export type PlaybackOverlayToast = {
 };
 
 /**
- * The playback status events of the netplay game's room watch (room_watch_files.ts): only its clips' fields
+ * The playback status events of the netplay game's room watch (dolphin_base's room_watch_files.rs): only its clips' fields
  * (`savedClips`, `renderRequests`, `showRender`) and `run`.
  */
 export const ROOM_WATCH_INSTANCE_ID = "room-watch";
@@ -156,7 +156,7 @@ export type ReplayPlaybackStatus = {
    */
   navRequest?: { seq: number; action: "prevReplay" | "prevClip" | "nextClip" | "nextReplay"; frame: number };
   highlightPick?: { seq: number; startFrame: number; endFrame: number };
-  /** Spectator chat (spectate/spectator_chat.ts): what the spectator did in the window, for the launcher to do. */
+  /** Spectator chat (the spectate crate's spectator_chat.rs): what the spectator did in the window, for the launcher to do. */
   chat?: SpectatorChatOutbox;
 };
 
@@ -204,7 +204,7 @@ export type SpectatorChatOutbox = {
 };
 
 /**
- * Rendering highlights to video (render_queue.ts): `names[i]` is item i's file name (no folder or
+ * Rendering highlights to video (dolphin_base's render_queue.rs): `names[i]` is item i's file name (no folder or
  * extension); a `combo` is one file of all the items, named `names[0]`. `music`: off renders with
  * P+'s Music Off.
  */
@@ -278,7 +278,7 @@ export type PPlusVersionInfo = {
   downloadBytes: number;
   filesBytes: number;
   cardBytes: number;
-  /** How its files came here (pplus_versions.ts `KeptNote`). */
+  /** How its files came here (dolphin_install's pplus_versions.rs `KeptNote`). */
   kept?: { reason: "update" | "replay" | "download" | "import"; at: string; to?: string };
 };
 
@@ -343,11 +343,11 @@ export const enum DolphinEventType {
   PLAYBACK_STATUS = "PLAYBACK_STATUS",
   /** An older Project+ release is downloaded or its card made (preparePPlusRelease). */
   PPLUS_PREPARE_PROGRESS = "PPLUS_PREPARE_PROGRESS",
-  /** A render job was queued, moved on, finished or failed (render_queue.ts). */
+  /** A render job was queued, moved on, finished or failed (dolphin_base's render_queue.rs). */
   RENDER_PROGRESS = "RENDER_PROGRESS",
 }
 
-/** A DLL Dolphin imports that Windows cannot load (missing_dlls.ts). */
+/** A DLL Dolphin imports that Windows cannot load (dolphin_base's missing_dlls.rs). */
 export type MissingDll = {
   name: string;
   /** Who imports it (a file beside Dolphin.exe, or Dolphin.exe itself). */
@@ -391,7 +391,7 @@ export type DolphinDownloadStartEvent = {
  * - `prepareSdCard`: the first Play's copy of the 2 GB SD card (bytes);
  * - `moveGameFiles`: Settings moving the netplay folder to another drive (bytes; nothing on one drive);
  * - `downloadGameFiles`: switched to a mod (the logo's menu), only P+'s launcher files and save template out of
- *   P+'s release zip (packed bytes; pplus_boot_files.ts).
+ *   P+'s release zip (packed bytes; dolphin_install's pplus_boot_files.rs).
  */
 export type DolphinSetupPhase =
   | "installDolphin"
@@ -462,7 +462,7 @@ export type DolphinEvent = DolphinEventMap[DolphinEventType];
 /** What Settings > Dolphin's game files move did; `error` carries the reason to show. */
 /**
  * What Play did: started the netplay Dolphin, or not because the SD card is on another Project+
- * release (`cardRelease`) than the launcher's (`release`; install/pplus_builds.ts).
+ * release (`cardRelease`) than the launcher's (`release`; dolphin_install's pplus_builds.rs).
  */
 export type NetplayLaunchResult =
   /** `emissaryFallback`: Settings > Game says EmissaryRecomp, but Dolphin plays (why). */
@@ -472,7 +472,7 @@ export type NetplayLaunchResult =
 /**
  * A mod of Project+ started in the P+ online flow (DolphinManager.launchPlusFamilyDolphin): which
  * supported build it is (mm's id and its name), or `unsupported` when the build's SD card is not
- * a release mm lets play (mods/plus_family.ts).
+ * a release mm lets play (dolphin_mods' plus_family.rs).
  */
 export type PlusFamilyLaunchResult = { status: "started"; id: string; name: string } | { status: "unsupported" };
 

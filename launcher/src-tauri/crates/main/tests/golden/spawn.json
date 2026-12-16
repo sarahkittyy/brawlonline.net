@@ -1,0 +1,904 @@
+{
+ "runs": [
+  {
+   "name": "driverEventsText, an event",
+   "program": "wevtutil",
+   "config": [
+    [
+     "stdout",
+     "<Event><System><Provider Name='Display'/><EventID>4101</EventID><TimeCreated SystemTime='2026-12-01T10:00:00.000Z'/></System><RenderingInfo><Message>Display driver nvlddmkm stopped responding and has successfully recovered.</Message></RenderingInfo></Event>"
+    ]
+   ],
+   "result": {
+    "ok": "Display driver events in the Windows System log, the last 14 days (local time). Display 4101 = the driver stopped responding and Windows reset it (TDR); nvlddmkm 13/153, amdkmdag, igfx = the driver's own errors.\n\n2026-12-01 05:00:00 Display 4101 level null: Display driver nvlddmkm stopped responding and has successfully recovered.\n"
+   },
+   "logs": [],
+   "seen": {
+    "cmdline": "wevtutil qe System \"/q:*[System[Provider[@Name='nvlddmkm' or @Name='amdkmdag' or @Name='amdkmdap' or @Name='igfx' or @Name='igfxn' or @Name='Display'] and TimeCreated[timediff(@SystemTime) <= 1209600000]]]\" /f:RenderedXml /c:200 /rd:true",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 0,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "driverEventsText, a failure",
+   "program": "wevtutil",
+   "config": [
+    [
+     "stderr",
+     "Failed to read events. Access is denied.\\r\\n"
+    ],
+    [
+     "exit",
+     "5"
+    ]
+   ],
+   "result": {
+    "ok": "Display driver events in the Windows System log, the last 14 days (local time). Display 4101 = the driver stopped responding and Windows reset it (TDR); nvlddmkm 13/153, amdkmdag, igfx = the driver's own errors.\n\nwevtutil failed: Command failed: wevtutil qe System /q:*[System[Provider[@Name='nvlddmkm' or @Name='amdkmdag' or @Name='amdkmdap' or @Name='igfx' or @Name='igfxn' or @Name='Display'] and TimeCreated[timediff(@SystemTime) <= 1209600000]]] /f:RenderedXml /c:200 /rd:true\nFailed to read events. Access is denied.\r\n\n"
+   },
+   "logs": [],
+   "seen": {
+    "cmdline": "wevtutil qe System \"/q:*[System[Provider[@Name='nvlddmkm' or @Name='amdkmdag' or @Name='amdkmdap' or @Name='igfx' or @Name='igfxn' or @Name='Display'] and TimeCreated[timediff(@SystemTime) <= 1209600000]]]\" /f:RenderedXml /c:200 /rd:true",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 0,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "verifyUpdateSignature, signed by us",
+   "program": "powershell",
+   "config": [
+    [
+     "stdout",
+     "{\"Status\":0,\"StatusMessage\":\"Signature verified.\",\"SignerCertificate\":{\"Subject\":\"CN=Test, O=Test\"}}"
+    ]
+   ],
+   "result": {
+    "ok": null
+   },
+   "logs": [
+    "info Verifying signature <dir>\\the update''s installer.exe"
+   ],
+   "seen": {
+    "cmdline": "powershell.exe  -NoProfile -NonInteractive -InputFormat None -Command \"Get-AuthenticodeSignature -LiteralPath '<dir>\\the update''s installer.exe' | ConvertTo-Json -Compress\"",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": false,
+    "hidden": 2,
+    "startup": {
+     "flags": 0,
+     "show": 1,
+     "reserved": 0,
+     "fds": -1,
+     "fdFlags": []
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": "parent's"
+   }
+  },
+  {
+   "name": "verifyUpdateSignature, not signed",
+   "program": "powershell",
+   "config": [
+    [
+     "stdout",
+     "{\"Status\":2,\"StatusMessage\":\"The file is not signed.\",\"SignerCertificate\":null}"
+    ]
+   ],
+   "result": {
+    "ok": "publisherNames: Test, raw info: {\"Status\":2,\"StatusMessage\":\"The file is not signed.\"}"
+   },
+   "logs": [
+    "info Verifying signature <dir>\\the update''s installer.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Test, raw info: {\"Status\":2,\"StatusMessage\":\"The file is not signed.\"}"
+   ],
+   "seen": {
+    "cmdline": "powershell.exe  -NoProfile -NonInteractive -InputFormat None -Command \"Get-AuthenticodeSignature -LiteralPath '<dir>\\the update''s installer.exe' | ConvertTo-Json -Compress\"",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": false,
+    "hidden": 2,
+    "startup": {
+     "flags": 0,
+     "show": 1,
+     "reserved": 0,
+     "fds": -1,
+     "fdFlags": []
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": "parent's"
+   }
+  },
+  {
+   "name": "countHops, three hops",
+   "program": "tracert",
+   "config": [
+    [
+     "stdout",
+     "\\r\\nTracing route to 192.0.2.1\\r\\n\\r\\n  1    <1 ms    <1 ms    <1 ms  192.168.1.1\\r\\n  2     *        *        *     Request timed out.\\r\\n  3    12 ms    11 ms    12 ms  192.0.2.1\\r\\n\\r\\nTrace complete.\\r\\n"
+    ]
+   ],
+   "result": {
+    "ok": {
+     "hops": 3,
+     "finished": true
+    }
+   },
+   "logs": [],
+   "seen": {
+    "cmdline": "tracert -d 192.0.2.1",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      65,
+      9,
+      65
+     ]
+    },
+    "handles": [
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 2,
+      "name": null
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "countHops, a failure",
+   "program": "tracert",
+   "config": [
+    [
+     "stdout",
+     "Unable to resolve target system name.\\r\\n"
+    ],
+    [
+     "exit",
+     "1"
+    ]
+   ],
+   "result": {
+    "error": "tracert exited with 1"
+   },
+   "logs": [],
+   "seen": {
+    "cmdline": "tracert -d 192.0.2.1",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      65,
+      9,
+      65
+     ]
+    },
+    "handles": [
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 2,
+      "name": null
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "countHops, past the time limit",
+   "program": "tracert",
+   "config": [
+    [
+     "stdout",
+     "\\r\\nTracing route to 192.0.2.1\\r\\n\\r\\n  1    <1 ms    <1 ms    <1 ms  192.168.1.1\\r\\n  2     *        *        *     Request timed out.\\r\\n  3    12 ms    11 ms    12 ms  192.0.2.1\\r\\n\\r\\nTrace complete.\\r\\n"
+    ],
+    [
+     "linger",
+     "20000"
+    ]
+   ],
+   "result": {
+    "ok": {
+     "hops": 3,
+     "finished": false
+    }
+   },
+   "logs": [],
+   "seen": {
+    "cmdline": "tracert -d 192.0.2.1",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      65,
+      9,
+      65
+     ]
+    },
+    "handles": [
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 2,
+      "name": null
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "the update's installer, detached",
+   "program": "installer",
+   "config": [
+    [
+     "stdout",
+     "x"
+    ]
+   ],
+   "result": {
+    "ok": true
+   },
+   "logs": [],
+   "seen": {
+    "cmdline": "\"<dir>\\the update\\Brawl Online Setup.exe\" --updated /S --force-run \"--package-file=C:\\a b\\p.7z\"",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "ORIGINAL_XDG_CURRENT_DESKTOP",
+      "undefined"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      65,
+      65,
+      65
+     ]
+    },
+    "handles": [
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 2,
+      "name": null
+     }
+    ],
+    "console": {
+     "attached": false,
+     "window": false,
+     "visible": false
+    },
+    "job": "parent's"
+   }
+  },
+  {
+   "name": "v4DefaultGateway",
+   "program": "gateway",
+   "config": [
+    [
+     "stdout",
+     "[{\"ifIndex\":5,\"NextHop\":\"192.168.1.1\",\"InterfaceMetric\":25,\"IPAddress\":\"192.168.1.20\",\"InterfaceAlias\":\"Ethernet\",\"AddressFamily\":2,\"PrefixLength\":24,\"AddressState\":4}]"
+    ]
+   ],
+   "result": {
+    "ok": "192.168.1.1"
+   },
+   "logs": [],
+   "seen": {
+    "cmdline": "powershell -NoProfile -Command \"Get-NetIPAddress | Where-Object { @(5) -contains $_.InterfaceIndex } | Select-Object -Property ifIndex, IPAddress, InterfaceAlias, AddressFamily, PrefixLength, AddressState | ConvertTo-Json\"",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      65
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 2,
+      "name": null
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "v4DefaultGateway, powershell fails",
+   "program": "gateway",
+   "config": [
+    [
+     "exit",
+     "1"
+    ]
+   ],
+   "result": {
+    "error": "Error while parsing node command"
+   },
+   "logs": [],
+   "seen": {
+    "cmdline": "powershell -NoProfile -Command \"Get-NetRoute | Where-Object { $_.DestinationPrefix -eq \\\"0.0.0.0/0\\\" } | Select-Object -Property ifIndex, NextHop, InterfaceMetric | ConvertTo-Json\"",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      65
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 2,
+      "name": null
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  }
+ ]
+}

@@ -56,9 +56,9 @@ export const useLauncherUpdate = (): LauncherUpdateAction | null => {
 
   // The website's installer for this platform (the update feed's folder is not browsable).
   const openManualDownload = useCallback(() => {
-    const { isMac, isLinux, arch } = window.electron.bootstrap;
+    const { isMac, isLinux, arch } = window.launcher.bootstrap;
     const url = launcherDownloadUrl(isMac ? "darwin" : isLinux ? "linux" : "win32", arch);
-    window.electron.shell.openExternal(url).catch(log.error);
+    window.launcher.shell.openExternal(url).catch(log.error);
   }, []);
 
   const install = useCallback(async () => {
@@ -72,13 +72,13 @@ export const useLauncherUpdate = (): LauncherUpdateAction | null => {
     }
   }, [installAppUpdate, showError]);
 
-  const { launcherUpdateMode, updateState } = window.electron.bootstrap;
+  const { launcherUpdateMode, updateState } = window.launcher.bootstrap;
   const downloadMode = launcherUpdateMode === "download";
   const failedBefore = updateState?.status === "failed" && updateState.version === updateVersion;
   const manual = !downloadMode && (installFailed || failedBefore || (!updateReady && updateDownloadFailed));
   const onClick = useCallback(() => {
     if (downloadMode) {
-      window.electron.shell.openExternal(MAC_DOWNLOAD_URL).catch(log.error);
+      window.launcher.shell.openExternal(MAC_DOWNLOAD_URL).catch(log.error);
     } else if (manual) {
       openManualDownload();
     } else {

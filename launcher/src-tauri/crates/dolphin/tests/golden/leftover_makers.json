@@ -1,0 +1,4317 @@
+{
+ "parsePs": [
+  {
+   "input": "  123 /Applications/x y/Emissary --flag\n4 /bin/zsh\n\n",
+   "output": [
+    {
+     "pid": 123,
+     "command": "/Applications/x y/Emissary --flag"
+    },
+    {
+     "pid": 4,
+     "command": "/bin/zsh"
+    }
+   ]
+  },
+  {
+   "input": "",
+   "output": []
+  },
+  {
+   "input": "\n",
+   "output": []
+  },
+  {
+   "input": "123",
+   "output": []
+  },
+  {
+   "input": "123 ",
+   "output": [
+    {
+     "pid": 123,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "123  ",
+   "output": [
+    {
+     "pid": 123,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": " 123 a",
+   "output": [
+    {
+     "pid": 123,
+     "command": "a"
+    }
+   ]
+  },
+  {
+   "input": "123\ta b",
+   "output": [
+    {
+     "pid": 123,
+     "command": "a b"
+    }
+   ]
+  },
+  {
+   "input": "123 a",
+   "output": [
+    {
+     "pid": 123,
+     "command": "a"
+    }
+   ]
+  },
+  {
+   "input": "123　a",
+   "output": [
+    {
+     "pid": 123,
+     "command": "a"
+    }
+   ]
+  },
+  {
+   "input": "﻿123 a",
+   "output": [
+    {
+     "pid": 123,
+     "command": "a"
+    }
+   ]
+  },
+  {
+   "input": "  5 x",
+   "output": [
+    {
+     "pid": 5,
+     "command": "x"
+    }
+   ]
+  },
+  {
+   "input": "5   x",
+   "output": [
+    {
+     "pid": 5,
+     "command": "x"
+    }
+   ]
+  },
+  {
+   "input": "5 x y",
+   "output": []
+  },
+  {
+   "input": "5 x ",
+   "output": []
+  },
+  {
+   "input": "5 x\r",
+   "output": []
+  },
+  {
+   "input": "5 x\r\n6 y\r\n",
+   "output": []
+  },
+  {
+   "input": "5\r x",
+   "output": [
+    {
+     "pid": 5,
+     "command": "x"
+    }
+   ]
+  },
+  {
+   "input": "007 zero",
+   "output": [
+    {
+     "pid": 7,
+     "command": "zero"
+    }
+   ]
+  },
+  {
+   "input": "99999999999999999999 big",
+   "output": [
+    {
+     "pid": 100000000000000000000,
+     "command": "big"
+    }
+   ]
+  },
+  {
+   "input": "12345678901234567890123 bigger",
+   "output": [
+    {
+     "pid": 1.2345678901234568e+22,
+     "command": "bigger"
+    }
+   ]
+  },
+  {
+   "input": "-1 negative",
+   "output": []
+  },
+  {
+   "input": "1.5 fraction",
+   "output": []
+  },
+  {
+   "input": "a1 letter",
+   "output": []
+  },
+  {
+   "input": "1a letter after",
+   "output": []
+  },
+  {
+   "input": "١٢ arabic digits",
+   "output": []
+  },
+  {
+   "input": "１ fullwidth",
+   "output": []
+  },
+  {
+   "input": "12 café 😀",
+   "output": [
+    {
+     "pid": 12,
+     "command": "café 😀"
+    }
+   ]
+  },
+  {
+   "input": "  PID COMMAND",
+   "output": []
+  },
+  {
+   "input": "1 \t \u000b \f x",
+   "output": [
+    {
+     "pid": 1,
+     "command": "x"
+    }
+   ]
+  },
+  {
+   "input": "1 /x/snapshot-maker/program/WiiCompiled \u0000arg",
+   "output": [
+    {
+     "pid": 1,
+     "command": "/x/snapshot-maker/program/WiiCompiled \u0000arg"
+    }
+   ]
+  },
+  {
+   "input": "  29\fé\r\t😀a7é😀\ré0",
+   "output": []
+  },
+  {
+   "input": "9aé\u000b\f/  \f\t22 ",
+   "output": []
+  },
+  {
+   "input": "\f  é a- 0\u000b😀2 \f ",
+   "output": []
+  },
+  {
+   "input": "\t\t/　\t﻿\u000b9/7- ",
+   "output": []
+  },
+  {
+   "input": " ﻿ ﻿ ﻿- \t　\t 1a19 /02",
+   "output": []
+  },
+  {
+   "input": "　7 /\r",
+   "output": []
+  },
+  {
+   "input": "　　\t\u000b😀7\r/\u000b10 7\n",
+   "output": []
+  },
+  {
+   "input": "\ta9a-﻿/   é/a\t\na\t2",
+   "output": []
+  },
+  {
+   "input": "\f7299\n",
+   "output": []
+  },
+  {
+   "input": "- /    9a9 ﻿2 ﻿ 9",
+   "output": []
+  },
+  {
+   "input": "a -0\f",
+   "output": []
+  },
+  {
+   "input": "\r﻿",
+   "output": []
+  },
+  {
+   "input": "\t\f0-1\f ",
+   "output": []
+  },
+  {
+   "input": "\f-\f  　a\t \f",
+   "output": []
+  },
+  {
+   "input": "\n 22  ﻿ ﻿-\n \f290",
+   "output": [
+    {
+     "pid": 22,
+     "command": "-"
+    }
+   ]
+  },
+  {
+   "input": " a 　/ 1  ",
+   "output": []
+  },
+  {
+   "input": " -aé/   \r\u000b-é😀\u000b9 　\té",
+   "output": []
+  },
+  {
+   "input": "7- 99-\r79 20  \r9\f\t",
+   "output": []
+  },
+  {
+   "input": "/é\f21a　/99\t",
+   "output": []
+  },
+  {
+   "input": "9 \r\f　😀\r \t2\u000b\u000b9-\f",
+   "output": []
+  },
+  {
+   "input": "/é  -",
+   "output": []
+  },
+  {
+   "input": "-12 7😀\t7\t9\n\u000b-",
+   "output": []
+  },
+  {
+   "input": " \u000b\t\u000b/1\r",
+   "output": []
+  },
+  {
+   "input": "　 \r9\u000b",
+   "output": [
+    {
+     "pid": 9,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "\r\f-99a\n　 - 1\t😀",
+   "output": []
+  },
+  {
+   "input": " 😀1099\f\r9 ",
+   "output": []
+  },
+  {
+   "input": "\t79097 ﻿-9  \r",
+   "output": []
+  },
+  {
+   "input": "9é",
+   "output": []
+  },
+  {
+   "input": " -  😀10 2\n﻿😀7 a7\f ",
+   "output": []
+  },
+  {
+   "input": "\n991/9 \f 9 😀\u000b7\t1 /  é-",
+   "output": []
+  },
+  {
+   "input": "/- \f😀a\u000b﻿ \n\f0",
+   "output": []
+  },
+  {
+   "input": "\f﻿\f1 -　é  😀/2﻿-2 0\f\t ",
+   "output": []
+  },
+  {
+   "input": "9 //19 \n\u000b\t﻿é 92\t﻿ ﻿ ",
+   "output": []
+  },
+  {
+   "input": "9\r😀a1/ \ra9\f 1 ",
+   "output": []
+  },
+  {
+   "input": "😀\t😀-",
+   "output": []
+  },
+  {
+   "input": "\n/9 -a/9 a-2-1\f ﻿9",
+   "output": []
+  },
+  {
+   "input": "0-9 -/ a9-\u000b﻿ \u000b\u000b",
+   "output": []
+  },
+  {
+   "input": "-\f\n\ta😀é 0 /0",
+   "output": []
+  },
+  {
+   "input": "7\u000b \r \u000b﻿0",
+   "output": [
+    {
+     "pid": 7,
+     "command": "0"
+    }
+   ]
+  },
+  {
+   "input": " \ra😀é\t\t9\r　7 \u000b  \t1 /é7-0",
+   "output": []
+  },
+  {
+   "input": "a -a﻿\fa",
+   "output": []
+  },
+  {
+   "input": "//\f\u000b2   é9\n \u000b ",
+   "output": []
+  },
+  {
+   "input": " 😀9😀 -2- 9 2",
+   "output": []
+  },
+  {
+   "input": "0",
+   "output": []
+  },
+  {
+   "input": "977\u000b 1 17　a﻿ 9é",
+   "output": [
+    {
+     "pid": 977,
+     "command": "1 17　a﻿ 9é"
+    }
+   ]
+  },
+  {
+   "input": "﻿1\f\t\n\f1 \n\n  😀😀9 - é1a﻿",
+   "output": [
+    {
+     "pid": 1,
+     "command": ""
+    },
+    {
+     "pid": 1,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "\u000b\n　/  / \u000b9 　\u000b",
+   "output": []
+  },
+  {
+   "input": "  \t-",
+   "output": []
+  },
+  {
+   "input": "\u000b- 91é/﻿   \n9a﻿é \n2",
+   "output": []
+  },
+  {
+   "input": "é",
+   "output": []
+  },
+  {
+   "input": "9\u000b é  9aé/  a0",
+   "output": []
+  },
+  {
+   "input": "0/9\n\f\n9\n",
+   "output": []
+  },
+  {
+   "input": " 1a- a/",
+   "output": []
+  },
+  {
+   "input": "  900é/\t\f  ",
+   "output": []
+  },
+  {
+   "input": "",
+   "output": []
+  },
+  {
+   "input": "😀/2a9﻿9",
+   "output": []
+  },
+  {
+   "input": "/- é 1　7\n",
+   "output": []
+  },
+  {
+   "input": "é\t9a ﻿\n﻿a7\t\f \t 7\f\f　　 ",
+   "output": []
+  },
+  {
+   "input": "",
+   "output": []
+  },
+  {
+   "input": "  éa\u000b11- é/9",
+   "output": []
+  },
+  {
+   "input": "  ﻿é \n\u000b9  \t/\né😀\f 😀",
+   "output": [
+    {
+     "pid": 9,
+     "command": "/"
+    }
+   ]
+  },
+  {
+   "input": "﻿ 7/9\ra😀\n2  --0299　　 é",
+   "output": []
+  },
+  {
+   "input": " 7 \n99 \u000b9 é 　 ",
+   "output": [
+    {
+     "pid": 7,
+     "command": ""
+    },
+    {
+     "pid": 99,
+     "command": "9 é 　 "
+    }
+   ]
+  },
+  {
+   "input": " 9\r ",
+   "output": [
+    {
+     "pid": 9,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "\ta  \n\r　 7/ a/",
+   "output": []
+  },
+  {
+   "input": "\u000b9\r7  9 27 　99a/7éa",
+   "output": [
+    {
+     "pid": 9,
+     "command": "7  9 27 　99a/7éa"
+    }
+   ]
+  },
+  {
+   "input": "\f﻿\r\r7\n😀\u000b79  \n\t😀9é1 \f",
+   "output": []
+  },
+  {
+   "input": "😀a　﻿",
+   "output": []
+  },
+  {
+   "input": "9é 😀\n7\t\u000b \r",
+   "output": [
+    {
+     "pid": 7,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "2\f\n92",
+   "output": [
+    {
+     "pid": 2,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "9\r\t\t\u000b7/2\t91😀　/\f/\n　\t1 a",
+   "output": [
+    {
+     "pid": 9,
+     "command": "7/2\t91😀　/\f/"
+    },
+    {
+     "pid": 1,
+     "command": "a"
+    }
+   ]
+  },
+  {
+   "input": "",
+   "output": []
+  },
+  {
+   "input": "-901é1\u000b　 \t",
+   "output": []
+  },
+  {
+   "input": "\n199\u000b 1　9 \n",
+   "output": [
+    {
+     "pid": 199,
+     "command": "1　9 "
+    }
+   ]
+  },
+  {
+   "input": "\r\t \t9 9/7   -",
+   "output": [
+    {
+     "pid": 9,
+     "command": "9/7   -"
+    }
+   ]
+  },
+  {
+   "input": "    /　",
+   "output": []
+  },
+  {
+   "input": "﻿ \u000b0\f1é 😀\t9 2 ﻿ a ",
+   "output": []
+  },
+  {
+   "input": " ",
+   "output": []
+  },
+  {
+   "input": " 😀a\r1  \na\n  9😀\u000b1 0\r1",
+   "output": []
+  },
+  {
+   "input": "\f😀    / 　\u000b 😀1﻿a \t 0",
+   "output": []
+  },
+  {
+   "input": "éé",
+   "output": []
+  },
+  {
+   "input": " 9a\r　/-   \t",
+   "output": []
+  },
+  {
+   "input": " /é﻿ -9 1\u000bé1  ",
+   "output": []
+  },
+  {
+   "input": "/ \t\u000b\f7😀  7 a2  ",
+   "output": []
+  },
+  {
+   "input": "é \fé7　﻿\n  -  9",
+   "output": []
+  },
+  {
+   "input": "😀 707\fa90\n\r7😀 \u000b  9",
+   "output": []
+  },
+  {
+   "input": " 2",
+   "output": []
+  },
+  {
+   "input": "7-\f \u000b　",
+   "output": []
+  },
+  {
+   "input": "-😀aa -7é ﻿   ",
+   "output": []
+  },
+  {
+   "input": "2 ",
+   "output": [
+    {
+     "pid": 2,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "   -97é﻿ 1 　09a",
+   "output": []
+  },
+  {
+   "input": "\r0 9/ 19\f  91\u000b\r\t7",
+   "output": []
+  },
+  {
+   "input": "😀10 \n 2é2\n\r    0\n é😀\u000b9\r",
+   "output": []
+  },
+  {
+   "input": "2😀 ﻿a\t",
+   "output": []
+  },
+  {
+   "input": "a  9😀 9/0 ",
+   "output": []
+  },
+  {
+   "input": "   -7 a0",
+   "output": []
+  },
+  {
+   "input": "-0",
+   "output": []
+  },
+  {
+   "input": "﻿\n9\u000ba-\u000b -/\t a\t \n2　",
+   "output": [
+    {
+     "pid": 2,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "",
+   "output": []
+  },
+  {
+   "input": "﻿-\t/7 / //",
+   "output": []
+  },
+  {
+   "input": "-\t9\t\u000bé",
+   "output": []
+  },
+  {
+   "input": "",
+   "output": []
+  },
+  {
+   "input": "  2",
+   "output": []
+  },
+  {
+   "input": "/a 9😀\u000b",
+   "output": []
+  },
+  {
+   "input": "﻿  \na 09/\r    　\f😀\f12/7",
+   "output": []
+  },
+  {
+   "input": "\n  a\u000b-\t",
+   "output": []
+  },
+  {
+   "input": "9- \r- ",
+   "output": []
+  },
+  {
+   "input": "7 /\f\t \t\t7é",
+   "output": []
+  },
+  {
+   "input": " /9\u000bé 1\u000b099219",
+   "output": []
+  },
+  {
+   "input": "9\u000b a  -979 -a\r2a9  😀",
+   "output": []
+  },
+  {
+   "input": "\u000b0",
+   "output": []
+  },
+  {
+   "input": "",
+   "output": []
+  },
+  {
+   "input": "\n\u000béé \n7",
+   "output": []
+  },
+  {
+   "input": "é92\té-",
+   "output": []
+  },
+  {
+   "input": "a \r\t 7",
+   "output": []
+  },
+  {
+   "input": "0 \t9﻿﻿﻿7a2 299  9  é  ",
+   "output": []
+  },
+  {
+   "input": " \f\n　",
+   "output": []
+  },
+  {
+   "input": "71  ﻿\n901  01\f 　a é\u000b\n 　",
+   "output": [
+    {
+     "pid": 71,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "-\f😀2😀\r/9é9\n-1",
+   "output": []
+  },
+  {
+   "input": "\n \n a2 😀2😀  -\f\t   \r1a😀",
+   "output": []
+  },
+  {
+   "input": "1\r772\t91 -9😀9😀é2   ",
+   "output": []
+  },
+  {
+   "input": "2 9 2\u000ba2",
+   "output": [
+    {
+     "pid": 2,
+     "command": "9 2\u000ba2"
+    }
+   ]
+  },
+  {
+   "input": " /﻿　\f　",
+   "output": []
+  },
+  {
+   "input": " \n \ré1\néa\r\t 2a a7😀/ééé/",
+   "output": []
+  },
+  {
+   "input": "   2",
+   "output": []
+  },
+  {
+   "input": " 9　0😀\f",
+   "output": [
+    {
+     "pid": 9,
+     "command": "0😀\f"
+    }
+   ]
+  },
+  {
+   "input": "\ré  \t  0\n01-",
+   "output": []
+  },
+  {
+   "input": "\u000b \r",
+   "output": []
+  },
+  {
+   "input": " 920é😀\ré",
+   "output": []
+  },
+  {
+   "input": "/9\f ",
+   "output": []
+  },
+  {
+   "input": "﻿\f1 20a9  /",
+   "output": []
+  },
+  {
+   "input": "  90a -\u000b\f😀 \f",
+   "output": []
+  },
+  {
+   "input": "",
+   "output": []
+  },
+  {
+   "input": "😀a \fa\f9 a\f2 2\r/😀",
+   "output": []
+  },
+  {
+   "input": " \f\u000b1 \f/9 0 é﻿\t\u000b9\t - \n\u000b",
+   "output": []
+  },
+  {
+   "input": "0 \t　\r😀\n1 ﻿-a\f\f79﻿929\f",
+   "output": [
+    {
+     "pid": 0,
+     "command": "😀"
+    },
+    {
+     "pid": 1,
+     "command": "-a\f\f79﻿929\f"
+    }
+   ]
+  },
+  {
+   "input": "9\t9 ",
+   "output": [
+    {
+     "pid": 9,
+     "command": "9 "
+    }
+   ]
+  },
+  {
+   "input": "1 9 　﻿\f　 😀a ﻿a",
+   "output": []
+  },
+  {
+   "input": "\t\u000b 0207  é  0 7　97  \t",
+   "output": []
+  },
+  {
+   "input": "9 a9😀 😀",
+   "output": [
+    {
+     "pid": 9,
+     "command": "a9😀 😀"
+    }
+   ]
+  },
+  {
+   "input": "é 　",
+   "output": []
+  },
+  {
+   "input": "😀é7　92 \r//😀a　91 -　1 é　",
+   "output": []
+  },
+  {
+   "input": "\r90  \n 2\r7 1a 0 0  2 2",
+   "output": [
+    {
+     "pid": 90,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "\t  😀﻿ 17é 9é",
+   "output": []
+  },
+  {
+   "input": "1 91 1\r9/　29\r\t\t",
+   "output": []
+  },
+  {
+   "input": "﻿9\u000b",
+   "output": [
+    {
+     "pid": 9,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "1\r  9\r   -  ",
+   "output": []
+  },
+  {
+   "input": "\u000b\fé\f \r\u000b/ 2  -\r",
+   "output": []
+  },
+  {
+   "input": " 2　2",
+   "output": [
+    {
+     "pid": 2,
+     "command": "2"
+    }
+   ]
+  },
+  {
+   "input": "﻿  😀  \r\f﻿﻿9 9   a\na　",
+   "output": []
+  },
+  {
+   "input": "-/\n92a9\u000b 7 1　-\t  😀\n/",
+   "output": []
+  },
+  {
+   "input": "\r",
+   "output": []
+  },
+  {
+   "input": " \u000b﻿﻿9😀 😀2﻿",
+   "output": []
+  },
+  {
+   "input": "  é\r1  0é\fa9é\t 9\n\f\fa ",
+   "output": []
+  },
+  {
+   "input": "1a﻿/9 　a﻿é/",
+   "output": []
+  },
+  {
+   "input": "\f",
+   "output": []
+  },
+  {
+   "input": "  0\r\n -  2",
+   "output": [
+    {
+     "pid": 0,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": " \u000b\t\t12\u000ba\t92\n\u000b\r \f😀\t2😀9",
+   "output": []
+  },
+  {
+   "input": "7  \t \r   \fa1/\f\ra é\r ",
+   "output": []
+  },
+  {
+   "input": "﻿29\u000b\n\u000b-99\ra\r/0\fa 111",
+   "output": [
+    {
+     "pid": 29,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "😀  -\r\r1😀  a",
+   "output": []
+  },
+  {
+   "input": "\n﻿ a7 ﻿",
+   "output": []
+  },
+  {
+   "input": "9\n\f😀7/7 \ta",
+   "output": []
+  },
+  {
+   "input": "-/\r 7\t \n 　 ",
+   "output": []
+  },
+  {
+   "input": "0﻿ -\r-9\f😀  a9 0\n",
+   "output": []
+  },
+  {
+   "input": " 70 97 ﻿﻿9 90 ",
+   "output": []
+  },
+  {
+   "input": "7　1-1 ",
+   "output": [
+    {
+     "pid": 7,
+     "command": "1-1 "
+    }
+   ]
+  },
+  {
+   "input": " é129é \r 1\u000b9",
+   "output": []
+  },
+  {
+   "input": "21 \u000b 0/ ﻿2　a\u000b　a9 07﻿2",
+   "output": []
+  },
+  {
+   "input": "2é﻿ \r/-\r-9\t ",
+   "output": []
+  },
+  {
+   "input": "2-/é/9　92\t \u000b- \f　\f",
+   "output": []
+  },
+  {
+   "input": "😀01\u000b\n\u000b\f",
+   "output": []
+  },
+  {
+   "input": "\r😀",
+   "output": []
+  },
+  {
+   "input": "﻿😀\r1é\f ",
+   "output": []
+  },
+  {
+   "input": "  27\f﻿　",
+   "output": [
+    {
+     "pid": 27,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "😀",
+   "output": []
+  },
+  {
+   "input": "",
+   "output": []
+  },
+  {
+   "input": " 09é😀😀",
+   "output": []
+  },
+  {
+   "input": "\n\n/\f 😀",
+   "output": []
+  },
+  {
+   "input": "\u000b97　😀",
+   "output": [
+    {
+     "pid": 97,
+     "command": "😀"
+    }
+   ]
+  },
+  {
+   "input": "-😀\f\u000b\t  2﻿\f-\f ﻿ 7\r a﻿ é",
+   "output": []
+  },
+  {
+   "input": "  -7 \t2\ra2é  99😀7/ \r",
+   "output": []
+  },
+  {
+   "input": "  /9\f7\f9\n\u000b77",
+   "output": []
+  },
+  {
+   "input": "\n2\r79/\f1é\f7﻿\t",
+   "output": [
+    {
+     "pid": 2,
+     "command": "79/\f1é\f7﻿\t"
+    }
+   ]
+  },
+  {
+   "input": "é1😀 9　0　  /7\u000b\n",
+   "output": []
+  },
+  {
+   "input": "\u000b\n　110- -1\u000b\ré0é",
+   "output": []
+  },
+  {
+   "input": "﻿7 /\t😀é\f﻿\u000b ",
+   "output": []
+  },
+  {
+   "input": "-",
+   "output": []
+  },
+  {
+   "input": " 1/\n 😀\f 9 é﻿aa \n 2  ﻿",
+   "output": [
+    {
+     "pid": 2,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "9",
+   "output": []
+  },
+  {
+   "input": "é\n29 \f﻿\t\n7//😀1\u000bé 2/1",
+   "output": [
+    {
+     "pid": 29,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": " \ra9",
+   "output": []
+  },
+  {
+   "input": "2a- \n1\u000baa",
+   "output": [
+    {
+     "pid": 1,
+     "command": "aa"
+    }
+   ]
+  },
+  {
+   "input": "/9a \r\f\f\r",
+   "output": []
+  },
+  {
+   "input": "  😀 \u000b91   -\r \u000b0",
+   "output": []
+  },
+  {
+   "input": "",
+   "output": []
+  },
+  {
+   "input": "\f\r  0a \u000b/ \fa😀 99﻿ 127\r ",
+   "output": []
+  },
+  {
+   "input": "",
+   "output": []
+  },
+  {
+   "input": "é  2　9a",
+   "output": []
+  },
+  {
+   "input": "   9  \n1  2　 ",
+   "output": [
+    {
+     "pid": 9,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "é\n\fé　\n　a  \r21-é1 2\ta",
+   "output": []
+  },
+  {
+   "input": "😀\u000b -  \r-a﻿ \f0 é\n-29 /",
+   "output": []
+  },
+  {
+   "input": "﻿   2﻿- - 2\t😀 \r",
+   "output": []
+  },
+  {
+   "input": " 9　 7 \f /7　 \n\r  09  ",
+   "output": [
+    {
+     "pid": 9,
+     "command": "7 \f /7　 "
+    },
+    {
+     "pid": 9,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": " ﻿ -1\t",
+   "output": []
+  },
+  {
+   "input": "\f 9　 \r　  2 /\f 9😀a9﻿99 ",
+   "output": []
+  },
+  {
+   "input": "\t",
+   "output": []
+  },
+  {
+   "input": "\r",
+   "output": []
+  },
+  {
+   "input": "\t \r\r0\r90 　",
+   "output": []
+  },
+  {
+   "input": "927﻿é",
+   "output": [
+    {
+     "pid": 927,
+     "command": "é"
+    }
+   ]
+  },
+  {
+   "input": "　 1﻿\f 9😀😀971\r/",
+   "output": []
+  },
+  {
+   "input": "1",
+   "output": []
+  },
+  {
+   "input": "1",
+   "output": []
+  },
+  {
+   "input": "\u000b\t\t\n7a9　  99",
+   "output": []
+  },
+  {
+   "input": "  ",
+   "output": []
+  },
+  {
+   "input": " \f9",
+   "output": []
+  },
+  {
+   "input": " 2 　\n \f  7\f😀/     　",
+   "output": [
+    {
+     "pid": 2,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "😀a/9é /2\u000b7\n ﻿97😀9 \r  ",
+   "output": []
+  },
+  {
+   "input": "　\t ﻿\u000b-  \u000b\n",
+   "output": []
+  },
+  {
+   "input": "1😀 ",
+   "output": []
+  },
+  {
+   "input": "\ta10　9\t19é \f\f -\r \u000b\r　",
+   "output": []
+  },
+  {
+   "input": "　\u000b7  \f",
+   "output": [
+    {
+     "pid": 7,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "02﻿ ",
+   "output": [
+    {
+     "pid": 2,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "\f9é 70\u000b",
+   "output": []
+  },
+  {
+   "input": "😀a  \t 7   　　😀　/é é",
+   "output": []
+  },
+  {
+   "input": "/  2é 　 a ﻿😀7😀　20\f",
+   "output": []
+  },
+  {
+   "input": "-\u000b﻿é-2a😀 9　\t\u000b/919",
+   "output": []
+  },
+  {
+   "input": "/\r \n \n　\u000b  1\t9 ﻿ 9-/ \f",
+   "output": []
+  },
+  {
+   "input": " \t1-\t2\fé😀",
+   "output": []
+  },
+  {
+   "input": "19 ﻿\n",
+   "output": [
+    {
+     "pid": 19,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "\u000bé　 /1 \r　 \t\t 　\r\r",
+   "output": []
+  },
+  {
+   "input": "\ra﻿1﻿7a2\t-\t9   /a/1 -",
+   "output": []
+  },
+  {
+   "input": " \té😀\u000b1  \n\u000b9- ",
+   "output": []
+  },
+  {
+   "input": "  😀 a\fa \n9　7",
+   "output": [
+    {
+     "pid": 9,
+     "command": "7"
+    }
+   ]
+  },
+  {
+   "input": " \f    ",
+   "output": []
+  },
+  {
+   "input": "é\n71 a",
+   "output": [
+    {
+     "pid": 71,
+     "command": "a"
+    }
+   ]
+  },
+  {
+   "input": "é/ \f2  9\n22",
+   "output": []
+  },
+  {
+   "input": "\n\t \f",
+   "output": []
+  },
+  {
+   "input": "　 \t0 9\t-　01",
+   "output": []
+  },
+  {
+   "input": "-",
+   "output": []
+  },
+  {
+   "input": "\f　\t\f\n7\u000b 1\f\u000b\t  \f 0 ",
+   "output": []
+  },
+  {
+   "input": "\t\f7",
+   "output": []
+  },
+  {
+   "input": "\u000b\r-   2\f9 / \n ",
+   "output": []
+  },
+  {
+   "input": " a 😀\t\f7\t﻿\u000b/\f/",
+   "output": []
+  },
+  {
+   "input": "0 \f 190\u000b-\t 　2😀 　-9\f\t　😀",
+   "output": [
+    {
+     "pid": 0,
+     "command": "190\u000b-\t 　2😀 　-9\f\t　😀"
+    }
+   ]
+  },
+  {
+   "input": "",
+   "output": []
+  },
+  {
+   "input": " \f/0\u000b﻿",
+   "output": []
+  },
+  {
+   "input": "é﻿ 9212 ",
+   "output": []
+  },
+  {
+   "input": "9\r-79/2   / 9",
+   "output": []
+  },
+  {
+   "input": "\n a-9 1/😀  😀9\u000b",
+   "output": []
+  },
+  {
+   "input": "  \f 77\f  \n",
+   "output": [
+    {
+     "pid": 77,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": " 7\n😀/0😀a\fé",
+   "output": []
+  },
+  {
+   "input": "27- \r 0",
+   "output": []
+  },
+  {
+   "input": " 😀  ﻿ é",
+   "output": []
+  },
+  {
+   "input": "a09 09a2 \t",
+   "output": []
+  },
+  {
+   "input": "aa é﻿9 /\t\f/\r 9\n-\t\f09﻿2",
+   "output": []
+  },
+  {
+   "input": " 9😀\r\u000b12 　\n 　é-\u000b\u000b a",
+   "output": []
+  },
+  {
+   "input": "\n7😀9  97\r907 ",
+   "output": []
+  },
+  {
+   "input": "1 /27 -",
+   "output": [
+    {
+     "pid": 1,
+     "command": "/27 -"
+    }
+   ]
+  },
+  {
+   "input": "\n2é\u000b7-aa 　0-   ",
+   "output": []
+  },
+  {
+   "input": "　\u000b",
+   "output": []
+  },
+  {
+   "input": "\r1\r　 7\f  \n　\f",
+   "output": [
+    {
+     "pid": 1,
+     "command": "7\f  "
+    }
+   ]
+  },
+  {
+   "input": "\u000b \f\f1a90",
+   "output": []
+  },
+  {
+   "input": "99\u000b02 \f 2﻿997 a9",
+   "output": []
+  },
+  {
+   "input": "\t a \f/ é \n aé \n2  0\n9",
+   "output": [
+    {
+     "pid": 2,
+     "command": "0"
+    }
+   ]
+  },
+  {
+   "input": "0\t\r \t \n92 \u000b",
+   "output": [
+    {
+     "pid": 0,
+     "command": "\t "
+    },
+    {
+     "pid": 92,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "\n　 -",
+   "output": []
+  },
+  {
+   "input": " 9é 17 0\t1😀\f9/  ",
+   "output": []
+  },
+  {
+   "input": "29 \t  -7  9",
+   "output": [
+    {
+     "pid": 29,
+     "command": "-7  9"
+    }
+   ]
+  },
+  {
+   "input": " -0　\n19-0\u000b",
+   "output": []
+  },
+  {
+   "input": " -2😀﻿  1  -é1　\t\n7 ",
+   "output": [
+    {
+     "pid": 7,
+     "command": ""
+    }
+   ]
+  },
+  {
+   "input": "2　\f　é😀1\t\r- 9 ",
+   "output": []
+  },
+  {
+   "input": "-a2\r9 -\fa ﻿ \n\f\ta\r/1",
+   "output": []
+  },
+  {
+   "input": "  \n \fa /😀  \n99é ",
+   "output": []
+  },
+  {
+   "input": " 7éa　1\r",
+   "output": []
+  },
+  {
+   "input": "-1\u000b0 1--29\f\t",
+   "output": []
+  },
+  {
+   "input": "9-",
+   "output": []
+  },
+  {
+   "input": "2\f  1　😀  \r",
+   "output": []
+  },
+  {
+   "input": "",
+   "output": []
+  },
+  {
+   "input": "\r9   - -7",
+   "output": []
+  },
+  {
+   "input": "/😀97",
+   "output": []
+  },
+  {
+   "input": "/\u000b﻿ 1\u000baé ",
+   "output": []
+  },
+  {
+   "input": "",
+   "output": []
+  },
+  {
+   "input": "/﻿",
+   "output": []
+  },
+  {
+   "input": "﻿😀19\n﻿",
+   "output": []
+  },
+  {
+   "input": "　2\f9\ra -　0-\u000b0 😀\t99-/\t",
+   "output": []
+  },
+  {
+   "input": "﻿﻿　\f11\na\t  é /\f2\t😀 a😀",
+   "output": []
+  },
+  {
+   "input": "9 9😀\f😀--﻿a  \f😀\u000b2😀 ",
+   "output": []
+  },
+  {
+   "input": " é9 91-/  1  19\u000b\n﻿/2 ",
+   "output": []
+  },
+  {
+   "input": "a9\n　 \r1aé ",
+   "output": []
+  },
+  {
+   "input": "/\n\u000b/a\f",
+   "output": []
+  },
+  {
+   "input": "\r\n 0/\n\n😀é01\fé　",
+   "output": []
+  },
+  {
+   "input": "9a2 ﻿/\f\f﻿19\r 91\t",
+   "output": []
+  },
+  {
+   "input": "/　/\u000ba",
+   "output": []
+  },
+  {
+   "input": "\u000b",
+   "output": []
+  },
+  {
+   "input": "😀",
+   "output": []
+  },
+  {
+   "input": "\t/  7-0é\r 0a\n \t \n9-97/",
+   "output": []
+  },
+  {
+   "input": "-9-é\u000b /﻿\f ﻿\n",
+   "output": []
+  },
+  {
+   "input": "0\r\r　 01　 /",
+   "output": [
+    {
+     "pid": 0,
+     "command": "　 01　 /"
+    }
+   ]
+  },
+  {
+   "input": " 9\r\f / / a　77",
+   "output": []
+  }
+ ],
+ "leftoverMakers": [
+  {
+   "name": "both makers, self 99",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker",
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker"
+   ],
+   "self": 99,
+   "found": [
+    100,
+    101,
+    105
+   ]
+  },
+  {
+   "name": "both makers, self 100",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker",
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker"
+   ],
+   "self": 100,
+   "found": [
+    101,
+    105
+   ]
+  },
+  {
+   "name": "both makers, self 101",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker",
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker"
+   ],
+   "self": 101,
+   "found": [
+    100,
+    105
+   ]
+  },
+  {
+   "name": "only Dolphin's, self 99",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+   ],
+   "self": 99,
+   "found": [
+    101
+   ]
+  },
+  {
+   "name": "only Dolphin's, self 100",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+   ],
+   "self": 100,
+   "found": [
+    101
+   ]
+  },
+  {
+   "name": "only Dolphin's, self 101",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+   ],
+   "self": 101,
+   "found": []
+  },
+  {
+   "name": "none, self 99",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [],
+   "self": 99,
+   "found": []
+  },
+  {
+   "name": "none, self 100",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [],
+   "self": 100,
+   "found": []
+  },
+  {
+   "name": "none, self 101",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [],
+   "self": 101,
+   "found": []
+  },
+  {
+   "name": "a trailing separator, self 99",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\"
+   ],
+   "self": 99,
+   "found": [
+    101
+   ]
+  },
+  {
+   "name": "a trailing separator, self 100",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\"
+   ],
+   "self": 100,
+   "found": [
+    101
+   ]
+  },
+  {
+   "name": "a trailing separator, self 101",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\"
+   ],
+   "self": 101,
+   "found": []
+  },
+  {
+   "name": "forward slashes, self 99",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:/Users/p/AppData/Roaming/Brawl Online/netplay/snapshot-maker"
+   ],
+   "self": 99,
+   "found": [
+    101
+   ]
+  },
+  {
+   "name": "forward slashes, self 100",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:/Users/p/AppData/Roaming/Brawl Online/netplay/snapshot-maker"
+   ],
+   "self": 100,
+   "found": [
+    101
+   ]
+  },
+  {
+   "name": "forward slashes, self 101",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:/Users/p/AppData/Roaming/Brawl Online/netplay/snapshot-maker"
+   ],
+   "self": 101,
+   "found": []
+  },
+  {
+   "name": "dot-dot, self 99",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\..\\snapshot-maker"
+   ],
+   "self": 99,
+   "found": [
+    101
+   ]
+  },
+  {
+   "name": "dot-dot, self 100",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\..\\snapshot-maker"
+   ],
+   "self": 100,
+   "found": [
+    101
+   ]
+  },
+  {
+   "name": "dot-dot, self 101",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\..\\snapshot-maker"
+   ],
+   "self": 101,
+   "found": []
+  },
+  {
+   "name": "a lower-case drive, self 99",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "c:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+   ],
+   "self": 99,
+   "found": []
+  },
+  {
+   "name": "a lower-case drive, self 100",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "c:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+   ],
+   "self": 100,
+   "found": []
+  },
+  {
+   "name": "a lower-case drive, self 101",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "c:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+   ],
+   "self": 101,
+   "found": []
+  },
+  {
+   "name": "doubled separators, self 99",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\\\snapshot-maker"
+   ],
+   "self": 99,
+   "found": [
+    101
+   ]
+  },
+  {
+   "name": "doubled separators, self 100",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\\\snapshot-maker"
+   ],
+   "self": 100,
+   "found": [
+    101
+   ]
+  },
+  {
+   "name": "doubled separators, self 101",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\\\snapshot-maker"
+   ],
+   "self": 101,
+   "found": []
+  },
+  {
+   "name": "a drive's root, self 99",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\"
+   ],
+   "self": 99,
+   "found": []
+  },
+  {
+   "name": "a drive's root, self 100",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\"
+   ],
+   "self": 100,
+   "found": []
+  },
+  {
+   "name": "a drive's root, self 101",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\"
+   ],
+   "self": 101,
+   "found": []
+  },
+  {
+   "name": "a share, self 99",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "\\\\server\\share\\maker"
+   ],
+   "self": 99,
+   "found": [
+    110
+   ]
+  },
+  {
+   "name": "a share, self 100",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "\\\\server\\share\\maker"
+   ],
+   "self": 100,
+   "found": [
+    110
+   ]
+  },
+  {
+   "name": "a share, self 101",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "\\\\server\\share\\maker"
+   ],
+   "self": 101,
+   "found": [
+    110
+   ]
+  },
+  {
+   "name": "a share's root, self 99",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "\\\\server\\share"
+   ],
+   "self": 99,
+   "found": []
+  },
+  {
+   "name": "a share's root, self 100",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "\\\\server\\share"
+   ],
+   "self": 100,
+   "found": []
+  },
+  {
+   "name": "a share's root, self 101",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "\\\\server\\share"
+   ],
+   "self": 101,
+   "found": []
+  },
+  {
+   "name": "another drive, self 99",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "D:\\games\\snapshot-maker"
+   ],
+   "self": 99,
+   "found": [
+    111
+   ]
+  },
+  {
+   "name": "another drive, self 100",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "D:\\games\\snapshot-maker"
+   ],
+   "self": 100,
+   "found": [
+    111
+   ]
+  },
+  {
+   "name": "another drive, self 101",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "D:\\games\\snapshot-maker"
+   ],
+   "self": 101,
+   "found": [
+    111
+   ]
+  },
+  {
+   "name": "dot, self 99",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\."
+   ],
+   "self": 99,
+   "found": [
+    101
+   ]
+  },
+  {
+   "name": "dot, self 100",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\."
+   ],
+   "self": 100,
+   "found": [
+    101
+   ]
+  },
+  {
+   "name": "dot, self 101",
+   "processes": [
+    {
+     "pid": 100,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 101,
+     "command": "\"C:\\Program Files\\Dolphin\\Dolphin.exe\" -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User -b"
+    },
+    {
+     "pid": 102,
+     "command": "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\program\\WiiCompiled.exe "
+    },
+    {
+     "pid": 103,
+     "command": "C:\\Dolphin\\Dolphin.exe -u C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\User"
+    },
+    {
+     "pid": 104,
+     "command": "C:\\cat.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker-old\\x"
+    },
+    {
+     "pid": 105,
+     "command": "C:\\vim.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\emissary-recomp\\snapshot-maker\\UserData\\Config.toml"
+    },
+    {
+     "pid": 106,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker"
+    },
+    {
+     "pid": 107,
+     "command": "C:\\x.exe C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker/User"
+    },
+    {
+     "pid": 108,
+     "command": "C:\\x.exe c:\\users\\p\\appdata\\roaming\\brawl online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 109,
+     "command": "C:\\x.exe c:\\users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\User"
+    },
+    {
+     "pid": 110,
+     "command": "\\\\server\\share\\maker\\x.exe"
+    },
+    {
+     "pid": 111,
+     "command": "C:\\x.exe D:\\games\\snapshot-maker\\a"
+    },
+    {
+     "pid": 112,
+     "command": ""
+    }
+   ],
+   "folders": [
+    "C:\\Users\\p\\AppData\\Roaming\\Brawl Online\\netplay\\snapshot-maker\\."
+   ],
+   "self": 101,
+   "found": []
+  }
+ ],
+ "deleteOversizedLogs": {
+  "now": 1797359306241,
+  "limit": 1000,
+  "files": [
+   {
+    "rel": "maker/Logs/brawl_1_pid2/console.log",
+    "size": 2000,
+    "age": 0
+   },
+   {
+    "rel": "maker/Logs/brawl_1_pid2/at-limit.log",
+    "size": 1000,
+    "age": 600000
+   },
+   {
+    "rel": "maker/Logs/brawl_1_pid2/over.log",
+    "size": 1001,
+    "age": 600000
+   },
+   {
+    "rel": "maker/Logs/brawl_1_pid2/sub/deeper.log",
+    "size": 9000,
+    "age": 600000
+   },
+   {
+    "rel": "maker/Logs/brawl_3_pid4/console.log",
+    "size": 150000000,
+    "age": 0
+   },
+   {
+    "rel": "maker/Logs/brawl_3_pid4/empty.log",
+    "size": 0,
+    "age": 0
+   },
+   {
+    "rel": "maker/Logs/flat.log",
+    "size": 4000,
+    "age": 0
+   },
+   {
+    "rel": "own/Logs/brawl_5_pid6/console.log",
+    "size": 5000,
+    "age": 61000
+   },
+   {
+    "rel": "own/Logs/brawl_7_pid8/console.log",
+    "size": 5000,
+    "age": 59000
+   },
+   {
+    "rel": "own/Logs/brawl_7_pid8/a.log",
+    "size": 6000,
+    "age": 600000
+   },
+   {
+    "rel": "own/Logs/old.log",
+    "size": 3000,
+    "age": 600000
+   },
+   {
+    "rel": "own/Logs/new.log",
+    "size": 3000,
+    "age": 1000
+   },
+   {
+    "rel": "other/Logs/x.log",
+    "size": 3000,
+    "age": 600000
+   }
+  ],
+  "roots": [
+   {
+    "folder": "maker/Logs",
+    "own": false
+   },
+   {
+    "folder": "own/Logs",
+    "own": true
+   },
+   {
+    "folder": "missing/Logs",
+    "own": true
+   },
+   {
+    "folder": "maker/Logs/flat.log",
+    "own": false
+   }
+  ],
+  "freed": 150021001,
+  "lines": [
+   "Deleted <root>\\maker\\Logs\\brawl_1_pid2\\console.log (0.0 GB): a log far past its size",
+   "Deleted <root>\\maker\\Logs\\brawl_1_pid2\\over.log (0.0 GB): a log far past its size",
+   "Deleted <root>\\maker\\Logs\\brawl_3_pid4\\console.log (0.1 GB): a log far past its size",
+   "Deleted <root>\\maker\\Logs\\flat.log (0.0 GB): a log far past its size",
+   "Deleted <root>\\own\\Logs\\brawl_5_pid6\\console.log (0.0 GB): a log far past its size",
+   "Deleted <root>\\own\\Logs\\brawl_7_pid8\\a.log (0.0 GB): a log far past its size",
+   "Deleted <root>\\own\\Logs\\old.log (0.0 GB): a log far past its size"
+  ],
+  "left": [
+   {
+    "rel": "maker/Logs/brawl_1_pid2/console.log",
+    "there": false
+   },
+   {
+    "rel": "maker/Logs/brawl_1_pid2/at-limit.log",
+    "there": true
+   },
+   {
+    "rel": "maker/Logs/brawl_1_pid2/over.log",
+    "there": false
+   },
+   {
+    "rel": "maker/Logs/brawl_1_pid2/sub/deeper.log",
+    "there": true
+   },
+   {
+    "rel": "maker/Logs/brawl_3_pid4/console.log",
+    "there": false
+   },
+   {
+    "rel": "maker/Logs/brawl_3_pid4/empty.log",
+    "there": true
+   },
+   {
+    "rel": "maker/Logs/flat.log",
+    "there": false
+   },
+   {
+    "rel": "own/Logs/brawl_5_pid6/console.log",
+    "there": false
+   },
+   {
+    "rel": "own/Logs/brawl_7_pid8/console.log",
+    "there": true
+   },
+   {
+    "rel": "own/Logs/brawl_7_pid8/a.log",
+    "there": false
+   },
+   {
+    "rel": "own/Logs/old.log",
+    "there": false
+   },
+   {
+    "rel": "own/Logs/new.log",
+    "there": true
+   },
+   {
+    "rel": "other/Logs/x.log",
+    "there": true
+   }
+  ]
+ }
+}

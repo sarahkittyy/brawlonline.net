@@ -1,0 +1,5028 @@
+{
+ "defaultRootSlpPath": "C:\\golden\\documents\\Brawl Online",
+ "cases": [
+  {
+   "start": "",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": false,
+      "inputDisplay": {
+       "enabled": true,
+       "x": 9,
+       "y": -2,
+       "width": -1
+      },
+      "clipHotkey": -5
+     },
+     "text": "[Online]\nMusic = False\nInputDisplay = True\nInputDisplayX = 9\nInputDisplayY = -2\nInputDisplayWidth = -1\nClipHotkey = -5\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableChat": true,
+      "redFlashLCancel": true,
+      "clipHotkey": 0.1
+     },
+     "text": "[Online]\nMusic = False\nInputDisplay = True\nInputDisplayX = 9\nInputDisplayY = -2\nInputDisplayWidth = -1\nClipHotkey = 0.1\nDisableChat = True\nRedFlashLCancel = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "",
+      "enableMusic": false,
+      "potatoMode": false,
+      "disableScreenShake": true,
+      "showRank": false
+     },
+     "text": "[Online]\nMusic = False\nInputDisplay = True\nInputDisplayX = 9\nInputDisplayY = -2\nInputDisplayWidth = -1\nClipHotkey = 0.1\nDisableChat = True\nRedFlashLCancel = True\nReplayDir = \nPotatoMode = False\nDisableScreenShake = True\nShowRank = False\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": 2,
+      "potatoMode": true
+     },
+     "text": "[Online]\nMusic = False\nInputDisplay = True\nInputDisplayX = 9\nInputDisplayY = -2\nInputDisplayWidth = -1\nClipHotkey = 0.1\nDisableChat = True\nRedFlashLCancel = True\nReplayDir = \nPotatoMode = True\nDisableScreenShake = True\nShowRank = False\nInputDelay = 2\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 2,
+    "enableMusic": false,
+    "disableChat": true,
+    "potatoMode": true,
+    "disableScreenShake": true,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": ""
+  },
+  {
+   "start": "",
+   "steps": [
+    {
+     "op": "setDefaultIso",
+     "value": "/home/player/roms",
+     "text": "[Core]\nDefaultISO = /home/player/roms\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "",
+      "enableMusic": false,
+      "inputDisplay": {
+       "enabled": false,
+       "x": 2.5,
+       "y": 4.999,
+       "width": -0.5
+      },
+      "showRank": true
+     },
+     "text": "[Core]\nDefaultISO = /home/player/roms\n[Online]\nReplayDir = \nMusic = False\nInputDisplay = False\nInputDisplayX = 2.5\nInputDisplayY = 4.999\nInputDisplayWidth = -0.5\nShowRank = True\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "Y"
+  },
+  {
+   "start": "",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": true,
+      "potatoMode": false,
+      "redFlashLCancel": false,
+      "netplayNetwork": "192.168.5.5",
+      "showRank": true
+     },
+     "text": "[Online]\nReplayMonthlyFolders = True\nPotatoMode = False\nRedFlashLCancel = False\nShowRank = True\nForceLanIP = True\nLanIP = 192.168.5.5\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "rel/brawl.iso",
+     "text": "[Online]\nReplayMonthlyFolders = True\nPotatoMode = False\nRedFlashLCancel = False\nShowRank = True\nForceLanIP = True\nLanIP = 192.168.5.5\n[General]\nISOPaths = 1\nISOPath0 = rel/brawl.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "inputDelay": 1,
+      "netplayNetwork": "",
+      "offlineInputDelay": 1
+     },
+     "text": "[Online]\nReplayMonthlyFolders = False\nPotatoMode = False\nRedFlashLCancel = False\nShowRank = True\nForceLanIP = True\nLanIP = 192.168.5.5\nInputDelay = 1\nOfflineInputDelay = 1\n[General]\nISOPaths = 1\nISOPath0 = rel/brawl.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "/home/player/roms",
+      "disableScreenShake": true,
+      "redFlashLCancel": false,
+      "inputDisplay": {
+       "enabled": true,
+       "x": 2,
+       "y": 112,
+       "width": 2
+      },
+      "clipHotkey": 2.5
+     },
+     "text": "[Online]\nReplayMonthlyFolders = False\nPotatoMode = False\nRedFlashLCancel = False\nShowRank = True\nForceLanIP = True\nLanIP = 192.168.5.5\nInputDelay = 1\nOfflineInputDelay = 1\nReplayDir = /home/player/roms\nDisableScreenShake = True\nInputDisplay = True\nInputDisplayX = 2\nInputDisplayY = 112\nInputDisplayWidth = 2\nClipHotkey = 2.5\n[General]\nISOPaths = 1\nISOPath0 = rel/brawl.iso\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "a = b.iso",
+     "text": "[Online]\nReplayMonthlyFolders = False\nPotatoMode = False\nRedFlashLCancel = False\nShowRank = True\nForceLanIP = True\nLanIP = 192.168.5.5\nInputDelay = 1\nOfflineInputDelay = 1\nReplayDir = /home/player/roms\nDisableScreenShake = True\nInputDisplay = True\nInputDisplayX = 2\nInputDisplayY = 112\nInputDisplayWidth = 2\nClipHotkey = 2.5\n[General]\nISOPaths = 1\nISOPath0 = a = b.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "/home/player/roms",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 1,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": null,
+   "chatKey": "`T`"
+  },
+  {
+   "start": "",
+   "steps": [
+    {
+     "op": "addGamePath",
+     "value": "E:\\Roms",
+     "text": "[General]\nISOPaths = 1\nISOPath0 = E:\\Roms\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "enableStreamGames": true,
+      "netplayNetwork": "192.168.1.20/16",
+      "pplusRelease": "v3.2.0"
+     },
+     "text": "[General]\nISOPaths = 1\nISOPath0 = E:\\Roms\n[Online]\nSaveReplays = False\nStreamGames = True\nPPlusRelease = v3.2.0\nForceLanIP = True\nLanIP = 192.168.1.20/16\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": null,
+   "chatKey": "`T`"
+  },
+  {
+   "start": "",
+   "steps": [
+    {
+     "op": "addGamePath",
+     "value": "E:\\Roms",
+     "text": "[General]\nISOPaths = 1\nISOPath0 = E:\\Roms\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "`T`",
+     "text": "[General]\nISOPaths = 1\nISOPath0 = E:\\Roms\n[Online]\nChatKey = `T`\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "C:\\Users\\José\\Games\\brawl.iso",
+     "text": "[General]\nISOPaths = 1\nISOPath0 = E:\\Roms\n[Online]\nChatKey = `T`\n[Core]\nDefaultISO = C:\\Users\\José\\Games\\brawl.iso\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "@(Ctrl+T)",
+     "text": "[General]\nISOPaths = 1\nISOPath0 = E:\\Roms\n[Online]\nChatKey = @(Ctrl+T)\n[Core]\nDefaultISO = C:\\Users\\José\\Games\\brawl.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "@(Ctrl+T)"
+  },
+  {
+   "start": "[Online]\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "E:\\Roms",
+      "enableNetplayReplays": true,
+      "disableChat": false,
+      "potatoMode": false,
+      "disableScreenShake": true,
+      "netplayNetwork": "10.147.17.5/24",
+      "pplusRelease": ""
+     },
+     "text": "[Online]\nReplayDir = E:\\Roms\nSaveReplays = True\nDisableChat = False\nPotatoMode = False\nDisableScreenShake = True\nPPlusRelease = \nForceLanIP = True\nLanIP = 10.147.17.5/24\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "potatoMode": true,
+      "redFlashLCancel": true,
+      "netplayNetwork": ""
+     },
+     "text": "[Online]\nReplayDir = E:\\Roms\nSaveReplays = False\nDisableChat = False\nPotatoMode = True\nDisableScreenShake = True\nPPlusRelease = \nForceLanIP = False\nLanIP = \nRedFlashLCancel = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": true,
+      "disableScreenShake": false,
+      "enableStreamGames": false
+     },
+     "text": "[Online]\nReplayDir = E:\\Roms\nSaveReplays = False\nDisableChat = False\nPotatoMode = True\nDisableScreenShake = False\nPPlusRelease = \nForceLanIP = False\nLanIP = \nRedFlashLCancel = True\nMusic = True\nStreamGames = False\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "E:\\Roms",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "Y"
+  },
+  {
+   "start": "[Online]\n",
+   "steps": [
+    {
+     "op": "addGamePath",
+     "value": "rel/brawl.iso",
+     "text": "[Online]\n\n[General]\nISOPaths = 1\nISOPath0 = rel/brawl.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "potatoMode": true,
+      "disableScreenShake": true,
+      "enableStreamGames": false,
+      "netplayNetwork": "10.147.17.5/24"
+     },
+     "text": "[Online]\nSaveReplays = True\nPotatoMode = True\nDisableScreenShake = True\nStreamGames = False\nForceLanIP = True\nLanIP = 10.147.17.5/24\n[General]\nISOPaths = 1\nISOPath0 = rel/brawl.iso\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "C:\\Users\\José\\Games\\brawl.iso",
+     "text": "[Online]\nSaveReplays = True\nPotatoMode = True\nDisableScreenShake = True\nStreamGames = False\nForceLanIP = True\nLanIP = 10.147.17.5/24\n[General]\nISOPaths = 1\nISOPath0 = rel/brawl.iso\n[Core]\nDefaultISO = C:\\Users\\José\\Games\\brawl.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "Y"
+  },
+  {
+   "start": "[Online]\n",
+   "steps": [
+    {
+     "op": "setDefaultIso",
+     "value": "",
+     "text": "[Online]\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": -0.5,
+      "enableMusic": true,
+      "disableChat": false,
+      "disableScreenShake": false,
+      "enableStreamGames": true,
+      "netplayNetwork": "10.147.17.5/24"
+     },
+     "text": "[Online]\nInputDelay = 0\nMusic = True\nDisableChat = False\nDisableScreenShake = False\nStreamGames = True\nForceLanIP = True\nLanIP = 10.147.17.5/24\n[Core]\n\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "/home/player/roms",
+      "disableScreenShake": true,
+      "redFlashLCancel": true,
+      "netplayNetwork": "",
+      "pplusRelease": "",
+      "showRank": true,
+      "clipHotkey": 9
+     },
+     "text": "[Online]\nInputDelay = 0\nMusic = True\nDisableChat = False\nDisableScreenShake = True\nStreamGames = True\nForceLanIP = False\nLanIP = \nReplayDir = /home/player/roms\nRedFlashLCancel = True\nPPlusRelease = \nShowRank = True\nClipHotkey = 9\n[Core]\n\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "/home/player/roms",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": true,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": ""
+  },
+  {
+   "start": "[Online]\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "/home/player/roms",
+      "enableMonthlySubfolders": false,
+      "enableMusic": true,
+      "disableChat": true,
+      "potatoMode": true
+     },
+     "text": "[Online]\nReplayDir = /home/player/roms\nReplayMonthlyFolders = False\nMusic = True\nDisableChat = True\nPotatoMode = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableScreenShake": false,
+      "redFlashLCancel": false,
+      "enableStreamGames": false,
+      "pplusRelease": "",
+      "clipHotkey": 0
+     },
+     "text": "[Online]\nReplayDir = /home/player/roms\nReplayMonthlyFolders = False\nMusic = True\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = False\nStreamGames = False\nPPlusRelease = \nClipHotkey = 0\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "/home/player/roms",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": false
+   },
+   "hotkeys": null,
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\n",
+   "steps": [
+    {
+     "op": "setDefaultIso",
+     "value": " spaced.iso ",
+     "text": "[Online]\n\n[Core]\nDefaultISO =  spaced.iso \n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableChat": true,
+      "potatoMode": true,
+      "disableScreenShake": false,
+      "enableStreamGames": false,
+      "showRank": true,
+      "clipHotkey": -0.5
+     },
+     "text": "[Online]\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nStreamGames = False\nShowRank = True\nClipHotkey = -0.5\n[Core]\nDefaultISO =  spaced.iso \n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "inputDelay": 9,
+      "enableMusic": true,
+      "disableChat": true,
+      "inputDisplay": {
+       "enabled": false,
+       "x": -2,
+       "y": 1e+21,
+       "width": -2
+      },
+      "clipHotkey": 9
+     },
+     "text": "[Online]\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nStreamGames = False\nShowRank = True\nClipHotkey = 9\nSaveReplays = True\nInputDelay = 0\nMusic = True\nInputDisplay = False\nInputDisplayX = -2\nInputDisplayY = 1e+21\nInputDisplayWidth = -2\n[Core]\nDefaultISO =  spaced.iso \n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": " spaced.iso ",
+      "enableMonthlySubfolders": true,
+      "inputDelay": -3,
+      "enableMusic": false,
+      "redFlashLCancel": false,
+      "pplusRelease": "v3.2.1"
+     },
+     "text": "[Online]\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nStreamGames = False\nShowRank = True\nClipHotkey = 9\nSaveReplays = True\nInputDelay = -3\nMusic = False\nInputDisplay = False\nInputDisplayX = -2\nInputDisplayY = 1e+21\nInputDisplayWidth = -2\nReplayDir =  spaced.iso \nReplayMonthlyFolders = True\nRedFlashLCancel = False\nPPlusRelease = v3.2.1\n[Core]\nDefaultISO =  spaced.iso \n"
+    }
+   ],
+   "settings": {
+    "replayPath": "spaced.iso",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": -3,
+    "enableMusic": false,
+    "disableChat": true,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": false
+   },
+   "hotkeys": null,
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Core]\nDefaultISO = E:\\Roms\\brawl.iso\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": 2.5,
+      "enableStreamGames": true,
+      "showRank": true
+     },
+     "text": "[Core]\nDefaultISO = E:\\Roms\\brawl.iso\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n[Online]\nInputDelay = 0\nStreamGames = True\nShowRank = True\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "/home/player/roms",
+     "text": "[Core]\nDefaultISO = /home/player/roms\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n[Online]\nInputDelay = 0\nStreamGames = True\nShowRank = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": true,
+      "disableChat": false,
+      "potatoMode": true,
+      "redFlashLCancel": true,
+      "pplusRelease": "",
+      "inputDisplay": {
+       "enabled": true,
+       "x": 3,
+       "y": 0,
+       "width": 0
+      }
+     },
+     "text": "[Core]\nDefaultISO = /home/player/roms\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n[Online]\nInputDelay = 0\nStreamGames = True\nShowRank = True\nMusic = True\nDisableChat = False\nPotatoMode = True\nRedFlashLCancel = True\nPPlusRelease = \nInputDisplay = True\nInputDisplayX = 3\nInputDisplayY = 0\nInputDisplayWidth = 0\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Open = @(Ctrl+O)\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Core]\nDefaultISO = E:\\Roms\\brawl.iso\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n",
+   "steps": [
+    {
+     "op": "addGamePath",
+     "value": "E:\\Roms",
+     "text": "[Core]\nDefaultISO = E:\\Roms\\brawl.iso\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "inputDelay": 2,
+      "redFlashLCancel": false,
+      "netplayNetwork": "10.147.17.5/24"
+     },
+     "text": "[Core]\nDefaultISO = E:\\Roms\\brawl.iso\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n[Online]\nSaveReplays = True\nInputDelay = 2\nRedFlashLCancel = False\nForceLanIP = True\nLanIP = 10.147.17.5/24\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": true,
+      "netplayNetwork": "192.168.1.20/16",
+      "inputDisplay": {
+       "enabled": true,
+       "x": 0,
+       "y": -5,
+       "width": 3
+      }
+     },
+     "text": "[Core]\nDefaultISO = E:\\Roms\\brawl.iso\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n[Online]\nSaveReplays = True\nInputDelay = 2\nRedFlashLCancel = False\nForceLanIP = True\nLanIP = 192.168.1.20/16\nReplayMonthlyFolders = True\nInputDisplay = True\nInputDisplayX = 0\nInputDisplayY = -5\nInputDisplayWidth = 3\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "",
+     "text": "[Core]\nDefaultISO = \n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n[Online]\nSaveReplays = True\nInputDelay = 2\nRedFlashLCancel = False\nForceLanIP = True\nLanIP = 192.168.1.20/16\nReplayMonthlyFolders = True\nInputDisplay = True\nInputDisplayX = 0\nInputDisplayY = -5\nInputDisplayWidth = 3\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 2,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "Y"
+  },
+  {
+   "start": "[Core]\nDefaultISO = E:\\Roms\\brawl.iso\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "a = b.iso",
+      "enableNetplayReplays": false,
+      "enableMonthlySubfolders": false,
+      "redFlashLCancel": false,
+      "offlineInputDelay": 10
+     },
+     "text": "[Core]\nDefaultISO = E:\\Roms\\brawl.iso\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n[Online]\nReplayDir = a = b.iso\nSaveReplays = False\nReplayMonthlyFolders = False\nOfflineInputDelay = 9\nRedFlashLCancel = False\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "potatoMode": false,
+      "netplayNetwork": "",
+      "inputDisplay": {
+       "enabled": true,
+       "x": -2,
+       "y": 3,
+       "width": 1
+      }
+     },
+     "text": "[Core]\nDefaultISO = E:\\Roms\\brawl.iso\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n[Online]\nReplayDir = a = b.iso\nSaveReplays = False\nReplayMonthlyFolders = False\nOfflineInputDelay = 9\nRedFlashLCancel = False\nPotatoMode = False\nInputDisplay = True\nInputDisplayX = -2\nInputDisplayY = 3\nInputDisplayWidth = 1\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "",
+     "text": "[Core]\nDefaultISO = \n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n[Online]\nReplayDir = a = b.iso\nSaveReplays = False\nReplayMonthlyFolders = False\nOfflineInputDelay = 9\nRedFlashLCancel = False\nPotatoMode = False\nInputDisplay = True\nInputDisplayX = -2\nInputDisplayY = 3\nInputDisplayWidth = 1\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "a = b.iso",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": null,
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Core]\nDefaultISO = E:\\Roms\\brawl.iso\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": true,
+      "enableMusic": true,
+      "redFlashLCancel": false,
+      "inputDisplay": {
+       "enabled": false,
+       "x": -4,
+       "y": 9,
+       "width": 3
+      }
+     },
+     "text": "[Core]\nDefaultISO = E:\\Roms\\brawl.iso\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n[Online]\nReplayMonthlyFolders = True\nMusic = True\nRedFlashLCancel = False\nInputDisplay = False\nInputDisplayX = -4\nInputDisplayY = 9\nInputDisplayWidth = 3\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "`T`",
+     "text": "[Core]\nDefaultISO = E:\\Roms\\brawl.iso\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n[Online]\nReplayMonthlyFolders = True\nMusic = True\nRedFlashLCancel = False\nInputDisplay = False\nInputDisplayX = -4\nInputDisplayY = 9\nInputDisplayWidth = 3\nChatKey = `T`\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Core]\nDefaultISO = E:\\Roms\\brawl.iso\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": false,
+      "potatoMode": true,
+      "disableScreenShake": true,
+      "offlineInputDelay": 112
+     },
+     "text": "[Core]\nDefaultISO = E:\\Roms\\brawl.iso\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n[Online]\nOfflineInputDelay = 9\nMusic = False\nPotatoMode = True\nDisableScreenShake = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "netplayNetwork": "10.147.17.5/24",
+      "inputDisplay": {
+       "enabled": true,
+       "x": -0.5,
+       "y": -4,
+       "width": 1e+21
+      },
+      "showRank": true
+     },
+     "text": "[Core]\nDefaultISO = E:\\Roms\\brawl.iso\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n[Online]\nOfflineInputDelay = 9\nMusic = False\nPotatoMode = True\nDisableScreenShake = True\nInputDisplay = True\nInputDisplayX = -0.5\nInputDisplayY = -4\nInputDisplayWidth = 1e+21\nShowRank = True\nForceLanIP = True\nLanIP = 10.147.17.5/24\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "enableMusic": true,
+      "netplayNetwork": "",
+      "inputDisplay": {
+       "enabled": false,
+       "x": -0.5,
+       "y": 100,
+       "width": -2
+      },
+      "showRank": false
+     },
+     "text": "[Core]\nDefaultISO = E:\\Roms\\brawl.iso\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n[Online]\nOfflineInputDelay = 9\nMusic = True\nPotatoMode = True\nDisableScreenShake = True\nInputDisplay = False\nInputDisplayX = -0.5\nInputDisplayY = 100\nInputDisplayWidth = -2\nShowRank = False\nForceLanIP = False\nLanIP = \nSaveReplays = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "E:\\Roms",
+      "inputDelay": -4,
+      "enableMusic": false,
+      "showRank": false
+     },
+     "text": "[Core]\nDefaultISO = E:\\Roms\\brawl.iso\n[General]\nISOPaths = 2\nISOPath0 = E:\\Roms\nISOPath1 = D:\\More\n[Online]\nOfflineInputDelay = 9\nMusic = False\nPotatoMode = True\nDisableScreenShake = True\nInputDisplay = False\nInputDisplayX = -0.5\nInputDisplayY = 100\nInputDisplayWidth = -2\nShowRank = False\nForceLanIP = False\nLanIP = \nSaveReplays = True\nReplayDir = E:\\Roms\nInputDelay = 2\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "E:\\Roms",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 2,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "Y"
+  },
+  {
+   "start": "[General]\nISOPaths = 0\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": true,
+      "netplayNetwork": "192.168.1.20/16",
+      "pplusRelease": "v3.2.1",
+      "offlineInputDelay": 0
+     },
+     "text": "[General]\nISOPaths = 0\n[Online]\nOfflineInputDelay = 0\nMusic = True\nPPlusRelease = v3.2.1\nForceLanIP = True\nLanIP = 192.168.1.20/16\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "rel/brawl.iso",
+      "inputDelay": 2.5,
+      "enableMusic": true,
+      "disableChat": true,
+      "potatoMode": true,
+      "redFlashLCancel": true,
+      "netplayNetwork": "",
+      "inputDisplay": {
+       "enabled": true,
+       "x": 0.1,
+       "y": -0.5,
+       "width": -0.5
+      }
+     },
+     "text": "[General]\nISOPaths = 0\n[Online]\nOfflineInputDelay = 0\nMusic = True\nPPlusRelease = v3.2.1\nForceLanIP = False\nLanIP = \nReplayDir = rel/brawl.iso\nInputDelay = 0\nDisableChat = True\nPotatoMode = True\nRedFlashLCancel = True\nInputDisplay = True\nInputDisplayX = 0.1\nInputDisplayY = -0.5\nInputDisplayWidth = -0.5\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "rel/brawl.iso",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[General]\nISOPaths = 0\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": true,
+      "disableChat": true,
+      "redFlashLCancel": false,
+      "netplayNetwork": "10.147.17.5/24",
+      "pplusRelease": "",
+      "inputDisplay": {
+       "enabled": false,
+       "x": -3,
+       "y": 112,
+       "width": 0.1
+      },
+      "showRank": false,
+      "clipHotkey": -2
+     },
+     "text": "[General]\nISOPaths = 0\n[Online]\nReplayMonthlyFolders = True\nDisableChat = True\nRedFlashLCancel = False\nPPlusRelease = \nInputDisplay = False\nInputDisplayX = -3\nInputDisplayY = 112\nInputDisplayWidth = 0.1\nShowRank = False\nClipHotkey = -2\nForceLanIP = True\nLanIP = 10.147.17.5/24\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "a = b.iso",
+      "inputDisplay": {
+       "enabled": true,
+       "x": -0.5,
+       "y": 0,
+       "width": 112
+      }
+     },
+     "text": "[General]\nISOPaths = 0\n[Online]\nReplayMonthlyFolders = True\nDisableChat = True\nRedFlashLCancel = False\nPPlusRelease = \nInputDisplay = True\nInputDisplayX = -0.5\nInputDisplayY = 0\nInputDisplayWidth = 112\nShowRank = False\nClipHotkey = -2\nForceLanIP = True\nLanIP = 10.147.17.5/24\nReplayDir = a = b.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "a = b.iso",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": ""
+  },
+  {
+   "start": "[General]\nISOPaths = 0\n",
+   "steps": [
+    {
+     "op": "setChatKey",
+     "value": "Y",
+     "text": "[General]\nISOPaths = 0\n[Online]\nChatKey = Y\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "`T`",
+     "text": "[General]\nISOPaths = 0\n[Online]\nChatKey = `T`\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "/home/player/roms",
+      "enableMonthlySubfolders": true,
+      "redFlashLCancel": false,
+      "enableStreamGames": true
+     },
+     "text": "[General]\nISOPaths = 0\n[Online]\nChatKey = `T`\nReplayDir = /home/player/roms\nReplayMonthlyFolders = True\nRedFlashLCancel = False\nStreamGames = True\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "a = b.iso",
+     "text": "[General]\nISOPaths = 0\n[Online]\nChatKey = `T`\nReplayDir = /home/player/roms\nReplayMonthlyFolders = True\nRedFlashLCancel = False\nStreamGames = True\n[Core]\nDefaultISO = a = b.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "netplayNetwork": "192.168.5.5",
+      "pplusRelease": "",
+      "inputDisplay": {
+       "enabled": true,
+       "x": -4,
+       "y": 2,
+       "width": -0.5
+      }
+     },
+     "text": "[General]\nISOPaths = 0\n[Online]\nChatKey = `T`\nReplayDir = /home/player/roms\nReplayMonthlyFolders = True\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = \nInputDisplay = True\nInputDisplayX = -4\nInputDisplayY = 2\nInputDisplayWidth = -0.5\nForceLanIP = True\nLanIP = 192.168.5.5\n[Core]\nDefaultISO = a = b.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "/home/player/roms",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[General]\nISOPaths = 0\n",
+   "steps": [
+    {
+     "op": "setChatKey",
+     "value": "",
+     "text": "[General]\nISOPaths = 0\n[Online]\nChatKey = \n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "C:\\Users\\José\\Games\\brawl.iso",
+     "text": "[General]\nISOPaths = 1\nISOPath0 = C:\\Users\\José\\Games\\brawl.iso\n[Online]\nChatKey = \n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": true,
+      "enableStreamGames": false,
+      "inputDisplay": {
+       "enabled": true,
+       "x": 1e+21,
+       "y": 2,
+       "width": 10
+      }
+     },
+     "text": "[General]\nISOPaths = 1\nISOPath0 = C:\\Users\\José\\Games\\brawl.iso\n[Online]\nChatKey = \nMusic = True\nStreamGames = False\nInputDisplay = True\nInputDisplayX = 1e+21\nInputDisplayY = 2\nInputDisplayWidth = 10\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": false,
+      "potatoMode": true,
+      "netplayNetwork": "10.147.17.5/24",
+      "showRank": true
+     },
+     "text": "[General]\nISOPaths = 1\nISOPath0 = C:\\Users\\José\\Games\\brawl.iso\n[Online]\nChatKey = \nMusic = False\nStreamGames = False\nInputDisplay = True\nInputDisplayX = 1e+21\nInputDisplayY = 2\nInputDisplayWidth = 10\nPotatoMode = True\nShowRank = True\nForceLanIP = True\nLanIP = 10.147.17.5/24\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "C:\\Users\\José\\Games\\brawl.iso",
+     "text": "[General]\nISOPaths = 1\nISOPath0 = C:\\Users\\José\\Games\\brawl.iso\n[Online]\nChatKey = \nMusic = False\nStreamGames = False\nInputDisplay = True\nInputDisplayX = 1e+21\nInputDisplayY = 2\nInputDisplayWidth = 10\nPotatoMode = True\nShowRank = True\nForceLanIP = True\nLanIP = 10.147.17.5/24\n[Core]\nDefaultISO = C:\\Users\\José\\Games\\brawl.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "Y"
+  },
+  {
+   "start": "[General]\nISOPaths = 0\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "C:\\Users\\José\\Games\\brawl.iso",
+      "enableNetplayReplays": true,
+      "enableMusic": false,
+      "clipHotkey": 2.5
+     },
+     "text": "[General]\nISOPaths = 0\n[Online]\nReplayDir = C:\\Users\\José\\Games\\brawl.iso\nSaveReplays = True\nMusic = False\nClipHotkey = 2.5\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "/home/player/roms",
+     "text": "[General]\nISOPaths = 0\n[Online]\nReplayDir = C:\\Users\\José\\Games\\brawl.iso\nSaveReplays = True\nMusic = False\nClipHotkey = 2.5\n[Core]\nDefaultISO = /home/player/roms\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "enableMusic": true,
+      "netplayNetwork": "10.147.17.5/24",
+      "inputDisplay": {
+       "enabled": true,
+       "x": 2,
+       "y": 3,
+       "width": 1
+      },
+      "clipHotkey": 1e+21,
+      "offlineInputDelay": 10
+     },
+     "text": "[General]\nISOPaths = 0\n[Online]\nReplayDir = C:\\Users\\José\\Games\\brawl.iso\nSaveReplays = True\nMusic = True\nClipHotkey = 1e+21\nReplayMonthlyFolders = False\nOfflineInputDelay = 9\nInputDisplay = True\nInputDisplayX = 2\nInputDisplayY = 3\nInputDisplayWidth = 1\nForceLanIP = True\nLanIP = 10.147.17.5/24\n[Core]\nDefaultISO = /home/player/roms\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\Users\\José\\Games\\brawl.iso",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Open = @(Ctrl+O)\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = False\nReplayMonthlyFolders = False\nInputDelay = 3\nMusic = False\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "disableScreenShake": false,
+      "netplayNetwork": "192.168.5.5",
+      "pplusRelease": "v3.2.1",
+      "showRank": true
+     },
+     "text": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = False\nReplayMonthlyFolders = False\nInputDelay = 3\nMusic = False\nDisableScreenShake = False\nPPlusRelease = v3.2.1\nShowRank = True\nForceLanIP = True\nLanIP = 192.168.5.5\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "`T`",
+     "text": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = False\nReplayMonthlyFolders = False\nInputDelay = 3\nMusic = False\nDisableScreenShake = False\nPPlusRelease = v3.2.1\nShowRank = True\nForceLanIP = True\nLanIP = 192.168.5.5\nChatKey = `T`\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "`T`",
+     "text": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = False\nReplayMonthlyFolders = False\nInputDelay = 3\nMusic = False\nDisableScreenShake = False\nPPlusRelease = v3.2.1\nShowRank = True\nForceLanIP = True\nLanIP = 192.168.5.5\nChatKey = `T`\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\Users\\José\\Documents\\Brawl Online",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 3,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Open = @(Ctrl+O)\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = False\nReplayMonthlyFolders = False\nInputDelay = 3\nMusic = False\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "potatoMode": false,
+      "enableStreamGames": false
+     },
+     "text": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = False\nReplayMonthlyFolders = False\nInputDelay = 3\nMusic = False\nPotatoMode = False\nStreamGames = False\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "`SLASH`",
+     "text": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = False\nReplayMonthlyFolders = False\nInputDelay = 3\nMusic = False\nPotatoMode = False\nStreamGames = False\nChatKey = `SLASH`\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "enableMonthlySubfolders": false,
+      "inputDelay": 100,
+      "enableMusic": false,
+      "disableChat": true,
+      "redFlashLCancel": true,
+      "netplayNetwork": "192.168.5.5",
+      "pplusRelease": "v3.2.0",
+      "offlineInputDelay": 100
+     },
+     "text": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = False\nInputDelay = 0\nMusic = False\nPotatoMode = False\nStreamGames = False\nChatKey = `SLASH`\nOfflineInputDelay = 9\nDisableChat = True\nRedFlashLCancel = True\nPPlusRelease = v3.2.0\nForceLanIP = True\nLanIP = 192.168.5.5\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "`T`",
+     "text": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = False\nInputDelay = 0\nMusic = False\nPotatoMode = False\nStreamGames = False\nChatKey = `T`\nOfflineInputDelay = 9\nDisableChat = True\nRedFlashLCancel = True\nPPlusRelease = v3.2.0\nForceLanIP = True\nLanIP = 192.168.5.5\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "",
+     "text": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = False\nInputDelay = 0\nMusic = False\nPotatoMode = False\nStreamGames = False\nChatKey = \nOfflineInputDelay = 9\nDisableChat = True\nRedFlashLCancel = True\nPPlusRelease = v3.2.0\nForceLanIP = True\nLanIP = 192.168.5.5\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\Users\\José\\Documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 0,
+    "enableMusic": false,
+    "disableChat": true,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": false
+   },
+   "hotkeys": null,
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = False\nReplayMonthlyFolders = False\nInputDelay = 3\nMusic = False\n",
+   "steps": [
+    {
+     "op": "setChatKey",
+     "value": "",
+     "text": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = False\nReplayMonthlyFolders = False\nInputDelay = 3\nMusic = False\nChatKey = \n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "disableScreenShake": true,
+      "netplayNetwork": "10.147.17.5/24",
+      "showRank": false,
+      "clipHotkey": -5
+     },
+     "text": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = True\nReplayMonthlyFolders = False\nInputDelay = 3\nMusic = False\nChatKey = \nDisableScreenShake = True\nShowRank = False\nClipHotkey = -5\nForceLanIP = True\nLanIP = 10.147.17.5/24\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\Users\\José\\Documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 3,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Open = @(Ctrl+O)\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = False\nReplayMonthlyFolders = False\nInputDelay = 3\nMusic = False\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "inputDelay": 1e+21,
+      "disableScreenShake": true,
+      "pplusRelease": "",
+      "inputDisplay": {
+       "enabled": true,
+       "x": -4,
+       "y": 0.1,
+       "width": 100
+      },
+      "clipHotkey": 3,
+      "offlineInputDelay": 3
+     },
+     "text": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = False\nReplayMonthlyFolders = False\nInputDelay = 0\nMusic = False\nOfflineInputDelay = 3\nDisableScreenShake = True\nPPlusRelease = \nInputDisplay = True\nInputDisplayX = -4\nInputDisplayY = 0.1\nInputDisplayWidth = 100\nClipHotkey = 3\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "",
+     "text": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = False\nReplayMonthlyFolders = False\nInputDelay = 0\nMusic = False\nOfflineInputDelay = 3\nDisableScreenShake = True\nPPlusRelease = \nInputDisplay = True\nInputDisplayX = -4\nInputDisplayY = 0.1\nInputDisplayWidth = 100\nClipHotkey = 3\n[General]\nISOPaths = 1\nISOPath0 = \n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {},
+     "text": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = False\nReplayMonthlyFolders = False\nInputDelay = 0\nMusic = False\nOfflineInputDelay = 3\nDisableScreenShake = True\nPPlusRelease = \nInputDisplay = True\nInputDisplayX = -4\nInputDisplayY = 0.1\nInputDisplayWidth = 100\nClipHotkey = 3\n[General]\nISOPaths = 1\nISOPath0 = \n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "",
+     "text": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = False\nReplayMonthlyFolders = False\nInputDelay = 0\nMusic = False\nOfflineInputDelay = 3\nDisableScreenShake = True\nPPlusRelease = \nInputDisplay = True\nInputDisplayX = -4\nInputDisplayY = 0.1\nInputDisplayWidth = 100\nClipHotkey = 3\nChatKey = \n[General]\nISOPaths = 1\nISOPath0 = \n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\Users\\José\\Documents\\Brawl Online",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 0,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nReplayDir = C:\\Users\\José\\Documents\\Brawl Online\nSaveReplays = False\nReplayMonthlyFolders = False\nInputDelay = 3\nMusic = False\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "a = b.iso",
+      "enableNetplayReplays": true,
+      "redFlashLCancel": true,
+      "netplayNetwork": "192.168.5.5",
+      "clipHotkey": -4
+     },
+     "text": "[Online]\nReplayDir = a = b.iso\nSaveReplays = True\nReplayMonthlyFolders = False\nInputDelay = 3\nMusic = False\nRedFlashLCancel = True\nClipHotkey = -4\nForceLanIP = True\nLanIP = 192.168.5.5\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "rel/brawl.iso",
+     "text": "[Online]\nReplayDir = a = b.iso\nSaveReplays = True\nReplayMonthlyFolders = False\nInputDelay = 3\nMusic = False\nRedFlashLCancel = True\nClipHotkey = -4\nForceLanIP = True\nLanIP = 192.168.5.5\n[Core]\nDefaultISO = rel/brawl.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "a = b.iso",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 3,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": null,
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = -1\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = True\nStreamGames = False\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "rel/brawl.iso",
+      "enableMonthlySubfolders": true,
+      "inputDelay": -1,
+      "pplusRelease": ""
+     },
+     "text": "[Online]\nInputDelay = -1\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = True\nStreamGames = False\nReplayDir = rel/brawl.iso\nReplayMonthlyFolders = True\nPPlusRelease = \n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "E:\\Roms",
+      "enableMonthlySubfolders": true,
+      "disableScreenShake": true
+     },
+     "text": "[Online]\nInputDelay = -1\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = True\nStreamGames = False\nReplayDir = E:\\Roms\nReplayMonthlyFolders = True\nPPlusRelease = \n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "",
+      "enableNetplayReplays": false,
+      "enableMusic": false,
+      "disableChat": true,
+      "enableStreamGames": true,
+      "netplayNetwork": "",
+      "pplusRelease": ""
+     },
+     "text": "[Online]\nInputDelay = -1\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = True\nStreamGames = True\nReplayDir = \nReplayMonthlyFolders = True\nPPlusRelease = \nSaveReplays = False\nMusic = False\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "redFlashLCancel": false,
+      "netplayNetwork": "192.168.1.20/16",
+      "pplusRelease": "v3.2.1"
+     },
+     "text": "[Online]\nInputDelay = -1\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = False\nStreamGames = True\nReplayDir = \nReplayMonthlyFolders = True\nPPlusRelease = v3.2.1\nSaveReplays = False\nMusic = False\nForceLanIP = True\nLanIP = 192.168.1.20/16\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": false,
+      "disableChat": false,
+      "enableStreamGames": false,
+      "netplayNetwork": "192.168.1.20/16",
+      "inputDisplay": {
+       "enabled": false,
+       "x": -3,
+       "y": 3,
+       "width": 0.1
+      },
+      "clipHotkey": 10,
+      "offlineInputDelay": -2
+     },
+     "text": "[Online]\nInputDelay = -1\nDisableChat = False\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = False\nStreamGames = False\nReplayDir = \nReplayMonthlyFolders = True\nPPlusRelease = v3.2.1\nSaveReplays = False\nMusic = False\nForceLanIP = True\nLanIP = 192.168.1.20/16\nOfflineInputDelay = 0\nInputDisplay = False\nInputDisplayX = -3\nInputDisplayY = 3\nInputDisplayWidth = 0.1\nClipHotkey = 10\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": true,
+    "inputDelay": -1,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = -1\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = True\nStreamGames = False\n",
+   "steps": [
+    {
+     "op": "setChatKey",
+     "value": "",
+     "text": "[Online]\nInputDelay = -1\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = True\nStreamGames = False\nChatKey = \n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": true,
+      "enableMusic": false,
+      "disableChat": false,
+      "potatoMode": true,
+      "redFlashLCancel": false,
+      "netplayNetwork": "192.168.1.20/16",
+      "showRank": false,
+      "offlineInputDelay": -2
+     },
+     "text": "[Online]\nInputDelay = -1\nDisableChat = False\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = False\nStreamGames = False\nChatKey = \nReplayMonthlyFolders = True\nOfflineInputDelay = 0\nMusic = False\nShowRank = False\nForceLanIP = True\nLanIP = 192.168.1.20/16\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": 1,
+      "enableMusic": false,
+      "potatoMode": true,
+      "pplusRelease": "v3.2.0",
+      "inputDisplay": {
+       "enabled": false,
+       "x": 0.1,
+       "y": 1,
+       "width": -2
+      },
+      "showRank": false
+     },
+     "text": "[Online]\nInputDelay = 1\nDisableChat = False\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = False\nStreamGames = False\nChatKey = \nReplayMonthlyFolders = True\nOfflineInputDelay = 0\nMusic = False\nShowRank = False\nForceLanIP = True\nLanIP = 192.168.1.20/16\nPPlusRelease = v3.2.0\nInputDisplay = False\nInputDisplayX = 0.1\nInputDisplayY = 1\nInputDisplayWidth = -2\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "",
+     "text": "[Online]\nInputDelay = 1\nDisableChat = False\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = False\nStreamGames = False\nChatKey = \nReplayMonthlyFolders = True\nOfflineInputDelay = 0\nMusic = False\nShowRank = False\nForceLanIP = True\nLanIP = 192.168.1.20/16\nPPlusRelease = v3.2.0\nInputDisplay = False\nInputDisplayX = 0.1\nInputDisplayY = 1\nInputDisplayWidth = -2\n[General]\nISOPaths = 1\nISOPath0 = \n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "a = b.iso",
+     "text": "[Online]\nInputDelay = 1\nDisableChat = False\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = False\nStreamGames = False\nChatKey = \nReplayMonthlyFolders = True\nOfflineInputDelay = 0\nMusic = False\nShowRank = False\nForceLanIP = True\nLanIP = 192.168.1.20/16\nPPlusRelease = v3.2.0\nInputDisplay = False\nInputDisplayX = 0.1\nInputDisplayY = 1\nInputDisplayWidth = -2\n[General]\nISOPaths = 1\nISOPath0 = \n[Core]\nDefaultISO = a = b.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 1,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Open = @(Ctrl+O)\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = -1\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = True\nStreamGames = False\n",
+   "steps": [
+    {
+     "op": "setChatKey",
+     "value": "Y",
+     "text": "[Online]\nInputDelay = -1\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = True\nStreamGames = False\nChatKey = Y\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "rel/brawl.iso",
+      "enableNetplayReplays": true,
+      "disableChat": false,
+      "redFlashLCancel": true,
+      "enableStreamGames": false,
+      "netplayNetwork": "10.147.17.5/24",
+      "pplusRelease": "",
+      "clipHotkey": -0.5
+     },
+     "text": "[Online]\nInputDelay = -1\nDisableChat = False\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = True\nStreamGames = False\nChatKey = Y\nReplayDir = rel/brawl.iso\nSaveReplays = True\nPPlusRelease = \nClipHotkey = -0.5\nForceLanIP = True\nLanIP = 10.147.17.5/24\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "",
+     "text": "[Online]\nInputDelay = -1\nDisableChat = False\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = True\nStreamGames = False\nChatKey = Y\nReplayDir = rel/brawl.iso\nSaveReplays = True\nPPlusRelease = \nClipHotkey = -0.5\nForceLanIP = True\nLanIP = 10.147.17.5/24\n[General]\nISOPaths = 1\nISOPath0 = \n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "@(Ctrl+T)",
+     "text": "[Online]\nInputDelay = -1\nDisableChat = False\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = True\nStreamGames = False\nChatKey = @(Ctrl+T)\nReplayDir = rel/brawl.iso\nSaveReplays = True\nPPlusRelease = \nClipHotkey = -0.5\nForceLanIP = True\nLanIP = 10.147.17.5/24\n[General]\nISOPaths = 1\nISOPath0 = \n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "enableStreamGames": false,
+      "pplusRelease": "",
+      "inputDisplay": {
+       "enabled": false,
+       "x": 4.999,
+       "y": -4,
+       "width": 1e+21
+      },
+      "showRank": true,
+      "clipHotkey": -3,
+      "offlineInputDelay": 9
+     },
+     "text": "[Online]\nInputDelay = -1\nDisableChat = False\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = True\nStreamGames = False\nChatKey = @(Ctrl+T)\nReplayDir = rel/brawl.iso\nSaveReplays = False\nPPlusRelease = \nClipHotkey = -3\nForceLanIP = True\nLanIP = 10.147.17.5/24\nOfflineInputDelay = 9\nInputDisplay = False\nInputDisplayX = 4.999\nInputDisplayY = -4\nInputDisplayWidth = 1e+21\nShowRank = True\n[General]\nISOPaths = 1\nISOPath0 = \n"
+    }
+   ],
+   "settings": {
+    "replayPath": "rel/brawl.iso",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": true,
+    "inputDelay": -1,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": true,
+    "redFlashLCancel": true,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": "@(Ctrl+T)"
+  },
+  {
+   "start": "[Online]\nInputDelay = -1\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = True\nStreamGames = False\n",
+   "steps": [
+    {
+     "op": "setChatKey",
+     "value": "`T`",
+     "text": "[Online]\nInputDelay = -1\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = True\nStreamGames = False\nChatKey = `T`\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "pplusRelease": "v3.2.1",
+      "showRank": true,
+      "offlineInputDelay": 2
+     },
+     "text": "[Online]\nInputDelay = -1\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = True\nStreamGames = False\nChatKey = `T`\nSaveReplays = True\nOfflineInputDelay = 2\nPPlusRelease = v3.2.1\nShowRank = True\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": -1,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": true,
+    "disableScreenShake": true,
+    "redFlashLCancel": true,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Open = @(Ctrl+O)\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = -1\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = True\nStreamGames = False\n",
+   "steps": [
+    {
+     "op": "setChatKey",
+     "value": "`T`",
+     "text": "[Online]\nInputDelay = -1\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = True\nRedFlashLCancel = True\nStreamGames = False\nChatKey = `T`\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": 1e+21,
+      "disableScreenShake": false,
+      "netplayNetwork": "192.168.1.20/16",
+      "pplusRelease": "v3.2.0",
+      "inputDisplay": {
+       "enabled": true,
+       "x": -1,
+       "y": 112,
+       "width": -0.5
+      }
+     },
+     "text": "[Online]\nInputDelay = 0\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = True\nStreamGames = False\nChatKey = `T`\nPPlusRelease = v3.2.0\nInputDisplay = True\nInputDisplayX = -1\nInputDisplayY = 112\nInputDisplayWidth = -0.5\nForceLanIP = True\nLanIP = 192.168.1.20/16\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = -2\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 192.168.5.5\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "enableMusic": false,
+      "disableChat": true,
+      "redFlashLCancel": false,
+      "netplayNetwork": "192.168.1.20/16",
+      "pplusRelease": "",
+      "showRank": false
+     },
+     "text": "[Online]\nInputDelay = -2\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 192.168.1.20/16\nSaveReplays = False\nMusic = False\nDisableChat = True\nRedFlashLCancel = False\nPPlusRelease = \nShowRank = False\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "C:\\Users\\José\\Games\\brawl.iso",
+      "potatoMode": true,
+      "disableScreenShake": false,
+      "pplusRelease": "v3.2.0"
+     },
+     "text": "[Online]\nInputDelay = -2\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 192.168.1.20/16\nSaveReplays = False\nMusic = False\nDisableChat = True\nRedFlashLCancel = False\nPPlusRelease = v3.2.0\nShowRank = False\nReplayDir = C:\\Users\\José\\Games\\brawl.iso\nPotatoMode = True\nDisableScreenShake = False\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "inputDelay": 2,
+      "disableChat": false,
+      "redFlashLCancel": true,
+      "enableStreamGames": false,
+      "inputDisplay": {
+       "enabled": true,
+       "x": 2.5,
+       "y": -2,
+       "width": -4
+      },
+      "showRank": false
+     },
+     "text": "[Online]\nInputDelay = 2\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 192.168.1.20/16\nSaveReplays = False\nMusic = False\nDisableChat = False\nRedFlashLCancel = True\nPPlusRelease = v3.2.0\nShowRank = False\nReplayDir = C:\\Users\\José\\Games\\brawl.iso\nPotatoMode = True\nDisableScreenShake = False\nReplayMonthlyFolders = False\nStreamGames = False\nInputDisplay = True\nInputDisplayX = 2.5\nInputDisplayY = -2\nInputDisplayWidth = -4\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": true,
+      "inputDelay": -4,
+      "enableMusic": true,
+      "disableChat": true,
+      "offlineInputDelay": -4
+     },
+     "text": "[Online]\nInputDelay = 2\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 192.168.1.20/16\nSaveReplays = False\nMusic = True\nDisableChat = True\nRedFlashLCancel = True\nPPlusRelease = v3.2.0\nShowRank = False\nReplayDir = C:\\Users\\José\\Games\\brawl.iso\nPotatoMode = True\nDisableScreenShake = False\nReplayMonthlyFolders = True\nStreamGames = False\nInputDisplay = True\nInputDisplayX = 2.5\nInputDisplayY = -2\nInputDisplayWidth = -4\nOfflineInputDelay = 0\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\Users\\José\\Games\\brawl.iso",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 2,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": false
+   },
+   "hotkeys": null,
+   "chatKey": "`SLASH`"
+  },
+  {
+   "start": "[Online]\nInputDelay = -2\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 192.168.5.5\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "inputDelay": 0.1,
+      "disableChat": false,
+      "disableScreenShake": true,
+      "clipHotkey": 112
+     },
+     "text": "[Online]\nInputDelay = 0\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 192.168.5.5\nSaveReplays = True\nDisableChat = False\nDisableScreenShake = True\nClipHotkey = 112\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "@(Ctrl+T)",
+     "text": "[Online]\nInputDelay = 0\nChatKey = @(Ctrl+T)\nForceLanIP = True\nLanIP = 192.168.5.5\nSaveReplays = True\nDisableChat = False\nDisableScreenShake = True\nClipHotkey = 112\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableChat": true,
+      "potatoMode": false,
+      "showRank": false
+     },
+     "text": "[Online]\nInputDelay = 0\nChatKey = @(Ctrl+T)\nForceLanIP = True\nLanIP = 192.168.5.5\nSaveReplays = True\nDisableChat = True\nDisableScreenShake = True\nClipHotkey = 112\nPotatoMode = False\nShowRank = False\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "E:\\Roms",
+      "disableChat": true,
+      "enableStreamGames": true,
+      "pplusRelease": "",
+      "inputDisplay": {
+       "enabled": true,
+       "x": 9,
+       "y": 3,
+       "width": -1
+      },
+      "showRank": false
+     },
+     "text": "[Online]\nInputDelay = 0\nChatKey = @(Ctrl+T)\nForceLanIP = True\nLanIP = 192.168.5.5\nSaveReplays = True\nDisableChat = True\nDisableScreenShake = True\nClipHotkey = 112\nPotatoMode = False\nShowRank = False\nReplayDir = E:\\Roms\nStreamGames = True\nPPlusRelease = \nInputDisplay = True\nInputDisplayX = 9\nInputDisplayY = 3\nInputDisplayWidth = -1\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "E:\\Roms",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": false,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "@(Ctrl+T)"
+  },
+  {
+   "start": "[Online]\nInputDelay = -2\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 192.168.5.5\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "pplusRelease": "",
+      "inputDisplay": {
+       "enabled": false,
+       "x": 0,
+       "y": -4,
+       "width": 4.999
+      },
+      "offlineInputDelay": 112
+     },
+     "text": "[Online]\nInputDelay = -2\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 192.168.5.5\nOfflineInputDelay = 9\nPPlusRelease = \nInputDisplay = False\nInputDisplayX = 0\nInputDisplayY = -4\nInputDisplayWidth = 4.999\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "redFlashLCancel": true,
+      "netplayNetwork": "10.147.17.5/24",
+      "pplusRelease": "v3.2.1",
+      "inputDisplay": {
+       "enabled": false,
+       "x": -4,
+       "y": 1,
+       "width": 1e+21
+      }
+     },
+     "text": "[Online]\nInputDelay = -2\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 10.147.17.5/24\nOfflineInputDelay = 9\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = -4\nInputDisplayY = 1\nInputDisplayWidth = 1e+21\nSaveReplays = False\nRedFlashLCancel = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "enableMusic": false,
+      "disableChat": true,
+      "disableScreenShake": true
+     },
+     "text": "[Online]\nInputDelay = -2\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 10.147.17.5/24\nOfflineInputDelay = 9\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = -4\nInputDisplayY = 1\nInputDisplayWidth = 1e+21\nSaveReplays = False\nRedFlashLCancel = True\nReplayMonthlyFolders = False\nMusic = False\nDisableChat = True\nDisableScreenShake = True\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "/home/player/roms",
+     "text": "[Online]\nInputDelay = -2\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 10.147.17.5/24\nOfflineInputDelay = 9\nPPlusRelease = v3.2.1\nInputDisplay = False\nInputDisplayX = -4\nInputDisplayY = 1\nInputDisplayWidth = 1e+21\nSaveReplays = False\nRedFlashLCancel = True\nReplayMonthlyFolders = False\nMusic = False\nDisableChat = True\nDisableScreenShake = True\n[General]\nISOPaths = 1\nISOPath0 = /home/player/roms\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": false,
+    "inputDelay": -2,
+    "enableMusic": false,
+    "disableChat": true,
+    "potatoMode": false,
+    "disableScreenShake": true,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "`SLASH`"
+  },
+  {
+   "start": "[Online]\nInputDelay = -2\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 192.168.5.5\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "redFlashLCancel": true,
+      "showRank": false,
+      "clipHotkey": -3
+     },
+     "text": "[Online]\nInputDelay = -2\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 192.168.5.5\nSaveReplays = False\nRedFlashLCancel = True\nShowRank = False\nClipHotkey = -3\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": true,
+      "enableMusic": true,
+      "disableScreenShake": false,
+      "enableStreamGames": false,
+      "pplusRelease": "",
+      "showRank": true
+     },
+     "text": "[Online]\nInputDelay = -2\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 192.168.5.5\nSaveReplays = False\nRedFlashLCancel = True\nShowRank = True\nClipHotkey = -3\nReplayMonthlyFolders = True\nMusic = True\nDisableScreenShake = False\nStreamGames = False\nPPlusRelease = \n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "",
+      "inputDelay": -2,
+      "enableMusic": true,
+      "disableScreenShake": false,
+      "redFlashLCancel": true,
+      "clipHotkey": 0.1
+     },
+     "text": "[Online]\nInputDelay = -2\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 192.168.5.5\nSaveReplays = False\nRedFlashLCancel = True\nShowRank = True\nClipHotkey = 0.1\nReplayMonthlyFolders = True\nMusic = True\nDisableScreenShake = False\nStreamGames = False\nPPlusRelease = \nReplayDir = \n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "enableMonthlySubfolders": false,
+      "enableStreamGames": true,
+      "pplusRelease": "",
+      "inputDisplay": {
+       "enabled": false,
+       "x": -5,
+       "y": 1,
+       "width": 10
+      },
+      "offlineInputDelay": 0
+     },
+     "text": "[Online]\nInputDelay = -2\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 192.168.5.5\nSaveReplays = True\nRedFlashLCancel = True\nShowRank = True\nClipHotkey = 0.1\nReplayMonthlyFolders = False\nMusic = True\nDisableScreenShake = False\nStreamGames = True\nPPlusRelease = \nReplayDir = \nOfflineInputDelay = 0\nInputDisplay = False\nInputDisplayX = -5\nInputDisplayY = 1\nInputDisplayWidth = 10\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": -2,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "`SLASH`"
+  },
+  {
+   "start": "[Online]\nInputDelay = -2\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 192.168.5.5\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "enableMonthlySubfolders": true,
+      "enableMusic": true,
+      "showRank": false,
+      "clipHotkey": 100
+     },
+     "text": "[Online]\nInputDelay = -2\nChatKey = `SLASH`\nForceLanIP = True\nLanIP = 192.168.5.5\nSaveReplays = True\nReplayMonthlyFolders = True\nMusic = True\nShowRank = False\nClipHotkey = 100\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "Y",
+     "text": "[Online]\nInputDelay = -2\nChatKey = Y\nForceLanIP = True\nLanIP = 192.168.5.5\nSaveReplays = True\nReplayMonthlyFolders = True\nMusic = True\nShowRank = False\nClipHotkey = 100\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "C:\\Users\\José\\Games\\brawl.iso",
+     "text": "[Online]\nInputDelay = -2\nChatKey = Y\nForceLanIP = True\nLanIP = 192.168.5.5\nSaveReplays = True\nReplayMonthlyFolders = True\nMusic = True\nShowRank = False\nClipHotkey = 100\n[Core]\nDefaultISO = C:\\Users\\José\\Games\\brawl.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": -2,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "Y"
+  },
+  {
+   "start": "[Online]\nInputDelay = -3\nForceLanIP = True\nLanIP = 10.147.17.5/24\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": true,
+      "potatoMode": false,
+      "showRank": true,
+      "clipHotkey": 112
+     },
+     "text": "[Online]\nInputDelay = -3\nForceLanIP = True\nLanIP = 10.147.17.5/24\nMusic = True\nPotatoMode = False\nShowRank = True\nClipHotkey = 112\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false
+     },
+     "text": "[Online]\nInputDelay = -3\nForceLanIP = True\nLanIP = 10.147.17.5/24\nMusic = True\nPotatoMode = False\nShowRank = True\nClipHotkey = 112\nSaveReplays = False\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "@(Ctrl+T)",
+     "text": "[Online]\nInputDelay = -3\nForceLanIP = True\nLanIP = 10.147.17.5/24\nMusic = True\nPotatoMode = False\nShowRank = True\nClipHotkey = 112\nSaveReplays = False\nChatKey = @(Ctrl+T)\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": true,
+    "inputDelay": -3,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": "@(Ctrl+T)"
+  },
+  {
+   "start": "[Online]\nInputDelay = -3\nForceLanIP = True\nLanIP = 10.147.17.5/24\n",
+   "steps": [
+    {
+     "op": "setDefaultIso",
+     "value": "C:\\Users\\José\\Games\\brawl.iso",
+     "text": "[Online]\nInputDelay = -3\nForceLanIP = True\nLanIP = 10.147.17.5/24\n[Core]\nDefaultISO = C:\\Users\\José\\Games\\brawl.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": " spaced.iso ",
+      "redFlashLCancel": true,
+      "netplayNetwork": "192.168.1.20/16"
+     },
+     "text": "[Online]\nInputDelay = -3\nForceLanIP = True\nLanIP = 192.168.1.20/16\nReplayDir =  spaced.iso \nRedFlashLCancel = True\n[Core]\nDefaultISO = C:\\Users\\José\\Games\\brawl.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "/home/player/roms",
+      "potatoMode": true,
+      "netplayNetwork": "",
+      "pplusRelease": "",
+      "showRank": true,
+      "clipHotkey": 2,
+      "offlineInputDelay": -4
+     },
+     "text": "[Online]\nInputDelay = -3\nForceLanIP = False\nLanIP = \nReplayDir = /home/player/roms\nRedFlashLCancel = True\nOfflineInputDelay = 0\nPotatoMode = True\nPPlusRelease = \nShowRank = True\nClipHotkey = 2\n[Core]\nDefaultISO = C:\\Users\\José\\Games\\brawl.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "enableMonthlySubfolders": false,
+      "disableScreenShake": true,
+      "netplayNetwork": "192.168.1.20/16",
+      "inputDisplay": {
+       "enabled": true,
+       "x": 2,
+       "y": -2,
+       "width": 4.999
+      },
+      "offlineInputDelay": -4
+     },
+     "text": "[Online]\nInputDelay = -3\nForceLanIP = True\nLanIP = 192.168.1.20/16\nReplayDir = /home/player/roms\nRedFlashLCancel = True\nOfflineInputDelay = 0\nPotatoMode = True\nPPlusRelease = \nShowRank = True\nClipHotkey = 2\nSaveReplays = True\nReplayMonthlyFolders = False\nDisableScreenShake = True\nInputDisplay = True\nInputDisplayX = 2\nInputDisplayY = -2\nInputDisplayWidth = 4.999\n[Core]\nDefaultISO = C:\\Users\\José\\Games\\brawl.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "inputDelay": 112,
+      "enableMusic": false,
+      "redFlashLCancel": true,
+      "inputDisplay": {
+       "enabled": false,
+       "x": -1,
+       "y": 112,
+       "width": -4
+      },
+      "showRank": false
+     },
+     "text": "[Online]\nInputDelay = 0\nForceLanIP = True\nLanIP = 192.168.1.20/16\nReplayDir = /home/player/roms\nRedFlashLCancel = True\nOfflineInputDelay = 0\nPotatoMode = True\nPPlusRelease = \nShowRank = False\nClipHotkey = 2\nSaveReplays = True\nReplayMonthlyFolders = False\nDisableScreenShake = True\nInputDisplay = False\nInputDisplayX = -1\nInputDisplayY = 112\nInputDisplayWidth = -4\nMusic = False\n[Core]\nDefaultISO = C:\\Users\\José\\Games\\brawl.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "/home/player/roms",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 0,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": true,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": null,
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = -3\nForceLanIP = True\nLanIP = 10.147.17.5/24\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "redFlashLCancel": true,
+      "inputDisplay": {
+       "enabled": true,
+       "x": 3,
+       "y": 1e+21,
+       "width": 1e+21
+      },
+      "showRank": true
+     },
+     "text": "[Online]\nInputDelay = -3\nForceLanIP = True\nLanIP = 10.147.17.5/24\nRedFlashLCancel = True\nInputDisplay = True\nInputDisplayX = 3\nInputDisplayY = 1e+21\nInputDisplayWidth = 1e+21\nShowRank = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableStreamGames": true,
+      "netplayNetwork": "10.147.17.5/24",
+      "pplusRelease": "",
+      "clipHotkey": 9
+     },
+     "text": "[Online]\nInputDelay = -3\nForceLanIP = True\nLanIP = 10.147.17.5/24\nRedFlashLCancel = True\nInputDisplay = True\nInputDisplayX = 3\nInputDisplayY = 1e+21\nInputDisplayWidth = 1e+21\nShowRank = True\nStreamGames = True\nPPlusRelease = \nClipHotkey = 9\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "potatoMode": false,
+      "inputDisplay": {
+       "enabled": false,
+       "x": 1,
+       "y": -5,
+       "width": 4.999
+      }
+     },
+     "text": "[Online]\nInputDelay = -3\nForceLanIP = True\nLanIP = 10.147.17.5/24\nRedFlashLCancel = True\nInputDisplay = False\nInputDisplayX = 1\nInputDisplayY = -5\nInputDisplayWidth = 4.999\nShowRank = True\nStreamGames = True\nPPlusRelease = \nClipHotkey = 9\nSaveReplays = True\nPotatoMode = False\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDisplay": {
+       "enabled": false,
+       "x": -4,
+       "y": -0.5,
+       "width": 3
+      },
+      "clipHotkey": 4.999
+     },
+     "text": "[Online]\nInputDelay = -3\nForceLanIP = True\nLanIP = 10.147.17.5/24\nRedFlashLCancel = True\nInputDisplay = False\nInputDisplayX = -4\nInputDisplayY = -0.5\nInputDisplayWidth = 3\nShowRank = True\nStreamGames = True\nPPlusRelease = \nClipHotkey = 4.999\nSaveReplays = True\nPotatoMode = False\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": -3,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = -3\nForceLanIP = True\nLanIP = 10.147.17.5/24\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "netplayNetwork": "10.147.17.5/24"
+     },
+     "text": "[Online]\nInputDelay = -3\nForceLanIP = True\nLanIP = 10.147.17.5/24\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "rel/brawl.iso",
+     "text": "[Online]\nInputDelay = -3\nForceLanIP = True\nLanIP = 10.147.17.5/24\n[Core]\nDefaultISO = rel/brawl.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": -3,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Open = @(Ctrl+O)\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = -3\nForceLanIP = True\nLanIP = 10.147.17.5/24\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "inputDelay": 0,
+      "disableChat": true,
+      "enableStreamGames": true,
+      "netplayNetwork": "",
+      "pplusRelease": ""
+     },
+     "text": "[Online]\nInputDelay = 0\nForceLanIP = False\nLanIP = \nReplayMonthlyFolders = False\nDisableChat = True\nStreamGames = True\nPPlusRelease = \n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableChat": false,
+      "potatoMode": true,
+      "disableScreenShake": true,
+      "pplusRelease": "v3.2.0"
+     },
+     "text": "[Online]\nInputDelay = 0\nForceLanIP = False\nLanIP = \nReplayMonthlyFolders = False\nDisableChat = False\nStreamGames = True\nPPlusRelease = v3.2.0\nPotatoMode = True\nDisableScreenShake = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": 1e+21,
+      "disableScreenShake": false,
+      "netplayNetwork": "192.168.1.20/16",
+      "clipHotkey": 4.999
+     },
+     "text": "[Online]\nInputDelay = 0\nForceLanIP = True\nLanIP = 192.168.1.20/16\nReplayMonthlyFolders = False\nDisableChat = False\nStreamGames = True\nPPlusRelease = v3.2.0\nPotatoMode = True\nDisableScreenShake = False\nClipHotkey = 4.999\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": null,
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = -4\nSaveReplays = true\nMusic = TRUE\nDisableChat = 1\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableChat": true,
+      "redFlashLCancel": false,
+      "enableStreamGames": false,
+      "netplayNetwork": "192.168.5.5",
+      "offlineInputDelay": 9
+     },
+     "text": "[Online]\nInputDelay = -4\nSaveReplays = true\nMusic = TRUE\nDisableChat = True\nOfflineInputDelay = 9\nRedFlashLCancel = False\nStreamGames = False\nForceLanIP = True\nLanIP = 192.168.5.5\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": true,
+      "potatoMode": true,
+      "disableScreenShake": true,
+      "enableStreamGames": false,
+      "pplusRelease": "",
+      "clipHotkey": -4
+     },
+     "text": "[Online]\nInputDelay = -4\nSaveReplays = true\nMusic = TRUE\nDisableChat = True\nOfflineInputDelay = 9\nRedFlashLCancel = False\nStreamGames = False\nForceLanIP = True\nLanIP = 192.168.5.5\nReplayMonthlyFolders = True\nPotatoMode = True\nDisableScreenShake = True\nPPlusRelease = \nClipHotkey = -4\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": true,
+    "inputDelay": -4,
+    "enableMusic": false,
+    "disableChat": true,
+    "potatoMode": true,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": false
+   },
+   "hotkeys": null,
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = -4\nSaveReplays = true\nMusic = TRUE\nDisableChat = 1\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "",
+      "enableMonthlySubfolders": true,
+      "potatoMode": true,
+      "inputDisplay": {
+       "enabled": true,
+       "x": 1e+21,
+       "y": 9,
+       "width": 1e+21
+      }
+     },
+     "text": "[Online]\nInputDelay = -4\nSaveReplays = true\nMusic = TRUE\nDisableChat = 1\nReplayDir = \nReplayMonthlyFolders = True\nPotatoMode = True\nInputDisplay = True\nInputDisplayX = 1e+21\nInputDisplayY = 9\nInputDisplayWidth = 1e+21\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "inputDelay": 112,
+      "enableMusic": false,
+      "disableScreenShake": true,
+      "redFlashLCancel": false,
+      "netplayNetwork": "",
+      "offlineInputDelay": 100
+     },
+     "text": "[Online]\nInputDelay = 0\nSaveReplays = True\nMusic = False\nDisableChat = 1\nReplayDir = \nReplayMonthlyFolders = True\nPotatoMode = True\nInputDisplay = True\nInputDisplayX = 1e+21\nInputDisplayY = 9\nInputDisplayWidth = 1e+21\nOfflineInputDelay = 9\nDisableScreenShake = True\nRedFlashLCancel = False\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "/home/player/roms",
+     "text": "[Online]\nInputDelay = 0\nSaveReplays = True\nMusic = False\nDisableChat = 1\nReplayDir = \nReplayMonthlyFolders = True\nPotatoMode = True\nInputDisplay = True\nInputDisplayX = 1e+21\nInputDisplayY = 9\nInputDisplayWidth = 1e+21\nOfflineInputDelay = 9\nDisableScreenShake = True\nRedFlashLCancel = False\n[General]\nISOPaths = 1\nISOPath0 = /home/player/roms\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": true,
+      "disableScreenShake": true,
+      "inputDisplay": {
+       "enabled": true,
+       "x": -5,
+       "y": 9,
+       "width": 1
+      }
+     },
+     "text": "[Online]\nInputDelay = 0\nSaveReplays = True\nMusic = True\nDisableChat = 1\nReplayDir = \nReplayMonthlyFolders = True\nPotatoMode = True\nInputDisplay = True\nInputDisplayX = -5\nInputDisplayY = 9\nInputDisplayWidth = 1\nOfflineInputDelay = 9\nDisableScreenShake = True\nRedFlashLCancel = False\n[General]\nISOPaths = 1\nISOPath0 = /home/player/roms\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = -4\nSaveReplays = true\nMusic = TRUE\nDisableChat = 1\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "enableMonthlySubfolders": true,
+      "enableMusic": true,
+      "potatoMode": false,
+      "clipHotkey": 100,
+      "offlineInputDelay": 100
+     },
+     "text": "[Online]\nInputDelay = -4\nSaveReplays = True\nMusic = True\nDisableChat = 1\nReplayMonthlyFolders = True\nOfflineInputDelay = 9\nPotatoMode = False\nClipHotkey = 100\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "redFlashLCancel": true,
+      "enableStreamGames": false
+     },
+     "text": "[Online]\nInputDelay = -4\nSaveReplays = True\nMusic = True\nDisableChat = 1\nReplayMonthlyFolders = False\nOfflineInputDelay = 9\nPotatoMode = False\nClipHotkey = 100\nRedFlashLCancel = True\nStreamGames = False\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "potatoMode": true,
+      "enableStreamGames": false,
+      "offlineInputDelay": -0.5
+     },
+     "text": "[Online]\nInputDelay = -4\nSaveReplays = True\nMusic = True\nDisableChat = 1\nReplayMonthlyFolders = False\nOfflineInputDelay = 0\nPotatoMode = True\nClipHotkey = 100\nRedFlashLCancel = True\nStreamGames = False\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": -4,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Open = @(Ctrl+O)\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = -4\nSaveReplays = true\nMusic = TRUE\nDisableChat = 1\n",
+   "steps": [
+    {
+     "op": "addGamePath",
+     "value": "/home/player/roms",
+     "text": "[Online]\nInputDelay = -4\nSaveReplays = true\nMusic = TRUE\nDisableChat = 1\n[General]\nISOPaths = 1\nISOPath0 = /home/player/roms\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "showRank": false
+     },
+     "text": "[Online]\nInputDelay = -4\nSaveReplays = False\nMusic = TRUE\nDisableChat = 1\nShowRank = False\n[General]\nISOPaths = 1\nISOPath0 = /home/player/roms\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "",
+      "enableNetplayReplays": true,
+      "enableMonthlySubfolders": true,
+      "potatoMode": false,
+      "disableScreenShake": true,
+      "enableStreamGames": false,
+      "offlineInputDelay": -1
+     },
+     "text": "[Online]\nInputDelay = -4\nSaveReplays = True\nMusic = TRUE\nDisableChat = 1\nShowRank = False\nReplayDir = \nReplayMonthlyFolders = True\nOfflineInputDelay = 0\nPotatoMode = False\nDisableScreenShake = True\nStreamGames = False\n[General]\nISOPaths = 1\nISOPath0 = /home/player/roms\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": -4,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": ""
+  },
+  {
+   "start": "[Online]\nInputDelay = -4\nSaveReplays = true\nMusic = TRUE\nDisableChat = 1\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "inputDelay": 4.999,
+      "showRank": true
+     },
+     "text": "[Online]\nInputDelay = 0\nSaveReplays = False\nMusic = TRUE\nDisableChat = 1\nShowRank = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "enableMusic": true,
+      "potatoMode": false,
+      "showRank": true,
+      "offlineInputDelay": 1
+     },
+     "text": "[Online]\nInputDelay = 0\nSaveReplays = True\nMusic = True\nDisableChat = 1\nShowRank = True\nOfflineInputDelay = 1\nPotatoMode = False\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = 12\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "a = b.iso",
+      "redFlashLCancel": true,
+      "showRank": false,
+      "clipHotkey": 1,
+      "offlineInputDelay": 1
+     },
+     "text": "[Online]\nInputDelay = 12\nReplayDir = a = b.iso\nOfflineInputDelay = 1\nRedFlashLCancel = True\nShowRank = False\nClipHotkey = 1\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "/home/player/roms",
+     "text": "[Online]\nInputDelay = 12\nReplayDir = a = b.iso\nOfflineInputDelay = 1\nRedFlashLCancel = True\nShowRank = False\nClipHotkey = 1\n[General]\nISOPaths = 1\nISOPath0 = /home/player/roms\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "a = b.iso",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Open = @(Ctrl+O)\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = 12\n",
+   "steps": [
+    {
+     "op": "addGamePath",
+     "value": " spaced.iso ",
+     "text": "[Online]\nInputDelay = 12\n[General]\nISOPaths = 1\nISOPath0 =  spaced.iso \n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "potatoMode": false,
+      "netplayNetwork": "10.147.17.5/24",
+      "showRank": true,
+      "clipHotkey": 112
+     },
+     "text": "[Online]\nInputDelay = 12\nPotatoMode = False\nShowRank = True\nClipHotkey = 112\nForceLanIP = True\nLanIP = 10.147.17.5/24\n[General]\nISOPaths = 1\nISOPath0 =  spaced.iso \n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "potatoMode": false,
+      "redFlashLCancel": false,
+      "clipHotkey": 2
+     },
+     "text": "[Online]\nInputDelay = 12\nPotatoMode = False\nShowRank = True\nClipHotkey = 2\nForceLanIP = True\nLanIP = 10.147.17.5/24\nRedFlashLCancel = False\n[General]\nISOPaths = 1\nISOPath0 =  spaced.iso \n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Open = @(Ctrl+O)\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = 12\n",
+   "steps": [
+    {
+     "op": "setDefaultIso",
+     "value": "C:\\Users\\José\\Games\\brawl.iso",
+     "text": "[Online]\nInputDelay = 12\n[Core]\nDefaultISO = C:\\Users\\José\\Games\\brawl.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": " spaced.iso ",
+      "inputDelay": -5,
+      "enableMusic": false,
+      "redFlashLCancel": false,
+      "enableStreamGames": true,
+      "showRank": true,
+      "offlineInputDelay": 2.5
+     },
+     "text": "[Online]\nInputDelay = 0\nReplayDir =  spaced.iso \nOfflineInputDelay = 2\nMusic = False\nRedFlashLCancel = False\nStreamGames = True\nShowRank = True\n[Core]\nDefaultISO = C:\\Users\\José\\Games\\brawl.iso\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "a = b.iso",
+     "text": "[Online]\nInputDelay = 0\nReplayDir =  spaced.iso \nOfflineInputDelay = 2\nMusic = False\nRedFlashLCancel = False\nStreamGames = True\nShowRank = True\n[Core]\nDefaultISO = C:\\Users\\José\\Games\\brawl.iso\n[General]\nISOPaths = 1\nISOPath0 = a = b.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "spaced.iso",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": null,
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = 12\n",
+   "steps": [
+    {
+     "op": "setDefaultIso",
+     "value": "rel/brawl.iso",
+     "text": "[Online]\nInputDelay = 12\n[Core]\nDefaultISO = rel/brawl.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": " spaced.iso ",
+      "enableMusic": false,
+      "pplusRelease": "",
+      "showRank": true,
+      "clipHotkey": 3
+     },
+     "text": "[Online]\nInputDelay = 12\nReplayDir =  spaced.iso \nMusic = False\nPPlusRelease = \nShowRank = True\nClipHotkey = 3\n[Core]\nDefaultISO = rel/brawl.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "C:\\Users\\José\\Games\\brawl.iso",
+      "enableNetplayReplays": true,
+      "inputDelay": 2,
+      "disableChat": true,
+      "pplusRelease": "v3.2.1",
+      "clipHotkey": 1e+21
+     },
+     "text": "[Online]\nInputDelay = 2\nReplayDir = C:\\Users\\José\\Games\\brawl.iso\nMusic = False\nPPlusRelease = v3.2.1\nShowRank = True\nClipHotkey = 1e+21\nSaveReplays = True\nDisableChat = True\n[Core]\nDefaultISO = rel/brawl.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "enableMonthlySubfolders": true,
+      "enableStreamGames": true,
+      "clipHotkey": -4
+     },
+     "text": "[Online]\nInputDelay = 2\nReplayDir = C:\\Users\\José\\Games\\brawl.iso\nMusic = False\nPPlusRelease = v3.2.1\nShowRank = True\nClipHotkey = -4\nSaveReplays = False\nDisableChat = True\nReplayMonthlyFolders = True\nStreamGames = True\n[Core]\nDefaultISO = rel/brawl.iso\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "/home/player/roms",
+     "text": "[Online]\nInputDelay = 2\nReplayDir = C:\\Users\\José\\Games\\brawl.iso\nMusic = False\nPPlusRelease = v3.2.1\nShowRank = True\nClipHotkey = -4\nSaveReplays = False\nDisableChat = True\nReplayMonthlyFolders = True\nStreamGames = True\n[Core]\nDefaultISO = /home/player/roms\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\Users\\José\\Games\\brawl.iso",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 2,
+    "enableMusic": false,
+    "disableChat": true,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Open = @(Ctrl+O)\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = 12\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "disableChat": true,
+      "potatoMode": true,
+      "enableStreamGames": false,
+      "netplayNetwork": "192.168.5.5",
+      "pplusRelease": "v3.2.0"
+     },
+     "text": "[Online]\nInputDelay = 12\nSaveReplays = False\nDisableChat = True\nPotatoMode = True\nStreamGames = False\nPPlusRelease = v3.2.0\nForceLanIP = True\nLanIP = 192.168.5.5\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableScreenShake": true,
+      "pplusRelease": "v3.2.0",
+      "clipHotkey": 0.1
+     },
+     "text": "[Online]\nInputDelay = 12\nSaveReplays = False\nDisableChat = True\nPotatoMode = True\nStreamGames = False\nPPlusRelease = v3.2.0\nForceLanIP = True\nLanIP = 192.168.5.5\nDisableScreenShake = True\nClipHotkey = 0.1\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "",
+     "text": "[Online]\nInputDelay = 12\nSaveReplays = False\nDisableChat = True\nPotatoMode = True\nStreamGames = False\nPPlusRelease = v3.2.0\nForceLanIP = True\nLanIP = 192.168.5.5\nDisableScreenShake = True\nClipHotkey = 0.1\nChatKey = \n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": true,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "Y"
+  },
+  {
+   "start": "[Online]\nInputDelay = 2.5\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": false,
+      "potatoMode": false,
+      "disableScreenShake": false,
+      "enableStreamGames": false,
+      "clipHotkey": 100
+     },
+     "text": "[Online]\nInputDelay = 2.5\nMusic = False\nPotatoMode = False\nDisableScreenShake = False\nStreamGames = False\nClipHotkey = 100\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "E:\\Roms",
+      "enableNetplayReplays": false,
+      "enableMonthlySubfolders": true,
+      "disableChat": true,
+      "potatoMode": false,
+      "redFlashLCancel": false,
+      "pplusRelease": "v3.2.0",
+      "showRank": false,
+      "offlineInputDelay": 0
+     },
+     "text": "[Online]\nInputDelay = 2.5\nMusic = False\nPotatoMode = False\nDisableScreenShake = False\nStreamGames = False\nClipHotkey = 100\nReplayDir = E:\\Roms\nSaveReplays = False\nReplayMonthlyFolders = True\nOfflineInputDelay = 0\nDisableChat = True\nRedFlashLCancel = False\nPPlusRelease = v3.2.0\nShowRank = False\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "E:\\Roms",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": false,
+    "disableChat": true,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": ""
+  },
+  {
+   "start": "[Online]\nInputDelay = 2.5\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": true,
+      "inputDelay": -5,
+      "netplayNetwork": "",
+      "inputDisplay": {
+       "enabled": false,
+       "x": -0.5,
+       "y": 1e+21,
+       "width": 0
+      },
+      "offlineInputDelay": 1
+     },
+     "text": "[Online]\nInputDelay = 0\nReplayMonthlyFolders = True\nOfflineInputDelay = 1\nInputDisplay = False\nInputDisplayX = -0.5\nInputDisplayY = 1e+21\nInputDisplayWidth = 0\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": true,
+      "redFlashLCancel": true,
+      "netplayNetwork": "10.147.17.5/24",
+      "offlineInputDelay": 112
+     },
+     "text": "[Online]\nInputDelay = 0\nReplayMonthlyFolders = True\nOfflineInputDelay = 9\nInputDisplay = False\nInputDisplayX = -0.5\nInputDisplayY = 1e+21\nInputDisplayWidth = 0\nMusic = True\nRedFlashLCancel = True\nForceLanIP = True\nLanIP = 10.147.17.5/24\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "a = b.iso",
+     "text": "[Online]\nInputDelay = 0\nReplayMonthlyFolders = True\nOfflineInputDelay = 9\nInputDisplay = False\nInputDisplayX = -0.5\nInputDisplayY = 1e+21\nInputDisplayWidth = 0\nMusic = True\nRedFlashLCancel = True\nForceLanIP = True\nLanIP = 10.147.17.5/24\n[General]\nISOPaths = 1\nISOPath0 = a = b.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "/home/player/roms",
+      "enableNetplayReplays": false,
+      "enableMusic": false,
+      "enableStreamGames": true,
+      "netplayNetwork": "10.147.17.5/24",
+      "pplusRelease": "v3.2.0",
+      "inputDisplay": {
+       "enabled": true,
+       "x": 0.1,
+       "y": 1,
+       "width": -3
+      },
+      "offlineInputDelay": 0
+     },
+     "text": "[Online]\nInputDelay = 0\nReplayMonthlyFolders = True\nOfflineInputDelay = 0\nInputDisplay = True\nInputDisplayX = 0.1\nInputDisplayY = 1\nInputDisplayWidth = -3\nMusic = False\nRedFlashLCancel = True\nForceLanIP = True\nLanIP = 10.147.17.5/24\nReplayDir = /home/player/roms\nSaveReplays = False\nStreamGames = True\nPPlusRelease = v3.2.0\n[General]\nISOPaths = 1\nISOPath0 = a = b.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "/home/player/roms",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": null,
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = 2.5\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "inputDelay": -5,
+      "disableChat": true,
+      "potatoMode": true,
+      "disableScreenShake": false,
+      "redFlashLCancel": false,
+      "inputDisplay": {
+       "enabled": true,
+       "x": 2.5,
+       "y": -3,
+       "width": 3
+      }
+     },
+     "text": "[Online]\nInputDelay = 0\nReplayMonthlyFolders = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = False\nInputDisplay = True\nInputDisplayX = 2.5\nInputDisplayY = -3\nInputDisplayWidth = 3\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "Y",
+     "text": "[Online]\nInputDelay = 0\nReplayMonthlyFolders = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nRedFlashLCancel = False\nInputDisplay = True\nInputDisplayX = 2.5\nInputDisplayY = -3\nInputDisplayWidth = 3\nChatKey = Y\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "rel/brawl.iso",
+      "enableMonthlySubfolders": false,
+      "inputDelay": 3,
+      "enableMusic": false,
+      "potatoMode": false,
+      "showRank": true
+     },
+     "text": "[Online]\nInputDelay = 3\nReplayMonthlyFolders = False\nDisableChat = True\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nInputDisplay = True\nInputDisplayX = 2.5\nInputDisplayY = -3\nInputDisplayWidth = 3\nChatKey = Y\nReplayDir = rel/brawl.iso\nMusic = False\nShowRank = True\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "Y",
+     "text": "[Online]\nInputDelay = 3\nReplayMonthlyFolders = False\nDisableChat = True\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nInputDisplay = True\nInputDisplayX = 2.5\nInputDisplayY = -3\nInputDisplayWidth = 3\nChatKey = Y\nReplayDir = rel/brawl.iso\nMusic = False\nShowRank = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "disableChat": true,
+      "pplusRelease": "",
+      "inputDisplay": {
+       "enabled": true,
+       "x": -3,
+       "y": 4.999,
+       "width": 1
+      },
+      "offlineInputDelay": -1
+     },
+     "text": "[Online]\nInputDelay = 3\nReplayMonthlyFolders = False\nDisableChat = True\nPotatoMode = False\nDisableScreenShake = False\nRedFlashLCancel = False\nInputDisplay = True\nInputDisplayX = -3\nInputDisplayY = 4.999\nInputDisplayWidth = 1\nChatKey = Y\nReplayDir = rel/brawl.iso\nMusic = False\nShowRank = True\nSaveReplays = True\nOfflineInputDelay = 0\nPPlusRelease = \n"
+    }
+   ],
+   "settings": {
+    "replayPath": "rel/brawl.iso",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 3,
+    "enableMusic": false,
+    "disableChat": true,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": null,
+   "chatKey": "Y"
+  },
+  {
+   "start": "[Online]\nInputDelay = 2.5\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": 2,
+      "enableMusic": false,
+      "disableChat": false,
+      "disableScreenShake": true,
+      "pplusRelease": "v3.2.1",
+      "showRank": false
+     },
+     "text": "[Online]\nInputDelay = 2\nMusic = False\nDisableChat = False\nDisableScreenShake = True\nPPlusRelease = v3.2.1\nShowRank = False\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": false,
+      "disableScreenShake": true,
+      "clipHotkey": -3,
+      "offlineInputDelay": 100
+     },
+     "text": "[Online]\nInputDelay = 2\nMusic = False\nDisableChat = False\nDisableScreenShake = True\nPPlusRelease = v3.2.1\nShowRank = False\nOfflineInputDelay = 9\nClipHotkey = -3\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "C:\\Users\\José\\Games\\brawl.iso",
+     "text": "[Online]\nInputDelay = 2\nMusic = False\nDisableChat = False\nDisableScreenShake = True\nPPlusRelease = v3.2.1\nShowRank = False\nOfflineInputDelay = 9\nClipHotkey = -3\n[General]\nISOPaths = 1\nISOPath0 = C:\\Users\\José\\Games\\brawl.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 2,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": null,
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = 2.5\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "inputDelay": -0.5,
+      "redFlashLCancel": false,
+      "enableStreamGames": true,
+      "offlineInputDelay": -4
+     },
+     "text": "[Online]\nInputDelay = 0\nReplayMonthlyFolders = False\nOfflineInputDelay = 0\nRedFlashLCancel = False\nStreamGames = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "E:\\Roms",
+      "enableMonthlySubfolders": true,
+      "enableMusic": true,
+      "potatoMode": false,
+      "enableStreamGames": false,
+      "showRank": false
+     },
+     "text": "[Online]\nInputDelay = 0\nReplayMonthlyFolders = True\nOfflineInputDelay = 0\nRedFlashLCancel = False\nStreamGames = False\nReplayDir = E:\\Roms\nMusic = True\nPotatoMode = False\nShowRank = False\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableScreenShake": false,
+      "redFlashLCancel": true,
+      "inputDisplay": {
+       "enabled": false,
+       "x": 1e+21,
+       "y": -3,
+       "width": 1
+      }
+     },
+     "text": "[Online]\nInputDelay = 0\nReplayMonthlyFolders = True\nOfflineInputDelay = 0\nRedFlashLCancel = True\nStreamGames = False\nReplayDir = E:\\Roms\nMusic = True\nPotatoMode = False\nShowRank = False\nDisableScreenShake = False\nInputDisplay = False\nInputDisplayX = 1e+21\nInputDisplayY = -3\nInputDisplayWidth = 1\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": -4,
+      "potatoMode": true,
+      "netplayNetwork": "192.168.5.5"
+     },
+     "text": "[Online]\nInputDelay = 2\nReplayMonthlyFolders = True\nOfflineInputDelay = 0\nRedFlashLCancel = True\nStreamGames = False\nReplayDir = E:\\Roms\nMusic = True\nPotatoMode = True\nShowRank = False\nDisableScreenShake = False\nInputDisplay = False\nInputDisplayX = 1e+21\nInputDisplayY = -3\nInputDisplayWidth = 1\nForceLanIP = True\nLanIP = 192.168.5.5\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "@(Ctrl+T)",
+     "text": "[Online]\nInputDelay = 2\nReplayMonthlyFolders = True\nOfflineInputDelay = 0\nRedFlashLCancel = True\nStreamGames = False\nReplayDir = E:\\Roms\nMusic = True\nPotatoMode = True\nShowRank = False\nDisableScreenShake = False\nInputDisplay = False\nInputDisplayX = 1e+21\nInputDisplayY = -3\nInputDisplayWidth = 1\nForceLanIP = True\nLanIP = 192.168.5.5\nChatKey = @(Ctrl+T)\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "E:\\Roms",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 2,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "@(Ctrl+T)"
+  },
+  {
+   "start": "[Online]\nInputDelay = abc\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": true,
+      "potatoMode": true,
+      "disableScreenShake": false,
+      "netplayNetwork": "10.147.17.5/24",
+      "showRank": false,
+      "clipHotkey": 112
+     },
+     "text": "[Online]\nInputDelay = abc\nMusic = True\nPotatoMode = True\nDisableScreenShake = False\nShowRank = False\nClipHotkey = 112\nForceLanIP = True\nLanIP = 10.147.17.5/24\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "potatoMode": true,
+      "disableScreenShake": true,
+      "netplayNetwork": "10.147.17.5/24",
+      "showRank": false
+     },
+     "text": "[Online]\nInputDelay = abc\nMusic = True\nPotatoMode = True\nDisableScreenShake = True\nShowRank = False\nClipHotkey = 112\nForceLanIP = True\nLanIP = 10.147.17.5/24\nSaveReplays = False\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "rel/brawl.iso",
+     "text": "[Online]\nInputDelay = abc\nMusic = True\nPotatoMode = True\nDisableScreenShake = True\nShowRank = False\nClipHotkey = 112\nForceLanIP = True\nLanIP = 10.147.17.5/24\nSaveReplays = False\n[Core]\nDefaultISO = rel/brawl.iso\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "rel/brawl.iso",
+     "text": "[Online]\nInputDelay = abc\nMusic = True\nPotatoMode = True\nDisableScreenShake = True\nShowRank = False\nClipHotkey = 112\nForceLanIP = True\nLanIP = 10.147.17.5/24\nSaveReplays = False\n[Core]\nDefaultISO = rel/brawl.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Open = @(Ctrl+O)\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = abc\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": 0.1,
+      "redFlashLCancel": false,
+      "showRank": true
+     },
+     "text": "[Online]\nInputDelay = 0\nRedFlashLCancel = False\nShowRank = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableScreenShake": false,
+      "redFlashLCancel": true,
+      "pplusRelease": "",
+      "inputDisplay": {
+       "enabled": false,
+       "x": -3,
+       "y": 3,
+       "width": -3
+      },
+      "showRank": true,
+      "clipHotkey": -2
+     },
+     "text": "[Online]\nInputDelay = 0\nRedFlashLCancel = True\nShowRank = True\nDisableScreenShake = False\nPPlusRelease = \nInputDisplay = False\nInputDisplayX = -3\nInputDisplayY = 3\nInputDisplayWidth = -3\nClipHotkey = -2\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "enableMusic": true,
+      "showRank": true
+     },
+     "text": "[Online]\nInputDelay = 0\nRedFlashLCancel = True\nShowRank = True\nDisableScreenShake = False\nPPlusRelease = \nInputDisplay = False\nInputDisplayX = -3\nInputDisplayY = 3\nInputDisplayWidth = -3\nClipHotkey = -2\nReplayMonthlyFolders = False\nMusic = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "E:\\Roms",
+      "disableScreenShake": false,
+      "enableStreamGames": true,
+      "inputDisplay": {
+       "enabled": false,
+       "x": 9,
+       "y": 0,
+       "width": 3
+      }
+     },
+     "text": "[Online]\nInputDelay = 0\nRedFlashLCancel = True\nShowRank = True\nDisableScreenShake = False\nPPlusRelease = \nInputDisplay = False\nInputDisplayX = 9\nInputDisplayY = 0\nInputDisplayWidth = 3\nClipHotkey = -2\nReplayMonthlyFolders = False\nMusic = True\nReplayDir = E:\\Roms\nStreamGames = True\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "E:\\Roms",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = abc\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "/home/player/roms",
+      "potatoMode": true,
+      "pplusRelease": "v3.2.1",
+      "offlineInputDelay": 9
+     },
+     "text": "[Online]\nInputDelay = abc\nReplayDir = /home/player/roms\nOfflineInputDelay = 9\nPotatoMode = True\nPPlusRelease = v3.2.1\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "/home/player/roms",
+      "inputDelay": -1,
+      "potatoMode": false,
+      "redFlashLCancel": false,
+      "netplayNetwork": "",
+      "inputDisplay": {
+       "enabled": true,
+       "x": 4.999,
+       "y": -0.5,
+       "width": -5
+      },
+      "showRank": false,
+      "clipHotkey": -2,
+      "offlineInputDelay": 100
+     },
+     "text": "[Online]\nInputDelay = -1\nReplayDir = /home/player/roms\nOfflineInputDelay = 9\nPotatoMode = False\nPPlusRelease = v3.2.1\nRedFlashLCancel = False\nInputDisplay = True\nInputDisplayX = 4.999\nInputDisplayY = -0.5\nInputDisplayWidth = -5\nShowRank = False\nClipHotkey = -2\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "/home/player/roms",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": -1,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": ""
+  },
+  {
+   "start": "[Online]\nInputDelay = abc\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "netplayNetwork": "10.147.17.5/24"
+     },
+     "text": "[Online]\nInputDelay = abc\nSaveReplays = False\nForceLanIP = True\nLanIP = 10.147.17.5/24\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "",
+      "enableNetplayReplays": false,
+      "enableMonthlySubfolders": true,
+      "potatoMode": false,
+      "disableScreenShake": true,
+      "netplayNetwork": "10.147.17.5/24"
+     },
+     "text": "[Online]\nInputDelay = abc\nSaveReplays = False\nForceLanIP = True\nLanIP = 10.147.17.5/24\nReplayDir = \nReplayMonthlyFolders = True\nPotatoMode = False\nDisableScreenShake = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": 9,
+      "netplayNetwork": "",
+      "clipHotkey": 4.999
+     },
+     "text": "[Online]\nInputDelay = 0\nSaveReplays = False\nForceLanIP = False\nLanIP = \nReplayDir = \nReplayMonthlyFolders = True\nPotatoMode = False\nDisableScreenShake = True\nClipHotkey = 4.999\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "potatoMode": false
+     },
+     "text": "[Online]\nInputDelay = 0\nSaveReplays = False\nForceLanIP = False\nLanIP = \nReplayDir = \nReplayMonthlyFolders = False\nPotatoMode = False\nDisableScreenShake = True\nClipHotkey = 4.999\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": 100,
+      "enableMusic": true,
+      "disableChat": false,
+      "redFlashLCancel": true,
+      "enableStreamGames": true,
+      "pplusRelease": "v3.2.0",
+      "offlineInputDelay": -5
+     },
+     "text": "[Online]\nInputDelay = 0\nSaveReplays = False\nForceLanIP = False\nLanIP = \nReplayDir = \nReplayMonthlyFolders = False\nPotatoMode = False\nDisableScreenShake = True\nClipHotkey = 4.999\nOfflineInputDelay = 0\nMusic = True\nDisableChat = False\nRedFlashLCancel = True\nStreamGames = True\nPPlusRelease = v3.2.0\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": true,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "Y"
+  },
+  {
+   "start": "[Online]\nInputDelay = abc\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "enableMonthlySubfolders": true,
+      "disableChat": true,
+      "potatoMode": false,
+      "netplayNetwork": "",
+      "pplusRelease": "v3.2.0",
+      "showRank": true,
+      "offlineInputDelay": 10
+     },
+     "text": "[Online]\nInputDelay = abc\nSaveReplays = True\nReplayMonthlyFolders = True\nOfflineInputDelay = 9\nDisableChat = True\nPotatoMode = False\nPPlusRelease = v3.2.0\nShowRank = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "disableChat": false,
+      "netplayNetwork": "10.147.17.5/24",
+      "pplusRelease": "",
+      "inputDisplay": {
+       "enabled": false,
+       "x": 2.5,
+       "y": 1,
+       "width": -3
+      },
+      "clipHotkey": -1
+     },
+     "text": "[Online]\nInputDelay = abc\nSaveReplays = True\nReplayMonthlyFolders = False\nOfflineInputDelay = 9\nDisableChat = False\nPotatoMode = False\nPPlusRelease = \nShowRank = True\nInputDisplay = False\nInputDisplayX = 2.5\nInputDisplayY = 1\nInputDisplayWidth = -3\nClipHotkey = -1\nForceLanIP = True\nLanIP = 10.147.17.5/24\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": ""
+  },
+  {
+   "start": "[Online]\nInputDelay = \n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableChat": false,
+      "disableScreenShake": true
+     },
+     "text": "[Online]\nInputDelay = \nDisableChat = False\nDisableScreenShake = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableChat": true,
+      "redFlashLCancel": false,
+      "enableStreamGames": true,
+      "pplusRelease": "v3.2.1",
+      "showRank": true
+     },
+     "text": "[Online]\nInputDelay = \nDisableChat = True\nDisableScreenShake = True\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nShowRank = True\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "rel/brawl.iso",
+     "text": "[Online]\nInputDelay = \nDisableChat = True\nDisableScreenShake = True\nRedFlashLCancel = False\nStreamGames = True\nPPlusRelease = v3.2.1\nShowRank = True\n[General]\nISOPaths = 1\nISOPath0 = rel/brawl.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": false,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": null,
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = \n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "disableChat": false,
+      "inputDisplay": {
+       "enabled": true,
+       "x": 1e+21,
+       "y": 0,
+       "width": -4
+      }
+     },
+     "text": "[Online]\nInputDelay = \nSaveReplays = True\nDisableChat = False\nInputDisplay = True\nInputDisplayX = 1e+21\nInputDisplayY = 0\nInputDisplayWidth = -4\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "disableChat": false,
+      "redFlashLCancel": true,
+      "showRank": false
+     },
+     "text": "[Online]\nInputDelay = \nSaveReplays = True\nDisableChat = False\nInputDisplay = True\nInputDisplayX = 1e+21\nInputDisplayY = 0\nInputDisplayWidth = -4\nRedFlashLCancel = True\nShowRank = False\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "potatoMode": true,
+      "pplusRelease": "v3.2.0",
+      "showRank": true
+     },
+     "text": "[Online]\nInputDelay = \nSaveReplays = False\nDisableChat = False\nInputDisplay = True\nInputDisplayX = 1e+21\nInputDisplayY = 0\nInputDisplayWidth = -4\nRedFlashLCancel = True\nShowRank = True\nPotatoMode = True\nPPlusRelease = v3.2.0\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "",
+     "text": "[Online]\nInputDelay = \nSaveReplays = False\nDisableChat = False\nInputDisplay = True\nInputDisplayX = 1e+21\nInputDisplayY = 0\nInputDisplayWidth = -4\nRedFlashLCancel = True\nShowRank = True\nPotatoMode = True\nPPlusRelease = v3.2.0\nChatKey = \n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": ""
+  },
+  {
+   "start": "[Online]\nInputDelay = \n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": 10,
+      "disableChat": false,
+      "netplayNetwork": "10.147.17.5/24",
+      "pplusRelease": "v3.2.0",
+      "showRank": false
+     },
+     "text": "[Online]\nInputDelay = 0\nDisableChat = False\nPPlusRelease = v3.2.0\nShowRank = False\nForceLanIP = True\nLanIP = 10.147.17.5/24\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": " spaced.iso ",
+      "potatoMode": true,
+      "disableScreenShake": false,
+      "netplayNetwork": "192.168.1.20/16",
+      "inputDisplay": {
+       "enabled": true,
+       "x": 2.5,
+       "y": 2.5,
+       "width": -1
+      }
+     },
+     "text": "[Online]\nInputDelay = 0\nDisableChat = False\nPPlusRelease = v3.2.0\nShowRank = False\nForceLanIP = True\nLanIP = 192.168.1.20/16\nReplayDir =  spaced.iso \nPotatoMode = True\nDisableScreenShake = False\nInputDisplay = True\nInputDisplayX = 2.5\nInputDisplayY = 2.5\nInputDisplayWidth = -1\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "spaced.iso",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = \n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "inputDelay": 3,
+      "redFlashLCancel": false,
+      "clipHotkey": 100
+     },
+     "text": "[Online]\nInputDelay = 3\nSaveReplays = False\nRedFlashLCancel = False\nClipHotkey = 100\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "",
+      "enableNetplayReplays": false,
+      "enableMonthlySubfolders": false,
+      "inputDelay": 0,
+      "disableChat": true,
+      "potatoMode": false,
+      "disableScreenShake": true
+     },
+     "text": "[Online]\nInputDelay = 0\nSaveReplays = False\nRedFlashLCancel = False\nClipHotkey = 100\nReplayDir = \nReplayMonthlyFolders = False\nDisableChat = True\nPotatoMode = False\nDisableScreenShake = True\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "E:\\Roms",
+     "text": "[Online]\nInputDelay = 0\nSaveReplays = False\nRedFlashLCancel = False\nClipHotkey = 100\nReplayDir = \nReplayMonthlyFolders = False\nDisableChat = True\nPotatoMode = False\nDisableScreenShake = True\n[General]\nISOPaths = 1\nISOPath0 = E:\\Roms\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "rel/brawl.iso",
+      "enableNetplayReplays": false,
+      "potatoMode": true,
+      "disableScreenShake": true,
+      "redFlashLCancel": true,
+      "netplayNetwork": "192.168.1.20/16",
+      "pplusRelease": "",
+      "inputDisplay": {
+       "enabled": true,
+       "x": 10,
+       "y": 1e+21,
+       "width": 10
+      },
+      "clipHotkey": -3
+     },
+     "text": "[Online]\nInputDelay = 0\nSaveReplays = False\nRedFlashLCancel = True\nClipHotkey = -3\nReplayDir = rel/brawl.iso\nReplayMonthlyFolders = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = True\nPPlusRelease = \nInputDisplay = True\nInputDisplayX = 10\nInputDisplayY = 1e+21\nInputDisplayWidth = 10\nForceLanIP = True\nLanIP = 192.168.1.20/16\n[General]\nISOPaths = 1\nISOPath0 = E:\\Roms\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "netplayNetwork": ""
+     },
+     "text": "[Online]\nInputDelay = 0\nSaveReplays = False\nRedFlashLCancel = True\nClipHotkey = -3\nReplayDir = rel/brawl.iso\nReplayMonthlyFolders = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = True\nPPlusRelease = \nInputDisplay = True\nInputDisplayX = 10\nInputDisplayY = 1e+21\nInputDisplayWidth = 10\nForceLanIP = False\nLanIP = \n[General]\nISOPaths = 1\nISOPath0 = E:\\Roms\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "rel/brawl.iso",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": true,
+    "disableScreenShake": true,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": null,
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay = \n",
+   "steps": [
+    {
+     "op": "setDefaultIso",
+     "value": "C:\\Users\\José\\Games\\brawl.iso",
+     "text": "[Online]\nInputDelay = \n[Core]\nDefaultISO = C:\\Users\\José\\Games\\brawl.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "a = b.iso",
+      "enableMonthlySubfolders": true,
+      "inputDelay": 2,
+      "enableMusic": false,
+      "disableScreenShake": false,
+      "redFlashLCancel": false,
+      "inputDisplay": {
+       "enabled": false,
+       "x": 100,
+       "y": 0,
+       "width": -2
+      },
+      "showRank": true,
+      "clipHotkey": -2
+     },
+     "text": "[Online]\nInputDelay = 2\nReplayDir = a = b.iso\nReplayMonthlyFolders = True\nMusic = False\nDisableScreenShake = False\nRedFlashLCancel = False\nInputDisplay = False\nInputDisplayX = 100\nInputDisplayY = 0\nInputDisplayWidth = -2\nShowRank = True\nClipHotkey = -2\n[Core]\nDefaultISO = C:\\Users\\José\\Games\\brawl.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "a = b.iso",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 2,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": ""
+  },
+  {
+   "start": "[Online]\nInputDelay = 0x3\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "inputDelay": 100,
+      "disableChat": true,
+      "potatoMode": true,
+      "disableScreenShake": false,
+      "enableStreamGames": false,
+      "pplusRelease": "v3.2.0",
+      "showRank": false
+     },
+     "text": "[Online]\nInputDelay = 0\nReplayMonthlyFolders = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nStreamGames = False\nPPlusRelease = v3.2.0\nShowRank = False\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "redFlashLCancel": false,
+      "offlineInputDelay": -5
+     },
+     "text": "[Online]\nInputDelay = 0\nReplayMonthlyFolders = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nStreamGames = False\nPPlusRelease = v3.2.0\nShowRank = False\nOfflineInputDelay = 0\nRedFlashLCancel = False\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "Y",
+     "text": "[Online]\nInputDelay = 0\nReplayMonthlyFolders = False\nDisableChat = True\nPotatoMode = True\nDisableScreenShake = False\nStreamGames = False\nPPlusRelease = v3.2.0\nShowRank = False\nOfflineInputDelay = 0\nRedFlashLCancel = False\nChatKey = Y\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "Y"
+  },
+  {
+   "start": "[Online]\nInputDelay = 0x3\n",
+   "steps": [
+    {
+     "op": "addGamePath",
+     "value": "rel/brawl.iso",
+     "text": "[Online]\nInputDelay = 0x3\n[General]\nISOPaths = 1\nISOPath0 = rel/brawl.iso\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "Y",
+     "text": "[Online]\nInputDelay = 0x3\nChatKey = Y\n[General]\nISOPaths = 1\nISOPath0 = rel/brawl.iso\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "@(Ctrl+T)",
+     "text": "[Online]\nInputDelay = 0x3\nChatKey = @(Ctrl+T)\n[General]\nISOPaths = 1\nISOPath0 = rel/brawl.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 3,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": "@(Ctrl+T)"
+  },
+  {
+   "start": "[Online]\nInputDelay = 0x3\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "E:\\Roms",
+      "pplusRelease": "v3.2.1"
+     },
+     "text": "[Online]\nInputDelay = 0x3\nReplayDir = E:\\Roms\nPPlusRelease = v3.2.1\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "",
+      "enableMonthlySubfolders": false,
+      "disableChat": false,
+      "disableScreenShake": false,
+      "redFlashLCancel": true,
+      "clipHotkey": 9
+     },
+     "text": "[Online]\nInputDelay = 0x3\nReplayDir = \nPPlusRelease = v3.2.1\nReplayMonthlyFolders = False\nDisableChat = False\nDisableScreenShake = False\nRedFlashLCancel = True\nClipHotkey = 9\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "Y",
+     "text": "[Online]\nInputDelay = 0x3\nReplayDir = \nPPlusRelease = v3.2.1\nReplayMonthlyFolders = False\nDisableChat = False\nDisableScreenShake = False\nRedFlashLCancel = True\nClipHotkey = 9\nChatKey = Y\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableScreenShake": true,
+      "enableStreamGames": true,
+      "inputDisplay": {
+       "enabled": true,
+       "x": 2,
+       "y": 112,
+       "width": 0
+      },
+      "offlineInputDelay": 0.1
+     },
+     "text": "[Online]\nInputDelay = 0x3\nReplayDir = \nPPlusRelease = v3.2.1\nReplayMonthlyFolders = False\nDisableChat = False\nDisableScreenShake = True\nRedFlashLCancel = True\nClipHotkey = 9\nChatKey = Y\nOfflineInputDelay = 0\nStreamGames = True\nInputDisplay = True\nInputDisplayX = 2\nInputDisplayY = 112\nInputDisplayWidth = 0\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "/home/player/roms",
+      "inputDisplay": {
+       "enabled": false,
+       "x": 9,
+       "y": 1,
+       "width": 100
+      },
+      "offlineInputDelay": 100
+     },
+     "text": "[Online]\nInputDelay = 0x3\nReplayDir = /home/player/roms\nPPlusRelease = v3.2.1\nReplayMonthlyFolders = False\nDisableChat = False\nDisableScreenShake = True\nRedFlashLCancel = True\nClipHotkey = 9\nChatKey = Y\nOfflineInputDelay = 9\nStreamGames = True\nInputDisplay = False\nInputDisplayX = 9\nInputDisplayY = 1\nInputDisplayWidth = 100\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "/home/player/roms",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 3,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": true,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "Y"
+  },
+  {
+   "start": "[Online]\nInputDelay = 0x3\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "/home/player/roms",
+      "enableMonthlySubfolders": true,
+      "enableMusic": true,
+      "potatoMode": true
+     },
+     "text": "[Online]\nInputDelay = 0x3\nReplayDir = /home/player/roms\nReplayMonthlyFolders = True\nMusic = True\nPotatoMode = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "enableMusic": false,
+      "disableScreenShake": true,
+      "netplayNetwork": "192.168.1.20/16"
+     },
+     "text": "[Online]\nInputDelay = 0x3\nReplayDir = /home/player/roms\nReplayMonthlyFolders = False\nMusic = False\nPotatoMode = True\nDisableScreenShake = True\nForceLanIP = True\nLanIP = 192.168.1.20/16\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "a = b.iso",
+     "text": "[Online]\nInputDelay = 0x3\nReplayDir = /home/player/roms\nReplayMonthlyFolders = False\nMusic = False\nPotatoMode = True\nDisableScreenShake = True\nForceLanIP = True\nLanIP = 192.168.1.20/16\n[Core]\nDefaultISO = a = b.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "/home/player/roms",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 3,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "Y"
+  },
+  {
+   "start": "[Online]\nInputDelay = 0x3\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "enableMonthlySubfolders": false,
+      "redFlashLCancel": false,
+      "clipHotkey": 10
+     },
+     "text": "[Online]\nInputDelay = 0x3\nSaveReplays = False\nReplayMonthlyFolders = False\nRedFlashLCancel = False\nClipHotkey = 10\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": true,
+      "potatoMode": false,
+      "showRank": false
+     },
+     "text": "[Online]\nInputDelay = 0x3\nSaveReplays = False\nReplayMonthlyFolders = False\nRedFlashLCancel = False\nClipHotkey = 10\nMusic = True\nPotatoMode = False\nShowRank = False\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "inputDelay": -3,
+      "potatoMode": false,
+      "disableScreenShake": false,
+      "enableStreamGames": true,
+      "inputDisplay": {
+       "enabled": false,
+       "x": -2,
+       "y": 10,
+       "width": 4.999
+      }
+     },
+     "text": "[Online]\nInputDelay = -3\nSaveReplays = False\nReplayMonthlyFolders = False\nRedFlashLCancel = False\nClipHotkey = 10\nMusic = True\nPotatoMode = False\nShowRank = False\nDisableScreenShake = False\nStreamGames = True\nInputDisplay = False\nInputDisplayX = -2\nInputDisplayY = 10\nInputDisplayWidth = 4.999\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": " spaced.iso ",
+      "enableMonthlySubfolders": false,
+      "inputDelay": 4.999,
+      "enableMusic": true,
+      "redFlashLCancel": true,
+      "pplusRelease": "v3.2.1"
+     },
+     "text": "[Online]\nInputDelay = 0\nSaveReplays = False\nReplayMonthlyFolders = False\nRedFlashLCancel = True\nClipHotkey = 10\nMusic = True\nPotatoMode = False\nShowRank = False\nDisableScreenShake = False\nStreamGames = True\nInputDisplay = False\nInputDisplayX = -2\nInputDisplayY = 10\nInputDisplayWidth = 4.999\nReplayDir =  spaced.iso \nPPlusRelease = v3.2.1\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "spaced.iso",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "Y"
+  },
+  {
+   "start": "[Online]\nInputDelay = 1e1\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "a = b.iso",
+      "enableMusic": false,
+      "disableScreenShake": true,
+      "netplayNetwork": "192.168.5.5",
+      "pplusRelease": "v3.2.0"
+     },
+     "text": "[Online]\nInputDelay = 1e1\nReplayDir = a = b.iso\nMusic = False\nDisableScreenShake = True\nPPlusRelease = v3.2.0\nForceLanIP = True\nLanIP = 192.168.5.5\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "a = b.iso",
+      "enableMonthlySubfolders": true,
+      "disableChat": false,
+      "redFlashLCancel": false,
+      "enableStreamGames": false,
+      "pplusRelease": "v3.2.0",
+      "clipHotkey": 112
+     },
+     "text": "[Online]\nInputDelay = 1e1\nReplayDir = a = b.iso\nMusic = False\nDisableScreenShake = True\nPPlusRelease = v3.2.0\nForceLanIP = True\nLanIP = 192.168.5.5\nReplayMonthlyFolders = True\nDisableChat = False\nRedFlashLCancel = False\nStreamGames = False\nClipHotkey = 112\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": " spaced.iso ",
+     "text": "[Online]\nInputDelay = 1e1\nReplayDir = a = b.iso\nMusic = False\nDisableScreenShake = True\nPPlusRelease = v3.2.0\nForceLanIP = True\nLanIP = 192.168.5.5\nReplayMonthlyFolders = True\nDisableChat = False\nRedFlashLCancel = False\nStreamGames = False\nClipHotkey = 112\n[General]\nISOPaths = 1\nISOPath0 =  spaced.iso \n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "redFlashLCancel": false,
+      "inputDisplay": {
+       "enabled": false,
+       "x": 2.5,
+       "y": -2,
+       "width": 0.1
+      }
+     },
+     "text": "[Online]\nInputDelay = 1e1\nReplayDir = a = b.iso\nMusic = False\nDisableScreenShake = True\nPPlusRelease = v3.2.0\nForceLanIP = True\nLanIP = 192.168.5.5\nReplayMonthlyFolders = True\nDisableChat = False\nRedFlashLCancel = False\nStreamGames = False\nClipHotkey = 112\nInputDisplay = False\nInputDisplayX = 2.5\nInputDisplayY = -2\nInputDisplayWidth = 0.1\n[General]\nISOPaths = 1\nISOPath0 =  spaced.iso \n"
+    }
+   ],
+   "settings": {
+    "replayPath": "a = b.iso",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": ""
+  },
+  {
+   "start": "[Online]\nInputDelay = 1e1\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "C:\\Users\\José\\Games\\brawl.iso",
+      "inputDelay": 112,
+      "enableMusic": true,
+      "redFlashLCancel": true,
+      "showRank": true,
+      "offlineInputDelay": 1e+21
+     },
+     "text": "[Online]\nInputDelay = 0\nReplayDir = C:\\Users\\José\\Games\\brawl.iso\nOfflineInputDelay = 9\nMusic = True\nRedFlashLCancel = True\nShowRank = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "/home/player/roms",
+      "enableMonthlySubfolders": false,
+      "inputDelay": 2,
+      "enableMusic": true,
+      "disableScreenShake": false,
+      "redFlashLCancel": true,
+      "enableStreamGames": false,
+      "showRank": false
+     },
+     "text": "[Online]\nInputDelay = 2\nReplayDir = /home/player/roms\nOfflineInputDelay = 9\nMusic = True\nRedFlashLCancel = True\nShowRank = False\nReplayMonthlyFolders = False\nDisableScreenShake = False\nStreamGames = False\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "/home/player/roms",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 2,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": ""
+  },
+  {
+   "start": "[Online]\nInputDelay = 1e1\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "rel/brawl.iso",
+      "enableMonthlySubfolders": true,
+      "potatoMode": false,
+      "disableScreenShake": false,
+      "enableStreamGames": false,
+      "netplayNetwork": "",
+      "showRank": true,
+      "clipHotkey": -4,
+      "offlineInputDelay": 10
+     },
+     "text": "[Online]\nInputDelay = 1e1\nReplayDir = rel/brawl.iso\nReplayMonthlyFolders = True\nOfflineInputDelay = 9\nPotatoMode = False\nDisableScreenShake = False\nStreamGames = False\nShowRank = True\nClipHotkey = -4\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "E:\\Roms",
+     "text": "[Online]\nInputDelay = 1e1\nReplayDir = rel/brawl.iso\nReplayMonthlyFolders = True\nOfflineInputDelay = 9\nPotatoMode = False\nDisableScreenShake = False\nStreamGames = False\nShowRank = True\nClipHotkey = -4\n[General]\nISOPaths = 1\nISOPath0 = E:\\Roms\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "",
+     "text": "[Online]\nInputDelay = 1e1\nReplayDir = rel/brawl.iso\nReplayMonthlyFolders = True\nOfflineInputDelay = 9\nPotatoMode = False\nDisableScreenShake = False\nStreamGames = False\nShowRank = True\nClipHotkey = -4\n[General]\nISOPaths = 1\nISOPath0 = E:\\Roms\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "a = b.iso",
+     "text": "[Online]\nInputDelay = 1e1\nReplayDir = rel/brawl.iso\nReplayMonthlyFolders = True\nOfflineInputDelay = 9\nPotatoMode = False\nDisableScreenShake = False\nStreamGames = False\nShowRank = True\nClipHotkey = -4\n[General]\nISOPaths = 1\nISOPath0 = E:\\Roms\n[Core]\nDefaultISO = a = b.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "E:\\Roms",
+      "disableChat": true,
+      "redFlashLCancel": true,
+      "enableStreamGames": true,
+      "netplayNetwork": "10.147.17.5/24",
+      "pplusRelease": "v3.2.1",
+      "clipHotkey": -3,
+      "offlineInputDelay": 100
+     },
+     "text": "[Online]\nInputDelay = 1e1\nReplayDir = E:\\Roms\nReplayMonthlyFolders = True\nOfflineInputDelay = 9\nPotatoMode = False\nDisableScreenShake = False\nStreamGames = True\nShowRank = True\nClipHotkey = -3\nDisableChat = True\nRedFlashLCancel = True\nPPlusRelease = v3.2.1\nForceLanIP = True\nLanIP = 10.147.17.5/24\n[General]\nISOPaths = 1\nISOPath0 = E:\\Roms\n[Core]\nDefaultISO = a = b.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "E:\\Roms",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": ""
+  },
+  {
+   "start": "[Online]\nInputDelay = 1e1\n",
+   "steps": [
+    {
+     "op": "setChatKey",
+     "value": "Y",
+     "text": "[Online]\nInputDelay = 1e1\nChatKey = Y\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": " spaced.iso ",
+     "text": "[Online]\nInputDelay = 1e1\nChatKey = Y\n[Core]\nDefaultISO =  spaced.iso \n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": true,
+      "potatoMode": true,
+      "disableScreenShake": true,
+      "enableStreamGames": true,
+      "pplusRelease": "v3.2.1",
+      "clipHotkey": -3
+     },
+     "text": "[Online]\nInputDelay = 1e1\nChatKey = Y\nMusic = True\nPotatoMode = True\nDisableScreenShake = True\nStreamGames = True\nPPlusRelease = v3.2.1\nClipHotkey = -3\n[Core]\nDefaultISO =  spaced.iso \n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": null,
+   "chatKey": "Y"
+  },
+  {
+   "start": "[Online]\nInputDelay = 1e1\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "redFlashLCancel": false,
+      "pplusRelease": "v3.2.0",
+      "inputDisplay": {
+       "enabled": true,
+       "x": -4,
+       "y": -3,
+       "width": 0
+      },
+      "clipHotkey": 0
+     },
+     "text": "[Online]\nInputDelay = 1e1\nReplayMonthlyFolders = False\nRedFlashLCancel = False\nPPlusRelease = v3.2.0\nInputDisplay = True\nInputDisplayX = -4\nInputDisplayY = -3\nInputDisplayWidth = 0\nClipHotkey = 0\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableChat": true,
+      "showRank": true,
+      "clipHotkey": 100,
+      "offlineInputDelay": -5
+     },
+     "text": "[Online]\nInputDelay = 1e1\nReplayMonthlyFolders = False\nRedFlashLCancel = False\nPPlusRelease = v3.2.0\nInputDisplay = True\nInputDisplayX = -4\nInputDisplayY = -3\nInputDisplayWidth = 0\nClipHotkey = 100\nOfflineInputDelay = 0\nDisableChat = True\nShowRank = True\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": " spaced.iso ",
+     "text": "[Online]\nInputDelay = 1e1\nReplayMonthlyFolders = False\nRedFlashLCancel = False\nPPlusRelease = v3.2.0\nInputDisplay = True\nInputDisplayX = -4\nInputDisplayY = -3\nInputDisplayWidth = 0\nClipHotkey = 100\nOfflineInputDelay = 0\nDisableChat = True\nShowRank = True\n[General]\nISOPaths = 1\nISOPath0 =  spaced.iso \n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": false,
+      "showRank": true,
+      "clipHotkey": 0.1
+     },
+     "text": "[Online]\nInputDelay = 1e1\nReplayMonthlyFolders = False\nRedFlashLCancel = False\nPPlusRelease = v3.2.0\nInputDisplay = True\nInputDisplayX = -4\nInputDisplayY = -3\nInputDisplayWidth = 0\nClipHotkey = 0.1\nOfflineInputDelay = 0\nDisableChat = True\nShowRank = True\nMusic = False\n[General]\nISOPaths = 1\nISOPath0 =  spaced.iso \n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "rel/brawl.iso",
+     "text": "[Online]\nInputDelay = 1e1\nReplayMonthlyFolders = False\nRedFlashLCancel = False\nPPlusRelease = v3.2.0\nInputDisplay = True\nInputDisplayX = -4\nInputDisplayY = -3\nInputDisplayWidth = 0\nClipHotkey = 0.1\nOfflineInputDelay = 0\nDisableChat = True\nShowRank = True\nMusic = False\n[General]\nISOPaths = 1\nISOPath0 = rel/brawl.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 0,
+    "enableMusic": false,
+    "disableChat": true,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": null,
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay =  7 \n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableStreamGames": false,
+      "inputDisplay": {
+       "enabled": true,
+       "x": 1e+21,
+       "y": -4,
+       "width": 0.1
+      },
+      "clipHotkey": -1
+     },
+     "text": "[Online]\nInputDelay = 7\nStreamGames = False\nInputDisplay = True\nInputDisplayX = 1e+21\nInputDisplayY = -4\nInputDisplayWidth = 0.1\nClipHotkey = -1\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": true,
+      "inputDelay": -2,
+      "disableChat": false,
+      "redFlashLCancel": true,
+      "clipHotkey": 4.999
+     },
+     "text": "[Online]\nInputDelay = -2\nStreamGames = False\nInputDisplay = True\nInputDisplayX = 1e+21\nInputDisplayY = -4\nInputDisplayWidth = 0.1\nClipHotkey = 4.999\nReplayMonthlyFolders = True\nDisableChat = False\nRedFlashLCancel = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": 100,
+      "redFlashLCancel": true,
+      "enableStreamGames": false
+     },
+     "text": "[Online]\nInputDelay = 0\nStreamGames = False\nInputDisplay = True\nInputDisplayX = 1e+21\nInputDisplayY = -4\nInputDisplayWidth = 0.1\nClipHotkey = 4.999\nReplayMonthlyFolders = True\nDisableChat = False\nRedFlashLCancel = True\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Open = @(Ctrl+O)\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay =  7 \n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "enableMusic": true,
+      "disableChat": true,
+      "showRank": false
+     },
+     "text": "[Online]\nInputDelay = 7\nReplayMonthlyFolders = False\nMusic = True\nDisableChat = True\nShowRank = False\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": 3,
+      "enableMusic": true,
+      "disableScreenShake": true,
+      "pplusRelease": "v3.2.0",
+      "inputDisplay": {
+       "enabled": true,
+       "x": 2.5,
+       "y": 0,
+       "width": 1
+      },
+      "showRank": true
+     },
+     "text": "[Online]\nInputDelay = 3\nReplayMonthlyFolders = False\nMusic = True\nDisableChat = True\nShowRank = True\nDisableScreenShake = True\nPPlusRelease = v3.2.0\nInputDisplay = True\nInputDisplayX = 2.5\nInputDisplayY = 0\nInputDisplayWidth = 1\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 3,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": false,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "Y"
+  },
+  {
+   "start": "[Online]\nInputDelay =  7 \n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "inputDelay": -3,
+      "disableChat": true,
+      "disableScreenShake": false,
+      "redFlashLCancel": true,
+      "netplayNetwork": "192.168.1.20/16",
+      "pplusRelease": "",
+      "showRank": false,
+      "clipHotkey": -1
+     },
+     "text": "[Online]\nInputDelay = -3\nSaveReplays = False\nDisableChat = True\nDisableScreenShake = False\nRedFlashLCancel = True\nPPlusRelease = \nShowRank = False\nClipHotkey = -1\nForceLanIP = True\nLanIP = 192.168.1.20/16\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "rel/brawl.iso",
+      "enableNetplayReplays": false,
+      "inputDelay": -2,
+      "potatoMode": true,
+      "enableStreamGames": false,
+      "netplayNetwork": "192.168.1.20/16",
+      "pplusRelease": "",
+      "inputDisplay": {
+       "enabled": false,
+       "x": -0.5,
+       "y": 112,
+       "width": 2.5
+      }
+     },
+     "text": "[Online]\nInputDelay = -2\nSaveReplays = False\nDisableChat = True\nDisableScreenShake = False\nRedFlashLCancel = True\nPPlusRelease = \nShowRank = False\nClipHotkey = -1\nForceLanIP = True\nLanIP = 192.168.1.20/16\nReplayDir = rel/brawl.iso\nPotatoMode = True\nStreamGames = False\nInputDisplay = False\nInputDisplayX = -0.5\nInputDisplayY = 112\nInputDisplayWidth = 2.5\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "rel/brawl.iso",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": true,
+    "inputDelay": -2,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": false
+   },
+   "hotkeys": null,
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay =  7 \n",
+   "steps": [
+    {
+     "op": "setDefaultIso",
+     "value": "a = b.iso",
+     "text": "[Online]\nInputDelay = 7\n[Core]\nDefaultISO = a = b.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": true,
+      "inputDelay": 1e+21,
+      "disableScreenShake": true,
+      "redFlashLCancel": false,
+      "enableStreamGames": true,
+      "netplayNetwork": "",
+      "showRank": true
+     },
+     "text": "[Online]\nInputDelay = 0\nReplayMonthlyFolders = True\nDisableScreenShake = True\nRedFlashLCancel = False\nStreamGames = True\nShowRank = True\n[Core]\nDefaultISO = a = b.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDelay =  7 \n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "disableChat": true
+     },
+     "text": "[Online]\nInputDelay = 7\nSaveReplays = False\nDisableChat = True\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "E:\\Roms",
+     "text": "[Online]\nInputDelay = 7\nSaveReplays = False\nDisableChat = True\n[General]\nISOPaths = 1\nISOPath0 = E:\\Roms\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "@(Ctrl+T)",
+     "text": "[Online]\nInputDelay = 7\nSaveReplays = False\nDisableChat = True\nChatKey = @(Ctrl+T)\n[General]\nISOPaths = 1\nISOPath0 = E:\\Roms\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 7,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "@(Ctrl+T)"
+  },
+  {
+   "start": "[Online]\r\nReplayDir = /home/player/Brawl Online\r\nInputDelay = 9\r\n[Core]\r\nDefaultISO = a.iso\r\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": 100,
+      "potatoMode": false,
+      "redFlashLCancel": true,
+      "clipHotkey": -0.5
+     },
+     "text": "[Online]\nReplayDir = /home/player/Brawl Online\nInputDelay = 0\nPotatoMode = False\nRedFlashLCancel = True\nClipHotkey = -0.5\n[Core]\nDefaultISO = a.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "enableMusic": false,
+      "potatoMode": true,
+      "inputDisplay": {
+       "enabled": true,
+       "x": 1e+21,
+       "y": 4.999,
+       "width": 0.1
+      }
+     },
+     "text": "[Online]\nReplayDir = /home/player/Brawl Online\nInputDelay = 0\nPotatoMode = True\nRedFlashLCancel = True\nClipHotkey = -0.5\nSaveReplays = True\nMusic = False\nInputDisplay = True\nInputDisplayX = 1e+21\nInputDisplayY = 4.999\nInputDisplayWidth = 0.1\n[Core]\nDefaultISO = a.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "/home/player/Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "Y"
+  },
+  {
+   "start": "[Online]\r\nReplayDir = /home/player/Brawl Online\r\nInputDelay = 9\r\n[Core]\r\nDefaultISO = a.iso\r\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableScreenShake": true,
+      "redFlashLCancel": true,
+      "inputDisplay": {
+       "enabled": false,
+       "x": 0.1,
+       "y": 10,
+       "width": -1
+      },
+      "showRank": false,
+      "clipHotkey": 4.999
+     },
+     "text": "[Online]\nReplayDir = /home/player/Brawl Online\nInputDelay = 9\nDisableScreenShake = True\nRedFlashLCancel = True\nInputDisplay = False\nInputDisplayX = 0.1\nInputDisplayY = 10\nInputDisplayWidth = -1\nShowRank = False\nClipHotkey = 4.999\n[Core]\nDefaultISO = a.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": true,
+      "potatoMode": true,
+      "showRank": false,
+      "clipHotkey": 1,
+      "offlineInputDelay": 3
+     },
+     "text": "[Online]\nReplayDir = /home/player/Brawl Online\nInputDelay = 9\nDisableScreenShake = True\nRedFlashLCancel = True\nInputDisplay = False\nInputDisplayX = 0.1\nInputDisplayY = 10\nInputDisplayWidth = -1\nShowRank = False\nClipHotkey = 1\nOfflineInputDelay = 3\nMusic = True\nPotatoMode = True\n[Core]\nDefaultISO = a.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {},
+     "text": "[Online]\nReplayDir = /home/player/Brawl Online\nInputDelay = 9\nDisableScreenShake = True\nRedFlashLCancel = True\nInputDisplay = False\nInputDisplayX = 0.1\nInputDisplayY = 10\nInputDisplayWidth = -1\nShowRank = False\nClipHotkey = 1\nOfflineInputDelay = 3\nMusic = True\nPotatoMode = True\n[Core]\nDefaultISO = a.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "potatoMode": false,
+      "disableScreenShake": false,
+      "showRank": true,
+      "clipHotkey": 0
+     },
+     "text": "[Online]\nReplayDir = /home/player/Brawl Online\nInputDelay = 9\nDisableScreenShake = False\nRedFlashLCancel = True\nInputDisplay = False\nInputDisplayX = 0.1\nInputDisplayY = 10\nInputDisplayWidth = -1\nShowRank = True\nClipHotkey = 0\nOfflineInputDelay = 3\nMusic = True\nPotatoMode = False\n[Core]\nDefaultISO = a.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "netplayNetwork": "10.147.17.5/24",
+      "pplusRelease": "v3.2.0",
+      "inputDisplay": {
+       "enabled": false,
+       "x": 9,
+       "y": 1,
+       "width": 0.1
+      },
+      "clipHotkey": 9
+     },
+     "text": "[Online]\nReplayDir = /home/player/Brawl Online\nInputDelay = 9\nDisableScreenShake = False\nRedFlashLCancel = True\nInputDisplay = False\nInputDisplayX = 9\nInputDisplayY = 1\nInputDisplayWidth = 0.1\nShowRank = True\nClipHotkey = 9\nOfflineInputDelay = 3\nMusic = True\nPotatoMode = False\nSaveReplays = False\nPPlusRelease = v3.2.0\nForceLanIP = True\nLanIP = 10.147.17.5/24\n[Core]\nDefaultISO = a.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "/home/player/Brawl Online",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": null,
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\r\nReplayDir = /home/player/Brawl Online\r\nInputDelay = 9\r\n[Core]\r\nDefaultISO = a.iso\r\n",
+   "steps": [
+    {
+     "op": "setChatKey",
+     "value": "Y",
+     "text": "[Online]\nReplayDir = /home/player/Brawl Online\nInputDelay = 9\nChatKey = Y\n[Core]\nDefaultISO = a.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableChat": true,
+      "pplusRelease": "v3.2.0",
+      "clipHotkey": -2
+     },
+     "text": "[Online]\nReplayDir = /home/player/Brawl Online\nInputDelay = 9\nChatKey = Y\nDisableChat = True\nPPlusRelease = v3.2.0\nClipHotkey = -2\n[Core]\nDefaultISO = a.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": " spaced.iso ",
+      "inputDelay": 9,
+      "enableMusic": true,
+      "potatoMode": true,
+      "redFlashLCancel": true,
+      "netplayNetwork": "",
+      "pplusRelease": "v3.2.0",
+      "showRank": true
+     },
+     "text": "[Online]\nReplayDir =  spaced.iso \nInputDelay = 0\nChatKey = Y\nDisableChat = True\nPPlusRelease = v3.2.0\nClipHotkey = -2\nMusic = True\nPotatoMode = True\nRedFlashLCancel = True\nShowRank = True\n[Core]\nDefaultISO = a.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "enableMusic": false,
+      "showRank": false
+     },
+     "text": "[Online]\nReplayDir =  spaced.iso \nInputDelay = 0\nChatKey = Y\nDisableChat = True\nPPlusRelease = v3.2.0\nClipHotkey = -2\nMusic = False\nPotatoMode = True\nRedFlashLCancel = True\nShowRank = False\nSaveReplays = True\n[Core]\nDefaultISO = a.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "netplayNetwork": "10.147.17.5/24",
+      "pplusRelease": "v3.2.1",
+      "showRank": false,
+      "clipHotkey": 4.999
+     },
+     "text": "[Online]\nReplayDir =  spaced.iso \nInputDelay = 0\nChatKey = Y\nDisableChat = True\nPPlusRelease = v3.2.1\nClipHotkey = 4.999\nMusic = False\nPotatoMode = True\nRedFlashLCancel = True\nShowRank = False\nSaveReplays = True\nForceLanIP = True\nLanIP = 10.147.17.5/24\n[Core]\nDefaultISO = a.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "spaced.iso",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": false,
+    "disableChat": true,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": "Y"
+  },
+  {
+   "start": "[Online]\r\nReplayDir = /home/player/Brawl Online\r\nInputDelay = 9\r\n[Core]\r\nDefaultISO = a.iso\r\n",
+   "steps": [
+    {
+     "op": "setChatKey",
+     "value": "`T`",
+     "text": "[Online]\nReplayDir = /home/player/Brawl Online\nInputDelay = 9\nChatKey = `T`\n[Core]\nDefaultISO = a.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": true
+     },
+     "text": "[Online]\nReplayDir = /home/player/Brawl Online\nInputDelay = 9\nChatKey = `T`\nReplayMonthlyFolders = True\n[Core]\nDefaultISO = a.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "E:\\Roms",
+      "enableMonthlySubfolders": false,
+      "enableMusic": false,
+      "redFlashLCancel": false,
+      "clipHotkey": 3,
+      "offlineInputDelay": 100
+     },
+     "text": "[Online]\nReplayDir = E:\\Roms\nInputDelay = 9\nChatKey = `T`\nReplayMonthlyFolders = False\nOfflineInputDelay = 9\nMusic = False\nRedFlashLCancel = False\nClipHotkey = 3\n[Core]\nDefaultISO = a.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "E:\\Roms",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 0,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Open = @(Ctrl+O)\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\r\nReplayDir = /home/player/Brawl Online\r\nInputDelay = 9\r\n[Core]\r\nDefaultISO = a.iso\r\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableChat": true,
+      "inputDisplay": {
+       "enabled": true,
+       "x": -1,
+       "y": 10,
+       "width": 1e+21
+      },
+      "clipHotkey": 4.999
+     },
+     "text": "[Online]\nReplayDir = /home/player/Brawl Online\nInputDelay = 9\nDisableChat = True\nInputDisplay = True\nInputDisplayX = -1\nInputDisplayY = 10\nInputDisplayWidth = 1e+21\nClipHotkey = 4.999\n[Core]\nDefaultISO = a.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": 100,
+      "enableMusic": true,
+      "netplayNetwork": "10.147.17.5/24",
+      "pplusRelease": "v3.2.0"
+     },
+     "text": "[Online]\nReplayDir = /home/player/Brawl Online\nInputDelay = 0\nDisableChat = True\nInputDisplay = True\nInputDisplayX = -1\nInputDisplayY = 10\nInputDisplayWidth = 1e+21\nClipHotkey = 4.999\nMusic = True\nPPlusRelease = v3.2.0\nForceLanIP = True\nLanIP = 10.147.17.5/24\n[Core]\nDefaultISO = a.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMusic": false,
+      "disableScreenShake": true,
+      "enableStreamGames": true
+     },
+     "text": "[Online]\nReplayDir = /home/player/Brawl Online\nInputDelay = 0\nDisableChat = True\nInputDisplay = True\nInputDisplayX = -1\nInputDisplayY = 10\nInputDisplayWidth = 1e+21\nClipHotkey = 4.999\nMusic = False\nPPlusRelease = v3.2.0\nForceLanIP = True\nLanIP = 10.147.17.5/24\nDisableScreenShake = True\nStreamGames = True\n[Core]\nDefaultISO = a.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": -3,
+      "disableChat": false,
+      "netplayNetwork": "10.147.17.5/24",
+      "pplusRelease": "v3.2.0"
+     },
+     "text": "[Online]\nReplayDir = /home/player/Brawl Online\nInputDelay = -3\nDisableChat = False\nInputDisplay = True\nInputDisplayX = -1\nInputDisplayY = 10\nInputDisplayWidth = 1e+21\nClipHotkey = 4.999\nMusic = False\nPPlusRelease = v3.2.0\nForceLanIP = True\nLanIP = 10.147.17.5/24\nDisableScreenShake = True\nStreamGames = True\n[Core]\nDefaultISO = a.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "/home/player/Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": -3,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = v3.2.0\nShowRank = False\nClipHotkey = 112\nOfflineInputDelay = 4\n[Analytics]\nID = 0123\n",
+   "steps": [
+    {
+     "op": "setDefaultIso",
+     "value": "a = b.iso",
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = v3.2.0\nShowRank = False\nClipHotkey = 112\nOfflineInputDelay = 4\n[Analytics]\nID = 0123\n[Core]\nDefaultISO = a = b.iso\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "`T`",
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = v3.2.0\nShowRank = False\nClipHotkey = 112\nOfflineInputDelay = 4\nChatKey = `T`\n[Analytics]\nID = 0123\n[Core]\nDefaultISO = a = b.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "rel/brawl.iso",
+      "enableMusic": true,
+      "disableChat": true,
+      "netplayNetwork": "",
+      "showRank": false
+     },
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = v3.2.0\nShowRank = False\nClipHotkey = 112\nOfflineInputDelay = 4\nChatKey = `T`\nReplayDir = rel/brawl.iso\nMusic = True\nDisableChat = True\n[Analytics]\nID = 0123\n[Core]\nDefaultISO = a = b.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "rel/brawl.iso",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = v3.2.0\nShowRank = False\nClipHotkey = 112\nOfflineInputDelay = 4\n[Analytics]\nID = 0123\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "enableMusic": true,
+      "disableScreenShake": true
+     },
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = v3.2.0\nShowRank = False\nClipHotkey = 112\nOfflineInputDelay = 4\nReplayMonthlyFolders = False\nMusic = True\nDisableScreenShake = True\n[Analytics]\nID = 0123\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": false,
+      "enableMusic": false,
+      "disableScreenShake": true,
+      "redFlashLCancel": true,
+      "inputDisplay": {
+       "enabled": false,
+       "x": 4.999,
+       "y": 2,
+       "width": 4.999
+      }
+     },
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = v3.2.0\nShowRank = False\nClipHotkey = 112\nOfflineInputDelay = 4\nReplayMonthlyFolders = False\nMusic = False\nDisableScreenShake = True\nSaveReplays = False\nRedFlashLCancel = True\nInputDisplay = False\nInputDisplayX = 4.999\nInputDisplayY = 2\nInputDisplayWidth = 4.999\n[Analytics]\nID = 0123\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "rel/brawl.iso",
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = v3.2.0\nShowRank = False\nClipHotkey = 112\nOfflineInputDelay = 4\nReplayMonthlyFolders = False\nMusic = False\nDisableScreenShake = True\nSaveReplays = False\nRedFlashLCancel = True\nInputDisplay = False\nInputDisplayX = 4.999\nInputDisplayY = 2\nInputDisplayWidth = 4.999\n[Analytics]\nID = 0123\n[General]\nISOPaths = 1\nISOPath0 = rel/brawl.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "rel/brawl.iso",
+      "redFlashLCancel": false,
+      "netplayNetwork": "10.147.17.5/24",
+      "clipHotkey": 10
+     },
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = v3.2.0\nShowRank = False\nClipHotkey = 10\nOfflineInputDelay = 4\nReplayMonthlyFolders = False\nMusic = False\nDisableScreenShake = True\nSaveReplays = False\nRedFlashLCancel = False\nInputDisplay = False\nInputDisplayX = 4.999\nInputDisplayY = 2\nInputDisplayWidth = 4.999\nReplayDir = rel/brawl.iso\nForceLanIP = True\nLanIP = 10.147.17.5/24\n[Analytics]\nID = 0123\n[General]\nISOPaths = 1\nISOPath0 = rel/brawl.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "inputDelay": 9,
+      "disableChat": false,
+      "disableScreenShake": true,
+      "enableStreamGames": false,
+      "inputDisplay": {
+       "enabled": true,
+       "x": -3,
+       "y": -1,
+       "width": -0.5
+      }
+     },
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = v3.2.0\nShowRank = False\nClipHotkey = 10\nOfflineInputDelay = 4\nReplayMonthlyFolders = False\nMusic = False\nDisableScreenShake = True\nSaveReplays = False\nRedFlashLCancel = False\nInputDisplay = True\nInputDisplayX = -3\nInputDisplayY = -1\nInputDisplayWidth = -0.5\nReplayDir = rel/brawl.iso\nForceLanIP = True\nLanIP = 10.147.17.5/24\nInputDelay = 0\nDisableChat = False\nStreamGames = False\n[Analytics]\nID = 0123\n[General]\nISOPaths = 1\nISOPath0 = rel/brawl.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "rel/brawl.iso",
+    "enableNetplayReplays": false,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 0,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": true,
+    "redFlashLCancel": false,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = v3.2.0\nShowRank = False\nClipHotkey = 112\nOfflineInputDelay = 4\n[Analytics]\nID = 0123\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableChat": true,
+      "disableScreenShake": false,
+      "enableStreamGames": false,
+      "netplayNetwork": "192.168.1.20/16",
+      "pplusRelease": "",
+      "showRank": false
+     },
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = \nShowRank = False\nClipHotkey = 112\nOfflineInputDelay = 4\nDisableChat = True\nDisableScreenShake = False\nStreamGames = False\nForceLanIP = True\nLanIP = 192.168.1.20/16\n[Analytics]\nID = 0123\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": true,
+      "inputDelay": 0.1,
+      "potatoMode": false,
+      "offlineInputDelay": 100
+     },
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = \nShowRank = False\nClipHotkey = 112\nOfflineInputDelay = 9\nDisableChat = True\nDisableScreenShake = False\nStreamGames = False\nForceLanIP = True\nLanIP = 192.168.1.20/16\nReplayMonthlyFolders = True\nInputDelay = 0\nPotatoMode = False\n[Analytics]\nID = 0123\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": ""
+  },
+  {
+   "start": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = v3.2.0\nShowRank = False\nClipHotkey = 112\nOfflineInputDelay = 4\n[Analytics]\nID = 0123\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "",
+      "potatoMode": true,
+      "pplusRelease": "v3.2.1"
+     },
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = v3.2.1\nShowRank = False\nClipHotkey = 112\nOfflineInputDelay = 4\nReplayDir = \nPotatoMode = True\n[Analytics]\nID = 0123\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": 0,
+      "disableChat": false,
+      "potatoMode": false,
+      "disableScreenShake": true,
+      "redFlashLCancel": false,
+      "netplayNetwork": "192.168.5.5",
+      "pplusRelease": "",
+      "clipHotkey": -4
+     },
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = \nShowRank = False\nClipHotkey = -4\nOfflineInputDelay = 4\nReplayDir = \nPotatoMode = False\nInputDelay = 0\nDisableChat = False\nDisableScreenShake = True\nRedFlashLCancel = False\nForceLanIP = True\nLanIP = 192.168.5.5\n[Analytics]\nID = 0123\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableScreenShake": false,
+      "redFlashLCancel": true,
+      "enableStreamGames": true,
+      "showRank": true
+     },
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = \nShowRank = True\nClipHotkey = -4\nOfflineInputDelay = 4\nReplayDir = \nPotatoMode = False\nInputDelay = 0\nDisableChat = False\nDisableScreenShake = False\nRedFlashLCancel = True\nForceLanIP = True\nLanIP = 192.168.5.5\nStreamGames = True\n[Analytics]\nID = 0123\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": true,
+      "enableMusic": false,
+      "potatoMode": true,
+      "redFlashLCancel": false,
+      "showRank": false
+     },
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = \nShowRank = False\nClipHotkey = -4\nOfflineInputDelay = 4\nReplayDir = \nPotatoMode = True\nInputDelay = 0\nDisableChat = False\nDisableScreenShake = False\nRedFlashLCancel = False\nForceLanIP = True\nLanIP = 192.168.5.5\nStreamGames = True\nReplayMonthlyFolders = True\nMusic = False\n[Analytics]\nID = 0123\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "inputDelay": 100,
+      "netplayNetwork": "",
+      "offlineInputDelay": -4
+     },
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = \nShowRank = False\nClipHotkey = -4\nOfflineInputDelay = 0\nReplayDir = \nPotatoMode = True\nInputDelay = 0\nDisableChat = False\nDisableScreenShake = False\nRedFlashLCancel = False\nForceLanIP = True\nLanIP = 192.168.5.5\nStreamGames = True\nReplayMonthlyFolders = False\nMusic = False\n[Analytics]\nID = 0123\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 0,
+    "enableMusic": false,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = v3.2.0\nShowRank = False\nClipHotkey = 112\nOfflineInputDelay = 4\n[Analytics]\nID = 0123\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableScreenShake": false,
+      "clipHotkey": 100
+     },
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = v3.2.0\nShowRank = False\nClipHotkey = 100\nOfflineInputDelay = 4\nDisableScreenShake = False\n[Analytics]\nID = 0123\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "C:\\Users\\José\\Games\\brawl.iso",
+      "enableMonthlySubfolders": true,
+      "disableChat": true,
+      "enableStreamGames": true,
+      "inputDisplay": {
+       "enabled": true,
+       "x": -1,
+       "y": 2,
+       "width": 2
+      }
+     },
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = v3.2.0\nShowRank = False\nClipHotkey = 100\nOfflineInputDelay = 4\nDisableScreenShake = False\nReplayDir = C:\\Users\\José\\Games\\brawl.iso\nReplayMonthlyFolders = True\nDisableChat = True\nStreamGames = True\nInputDisplay = True\nInputDisplayX = -1\nInputDisplayY = 2\nInputDisplayWidth = 2\n[Analytics]\nID = 0123\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "rel/brawl.iso",
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = v3.2.0\nShowRank = False\nClipHotkey = 100\nOfflineInputDelay = 4\nDisableScreenShake = False\nReplayDir = C:\\Users\\José\\Games\\brawl.iso\nReplayMonthlyFolders = True\nDisableChat = True\nStreamGames = True\nInputDisplay = True\nInputDisplayX = -1\nInputDisplayY = 2\nInputDisplayWidth = 2\n[Analytics]\nID = 0123\n[General]\nISOPaths = 1\nISOPath0 = rel/brawl.iso\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "Y",
+     "text": "[NetPlay]\nTraversalChoice = traversal\n[Online]\nPPlusRelease = v3.2.0\nShowRank = False\nClipHotkey = 100\nOfflineInputDelay = 4\nDisableScreenShake = False\nReplayDir = C:\\Users\\José\\Games\\brawl.iso\nReplayMonthlyFolders = True\nDisableChat = True\nStreamGames = True\nInputDisplay = True\nInputDisplayX = -1\nInputDisplayY = 2\nInputDisplayWidth = 2\nChatKey = Y\n[Analytics]\nID = 0123\n[General]\nISOPaths = 1\nISOPath0 = rel/brawl.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\Users\\José\\Games\\brawl.iso",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": "Y"
+  },
+  {
+   "start": "[Online]\nInputDisplay = True\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "disableChat": false,
+      "clipHotkey": 10
+     },
+     "text": "[Online]\nInputDisplay = True\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nDisableChat = False\nClipHotkey = 10\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": false,
+      "disableScreenShake": false,
+      "showRank": false,
+      "clipHotkey": 9
+     },
+     "text": "[Online]\nInputDisplay = True\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nDisableChat = False\nClipHotkey = 9\nReplayMonthlyFolders = False\nDisableScreenShake = False\nShowRank = False\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "inputDelay": 10,
+      "potatoMode": true,
+      "netplayNetwork": "10.147.17.5/24",
+      "clipHotkey": -3
+     },
+     "text": "[Online]\nInputDisplay = True\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nDisableChat = False\nClipHotkey = -3\nReplayMonthlyFolders = False\nDisableScreenShake = False\nShowRank = False\nSaveReplays = True\nInputDelay = 0\nPotatoMode = True\nForceLanIP = True\nLanIP = 10.147.17.5/24\n"
+    },
+    {
+     "op": "setDefaultIso",
+     "value": "C:\\Users\\José\\Games\\brawl.iso",
+     "text": "[Online]\nInputDisplay = True\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nDisableChat = False\nClipHotkey = -3\nReplayMonthlyFolders = False\nDisableScreenShake = False\nShowRank = False\nSaveReplays = True\nInputDelay = 0\nPotatoMode = True\nForceLanIP = True\nLanIP = 10.147.17.5/24\n[Core]\nDefaultISO = C:\\Users\\José\\Games\\brawl.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "Y"
+  },
+  {
+   "start": "[Online]\nInputDisplay = True\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": true,
+      "inputDelay": 112,
+      "enableMusic": true,
+      "enableStreamGames": true,
+      "pplusRelease": "v3.2.0",
+      "inputDisplay": {
+       "enabled": false,
+       "x": -5,
+       "y": 2.5,
+       "width": 1
+      }
+     },
+     "text": "[Online]\nInputDisplay = False\nInputDisplayX = -5\nInputDisplayY = 2.5\nInputDisplayWidth = 1\nReplayMonthlyFolders = True\nInputDelay = 0\nMusic = True\nStreamGames = True\nPPlusRelease = v3.2.0\n"
+    },
+    {
+     "op": "setChatKey",
+     "value": "`T`",
+     "text": "[Online]\nInputDisplay = False\nInputDisplayX = -5\nInputDisplayY = 2.5\nInputDisplayWidth = 1\nReplayMonthlyFolders = True\nInputDelay = 0\nMusic = True\nStreamGames = True\nPPlusRelease = v3.2.0\nChatKey = `T`\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "inputDelay": -3,
+      "disableChat": true,
+      "netplayNetwork": "",
+      "inputDisplay": {
+       "enabled": false,
+       "x": 0,
+       "y": 112,
+       "width": 4.999
+      },
+      "offlineInputDelay": 3
+     },
+     "text": "[Online]\nInputDisplay = False\nInputDisplayX = 0\nInputDisplayY = 112\nInputDisplayWidth = 4.999\nReplayMonthlyFolders = True\nInputDelay = -3\nMusic = True\nStreamGames = True\nPPlusRelease = v3.2.0\nChatKey = `T`\nSaveReplays = True\nOfflineInputDelay = 3\nDisableChat = True\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableMonthlySubfolders": true,
+      "potatoMode": false,
+      "redFlashLCancel": true,
+      "clipHotkey": -2,
+      "offlineInputDelay": -3
+     },
+     "text": "[Online]\nInputDisplay = False\nInputDisplayX = 0\nInputDisplayY = 112\nInputDisplayWidth = 4.999\nReplayMonthlyFolders = True\nInputDelay = -3\nMusic = True\nStreamGames = True\nPPlusRelease = v3.2.0\nChatKey = `T`\nSaveReplays = True\nOfflineInputDelay = 0\nDisableChat = True\nPotatoMode = False\nRedFlashLCancel = True\nClipHotkey = -2\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": " spaced.iso ",
+      "disableScreenShake": false,
+      "redFlashLCancel": true,
+      "showRank": false,
+      "clipHotkey": 112
+     },
+     "text": "[Online]\nInputDisplay = False\nInputDisplayX = 0\nInputDisplayY = 112\nInputDisplayWidth = 4.999\nReplayMonthlyFolders = True\nInputDelay = -3\nMusic = True\nStreamGames = True\nPPlusRelease = v3.2.0\nChatKey = `T`\nSaveReplays = True\nOfflineInputDelay = 0\nDisableChat = True\nPotatoMode = False\nRedFlashLCancel = True\nClipHotkey = 112\nReplayDir =  spaced.iso \nDisableScreenShake = False\nShowRank = False\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "spaced.iso",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": -3,
+    "enableMusic": true,
+    "disableChat": true,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": true,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "`T`"
+  },
+  {
+   "start": "[Online]\nInputDisplay = True\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\n",
+   "steps": [
+    {
+     "op": "setChatKey",
+     "value": "`SLASH`",
+     "text": "[Online]\nInputDisplay = True\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nChatKey = `SLASH`\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "C:\\Users\\José\\Games\\brawl.iso",
+      "potatoMode": true,
+      "enableStreamGames": false,
+      "pplusRelease": "v3.2.1"
+     },
+     "text": "[Online]\nInputDisplay = True\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nChatKey = `SLASH`\nReplayDir = C:\\Users\\José\\Games\\brawl.iso\nPotatoMode = True\nStreamGames = False\nPPlusRelease = v3.2.1\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\Users\\José\\Games\\brawl.iso",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": true,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": false
+   },
+   "hotkeys": "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Activate NetPlay Chat = Y\n",
+   "chatKey": "`SLASH`"
+  },
+  {
+   "start": "[Online]\nInputDisplay = True\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\n",
+   "steps": [
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "inputDelay": 112,
+      "pplusRelease": ""
+     },
+     "text": "[Online]\nInputDisplay = True\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nInputDelay = 0\nPPlusRelease = \n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "a = b.iso",
+     "text": "[Online]\nInputDisplay = True\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\nInputDelay = 0\nPPlusRelease = \n[General]\nISOPaths = 1\nISOPath0 = a = b.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "C:\\golden\\documents\\Brawl Online",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": true,
+    "inputDelay": 0,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Hotkeys]\nGeneral/Activate NetPlay Chat = \n",
+   "chatKey": ""
+  },
+  {
+   "start": "[Online]\nInputDisplay = True\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\n",
+   "steps": [
+    {
+     "op": "addGamePath",
+     "value": "C:\\Users\\José\\Games\\brawl.iso",
+     "text": "[Online]\nInputDisplay = True\nInputDisplayX = 20\nInputDisplayY = 760\nInputDisplayWidth = 220\n[General]\nISOPaths = 1\nISOPath0 = C:\\Users\\José\\Games\\brawl.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "potatoMode": false,
+      "pplusRelease": "v3.2.0",
+      "inputDisplay": {
+       "enabled": true,
+       "x": 100,
+       "y": 0,
+       "width": 100
+      },
+      "clipHotkey": -1
+     },
+     "text": "[Online]\nInputDisplay = True\nInputDisplayX = 100\nInputDisplayY = 0\nInputDisplayWidth = 100\nPotatoMode = False\nPPlusRelease = v3.2.0\nClipHotkey = -1\n[General]\nISOPaths = 1\nISOPath0 = C:\\Users\\José\\Games\\brawl.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "replayPath": "",
+      "inputDelay": -0.5,
+      "enableMusic": true,
+      "showRank": true
+     },
+     "text": "[Online]\nInputDisplay = True\nInputDisplayX = 100\nInputDisplayY = 0\nInputDisplayWidth = 100\nPotatoMode = False\nPPlusRelease = v3.2.0\nClipHotkey = -1\nReplayDir = \nInputDelay = 0\nMusic = True\nShowRank = True\n[General]\nISOPaths = 1\nISOPath0 = C:\\Users\\José\\Games\\brawl.iso\n"
+    },
+    {
+     "op": "addGamePath",
+     "value": "C:\\Users\\José\\Games\\brawl.iso",
+     "text": "[Online]\nInputDisplay = True\nInputDisplayX = 100\nInputDisplayY = 0\nInputDisplayWidth = 100\nPotatoMode = False\nPPlusRelease = v3.2.0\nClipHotkey = -1\nReplayDir = \nInputDelay = 0\nMusic = True\nShowRank = True\n[General]\nISOPaths = 1\nISOPath0 = C:\\Users\\José\\Games\\brawl.iso\n"
+    },
+    {
+     "op": "setOnlineSettings",
+     "options": {
+      "enableNetplayReplays": true,
+      "enableMonthlySubfolders": false,
+      "inputDelay": -4,
+      "clipHotkey": -3
+     },
+     "text": "[Online]\nInputDisplay = True\nInputDisplayX = 100\nInputDisplayY = 0\nInputDisplayWidth = 100\nPotatoMode = False\nPPlusRelease = v3.2.0\nClipHotkey = -3\nReplayDir = \nInputDelay = 2\nMusic = True\nShowRank = True\nSaveReplays = True\nReplayMonthlyFolders = False\n[General]\nISOPaths = 1\nISOPath0 = C:\\Users\\José\\Games\\brawl.iso\n"
+    }
+   ],
+   "settings": {
+    "replayPath": "",
+    "enableNetplayReplays": true,
+    "enableMonthlySubfolders": false,
+    "inputDelay": 2,
+    "enableMusic": true,
+    "disableChat": false,
+    "potatoMode": false,
+    "disableScreenShake": false,
+    "redFlashLCancel": false,
+    "enableStreamGames": true
+   },
+   "hotkeys": "[Other]\nGeneral/Activate NetPlay Chat = Z\n",
+   "chatKey": "`T`"
+  }
+ ]
+}

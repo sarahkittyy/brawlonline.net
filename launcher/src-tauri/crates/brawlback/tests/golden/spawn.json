@@ -1,0 +1,542 @@
+{
+ "runs": [
+  {
+   "name": "validateTicket, taken",
+   "call": "validateTicket",
+   "config": [],
+   "result": {
+    "ok": {
+     "ok": true,
+     "reason": ""
+    }
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\Brawlback Root\\client\\Dolphin\\Dolphin.exe\" --user \"<dir>\\Brawlback Root\\client\\Dolphin\\User\" --validate-brawlback-ticket <tmp>\\brawlback-ticket-check-<n>.json",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 0,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "validateTicket, refused",
+   "call": "validateTicket",
+   "config": [
+    [
+     "stdout",
+     "checking\\n"
+    ],
+    [
+     "stderr",
+     "The ticket has expired.\\r\\nmore\\r\\n"
+    ],
+    [
+     "exit",
+     "2"
+    ]
+   ],
+   "result": {
+    "ok": {
+     "ok": false,
+     "reason": "The ticket has expired."
+    }
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\Brawlback Root\\client\\Dolphin\\Dolphin.exe\" --user \"<dir>\\Brawlback Root\\client\\Dolphin\\User\" --validate-brawlback-ticket <tmp>\\brawlback-ticket-check-<n>.json",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 0,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "discMd5, no answer written",
+   "call": "discMd5",
+   "config": [],
+   "result": {
+    "error": "Brawlback's Dolphin could not read <dir>\\the disc.iso (exit code 0)"
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\Brawlback Root\\client\\Dolphin\\Dolphin.exe\" --user \"<dir>\\Brawlback Root\\client\\Dolphin\\User\" --brawlback-disc-hash \"<dir>\\the disc.iso\" --brawlback-disc-hash-output <tmp>\\brawlback-disc-hash-<n>.json",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 0,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "discMd5, a failure",
+   "call": "discMd5",
+   "config": [
+    [
+     "exit",
+     "3"
+    ]
+   ],
+   "result": {
+    "error": "Brawlback's Dolphin could not read <dir>\\the disc.iso (exit code 3)"
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\Brawlback Root\\client\\Dolphin\\Dolphin.exe\" --user \"<dir>\\Brawlback Root\\client\\Dolphin\\User\" --brawlback-disc-hash \"<dir>\\the disc.iso\" --brawlback-disc-hash-output <tmp>\\brawlback-disc-hash-<n>.json",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 0,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      9,
+      9,
+      9
+     ]
+    },
+    "handles": [
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     },
+     {
+      "type": 3,
+      "name": "\\uv\\<id>"
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "a match's Dolphin",
+   "call": "spawn",
+   "config": [
+    [
+     "exit",
+     "7"
+    ]
+   ],
+   "result": {
+    "ok": {
+     "code": 7,
+     "signal": null
+    }
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\Brawlback Root\\client\\Dolphin\\Dolphin.exe\" --user \"<dir>\\Brawlback Root\\client\\Dolphin\\User\" --batch --brawlback-ticket <dir>\\ticket.json",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      65,
+      65,
+      65
+     ]
+    },
+    "handles": [
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 2,
+      "name": null
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  },
+  {
+   "name": "a match's Dolphin, stopped",
+   "call": "spawn, killed",
+   "config": [
+    [
+     "linger",
+     "20000"
+    ]
+   ],
+   "result": {
+    "ok": {
+     "code": null,
+     "signal": "SIGTERM"
+    }
+   },
+   "seen": {
+    "cmdline": "\"<dir>\\Brawlback Root\\client\\Dolphin\\Dolphin.exe\" --user \"<dir>\\Brawlback Root\\client\\Dolphin\\User\" --batch --brawlback-ticket <dir>\\ticket.json",
+    "cwd": "<own>",
+    "env": [
+     [
+      "HOMEDRIVE"
+     ],
+     [
+      "HOMEPATH"
+     ],
+     [
+      "LOGONSERVER"
+     ],
+     [
+      "PATH"
+     ],
+     [
+      "SYSTEMDRIVE"
+     ],
+     [
+      "SYSTEMROOT"
+     ],
+     [
+      "TEMP"
+     ],
+     [
+      "USERDOMAIN"
+     ],
+     [
+      "USERNAME"
+     ],
+     [
+      "USERPROFILE"
+     ],
+     [
+      "WINDIR"
+     ]
+    ],
+    "parentAll": true,
+    "hidden": 0,
+    "startup": {
+     "flags": 257,
+     "show": 10,
+     "reserved": 31,
+     "fds": 3,
+     "fdFlags": [
+      65,
+      65,
+      65
+     ]
+    },
+    "handles": [
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 2,
+      "name": null
+     },
+     {
+      "type": 2,
+      "name": null
+     }
+    ],
+    "console": {
+     "attached": true,
+     "window": false,
+     "visible": false
+    },
+    "job": {
+     "in": true,
+     "limits": 15360
+    }
+   }
+  }
+ ]
+}

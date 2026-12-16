@@ -18,7 +18,7 @@ export const SupportBox = () => {
 
   const onDownload = () => {
     setSaving(true);
-    window.electron.common
+    window.launcher.common
       .downloadLogs()
       .then((zipPath) => {
         if (zipPath) {

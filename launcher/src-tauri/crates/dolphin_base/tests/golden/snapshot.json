@@ -1,0 +1,2212 @@
+{
+ "keyFiles": [
+  {
+   "key": "Project+:bc29 x/y",
+   "out": "Project+_bc29_x_y"
+  },
+  {
+   "key": "",
+   "out": ""
+  },
+  {
+   "key": "Cobalt:ee8a6422b0cd2077861a51574b09e742",
+   "out": "Cobalt_ee8a6422b0cd2077861a51574b09e742"
+  },
+  {
+   "key": "a-b+c_d.e",
+   "out": "a-b+c_d_e"
+  },
+  {
+   "key": "José 😀!",
+   "out": "Jos_____"
+  },
+  {
+   "key": "tab\tnew\nline",
+   "out": "tab_new_line"
+  },
+  {
+   "key": "REX Raturdays (v2)",
+   "out": "REX_Raturdays__v2_"
+  },
+  {
+   "key": "ａｂｃ",
+   "out": "___"
+  }
+ ],
+ "settings": [
+  {
+   "name": "Dolphin.ini",
+   "text": "",
+   "stamp": "e3b0c44298fc1c14",
+   "out": ""
+  },
+  {
+   "name": "GFX.ini",
+   "text": "",
+   "stamp": "e3b0c44298fc1c14",
+   "out": ""
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[General]\r\nISOPaths = 1\r\nISOPath0 = C:\\Games\r\nISOPath12 = D:\\More\r\nISOPathX = kept\r\nISOPath = kept\r\nWirelessMac = 00:17:ab:fa:df:93\r\nNANDRootPath = C:\\nand\r\n[Core]\r\nMMU = False\r\nGFXBackend = D3D12\r\nSIDevice0 = 12\r\nSIDevice12 = kept\r\nSIDevice = kept\r\nEmulationSpeed = 1\r\nCPUCore = 1\r\nWiiSDCardAllowWrites = True\r\n[DSP]\r\nDSPHLE = True\r\nVolume = 100\r\nBackend = Cubeb\r\n[Online]\r\nInputDelay = 1\r\nOfflineInputDelay = 0\r\nMusic = True\r\nChatWindow = 2 273 396 1375 972 0\r\n[Analytics]\r\nID = abc",
+   "stamp": "eef069881aa564a1",
+   "out": "[Core] CPUCore = 1\n[Core] MMU = False\n[Core] SIDevice = kept\n[Core] SIDevice12 = kept\n[DSP] DSPHLE = True\n[General] ISOPath = kept\n[General] ISOPathX = kept\n[General] WirelessMac = 00:17:ab:fa:df:93\n[Online] Music = True"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[General]\r\nISOPaths = 1\r\nISOPath0 = C:\\Games\r\nISOPath12 = D:\\More\r\nISOPathX = kept\r\nISOPath = kept\r\nWirelessMac = 00:17:ab:fa:df:93\r\nNANDRootPath = C:\\nand\r\n[Core]\r\nMMU = False\r\nGFXBackend = D3D12\r\nSIDevice0 = 12\r\nSIDevice12 = kept\r\nSIDevice = kept\r\nEmulationSpeed = 1\r\nCPUCore = 1\r\nWiiSDCardAllowWrites = True\r\n[DSP]\r\nDSPHLE = True\r\nVolume = 100\r\nBackend = Cubeb\r\n[Online]\r\nInputDelay = 1\r\nOfflineInputDelay = 0\r\nMusic = True\r\nChatWindow = 2 273 396 1375 972 0\r\n[Analytics]\r\nID = abc",
+   "stamp": "307560150adac113",
+   "out": "[Analytics] ID = abc\n[Core] CPUCore = 1\n[Core] EmulationSpeed = 1\n[Core] GFXBackend = D3D12\n[Core] MMU = False\n[Core] SIDevice = kept\n[Core] SIDevice0 = 12\n[Core] SIDevice12 = kept\n[Core] WiiSDCardAllowWrites = True\n[DSP] Backend = Cubeb\n[DSP] DSPHLE = True\n[DSP] Volume = 100\n[General] ISOPath = kept\n[General] ISOPath0 = C:\\Games\n[General] ISOPath12 = D:\\More\n[General] ISOPathX = kept\n[General] ISOPaths = 1\n[General] NANDRootPath = C:\\nand\n[General] WirelessMac = 00:17:ab:fa:df:93\n[Online] ChatWindow = 2 273 396 1375 972 0\n[Online] InputDelay = 1\n[Online] Music = True\n[Online] OfflineInputDelay = 0"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[General]\nISOPaths = 1\nISOPath0 = C:\\Games\nISOPath12 = D:\\More\nISOPathX = kept\nISOPath = kept\nWirelessMac = 00:17:ab:fa:df:93\nNANDRootPath = C:\\nand\n[Core]\nMMU = False\nGFXBackend = D3D12\nSIDevice0 = 12\nSIDevice12 = kept\nSIDevice = kept\nEmulationSpeed = 1\nCPUCore = 1\nWiiSDCardAllowWrites = True\n[DSP]\nDSPHLE = True\nVolume = 100\nBackend = Cubeb\n[Online]\nInputDelay = 1\nOfflineInputDelay = 0\nMusic = True\nChatWindow = 2 273 396 1375 972 0\n[Analytics]\nID = abc",
+   "stamp": "eef069881aa564a1",
+   "out": "[Core] CPUCore = 1\n[Core] MMU = False\n[Core] SIDevice = kept\n[Core] SIDevice12 = kept\n[DSP] DSPHLE = True\n[General] ISOPath = kept\n[General] ISOPathX = kept\n[General] WirelessMac = 00:17:ab:fa:df:93\n[Online] Music = True"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[General]\nISOPaths = 1\nISOPath0 = C:\\Games\nISOPath12 = D:\\More\nISOPathX = kept\nISOPath = kept\nWirelessMac = 00:17:ab:fa:df:93\nNANDRootPath = C:\\nand\n[Core]\nMMU = False\nGFXBackend = D3D12\nSIDevice0 = 12\nSIDevice12 = kept\nSIDevice = kept\nEmulationSpeed = 1\nCPUCore = 1\nWiiSDCardAllowWrites = True\n[DSP]\nDSPHLE = True\nVolume = 100\nBackend = Cubeb\n[Online]\nInputDelay = 1\nOfflineInputDelay = 0\nMusic = True\nChatWindow = 2 273 396 1375 972 0\n[Analytics]\nID = abc",
+   "stamp": "307560150adac113",
+   "out": "[Analytics] ID = abc\n[Core] CPUCore = 1\n[Core] EmulationSpeed = 1\n[Core] GFXBackend = D3D12\n[Core] MMU = False\n[Core] SIDevice = kept\n[Core] SIDevice0 = 12\n[Core] SIDevice12 = kept\n[Core] WiiSDCardAllowWrites = True\n[DSP] Backend = Cubeb\n[DSP] DSPHLE = True\n[DSP] Volume = 100\n[General] ISOPath = kept\n[General] ISOPath0 = C:\\Games\n[General] ISOPath12 = D:\\More\n[General] ISOPathX = kept\n[General] ISOPaths = 1\n[General] NANDRootPath = C:\\nand\n[General] WirelessMac = 00:17:ab:fa:df:93\n[Online] ChatWindow = 2 273 396 1375 972 0\n[Online] InputDelay = 1\n[Online] Music = True\n[Online] OfflineInputDelay = 0"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[Settings]\nInternalResolution = 4\n[Enhancements]\nPostProcessingShader = \n[Hacks]\nEFBToTextureEnable = False\nXFBToTextureEnable = True\n[Online]\nMusic = True\nOther = 1\n",
+   "stamp": "a45771b4e7e1688a",
+   "out": "[Enhancements] PostProcessingShader = \n[Hacks] EFBToTextureEnable = False\n[Hacks] XFBToTextureEnable = True\n[Online] Music = True\n[Settings] InternalResolution = 4"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[Settings]\nInternalResolution = 4\n[Enhancements]\nPostProcessingShader = \n[Hacks]\nEFBToTextureEnable = False\nXFBToTextureEnable = True\n[Online]\nMusic = True\nOther = 1\n",
+   "stamp": "56ceac9c58e600c3",
+   "out": "[Hacks] EFBToTextureEnable = False\n[Hacks] XFBToTextureEnable = True\n[Online] Music = True\n[Online] Other = 1"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "no section = 1\nbare\n[A]\nkey=value\n  spaced key  =  spaced value  \nnovalue\n=nokey\nk = a = b\n",
+   "stamp": "623d0929586fa0f9",
+   "out": "[A]  = nokey\n[A] k = a = b\n[A] key = value\n[A] novalue = \n[A] spaced key = spaced value\n[] bare = \n[] no section = 1"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "no section = 1\nbare\n[A]\nkey=value\n  spaced key  =  spaced value  \nnovalue\n=nokey\nk = a = b\n",
+   "stamp": "623d0929586fa0f9",
+   "out": "[A]  = nokey\n[A] k = a = b\n[A] key = value\n[A] novalue = \n[A] spaced key = spaced value\n[] bare = \n[] no section = 1"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "# comment\n; other comment\n[A]\n#k = 1\n;k = 2\n k = 3 # not a comment\n",
+   "stamp": "33d54b03c487760f",
+   "out": "[A] k = 3 # not a comment"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "# comment\n; other comment\n[A]\n#k = 1\n;k = 2\n k = 3 # not a comment\n",
+   "stamp": "33d54b03c487760f",
+   "out": "[A] k = 3 # not a comment"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[A]\nz = 1\na = 2\n[B]\nm = 3\n[A]\nb = 4\n[]\nempty = 1\n[ A ]\nspaced = 1\n",
+   "stamp": "6151ea24584ec8b7",
+   "out": "[ A ] spaced = 1\n[A] a = 2\n[A] b = 4\n[A] z = 1\n[B] m = 3\n[] empty = 1"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[A]\nz = 1\na = 2\n[B]\nm = 3\n[A]\nb = 4\n[]\nempty = 1\n[ A ]\nspaced = 1\n",
+   "stamp": "6151ea24584ec8b7",
+   "out": "[ A ] spaced = 1\n[A] a = 2\n[A] b = 4\n[A] z = 1\n[B] m = 3\n[] empty = 1"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[A\nk = 1\n[B] x\nk = 2\n[[C]]\nk = 3\n[D]]\nk = 4\n",
+   "stamp": "f0f1310c5b6b0d43",
+   "out": "[D]] k = 4\n[[C]] k = 3\n[] [A = \n[] [B] x = \n[] k = 1\n[] k = 2"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[A\nk = 1\n[B] x\nk = 2\n[[C]]\nk = 3\n[D]]\nk = 4\n",
+   "stamp": "f0f1310c5b6b0d43",
+   "out": "[D]] k = 4\n[[C]] k = 3\n[] [A = \n[] [B] x = \n[] k = 1\n[] k = 2"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[A]\rk = 1\r[B]\rk = 2\r",
+   "stamp": "631941928eac6543",
+   "out": "[] [A]\rk = 1\r[B]\rk = 2"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[A]\rk = 1\r[B]\rk = 2\r",
+   "stamp": "631941928eac6543",
+   "out": "[] [A]\rk = 1\r[B]\rk = 2"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[A]\nk = 1\r\r\n[B\rC]\nk = 2\n",
+   "stamp": "a7f346ae5f49eb61",
+   "out": "[A] [B\rC] = \n[A] k = 1\n[A] k = 2"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[A]\nk = 1\r\r\n[B\rC]\nk = 2\n",
+   "stamp": "a7f346ae5f49eb61",
+   "out": "[A] [B\rC] = \n[A] k = 1\n[A] k = 2"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "﻿[Core]\nMMU = True\n",
+   "stamp": "bebdc61b3641d587",
+   "out": "[Core] MMU = True"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "﻿[Core]\nMMU = True\n",
+   "stamp": "bebdc61b3641d587",
+   "out": "[Core] MMU = True"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[Core]\n MMU　= True﻿\n",
+   "stamp": "bebdc61b3641d587",
+   "out": "[Core] MMU = True"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[Core]\n MMU　= True﻿\n",
+   "stamp": "bebdc61b3641d587",
+   "out": "[Core] MMU = True"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[Core]\nmmu = True\nGfxBackend = x\nSIDevice١ = 1\nSIDevice1\n = orphan\n",
+   "stamp": "af1571e304b33c91",
+   "out": "[Core]  = orphan\n[Core] GfxBackend = x\n[Core] SIDevice١ = 1\n[Core] mmu = True"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[Core]\nmmu = True\nGfxBackend = x\nSIDevice١ = 1\nSIDevice1\n = orphan\n",
+   "stamp": "8214ee22b0c5a9df",
+   "out": "[Core]  = orphan\n[Core] GfxBackend = x\n[Core] SIDevice1 = \n[Core] SIDevice١ = 1\n[Core] mmu = True"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[core]\nGFXBackend = lower section\n[ONLINE]\nMusic = True\nInputDelay = 2\n",
+   "stamp": "f97a8ac5a1df0221",
+   "out": "[ONLINE] InputDelay = 2\n[ONLINE] Music = True\n[core] GFXBackend = lower section"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[core]\nGFXBackend = lower section\n[ONLINE]\nMusic = True\nInputDelay = 2\n",
+   "stamp": "f97a8ac5a1df0221",
+   "out": "[ONLINE] InputDelay = 2\n[ONLINE] Music = True\n[core] GFXBackend = lower section"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[Online]\nmusic = True\nMusic\nMusic = False\nMusic = True = True\n",
+   "stamp": "abb52714a06f8e38",
+   "out": "[Online] Music = \n[Online] Music = False\n[Online] Music = True = True"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[Online]\nmusic = True\nMusic\nMusic = False\nMusic = True = True\n",
+   "stamp": "18e5333bceff7e83",
+   "out": "[Online] Music = \n[Online] Music = False\n[Online] Music = True = True\n[Online] music = True"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[É]\né = 😀\n[Z]\nｚ = 1\nz = 1\nZ = 1\n",
+   "stamp": "b0c3f8437e580f99",
+   "out": "[Z] Z = 1\n[Z] z = 1\n[Z] ｚ = 1\n[É] é = 😀"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[É]\né = 😀\n[Z]\nｚ = 1\nz = 1\nZ = 1\n",
+   "stamp": "b0c3f8437e580f99",
+   "out": "[Z] Z = 1\n[Z] z = 1\n[Z] ｚ = 1\n[É] é = 😀"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[constructor]\n",
+   "stamp": "e3b0c44298fc1c14",
+   "out": ""
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[constructor]\n",
+   "stamp": "e3b0c44298fc1c14",
+   "out": ""
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[constructor]\n# nothing\n\n",
+   "stamp": "e3b0c44298fc1c14",
+   "out": ""
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[constructor]\n# nothing\n\n",
+   "stamp": "e3b0c44298fc1c14",
+   "out": ""
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[constructor]\nk = 1\n",
+   "stamp": "none",
+   "error": "(skipped ?? []).some is not a function"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[constructor]\nk = 1\n",
+   "stamp": "none",
+   "error": "(skipped ?? []).some is not a function"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[toString]\nk = 1\n",
+   "stamp": "none",
+   "error": "(skipped ?? []).some is not a function"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[toString]\nk = 1\n",
+   "stamp": "none",
+   "error": "(skipped ?? []).some is not a function"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[__proto__]\nk = 1\n",
+   "stamp": "none",
+   "error": "(skipped ?? []).some is not a function"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[__proto__]\nk = 1\n",
+   "stamp": "none",
+   "error": "(skipped ?? []).some is not a function"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[hasOwnProperty]\nk\n",
+   "stamp": "none",
+   "error": "(skipped ?? []).some is not a function"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[hasOwnProperty]\nk\n",
+   "stamp": "none",
+   "error": "(skipped ?? []).some is not a function"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[valueOf]\n[Core]\nMMU = True\n",
+   "stamp": "bebdc61b3641d587",
+   "out": "[Core] MMU = True"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[valueOf]\n[Core]\nMMU = True\n",
+   "stamp": "bebdc61b3641d587",
+   "out": "[Core] MMU = True"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[Core]\nMMU = True\n[isPrototypeOf]\nk = 1\n",
+   "stamp": "none",
+   "error": "(skipped ?? []).some is not a function"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[Core]\nMMU = True\n[isPrototypeOf]\nk = 1\n",
+   "stamp": "none",
+   "error": "(skipped ?? []).some is not a function"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[length]\nk = 1\n[name]\nk = 2\n[prototype]\nk = 3\n",
+   "stamp": "c280f68565f25798",
+   "out": "[length] k = 1\n[name] k = 2\n[prototype] k = 3"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[length]\nk = 1\n[name]\nk = 2\n[prototype]\nk = 3\n",
+   "stamp": "c280f68565f25798",
+   "out": "[length] k = 1\n[name] k = 2\n[prototype] k = 3"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[Hacks]\nEFBToTextureEnable = False\n[Stereoscopy]\nStereoMode = 0\n[Hardware]\nVSync = True\n[GameSpecific]\nx = 1\n",
+   "stamp": "3dadb90a59bb7f84",
+   "out": "[GameSpecific] x = 1\n[Hacks] EFBToTextureEnable = False\n[Hardware] VSync = True\n[Stereoscopy] StereoMode = 0"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[Hacks]\nEFBToTextureEnable = False\n[Stereoscopy]\nStereoMode = 0\n[Hardware]\nVSync = True\n[GameSpecific]\nx = 1\n",
+   "stamp": "70b73105cb97b77a",
+   "out": "[GameSpecific] x = 1\n[Hacks] EFBToTextureEnable = False"
+  },
+  {
+   "name": "Dolphin.ini",
+   "text": "[General]\nISOPath0 = a\nISOPath0x = kept\nxISOPath0 = kept\nISOPath٠ = kept\nISOPath00 = b\n",
+   "stamp": "83ea9c7a40b62326",
+   "out": "[General] ISOPath0x = kept\n[General] ISOPath٠ = kept\n[General] xISOPath0 = kept"
+  },
+  {
+   "name": "GFX.ini",
+   "text": "[General]\nISOPath0 = a\nISOPath0x = kept\nxISOPath0 = kept\nISOPath٠ = kept\nISOPath00 = b\n",
+   "stamp": "cbe3c3c8e85dc02c",
+   "out": "[General] ISOPath0 = a\n[General] ISOPath00 = b\n[General] ISOPath0x = kept\n[General] ISOPath٠ = kept\n[General] xISOPath0 = kept"
+  }
+ ],
+ "missingStamp": "none",
+ "bytesStamp": "5f14aa3fe858b9c1",
+ "saves": [
+  {
+   "files": [],
+   "folderStamp": "0",
+   "saveStamp": "e3b0c44298fc1c14",
+   "targetStamp": "48fa15610b808975e23478f2cf69404bf904851f9ced339050af390e24c0d971",
+   "targetStampEmissary": "29239cece0c7ac12c004c70d815d7e71abe2c9098382387513c28cd263ede893"
+  },
+  {
+   "files": [
+    {
+     "name": "collect.vff",
+     "size": 5,
+     "seed": 1,
+     "mtime": 1765432100.123,
+     "mtimeMs": 1765432100123,
+     "fileStamp": "5@1765432100123"
+    }
+   ],
+   "folderStamp": "1765432100123",
+   "saveStamp": "0c5549943bc4964e",
+   "targetStamp": "40912c145099e055589200ccb07d35e32d79801776c056d33a1436906c621017",
+   "targetStampEmissary": "26b91b6277ae847f408a69b201c1e39c9a10d46a0d7506759bd426d10688d671"
+  },
+  {
+   "files": [
+    {
+     "name": "autosv0.bin",
+     "size": 50816,
+     "seed": 17,
+     "mtime": 1765432100.5,
+     "mtimeMs": 1765432100500,
+     "fileStamp": "50816@1765432100500"
+    },
+    {
+     "name": "autosv1.bin",
+     "size": 50816,
+     "seed": 17,
+     "mtime": 1765432101.25,
+     "mtimeMs": 1765432101250,
+     "fileStamp": "50816@1765432101250"
+    },
+    {
+     "name": "collect.vff",
+     "size": 5,
+     "seed": 1,
+     "mtime": 1765432100.123,
+     "mtimeMs": 1765432100123,
+     "fileStamp": "5@1765432100123"
+    }
+   ],
+   "folderStamp": "1765432101250",
+   "saveStamp": "6d7f21fe178ab9f0",
+   "targetStamp": "d3b5e71634dfef60a70d41076395aa03b955ffa6b317f37aca8e188208b2febe",
+   "targetStampEmissary": "4953e3d8b26b0552efebb04e3646923e19ee9a888c877160eaf698988a0c0173"
+  },
+  {
+   "files": [
+    {
+     "name": "autosv0.bin",
+     "size": 50816,
+     "seed": 18,
+     "mtime": 1765432100.5,
+     "mtimeMs": 1765432100500,
+     "fileStamp": "50816@1765432100500"
+    },
+    {
+     "name": "autosv1.bin",
+     "size": 256,
+     "seed": 3,
+     "mtime": 1700000000,
+     "mtimeMs": 1700000000000,
+     "fileStamp": "256@1700000000000"
+    },
+    {
+     "name": "banner.bin",
+     "size": 300,
+     "seed": 9,
+     "mtime": 1500000000.9996,
+     "mtimeMs": 1500000000999.6,
+     "fileStamp": "300@1500000001000"
+    },
+    {
+     "name": "Zeta.dat",
+     "size": 0,
+     "seed": 0,
+     "mtime": 1600000000.0004,
+     "mtimeMs": 1600000000000.4,
+     "fileStamp": "0@1600000000000"
+    },
+    {
+     "name": "été.dat",
+     "size": 7,
+     "seed": 2,
+     "mtime": 946684800,
+     "mtimeMs": 946684800000,
+     "fileStamp": "7@946684800000"
+    }
+   ],
+   "folderStamp": "1765432100500",
+   "saveStamp": "6c7293c04a218b42",
+   "targetStamp": "e75b7dc43472740b2899ba23f22127feb77f03b647df6e388a55b3d4a5a04724",
+   "targetStampEmissary": "89d971db6baabb060b0d25705035a324fe66b8163743f35f8a3f74f5009404f5"
+  },
+  {
+   "files": [
+    {
+     "name": "autosv0.bin",
+     "size": 672,
+     "seed": 5,
+     "mtime": 1765432100,
+     "mtimeMs": 1765432100000,
+     "fileStamp": "672@1765432100000"
+    },
+    {
+     "name": "autosv1.bin",
+     "size": 2048,
+     "seed": 6,
+     "mtime": 1765432100,
+     "mtimeMs": 1765432100000,
+     "fileStamp": "2048@1765432100000"
+    }
+   ],
+   "folderStamp": "1765432100000",
+   "saveStamp": "b71ba0290816e0b2",
+   "targetStamp": "1f173f7d06386617e2e56798a36e51d293b5988caaf869854f9a4f9c474e0cce",
+   "targetStampEmissary": "6774be4b064420933dcd108ec70afd0a679409595e6f210db82b52eb7b718887"
+  },
+  {
+   "files": [
+    {
+     "name": "autosv0.bin",
+     "size": 2077,
+     "seed": 5,
+     "mtime": 1765432100,
+     "mtimeMs": 1765432100000,
+     "fileStamp": "2077@1765432100000"
+    },
+    {
+     "name": "autosv1.bin",
+     "size": 50785,
+     "seed": 6,
+     "mtime": 1765432100,
+     "mtimeMs": 1765432100000,
+     "fileStamp": "50785@1765432100000"
+    },
+    {
+     "name": "AUTOSV0.BIN.bak",
+     "size": 50816,
+     "seed": 7,
+     "mtime": 1765432100.0005,
+     "mtimeMs": 1765432100000.5007,
+     "fileStamp": "50816@1765432100001"
+    }
+   ],
+   "folderStamp": "1765432100001",
+   "saveStamp": "9ce79d5c3d639af5",
+   "targetStamp": "ca0ba31a2fded9b64922ea3e3a7ea07435403ad47f8bb056ffcf704b12c72d31",
+   "targetStampEmissary": "277926c8b2563d84d22eb3a68ab09caa2b8dcf0cea00e3e24f070a61ea5f6de3"
+  }
+ ],
+ "none": {
+  "fileStamp": "none",
+  "folderStamp": "none",
+  "saveStamp": "none",
+  "targetStamp": "fb8ad8cfda1bbe8c6c2fe7a9a1a7245dda61cde63c9e151f8030ec2050a08ba4"
+ },
+ "orders": [
+  {
+   "targets": [
+    {
+     "engine": "dolphin",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Project+",
+    "Cobalt",
+    "vBrawl",
+    "Punch"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "dolphin/vBrawl/0",
+    "dolphin/Project+/1",
+    "dolphin/vBrawl/2"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "dolphin",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Project+"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "emissary/vBrawl/1",
+    "emissary/Cobalt/2",
+    "dolphin/rex_/0",
+    "dolphin/rex_/3"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "emissary",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "rex_",
+    "vBrawl",
+    "Punch"
+   ],
+   "playsWith": "dolphin",
+   "out": [
+    "dolphin/rex_/5",
+    "emissary/vBrawl/0",
+    "emissary/Punch/6",
+    "dolphin/Cobalt/1",
+    "dolphin/Project+/2",
+    "emissary/Project+/3",
+    "emissary/Combo/4"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "emissary",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "rex_",
+    "Cobalt",
+    "vBrawl",
+    "Combo",
+    "Punch"
+   ],
+   "playsWith": "dolphin",
+   "out": [
+    "dolphin/vBrawl/2",
+    "emissary/Combo/0",
+    "emissary/Combo/3",
+    "emissary/Cobalt/4",
+    "dolphin/Project+/1"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "dolphin",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "rex_",
+    "Cobalt",
+    "Punch"
+   ],
+   "playsWith": "dolphin",
+   "out": [
+    "dolphin/rex_/2",
+    "dolphin/Punch/3",
+    "dolphin/rex_/4",
+    "dolphin/vBrawl/0",
+    "emissary/Combo/1"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "dolphin",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Project+",
+    "Combo"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "dolphin/Project+/0"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "emissary",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Punch"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "emissary/vBrawl/0",
+    "emissary/Project+/2",
+    "emissary/Combo/3",
+    "emissary/Project+/4",
+    "emissary/Project+/5",
+    "dolphin/rex_/1",
+    "dolphin/vBrawl/6"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "emissary",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [],
+   "playsWith": "emissary",
+   "out": [
+    "emissary/Project+/0"
+   ]
+  },
+  {
+   "targets": [],
+   "searched": [
+    "Project+",
+    "Cobalt",
+    "Punch"
+   ],
+   "playsWith": "dolphin",
+   "out": []
+  },
+  {
+   "targets": [],
+   "searched": [
+    "Project+",
+    "Cobalt",
+    "Combo"
+   ],
+   "playsWith": "dolphin",
+   "out": []
+  },
+  {
+   "targets": [],
+   "searched": [
+    "rex_"
+   ],
+   "playsWith": "emissary",
+   "out": []
+  },
+  {
+   "targets": [
+    {
+     "engine": "emissary",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Project+",
+    "Cobalt",
+    "Combo",
+    "Punch"
+   ],
+   "playsWith": "dolphin",
+   "out": [
+    "dolphin/Cobalt/1",
+    "emissary/Combo/0",
+    "emissary/Combo/2",
+    "emissary/Combo/3",
+    "dolphin/vBrawl/4"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "dolphin",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Cobalt",
+    "vBrawl"
+   ],
+   "playsWith": "dolphin",
+   "out": [
+    "dolphin/Cobalt/6",
+    "emissary/vBrawl/5",
+    "dolphin/Project+/0",
+    "dolphin/Punch/1",
+    "dolphin/rex_/3",
+    "emissary/Combo/2",
+    "emissary/Combo/4"
+   ]
+  },
+  {
+   "targets": [],
+   "searched": [
+    "rex_"
+   ],
+   "playsWith": "dolphin",
+   "out": []
+  },
+  {
+   "targets": [
+    {
+     "engine": "dolphin",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Project+",
+    "Cobalt",
+    "Combo"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "emissary/Combo/4",
+    "dolphin/Cobalt/0",
+    "dolphin/Cobalt/2",
+    "emissary/vBrawl/1",
+    "emissary/rex_/3",
+    "emissary/Punch/5",
+    "emissary/rex_/6"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "dolphin",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Project+",
+    "vBrawl",
+    "Combo",
+    "Punch"
+   ],
+   "playsWith": "dolphin",
+   "out": [
+    "emissary/Project+/2",
+    "emissary/Project+/4",
+    "emissary/vBrawl/5",
+    "dolphin/rex_/0",
+    "dolphin/Cobalt/1",
+    "dolphin/Cobalt/3"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "dolphin",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Cobalt",
+    "Combo",
+    "Punch"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "dolphin/Cobalt/2",
+    "dolphin/Cobalt/3",
+    "emissary/Project+/1",
+    "emissary/rex_/4",
+    "emissary/Project+/7",
+    "dolphin/rex_/0",
+    "dolphin/vBrawl/5",
+    "dolphin/vBrawl/6"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "emissary",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [],
+   "playsWith": "dolphin",
+   "out": [
+    "dolphin/Project+/2",
+    "emissary/vBrawl/0",
+    "emissary/Cobalt/1"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "dolphin",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Project+",
+    "rex_",
+    "Cobalt",
+    "vBrawl",
+    "Combo",
+    "Punch"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "emissary/rex_/2",
+    "dolphin/Project+/0",
+    "dolphin/Cobalt/1",
+    "dolphin/Project+/3"
+   ]
+  },
+  {
+   "targets": [],
+   "searched": [
+    "rex_",
+    "Cobalt",
+    "vBrawl"
+   ],
+   "playsWith": "emissary",
+   "out": []
+  },
+  {
+   "targets": [
+    {
+     "engine": "emissary",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Project+",
+    "rex_",
+    "Cobalt",
+    "vBrawl"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "emissary/vBrawl/2",
+    "dolphin/Cobalt/1",
+    "emissary/Combo/0"
+   ]
+  },
+  {
+   "targets": [],
+   "searched": [
+    "Project+"
+   ],
+   "playsWith": "emissary",
+   "out": []
+  },
+  {
+   "targets": [
+    {
+     "engine": "dolphin",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [],
+   "playsWith": "emissary",
+   "out": [
+    "emissary/vBrawl/1",
+    "emissary/Punch/2",
+    "dolphin/Cobalt/0"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "emissary",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "vBrawl"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "emissary/Cobalt/0"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "emissary",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "rex_",
+    "Cobalt"
+   ],
+   "playsWith": "dolphin",
+   "out": [
+    "dolphin/rex_/1",
+    "emissary/Cobalt/0",
+    "dolphin/vBrawl/2"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "emissary",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "rex_",
+    "Combo"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "emissary/rex_/0",
+    "emissary/Cobalt/3",
+    "dolphin/Cobalt/1",
+    "dolphin/Project+/2"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "emissary",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "vBrawl",
+    "Combo"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "emissary/Combo/3",
+    "emissary/vBrawl/4",
+    "dolphin/Combo/2",
+    "emissary/rex_/0",
+    "emissary/Punch/1",
+    "emissary/Punch/5",
+    "emissary/Project+/6"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "emissary",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "rex_",
+    "Cobalt",
+    "vBrawl"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "emissary/rex_/0",
+    "emissary/Cobalt/3",
+    "emissary/rex_/7",
+    "dolphin/rex_/1",
+    "dolphin/vBrawl/4",
+    "dolphin/Punch/2",
+    "dolphin/Punch/5",
+    "dolphin/Punch/6"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "dolphin",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Project+",
+    "Cobalt",
+    "vBrawl"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "dolphin/Project+/0",
+    "dolphin/vBrawl/1",
+    "emissary/Combo/5",
+    "dolphin/Combo/2",
+    "dolphin/rex_/3",
+    "dolphin/Punch/4"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "dolphin",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "rex_",
+    "Cobalt"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "dolphin/rex_/0",
+    "emissary/Combo/3",
+    "dolphin/Punch/1",
+    "dolphin/vBrawl/2",
+    "dolphin/vBrawl/4",
+    "dolphin/Project+/5",
+    "dolphin/Punch/6"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "emissary",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Combo"
+   ],
+   "playsWith": "dolphin",
+   "out": [
+    "dolphin/Punch/3",
+    "emissary/Cobalt/0",
+    "emissary/vBrawl/1",
+    "emissary/rex_/2"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "emissary",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Project+",
+    "rex_",
+    "Cobalt",
+    "vBrawl",
+    "Combo"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "emissary/Cobalt/0",
+    "emissary/vBrawl/1",
+    "emissary/Combo/2",
+    "emissary/Project+/4",
+    "dolphin/Combo/3",
+    "dolphin/rex_/5"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "emissary",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Project+",
+    "Cobalt"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "emissary/Project+/0",
+    "emissary/rex_/1",
+    "emissary/Punch/2"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "dolphin",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Cobalt",
+    "Punch"
+   ],
+   "playsWith": "dolphin",
+   "out": [
+    "dolphin/Cobalt/4",
+    "dolphin/Punch/6",
+    "emissary/Punch/2",
+    "emissary/Cobalt/3",
+    "emissary/Cobalt/5",
+    "dolphin/vBrawl/0",
+    "dolphin/rex_/1"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "dolphin",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Project+",
+    "rex_",
+    "Cobalt",
+    "vBrawl",
+    "Combo",
+    "Punch"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "emissary/Combo/2",
+    "dolphin/vBrawl/0",
+    "dolphin/Combo/1"
+   ]
+  },
+  {
+   "targets": [],
+   "searched": [
+    "Punch"
+   ],
+   "playsWith": "dolphin",
+   "out": []
+  },
+  {
+   "targets": [
+    {
+     "engine": "dolphin",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [],
+   "playsWith": "dolphin",
+   "out": [
+    "dolphin/Cobalt/0",
+    "dolphin/Cobalt/1",
+    "emissary/Project+/2",
+    "emissary/rex_/3"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "emissary",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Punch",
+     "name": "Punch",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "rex_",
+    "vBrawl",
+    "Punch"
+   ],
+   "playsWith": "dolphin",
+   "out": [
+    "dolphin/Punch/3",
+    "emissary/Punch/0",
+    "dolphin/Combo/2",
+    "emissary/Project+/1",
+    "emissary/Cobalt/4"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "emissary",
+     "key": "Project+",
+     "name": "Project+",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Project+",
+    "Combo"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "emissary/Project+/0",
+    "dolphin/Cobalt/1"
+   ]
+  },
+  {
+   "targets": [
+    {
+     "engine": "dolphin",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "Combo",
+     "name": "Combo",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "Cobalt",
+     "name": "Cobalt",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "emissary",
+     "key": "vBrawl",
+     "name": "vBrawl",
+     "card": "",
+     "boot": ""
+    },
+    {
+     "engine": "dolphin",
+     "key": "rex_",
+     "name": "rex_",
+     "card": "",
+     "boot": ""
+    }
+   ],
+   "searched": [
+    "Project+",
+    "Combo",
+    "Punch"
+   ],
+   "playsWith": "emissary",
+   "out": [
+    "dolphin/Combo/0",
+    "dolphin/Combo/1",
+    "emissary/Cobalt/2",
+    "emissary/vBrawl/3",
+    "emissary/vBrawl/4",
+    "dolphin/rex_/5"
+   ]
+  }
+ ]
+}

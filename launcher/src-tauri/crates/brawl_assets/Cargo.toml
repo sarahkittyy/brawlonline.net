@@ -1,0 +1,34 @@
+[package]
+name = "ppo-brawl-assets"
+description = "Brawl and Project+ game data: the game's archives, textures, fonts and sounds, FAT32 SD card images, and the launcher's look extracted from them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Node's file system errors (code and text) for the files this crate opens, reads and writes.
+ppo-common = { path = "../common" }
+serde.workspace = true
+serde_json.workspace = true
+# The local time of day, for a FAT directory entry's dates (fat32_writer).
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+# TextDecoder("shift_jis") for fonts in that encoding (formats/rfnt code_to_unicode).
+encoding_rs = "0.8"
+# Reading a PNG's IDAT (png decode_png). Writing is deflate.rs: Chromium's zlib, byte for byte.
+flate2 = "1"
+indexmap = "2"
+
+[dev-dependencies]
+# The filters of the developer tool (examples/cli.rs).
+regex = "1"
+sha2 = "0.11"
+
+# The stand-in program put where DolphinTool would be (tests/spawn.rs): ppo-common's node_probe, built
+# here so that this crate's tests have it. Never a real program.
+[[bin]]
+name = "ppo-brawl-assets-probe"
+path = "../common/node_probe/main.rs"
+test = false
+doctest = false
+bench = false

@@ -33,7 +33,7 @@ STICK_Y_OFF = 0x31
 
 
 def request_offline_delay(user_dir: Path, frames: int) -> str:
-    """What the launcher writes (launcher/src/dolphin/input_delay_handoff.ts): the offline delay alone."""
+    """What the launcher writes (launcher/src-tauri/crates/dolphin_base/src/input_delay_handoff.rs): the offline delay alone."""
     online = Path(user_dir) / "Online"
     online.mkdir(parents=True, exist_ok=True)
     rid = str(uuid.uuid4())

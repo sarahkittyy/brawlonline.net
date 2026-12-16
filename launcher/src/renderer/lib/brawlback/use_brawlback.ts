@@ -15,18 +15,18 @@ let subscribed = false;
 
 /** Listens to main's state (once) and reads it. Nothing without main (Storybook, the mocked dev page). */
 export function watchBrawlback() {
-  if (subscribed || !window.electron?.brawlback) {
+  if (subscribed || !window.launcher?.brawlback) {
     return;
   }
   subscribed = true;
-  window.electron.brawlback.onState((state) => useBrawlback.setState({ state }));
+  window.launcher.brawlback.onState((state) => useBrawlback.setState({ state }));
   void refreshBrawlback();
 }
 
 /** Reads the state again. */
 export async function refreshBrawlback(): Promise<void> {
   try {
-    useBrawlback.setState({ state: await window.electron.brawlback.getState() });
+    useBrawlback.setState({ state: await window.launcher.brawlback.getState() });
   } catch (err) {
     log.warn(err);
   }
@@ -44,10 +44,10 @@ export function useBrawlbackState(): BrawlbackState | null {
  */
 export async function connectBrawlback(mode: "sign-in" | "sign-up" = "sign-in"): Promise<void> {
   try {
-    useBrawlback.setState({ state: await window.electron.brawlback.connect(mode) });
+    useBrawlback.setState({ state: await window.launcher.brawlback.connect(mode) });
   } catch (err) {
     // Cancel is no error. The bridge from main keeps an error's message and nothing else, so the
-    // message tells it (dolphin/brawlback/auth.ts SignInCancelled).
+    // message tells it (the brawlback crate's auth.rs SignInCancelled).
     const cancelled =
       (err as { cancelled?: boolean }).cancelled === true || (err instanceof Error && /\bCancelled$/.test(err.message));
     if (!cancelled) {
@@ -57,14 +57,14 @@ export async function connectBrawlback(mode: "sign-in" | "sign-up" = "sign-in"):
   }
 }
 
-export const cancelBrawlbackConnect = () => void window.electron.brawlback.cancelConnect().catch(log.warn);
+export const cancelBrawlbackConnect = () => void window.launcher.brawlback.cancelConnect().catch(log.warn);
 
-export const cancelBrawlbackJob = () => void window.electron.brawlback.cancelJob().catch(log.warn);
+export const cancelBrawlbackJob = () => void window.launcher.brawlback.cancelJob().catch(log.warn);
 
 /** Runs the set-up again (Retry). A failure shows in the state's `error`. */
 export async function setUpBrawlback(): Promise<void> {
   try {
-    await window.electron.brawlback.setUp();
+    await window.launcher.brawlback.setUp();
   } catch (err) {
     log.warn(err);
   }
@@ -72,12 +72,12 @@ export async function setUpBrawlback(): Promise<void> {
 }
 
 export async function disconnectBrawlback(): Promise<void> {
-  await window.electron.brawlback.disconnect();
+  await window.launcher.brawlback.disconnect();
   await refreshBrawlback();
 }
 
 export async function removeBrawlback(): Promise<void> {
-  await window.electron.brawlback.remove();
+  await window.launcher.brawlback.remove();
   await refreshBrawlback();
 }
 
@@ -86,18 +86,18 @@ export async function removeBrawlback(): Promise<void> {
  * Nothing without main (Storybook, the mocked dev page).
  */
 export const watchBrawlbackRooms = (watching: boolean) =>
-  void window.electron?.brawlback?.watchRooms(watching).catch(log.warn);
+  void window.launcher?.brawlback?.watchRooms(watching).catch(log.warn);
 
 /** Joins a room (`password` for a locked one); throws main's reason, as it is to be shown. */
 export async function joinBrawlbackRoom(id: string, password?: string): Promise<void> {
   try {
-    await window.electron.brawlback.joinRoom(id, password);
+    await window.launcher.brawlback.joinRoom(id, password);
   } catch (err) {
     throw new Error(withoutIpcPrefix(err instanceof Error ? err.message : String(err)));
   }
 }
 
-export const leaveBrawlbackRoom = () => void window.electron.brawlback.leaveRoom().catch(log.warn);
+export const leaveBrawlbackRoom = () => void window.launcher.brawlback.leaveRoom().catch(log.warn);
 
 export const brawlbackJobPercent = (job: BrawlbackJob | null) =>
   job && job.total > 0 ? Math.min(100, (job.current / job.total) * 100) : 0;

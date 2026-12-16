@@ -1,5 +1,5 @@
 /**
- * Rulesets (docs/rulesets-protocol.md): the TypeScript side of `common::rules::Ruleset`
+ * Rulesets (docs/rulesets-protocol.md): the page's side of `common::rules::Ruleset`
  * (server/crates/common/src/rules.rs). The same JSON, defaults and checks, so the Rulesets page
  * can say what is wrong before publishing; the server checks again and has the last word.
  */

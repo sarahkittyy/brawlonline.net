@@ -1,0 +1,133 @@
+//! Where the launcher's files are, for this run.
+
+use std::path::PathBuf;
+
+#[derive(Debug, Clone)]
+pub struct AppEnv {
+    /// The `launcher` folder of the checkout (a development run).
+    pub launcher_dir: PathBuf,
+    /// The page: dist/renderer.
+    pub renderer_dir: PathBuf,
+    /// The page bridge: dist/tauri/bridge.js.
+    pub bridge_script: PathBuf,
+    /// The window's icons. The checkout's `assets`, or the install's `resources\assets`
+    /// (electron-builder.json's extraResources) in a build for the installer.
+    pub assets_dir: PathBuf,
+    /// The profile folder (`userData`): settings, sessions, the replay database, logs.
+    pub user_data_dir: PathBuf,
+    /// The extracted game assets the page shows as game-asset://cache/ (`<userData>/game-assets`,
+    /// or PPO_ASSET_CACHE).
+    pub asset_cache_root: PathBuf,
+    /// `--remote-debugging-port` for the page: PPO_REMOTE_DEBUGGING_PORT in test mode, else 9222 in
+    /// development.
+    pub remote_debugging_port: Option<u16>,
+    /// NODE_ENV=development or DEBUG_PROD=true (see `build_setting` for when they are read).
+    /// Developer tools, the "Inspect" menu, Reload in the View menu, no minimum window size.
+    pub development: bool,
+    /// START_MINIMIZED (any value): the window starts minimized instead of shown.
+    pub start_minimized: bool,
+    /// An installed launcher, not a run from the checkout (`is_packaged`).
+    pub packaged: bool,
+    /// The app's name (`app_name`).
+    app_name: String,
+    /// Test mode: an unpackaged run, or PPO_TEST_MODE=1.
+    pub test_mode: bool,
+    /// main.log's level ("info" in development and test mode, else "warn").
+    pub file_log_level: &'static str,
+    /// The launcher's program.
+    pub exe: PathBuf,
+    /// Who the app is, as the modules read it (folders, locale, platform), from the first steps
+    /// (`ppo_platform::startup`).
+    pub app_info: ppo_core::AppInfo,
+    /// `process.env.NODE_ENV === "production"` (see `development_settings` for when it is read).
+    pub node_env_production: bool,
+}
+
+fn env_path(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
+}
+
+/// An installed launcher, not a run from the checkout. The build says it (`PPO_PACKAGED=1` when the
+/// installer's build is made: packaging/*/package.mjs). A build that is not one
+/// can be told to behave as one (`PPO_PRETEND_PACKAGED=1`), to try what only an installed launcher
+/// does: the single instance lock, the profile folder's name.
+pub fn is_packaged() -> bool {
+    is_packaged_build() || std::env::var("PPO_PRETEND_PACKAGED").as_deref() == Ok("1")
+}
+
+/// A build made for the installer (`PPO_PACKAGED=1` at build time: packaging/win/package.mjs). It
+/// runs from an install folder with no checkout beside it: the page and its bridge are in
+/// `resources\dist`, the icons in `resources\assets`. A build that only pretends
+/// (`PPO_PRETEND_PACKAGED=1`) keeps the checkout's files.
+pub fn is_packaged_build() -> bool {
+    option_env!("PPO_PACKAGED") == Some("1")
+}
+
+/// NODE_ENV, DEBUG_PROD and START_MINIMIZED. An installed launcher does not read them from the
+/// player's environment: a packaged build has what it was built with (the release build sets
+/// NODE_ENV=production and none of the others), a run from the checkout reads them from its
+/// environment.
+fn build_setting(packaged: bool, at_run: &str, at_build: Option<&'static str>) -> Option<String> {
+    if packaged {
+        at_build.map(str::to_string)
+    } else {
+        std::env::var(at_run).ok()
+    }
+}
+
+/// NODE_ENV is "development", and DEBUG_PROD is "true", for
+/// `ppo_platform::startup::StartInput`.
+pub fn development_settings(packaged: bool) -> (bool, bool) {
+    (
+        build_setting(packaged, "NODE_ENV", option_env!("NODE_ENV")).as_deref() == Some("development"),
+        build_setting(packaged, "DEBUG_PROD", option_env!("DEBUG_PROD")).as_deref() == Some("true"),
+    )
+}
+
+impl AppEnv {
+    /// `prepared`: what the first steps worked out (`ppo_platform::startup`): who the app is,
+    /// its profile folder, test mode.
+    pub fn read(prepared: &ppo_platform::startup::Prepared) -> Self {
+        let launcher_dir = env_path("PPO_LAUNCHER_DIR")
+            .unwrap_or_else(|| PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")));
+        let launcher_dir = std::path::absolute(&launcher_dir).unwrap_or(launcher_dir);
+        let (dist, assets_dir) = if is_packaged_build() {
+            let resources = &prepared.app.paths.resources;
+            (resources.join("dist"), resources.join("assets"))
+        } else {
+            (launcher_dir.join("release").join("app").join("dist"), launcher_dir.join("assets"))
+        };
+        let user_data_dir = prepared.app.paths.user_data.clone();
+        let asset_cache_root = env_path("PPO_ASSET_CACHE").unwrap_or_else(|| user_data_dir.join("game-assets"));
+        let packaged = prepared.app.packaged;
+        let start_minimized = build_setting(packaged, "START_MINIMIZED", option_env!("START_MINIMIZED")).is_some_and(|v| !v.is_empty());
+        Self {
+            renderer_dir: dist.join("renderer"),
+            bridge_script: dist.join("tauri").join("bridge.js"),
+            assets_dir,
+            launcher_dir,
+            user_data_dir,
+            asset_cache_root,
+            remote_debugging_port: prepared.remote_debugging_port,
+            development: prepared.is_development,
+            start_minimized,
+            packaged,
+            app_name: prepared.app.name.clone(),
+            test_mode: prepared.test_mode.active,
+            file_log_level: prepared.log_file_level.name(),
+            exe: prepared.app.paths.exe.clone(),
+            app_info: prepared.app.clone(),
+            node_env_production: build_setting(packaged, "NODE_ENV", option_env!("NODE_ENV")).as_deref() == Some("production"),
+        }
+    }
+
+    /// The product's name, with "-dev" when run from the checkout. It is the window's title and
+    /// part of the page's user agent.
+    pub fn app_name(&self) -> String {
+        self.app_name.clone()
+    }
+}
+
+/// The product's name (the page's is src/common/product.ts PRODUCT_NAME).
+#[cfg(target_os = "macos")]
+pub const PRODUCT_NAME: &str = "Brawl Online";

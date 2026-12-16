@@ -1,0 +1,9 @@
+[package]
+name = "ppo-core"
+description = "What every part of the launcher is given at start: the app's name, version and folders, and the log"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]

@@ -20,7 +20,7 @@ type FileIdentity = Pick<File, "name" | "size" | "lastModified">;
 
 /**
  * The native file object (from the drop event itself) that matches the file react-dropzone accepted.
- * Only a native file has a path on disk (`webUtils.getPathForFile`).
+ * Only a native file has a path on disk (`window.launcher.utils.getFilePath`).
  */
 export function findNativeFile<T extends FileIdentity>(
   accepted: FileIdentity,

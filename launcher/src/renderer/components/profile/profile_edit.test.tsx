@@ -80,7 +80,7 @@ vi.mock("@/lib/hooks/use_toasts", () => ({
 }));
 
 const openExternal = vi.fn(async () => undefined);
-Object.assign(window, { electron: { social: { setIgnored: vi.fn() }, shell: { openExternal } } });
+Object.assign(window, { launcher: { social: { setIgnored: vi.fn() }, shell: { openExternal } } });
 Object.assign(navigator, { clipboard: { writeText: async (t: string) => void copied.push(t) } });
 
 function open(uid = "me") {

@@ -30,7 +30,8 @@ var StartMenuShortcutCheckbox
 ; elevated copy for a per-machine install, the old version's uninstaller). A silent update showed and
 ; wrote nothing, so one that failed left only "Auto-update FAILED" in the launcher's log (bug report
 ; #280: five updates in a row came back on the old version, cause unknown). The launcher copies this
-; file into its log when it comes back on the old version (app_updater.ts, INSTALLER_LOG_FILE).
+; file into its log when it comes back on the old version (src-tauri/crates/main/src/app_updater.rs,
+; installer_log_file).
 !define UPDATE_LOG "$TEMP\${PRODUCT_NAME} update.log"
 !ifdef BUILD_UNINSTALLER
   !define UPDATE_LOG_WHO "uninstaller"
@@ -122,9 +123,9 @@ var StartMenuShortcutCheckbox
 ; folder next to it, which is then left in place.
 !define KEEP_DIR_SUFFIX ".kept-by-update"
 
-; Sets VAR to 1 if NAME, a top-level entry of the install folder, is one the launcher ships (Electron's
-; files, electron-builder's uninstaller), else 0. Any .dll, .pak, .bin or .dat counts as the launcher's,
-; so files a later Electron adds are not kept across updates.
+; Sets VAR to 1 if NAME, a top-level entry of the install folder, is one a launcher version ships (its
+; program, electron-builder's uninstaller, and the Chromium files earlier versions installed), else 0.
+; Any .dll, .pak, .bin or .dat counts as the launcher's, so such files are never kept across updates.
 !macro isLauncherEntry NAME VAR
   StrCpy ${VAR} 0
   StrCpy $R9 "${NAME}" "" -4
@@ -144,7 +145,7 @@ var StartMenuShortcutCheckbox
   ${EndIf}
 !macroend
 
-; The folder of the launcher that started the update (app_updater.ts UPDATE_DIR_ENV). electron-builder's
+; The folder of the launcher that started the update (app_updater.rs UPDATE_DIR_ENV). electron-builder's
 ; installer updates the folder the registry names, so a launcher folder the player copied or moved
 ; to another drive ran each update into the old folder, which then opened instead: "When changing
 ; folders the project is auto redownloading in the old folder" (bug report #359). An update started
@@ -378,11 +379,11 @@ var StartMenuShortcutCheckbox
 !macroend
 
 ; Writes the launcher's processes that are running to the update's log, one line each: its PID, what
-; it is (main for the launcher itself, else Electron's process type: gpu-process, renderer,
-; utility, crashpad-handler), its parent's PID, when it started and the file it runs. Windows hides
-; the command line and the file of a process run as administrator (or by another user): that one
-; says unreadable. A PID that changes between the lines of killLauncherLogged and these is a
-; launcher started again; one that stays is one that does not end.
+; it is (main for the launcher itself, else the process type its command line's --type= gives:
+; gpu-process, renderer, utility, crashpad-handler), its parent's PID, when it started and the file
+; it runs. Windows hides the command line and the file of a process run as administrator (or by
+; another user): that one says unreadable. A PID that changes between the lines of
+; killLauncherLogged and these is a launcher started again; one that stays is one that does not end.
 !macro logLaunchers
   Push $0
   Push $1

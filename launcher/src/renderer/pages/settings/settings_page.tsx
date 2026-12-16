@@ -27,8 +27,8 @@ import styles from "./settings_page.module.css";
 import type { SettingsEntry, SettingsSection } from "./types";
 import { isSettingsAction } from "./types";
 
-// Optional: component tests render the page without the preload.
-const isMac = window.electron?.bootstrap?.isMac === true;
+// Optional: component tests render the page without its API (window.launcher).
+const isMac = window.launcher?.bootstrap?.isMac === true;
 
 /** How far under the page's top a section's start counts as reached (the index follows there): this part of its height. */
 const FOLLOW_PART = 0.3;

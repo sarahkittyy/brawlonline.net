@@ -9,7 +9,7 @@ export const SUPPORTED_LANGUAGES: { value: SupportedLanguage; label: string }[] 
 ];
 
 export function getSystemLanguage(): string {
-  const locale = window.electron.bootstrap.locale ?? navigator.language;
+  const locale = window.launcher.bootstrap.locale ?? navigator.language;
   const systemLanguage = locale.split("-")[0];
   if (SUPPORTED_LANGUAGES.some((lang) => lang.value === systemLanguage)) {
     return systemLanguage;

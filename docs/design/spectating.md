@@ -307,7 +307,7 @@ So spectator chat is **in the clear to mm, and encrypted on the wire by TLS** (i
 
 ## 7. Aspect ratio in playback (checked 2026-10-13)
 
-- **The launcher pins it:** `buildPlaybackDolphinArgs` builds on `buildNetplayDolphinArgs` (`launcher/src/dolphin/netplay_args.ts:89-92`), so the playback Dolphin also gets `-C SYSCONF.IPL.AR=True`. Spectating uses the same function.
+- **The launcher pins it:** `build_playback_dolphin_args` builds on `build_netplay_dolphin_args` (`launcher/src-tauri/crates/dolphin_base/src/netplay_args.rs`), so the playback Dolphin also gets `-C SYSCONF.IPL.AR=True`. Spectating uses the same function.
 - **Dolphin pins it:** `PinScreenSetting` runs at replay start (`GameplaySession.cpp:6237`), as at match start (`:6070`). It runs before the seeds and the match scene, so playback and `mirror` play with the screen setting at 16:9, whatever the spectator's Wii or Options > Screen say.
 - **Gap 1, no test:** `test_screen_ko_aspect.py` covers live play only. Add a test that plays back that test's screen-KO game on a fresh Dolphin with `SYSCONF.IPL.AR=False` and the screen setting poked to `0x00`. Pass: every frame's checksum equals the file's.
 - **Gap 2, old replays:** a replay recorded before 18e14c7a (2026-10-13) by players who **both** had 4:3 played consistently at 4:3. Playback now forces 16:9, so such a replay loses sync at its first screen KO. Playback reports that as a checksum difference rather than playing it wrong. The window is about a day, the case needs both players on 4:3, and `SIM_VERSION` was not bumped. Proposed: leave it, since a bump would refuse every older replay, including the fine ones.

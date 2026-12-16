@@ -21,7 +21,7 @@ So every update so far downloaded the whole card, and the store had no way to ke
 ## 2. card.files (built)
 
 `tools/games/games.py` writes, per release, `card.files` beside `card.index`. The launcher reads it in
-`launcher/src/dolphin/games/card_files.ts`.
+`launcher/src-tauri/crates/dolphin_games/src/card_files.rs`.
 
 - **Pieces:** each file of the card in 1 MiB pieces from the file's own first byte, wherever the file sits
   (fragmented files are several runs). Whatever no file holds (FAT, folders, free space, the slack after a file's
@@ -129,7 +129,7 @@ Bomberman, Lyn's size) but not `NETPLAY.GCT`, `NETBOOST.GCT`, `RSBE01.gct`, `BOO
 keys are 1.35's. mm pairs by key, so it would pair an old card with a new one, and that match desyncs. The launcher has
 to keep them apart itself.
 
-**Newest release before Play** (`mods/online_release.ts`). The launcher's online Play of a mod (`mods_playOnlineGame`,
+**Newest release before Play** (`dolphin_mods/src/online_release.rs`). The launcher's online Play of a mod (`mods_playOnlineGame`,
 `mods_hasOnlineGame`) takes only a card on the catalog game's newest release: a catalog download whose release is the
 catalog's, or a player's own copy whose card root is not one of the catalog's older releases'. None there:
 `hasOnlineGame` is false, so Play downloads the update and then plays (use_play.ts), and so does a switch to the game
@@ -176,7 +176,7 @@ and menu archives, songs, and a new stage: R+'s own Online Training (`stageslot/
 **In the repo:** games.json `rplus` ("R+", "R+ Online", the new keys, `"ladder": "rex-raturdays-1.2.0"`, the rest
 1.2.0's) before `rex-raturdays-1.2.0`, now `"retired": true, "catalogRelease": "1.2.0 BETA"`; the launcher's stage,
 fighter and Special tables for the id; the catalog game keeps its id `rex-raturdays-te` and is shown as R+
-(`catalogGameName`, `plainBuildName`). The waiting room plays the card's own Online Training (`room_stage.ts`,
+(`catalog_game_name`, `plain_build_name`). The waiting room plays the card's own Online Training (`room_stage.rs`,
 pplus-mods.md), and the plugin no longer adds a second Sandbag to a stage that makes its own (game-code.md).
 
 **On the site:** the release goes in `ahead` level 2 (`CATALOG_AHEAD_LEVEL` is 2 from this launcher), as Cobalt's

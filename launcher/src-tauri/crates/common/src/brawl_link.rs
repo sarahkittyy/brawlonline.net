@@ -1,0 +1,174 @@
+//! `brawlonline://` links (docs/rulesets-protocol.md §4). The website's `/r/<code>` page opens
+//! `brawlonline://room/create?ruleset=<code>`: the launcher makes the code the account's remembered
+//! ruleset and creates a room with it, as Home's Create room does; `&private=1` (the page's CREATE
+//! PRIVATE ROOM) makes the room private. The OS hands the link to the
+//! launcher on the command line (Windows, Linux; a running launcher gets it as `second-instance`) or
+//! as `open-url` (macOS). The Discord activity's buttons (renderer/lib/discord) go through the website
+//! (`/?join=<code>`, `/?watch=<stream>`) to `brawlonline://room/join?code=<code>` (the launcher joins
+//! the room, as Join their room does) and `brawlonline://watch?stream=<stream>` (it watches that live
+//! game on the Spectate tab). `brawlonline://play` starts the game as the Play button does, with P+ booted (Theatre's
+//! Brawl Online button on a TV PC). Nothing else is acted on; anything else in the scheme is logged and dropped.
+
+use crate::product::URL_SCHEME;
+use crate::rulesets::parse_ruleset_code;
+use serde::{Deserialize, Serialize};
+use url::Url;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+pub enum BrawlLink {
+    CreateRoom {
+        /// The ruleset code, normalized; None: the remembered one stays.
+        ruleset: Option<String>,
+        /// `private=1` (or `true`): a private room, joinable by its code only.
+        is_private: bool,
+    },
+    JoinRoom {
+        /// 4 letters, no vowels or Y.
+        code: String,
+    },
+    /// Play, with the game booted.
+    Play,
+    Watch {
+        /// A /v1/live stream id (12 hex digits).
+        stream: String,
+    },
+}
+
+/// Whether a command-line argument (or an open-url) is one of our links.
+pub fn is_brawl_link(arg: &str) -> bool {
+    arg.to_lowercase().starts_with(&format!("{URL_SCHEME}:"))
+}
+
+/// The first of our links on a command line, if any.
+pub fn find_brawl_link<S: AsRef<str>>(argv: &[S]) -> Option<&str> {
+    argv.iter().map(AsRef::as_ref).find(|arg| is_brawl_link(arg))
+}
+
+/// `url.searchParams.get(name)`.
+fn search_param(url: &Url, name: &str) -> Option<String> {
+    url.query_pairs().find(|(key, _)| key == name).map(|(_, value)| value.into_owned())
+}
+
+/// Reads a link; None for anything we don't act on (another path, a bad ruleset code).
+pub fn parse_brawl_link(link: &str) -> Option<BrawlLink> {
+    let url = Url::parse(link).ok()?;
+    if url.scheme() != URL_SCHEME {
+        return None;
+    }
+    // `brawlonline://room/create`: host "room", path "/create" (a trailing slash is fine).
+    let target = format!("{}{}", url.host_str().unwrap_or(""), url.path());
+    let target = target.trim_end_matches('/').to_lowercase();
+    match target.as_str() {
+        "room/join" => {
+            let code = search_param(&url, "code").unwrap_or_default().to_uppercase();
+            let is_code = code.len() == 4 && code.bytes().all(|b| b"BCDFGHJKLMNPQRSTVWXZ".contains(&b));
+            is_code.then_some(BrawlLink::JoinRoom { code })
+        }
+        "play" => Some(BrawlLink::Play),
+        "watch" => {
+            let stream = search_param(&url, "stream").unwrap_or_default().to_lowercase();
+            let is_stream = stream.len() == 12 && stream.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
+            is_stream.then_some(BrawlLink::Watch { stream })
+        }
+        "room/create" => {
+            let private = search_param(&url, "private").unwrap_or_default().to_lowercase();
+            let is_private = private == "1" || private == "true";
+            match search_param(&url, "ruleset").filter(|raw| !raw.is_empty()) {
+                None => Some(BrawlLink::CreateRoom { ruleset: None, is_private }),
+                Some(raw) => parse_ruleset_code(&raw).map(|ruleset| BrawlLink::CreateRoom { ruleset: Some(ruleset), is_private }),
+            }
+        }
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, Value};
+
+    fn create(ruleset: Option<&str>, is_private: bool) -> Option<BrawlLink> {
+        Some(BrawlLink::CreateRoom { ruleset: ruleset.map(str::to_owned), is_private })
+    }
+
+    #[test]
+    fn reads_room_create_with_a_ruleset() {
+        assert_eq!(parse_brawl_link("brawlonline://room/create?ruleset=KFQBTR"), create(Some("KFQBTR"), false));
+        assert_eq!(parse_brawl_link("brawlonline://room/create/?ruleset=kfqbtr"), create(Some("KFQBTR"), false));
+        assert_eq!(parse_brawl_link("BRAWLONLINE://Room/Create?ruleset=KFQBTR&x=1"), create(Some("KFQBTR"), false));
+        assert_eq!(parse_brawl_link("brawlonline://room/create"), create(None, false));
+    }
+
+    #[test]
+    fn reads_a_private_create_the_websites_create_private_room() {
+        assert_eq!(parse_brawl_link("brawlonline://room/create?ruleset=KFQBTR&private=1"), create(Some("KFQBTR"), true));
+        assert_eq!(parse_brawl_link("brawlonline://room/create?private=true"), create(None, true));
+        assert_eq!(parse_brawl_link("brawlonline://room/create?ruleset=KFQBTR&private=0"), create(Some("KFQBTR"), false));
+        assert_eq!(parse_brawl_link("brawlonline://room/create?ruleset=KFQBTR&private="), create(Some("KFQBTR"), false));
+    }
+
+    #[test]
+    fn drops_everything_else() {
+        for bad in [
+            "brawlonline://room/create?ruleset=KFQB",
+            "brawlonline://room/create?ruleset=AEIOUY",
+            "brawlonline://room/join?code=KFQA",
+            "brawlonline://room/join",
+            "brawlonline://watch?stream=0123456789",
+            "brawlonline://watch?stream=0123456789xy",
+            "brawlonline://ruleset/KFQBTR",
+            "brawlonline:",
+            "https://brawlonline.net/r/KFQBTR",
+            "slippi://room/create?ruleset=KFQBTR",
+            "not a url",
+        ] {
+            assert_eq!(parse_brawl_link(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn reads_the_discord_activitys_room_join_and_watch_through_the_websites_join_and_watch() {
+        assert_eq!(parse_brawl_link("brawlonline://room/join?code=KFQB"), Some(BrawlLink::JoinRoom { code: "KFQB".into() }));
+        assert_eq!(parse_brawl_link("brawlonline://room/join/?code=kfqb"), Some(BrawlLink::JoinRoom { code: "KFQB".into() }));
+        assert_eq!(parse_brawl_link("brawlonline://watch?stream=0123456789AB"), Some(BrawlLink::Watch { stream: "0123456789ab".into() }));
+    }
+
+    #[test]
+    fn reads_play() {
+        assert_eq!(parse_brawl_link("brawlonline://play"), Some(BrawlLink::Play));
+        assert_eq!(parse_brawl_link("brawlonline://play/"), Some(BrawlLink::Play));
+        assert_eq!(parse_brawl_link("brawlonline://play/now"), None);
+    }
+
+    #[test]
+    fn finds_a_link_on_a_command_line() {
+        assert_eq!(
+            find_brawl_link(&["Brawl Online.exe", "--flag", "brawlonline://room/create?ruleset=KFQBTR"]),
+            Some("brawlonline://room/create?ruleset=KFQBTR")
+        );
+        assert_eq!(find_brawl_link(&["Brawl Online.exe", "C:\replaysa.rep"]), None);
+    }
+
+    /// tests/golden/brawl_link.json: links written every way (case, slashes, hosts and ports, escapes, repeated and
+    /// empty parameters, other schemes, texts that are no URL), each through isBrawlLink and parseBrawlLink.
+    #[test]
+    fn golden_brawl_link() {
+        let golden: Value = serde_json::from_str(include_str!("../tests/golden/brawl_link.json")).unwrap();
+        let links = golden["links"].as_array().unwrap();
+        let mut acted_on = 0;
+        for case in links {
+            let link = case["link"].as_str().unwrap();
+            crate::assert_json_eq!(json!(is_brawl_link(link)), case["isBrawlLink"], "{case}");
+            let got = parse_brawl_link(link);
+            acted_on += usize::from(got.is_some());
+            assert_eq!(serde_json::to_string(&got).unwrap(), case["parseBrawlLink"].to_string(), "{case}");
+        }
+        let lines = golden["findBrawlLink"].as_array().unwrap();
+        for case in lines {
+            let argv: Vec<&str> = case["argv"].as_array().unwrap().iter().map(|arg| arg.as_str().unwrap()).collect();
+            crate::assert_json_eq!(json!(find_brawl_link(&argv)), case["out"], "{case}");
+        }
+        assert!(links.len() >= 1000 && acted_on >= 200 && lines.len() >= 20, "{} {acted_on} {}", links.len(), lines.len());
+    }
+}

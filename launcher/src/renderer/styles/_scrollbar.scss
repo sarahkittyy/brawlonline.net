@@ -3,7 +3,7 @@
  * bar keeps a 10 px area to grab; the line drawn in it is 4 px of faint white, brighter under the pointer and while
  * dragged. It keeps its size then: one that grew under the pointer read as the panel changing size as it scrolled
  * (bug report #600).
- * Does not support Firefox and IE. Luckily we're using Chromium via Electron.
+ * Does not support Firefox and IE.
  */
 
 $scrolltrack-width: 10px;

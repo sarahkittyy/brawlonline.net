@@ -1,0 +1,2737 @@
+{
+ "answers": [
+  {
+   "text": "",
+   "out": null
+  },
+  {
+   "text": " ",
+   "out": null
+  },
+  {
+   "text": "null",
+   "out": null
+  },
+  {
+   "text": "[]",
+   "out": null
+  },
+  {
+   "text": "{}",
+   "out": null
+  },
+  {
+   "text": "1",
+   "out": null
+  },
+  {
+   "text": "\"x\"",
+   "out": null
+  },
+  {
+   "text": "Error: the listing is of another card",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":1966080,\"files\":31,\"filesKnown\":true,\"names\":[\"REX_\\/PF\\/MOVIE\\/OPMovie.thp\"]}\n",
+   "out": {
+    "kind": "differs",
+    "bytes": 1966080,
+    "files": 31,
+    "names": [
+     "REX_/PF/MOVIE/OPMovie.thp"
+    ],
+    "filesKnown": true
+   }
+  },
+  {
+   "text": "{\"bytes\":10,\"files\":0,\"filesKnown\":false,\"names\":[]}",
+   "out": {
+    "kind": "differs",
+    "bytes": 10,
+    "files": 0,
+    "names": [],
+    "filesKnown": false
+   }
+  },
+  {
+   "text": "{\"bytes\":\"1\",\"files\":2,\"names\":[]}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":1,\"files\":\"2\",\"names\":[]}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":1,\"files\":2,\"names\":{}}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":1,\"files\":2}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":1,\"files\":2,\"names\":[1,null,\"a\",{\"x\":1},[\"b\"],\"c\",true]}",
+   "out": {
+    "kind": "differs",
+    "bytes": 1,
+    "files": 2,
+    "names": [
+     "a",
+     "c"
+    ],
+    "filesKnown": true
+   }
+  },
+  {
+   "text": "{\"bytes\":1.5,\"files\":-0,\"names\":[],\"filesKnown\":0}",
+   "out": {
+    "kind": "differs",
+    "bytes": 1.5,
+    "files": 0,
+    "names": [],
+    "filesKnown": true
+   }
+  },
+  {
+   "text": "{\"bytes\":1,\"files\":2,\"names\":[],\"filesKnown\":null}",
+   "out": {
+    "kind": "differs",
+    "bytes": 1,
+    "files": 2,
+    "names": [],
+    "filesKnown": true
+   }
+  },
+  {
+   "text": "{\"bytes\":1,\"files\":2,\"names\":[],\"filesKnown\":\"false\"}",
+   "out": {
+    "kind": "differs",
+    "bytes": 1,
+    "files": 2,
+    "names": [],
+    "filesKnown": true
+   }
+  },
+  {
+   "text": "{\"bytes\":1,\"files\":2,\"names\":[],\"filesKnown\":false,\"filesKnown\":true}",
+   "out": {
+    "kind": "differs",
+    "bytes": 1,
+    "files": 2,
+    "names": [],
+    "filesKnown": true
+   }
+  },
+  {
+   "text": "{\"bytes\":1,\"bytes\":2,\"files\":3,\"names\":[\"\\u00e9\",\"\\ud83d\\ude00\"]}",
+   "out": {
+    "kind": "differs",
+    "bytes": 2,
+    "files": 3,
+    "names": [
+     "é",
+     "😀"
+    ],
+    "filesKnown": true
+   }
+  },
+  {
+   "text": "﻿{\"bytes\":1,\"files\":2,\"names\":[]}",
+   "out": {
+    "kind": "differs",
+    "bytes": 1,
+    "files": 2,
+    "names": [],
+    "filesKnown": true
+   }
+  },
+  {
+   "text": " {\"bytes\":1,\"files\":2,\"names\":[]} ",
+   "out": {
+    "kind": "differs",
+    "bytes": 1,
+    "files": 2,
+    "names": [],
+    "filesKnown": true
+   }
+  },
+  {
+   "text": "{\"bytes\":1e400,\"files\":2,\"names\":[]}",
+   "out": {
+    "kind": "differs",
+    "bytes": "Infinity",
+    "files": 2,
+    "names": [],
+    "filesKnown": true
+   }
+  },
+  {
+   "text": "{\"bytes\":1,\"files\":2,\"names\":[]} x",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":1,\"files\":2,\"names\":[],}",
+   "out": null
+  },
+  {
+   "text": "{\"__proto__\":1,\"bytes\":1,\"files\":2,\"names\":[]}",
+   "out": {
+    "kind": "differs",
+    "bytes": 1,
+    "files": 2,
+    "names": [],
+    "filesKnown": true
+   }
+  },
+  {
+   "text": "{\"bytes\":3,\"files\":4,\"names\":[\"n0\",\"n1\",\"n2\",\"n3\",\"n4\",\"n5\",\"n6\",\"n7\",\"n8\",\"n9\",\"n10\",\"n11\",\"n12\",\"n13\",\"n14\",\"n15\",\"n16\",\"n17\",\"n18\",\"n19\",\"n20\",\"n21\",\"n22\",\"n23\",\"n24\",\"n25\",\"n26\",\"n27\",\"n28\",\"n29\",\"n30\",\"n31\",\"n32\",\"n33\",\"n34\",\"n35\",\"n36\",\"n37\",\"n38\",\"n39\",\"n40\",\"n41\",\"n42\",\"n43\",\"n44\",\"n45\",\"n46\",\"n47\",\"n48\",\"n49\",\"n50\",\"n51\",\"n52\",\"n53\",\"n54\",\"n55\",\"n56\",\"n57\",\"n58\",\"n59\"]}",
+   "out": {
+    "kind": "differs",
+    "bytes": 3,
+    "files": 4,
+    "names": [
+     "n0",
+     "n1",
+     "n2",
+     "n3",
+     "n4",
+     "n5",
+     "n6",
+     "n7",
+     "n8",
+     "n9",
+     "n10",
+     "n11",
+     "n12",
+     "n13",
+     "n14",
+     "n15",
+     "n16",
+     "n17",
+     "n18",
+     "n19",
+     "n20",
+     "n21",
+     "n22",
+     "n23",
+     "n24",
+     "n25",
+     "n26",
+     "n27",
+     "n28",
+     "n29",
+     "n30",
+     "n31",
+     "n32",
+     "n33",
+     "n34",
+     "n35",
+     "n36",
+     "n37",
+     "n38",
+     "n39",
+     "n40",
+     "n41",
+     "n42",
+     "n43",
+     "n44",
+     "n45",
+     "n46",
+     "n47",
+     "n48",
+     "n49"
+    ],
+    "filesKnown": true
+   }
+  },
+  {
+   "text": "{\"bytes\":3,\"files\":4,\"names\":[0,\"n1\",\"n2\",3,\"n4\",\"n5\",6,\"n7\",\"n8\",9,\"n10\",\"n11\",12,\"n13\",\"n14\",15,\"n16\",\"n17\",18,\"n19\",\"n20\",21,\"n22\",\"n23\",24,\"n25\",\"n26\",27,\"n28\",\"n29\",30,\"n31\",\"n32\",33,\"n34\",\"n35\",36,\"n37\",\"n38\",39,\"n40\",\"n41\",42,\"n43\",\"n44\",45,\"n46\",\"n47\",48,\"n49\",\"n50\",51,\"n52\",\"n53\",54,\"n55\",\"n56\",57,\"n58\",\"n59\"]}",
+   "out": {
+    "kind": "differs",
+    "bytes": 3,
+    "files": 4,
+    "names": [
+     "n1",
+     "n2",
+     "n4",
+     "n5",
+     "n7",
+     "n8",
+     "n10",
+     "n11",
+     "n13",
+     "n14",
+     "n16",
+     "n17",
+     "n19",
+     "n20",
+     "n22",
+     "n23",
+     "n25",
+     "n26",
+     "n28",
+     "n29",
+     "n31",
+     "n32",
+     "n34",
+     "n35",
+     "n37",
+     "n38",
+     "n40",
+     "n41",
+     "n43",
+     "n44",
+     "n46",
+     "n47",
+     "n49",
+     "n50",
+     "n52",
+     "n53",
+     "n55",
+     "n56",
+     "n58",
+     "n59"
+    ],
+    "filesKnown": true
+   }
+  },
+  {
+   "text": "{\"bytes\":[\"a\"],\"files\":{},\"names\":null,\"filesKnown\":[\"a\"],\"other\":{}}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":{},\"files\":[\"a\"],\"filesKnown\":1,\"other\":1}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":null,\"names\":[\"a\"],\"filesKnown\":false,\"other\":1}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":false,\"files\":1,\"names\":-5,\"filesKnown\":[\"a\",2,\"b\"],\"other\":{}}",
+   "out": null
+  },
+  {
+   "text": "{\"files\":1,\"names\":-5,\"other\":[\"a\"]}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[\"a\",2,\"b\"],\"files\":1}",
+   "out": null
+  },
+  {
+   "text": "{\"files\":false,\"names\":true,\"filesKnown\":0,\"other\":0}",
+   "out": null
+  },
+  {
+   "text": "{\"files\":[\"a\",2,\"b\"],\"names\":123456789,\"filesKnown\":false,\"other\":-5}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":null,\"files\":[],\"names\":-5,\"filesKnown\":\"7\",\"other\":-5}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":{},\"files\":123456789,\"names\":{},\"other\":false}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[],\"files\":0,\"names\":[\"a\",2,\"b\"],\"filesKnown\":-5,\"other\":123456789}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":\"7\",\"files\":0,\"names\":{},\"filesKnown\":false,\"other\":0.25}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":null,\"files\":0.25,\"names\":true,\"filesKnown\":\"7\",\"other\":[\"a\"]}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":-5,\"files\":123456789,\"names\":-5,\"filesKnown\":0,\"other\":false}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":false,\"files\":[\"a\",2,\"b\"],\"names\":[\"a\"],\"filesKnown\":123456789,\"other\":true}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":\"7\",\"files\":null,\"names\":0.25,\"filesKnown\":0,\"other\":[\"a\",2,\"b\"]}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[\"a\",2,\"b\"],\"names\":1,\"filesKnown\":[\"a\",2,\"b\"],\"other\":123456789}",
+   "out": null
+  },
+  {
+   "text": "{\"names\":\"7\",\"filesKnown\":true,\"other\":{}}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":0.25,\"files\":123456789,\"names\":[\"a\",2,\"b\"],\"other\":1}",
+   "out": {
+    "kind": "differs",
+    "bytes": 0.25,
+    "files": 123456789,
+    "names": [
+     "a",
+     "b"
+    ],
+    "filesKnown": true
+   }
+  },
+  {
+   "text": "{\"bytes\":false,\"files\":\"7\",\"names\":[],\"other\":null}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":123456789,\"filesKnown\":-5,\"other\":[\"a\"]}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":0.25,\"files\":[\"a\",2,\"b\"],\"names\":true,\"filesKnown\":123456789,\"other\":0}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":{},\"names\":0.25,\"filesKnown\":1,\"other\":true}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[],\"files\":-5,\"names\":0,\"filesKnown\":123456789,\"other\":\"7\"}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[\"a\"],\"files\":0.25,\"other\":1}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":0.25,\"files\":[],\"names\":0.25,\"other\":123456789}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":false,\"files\":0.25,\"names\":0,\"filesKnown\":true,\"other\":1}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[\"a\"],\"filesKnown\":[\"a\"],\"other\":[\"a\",2,\"b\"]}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[\"a\"],\"files\":{},\"names\":0,\"other\":-5}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":false,\"files\":0,\"names\":0.25,\"filesKnown\":[],\"other\":0}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":false,\"files\":0,\"names\":null,\"filesKnown\":[],\"other\":null}",
+   "out": null
+  },
+  {
+   "text": "{\"files\":1,\"names\":[\"a\",2,\"b\"],\"filesKnown\":-5}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":1,\"names\":{},\"other\":0.25}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[\"a\"],\"files\":123456789,\"names\":null,\"filesKnown\":{},\"other\":[\"a\",2,\"b\"]}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[\"a\"],\"files\":-5,\"names\":1,\"filesKnown\":true}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":{},\"files\":true,\"names\":-5,\"filesKnown\":1,\"other\":[]}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":false,\"files\":{},\"names\":true}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[\"a\",2,\"b\"],\"files\":\"7\",\"names\":false,\"filesKnown\":null,\"other\":[\"a\",2,\"b\"]}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":123456789,\"filesKnown\":0.25,\"other\":0.25}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[\"a\",2,\"b\"],\"files\":null,\"names\":123456789,\"filesKnown\":{},\"other\":false}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":0.25,\"files\":{},\"filesKnown\":0,\"other\":1}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[\"a\"],\"files\":[],\"names\":true,\"filesKnown\":123456789,\"other\":[]}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":null,\"files\":123456789,\"names\":false,\"filesKnown\":\"7\",\"other\":[\"a\",2,\"b\"]}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[\"a\",2,\"b\"],\"files\":0.25,\"names\":null,\"filesKnown\":-5,\"other\":0.25}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[\"a\"],\"files\":123456789,\"names\":[\"a\"],\"filesKnown\":[\"a\",2,\"b\"],\"other\":[\"a\"]}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":true,\"files\":[\"a\"],\"names\":null}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":true,\"files\":null,\"names\":123456789,\"filesKnown\":null,\"other\":0.25}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":null,\"files\":true,\"names\":true,\"filesKnown\":0,\"other\":0}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":0,\"files\":0,\"names\":true,\"other\":0.25}",
+   "out": null
+  },
+  {
+   "text": "{\"files\":true,\"names\":0,\"other\":true}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":0,\"files\":123456789,\"names\":[\"a\"],\"filesKnown\":{}}",
+   "out": {
+    "kind": "differs",
+    "bytes": 0,
+    "files": 123456789,
+    "names": [
+     "a"
+    ],
+    "filesKnown": true
+   }
+  },
+  {
+   "text": "{\"files\":null,\"names\":-5,\"filesKnown\":123456789,\"other\":123456789}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":\"7\",\"files\":1,\"names\":{}}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[\"a\",2,\"b\"],\"files\":{},\"names\":\"7\",\"filesKnown\":[\"a\"],\"other\":1}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":\"7\",\"files\":[\"a\",2,\"b\"],\"names\":1,\"filesKnown\":true,\"other\":0.25}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":false,\"files\":[],\"names\":[],\"filesKnown\":123456789,\"other\":false}",
+   "out": null
+  },
+  {
+   "text": "{\"files\":\"7\",\"filesKnown\":null,\"other\":1}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":{},\"files\":{},\"names\":{},\"other\":false}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":null,\"files\":null,\"names\":null,\"other\":0.25}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":null,\"files\":false,\"names\":-5,\"filesKnown\":{},\"other\":\"7\"}",
+   "out": null
+  },
+  {
+   "text": "{\"names\":0,\"filesKnown\":0,\"other\":0.25}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[],\"files\":-5,\"names\":123456789,\"filesKnown\":0,\"other\":[\"a\"]}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[\"a\",2,\"b\"],\"files\":0,\"names\":[\"a\",2,\"b\"],\"other\":0.25}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[],\"files\":[\"a\"],\"names\":[\"a\",2,\"b\"],\"filesKnown\":\"7\",\"other\":0}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":true,\"files\":1,\"names\":0,\"filesKnown\":{},\"other\":0}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[],\"files\":true}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":123456789,\"files\":{},\"names\":\"7\",\"filesKnown\":false,\"other\":false}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[\"a\"],\"files\":-5,\"names\":[\"a\"],\"filesKnown\":0,\"other\":\"7\"}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":0.25,\"files\":true,\"other\":\"7\"}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[\"a\"],\"files\":false,\"names\":null,\"filesKnown\":[\"a\",2,\"b\"],\"other\":1}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":-5,\"filesKnown\":0.25,\"other\":0.25}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":null,\"files\":false,\"names\":0.25,\"filesKnown\":123456789,\"other\":null}",
+   "out": null
+  },
+  {
+   "text": "{\"files\":null,\"names\":0.25,\"filesKnown\":[\"a\"],\"other\":null}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":null,\"files\":null,\"names\":true,\"filesKnown\":[\"a\",2,\"b\"],\"other\":[\"a\",2,\"b\"]}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":123456789,\"files\":null,\"names\":0,\"filesKnown\":{},\"other\":123456789}",
+   "out": null
+  },
+  {
+   "text": "{\"files\":-5,\"names\":[\"a\",2,\"b\"],\"filesKnown\":0,\"other\":true}",
+   "out": null
+  },
+  {
+   "text": "{\"files\":123456789,\"names\":null,\"filesKnown\":0.25,\"other\":-5}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":1,\"files\":true,\"names\":false,\"filesKnown\":1,\"other\":123456789}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[\"a\",2,\"b\"],\"files\":0,\"names\":[\"a\"],\"other\":1}",
+   "out": null
+  },
+  {
+   "text": "{\"bytes\":[\"a\"],\"files\":\"7\",\"names\":[],\"filesKnown\":\"7\",\"other\":123456789}",
+   "out": null
+  }
+ ],
+ "checks": [
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "null",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "null",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "null",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "listing",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "listing",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "listing",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "throws",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "throws",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "throws",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "empty-throw",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "empty-throw",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "empty-throw",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "",
+   "fetch": "null",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "",
+   "fetch": "null",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "",
+   "fetch": "null",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "",
+   "fetch": "listing",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "",
+   "fetch": "listing",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "",
+   "fetch": "listing",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "",
+   "fetch": "throws",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "",
+   "fetch": "throws",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "",
+   "fetch": "throws",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "",
+   "fetch": "empty-throw",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "",
+   "fetch": "empty-throw",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "",
+   "fetch": "empty-throw",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "null",
+   "compare": "differs",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch"
+   ],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "null",
+   "compare": "zero",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch"
+   ],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "null",
+   "compare": "throws",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch"
+   ],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "listing",
+   "compare": "differs",
+   "result": {
+    "kind": "differs",
+    "bytes": 2097152,
+    "files": 31,
+    "names": [
+     "rex_/a.pac"
+    ],
+    "filesKnown": true
+   },
+   "calls": [
+    "fetch",
+    "compare 9,9"
+   ],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "listing",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [
+    "fetch",
+    "compare 9,9"
+   ],
+   "logs": []
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "listing",
+   "compare": "throws",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch",
+    "compare 9,9"
+   ],
+   "logs": [
+    "the room's SD card listing could not be compared: Error: Error: the listing is of another card"
+   ]
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "throws",
+   "compare": "differs",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch"
+   ],
+   "logs": [
+    "the room's SD card listing could not be fetched: Error: network"
+   ]
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "throws",
+   "compare": "zero",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch"
+   ],
+   "logs": [
+    "the room's SD card listing could not be fetched: Error: network"
+   ]
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "throws",
+   "compare": "throws",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch"
+   ],
+   "logs": [
+    "the room's SD card listing could not be fetched: Error: network"
+   ]
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "empty-throw",
+   "compare": "differs",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch"
+   ],
+   "logs": [
+    "the room's SD card listing could not be fetched: Error"
+   ]
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "empty-throw",
+   "compare": "zero",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch"
+   ],
+   "logs": [
+    "the room's SD card listing could not be fetched: Error"
+   ]
+  },
+  {
+   "own": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "empty-throw",
+   "compare": "throws",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch"
+   ],
+   "logs": [
+    "the room's SD card listing could not be fetched: Error"
+   ]
+  },
+  {
+   "own": null,
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "null",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "null",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "null",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "listing",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "listing",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "listing",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "throws",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "throws",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "throws",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "empty-throw",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "empty-throw",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "empty-throw",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "",
+   "fetch": "null",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "",
+   "fetch": "null",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "",
+   "fetch": "null",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "",
+   "fetch": "listing",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "",
+   "fetch": "listing",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "",
+   "fetch": "listing",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "",
+   "fetch": "throws",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "",
+   "fetch": "throws",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "",
+   "fetch": "throws",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "",
+   "fetch": "empty-throw",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "",
+   "fetch": "empty-throw",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "",
+   "fetch": "empty-throw",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "null",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "null",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "null",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "listing",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "listing",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "listing",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "throws",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "throws",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "throws",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "empty-throw",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "empty-throw",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": null,
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "empty-throw",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "null",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "null",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "null",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "listing",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "listing",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "listing",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "throws",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "throws",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "throws",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "empty-throw",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "empty-throw",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "empty-throw",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "",
+   "fetch": "null",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "",
+   "fetch": "null",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "",
+   "fetch": "null",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "",
+   "fetch": "listing",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "",
+   "fetch": "listing",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "",
+   "fetch": "listing",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "",
+   "fetch": "throws",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "",
+   "fetch": "throws",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "",
+   "fetch": "throws",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "",
+   "fetch": "empty-throw",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "",
+   "fetch": "empty-throw",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "",
+   "fetch": "empty-throw",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "null",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "null",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "null",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "listing",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "listing",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "listing",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "throws",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "throws",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "throws",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "empty-throw",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "empty-throw",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "empty-throw",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "null",
+   "compare": "differs",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch"
+   ],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "null",
+   "compare": "zero",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch"
+   ],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "null",
+   "compare": "throws",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch"
+   ],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "listing",
+   "compare": "differs",
+   "result": {
+    "kind": "differs",
+    "bytes": 2097152,
+    "files": 31,
+    "names": [
+     "rex_/a.pac"
+    ],
+    "filesKnown": true
+   },
+   "calls": [
+    "fetch",
+    "compare 9,9"
+   ],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "listing",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [
+    "fetch",
+    "compare 9,9"
+   ],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "listing",
+   "compare": "throws",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch",
+    "compare 9,9"
+   ],
+   "logs": [
+    "the room's SD card listing could not be compared: Error: Error: the listing is of another card"
+   ]
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "throws",
+   "compare": "differs",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch"
+   ],
+   "logs": [
+    "the room's SD card listing could not be fetched: Error: network"
+   ]
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "throws",
+   "compare": "zero",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch"
+   ],
+   "logs": [
+    "the room's SD card listing could not be fetched: Error: network"
+   ]
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "throws",
+   "compare": "throws",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch"
+   ],
+   "logs": [
+    "the room's SD card listing could not be fetched: Error: network"
+   ]
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "empty-throw",
+   "compare": "differs",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch"
+   ],
+   "logs": [
+    "the room's SD card listing could not be fetched: Error"
+   ]
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "empty-throw",
+   "compare": "zero",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch"
+   ],
+   "logs": [
+    "the room's SD card listing could not be fetched: Error"
+   ]
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fetch": "empty-throw",
+   "compare": "throws",
+   "result": {
+    "kind": "unknown"
+   },
+   "calls": [
+    "fetch"
+   ],
+   "logs": [
+    "the room's SD card listing could not be fetched: Error"
+   ]
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "",
+   "fetch": "null",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "",
+   "fetch": "null",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "",
+   "fetch": "null",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "",
+   "fetch": "listing",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "",
+   "fetch": "listing",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "",
+   "fetch": "listing",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "",
+   "fetch": "throws",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "",
+   "fetch": "throws",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "",
+   "fetch": "throws",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "",
+   "fetch": "empty-throw",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "",
+   "fetch": "empty-throw",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "",
+   "fetch": "empty-throw",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "null",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "null",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "null",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "listing",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "listing",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "listing",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "throws",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "throws",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "throws",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "empty-throw",
+   "compare": "differs",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "empty-throw",
+   "compare": "zero",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  },
+  {
+   "own": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "room": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "fetch": "empty-throw",
+   "compare": "throws",
+   "result": {
+    "kind": "same"
+   },
+   "calls": [],
+   "logs": []
+  }
+ ],
+ "tools": [
+  {
+   "call": "read",
+   "mode": "root",
+   "root": "abcdef01234567890123456789012345678901234567890123456789abcdef12",
+   "listing": "listing Ã©\u0000Ã¿sdhash -i root -u C:\\User Folder\\Ã© -l <file>"
+  },
+  {
+   "call": "read",
+   "mode": "nolisting",
+   "error": "ENOENT: no such file or directory, open '<tmp>\\brawl-online-sd-listing-<uuid>.bin'",
+   "code": "ENOENT"
+  },
+  {
+   "call": "read",
+   "mode": "badroot",
+   "error": "node sdhash: no root in \"no root here: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"",
+   "code": null
+  },
+  {
+   "call": "read",
+   "mode": "shortroot",
+   "error": "node sdhash: no root in \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaag\"",
+   "code": null
+  },
+  {
+   "call": "read",
+   "mode": "fail-err",
+   "error": "node sdhash: eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee éé ffffffffffffffffffffffffffffffffffffffffffffff",
+   "code": null
+  },
+  {
+   "call": "read",
+   "mode": "fail-out",
+   "error": "node sdhash: only out",
+   "code": null
+  },
+  {
+   "call": "read",
+   "mode": "fail-none",
+   "error": "node sdhash: exit code 5",
+   "code": null
+  },
+  {
+   "call": "compare",
+   "mode": "answer",
+   "listing": [
+    1,
+    2,
+    3
+   ],
+   "result": {
+    "kind": "differs",
+    "bytes": 3,
+    "files": 2,
+    "names": [
+     "sdcompare",
+     "-i",
+     "answer",
+     "-u",
+     "C:\\User Folder\\é",
+     "-l",
+     "<file>",
+     "-r",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "-n",
+     "50"
+    ],
+    "filesKnown": true
+   }
+  },
+  {
+   "call": "compare",
+   "mode": "answer",
+   "listing": [
+    0
+   ],
+   "result": {
+    "kind": "differs",
+    "bytes": 1,
+    "files": 2,
+    "names": [
+     "sdcompare",
+     "-i",
+     "answer",
+     "-u",
+     "C:\\User Folder\\é",
+     "-l",
+     "<file>",
+     "-r",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "-n",
+     "50"
+    ],
+    "filesKnown": false
+   }
+  },
+  {
+   "call": "compare",
+   "mode": "answer",
+   "listing": [],
+   "result": {
+    "kind": "differs",
+    "bytes": 0,
+    "files": 2,
+    "names": [
+     "sdcompare",
+     "-i",
+     "answer",
+     "-u",
+     "C:\\User Folder\\é",
+     "-l",
+     "<file>",
+     "-r",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "-n",
+     "50"
+    ],
+    "filesKnown": true
+   }
+  },
+  {
+   "call": "compare",
+   "mode": "many",
+   "listing": [
+    1,
+    2,
+    3
+   ],
+   "result": {
+    "kind": "differs",
+    "bytes": 5,
+    "files": 80,
+    "names": [
+     "f1",
+     "f2",
+     "f3",
+     "f4",
+     "f5",
+     "f6",
+     "f8",
+     "f9",
+     "f10",
+     "f11",
+     "f12",
+     "f13",
+     "f15",
+     "f16",
+     "f17",
+     "f18",
+     "f19",
+     "f20",
+     "f22",
+     "f23",
+     "f24",
+     "f25",
+     "f26",
+     "f27",
+     "f29",
+     "f30",
+     "f31",
+     "f32",
+     "f33",
+     "f34",
+     "f36",
+     "f37",
+     "f38",
+     "f39",
+     "f40",
+     "f41",
+     "f43",
+     "f44",
+     "f45",
+     "f46",
+     "f47",
+     "f48",
+     "f50",
+     "f51",
+     "f52",
+     "f53",
+     "f54",
+     "f55",
+     "f57",
+     "f58"
+    ],
+    "filesKnown": true
+   }
+  },
+  {
+   "call": "compare",
+   "mode": "many",
+   "listing": [
+    0
+   ],
+   "result": {
+    "kind": "differs",
+    "bytes": 5,
+    "files": 80,
+    "names": [
+     "f1",
+     "f2",
+     "f3",
+     "f4",
+     "f5",
+     "f6",
+     "f8",
+     "f9",
+     "f10",
+     "f11",
+     "f12",
+     "f13",
+     "f15",
+     "f16",
+     "f17",
+     "f18",
+     "f19",
+     "f20",
+     "f22",
+     "f23",
+     "f24",
+     "f25",
+     "f26",
+     "f27",
+     "f29",
+     "f30",
+     "f31",
+     "f32",
+     "f33",
+     "f34",
+     "f36",
+     "f37",
+     "f38",
+     "f39",
+     "f40",
+     "f41",
+     "f43",
+     "f44",
+     "f45",
+     "f46",
+     "f47",
+     "f48",
+     "f50",
+     "f51",
+     "f52",
+     "f53",
+     "f54",
+     "f55",
+     "f57",
+     "f58"
+    ],
+    "filesKnown": true
+   }
+  },
+  {
+   "call": "compare",
+   "mode": "many",
+   "listing": [],
+   "result": {
+    "kind": "differs",
+    "bytes": 5,
+    "files": 80,
+    "names": [
+     "f1",
+     "f2",
+     "f3",
+     "f4",
+     "f5",
+     "f6",
+     "f8",
+     "f9",
+     "f10",
+     "f11",
+     "f12",
+     "f13",
+     "f15",
+     "f16",
+     "f17",
+     "f18",
+     "f19",
+     "f20",
+     "f22",
+     "f23",
+     "f24",
+     "f25",
+     "f26",
+     "f27",
+     "f29",
+     "f30",
+     "f31",
+     "f32",
+     "f33",
+     "f34",
+     "f36",
+     "f37",
+     "f38",
+     "f39",
+     "f40",
+     "f41",
+     "f43",
+     "f44",
+     "f45",
+     "f46",
+     "f47",
+     "f48",
+     "f50",
+     "f51",
+     "f52",
+     "f53",
+     "f54",
+     "f55",
+     "f57",
+     "f58"
+    ],
+    "filesKnown": true
+   }
+  },
+  {
+   "call": "compare",
+   "mode": "zero",
+   "listing": [
+    1,
+    2,
+    3
+   ],
+   "result": {
+    "kind": "differs",
+    "bytes": 0,
+    "files": 0,
+    "names": [],
+    "filesKnown": true
+   }
+  },
+  {
+   "call": "compare",
+   "mode": "zero",
+   "listing": [
+    0
+   ],
+   "result": {
+    "kind": "differs",
+    "bytes": 0,
+    "files": 0,
+    "names": [],
+    "filesKnown": true
+   }
+  },
+  {
+   "call": "compare",
+   "mode": "zero",
+   "listing": [],
+   "result": {
+    "kind": "differs",
+    "bytes": 0,
+    "files": 0,
+    "names": [],
+    "filesKnown": true
+   }
+  },
+  {
+   "call": "compare",
+   "mode": "junk",
+   "listing": [
+    1,
+    2,
+    3
+   ],
+   "error": "node sdcompare: unreadable answer \"not json jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj\""
+  },
+  {
+   "call": "compare",
+   "mode": "junk",
+   "listing": [
+    0
+   ],
+   "error": "node sdcompare: unreadable answer \"not json jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj\""
+  },
+  {
+   "call": "compare",
+   "mode": "junk",
+   "listing": [],
+   "error": "node sdcompare: unreadable answer \"not json jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj\""
+  },
+  {
+   "call": "compare",
+   "mode": "refuse",
+   "listing": [
+    1,
+    2,
+    3
+   ],
+   "error": "node sdcompare: Error: the listing is of another card"
+  },
+  {
+   "call": "compare",
+   "mode": "refuse",
+   "listing": [
+    0
+   ],
+   "error": "node sdcompare: Error: the listing is of another card"
+  },
+  {
+   "call": "compare",
+   "mode": "refuse",
+   "listing": [],
+   "error": "node sdcompare: Error: the listing is of another card"
+  },
+  {
+   "call": "read",
+   "mode": "missing",
+   "error": "spawn <tmp>\\no-such-tool\\DolphinTool.exe ENOENT",
+   "code": "ENOENT"
+  },
+  {
+   "call": "compare",
+   "mode": "missing",
+   "error": "spawn <tmp>\\no-such-tool\\DolphinTool.exe ENOENT",
+   "code": "ENOENT"
+  }
+ ],
+ "scratchLeft": 0
+}

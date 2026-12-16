@@ -1,10 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import React from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { CursorPage } from "./use_cursor_pages";
-import { isRateLimited, MAX_RATE_LIMIT_RETRIES, retryDelayMs, useCursorPages } from "./use_cursor_pages";
+import {
+  isRateLimited,
+  MAX_RATE_LIMIT_RETRIES,
+  REFRESH_MIN_MS,
+  retryDelayMs,
+  useCursorPages,
+} from "./use_cursor_pages";
 
 /** Rows 0..n-1 in pages of `size`; the cursor is the next row's index. Records every call. */
 function fakeServer(n: number, size: number) {
@@ -177,6 +183,50 @@ describe("rate-limit backoff", () => {
       rows = [2, 1, 0];
       const { result } = await visit(refresh, key);
       await waitFor(() => expect(result.current.items).toEqual(refresh ? [2, 1, 0] : [1, 0]));
+    }
+  });
+
+  it("with refresh, a focus reads the first page alone: the same keeps every page, another starts from it", async () => {
+    let first = 0;
+    const calls: (string | undefined)[] = [];
+    // Pages of two rows, newest first; `first` rows came since.
+    const fetchPage = async (cursor: string | undefined): Promise<CursorPage<number>> => {
+      calls.push(cursor);
+      const start = cursor ? Number(cursor) : 0;
+      const items = [start, start + 1].map((i) => first - i);
+      return { items, next: start + 2 < 6 ? String(start + 2) : null };
+    };
+    const now = vi.spyOn(Date, "now");
+    let clock = 1_000_000;
+    now.mockImplementation(() => clock);
+    try {
+      const { result } = renderHook(() => useCursorPages({ queryKey: ["t-focus"], fetchPage, refresh: true }), {
+        wrapper: wrapper(),
+      });
+      await waitFor(() => expect(result.current.items).toEqual([0, -1]));
+      act(() => result.current.loadMore());
+      await waitFor(() => expect(result.current.items).toEqual([0, -1, -2, -3]));
+      expect(calls).toEqual([undefined, "2"]);
+
+      // Focused again at once: not looked at (REFRESH_MIN_MS).
+      act(() => void window.dispatchEvent(new Event("focus")));
+      expect(calls).toEqual([undefined, "2"]);
+
+      // Later, nothing new: the first page alone is read, and both pages stay.
+      clock += REFRESH_MIN_MS;
+      act(() => void window.dispatchEvent(new Event("focus")));
+      await waitFor(() => expect(calls).toEqual([undefined, "2", undefined]));
+      expect(result.current.items).toEqual([0, -1, -2, -3]);
+
+      // A new row: the list starts again from the new first page.
+      first = 1;
+      clock += REFRESH_MIN_MS;
+      act(() => void window.dispatchEvent(new Event("focus")));
+      await waitFor(() => expect(result.current.items).toEqual([1, 0]));
+      expect(calls).toEqual([undefined, "2", undefined, undefined]);
+      expect(result.current.hasMore).toBe(true);
+    } finally {
+      now.mockRestore();
     }
   });
 

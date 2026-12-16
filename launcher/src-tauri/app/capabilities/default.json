@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The launcher's own page (app://launcher/) in the main window: the two commands its bridge calls",
+  "windows": ["main"],
+  "remote": { "urls": ["app://launcher", "app://launcher/*"] },
+  "permissions": ["allow-ipc-invoke", "allow-ipc-send"]
+}

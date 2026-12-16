@@ -122,7 +122,7 @@ export const ReplayVersionDialog = () => {
       setProgress(null);
       return;
     }
-    return window.electron.dolphin.onEvent(DolphinEventType.PPLUS_PREPARE_PROGRESS, (e) => {
+    return window.launcher.dolphin.onEvent(DolphinEventType.PPLUS_PREPARE_PROGRESS, (e) => {
       if (e.release === view.release) {
         setProgress({ phase: e.phase, current: e.current, total: e.total });
       }
@@ -142,7 +142,7 @@ export const ReplayVersionDialog = () => {
 
   if (view.kind === "ask") {
     const chooseFolder = async () => {
-      const result = await window.electron.common.showOpenDialog({
+      const result = await window.launcher.common.showOpenDialog({
         title: Messages.chooseFolderTitle(version),
         properties: ["openDirectory"],
       });
@@ -290,7 +290,7 @@ export const ReplayVersionDialog = () => {
  * of the dialog, for screenshots of states that are hard to reach (rendering, errors).
  */
 export function installReplayVersionDialogPreview() {
-  if (!window.electron.bootstrap.testMode) {
+  if (!window.launcher.bootstrap.testMode) {
     return;
   }
   const w = window as unknown as { __brawlTest?: Record<string, unknown> };

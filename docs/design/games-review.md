@@ -150,13 +150,13 @@ named after the mod, and mm checks a build's lists and a room's ruleset against 
   - It does **not** record the card root, the `pf/` files or the plugin version.
 
 **What's wrong with mod replays:**
-- **The Replays list** indexes `pplusRelease`, not `gameBuild` (`replay_format.ts:410`). So a mod replay shows P+'s
+- **The Replays list** indexes `pplusRelease`, not `gameBuild` (`replay_format.rs`). So a mod replay shows P+'s
   character and stage names, may carry a "Project+ vX" label, and isn't filtered by the chips.
 - **Stage names everywhere use P+'s table** (Discord, replays, highlights, spectate). For example, Cobalt's 0x07
   (Dive to the Heart) shows as "Kongo Jungle".
 - **A mod replay without the mod installed** is "unplayable", and the dialog has OK only. It offers no download,
   even when the catalog has the mod.
-- **Opening a `.brep` from Explorer** (`main/main.ts:466-475`) skips the release check and boots P+'s card.
+- **Opening a `.brep` from Explorer** (the launcher's file-open handling) skips the release check and boots P+'s card.
 - **Not tested end to end:** `mod_suite.py` doesn't include `test_replay.py`.
 
 **Machine games have no replays.** `MachineSession` keeps only a 16,384-frame ring of inputs for joiners and desync
@@ -178,7 +178,7 @@ reports. No document decides against them; they just aren't built. What it would
   in the catalog's `releases` and got beside the game for its replays, retired entries and shared Ranked ladders in
   mm's table. What follows is the state before it.
 - **Catalog mods (before): not solved.**
-  - An update rewrites `sd.raw` in place and deletes the old launcher file (`dolphin/games/games.ts:339-342`).
+  - An update rewrites `sd.raw` in place and deletes the old launcher file (`dolphin_games/src/games.rs`).
   - The catalog has one entry per game, with no field for older releases, although the store already keeps every
     `<id>/<release>/` folder.
   - mm's games table names a release by its id (`cobalt-1.34`). A new release is a new id with an empty ladder.
@@ -243,7 +243,7 @@ Raturdays already ships BETA builds. Without this, its replays go stale with eve
 
 **Quirks:**
 - **"Delete locally" on an adopted copy** (your own mod folder that matched the catalog) deletes your own launcher
-  file and sd.raw from that folder (`dolphin/games/games.ts:745-751`, main). That is by design, but nothing says so.
+  file and sd.raw from that folder (`dolphin_games/src/games.rs`). That is by design, but nothing says so.
 - **Play offline writes to the SD card.** A mod that saves settings or replays there changes the card's root.
   Everyone else's Play stops matching that player, and only Delete + download fixes it.
 - **The catalog changing while the page is open splits the queue.** Players match the release the page read.
@@ -252,7 +252,7 @@ Raturdays already ships BETA builds. Without this, its replays go stale with eve
   items come back, as in bug #461. That is worth a log alert.
 - **Saves above 128 entries, 4 MB packed or 32 MB are not sent.** Pack v2 needs the server deploy (74f709d8c).
 - **Likely: card-only Brawl mods get vanilla Brawl's 7 recommended codes on.** That includes Boot to CSS and the
-  Global Netplay Settings (`mods_manager.ts buildCodes`). They could clash with the card's own codes. No card-only
+  Global Netplay Settings (`mods_manager` `build_codes`). They could clash with the card's own codes. No card-only
   game is published yet.
 - **Not built** (`play-anything.md` section 0):
   - boot-to-CSS check at publish

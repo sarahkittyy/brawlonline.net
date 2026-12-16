@@ -1,0 +1,8950 @@
+{
+ "combineBuildHash": [
+  {
+   "parts": {
+    "disc": "",
+    "launcher": "",
+    "sd": true,
+    "codes": "/codes/RSBE01.gct|/codes/gc.txt"
+   },
+   "hash": "9a3b48101a91a622ffb99d73e39e60f658f960a28d186bcc5715f0080b01ef54"
+  },
+  {
+   "parts": {
+    "disc": "d2dd601d7848b1a07af6750b6c485d21a9256eda6e96480e4611b88189ef9997",
+    "launcher": null,
+    "sd": true,
+    "codes": null
+   },
+   "hash": "910dfaf6ec0a20fdf234fed2d28b961370b34d4ee0bdcdc7594ffef1c82872b1"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": "x",
+    "sd": true,
+    "codes": "/x.gct|-",
+    "sdCard": "f47623a01b236c99a6ce5b128a1ee2e6b9cf735bb0b16c6fb1120f4a45bc9f8c"
+   },
+   "hash": "e492447cab69a38536db9ee5874fcdb8c943ad8b79df7efb7d2b3d349c6662c3"
+  },
+  {
+   "parts": {
+    "disc": "d2dd601d7848b1a07af6750b6c485d21a9256eda6e96480e4611b88189ef9997",
+    "launcher": null,
+    "sd": true,
+    "sdCard": "7a83a441e61973106e6e559058cbafa2123d221db0503c7000680de351206cc6"
+   },
+   "hash": "910dfaf6ec0a20fdf234fed2d28b961370b34d4ee0bdcdc7594ffef1c82872b1"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": null,
+    "sd": true,
+    "codes": "/x.gct|-"
+   },
+   "hash": "5a340ba702ded8ae511624cf3187b9738ad8a31eabc54d9ec40a2c81d8e09841"
+  },
+  {
+   "parts": {
+    "disc": "8899d818977d6aa2246692996dcc5940bf42b589",
+    "launcher": "766f4a1a2a3cb3f6530e28de2e6855104049738ace361b52a42a333010585fbb",
+    "sd": false,
+    "codes": "日本|-"
+   },
+   "hash": "fa1e3071c546b41bc66b56e1b92373837fea8f9d9cf14c2f8543b30b9db3be9a"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": null,
+    "sd": true,
+    "sdCard": null
+   },
+   "hash": "6fc07dc80c37023151633576191305e88d943fdc0118d84791aa6b0449912245"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": "40270aba83efa1548cf046f972a96e7f239c5405de47666b153f20930db2c012",
+    "sd": true
+   },
+   "hash": "8b0061ca250df5e8b3f476611f7587307fdd34e92d4915ff10c2b42e3a0aa0c9"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": "x",
+    "sd": true
+   },
+   "hash": "90db234a5604365485f765ad51347db61fa595e3bee9211d662f2406784ce18f"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": "x",
+    "sd": false,
+    "codes": null,
+    "sdCard": null
+   },
+   "hash": "f089fa9dffbf9cca3c9a48ffbfc73ff5bbfc8025a01cf5425abd22d974137b97"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": "",
+    "sd": false
+   },
+   "hash": "956187d98fef0f15edf1c92d06ee78d6b05b179d94c3a6f58ee351c9f7ac54ce"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": "87e1b9d421b9f517e9ae808238a720529c91a134721f21e21f33dbaccfc365d3",
+    "sd": false,
+    "codes": "/codes/RSBE01.gct|/codes/gc.txt",
+    "sdCard": null
+   },
+   "hash": "0aee79dc7cc4cf8e8f44ec9614751b78d564b374ce9909e9c191b421d5b18fef"
+  },
+  {
+   "parts": {
+    "disc": "d2dd601d7848b1a07af6750b6c485d21a9256eda6e96480e4611b88189ef9997",
+    "launcher": null,
+    "sd": false,
+    "codes": "/codes/RSBE01.gct|/codes/gc.txt"
+   },
+   "hash": "919a5c9566be6687986d8e4208f34d3259be523344b9d2ca4b37b23d342851ab"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": "",
+    "sd": false
+   },
+   "hash": "afc204ae3f93e9ccd92b6e490ed4a11a7280566402bc063c237943d15771fe4c"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": "x",
+    "sd": true,
+    "codes": "/x.gct|-"
+   },
+   "hash": "9fd538d9b086c9f1d140006dfbb9777ef49d07a358eca4d070e1cb0b5948edab"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": "11874a6eee6bf750a8d55770cf056c7cd1773123162e04a44e488589e3fe90f0",
+    "sd": false,
+    "codes": ""
+   },
+   "hash": "34e2a13221dca096dff1edb64c069863d658bd8cce05d77db8d99606acb7b22e"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": "e2f29e3df57cb3b6d2cdea5c7f36617394b0e006c0090c17dc83cf2fa22fb6f3",
+    "sd": true,
+    "codes": "/x.gct|-"
+   },
+   "hash": "cd9cd3df30c36bd13b18bfd91d62f32d51bb1cc222bb47b83549c36255095b0c"
+  },
+  {
+   "parts": {
+    "disc": "8899d818977d6aa2246692996dcc5940bf42b589",
+    "launcher": null,
+    "sd": true,
+    "codes": "/x.gct|-",
+    "sdCard": null
+   },
+   "hash": "d1c653a43b1cec133abf0e5d5c203afdb61b2e5df0ef4ee3a3848e7fac081fb5"
+  },
+  {
+   "parts": {
+    "disc": "8899d818977d6aa2246692996dcc5940bf42b589",
+    "launcher": "",
+    "sd": false
+   },
+   "hash": "c1bfa7e1cd7c81ed513fb608ec881280672ad1fee3985d7acbb6ec0ca27e0852"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": null,
+    "sd": true,
+    "codes": ""
+   },
+   "hash": "5e0ebe11faffcad0732b374049a56ccf7ff4631861e16747dba51e78aec07f59"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": "a286da0e72a64225f78afce4c6d5a914d00eff523edb59aeda401c990e156ce0",
+    "sd": true,
+    "codes": null,
+    "sdCard": "688e5d28b9ea452fa3823a8ab2575e3d4b9862f0aa0b72e90506fdea1c500d3f"
+   },
+   "hash": "c5f7b6f408d31104cde565a08b5392c49a3265333fff71d65c22cba6777d099f"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": "x",
+    "sd": true,
+    "codes": "",
+    "sdCard": "f54b4b1fd1a3d998aeef29e2a1bf8e36270493f058179dbfeec5f22e46c22a0f"
+   },
+   "hash": "0c7672f94bf8458b355ac767c26befa9b7fec4c7e77f1bd3bfac76221c342412"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": null,
+    "sd": false
+   },
+   "hash": "9e89a49e714ddf0cba9be8687b8c0a14568b0ddf2951c65f2be712bc4fa3c88b"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": "x",
+    "sd": false,
+    "codes": "日本|-"
+   },
+   "hash": "2364d5e40c2fc4e776a5934964302e5e4ddec7c9dd79e86d62de763136499837"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": "32b39cb323bba12a68398b8ca23284120fba66e96f080b964394d51a6228b569",
+    "sd": true
+   },
+   "hash": "a27eb544d957d7cdc31f799a5aff8cc5d00a3d4bc2f53905f86d184e2b50fbab"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": "5ef8af10487ef5ea2eed0338c7c12f8f0561d104252a78eb5977f68ffa791c3d",
+    "sd": false
+   },
+   "hash": "2c79a8b8309736660613c9a4519a4684e7cb8e0d5f06584452fff385c9a8ca04"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": null,
+    "sd": false,
+    "codes": null
+   },
+   "hash": "ea0bd87da8f90e3071409ec4ccf6f0fa382c2c2a55ec494c5df41f2030d7e47b"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": "d5ab9e01a05204b81eea96b93be3827f11887c97cdb448972fed6ce644d57e2a",
+    "sd": true,
+    "codes": "/x.gct|-"
+   },
+   "hash": "76611249cd6ebdf44c8c1e07b99eaab3878cf8d0157114b450b52f609f2c0be4"
+  },
+  {
+   "parts": {
+    "disc": "8899d818977d6aa2246692996dcc5940bf42b589",
+    "launcher": null,
+    "sd": true,
+    "codes": "/codes/RSBE01.gct|/codes/gc.txt",
+    "sdCard": "81bb3d52b93178431ff4607ed3b0479d6f3db2c123adcc9e51192e0e914de10e"
+   },
+   "hash": "4eb6ab2da1e50f06679a19621f83984e03412717578f978a6f1320f2560a9ee3"
+  },
+  {
+   "parts": {
+    "disc": "8899d818977d6aa2246692996dcc5940bf42b589",
+    "launcher": "x",
+    "sd": false
+   },
+   "hash": "93b97e597fa1301a931b02d7c118efce6fdb0fee6a31b704f36749d8198e4409"
+  },
+  {
+   "parts": {
+    "disc": "d2dd601d7848b1a07af6750b6c485d21a9256eda6e96480e4611b88189ef9997",
+    "launcher": "e740e89a8a9847639c8aca526e9e9e047da120d64002283a443fdcb7138c0860",
+    "sd": true,
+    "codes": "日本|-"
+   },
+   "hash": "c3b91b21e433471cc8edc780e1fd6e2796f3ecbb0c60713918086b5400950138"
+  },
+  {
+   "parts": {
+    "disc": "8899d818977d6aa2246692996dcc5940bf42b589",
+    "launcher": null,
+    "sd": false,
+    "codes": "/codes/RSBE01.gct|/codes/gc.txt"
+   },
+   "hash": "e52759d3a69aca6e305471c1a9cc5b3f88eaa642bcc98cbcb85a8d723f0fc92f"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": "0c2ad9a36a8b3b5c80d7519aba57ad7817ef8213ee23860e56bbebfc21363b97",
+    "sd": true,
+    "codes": "/codes/RSBE01.gct|/codes/gc.txt"
+   },
+   "hash": "5539757b21a14f06d8b06f197d6b8308fd39b53d83aa94cc7b295e20a652b983"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": null,
+    "sd": false
+   },
+   "hash": "9e89a49e714ddf0cba9be8687b8c0a14568b0ddf2951c65f2be712bc4fa3c88b"
+  },
+  {
+   "parts": {
+    "disc": "d2dd601d7848b1a07af6750b6c485d21a9256eda6e96480e4611b88189ef9997",
+    "launcher": null,
+    "sd": false,
+    "codes": "/x.gct|-"
+   },
+   "hash": "b07eeed5b375d60b13fbdc3c4d78547d194dc83224e708908b51a7d8a1226753"
+  },
+  {
+   "parts": {
+    "disc": "d2dd601d7848b1a07af6750b6c485d21a9256eda6e96480e4611b88189ef9997",
+    "launcher": "x",
+    "sd": false,
+    "codes": "/codes/RSBE01.gct|/codes/gc.txt"
+   },
+   "hash": "b9d5dcae7510d4690900db65009648b681fccf55e73507e826d8fbb980463534"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": null,
+    "sd": true
+   },
+   "hash": "6f700d6dedff41074343ec4d303f28af7071f5a049c0751fa8ac5fe02817d4c8"
+  },
+  {
+   "parts": {
+    "disc": "d2dd601d7848b1a07af6750b6c485d21a9256eda6e96480e4611b88189ef9997",
+    "launcher": null,
+    "sd": true,
+    "codes": "/x.gct|-"
+   },
+   "hash": "eab37bb727ecf49bbc004cba7e2afc7a5591f2c08ce650d4e2af20b5f5587c6e"
+  },
+  {
+   "parts": {
+    "disc": "8899d818977d6aa2246692996dcc5940bf42b589",
+    "launcher": "5384502b97156b5545584eceb3e6849c641f82255fea927a82b294ee5ff446b6",
+    "sd": true
+   },
+   "hash": "a5c914c7e6a3eb6320456845a66c6884bee1a4d7cfb51de780cd94d1464638b8"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": null,
+    "sd": true,
+    "codes": null,
+    "sdCard": "3ea1dab185186316266592595f5624f3ef9a561394c39de4228e416a480cc608"
+   },
+   "hash": "5e0ebe11faffcad0732b374049a56ccf7ff4631861e16747dba51e78aec07f59"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": null,
+    "sd": false,
+    "codes": null
+   },
+   "hash": "ea0bd87da8f90e3071409ec4ccf6f0fa382c2c2a55ec494c5df41f2030d7e47b"
+  },
+  {
+   "parts": {
+    "disc": "8899d818977d6aa2246692996dcc5940bf42b589",
+    "launcher": null,
+    "sd": true,
+    "codes": "日本|-"
+   },
+   "hash": "69e8095ff0b22c368082c13342f28d9ddcff4ecd7575dda75881494730160738"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": null,
+    "sd": true,
+    "codes": null
+   },
+   "hash": "6fc07dc80c37023151633576191305e88d943fdc0118d84791aa6b0449912245"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": null,
+    "sd": true
+   },
+   "hash": "5e0ebe11faffcad0732b374049a56ccf7ff4631861e16747dba51e78aec07f59"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": null,
+    "sd": true,
+    "sdCard": null
+   },
+   "hash": "d63a159910bcac9b61d1fd22d74924de60c388e1647d697188b747c96a84a8d3"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": null,
+    "sd": false,
+    "codes": "",
+    "sdCard": "2b5ef7e671b2b9ab2fcfbd4213a8e75aa55b6e9b46cd0b8edd94ba7b49d3fef9"
+   },
+   "hash": "20d475cb3b1f6ff8d2b2eb0cd9a4535664523c7978e50d0ae7a0780ab51dc751"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": "",
+    "sd": true
+   },
+   "hash": "1641e61d1ca31932bd1ba4ccc212809388aa1a4d0b310b569633427aa296e61d"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": null,
+    "sd": false,
+    "codes": "/x.gct|-",
+    "sdCard": null
+   },
+   "hash": "7ba7d69651c5cd905355b1a19e970c8ed167dc966cc95460546b9e05a74e0be4"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": null,
+    "sd": true,
+    "sdCard": null
+   },
+   "hash": "6fc07dc80c37023151633576191305e88d943fdc0118d84791aa6b0449912245"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": "79adb9925fc4b0e4131c6a5bf3dc46582c599447b151df8ecdd673b50f695af0",
+    "sd": false
+   },
+   "hash": "fa2432159342651b605cefb8455afa6063c63b26753431ba249e1a5eb3435a13"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": "x",
+    "sd": false
+   },
+   "hash": "2eea2b1f242b5cb14e0a79a2f7ab63805ae9fee64d65e82531619a956ec2a0fb"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": null,
+    "sd": false,
+    "sdCard": "c1a481377cf4922fe8e08bd59425088ad4713e43f4e18a5792578ba8f07d7709"
+   },
+   "hash": "9e89a49e714ddf0cba9be8687b8c0a14568b0ddf2951c65f2be712bc4fa3c88b"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": null,
+    "sd": true
+   },
+   "hash": "d63a159910bcac9b61d1fd22d74924de60c388e1647d697188b747c96a84a8d3"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": "",
+    "sd": true,
+    "codes": null
+   },
+   "hash": "1641e61d1ca31932bd1ba4ccc212809388aa1a4d0b310b569633427aa296e61d"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": "x",
+    "sd": true,
+    "codes": "/x.gct|-",
+    "sdCard": null
+   },
+   "hash": "9fd538d9b086c9f1d140006dfbb9777ef49d07a358eca4d070e1cb0b5948edab"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": null,
+    "sd": true,
+    "sdCard": "a7807a739a7f861991e1309e3cc966dd07b5f85445b8c0368b6f2d067f1cb150"
+   },
+   "hash": "5e0ebe11faffcad0732b374049a56ccf7ff4631861e16747dba51e78aec07f59"
+  },
+  {
+   "parts": {
+    "disc": "8899d818977d6aa2246692996dcc5940bf42b589",
+    "launcher": null,
+    "sd": false
+   },
+   "hash": "360a1c6f6bf5319df3e47a0ffca326bac360267ee6de341af2f4068bce5cff65"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": null,
+    "sd": true,
+    "sdCard": "e175a740729a9585860f7825fde5fd073bb60c9da083b68f72f4067b7a082136"
+   },
+   "hash": "5e0ebe11faffcad0732b374049a56ccf7ff4631861e16747dba51e78aec07f59"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": null,
+    "sd": false,
+    "codes": null,
+    "sdCard": "0fae09dbd4e8576c55bbe2b06b8d4ce715551b6848df25bef3ca8769fdd899d9"
+   },
+   "hash": "20d475cb3b1f6ff8d2b2eb0cd9a4535664523c7978e50d0ae7a0780ab51dc751"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": null,
+    "sd": true,
+    "codes": "/codes/RSBE01.gct|/codes/gc.txt",
+    "sdCard": null
+   },
+   "hash": "7170f969e8158abf30d4b75a526fd15952358a571ada53a4322d779a94ab0f94"
+  },
+  {
+   "parts": {
+    "disc": "d2dd601d7848b1a07af6750b6c485d21a9256eda6e96480e4611b88189ef9997",
+    "launcher": "",
+    "sd": false,
+    "codes": ""
+   },
+   "hash": "20a920aca3f2dec619fd0888c581ab9106d1292b09a2b4090cb6c225afccc781"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": null,
+    "sd": true,
+    "sdCard": "4d737223771ff29a167accfc55219e113ade69e2ea26e73a403c86f392655eb8"
+   },
+   "hash": "6f700d6dedff41074343ec4d303f28af7071f5a049c0751fa8ac5fe02817d4c8"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": null,
+    "sd": false
+   },
+   "hash": "9e89a49e714ddf0cba9be8687b8c0a14568b0ddf2951c65f2be712bc4fa3c88b"
+  },
+  {
+   "parts": {
+    "disc": "d2dd601d7848b1a07af6750b6c485d21a9256eda6e96480e4611b88189ef9997",
+    "launcher": null,
+    "sd": true,
+    "codes": "日本|-"
+   },
+   "hash": "40cb7d3bd32d730a60849677aea515788adc6dec5878391bd3b02d92fee3a6a5"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": null,
+    "sd": true,
+    "codes": null
+   },
+   "hash": "6f700d6dedff41074343ec4d303f28af7071f5a049c0751fa8ac5fe02817d4c8"
+  },
+  {
+   "parts": {
+    "disc": "d2dd601d7848b1a07af6750b6c485d21a9256eda6e96480e4611b88189ef9997",
+    "launcher": null,
+    "sd": true,
+    "codes": "/x.gct|-"
+   },
+   "hash": "eab37bb727ecf49bbc004cba7e2afc7a5591f2c08ce650d4e2af20b5f5587c6e"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": "",
+    "sd": false,
+    "codes": "",
+    "sdCard": "5b7ee039ae0ff57e2b6cd2aaa7c969d51c7d0c2729c84742f06bb60951990524"
+   },
+   "hash": "afc204ae3f93e9ccd92b6e490ed4a11a7280566402bc063c237943d15771fe4c"
+  },
+  {
+   "parts": {
+    "disc": "d2dd601d7848b1a07af6750b6c485d21a9256eda6e96480e4611b88189ef9997",
+    "launcher": "",
+    "sd": false
+   },
+   "hash": "20a920aca3f2dec619fd0888c581ab9106d1292b09a2b4090cb6c225afccc781"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": "30bd4c00f12d04a7c91b4d33be84eaffc6901e088de8c26edb2967208e7a3ea7",
+    "sd": false,
+    "codes": null
+   },
+   "hash": "2c81920eb3830994ea0d3fb5653631b1da616939557bcbc54c1dcae198348512"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": "x",
+    "sd": false
+   },
+   "hash": "2eea2b1f242b5cb14e0a79a2f7ab63805ae9fee64d65e82531619a956ec2a0fb"
+  },
+  {
+   "parts": {
+    "disc": "d2dd601d7848b1a07af6750b6c485d21a9256eda6e96480e4611b88189ef9997",
+    "launcher": "x",
+    "sd": true,
+    "codes": "",
+    "sdCard": "4937536cd778667e20ff8e720d891b713120f5f2f4dbbf4eb060406e779be1f3"
+   },
+   "hash": "87da1b3c0a2bea4038a2249a43df7459f0b6f0599532677017822ffe7eb6b9de"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": "15273b73b52592ef84460c666fa39cac96709f9d6c9e7ff8e134668a9ccfc741",
+    "sd": false,
+    "codes": "日本|-",
+    "sdCard": null
+   },
+   "hash": "24868f6b90ead35cd0f343386361140714b5c1fcfe3d3d9c64b59eb07f0d1965"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": "x",
+    "sd": false,
+    "codes": null
+   },
+   "hash": "ea417366af4905c7e727bb91eb16428186449f3023f80c54089f583f20c34f5d"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": null,
+    "sd": false,
+    "codes": null
+   },
+   "hash": "d2693e4126fef9a7293ef3508ca1779bb7e2975c4268fd142167c0f82271d86c"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": null,
+    "sd": true,
+    "sdCard": null
+   },
+   "hash": "d63a159910bcac9b61d1fd22d74924de60c388e1647d697188b747c96a84a8d3"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": null,
+    "sd": true,
+    "codes": "/x.gct|-"
+   },
+   "hash": "12847aa4a5c860d5fedf2462f68cc12237b1edb06b66021655fb2f7d0794f60d"
+  },
+  {
+   "parts": {
+    "disc": "d2dd601d7848b1a07af6750b6c485d21a9256eda6e96480e4611b88189ef9997",
+    "launcher": "x",
+    "sd": false,
+    "codes": ""
+   },
+   "hash": "43a8d65d4f2ce54416381afd9bc9ee2086b9f0a97c90ce5ac47be0d41bf394d7"
+  },
+  {
+   "parts": {
+    "disc": "d2dd601d7848b1a07af6750b6c485d21a9256eda6e96480e4611b88189ef9997",
+    "launcher": "x",
+    "sd": true,
+    "sdCard": null
+   },
+   "hash": "87da1b3c0a2bea4038a2249a43df7459f0b6f0599532677017822ffe7eb6b9de"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": "d502c933ef3b9f4b49a45460cfbf7b8bfcb5b08c864ea6d6ee80638df4d36b88",
+    "sd": true
+   },
+   "hash": "2f3f562cb84099da960542189f6b763561a96aada0735297b411deb3e8ed3571"
+  },
+  {
+   "parts": {
+    "disc": "d2dd601d7848b1a07af6750b6c485d21a9256eda6e96480e4611b88189ef9997",
+    "launcher": "26c0e724c0c2216ad0c12199b9289c9d049a32c851e3da0d316d344834b4e2ec",
+    "sd": true,
+    "codes": ""
+   },
+   "hash": "d7c5d9443d943acaf77ad8521ebe86dad56bbc4f67d2301929a3689db9e8f57b"
+  },
+  {
+   "parts": {
+    "disc": "8899d818977d6aa2246692996dcc5940bf42b589",
+    "launcher": "c228802072632fb472b66f8df8e5fd34b4026b11933d617e2d4ef38bd79a4fbe",
+    "sd": false,
+    "codes": "",
+    "sdCard": "7061055edfb523e7b9ebd153b19cf766dc2f7fff6d95124dcba25af9c69ea973"
+   },
+   "hash": "bddcfc2728d9fc376f5a295cf17949218dfb1d78504ba1dde31f79f4ee1893b4"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": null,
+    "sd": false,
+    "codes": null
+   },
+   "hash": "ea0bd87da8f90e3071409ec4ccf6f0fa382c2c2a55ec494c5df41f2030d7e47b"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": "dc45c8a61626d195d10de9ca4fa5afb2cdc7c200d9987bdb0ad60e40733a9cbb",
+    "sd": true,
+    "codes": null
+   },
+   "hash": "161b42b73cf6d2442a99a9b0c17e8a1a606fce9d23bfdf1b934ded4ade63fa6e"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": null,
+    "sd": true,
+    "codes": "/x.gct|-"
+   },
+   "hash": "5a340ba702ded8ae511624cf3187b9738ad8a31eabc54d9ec40a2c81d8e09841"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": null,
+    "sd": true,
+    "codes": null
+   },
+   "hash": "6f700d6dedff41074343ec4d303f28af7071f5a049c0751fa8ac5fe02817d4c8"
+  },
+  {
+   "parts": {
+    "disc": "8899d818977d6aa2246692996dcc5940bf42b589",
+    "launcher": null,
+    "sd": true,
+    "codes": "日本|-"
+   },
+   "hash": "69e8095ff0b22c368082c13342f28d9ddcff4ecd7575dda75881494730160738"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": "",
+    "sd": true,
+    "codes": ""
+   },
+   "hash": "8f6ef09edd59955c1d7ca607eb9380c67c0a59cc837bdcf9eca45180775646d3"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": null,
+    "sd": false,
+    "sdCard": null
+   },
+   "hash": "ea0bd87da8f90e3071409ec4ccf6f0fa382c2c2a55ec494c5df41f2030d7e47b"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": "x",
+    "sd": true,
+    "codes": "/codes/RSBE01.gct|/codes/gc.txt",
+    "sdCard": "648c11a4b9826efddc53e67c7d9cf11129792bd55192f527ef825611f9e8ed1b"
+   },
+   "hash": "2f8e9f78b17abed123d34aafc585d82c7e958bb71af91861b0973bc63090b95c"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": null,
+    "sd": true,
+    "codes": null
+   },
+   "hash": "6f700d6dedff41074343ec4d303f28af7071f5a049c0751fa8ac5fe02817d4c8"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": "cabb947f5b7c9e157df8a490bfe97e3640d8b0cda5799bf164a3b41d903c3ee7",
+    "sd": false
+   },
+   "hash": "2a3867a0e5fcc0e46b0c45b9554c53f3eb5b0b6af8b180d1032c26ee733ae085"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": null,
+    "sd": true,
+    "codes": "/x.gct|-"
+   },
+   "hash": "5a340ba702ded8ae511624cf3187b9738ad8a31eabc54d9ec40a2c81d8e09841"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": null,
+    "sd": false,
+    "codes": null
+   },
+   "hash": "ea0bd87da8f90e3071409ec4ccf6f0fa382c2c2a55ec494c5df41f2030d7e47b"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": "26713fdf2325520f16b3146b23595721870c66ed65af38b90b667d8ecd71733a",
+    "sd": false,
+    "codes": ""
+   },
+   "hash": "dc2a832acc4892c234eabce02713dabc2ce2db939fe9506891d12743640120af"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": null,
+    "sd": true,
+    "sdCard": null
+   },
+   "hash": "6fc07dc80c37023151633576191305e88d943fdc0118d84791aa6b0449912245"
+  },
+  {
+   "parts": {
+    "disc": "d2dd601d7848b1a07af6750b6c485d21a9256eda6e96480e4611b88189ef9997",
+    "launcher": null,
+    "sd": true,
+    "codes": "日本|-"
+   },
+   "hash": "40cb7d3bd32d730a60849677aea515788adc6dec5878391bd3b02d92fee3a6a5"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": "",
+    "sd": true
+   },
+   "hash": "e3a1a9837e822c40e801c8ec6ca3b3bd31d8c86131c70a46c591dd6c5c9b64cd"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": "1746eb9b467ed1dad41e018b7a6f56973782998c93516a7d8f7dbf191b4c5274",
+    "sd": true,
+    "codes": "/x.gct|-"
+   },
+   "hash": "37eeff1546d6beeb8bbce9f80626a1b72aa0f1d38d7774cfd99cf396de8d3a09"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": null,
+    "sd": false,
+    "codes": "/codes/RSBE01.gct|/codes/gc.txt"
+   },
+   "hash": "700cef1c2ae1ae7d9f663648a31268abd1aa0c495a8bf01fdaa5ecd9ffc62aa1"
+  },
+  {
+   "parts": {
+    "disc": "d2dd601d7848b1a07af6750b6c485d21a9256eda6e96480e4611b88189ef9997",
+    "launcher": null,
+    "sd": false,
+    "sdCard": "f3e5208c16f9e995e74809ec3d7d1533e6f3bf2ff6cbb93a6bc89f73ff07ef91"
+   },
+   "hash": "bd58c36ed6f48e2e7a72a01983fd23df9a9df5d7f3b0afc3022b62fd9bb0c0f6"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": "x",
+    "sd": false,
+    "codes": "/x.gct|-"
+   },
+   "hash": "e61dc0e405f196c4a84540f40606522508317b813e694410130c44ba5762ae59"
+  },
+  {
+   "parts": {
+    "disc": "8899d818977d6aa2246692996dcc5940bf42b589",
+    "launcher": null,
+    "sd": false,
+    "codes": "日本|-",
+    "sdCard": null
+   },
+   "hash": "6252d1e506374c0aa81bdced575f9433d21686621a9e6b014a84ef9c6a5ac345"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": "",
+    "sd": true,
+    "codes": null
+   },
+   "hash": "8f6ef09edd59955c1d7ca607eb9380c67c0a59cc837bdcf9eca45180775646d3"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": "602c0da8e62ba70af4b0cfbbbee00d6bf18e89cfd45ac2d9ac67b0c66176279c",
+    "sd": true,
+    "codes": "/x.gct|-"
+   },
+   "hash": "51a7a02214705502f73c50fc0861f2109b1c6f8939533982169e68ce72cadac4"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": null,
+    "sd": true,
+    "sdCard": null
+   },
+   "hash": "6f700d6dedff41074343ec4d303f28af7071f5a049c0751fa8ac5fe02817d4c8"
+  },
+  {
+   "parts": {
+    "disc": "8899d818977d6aa2246692996dcc5940bf42b589",
+    "launcher": null,
+    "sd": true
+   },
+   "hash": "68129c26c51f8c44228abef612540530fb075772e4ac90c6989230959aa6e820"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": "9f96a18c9bb3de989b75c14c89a4a97980b749ed4c44d963581494126553765e",
+    "sd": true,
+    "codes": "日本|-"
+   },
+   "hash": "9621933049f342e4e32caacf0c569a4d0f1f08d47a23f2fca5c307ec74d0af74"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": "",
+    "sd": true,
+    "codes": "/x.gct|-"
+   },
+   "hash": "ed9c5813c6d52e17b35293f2e9f436194cf2ffe40bff6978d90fd16e39e8d1c0"
+  },
+  {
+   "parts": {
+    "disc": "8899d818977d6aa2246692996dcc5940bf42b589",
+    "launcher": "x",
+    "sd": true,
+    "codes": "/codes/RSBE01.gct|/codes/gc.txt"
+   },
+   "hash": "3f42e58e39fa2468b854e9d194fb05fdbd26fd85d887e684921c89510dbabcb6"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": "x",
+    "sd": false,
+    "codes": "日本|-"
+   },
+   "hash": "a1d053a1a887541871132c210e6ae0dccacd345522a846b98bf0604ea7a88544"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": "c747ee88f1d06188d117ce0a7d9c1b118868b494de34943adc44fff795eacb6f",
+    "sd": false,
+    "codes": null,
+    "sdCard": "8171b58a5c7be133174a8a0b7204ac228484af5f5f34da173967f626d6574b84"
+   },
+   "hash": "33e2705985c23f24424a366df705dfa03a68d6f518fcf26850e21b086da563f6"
+  },
+  {
+   "parts": {
+    "disc": "日本語",
+    "launcher": "e9b03ee2528757376ca37969a0333454bc66f4093e171542da3f0b04539e939d",
+    "sd": false,
+    "codes": "日本|-"
+   },
+   "hash": "b3fcd64793df0f7fee97c8331ceb8b50347fa9b48f1f6b9343477cb0afdb20d6"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": null,
+    "sd": true,
+    "codes": null,
+    "sdCard": null
+   },
+   "hash": "5e0ebe11faffcad0732b374049a56ccf7ff4631861e16747dba51e78aec07f59"
+  },
+  {
+   "parts": {
+    "disc": "8899d818977d6aa2246692996dcc5940bf42b589",
+    "launcher": "x",
+    "sd": true
+   },
+   "hash": "a6e219b7f773c1fa426b9ac2d071487f33e1fdcfee352f0142daec4163403148"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": null,
+    "sd": true,
+    "codes": "/codes/RSBE01.gct|/codes/gc.txt"
+   },
+   "hash": "be39608da55b880fa87c98795142354f50c3212167e6094279f5363526e0e97f"
+  },
+  {
+   "parts": {
+    "disc": "",
+    "launcher": null,
+    "sd": false
+   },
+   "hash": "20d475cb3b1f6ff8d2b2eb0cd9a4535664523c7978e50d0ae7a0780ab51dc751"
+  },
+  {
+   "parts": {
+    "disc": "8899d818977d6aa2246692996dcc5940bf42b589",
+    "launcher": "x",
+    "sd": false,
+    "codes": "/codes/RSBE01.gct|/codes/gc.txt"
+   },
+   "hash": "7c2761b7328ba56320d1cafebe10bacf214607e547f5353a1e0ab1b3f2f5ec58"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": "fa7e46a0ed149cf9c842c2ddf91fa50d19e7fd4dc85f557c17013bef9e996874",
+    "sd": false,
+    "sdCard": "f39b15db805b947984305d205a7f8517deb3ce0bc41c9c5879412bcc66b81337"
+   },
+   "hash": "76e238045f655bf66b684fac21a9e60ddcde08a4ba7ac8e7a01476435e4c6345"
+  },
+  {
+   "parts": {
+    "disc": "sha1-of-brawl.iso",
+    "launcher": null,
+    "sd": true,
+    "codes": null
+   },
+   "hash": "5e0ebe11faffcad0732b374049a56ccf7ff4631861e16747dba51e78aec07f59"
+  },
+  {
+   "parts": {
+    "disc": "a\nb",
+    "launcher": null,
+    "sd": true,
+    "codes": null,
+    "sdCard": "361a8618cf2537d3049396e77fe76a1cc23b73e499f32c89b17c99043825d65b"
+   },
+   "hash": "d63a159910bcac9b61d1fd22d74924de60c388e1647d697188b747c96a84a8d3"
+  }
+ ],
+ "cardCodesPart": [
+  {
+   "codes": {
+    "gct": "/codes/RSBE01.gct",
+    "config": null
+   },
+   "part": "/codes/RSBE01.gct|-"
+  },
+  {
+   "codes": {
+    "gct": "/codes/RSBE01.gct",
+    "config": "/codes/gc.txt"
+   },
+   "part": "/codes/RSBE01.gct|/codes/gc.txt"
+  },
+  {
+   "codes": {
+    "gct": "",
+    "config": ""
+   },
+   "part": "|"
+  },
+  {
+   "codes": {
+    "gct": "日本.gct",
+    "config": "über.txt"
+   },
+   "part": "日本.gct|über.txt"
+  }
+ ],
+ "shortHash": [
+  {
+   "hash": "c599c2b8738e688fb16ba30d0eda21c776bebd6bb24e5b7abde575f5a43c1b3d",
+   "short": "c599c2b8"
+  },
+  {
+   "hash": "",
+   "short": ""
+  },
+  {
+   "hash": "abc",
+   "short": "abc"
+  },
+  {
+   "hash": "日本語のテキスト",
+   "short": "日本語のテキスト"
+  },
+  {
+   "hash": "😀😀😀😀😀",
+   "short": "😀😀😀😀"
+  }
+ ],
+ "codeKey": [
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": []
+   },
+   "key": "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+  },
+  {
+   "code": {
+    "kind": "ar",
+    "lines": [
+     "",
+     "ABCD-EFGH-IJKLM"
+    ]
+   },
+   "key": "6506e587f75222523c9b381ca71135c80650de164be00f57a035f69d1de15b1b"
+  },
+  {
+   "code": {
+    "kind": "ar",
+    "lines": [
+     "",
+     "C2000000 00000001"
+    ]
+   },
+   "key": "319714e48687a9bca2b27da465f3712c113eba3c20f67ebf84d33ef94b7447d2"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": [
+     " "
+    ]
+   },
+   "key": "637fc782b62254893567a6bf7b9ef2717bb208b8ddfd9597da430b78ff246583"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": [
+     "",
+     "04001234 00000001",
+     "\t"
+    ]
+   },
+   "key": "7e7b3ceaf11eef6ddd922674d5ce69b2bfdbd5ace19ee73892bb50446657f894"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": [
+     "C2000000 00000001",
+     "C2000000 00000001"
+    ]
+   },
+   "key": "6dcf94eae128bfdd8b6cb7104478b5f4275e2c589ee783d1b5e8221dbfe9bdf1"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": [
+     "日本",
+     " ",
+     "über"
+    ]
+   },
+   "key": "266daee06509bda9463c61fde3978a75bf4f72dacf227ff2632405ebd0fbfd6a"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": []
+   },
+   "key": "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": [
+     "C2000000 00000001",
+     "",
+     "über"
+    ]
+   },
+   "key": "a2bc03eb51880516b0ce4c86a79d3f5f9d1ab54fac25b00de32e60960adae125"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": [
+     " "
+    ]
+   },
+   "key": "637fc782b62254893567a6bf7b9ef2717bb208b8ddfd9597da430b78ff246583"
+  },
+  {
+   "code": {
+    "kind": "ar",
+    "lines": []
+   },
+   "key": "ab5b62081b1d305e78d0daadb2cd23470b3faeb65af7370627798b7219ea2061"
+  },
+  {
+   "code": {
+    "kind": "ar",
+    "lines": [
+     "04001238 00000002",
+     " ",
+     " "
+    ]
+   },
+   "key": "79bb307622cfb67fa59bbaf825b7b4a67dd5fb1be321d4ecbf20aa73f27398d7"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": []
+   },
+   "key": "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": []
+   },
+   "key": "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": [
+     "C2000000 00000001"
+    ]
+   },
+   "key": "67b35fd6cc401c8449210326861281f2582cbd7e41f74b1b56ef94fbe888ed25"
+  },
+  {
+   "code": {
+    "kind": "ar",
+    "lines": [
+     "C2000000 00000001",
+     "日本"
+    ]
+   },
+   "key": "681a1656af02cdc20a34686bddb674e0b492c805fcee32c21b7dbd2ee23031ac"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": [
+     "ABCD-EFGH-IJKLM",
+     " "
+    ]
+   },
+   "key": "e5e6aabe83663fc7a776db37c6c91197afa377191105dd9b8515d28d3e16954f"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": [
+     "",
+     "C2000000 00000001"
+    ]
+   },
+   "key": "3976439bccbefc3293036111691cb6a0a456d1e891cc8651c78aa28101647378"
+  },
+  {
+   "code": {
+    "kind": "ar",
+    "lines": [
+     "04001238 00000002",
+     "\t"
+    ]
+   },
+   "key": "1b40831577d7eddb44d69a519a0bcd44f9da4290eb3564a7737057cdfb41bf99"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": [
+     "C2000000 00000001"
+    ]
+   },
+   "key": "67b35fd6cc401c8449210326861281f2582cbd7e41f74b1b56ef94fbe888ed25"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": []
+   },
+   "key": "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+  },
+  {
+   "code": {
+    "kind": "ar",
+    "lines": [
+     "über",
+     "日本"
+    ]
+   },
+   "key": "ac14131485386ab4fe3143c32c0306aa93425488324370a34a50a48ee0dbbeda"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": [
+     ""
+    ]
+   },
+   "key": "a7c617a07f4edad10e79113b9391c8b45a0b2f7696a497d41093d56e0188860c"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": []
+   },
+   "key": "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": []
+   },
+   "key": "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": []
+   },
+   "key": "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": []
+   },
+   "key": "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": []
+   },
+   "key": "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+  },
+  {
+   "code": {
+    "kind": "ar",
+    "lines": [
+     "\t",
+     ""
+    ]
+   },
+   "key": "2bfa713bd4b45488896ba15b71f7f1e75d6310f664e88af5b7071aced4fd19f3"
+  },
+  {
+   "code": {
+    "kind": "ar",
+    "lines": []
+   },
+   "key": "ab5b62081b1d305e78d0daadb2cd23470b3faeb65af7370627798b7219ea2061"
+  },
+  {
+   "code": {
+    "kind": "ar",
+    "lines": [
+     "über"
+    ]
+   },
+   "key": "60bc6bab3d99e45a4c2bb8c0a3ee899ba45433892c6f15fbec3002c799ab9ad6"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": [
+     " "
+    ]
+   },
+   "key": "637fc782b62254893567a6bf7b9ef2717bb208b8ddfd9597da430b78ff246583"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": [
+     " ",
+     "über"
+    ]
+   },
+   "key": "5915f8186caf2f3ac6b068ffb86817e33be7cee3f2b41ce8d87efae506bf7831"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": [
+     "日本"
+    ]
+   },
+   "key": "f8d9230aa6d8025407e3b1706bcfee247f1ae5f7373722ec81ab9301e646d6b1"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": [
+     "ABCD-EFGH-IJKLM",
+     "C2000000 00000001"
+    ]
+   },
+   "key": "d0e776b5afac2bf5ae5d1288a37bd72e7a58ded114278237822cce8b09d8c17e"
+  },
+  {
+   "code": {
+    "kind": "ar",
+    "lines": [
+     "日本",
+     "über"
+    ]
+   },
+   "key": "9ab839115d96d6aa89af8bfc356cf4ae721c6a9773bfb9a254366ec5a054cdb9"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": [
+     "",
+     "04001234 00000001",
+     "04001238 00000002"
+    ]
+   },
+   "key": "1da2f5378877119223ccfb1794137c419b87bdc6ed571b2c7f37b0568574de20"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": [
+     "ABCD-EFGH-IJKLM"
+    ]
+   },
+   "key": "abc7f7c81832b7d71f4abedecd9db8d7fae60fc9d5051a900ff0af77bdcc44ac"
+  },
+  {
+   "code": {
+    "kind": "ar",
+    "lines": []
+   },
+   "key": "ab5b62081b1d305e78d0daadb2cd23470b3faeb65af7370627798b7219ea2061"
+  },
+  {
+   "code": {
+    "kind": "gecko",
+    "lines": []
+   },
+   "key": "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+  }
+ ],
+ "roomCodes": [
+  {
+   "names": [
+    "日本0",
+    "A1",
+    "B2"
+   ],
+   "keys": [
+    "637fc782b62254893567a6bf7b9ef2717bb208b8ddfd9597da430b78ff246583",
+    "2bfa713bd4b45488896ba15b71f7f1e75d6310f664e88af5b7071aced4fd19f3",
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+   ],
+   "lists": [
+    {
+     "kind": "ar",
+     "lines": [
+      "über"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": null,
+   "keys": [
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27",
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      "C2000000 00000001"
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": null,
+   "keys": null,
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "ar",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "ABCD-EFGH-IJKLM"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      " ",
+      "über"
+     ]
+    }
+   ],
+   "codes": []
+  },
+  {
+   "names": null,
+   "keys": [
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27",
+    "1da2f5378877119223ccfb1794137c419b87bdc6ed571b2c7f37b0568574de20"
+   ],
+   "lists": [],
+   "codes": null
+  },
+  {
+   "names": [
+    "B0"
+   ],
+   "keys": [
+    "7e7b3ceaf11eef6ddd922674d5ce69b2bfdbd5ace19ee73892bb50446657f894"
+   ],
+   "lists": [],
+   "codes": null
+  },
+  {
+   "names": null,
+   "keys": [],
+   "lists": [
+    {
+     "kind": "ar",
+     "lines": [
+      "",
+      "ABCD-EFGH-IJKLM"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "C2000000 00000001"
+     ]
+    }
+   ],
+   "codes": []
+  },
+  {
+   "names": [
+    "A0",
+    "B1"
+   ],
+   "keys": [
+    "319714e48687a9bca2b27da465f3712c113eba3c20f67ebf84d33ef94b7447d2",
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "C2000000 00000001"
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "A0",
+    "B1",
+    "A2"
+   ],
+   "keys": [
+    "681a1656af02cdc20a34686bddb674e0b492c805fcee32c21b7dbd2ee23031ac",
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27",
+    "ae4462b232fa8449061bf0ef854960a477101c83d46d9d17792368a790886e16"
+   ],
+   "lists": [],
+   "codes": null
+  },
+  {
+   "names": null,
+   "keys": [],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "",
+      "ABCD-EFGH-IJKLM"
+     ]
+    }
+   ],
+   "codes": []
+  },
+  {
+   "names": [
+    "日本0"
+   ],
+   "keys": [
+    "a7c617a07f4edad10e79113b9391c8b45a0b2f7696a497d41093d56e0188860c"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": []
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [],
+   "keys": [],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      "日本",
+      " ",
+      "über"
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "ar",
+     "lines": []
+    }
+   ],
+   "codes": []
+  },
+  {
+   "names": [
+    "A0"
+   ],
+   "keys": [
+    "f8d9230aa6d8025407e3b1706bcfee247f1ae5f7373722ec81ab9301e646d6b1"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      " "
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": null,
+   "keys": [],
+   "lists": [
+    {
+     "kind": "ar",
+     "lines": [
+      "日本",
+      "über"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "04001234 00000001",
+      "\t"
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "日本",
+      "über"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "日本",
+      " ",
+      "über"
+     ]
+    }
+   ],
+   "codes": []
+  },
+  {
+   "names": [
+    "0"
+   ],
+   "keys": [
+    "6506e587f75222523c9b381ca71135c80650de164be00f57a035f69d1de15b1b"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "04001234 00000001",
+      "04001238 00000002"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "日本",
+      " ",
+      "über"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      " "
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "über"
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "0"
+   ],
+   "keys": [
+    "1da2f5378877119223ccfb1794137c419b87bdc6ed571b2c7f37b0568574de20"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": []
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [],
+   "keys": [],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      "ABCD-EFGH-IJKLM",
+      " "
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "C2000000 00000001"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "04001234 00000001",
+      "\t"
+     ]
+    }
+   ],
+   "codes": []
+  },
+  {
+   "names": [
+    "0",
+    "1",
+    "日本2"
+   ],
+   "keys": null,
+   "lists": [
+    {
+     "kind": "ar",
+     "lines": [
+      "04001238 00000002",
+      "\t"
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "über",
+      "日本"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      ""
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": null,
+   "keys": [],
+   "lists": [
+    {
+     "kind": "ar",
+     "lines": [
+      "\t",
+      ""
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "C2000000 00000001"
+     ]
+    }
+   ],
+   "codes": []
+  },
+  {
+   "names": [
+    "日本0",
+    "日本1"
+   ],
+   "keys": [
+    "7e5929a715bfc7f02e19d881f812f52114febcc17e777f7b9529abfddb5f15b3",
+    "637fc782b62254893567a6bf7b9ef2717bb208b8ddfd9597da430b78ff246583"
+   ],
+   "lists": [
+    {
+     "kind": "ar",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "日本",
+      " ",
+      "über"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      ""
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "B0",
+    "日本1",
+    "B2"
+   ],
+   "keys": [
+    "a2bc03eb51880516b0ce4c86a79d3f5f9d1ab54fac25b00de32e60960adae125",
+    "637fc782b62254893567a6bf7b9ef2717bb208b8ddfd9597da430b78ff246583",
+    "819fe9e7e446370ffd021acf528da720dd1ea2a0acd0c0587f97084d345b566c"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "ar",
+     "lines": []
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "0"
+   ],
+   "keys": [
+    "ab5b62081b1d305e78d0daadb2cd23470b3faeb65af7370627798b7219ea2061"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "04001234 00000001",
+      "\t"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "ABCD-EFGH-IJKLM",
+      " "
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": []
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "04001238 00000002",
+      "\t"
+     ]
+    }
+   ],
+   "codes": [
+    {
+     "name": "0",
+     "kind": "ar",
+     "lines": []
+    }
+   ]
+  },
+  {
+   "names": [
+    "A0"
+   ],
+   "keys": [
+    "5a973e052372f360c39214e6384eef0df685332a110bbe005869b92aef21ea1f"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      "ABCD-EFGH-IJKLM",
+      "C2000000 00000001"
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "\t",
+      ""
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "C2000000 00000001"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "B0"
+   ],
+   "keys": [],
+   "lists": [],
+   "codes": null
+  },
+  {
+   "names": [
+    "日本0",
+    "B1"
+   ],
+   "keys": [
+    "67b35fd6cc401c8449210326861281f2582cbd7e41f74b1b56ef94fbe888ed25",
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+   ],
+   "lists": [
+    {
+     "kind": "ar",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "C2000000 00000001"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "C2000000 00000001"
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": []
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "",
+      "C2000000 00000001"
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "0",
+    "1",
+    "2"
+   ],
+   "keys": [
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27",
+    "89a904474bb9bce42da7ec80cd69381476650da86e474d4b3d2c9f73daef2ee1",
+    "67b35fd6cc401c8449210326861281f2582cbd7e41f74b1b56ef94fbe888ed25"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      "ABCD-EFGH-IJKLM",
+      " "
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "C2000000 00000001"
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "日本",
+      "über"
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "C2000000 00000001",
+      "日本"
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "04001238 00000002",
+      "\t"
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "0",
+    "A1"
+   ],
+   "keys": [
+    "79bb307622cfb67fa59bbaf825b7b4a67dd5fb1be321d4ecbf20aa73f27398d7",
+    "3976439bccbefc3293036111691cb6a0a456d1e891cc8651c78aa28101647378"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "04001234 00000001",
+      "\t"
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "0",
+    "A1"
+   ],
+   "keys": [
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+   ],
+   "lists": [],
+   "codes": null
+  },
+  {
+   "names": null,
+   "keys": [
+    "319714e48687a9bca2b27da465f3712c113eba3c20f67ebf84d33ef94b7447d2",
+    "ab5b62081b1d305e78d0daadb2cd23470b3faeb65af7370627798b7219ea2061"
+   ],
+   "lists": [
+    {
+     "kind": "ar",
+     "lines": [
+      "",
+      "C2000000 00000001"
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "04001238 00000002",
+      " ",
+      " "
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "日本0"
+   ],
+   "keys": [
+    "60bc6bab3d99e45a4c2bb8c0a3ee899ba45433892c6f15fbec3002c799ab9ad6"
+   ],
+   "lists": [
+    {
+     "kind": "ar",
+     "lines": [
+      "",
+      "ABCD-EFGH-IJKLM"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      " "
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "über",
+      "日本"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "C2000000 00000001",
+      "C2000000 00000001"
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": []
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [],
+   "keys": [],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "C2000000 00000001"
+     ]
+    }
+   ],
+   "codes": []
+  },
+  {
+   "names": [],
+   "keys": [],
+   "lists": [
+    {
+     "kind": "ar",
+     "lines": [
+      "\t",
+      ""
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "日本",
+      "über"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      " ",
+      "über"
+     ]
+    }
+   ],
+   "codes": []
+  },
+  {
+   "names": [],
+   "keys": [],
+   "lists": [
+    {
+     "kind": "ar",
+     "lines": [
+      "04001238 00000002",
+      " ",
+      " "
+     ]
+    }
+   ],
+   "codes": []
+  },
+  {
+   "names": null,
+   "keys": [
+    "681a1656af02cdc20a34686bddb674e0b492c805fcee32c21b7dbd2ee23031ac",
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+   ],
+   "lists": [],
+   "codes": null
+  },
+  {
+   "names": [
+    "日本0",
+    "日本1",
+    "A2"
+   ],
+   "keys": [
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27",
+    "bdb493db73ba06d1259b326f1607ba58a6b945bef403884e446b1c5e77dbb693",
+    "681a1656af02cdc20a34686bddb674e0b492c805fcee32c21b7dbd2ee23031ac"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      " "
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "ABCD-EFGH-IJKLM",
+      " "
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "",
+      "ABCD-EFGH-IJKLM"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      " "
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "B0",
+    "A1",
+    "B2"
+   ],
+   "keys": [
+    "ac14131485386ab4fe3143c32c0306aa93425488324370a34a50a48ee0dbbeda",
+    "2bfa713bd4b45488896ba15b71f7f1e75d6310f664e88af5b7071aced4fd19f3",
+    "637fc782b62254893567a6bf7b9ef2717bb208b8ddfd9597da430b78ff246583"
+   ],
+   "lists": [],
+   "codes": null
+  },
+  {
+   "names": [
+    "日本0",
+    "日本1"
+   ],
+   "keys": [
+    "a7c617a07f4edad10e79113b9391c8b45a0b2f7696a497d41093d56e0188860c",
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      "ABCD-EFGH-IJKLM"
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "C2000000 00000001",
+      "日本"
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "über",
+      "日本"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "A0",
+    "1",
+    "A2"
+   ],
+   "keys": [
+    "266daee06509bda9463c61fde3978a75bf4f72dacf227ff2632405ebd0fbfd6a",
+    "79bb307622cfb67fa59bbaf825b7b4a67dd5fb1be321d4ecbf20aa73f27398d7",
+    "6dcf94eae128bfdd8b6cb7104478b5f4275e2c589ee783d1b5e8221dbfe9bdf1"
+   ],
+   "lists": [
+    {
+     "kind": "ar",
+     "lines": [
+      "über",
+      "日本"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "",
+      "ABCD-EFGH-IJKLM"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      " "
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "日本0",
+    "A1"
+   ],
+   "keys": [
+    "67b35fd6cc401c8449210326861281f2582cbd7e41f74b1b56ef94fbe888ed25",
+    "f8d9230aa6d8025407e3b1706bcfee247f1ae5f7373722ec81ab9301e646d6b1"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "04001234 00000001",
+      "\t"
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "04001238 00000002",
+      " ",
+      " "
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": null,
+   "keys": [],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "04001234 00000001",
+      "04001238 00000002"
+     ]
+    }
+   ],
+   "codes": []
+  },
+  {
+   "names": [
+    "日本0"
+   ],
+   "keys": null,
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "04001234 00000001",
+      "04001238 00000002"
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "0"
+   ],
+   "keys": [
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "über"
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "über"
+     ]
+    }
+   ],
+   "codes": [
+    {
+     "name": "0",
+     "kind": "gecko",
+     "lines": []
+    }
+   ]
+  },
+  {
+   "names": [
+    "B0",
+    "B1",
+    "B2"
+   ],
+   "keys": [
+    "fcb7d1833d7e2f9d94f3c2cf2d70ef26b697f7b5e898547196f9d3d0f92117b4",
+    "6dcf94eae128bfdd8b6cb7104478b5f4275e2c589ee783d1b5e8221dbfe9bdf1",
+    "7c28ca91f6c3d2a2d2780a9addb06eb0542a138cf5342187d6ea5cae4aa11997"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "über",
+      "日本"
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "",
+      "ABCD-EFGH-IJKLM"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      " ",
+      "über"
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "\t",
+      ""
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "B0",
+    "1"
+   ],
+   "keys": [
+    "9ab839115d96d6aa89af8bfc356cf4ae721c6a9773bfb9a254366ec5a054cdb9",
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+   ],
+   "lists": [],
+   "codes": null
+  },
+  {
+   "names": [
+    "0",
+    "A1"
+   ],
+   "keys": [
+    "266daee06509bda9463c61fde3978a75bf4f72dacf227ff2632405ebd0fbfd6a"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "C2000000 00000001"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "ABCD-EFGH-IJKLM"
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "A0",
+    "B1",
+    "A2"
+   ],
+   "keys": [
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27",
+    "7e7b3ceaf11eef6ddd922674d5ce69b2bfdbd5ace19ee73892bb50446657f894",
+    "ac14131485386ab4fe3143c32c0306aa93425488324370a34a50a48ee0dbbeda"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "C2000000 00000001"
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "A0",
+    "A1"
+   ],
+   "keys": null,
+   "lists": [
+    {
+     "kind": "ar",
+     "lines": [
+      "\t",
+      ""
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "04001238 00000002",
+      "\t"
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": null,
+   "keys": [],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      "ABCD-EFGH-IJKLM",
+      "C2000000 00000001"
+     ]
+    }
+   ],
+   "codes": []
+  },
+  {
+   "names": [],
+   "keys": [],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "04001234 00000001",
+      "\t"
+     ]
+    }
+   ],
+   "codes": []
+  },
+  {
+   "names": [
+    "A0",
+    "1"
+   ],
+   "keys": [
+    "e5e6aabe83663fc7a776db37c6c91197afa377191105dd9b8515d28d3e16954f",
+    "67b35fd6cc401c8449210326861281f2582cbd7e41f74b1b56ef94fbe888ed25"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "04001234 00000001",
+      "04001238 00000002"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "日本0",
+    "日本1",
+    "2"
+   ],
+   "keys": [
+    "ab5b62081b1d305e78d0daadb2cd23470b3faeb65af7370627798b7219ea2061",
+    "fdce1b7535317cd1d358bb64b144952dcb2728e3b0f40d753e023e6400b2e4dc",
+    "f0aed371eab5bce9f917bbe466061180ca3b8d4da1a0fc592b8d10e1361b8475"
+   ],
+   "lists": [],
+   "codes": null
+  },
+  {
+   "names": [
+    "A0",
+    "A1",
+    "日本2"
+   ],
+   "keys": [
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27",
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "04001234 00000001",
+      "\t"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "ABCD-EFGH-IJKLM",
+      " "
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "ABCD-EFGH-IJKLM",
+      " "
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "B0",
+    "A1",
+    "B2"
+   ],
+   "keys": [
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27",
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      "日本",
+      " ",
+      "über"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      " "
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "日本",
+      "über"
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "A0",
+    "1"
+   ],
+   "keys": [
+    "9ab839115d96d6aa89af8bfc356cf4ae721c6a9773bfb9a254366ec5a054cdb9",
+    "d0e776b5afac2bf5ae5d1288a37bd72e7a58ded114278237822cce8b09d8c17e"
+   ],
+   "lists": [
+    {
+     "kind": "ar",
+     "lines": [
+      "",
+      "C2000000 00000001"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "ar",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "C2000000 00000001"
+     ]
+    },
+    {
+     "kind": "ar",
+     "lines": []
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "0",
+    "B1"
+   ],
+   "keys": [
+    "8bd87e0d8937a03bb8363e704f4a7fa02b3994c8cfd7b5a79f9eeefaba4d2a26",
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": []
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "0",
+    "A1",
+    "日本2"
+   ],
+   "keys": [
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27",
+    "ae2087d568bba374e805cc64a1b3bcba2c4872d75513fb54b0468f3a65a57b38",
+    "266daee06509bda9463c61fde3978a75bf4f72dacf227ff2632405ebd0fbfd6a"
+   ],
+   "lists": [],
+   "codes": null
+  },
+  {
+   "names": [
+    "A0",
+    "1",
+    "B2"
+   ],
+   "keys": [
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27",
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27",
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      " "
+     ]
+    }
+   ],
+   "codes": [
+    {
+     "name": "A0",
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "name": "1",
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "name": "B2",
+     "kind": "gecko",
+     "lines": []
+    }
+   ]
+  },
+  {
+   "names": [
+    "B0",
+    "1"
+   ],
+   "keys": [
+    "ac14131485386ab4fe3143c32c0306aa93425488324370a34a50a48ee0dbbeda",
+    "f8d9230aa6d8025407e3b1706bcfee247f1ae5f7373722ec81ab9301e646d6b1"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": [
+      "ABCD-EFGH-IJKLM",
+      " "
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "04001234 00000001",
+      "\t"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "ABCD-EFGH-IJKLM",
+      "C2000000 00000001"
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": null,
+   "keys": [
+    "a7c617a07f4edad10e79113b9391c8b45a0b2f7696a497d41093d56e0188860c",
+    "a2bc03eb51880516b0ce4c86a79d3f5f9d1ab54fac25b00de32e60960adae125"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "C2000000 00000001",
+      "日本"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "",
+      "C2000000 00000001"
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "日本0",
+    "A1",
+    "A2"
+   ],
+   "keys": [
+    "b0b23803279f82a28b0db4118f688ddcee308e0cb689f892f2a47c0074c36f27",
+    "1da2f5378877119223ccfb1794137c419b87bdc6ed571b2c7f37b0568574de20",
+    "5915f8186caf2f3ac6b068ffb86817e33be7cee3f2b41ce8d87efae506bf7831"
+   ],
+   "lists": [
+    {
+     "kind": "ar",
+     "lines": [
+      "",
+      "ABCD-EFGH-IJKLM"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "C2000000 00000001",
+      "C2000000 00000001"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": [
+      "日本"
+     ]
+    },
+    {
+     "kind": "gecko",
+     "lines": []
+    },
+    {
+     "kind": "ar",
+     "lines": [
+      "über"
+     ]
+    }
+   ],
+   "codes": null
+  },
+  {
+   "names": [
+    "B0",
+    "1"
+   ],
+   "keys": [
+    "319714e48687a9bca2b27da465f3712c113eba3c20f67ebf84d33ef94b7447d2",
+    "637fc782b62254893567a6bf7b9ef2717bb208b8ddfd9597da430b78ff246583"
+   ],
+   "lists": [
+    {
+     "kind": "gecko",
+     "lines": []
+    }
+   ],
+   "codes": null
+  }
+ ],
+ "sdHashProgress": [
+  {
+   "line": "progress 1 2",
+   "progress": {
+    "done": 1,
+    "total": 2
+   }
+  },
+  {
+   "line": "progress 0 0",
+   "progress": {
+    "done": 0,
+    "total": 0
+   }
+  },
+  {
+   "line": " progress 5 10 ",
+   "progress": {
+    "done": 5,
+    "total": 10
+   }
+  },
+  {
+   "line": "progress 5 10\r",
+   "progress": {
+    "done": 5,
+    "total": 10
+   }
+  },
+  {
+   "line": "progress  5 10",
+   "progress": null
+  },
+  {
+   "line": "progress 5",
+   "progress": null
+  },
+  {
+   "line": "progress -1 2",
+   "progress": null
+  },
+  {
+   "line": "progress 1.5 2",
+   "progress": null
+  },
+  {
+   "line": "Progress 1 2",
+   "progress": null
+  },
+  {
+   "line": "progress 99999999999999999999 1",
+   "progress": {
+    "done": 100000000000000000000,
+    "total": 1
+   }
+  },
+  {
+   "line": "progress ١ 2",
+   "progress": null
+  },
+  {
+   "line": "progress 1 2 3",
+   "progress": null
+  },
+  {
+   "line": "xprogress 1 2",
+   "progress": null
+  },
+  {
+   "line": "",
+   "progress": null
+  },
+  {
+   "line": "progress 01 002",
+   "progress": {
+    "done": 1,
+    "total": 2
+   }
+  },
+  {
+   "line": "progress 1\t2",
+   "progress": null
+  },
+  {
+   "line": " progress 1 2﻿",
+   "progress": {
+    "done": 1,
+    "total": 2
+   }
+  }
+ ],
+ "wads": [
+  {
+   "options": 0,
+   "cut": null,
+   "patches": [],
+   "tmd": "95211f23dea3b031a49246fa7cdac0bc4eab02243ca51b74a3e161b56d8e6af8",
+   "identity": "fec648fd9e7a6561794142bd9a86f2c2a245d952",
+   "error": null
+  },
+  {
+   "options": 0,
+   "cut": 256,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 0,
+   "cut": null,
+   "patches": [
+    [
+     1493,
+     60
+    ],
+    [
+     1321,
+     22
+    ],
+    [
+     2060,
+     223
+    ],
+    [
+     2996,
+     234
+    ]
+   ],
+   "tmd": "95211f23dea3b031a49246fa7cdac0bc4eab02243ca51b74a3e161b56d8e6af8",
+   "identity": "fec648fd9e7a6561794142bd9a86f2c2a245d952",
+   "error": null
+  },
+  {
+   "options": 0,
+   "cut": 3455,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 0,
+   "cut": 3289,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 0,
+   "cut": null,
+   "patches": [
+    [
+     1234,
+     238
+    ],
+    [
+     1607,
+     137
+    ],
+    [
+     1796,
+     47
+    ],
+    [
+     3467,
+     228
+    ]
+   ],
+   "tmd": "4b766172147d952fc1cb47b0b6f5d5e9d6cd1580cdc596ff548f12041f2a2819",
+   "identity": "fec648fd9e7a6561794142bd9a86f2c2a245d952",
+   "error": null
+  },
+  {
+   "options": 0,
+   "cut": null,
+   "patches": [
+    [
+     2079,
+     204
+    ],
+    [
+     2826,
+     31
+    ],
+    [
+     2449,
+     225
+    ],
+    [
+     290,
+     180
+    ]
+   ],
+   "tmd": "95211f23dea3b031a49246fa7cdac0bc4eab02243ca51b74a3e161b56d8e6af8",
+   "identity": "fec648fd9e7a6561794142bd9a86f2c2a245d952",
+   "error": null
+  },
+  {
+   "options": 0,
+   "cut": 1262,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 0,
+   "cut": 1400,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 0,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     0
+    ],
+    [
+     3807,
+     4
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 0,
+   "cut": null,
+   "patches": [
+    [
+     501,
+     99
+    ],
+    [
+     3338,
+     166
+    ],
+    [
+     3862,
+     102
+    ],
+    [
+     1723,
+     139
+    ]
+   ],
+   "tmd": "92671a89772d8dbba773c233ab29368bf447496117048511825a0931cb1fb3d7",
+   "identity": "f633233e34ed76bb6c9e0d8765e62d279ce78110",
+   "error": null
+  },
+  {
+   "options": 0,
+   "cut": null,
+   "patches": [
+    [
+     8,
+     90
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 0,
+   "cut": null,
+   "patches": [
+    [
+     1113,
+     104
+    ],
+    [
+     2142,
+     19
+    ],
+    [
+     3519,
+     185
+    ],
+    [
+     505,
+     39
+    ]
+   ],
+   "tmd": "a32d0ec6e5ece600ad2db2fb5f316947e44de449be78e65d1f964ef1c942ca58",
+   "identity": "fec648fd9e7a6561794142bd9a86f2c2a245d952",
+   "error": null
+  },
+  {
+   "options": 0,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     2
+    ],
+    [
+     3807,
+     3
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 0,
+   "cut": 3084,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 0,
+   "cut": null,
+   "patches": [
+    [
+     2,
+     40
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 0,
+   "cut": null,
+   "patches": [
+    [
+     1403,
+     245
+    ],
+    [
+     853,
+     58
+    ],
+    [
+     2163,
+     26
+    ],
+    [
+     523,
+     144
+    ]
+   ],
+   "tmd": "95211f23dea3b031a49246fa7cdac0bc4eab02243ca51b74a3e161b56d8e6af8",
+   "identity": "fec648fd9e7a6561794142bd9a86f2c2a245d952",
+   "error": null
+  },
+  {
+   "options": 0,
+   "cut": 2796,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 0,
+   "cut": 4021,
+   "patches": [],
+   "tmd": "95211f23dea3b031a49246fa7cdac0bc4eab02243ca51b74a3e161b56d8e6af8",
+   "identity": "fec648fd9e7a6561794142bd9a86f2c2a245d952",
+   "error": null
+  },
+  {
+   "options": 0,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     2
+    ],
+    [
+     3807,
+     9
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 0,
+   "cut": 3736,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 0,
+   "cut": 1954,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 0,
+   "cut": 2577,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 0,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 0,
+   "cut": null,
+   "patches": [
+    [
+     20,
+     58
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 0,
+   "cut": 1252,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 1,
+   "cut": null,
+   "patches": [],
+   "tmd": "17075fe4427e9b2feeaa14bdbe91b4d1f2f3d429b80b2ab5b70df014b3e2e614",
+   "identity": "fec648fd9e7a6561794142bd9a86f2c2a245d952",
+   "error": null
+  },
+  {
+   "options": 1,
+   "cut": 2878,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 1,
+   "cut": null,
+   "patches": [
+    [
+     7,
+     218
+    ]
+   ],
+   "tmd": "17075fe4427e9b2feeaa14bdbe91b4d1f2f3d429b80b2ab5b70df014b3e2e614",
+   "identity": "fec648fd9e7a6561794142bd9a86f2c2a245d952",
+   "error": null
+  },
+  {
+   "options": 1,
+   "cut": 3190,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 1,
+   "cut": null,
+   "patches": [
+    [
+     2860,
+     164
+    ],
+    [
+     1911,
+     145
+    ],
+    [
+     3457,
+     156
+    ],
+    [
+     640,
+     127
+    ]
+   ],
+   "tmd": "a51a67d4fce4bf6110f3f7b1ebf7401310fd313e4bc9e543bea787a8a5e4b27e",
+   "identity": "fec648fd9e7a6561794142bd9a86f2c2a245d952",
+   "error": null
+  },
+  {
+   "options": 1,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     1
+    ],
+    [
+     3807,
+     6
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 1,
+   "cut": null,
+   "patches": [
+    [
+     19,
+     196
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 1,
+   "cut": 3959,
+   "patches": [],
+   "tmd": "17075fe4427e9b2feeaa14bdbe91b4d1f2f3d429b80b2ab5b70df014b3e2e614",
+   "identity": "fec648fd9e7a6561794142bd9a86f2c2a245d952",
+   "error": null
+  },
+  {
+   "options": 1,
+   "cut": 1750,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 1,
+   "cut": 3181,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 1,
+   "cut": 3627,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 1,
+   "cut": 3230,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 1,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     0
+    ],
+    [
+     3807,
+     4
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 1,
+   "cut": null,
+   "patches": [
+    [
+     22,
+     180
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 1,
+   "cut": null,
+   "patches": [
+    [
+     23,
+     183
+    ]
+   ],
+   "tmd": "8de613d9d84b5f007f1c0a1472dccff08774f6996b8d0a0f76460d04e5a512e9",
+   "identity": "fec648fd9e7a6561794142bd9a86f2c2a245d952",
+   "error": null
+  },
+  {
+   "options": 1,
+   "cut": 86,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 1,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 1,
+   "cut": null,
+   "patches": [
+    [
+     1317,
+     234
+    ],
+    [
+     2162,
+     247
+    ],
+    [
+     2164,
+     53
+    ],
+    [
+     3444,
+     235
+    ]
+   ],
+   "tmd": "ca6b4aea0bd9f5c8def8824e11aae5142206fe7b4b4ed99213b4766860ebc90c",
+   "identity": "fec648fd9e7a6561794142bd9a86f2c2a245d952",
+   "error": null
+  },
+  {
+   "options": 1,
+   "cut": null,
+   "patches": [
+    [
+     1139,
+     53
+    ],
+    [
+     1879,
+     74
+    ],
+    [
+     1113,
+     94
+    ],
+    [
+     1188,
+     160
+    ]
+   ],
+   "tmd": "17075fe4427e9b2feeaa14bdbe91b4d1f2f3d429b80b2ab5b70df014b3e2e614",
+   "identity": "fec648fd9e7a6561794142bd9a86f2c2a245d952",
+   "error": null
+  },
+  {
+   "options": 1,
+   "cut": null,
+   "patches": [
+    [
+     16,
+     95
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 1,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     1
+    ],
+    [
+     3807,
+     6
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 1,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 1,
+   "cut": null,
+   "patches": [
+    [
+     1792,
+     37
+    ],
+    [
+     1391,
+     92
+    ],
+    [
+     4123,
+     112
+    ],
+    [
+     744,
+     128
+    ]
+   ],
+   "tmd": "17075fe4427e9b2feeaa14bdbe91b4d1f2f3d429b80b2ab5b70df014b3e2e614",
+   "identity": "fec648fd9e7a6561794142bd9a86f2c2a245d952",
+   "error": null
+  },
+  {
+   "options": 1,
+   "cut": null,
+   "patches": [
+    [
+     1343,
+     209
+    ],
+    [
+     2873,
+     130
+    ],
+    [
+     4061,
+     87
+    ],
+    [
+     2661,
+     145
+    ]
+   ],
+   "tmd": "17075fe4427e9b2feeaa14bdbe91b4d1f2f3d429b80b2ab5b70df014b3e2e614",
+   "identity": "fec648fd9e7a6561794142bd9a86f2c2a245d952",
+   "error": null
+  },
+  {
+   "options": 1,
+   "cut": null,
+   "patches": [
+    [
+     3,
+     16
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 1,
+   "cut": null,
+   "patches": [
+    [
+     3362,
+     213
+    ],
+    [
+     1897,
+     213
+    ],
+    [
+     2846,
+     103
+    ],
+    [
+     1643,
+     88
+    ]
+   ],
+   "tmd": "c6f7bfb986a1d696552a93c1e71c14ca17b0d323c78432ed3c49ba3a8a4fa9b6",
+   "identity": "fec648fd9e7a6561794142bd9a86f2c2a245d952",
+   "error": null
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [],
+   "tmd": "6cf7e4562ea50ad5998586c69382e48077718445aadfd9dc088a25d9833ddda9",
+   "identity": "1a2ce19ca038ca4fe1c6d69e69e5b99de4830afe",
+   "error": null
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     2355,
+     169
+    ],
+    [
+     1577,
+     138
+    ],
+    [
+     1954,
+     54
+    ],
+    [
+     2065,
+     107
+    ]
+   ],
+   "tmd": "6cf7e4562ea50ad5998586c69382e48077718445aadfd9dc088a25d9833ddda9",
+   "identity": "1a2ce19ca038ca4fe1c6d69e69e5b99de4830afe",
+   "error": null
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     23,
+     217
+    ]
+   ],
+   "tmd": "754889c1efa3e0a56f1d7c0dcbb862b854036580582f5dd34b4e6ce0e420048d",
+   "identity": "1a2ce19ca038ca4fe1c6d69e69e5b99de4830afe",
+   "error": null
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     4,
+     176
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 2,
+   "cut": 1653,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     1097,
+     249
+    ],
+    [
+     3354,
+     236
+    ],
+    [
+     2508,
+     72
+    ],
+    [
+     1312,
+     108
+    ]
+   ],
+   "tmd": "d3c4d9d1bc2381d7464906139fd9bab5b97b20dcf23efaf60447696087f0b366",
+   "identity": "1a2ce19ca038ca4fe1c6d69e69e5b99de4830afe",
+   "error": null
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     1
+    ],
+    [
+     3807,
+     4
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 2,
+   "cut": 2626,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     416,
+     53
+    ],
+    [
+     161,
+     169
+    ],
+    [
+     3702,
+     177
+    ],
+    [
+     2575,
+     215
+    ]
+   ],
+   "tmd": "c94859dab23111eca2584ce61b4b9241e2dffbb7f21315cc410b7e48edd4b880",
+   "identity": "1a2ce19ca038ca4fe1c6d69e69e5b99de4830afe",
+   "error": null
+  },
+  {
+   "options": 2,
+   "cut": 807,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     843,
+     196
+    ],
+    [
+     285,
+     116
+    ],
+    [
+     2972,
+     194
+    ],
+    [
+     3477,
+     225
+    ]
+   ],
+   "tmd": "9555ba76f1dc971f912bd538054b75f8e37075bb7b1aaa879f3b1ab26c01c035",
+   "identity": "1a2ce19ca038ca4fe1c6d69e69e5b99de4830afe",
+   "error": null
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     3,
+     150
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     381,
+     30
+    ],
+    [
+     3037,
+     187
+    ],
+    [
+     3059,
+     164
+    ],
+    [
+     2135,
+     30
+    ]
+   ],
+   "tmd": "6cf7e4562ea50ad5998586c69382e48077718445aadfd9dc088a25d9833ddda9",
+   "identity": "1a2ce19ca038ca4fe1c6d69e69e5b99de4830afe",
+   "error": null
+  },
+  {
+   "options": 2,
+   "cut": 2744,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     8,
+     52
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     1
+    ],
+    [
+     3807,
+     11
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     190,
+     210
+    ],
+    [
+     1102,
+     210
+    ],
+    [
+     3141,
+     46
+    ],
+    [
+     512,
+     24
+    ]
+   ],
+   "tmd": "6cf7e4562ea50ad5998586c69382e48077718445aadfd9dc088a25d9833ddda9",
+   "identity": "1a2ce19ca038ca4fe1c6d69e69e5b99de4830afe",
+   "error": null
+  },
+  {
+   "options": 2,
+   "cut": 125,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     1
+    ],
+    [
+     3807,
+     8
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     2
+    ],
+    [
+     3807,
+     7
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     6,
+     120
+    ]
+   ],
+   "tmd": "6cf7e4562ea50ad5998586c69382e48077718445aadfd9dc088a25d9833ddda9",
+   "identity": "1a2ce19ca038ca4fe1c6d69e69e5b99de4830afe",
+   "error": null
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     2052,
+     68
+    ],
+    [
+     1928,
+     160
+    ],
+    [
+     1606,
+     134
+    ],
+    [
+     2142,
+     226
+    ]
+   ],
+   "tmd": "6cf7e4562ea50ad5998586c69382e48077718445aadfd9dc088a25d9833ddda9",
+   "identity": "1a2ce19ca038ca4fe1c6d69e69e5b99de4830afe",
+   "error": null
+  },
+  {
+   "options": 2,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     1
+    ],
+    [
+     3807,
+     7
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [],
+   "tmd": "c536aa995fc03a824ca20450b5dd514c64c66b5342bfe3779c677acebfa21e67",
+   "identity": "7cd16057d9836a49b0cc9d4a940acf817b45ae12",
+   "error": null
+  },
+  {
+   "options": 3,
+   "cut": 2750,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     3892,
+     14
+    ],
+    [
+     308,
+     199
+    ],
+    [
+     2177,
+     227
+    ],
+    [
+     2580,
+     165
+    ]
+   ],
+   "tmd": "c536aa995fc03a824ca20450b5dd514c64c66b5342bfe3779c677acebfa21e67",
+   "identity": "7cd16057d9836a49b0cc9d4a940acf817b45ae12",
+   "error": null
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     1
+    ],
+    [
+     3807,
+     5
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     1
+    ],
+    [
+     3807,
+     5
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     1375,
+     203
+    ],
+    [
+     3045,
+     110
+    ],
+    [
+     1047,
+     144
+    ],
+    [
+     3136,
+     80
+    ]
+   ],
+   "tmd": "c536aa995fc03a824ca20450b5dd514c64c66b5342bfe3779c677acebfa21e67",
+   "identity": "7cd16057d9836a49b0cc9d4a940acf817b45ae12",
+   "error": null
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     0
+    ],
+    [
+     3807,
+     10
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     2,
+     20
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     2
+    ],
+    [
+     3807,
+     11
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     2594,
+     12
+    ],
+    [
+     1859,
+     209
+    ],
+    [
+     3766,
+     105
+    ],
+    [
+     2487,
+     170
+    ]
+   ],
+   "tmd": "ddd6ab5b64c2e3c8462156e04c6d4b64bda9d5a08aa25174dad862ff4e13afb7",
+   "identity": "7cd16057d9836a49b0cc9d4a940acf817b45ae12",
+   "error": null
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": 3667,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     11,
+     244
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     1
+    ],
+    [
+     3807,
+     4
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     4,
+     184
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     1
+    ],
+    [
+     3807,
+     2
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     0
+    ],
+    [
+     3807,
+     3
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     1954,
+     126
+    ],
+    [
+     2115,
+     172
+    ],
+    [
+     2041,
+     32
+    ],
+    [
+     1341,
+     22
+    ]
+   ],
+   "tmd": "c536aa995fc03a824ca20450b5dd514c64c66b5342bfe3779c677acebfa21e67",
+   "identity": "7cd16057d9836a49b0cc9d4a940acf817b45ae12",
+   "error": null
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     1
+    ],
+    [
+     3807,
+     2
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": 2085,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 3,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     1
+    ],
+    [
+     3807,
+     8
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [],
+   "tmd": "c56fa20fa84df2dc8398a138340e06871c5b993dc9b810bdeb72dff649220cc5",
+   "identity": "1812dfec2e0e84b8a164d818e41ff1e8b0bbc755",
+   "error": null
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     831,
+     67
+    ],
+    [
+     2178,
+     235
+    ],
+    [
+     3070,
+     75
+    ],
+    [
+     810,
+     199
+    ]
+   ],
+   "tmd": "c56fa20fa84df2dc8398a138340e06871c5b993dc9b810bdeb72dff649220cc5",
+   "identity": "1812dfec2e0e84b8a164d818e41ff1e8b0bbc755",
+   "error": null
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     2470,
+     112
+    ],
+    [
+     3106,
+     40
+    ],
+    [
+     3165,
+     47
+    ],
+    [
+     3489,
+     34
+    ]
+   ],
+   "tmd": "f7ce6137411c44ee982a550a3fb5afb2c45e7877b63eed1c7a5e7dfe958335fd",
+   "identity": "1812dfec2e0e84b8a164d818e41ff1e8b0bbc755",
+   "error": null
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     1
+    ],
+    [
+     3807,
+     6
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     137,
+     28
+    ],
+    [
+     2261,
+     15
+    ],
+    [
+     679,
+     52
+    ],
+    [
+     3008,
+     81
+    ]
+   ],
+   "tmd": "c56fa20fa84df2dc8398a138340e06871c5b993dc9b810bdeb72dff649220cc5",
+   "identity": "1812dfec2e0e84b8a164d818e41ff1e8b0bbc755",
+   "error": null
+  },
+  {
+   "options": 4,
+   "cut": 3716,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     7,
+     8
+    ]
+   ],
+   "tmd": "c56fa20fa84df2dc8398a138340e06871c5b993dc9b810bdeb72dff649220cc5",
+   "identity": "1812dfec2e0e84b8a164d818e41ff1e8b0bbc755",
+   "error": null
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     2994,
+     17
+    ],
+    [
+     2908,
+     36
+    ],
+    [
+     2983,
+     139
+    ],
+    [
+     3906,
+     235
+    ]
+   ],
+   "tmd": "c56fa20fa84df2dc8398a138340e06871c5b993dc9b810bdeb72dff649220cc5",
+   "identity": "1812dfec2e0e84b8a164d818e41ff1e8b0bbc755",
+   "error": null
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     9,
+     45
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     10,
+     100
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     3006,
+     178
+    ],
+    [
+     920,
+     160
+    ],
+    [
+     2857,
+     116
+    ],
+    [
+     2043,
+     62
+    ]
+   ],
+   "tmd": "c56fa20fa84df2dc8398a138340e06871c5b993dc9b810bdeb72dff649220cc5",
+   "identity": "1812dfec2e0e84b8a164d818e41ff1e8b0bbc755",
+   "error": null
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     21,
+     181
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     129
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     6,
+     117
+    ]
+   ],
+   "tmd": "c56fa20fa84df2dc8398a138340e06871c5b993dc9b810bdeb72dff649220cc5",
+   "identity": "1812dfec2e0e84b8a164d818e41ff1e8b0bbc755",
+   "error": null
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 4,
+   "cut": 3835,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     1156,
+     168
+    ],
+    [
+     1610,
+     73
+    ],
+    [
+     1250,
+     240
+    ],
+    [
+     2917,
+     81
+    ]
+   ],
+   "tmd": "c56fa20fa84df2dc8398a138340e06871c5b993dc9b810bdeb72dff649220cc5",
+   "identity": "1812dfec2e0e84b8a164d818e41ff1e8b0bbc755",
+   "error": null
+  },
+  {
+   "options": 4,
+   "cut": 1072,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     2,
+     92
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 4,
+   "cut": 3672,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     210
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     931,
+     62
+    ],
+    [
+     2736,
+     249
+    ],
+    [
+     1296,
+     92
+    ],
+    [
+     2216,
+     9
+    ]
+   ],
+   "tmd": "c56fa20fa84df2dc8398a138340e06871c5b993dc9b810bdeb72dff649220cc5",
+   "identity": "1812dfec2e0e84b8a164d818e41ff1e8b0bbc755",
+   "error": null
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 4,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     2
+    ],
+    [
+     3807,
+     11
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 4,
+   "cut": 784,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": null,
+   "patches": [],
+   "tmd": "6b6313651eba646542120585bebcc2a8f3cb891f7b1a18d706bad5b5fbe1603b",
+   "identity": "d3701a97e75df6e37a06109671d79ec68b8ee174",
+   "error": null
+  },
+  {
+   "options": 5,
+   "cut": null,
+   "patches": [
+    [
+     3,
+     116
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     2
+    ],
+    [
+     3807,
+     0
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": 2867,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": null,
+   "patches": [
+    [
+     19,
+     161
+    ]
+   ],
+   "tmd": "6b6313651eba646542120585bebcc2a8f3cb891f7b1a18d706bad5b5fbe1603b",
+   "identity": "d3701a97e75df6e37a06109671d79ec68b8ee174",
+   "error": null
+  },
+  {
+   "options": 5,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     2
+    ],
+    [
+     3807,
+     7
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": null,
+   "patches": [
+    [
+     1987,
+     35
+    ],
+    [
+     145,
+     166
+    ],
+    [
+     1658,
+     26
+    ],
+    [
+     635,
+     19
+    ]
+   ],
+   "tmd": "6b6313651eba646542120585bebcc2a8f3cb891f7b1a18d706bad5b5fbe1603b",
+   "identity": "d3701a97e75df6e37a06109671d79ec68b8ee174",
+   "error": null
+  },
+  {
+   "options": 5,
+   "cut": null,
+   "patches": [
+    [
+     4,
+     60
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": 425,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": null,
+   "patches": [
+    [
+     9,
+     191
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": 2611,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": null,
+   "patches": [
+    [
+     19,
+     141
+    ]
+   ],
+   "tmd": "6b6313651eba646542120585bebcc2a8f3cb891f7b1a18d706bad5b5fbe1603b",
+   "identity": "d3701a97e75df6e37a06109671d79ec68b8ee174",
+   "error": null
+  },
+  {
+   "options": 5,
+   "cut": 2963,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": 112,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     0
+    ],
+    [
+     3807,
+     11
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     0
+    ],
+    [
+     3807,
+     8
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     2
+    ],
+    [
+     3807,
+     8
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": null,
+   "patches": [
+    [
+     7,
+     210
+    ]
+   ],
+   "tmd": "6b6313651eba646542120585bebcc2a8f3cb891f7b1a18d706bad5b5fbe1603b",
+   "identity": "d3701a97e75df6e37a06109671d79ec68b8ee174",
+   "error": null
+  },
+  {
+   "options": 5,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": null,
+   "patches": [
+    [
+     4,
+     201
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     2
+    ],
+    [
+     3807,
+     1
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": 177,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": 2059,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 5,
+   "cut": null,
+   "patches": [
+    [
+     1266,
+     102
+    ],
+    [
+     3185,
+     54
+    ],
+    [
+     394,
+     55
+    ],
+    [
+     443,
+     132
+    ]
+   ],
+   "tmd": "6b6313651eba646542120585bebcc2a8f3cb891f7b1a18d706bad5b5fbe1603b",
+   "identity": "d3701a97e75df6e37a06109671d79ec68b8ee174",
+   "error": null
+  },
+  {
+   "options": 5,
+   "cut": 2481,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 6,
+   "cut": null,
+   "patches": [],
+   "tmd": "5ba8a351aeb2b75c427ff4e375045a14a9c50b2f11298ea7e752e1fe371f0952",
+   "identity": "35a2598d2ed28876995e58f7c209d43c13e3b380",
+   "error": null
+  },
+  {
+   "options": 6,
+   "cut": 346,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 6,
+   "cut": 725,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 6,
+   "cut": 280,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 6,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     2
+    ],
+    [
+     3807,
+     3
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 6,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 6,
+   "cut": null,
+   "patches": [
+    [
+     7,
+     1
+    ]
+   ],
+   "tmd": "5ba8a351aeb2b75c427ff4e375045a14a9c50b2f11298ea7e752e1fe371f0952",
+   "identity": "35a2598d2ed28876995e58f7c209d43c13e3b380",
+   "error": null
+  },
+  {
+   "options": 6,
+   "cut": 875,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 6,
+   "cut": 2940,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 6,
+   "cut": null,
+   "patches": [
+    [
+     16,
+     181
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 6,
+   "cut": null,
+   "patches": [
+    [
+     803,
+     123
+    ],
+    [
+     3493,
+     23
+    ],
+    [
+     953,
+     49
+    ],
+    [
+     3585,
+     237
+    ]
+   ],
+   "tmd": "5dbde61cfa409be6c7b796ad483b2c63ffe251d9fd27e6426bec1a325c2eca14",
+   "identity": "35a2598d2ed28876995e58f7c209d43c13e3b380",
+   "error": null
+  },
+  {
+   "options": 6,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     0
+    ],
+    [
+     3807,
+     5
+    ]
+   ],
+   "tmd": "5ba8a351aeb2b75c427ff4e375045a14a9c50b2f11298ea7e752e1fe371f0952",
+   "identity": "35a2598d2ed28876995e58f7c209d43c13e3b380",
+   "error": null
+  },
+  {
+   "options": 6,
+   "cut": null,
+   "patches": [
+    [
+     4108,
+     104
+    ],
+    [
+     2433,
+     61
+    ],
+    [
+     2828,
+     200
+    ],
+    [
+     1166,
+     167
+    ]
+   ],
+   "tmd": "5ba8a351aeb2b75c427ff4e375045a14a9c50b2f11298ea7e752e1fe371f0952",
+   "identity": "35a2598d2ed28876995e58f7c209d43c13e3b380",
+   "error": null
+  },
+  {
+   "options": 6,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 6,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 6,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     1
+    ],
+    [
+     3807,
+     6
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 6,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     0
+    ],
+    [
+     3807,
+     5
+    ]
+   ],
+   "tmd": "5ba8a351aeb2b75c427ff4e375045a14a9c50b2f11298ea7e752e1fe371f0952",
+   "identity": "35a2598d2ed28876995e58f7c209d43c13e3b380",
+   "error": null
+  },
+  {
+   "options": 6,
+   "cut": 2786,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 6,
+   "cut": 3173,
+   "patches": [],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 6,
+   "cut": null,
+   "patches": [
+    [
+     2048,
+     184
+    ],
+    [
+     3432,
+     8
+    ],
+    [
+     104,
+     83
+    ],
+    [
+     1405,
+     105
+    ]
+   ],
+   "tmd": "514879e63ca48847c773351dcad7786b2affa4fe026ccb98ddc985e0b4f0895d",
+   "identity": "35a2598d2ed28876995e58f7c209d43c13e3b380",
+   "error": null
+  },
+  {
+   "options": 6,
+   "cut": 4805,
+   "patches": [],
+   "tmd": "5ba8a351aeb2b75c427ff4e375045a14a9c50b2f11298ea7e752e1fe371f0952",
+   "identity": "35a2598d2ed28876995e58f7c209d43c13e3b380",
+   "error": null
+  },
+  {
+   "options": 6,
+   "cut": null,
+   "patches": [
+    [
+     19,
+     237
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 6,
+   "cut": null,
+   "patches": [
+    [
+     5,
+     98
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 6,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     2
+    ],
+    [
+     3807,
+     8
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 6,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     2
+    ],
+    [
+     3807,
+     2
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  },
+  {
+   "options": 6,
+   "cut": null,
+   "patches": [
+    [
+     3806,
+     1
+    ],
+    [
+     3807,
+     10
+    ]
+   ],
+   "tmd": null,
+   "identity": null,
+   "error": "This file is not a Wii WAD Dolphin can read."
+  }
+ ],
+ "wadMissing": "ENOENT: no such file or directory, open '<root>\\missing.wad'",
+ "wadFolder": "EISDIR: illegal operation on a directory, read",
+ "tmdIdentity": [
+  {
+   "length": 0,
+   "identity": null,
+   "error": "Attempt to access memory outside buffer bounds"
+  },
+  {
+   "length": 1,
+   "identity": null,
+   "error": "Attempt to access memory outside buffer bounds"
+  },
+  {
+   "length": 2,
+   "identity": null,
+   "error": "The value of \"offset\" is out of range. It must be >= 0 and <= 0. Received 478"
+  },
+  {
+   "length": 479,
+   "identity": null,
+   "error": "The value of \"offset\" is out of range. It must be >= 0 and <= 477. Received 478"
+  },
+  {
+   "length": 480,
+   "identity": "214fa57a8a792d67c0a6b0719be876d9d7e22f83",
+   "error": null
+  },
+  {
+   "length": 484,
+   "identity": "188b9a31a03f2d635ee3d3ef69329ac7fc77b349",
+   "error": null
+  },
+  {
+   "length": 512,
+   "identity": "b3c525a3f9a8667d86c1b27e1121cf502bd6a568",
+   "error": null
+  },
+  {
+   "length": 768,
+   "identity": "8041ca14449e0435e30a741ef2043b2b37b6bbb7",
+   "error": null
+  }
+ ],
+ "isWadPath": [
+  {
+   "path": "a.wad",
+   "wad": true
+  },
+  {
+   "path": "a.WAD",
+   "wad": true
+  },
+  {
+   "path": "a.Wad",
+   "wad": true
+  },
+  {
+   "path": "a.wad ",
+   "wad": false
+  },
+  {
+   "path": "a.wad\n",
+   "wad": false
+  },
+  {
+   "path": ".wad",
+   "wad": true
+  },
+  {
+   "path": "wad",
+   "wad": false
+  },
+  {
+   "path": "a.wadx",
+   "wad": false
+  },
+  {
+   "path": "a.wa",
+   "wad": false
+  },
+  {
+   "path": "日本.wad",
+   "wad": true
+  },
+  {
+   "path": "a.ẃad",
+   "wad": false
+  },
+  {
+   "path": "C:\\x\\Virtual Console.WAD",
+   "wad": true
+  }
+ ],
+ "files": [
+  {
+   "name": "disc.iso",
+   "size": 10,
+   "mtime": 1700000000
+  },
+  {
+   "name": "launcher.dol",
+   "size": 0,
+   "mtime": 1600000000.1234
+  },
+  {
+   "name": "sd.raw",
+   "size": 1234,
+   "mtime": 999.9999
+  },
+  {
+   "name": "日本.elf",
+   "size": 77,
+   "mtime": 1700000000.5
+  },
+  {
+   "name": "big.rvz",
+   "size": 600,
+   "mtime": 1
+  }
+ ],
+ "hashKeys": [
+  {
+   "disc": "disc.iso",
+   "launcher": null,
+   "sd": null,
+   "key": "v5|10:1700000000000|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": null,
+   "sd": "",
+   "key": "v5|10:1700000000000|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": null,
+   "sd": "sd.raw",
+   "key": "v5|10:1700000000000|-|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": null,
+   "sd": "missing.raw",
+   "key": "v5|10:1700000000000|-|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "",
+   "sd": null,
+   "key": "v5|10:1700000000000|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "",
+   "sd": "",
+   "key": "v5|10:1700000000000|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "",
+   "sd": "sd.raw",
+   "key": "v5|10:1700000000000|-|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "",
+   "sd": "missing.raw",
+   "key": "v5|10:1700000000000|-|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "disc.iso",
+   "sd": null,
+   "key": "v5|10:1700000000000|10:1700000000000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "disc.iso",
+   "sd": "",
+   "key": "v5|10:1700000000000|10:1700000000000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "disc.iso",
+   "sd": "sd.raw",
+   "key": "v5|10:1700000000000|10:1700000000000|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "disc.iso",
+   "sd": "missing.raw",
+   "key": "v5|10:1700000000000|10:1700000000000|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "launcher.dol",
+   "sd": null,
+   "key": "v5|10:1700000000000|0:1600000000123|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "launcher.dol",
+   "sd": "",
+   "key": "v5|10:1700000000000|0:1600000000123|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "launcher.dol",
+   "sd": "sd.raw",
+   "key": "v5|10:1700000000000|0:1600000000123|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "launcher.dol",
+   "sd": "missing.raw",
+   "key": "v5|10:1700000000000|0:1600000000123|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "sd.raw",
+   "sd": null,
+   "key": "v5|10:1700000000000|1234:999999|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "sd.raw",
+   "sd": "",
+   "key": "v5|10:1700000000000|1234:999999|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "sd.raw",
+   "sd": "sd.raw",
+   "key": "v5|10:1700000000000|1234:999999|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "sd.raw",
+   "sd": "missing.raw",
+   "key": "v5|10:1700000000000|1234:999999|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "日本.elf",
+   "sd": null,
+   "key": "v5|10:1700000000000|77:1700000000500|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "日本.elf",
+   "sd": "",
+   "key": "v5|10:1700000000000|77:1700000000500|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "日本.elf",
+   "sd": "sd.raw",
+   "key": "v5|10:1700000000000|77:1700000000500|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "日本.elf",
+   "sd": "missing.raw",
+   "key": "v5|10:1700000000000|77:1700000000500|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "big.rvz",
+   "sd": null,
+   "key": "v5|10:1700000000000|600:1000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "big.rvz",
+   "sd": "",
+   "key": "v5|10:1700000000000|600:1000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "big.rvz",
+   "sd": "sd.raw",
+   "key": "v5|10:1700000000000|600:1000|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "big.rvz",
+   "sd": "missing.raw",
+   "key": "v5|10:1700000000000|600:1000|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "missing.iso",
+   "sd": null,
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "missing.iso",
+   "sd": "",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "missing.iso",
+   "sd": "sd.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "missing.iso",
+   "sd": "missing.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": null,
+   "sd": null,
+   "key": "v5|0:1600000000123|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": null,
+   "sd": "",
+   "key": "v5|0:1600000000123|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": null,
+   "sd": "sd.raw",
+   "key": "v5|0:1600000000123|-|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": null,
+   "sd": "missing.raw",
+   "key": "v5|0:1600000000123|-|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "",
+   "sd": null,
+   "key": "v5|0:1600000000123|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "",
+   "sd": "",
+   "key": "v5|0:1600000000123|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "",
+   "sd": "sd.raw",
+   "key": "v5|0:1600000000123|-|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "",
+   "sd": "missing.raw",
+   "key": "v5|0:1600000000123|-|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "disc.iso",
+   "sd": null,
+   "key": "v5|0:1600000000123|10:1700000000000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "disc.iso",
+   "sd": "",
+   "key": "v5|0:1600000000123|10:1700000000000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "disc.iso",
+   "sd": "sd.raw",
+   "key": "v5|0:1600000000123|10:1700000000000|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "disc.iso",
+   "sd": "missing.raw",
+   "key": "v5|0:1600000000123|10:1700000000000|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "launcher.dol",
+   "sd": null,
+   "key": "v5|0:1600000000123|0:1600000000123|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "launcher.dol",
+   "sd": "",
+   "key": "v5|0:1600000000123|0:1600000000123|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "launcher.dol",
+   "sd": "sd.raw",
+   "key": "v5|0:1600000000123|0:1600000000123|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "launcher.dol",
+   "sd": "missing.raw",
+   "key": "v5|0:1600000000123|0:1600000000123|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "sd.raw",
+   "sd": null,
+   "key": "v5|0:1600000000123|1234:999999|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "sd.raw",
+   "sd": "",
+   "key": "v5|0:1600000000123|1234:999999|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "sd.raw",
+   "sd": "sd.raw",
+   "key": "v5|0:1600000000123|1234:999999|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "sd.raw",
+   "sd": "missing.raw",
+   "key": "v5|0:1600000000123|1234:999999|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "日本.elf",
+   "sd": null,
+   "key": "v5|0:1600000000123|77:1700000000500|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "日本.elf",
+   "sd": "",
+   "key": "v5|0:1600000000123|77:1700000000500|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "日本.elf",
+   "sd": "sd.raw",
+   "key": "v5|0:1600000000123|77:1700000000500|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "日本.elf",
+   "sd": "missing.raw",
+   "key": "v5|0:1600000000123|77:1700000000500|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "big.rvz",
+   "sd": null,
+   "key": "v5|0:1600000000123|600:1000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "big.rvz",
+   "sd": "",
+   "key": "v5|0:1600000000123|600:1000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "big.rvz",
+   "sd": "sd.raw",
+   "key": "v5|0:1600000000123|600:1000|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "big.rvz",
+   "sd": "missing.raw",
+   "key": "v5|0:1600000000123|600:1000|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "missing.iso",
+   "sd": null,
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "missing.iso",
+   "sd": "",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "missing.iso",
+   "sd": "sd.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "launcher.dol",
+   "launcher": "missing.iso",
+   "sd": "missing.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": null,
+   "sd": null,
+   "key": "v5|1234:999999|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": null,
+   "sd": "",
+   "key": "v5|1234:999999|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": null,
+   "sd": "sd.raw",
+   "key": "v5|1234:999999|-|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": null,
+   "sd": "missing.raw",
+   "key": "v5|1234:999999|-|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "",
+   "sd": null,
+   "key": "v5|1234:999999|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "",
+   "sd": "",
+   "key": "v5|1234:999999|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "",
+   "sd": "sd.raw",
+   "key": "v5|1234:999999|-|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "",
+   "sd": "missing.raw",
+   "key": "v5|1234:999999|-|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "disc.iso",
+   "sd": null,
+   "key": "v5|1234:999999|10:1700000000000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "disc.iso",
+   "sd": "",
+   "key": "v5|1234:999999|10:1700000000000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "disc.iso",
+   "sd": "sd.raw",
+   "key": "v5|1234:999999|10:1700000000000|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "disc.iso",
+   "sd": "missing.raw",
+   "key": "v5|1234:999999|10:1700000000000|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "launcher.dol",
+   "sd": null,
+   "key": "v5|1234:999999|0:1600000000123|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "launcher.dol",
+   "sd": "",
+   "key": "v5|1234:999999|0:1600000000123|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "launcher.dol",
+   "sd": "sd.raw",
+   "key": "v5|1234:999999|0:1600000000123|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "launcher.dol",
+   "sd": "missing.raw",
+   "key": "v5|1234:999999|0:1600000000123|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "sd.raw",
+   "sd": null,
+   "key": "v5|1234:999999|1234:999999|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "sd.raw",
+   "sd": "",
+   "key": "v5|1234:999999|1234:999999|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "sd.raw",
+   "sd": "sd.raw",
+   "key": "v5|1234:999999|1234:999999|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "sd.raw",
+   "sd": "missing.raw",
+   "key": "v5|1234:999999|1234:999999|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "日本.elf",
+   "sd": null,
+   "key": "v5|1234:999999|77:1700000000500|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "日本.elf",
+   "sd": "",
+   "key": "v5|1234:999999|77:1700000000500|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "日本.elf",
+   "sd": "sd.raw",
+   "key": "v5|1234:999999|77:1700000000500|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "日本.elf",
+   "sd": "missing.raw",
+   "key": "v5|1234:999999|77:1700000000500|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "big.rvz",
+   "sd": null,
+   "key": "v5|1234:999999|600:1000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "big.rvz",
+   "sd": "",
+   "key": "v5|1234:999999|600:1000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "big.rvz",
+   "sd": "sd.raw",
+   "key": "v5|1234:999999|600:1000|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "big.rvz",
+   "sd": "missing.raw",
+   "key": "v5|1234:999999|600:1000|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "missing.iso",
+   "sd": null,
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "missing.iso",
+   "sd": "",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "missing.iso",
+   "sd": "sd.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "sd.raw",
+   "launcher": "missing.iso",
+   "sd": "missing.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": null,
+   "sd": null,
+   "key": "v5|77:1700000000500|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": null,
+   "sd": "",
+   "key": "v5|77:1700000000500|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": null,
+   "sd": "sd.raw",
+   "key": "v5|77:1700000000500|-|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": null,
+   "sd": "missing.raw",
+   "key": "v5|77:1700000000500|-|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "",
+   "sd": null,
+   "key": "v5|77:1700000000500|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "",
+   "sd": "",
+   "key": "v5|77:1700000000500|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "",
+   "sd": "sd.raw",
+   "key": "v5|77:1700000000500|-|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "",
+   "sd": "missing.raw",
+   "key": "v5|77:1700000000500|-|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "disc.iso",
+   "sd": null,
+   "key": "v5|77:1700000000500|10:1700000000000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "disc.iso",
+   "sd": "",
+   "key": "v5|77:1700000000500|10:1700000000000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "disc.iso",
+   "sd": "sd.raw",
+   "key": "v5|77:1700000000500|10:1700000000000|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "disc.iso",
+   "sd": "missing.raw",
+   "key": "v5|77:1700000000500|10:1700000000000|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "launcher.dol",
+   "sd": null,
+   "key": "v5|77:1700000000500|0:1600000000123|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "launcher.dol",
+   "sd": "",
+   "key": "v5|77:1700000000500|0:1600000000123|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "launcher.dol",
+   "sd": "sd.raw",
+   "key": "v5|77:1700000000500|0:1600000000123|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "launcher.dol",
+   "sd": "missing.raw",
+   "key": "v5|77:1700000000500|0:1600000000123|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "sd.raw",
+   "sd": null,
+   "key": "v5|77:1700000000500|1234:999999|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "sd.raw",
+   "sd": "",
+   "key": "v5|77:1700000000500|1234:999999|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "sd.raw",
+   "sd": "sd.raw",
+   "key": "v5|77:1700000000500|1234:999999|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "sd.raw",
+   "sd": "missing.raw",
+   "key": "v5|77:1700000000500|1234:999999|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "日本.elf",
+   "sd": null,
+   "key": "v5|77:1700000000500|77:1700000000500|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "日本.elf",
+   "sd": "",
+   "key": "v5|77:1700000000500|77:1700000000500|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "日本.elf",
+   "sd": "sd.raw",
+   "key": "v5|77:1700000000500|77:1700000000500|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "日本.elf",
+   "sd": "missing.raw",
+   "key": "v5|77:1700000000500|77:1700000000500|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "big.rvz",
+   "sd": null,
+   "key": "v5|77:1700000000500|600:1000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "big.rvz",
+   "sd": "",
+   "key": "v5|77:1700000000500|600:1000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "big.rvz",
+   "sd": "sd.raw",
+   "key": "v5|77:1700000000500|600:1000|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "big.rvz",
+   "sd": "missing.raw",
+   "key": "v5|77:1700000000500|600:1000|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "missing.iso",
+   "sd": null,
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "missing.iso",
+   "sd": "",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "missing.iso",
+   "sd": "sd.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "日本.elf",
+   "launcher": "missing.iso",
+   "sd": "missing.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": null,
+   "sd": null,
+   "key": "v5|600:1000|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": null,
+   "sd": "",
+   "key": "v5|600:1000|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": null,
+   "sd": "sd.raw",
+   "key": "v5|600:1000|-|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": null,
+   "sd": "missing.raw",
+   "key": "v5|600:1000|-|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "",
+   "sd": null,
+   "key": "v5|600:1000|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "",
+   "sd": "",
+   "key": "v5|600:1000|-|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "",
+   "sd": "sd.raw",
+   "key": "v5|600:1000|-|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "",
+   "sd": "missing.raw",
+   "key": "v5|600:1000|-|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "disc.iso",
+   "sd": null,
+   "key": "v5|600:1000|10:1700000000000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "disc.iso",
+   "sd": "",
+   "key": "v5|600:1000|10:1700000000000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "disc.iso",
+   "sd": "sd.raw",
+   "key": "v5|600:1000|10:1700000000000|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "disc.iso",
+   "sd": "missing.raw",
+   "key": "v5|600:1000|10:1700000000000|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "launcher.dol",
+   "sd": null,
+   "key": "v5|600:1000|0:1600000000123|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "launcher.dol",
+   "sd": "",
+   "key": "v5|600:1000|0:1600000000123|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "launcher.dol",
+   "sd": "sd.raw",
+   "key": "v5|600:1000|0:1600000000123|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "launcher.dol",
+   "sd": "missing.raw",
+   "key": "v5|600:1000|0:1600000000123|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "sd.raw",
+   "sd": null,
+   "key": "v5|600:1000|1234:999999|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "sd.raw",
+   "sd": "",
+   "key": "v5|600:1000|1234:999999|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "sd.raw",
+   "sd": "sd.raw",
+   "key": "v5|600:1000|1234:999999|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "sd.raw",
+   "sd": "missing.raw",
+   "key": "v5|600:1000|1234:999999|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "日本.elf",
+   "sd": null,
+   "key": "v5|600:1000|77:1700000000500|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "日本.elf",
+   "sd": "",
+   "key": "v5|600:1000|77:1700000000500|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "日本.elf",
+   "sd": "sd.raw",
+   "key": "v5|600:1000|77:1700000000500|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "日本.elf",
+   "sd": "missing.raw",
+   "key": "v5|600:1000|77:1700000000500|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "big.rvz",
+   "sd": null,
+   "key": "v5|600:1000|600:1000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "big.rvz",
+   "sd": "",
+   "key": "v5|600:1000|600:1000|-",
+   "sdKey": "-"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "big.rvz",
+   "sd": "sd.raw",
+   "key": "v5|600:1000|600:1000|card",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "big.rvz",
+   "sd": "missing.raw",
+   "key": "v5|600:1000|600:1000|card",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "missing.iso",
+   "sd": null,
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "missing.iso",
+   "sd": "",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "missing.iso",
+   "sd": "sd.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "missing.iso",
+   "sd": "missing.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": null,
+   "sd": null,
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": null,
+   "sd": "",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": null,
+   "sd": "sd.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": null,
+   "sd": "missing.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "",
+   "sd": null,
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "",
+   "sd": "",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "",
+   "sd": "sd.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "",
+   "sd": "missing.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "disc.iso",
+   "sd": null,
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "disc.iso",
+   "sd": "",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "disc.iso",
+   "sd": "sd.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "disc.iso",
+   "sd": "missing.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "launcher.dol",
+   "sd": null,
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "launcher.dol",
+   "sd": "",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "launcher.dol",
+   "sd": "sd.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "launcher.dol",
+   "sd": "missing.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "sd.raw",
+   "sd": null,
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "sd.raw",
+   "sd": "",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "sd.raw",
+   "sd": "sd.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "sd.raw",
+   "sd": "missing.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "日本.elf",
+   "sd": null,
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "日本.elf",
+   "sd": "",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "日本.elf",
+   "sd": "sd.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "日本.elf",
+   "sd": "missing.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "big.rvz",
+   "sd": null,
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "big.rvz",
+   "sd": "",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "big.rvz",
+   "sd": "sd.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "big.rvz",
+   "sd": "missing.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "missing.iso",
+   "sd": null,
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "missing.iso",
+   "sd": "",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "-"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "missing.iso",
+   "sd": "sd.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "1234:999999"
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "missing.iso",
+   "sd": "missing.raw",
+   "key": "error: ENOENT: no such file or directory, stat '<root>\\missing.iso'",
+   "sdKey": "error: ENOENT: no such file or directory, stat '<root>\\missing.raw'"
+  }
+ ],
+ "reports": [
+  [],
+  [
+   [
+    500,
+    1000
+   ],
+   [
+    1000,
+    1000
+   ]
+  ],
+  [
+   [
+    0,
+    0
+   ],
+   [
+    5,
+    0
+   ]
+  ],
+  [
+   [
+    3,
+    7
+   ]
+  ],
+  [
+   [
+    100,
+    33
+   ],
+   [
+    2000,
+    1000
+   ]
+  ],
+  [
+   [
+    1,
+    3
+   ],
+   [
+    2,
+    3
+   ]
+  ]
+ ],
+ "computeBuildParts": [
+  {
+   "disc": "disc.iso",
+   "launcher": null,
+   "report": 0,
+   "sd": false,
+   "result": {
+    "disc": "digest-of-disc.iso",
+    "launcher": null,
+    "sd": false
+   },
+   "seen": [
+    [
+     0,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ]
+   ]
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": null,
+   "report": 1,
+   "sd": true,
+   "result": {
+    "disc": "digest-of-disc.iso",
+    "launcher": null,
+    "sd": true
+   },
+   "seen": [
+    [
+     0,
+     10
+    ],
+    [
+     5,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ]
+   ]
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": null,
+   "report": 2,
+   "sd": false,
+   "result": {
+    "disc": "digest-of-disc.iso",
+    "launcher": null,
+    "sd": false
+   },
+   "seen": [
+    [
+     0,
+     10
+    ],
+    [
+     0,
+     10
+    ],
+    [
+     5,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ]
+   ]
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": null,
+   "report": 3,
+   "sd": true,
+   "result": {
+    "disc": "digest-of-disc.iso",
+    "launcher": null,
+    "sd": true
+   },
+   "seen": [
+    [
+     0,
+     10
+    ],
+    [
+     4,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ]
+   ]
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": null,
+   "report": 4,
+   "sd": false,
+   "result": {
+    "disc": "digest-of-disc.iso",
+    "launcher": null,
+    "sd": false
+   },
+   "seen": [
+    [
+     0,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ]
+   ]
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": null,
+   "report": 5,
+   "sd": true,
+   "result": {
+    "disc": "digest-of-disc.iso",
+    "launcher": null,
+    "sd": true
+   },
+   "seen": [
+    [
+     0,
+     10
+    ],
+    [
+     3,
+     10
+    ],
+    [
+     7,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ]
+   ]
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "launcher.dol",
+   "report": 0,
+   "sd": false,
+   "result": {
+    "disc": "digest-of-disc.iso",
+    "launcher": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sd": false
+   },
+   "seen": [
+    [
+     0,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ]
+   ]
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "launcher.dol",
+   "report": 1,
+   "sd": true,
+   "result": {
+    "disc": "digest-of-disc.iso",
+    "launcher": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sd": true
+   },
+   "seen": [
+    [
+     0,
+     10
+    ],
+    [
+     5,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ]
+   ]
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "launcher.dol",
+   "report": 2,
+   "sd": false,
+   "result": {
+    "disc": "digest-of-disc.iso",
+    "launcher": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sd": false
+   },
+   "seen": [
+    [
+     0,
+     10
+    ],
+    [
+     0,
+     10
+    ],
+    [
+     5,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ]
+   ]
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "launcher.dol",
+   "report": 3,
+   "sd": true,
+   "result": {
+    "disc": "digest-of-disc.iso",
+    "launcher": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sd": true
+   },
+   "seen": [
+    [
+     0,
+     10
+    ],
+    [
+     4,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ]
+   ]
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "launcher.dol",
+   "report": 4,
+   "sd": false,
+   "result": {
+    "disc": "digest-of-disc.iso",
+    "launcher": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sd": false
+   },
+   "seen": [
+    [
+     0,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ]
+   ]
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "launcher.dol",
+   "report": 5,
+   "sd": true,
+   "result": {
+    "disc": "digest-of-disc.iso",
+    "launcher": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sd": true
+   },
+   "seen": [
+    [
+     0,
+     10
+    ],
+    [
+     3,
+     10
+    ],
+    [
+     7,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ],
+    [
+     10,
+     10
+    ]
+   ]
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "日本.elf",
+   "report": 0,
+   "sd": false,
+   "result": {
+    "disc": "digest-of-disc.iso",
+    "launcher": "bc19b9d355411a4e3d3426f5d39bfc9a856ca5f042bc3a468572080086ad1384",
+    "sd": false
+   },
+   "seen": [
+    [
+     0,
+     87
+    ],
+    [
+     10,
+     87
+    ],
+    [
+     10,
+     87
+    ],
+    [
+     87,
+     87
+    ],
+    [
+     87,
+     87
+    ]
+   ]
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "日本.elf",
+   "report": 1,
+   "sd": true,
+   "result": {
+    "disc": "digest-of-disc.iso",
+    "launcher": "bc19b9d355411a4e3d3426f5d39bfc9a856ca5f042bc3a468572080086ad1384",
+    "sd": true
+   },
+   "seen": [
+    [
+     0,
+     87
+    ],
+    [
+     5,
+     87
+    ],
+    [
+     10,
+     87
+    ],
+    [
+     10,
+     87
+    ],
+    [
+     10,
+     87
+    ],
+    [
+     87,
+     87
+    ],
+    [
+     87,
+     87
+    ]
+   ]
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "日本.elf",
+   "report": 2,
+   "sd": false,
+   "result": {
+    "disc": "digest-of-disc.iso",
+    "launcher": "bc19b9d355411a4e3d3426f5d39bfc9a856ca5f042bc3a468572080086ad1384",
+    "sd": false
+   },
+   "seen": [
+    [
+     0,
+     87
+    ],
+    [
+     0,
+     87
+    ],
+    [
+     5,
+     87
+    ],
+    [
+     10,
+     87
+    ],
+    [
+     10,
+     87
+    ],
+    [
+     87,
+     87
+    ],
+    [
+     87,
+     87
+    ]
+   ]
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "日本.elf",
+   "report": 3,
+   "sd": true,
+   "result": {
+    "disc": "digest-of-disc.iso",
+    "launcher": "bc19b9d355411a4e3d3426f5d39bfc9a856ca5f042bc3a468572080086ad1384",
+    "sd": true
+   },
+   "seen": [
+    [
+     0,
+     87
+    ],
+    [
+     4,
+     87
+    ],
+    [
+     10,
+     87
+    ],
+    [
+     10,
+     87
+    ],
+    [
+     87,
+     87
+    ],
+    [
+     87,
+     87
+    ]
+   ]
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "日本.elf",
+   "report": 4,
+   "sd": false,
+   "result": {
+    "disc": "digest-of-disc.iso",
+    "launcher": "bc19b9d355411a4e3d3426f5d39bfc9a856ca5f042bc3a468572080086ad1384",
+    "sd": false
+   },
+   "seen": [
+    [
+     0,
+     87
+    ],
+    [
+     10,
+     87
+    ],
+    [
+     10,
+     87
+    ],
+    [
+     10,
+     87
+    ],
+    [
+     10,
+     87
+    ],
+    [
+     87,
+     87
+    ],
+    [
+     87,
+     87
+    ]
+   ]
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "日本.elf",
+   "report": 5,
+   "sd": true,
+   "result": {
+    "disc": "digest-of-disc.iso",
+    "launcher": "bc19b9d355411a4e3d3426f5d39bfc9a856ca5f042bc3a468572080086ad1384",
+    "sd": true
+   },
+   "seen": [
+    [
+     0,
+     87
+    ],
+    [
+     3,
+     87
+    ],
+    [
+     7,
+     87
+    ],
+    [
+     10,
+     87
+    ],
+    [
+     10,
+     87
+    ],
+    [
+     87,
+     87
+    ],
+    [
+     87,
+     87
+    ]
+   ]
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "missing.dol",
+   "report": 0,
+   "sd": false,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.dol'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "missing.dol",
+   "report": 1,
+   "sd": true,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.dol'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "missing.dol",
+   "report": 2,
+   "sd": false,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.dol'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "missing.dol",
+   "report": 3,
+   "sd": true,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.dol'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "missing.dol",
+   "report": 4,
+   "sd": false,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.dol'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "disc.iso",
+   "launcher": "missing.dol",
+   "report": 5,
+   "sd": true,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.dol'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": null,
+   "report": 0,
+   "sd": false,
+   "result": {
+    "disc": "digest-of-big.rvz",
+    "launcher": null,
+    "sd": false
+   },
+   "seen": [
+    [
+     0,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ]
+   ]
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": null,
+   "report": 1,
+   "sd": true,
+   "result": {
+    "disc": "digest-of-big.rvz",
+    "launcher": null,
+    "sd": true
+   },
+   "seen": [
+    [
+     0,
+     600
+    ],
+    [
+     300,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ]
+   ]
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": null,
+   "report": 2,
+   "sd": false,
+   "result": {
+    "disc": "digest-of-big.rvz",
+    "launcher": null,
+    "sd": false
+   },
+   "seen": [
+    [
+     0,
+     600
+    ],
+    [
+     0,
+     600
+    ],
+    [
+     5,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ]
+   ]
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": null,
+   "report": 3,
+   "sd": true,
+   "result": {
+    "disc": "digest-of-big.rvz",
+    "launcher": null,
+    "sd": true
+   },
+   "seen": [
+    [
+     0,
+     600
+    ],
+    [
+     257,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ]
+   ]
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": null,
+   "report": 4,
+   "sd": false,
+   "result": {
+    "disc": "digest-of-big.rvz",
+    "launcher": null,
+    "sd": false
+   },
+   "seen": [
+    [
+     0,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ]
+   ]
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": null,
+   "report": 5,
+   "sd": true,
+   "result": {
+    "disc": "digest-of-big.rvz",
+    "launcher": null,
+    "sd": true
+   },
+   "seen": [
+    [
+     0,
+     600
+    ],
+    [
+     200,
+     600
+    ],
+    [
+     400,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ]
+   ]
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "launcher.dol",
+   "report": 0,
+   "sd": false,
+   "result": {
+    "disc": "digest-of-big.rvz",
+    "launcher": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sd": false
+   },
+   "seen": [
+    [
+     0,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ]
+   ]
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "launcher.dol",
+   "report": 1,
+   "sd": true,
+   "result": {
+    "disc": "digest-of-big.rvz",
+    "launcher": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sd": true
+   },
+   "seen": [
+    [
+     0,
+     600
+    ],
+    [
+     300,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ]
+   ]
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "launcher.dol",
+   "report": 2,
+   "sd": false,
+   "result": {
+    "disc": "digest-of-big.rvz",
+    "launcher": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sd": false
+   },
+   "seen": [
+    [
+     0,
+     600
+    ],
+    [
+     0,
+     600
+    ],
+    [
+     5,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ]
+   ]
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "launcher.dol",
+   "report": 3,
+   "sd": true,
+   "result": {
+    "disc": "digest-of-big.rvz",
+    "launcher": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sd": true
+   },
+   "seen": [
+    [
+     0,
+     600
+    ],
+    [
+     257,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ]
+   ]
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "launcher.dol",
+   "report": 4,
+   "sd": false,
+   "result": {
+    "disc": "digest-of-big.rvz",
+    "launcher": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sd": false
+   },
+   "seen": [
+    [
+     0,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ]
+   ]
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "launcher.dol",
+   "report": 5,
+   "sd": true,
+   "result": {
+    "disc": "digest-of-big.rvz",
+    "launcher": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sd": true
+   },
+   "seen": [
+    [
+     0,
+     600
+    ],
+    [
+     200,
+     600
+    ],
+    [
+     400,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ],
+    [
+     600,
+     600
+    ]
+   ]
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "日本.elf",
+   "report": 0,
+   "sd": false,
+   "result": {
+    "disc": "digest-of-big.rvz",
+    "launcher": "bc19b9d355411a4e3d3426f5d39bfc9a856ca5f042bc3a468572080086ad1384",
+    "sd": false
+   },
+   "seen": [
+    [
+     0,
+     677
+    ],
+    [
+     600,
+     677
+    ],
+    [
+     600,
+     677
+    ],
+    [
+     677,
+     677
+    ],
+    [
+     677,
+     677
+    ]
+   ]
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "日本.elf",
+   "report": 1,
+   "sd": true,
+   "result": {
+    "disc": "digest-of-big.rvz",
+    "launcher": "bc19b9d355411a4e3d3426f5d39bfc9a856ca5f042bc3a468572080086ad1384",
+    "sd": true
+   },
+   "seen": [
+    [
+     0,
+     677
+    ],
+    [
+     300,
+     677
+    ],
+    [
+     600,
+     677
+    ],
+    [
+     600,
+     677
+    ],
+    [
+     600,
+     677
+    ],
+    [
+     677,
+     677
+    ],
+    [
+     677,
+     677
+    ]
+   ]
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "日本.elf",
+   "report": 2,
+   "sd": false,
+   "result": {
+    "disc": "digest-of-big.rvz",
+    "launcher": "bc19b9d355411a4e3d3426f5d39bfc9a856ca5f042bc3a468572080086ad1384",
+    "sd": false
+   },
+   "seen": [
+    [
+     0,
+     677
+    ],
+    [
+     0,
+     677
+    ],
+    [
+     5,
+     677
+    ],
+    [
+     600,
+     677
+    ],
+    [
+     600,
+     677
+    ],
+    [
+     677,
+     677
+    ],
+    [
+     677,
+     677
+    ]
+   ]
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "日本.elf",
+   "report": 3,
+   "sd": true,
+   "result": {
+    "disc": "digest-of-big.rvz",
+    "launcher": "bc19b9d355411a4e3d3426f5d39bfc9a856ca5f042bc3a468572080086ad1384",
+    "sd": true
+   },
+   "seen": [
+    [
+     0,
+     677
+    ],
+    [
+     257,
+     677
+    ],
+    [
+     600,
+     677
+    ],
+    [
+     600,
+     677
+    ],
+    [
+     677,
+     677
+    ],
+    [
+     677,
+     677
+    ]
+   ]
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "日本.elf",
+   "report": 4,
+   "sd": false,
+   "result": {
+    "disc": "digest-of-big.rvz",
+    "launcher": "bc19b9d355411a4e3d3426f5d39bfc9a856ca5f042bc3a468572080086ad1384",
+    "sd": false
+   },
+   "seen": [
+    [
+     0,
+     677
+    ],
+    [
+     600,
+     677
+    ],
+    [
+     600,
+     677
+    ],
+    [
+     600,
+     677
+    ],
+    [
+     600,
+     677
+    ],
+    [
+     677,
+     677
+    ],
+    [
+     677,
+     677
+    ]
+   ]
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "日本.elf",
+   "report": 5,
+   "sd": true,
+   "result": {
+    "disc": "digest-of-big.rvz",
+    "launcher": "bc19b9d355411a4e3d3426f5d39bfc9a856ca5f042bc3a468572080086ad1384",
+    "sd": true
+   },
+   "seen": [
+    [
+     0,
+     677
+    ],
+    [
+     200,
+     677
+    ],
+    [
+     400,
+     677
+    ],
+    [
+     600,
+     677
+    ],
+    [
+     600,
+     677
+    ],
+    [
+     677,
+     677
+    ],
+    [
+     677,
+     677
+    ]
+   ]
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "missing.dol",
+   "report": 0,
+   "sd": false,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.dol'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "missing.dol",
+   "report": 1,
+   "sd": true,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.dol'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "missing.dol",
+   "report": 2,
+   "sd": false,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.dol'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "missing.dol",
+   "report": 3,
+   "sd": true,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.dol'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "missing.dol",
+   "report": 4,
+   "sd": false,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.dol'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "big.rvz",
+   "launcher": "missing.dol",
+   "report": 5,
+   "sd": true,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.dol'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": null,
+   "report": 0,
+   "sd": false,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": null,
+   "report": 1,
+   "sd": true,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": null,
+   "report": 2,
+   "sd": false,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": null,
+   "report": 3,
+   "sd": true,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": null,
+   "report": 4,
+   "sd": false,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": null,
+   "report": 5,
+   "sd": true,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "launcher.dol",
+   "report": 0,
+   "sd": false,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "launcher.dol",
+   "report": 1,
+   "sd": true,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "launcher.dol",
+   "report": 2,
+   "sd": false,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "launcher.dol",
+   "report": 3,
+   "sd": true,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "launcher.dol",
+   "report": 4,
+   "sd": false,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "launcher.dol",
+   "report": 5,
+   "sd": true,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "日本.elf",
+   "report": 0,
+   "sd": false,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "日本.elf",
+   "report": 1,
+   "sd": true,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "日本.elf",
+   "report": 2,
+   "sd": false,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "日本.elf",
+   "report": 3,
+   "sd": true,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "日本.elf",
+   "report": 4,
+   "sd": false,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "日本.elf",
+   "report": 5,
+   "sd": true,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "missing.dol",
+   "report": 0,
+   "sd": false,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "missing.dol",
+   "report": 1,
+   "sd": true,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "missing.dol",
+   "report": 2,
+   "sd": false,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "missing.dol",
+   "report": 3,
+   "sd": true,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "missing.dol",
+   "report": 4,
+   "sd": false,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  },
+  {
+   "disc": "missing.iso",
+   "launcher": "missing.dol",
+   "report": 5,
+   "sd": true,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\missing.iso'"
+   },
+   "seen": []
+  }
+ ]
+}

@@ -1,0 +1,3058 @@
+{
+ "electron": "34.5.8",
+ "cases": [
+  {
+   "name": "no argument",
+   "source": null,
+   "page": {
+    "count": 0,
+    "value": "nothing"
+   },
+   "preload": {
+    "count": 0,
+    "value": "nothing"
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "undefined"
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "undefined"
+    }
+   }
+  },
+  {
+   "name": "undefined",
+   "source": "undefined",
+   "page": {
+    "count": 1,
+    "value": "undefined"
+   },
+   "preload": {
+    "count": 1,
+    "value": "undefined"
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "undefined"
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "undefined"
+    }
+   }
+  },
+  {
+   "name": "null",
+   "source": "null",
+   "page": {
+    "count": 1,
+    "value": "null"
+   },
+   "preload": {
+    "count": 1,
+    "value": "null"
+   },
+   "wire": {
+    "payload": null
+   },
+   "preloadWire": {
+    "payload": null
+   }
+  },
+  {
+   "name": "true",
+   "source": "true",
+   "page": {
+    "count": 1,
+    "value": {
+     "boolean": true
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "boolean": true
+    }
+   },
+   "wire": {
+    "payload": true
+   },
+   "preloadWire": {
+    "payload": true
+   }
+  },
+  {
+   "name": "0",
+   "source": "0",
+   "page": {
+    "count": 1,
+    "value": {
+     "number": "0"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "number": "0"
+    }
+   },
+   "wire": {
+    "payload": 0
+   },
+   "preloadWire": {
+    "payload": 0
+   }
+  },
+  {
+   "name": "-0",
+   "source": "-0",
+   "page": {
+    "count": 1,
+    "value": {
+     "number": "-0"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "number": "-0"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "number",
+     "v": "-0"
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "number",
+     "v": "-0"
+    }
+   }
+  },
+  {
+   "name": "NaN",
+   "source": "NaN",
+   "page": {
+    "count": 1,
+    "value": {
+     "number": "NaN"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "number": "NaN"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "number",
+     "v": "NaN"
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "number",
+     "v": "NaN"
+    }
+   }
+  },
+  {
+   "name": "Infinity",
+   "source": "-Infinity",
+   "page": {
+    "count": 1,
+    "value": {
+     "number": "-Infinity"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "number": "-Infinity"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "number",
+     "v": "-Infinity"
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "number",
+     "v": "-Infinity"
+    }
+   }
+  },
+  {
+   "name": "text",
+   "source": "'text'",
+   "page": {
+    "count": 1,
+    "value": {
+     "string": "text"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "string": "text"
+    }
+   },
+   "wire": {
+    "payload": "text"
+   },
+   "preloadWire": {
+    "payload": "text"
+   }
+  },
+  {
+   "name": "lone surrogate",
+   "source": "'a\\ud800b'",
+   "page": {
+    "count": 1,
+    "value": {
+     "string": "a�b (not well formed)"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "string": "a�b (not well formed)"
+    }
+   },
+   "wire": {
+    "payload": "a�b"
+   },
+   "preloadWire": {
+    "payload": "a�b"
+   }
+  },
+  {
+   "name": "BigInt",
+   "source": "12345678901234567890n",
+   "page": {
+    "count": 1,
+    "value": {
+     "bigint": "12345678901234567890"
+    },
+    "hash": "TypeError: Do not know how to serialize a BigInt"
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "bigint": "12345678901234567890"
+    },
+    "hash": "TypeError: Do not know how to serialize a BigInt"
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "bigint",
+     "v": "12345678901234567890"
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "bigint",
+     "v": "12345678901234567890"
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
+   }
+  },
+  {
+   "name": "BigInt 0",
+   "source": "0n",
+   "page": {
+    "count": 1,
+    "value": {
+     "bigint": "0"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "bigint": "0"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "bigint",
+     "v": "0"
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "bigint",
+     "v": "0"
+    }
+   }
+  },
+  {
+   "name": "BigInt in a list",
+   "source": "[1, -2n]",
+   "page": {
+    "count": 1,
+    "value": {
+     "array": [
+      {
+       "number": "1"
+      },
+      {
+       "bigint": "-2"
+      }
+     ]
+    },
+    "hash": "TypeError: Do not know how to serialize a BigInt"
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "array": [
+      {
+       "number": "1"
+      },
+      {
+       "bigint": "-2"
+      }
+     ]
+    },
+    "hash": "TypeError: Do not know how to serialize a BigInt"
+   },
+   "wire": {
+    "payload": [
+     1,
+     {
+      "$ppo": "bigint",
+      "v": "-2"
+     }
+    ],
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
+   },
+   "preloadWire": {
+    "payload": [
+     1,
+     {
+      "$ppo": "bigint",
+      "v": "-2"
+     }
+    ],
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
+   }
+  },
+  {
+   "name": "BigInt in a Map",
+   "source": "new Map([[1n, 2n]])",
+   "page": {
+    "count": 1,
+    "value": {
+     "map": [
+      [
+       {
+        "bigint": "1"
+       },
+       {
+        "bigint": "2"
+       }
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "map": [
+      [
+       {
+        "bigint": "1"
+       },
+       {
+        "bigint": "2"
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "map",
+     "v": [
+      [
+       {
+        "$ppo": "bigint",
+        "v": "1"
+       },
+       {
+        "$ppo": "bigint",
+        "v": "2"
+       }
+      ]
+     ]
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "map",
+     "v": [
+      [
+       {
+        "$ppo": "bigint",
+        "v": "1"
+       },
+       {
+        "$ppo": "bigint",
+        "v": "2"
+       }
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "name": "BigInt in a Set field",
+   "source": "({ s: new Set([1n]) })",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "s",
+       {
+        "set": [
+         {
+          "bigint": "1"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "s",
+       {
+        "set": [
+         {
+          "bigint": "1"
+         }
+        ]
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "s": {
+      "$ppo": "set",
+      "v": [
+       {
+        "$ppo": "bigint",
+        "v": "1"
+       }
+      ]
+     }
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "s": {
+      "$ppo": "set",
+      "v": [
+       {
+        "$ppo": "bigint",
+        "v": "1"
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "lone surrogate key",
+   "source": "({ 'k\\udc00': 1 })",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "k� (not well formed)",
+       {
+        "number": "1"
+       }
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "k� (not well formed)",
+       {
+        "number": "1"
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "k�": 1
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "k�": 1
+    }
+   }
+  },
+  {
+   "name": "Date",
+   "source": "new Date(1734048000000)",
+   "page": {
+    "count": 1,
+    "value": {
+     "date": "1734048000000"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "date": "1734048000000"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "date",
+     "v": 1734048000000
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "date",
+     "v": 1734048000000
+    }
+   }
+  },
+  {
+   "name": "invalid Date",
+   "source": "new Date(NaN)",
+   "page": {
+    "count": 1,
+    "value": {
+     "date": "NaN"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "date": "NaN"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "date",
+     "v": null
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "date",
+     "v": null
+    }
+   }
+  },
+  {
+   "name": "Map",
+   "source": "new Map([['k', 1], [2, undefined], [null, null]])",
+   "page": {
+    "count": 1,
+    "value": {
+     "map": [
+      [
+       {
+        "string": "k"
+       },
+       {
+        "number": "1"
+       }
+      ],
+      [
+       {
+        "number": "2"
+       },
+       "undefined"
+      ],
+      [
+       "null",
+       "null"
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "map": [
+      [
+       {
+        "string": "k"
+       },
+       {
+        "number": "1"
+       }
+      ],
+      [
+       {
+        "number": "2"
+       },
+       "undefined"
+      ],
+      [
+       "null",
+       "null"
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "map",
+     "v": [
+      [
+       "k",
+       1
+      ],
+      [
+       2,
+       {
+        "$ppo": "undefined"
+       }
+      ],
+      [
+       null,
+       null
+      ]
+     ]
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "map",
+     "v": [
+      [
+       "k",
+       1
+      ],
+      [
+       2,
+       {
+        "$ppo": "undefined"
+       }
+      ],
+      [
+       null,
+       null
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "name": "Set",
+   "source": "new Set([1, 'a', undefined, null])",
+   "page": {
+    "count": 1,
+    "value": {
+     "set": [
+      {
+       "number": "1"
+      },
+      {
+       "string": "a"
+      },
+      "undefined",
+      "null"
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "set": [
+      {
+       "number": "1"
+      },
+      {
+       "string": "a"
+      },
+      "undefined",
+      "null"
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "set",
+     "v": [
+      1,
+      "a",
+      {
+       "$ppo": "undefined"
+      },
+      null
+     ]
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "set",
+     "v": [
+      1,
+      "a",
+      {
+       "$ppo": "undefined"
+      },
+      null
+     ]
+    }
+   }
+  },
+  {
+   "name": "Uint8Array",
+   "source": "new Uint8Array([0, 1, 254, 255])",
+   "page": {
+    "count": 1,
+    "value": {
+     "bytes": "Uint8Array",
+     "hex": "0001feff"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "bytes": "Uint8Array",
+     "hex": "0001feff"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "bytes",
+     "t": "Uint8Array",
+     "v": "AAH+/w=="
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "bytes",
+     "t": "Uint8Array",
+     "v": "AAH+/w=="
+    }
+   }
+  },
+  {
+   "name": "Float32Array",
+   "source": "new Float32Array([1.5, -2])",
+   "page": {
+    "count": 1,
+    "value": {
+     "bytes": "Float32Array",
+     "hex": "0000c03f000000c0"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "bytes": "Float32Array",
+     "hex": "0000c03f000000c0"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "bytes",
+     "t": "Float32Array",
+     "v": "AADAPwAAAMA="
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "bytes",
+     "t": "Float32Array",
+     "v": "AADAPwAAAMA="
+    }
+   }
+  },
+  {
+   "name": "subarray",
+   "source": "new Uint8Array([1, 2, 3]).subarray(1)",
+   "page": {
+    "count": 1,
+    "value": {
+     "bytes": "Uint8Array",
+     "hex": "0203"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "bytes": "Uint8Array",
+     "hex": "0203"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "bytes",
+     "t": "Uint8Array",
+     "v": "AgM="
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "bytes",
+     "t": "Uint8Array",
+     "v": "AgM="
+    }
+   }
+  },
+  {
+   "name": "ArrayBuffer",
+   "source": "new ArrayBuffer(2)",
+   "page": {
+    "count": 1,
+    "value": {
+     "bytes": "ArrayBuffer",
+     "hex": "0000"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "bytes": "ArrayBuffer",
+     "hex": "0000"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "bytes",
+     "t": "ArrayBuffer",
+     "v": "AAA="
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "bytes",
+     "t": "ArrayBuffer",
+     "v": "AAA="
+    }
+   }
+  },
+  {
+   "name": "DataView",
+   "source": "new DataView(new ArrayBuffer(3))",
+   "page": {
+    "count": 1,
+    "value": {
+     "bytes": "DataView",
+     "hex": "000000"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "bytes": "DataView",
+     "hex": "000000"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "bytes",
+     "t": "DataView",
+     "v": "AAAA"
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "bytes",
+     "t": "DataView",
+     "v": "AAAA"
+    }
+   }
+  },
+  {
+   "name": "BigInt64Array",
+   "source": "new BigInt64Array([1n, -1n])",
+   "page": {
+    "count": 1,
+    "value": {
+     "bytes": "BigInt64Array",
+     "hex": "0100000000000000ffffffffffffffff"
+    },
+    "hash": "TypeError: Do not know how to serialize a BigInt"
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "bytes": "BigInt64Array",
+     "hex": "0100000000000000ffffffffffffffff"
+    },
+    "hash": "TypeError: Do not know how to serialize a BigInt"
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "bytes",
+     "t": "BigInt64Array",
+     "v": "AQAAAAAAAAD//////////w=="
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "bytes",
+     "t": "BigInt64Array",
+     "v": "AQAAAAAAAAD//////////w=="
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
+   }
+  },
+  {
+   "name": "hole",
+   "source": "[1, , 3]",
+   "page": {
+    "count": 1,
+    "value": {
+     "array": [
+      {
+       "number": "1"
+      },
+      "undefined",
+      {
+       "number": "3"
+      }
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "array": [
+      {
+       "number": "1"
+      },
+      "hole",
+      {
+       "number": "3"
+      }
+     ]
+    }
+   },
+   "wire": {
+    "payload": [
+     1,
+     {
+      "$ppo": "undefined"
+     },
+     3
+    ]
+   },
+   "preloadWire": {
+    "payload": [
+     1,
+     {
+      "$ppo": "undefined"
+     },
+     3
+    ]
+   }
+  },
+  {
+   "name": "only a hole",
+   "source": "[, ]",
+   "page": {
+    "count": 1,
+    "value": {
+     "array": [
+      "undefined"
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "array": [
+      "hole"
+     ]
+    }
+   },
+   "wire": {
+    "payload": [
+     {
+      "$ppo": "undefined"
+     }
+    ]
+   },
+   "preloadWire": {
+    "payload": [
+     {
+      "$ppo": "undefined"
+     }
+    ]
+   }
+  },
+  {
+   "name": "Array(3)",
+   "source": "new Array(3)",
+   "page": {
+    "count": 1,
+    "value": {
+     "array": [
+      "undefined",
+      "undefined",
+      "undefined"
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "array": [
+      "hole",
+      "hole",
+      "hole"
+     ]
+    }
+   },
+   "wire": {
+    "payload": [
+     {
+      "$ppo": "undefined"
+     },
+     {
+      "$ppo": "undefined"
+     },
+     {
+      "$ppo": "undefined"
+     }
+    ]
+   },
+   "preloadWire": {
+    "payload": [
+     {
+      "$ppo": "undefined"
+     },
+     {
+      "$ppo": "undefined"
+     },
+     {
+      "$ppo": "undefined"
+     }
+    ]
+   }
+  },
+  {
+   "name": "undefined in a list",
+   "source": "[undefined, null]",
+   "page": {
+    "count": 1,
+    "value": {
+     "array": [
+      "undefined",
+      "null"
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "array": [
+      "undefined",
+      "null"
+     ]
+    }
+   },
+   "wire": {
+    "payload": [
+     {
+      "$ppo": "undefined"
+     },
+     null
+    ]
+   },
+   "preloadWire": {
+    "payload": [
+     {
+      "$ppo": "undefined"
+     },
+     null
+    ]
+   }
+  },
+  {
+   "name": "list with a key",
+   "source": "Object.assign([1], { extra: 2 })",
+   "page": {
+    "count": 1,
+    "value": {
+     "array": [
+      {
+       "number": "1"
+      }
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "array": [
+      {
+       "number": "1"
+      }
+     ],
+     "extra": [
+      [
+       "extra",
+       {
+        "number": "2"
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": [
+     1
+    ]
+   },
+   "preloadWire": {
+    "payload": [
+     1
+    ]
+   }
+  },
+  {
+   "name": "undefined field",
+   "source": "({ a: undefined, b: null })",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "a",
+       "undefined"
+      ],
+      [
+       "b",
+       "null"
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "a",
+       "undefined"
+      ],
+      [
+       "b",
+       "null"
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "a": {
+      "$ppo": "undefined"
+     },
+     "b": null
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "a": {
+      "$ppo": "undefined"
+     },
+     "b": null
+    }
+   }
+  },
+  {
+   "name": "numbers JSON lacks",
+   "source": "({ n: NaN, z: -0, i: -Infinity })",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "n",
+       {
+        "number": "NaN"
+       }
+      ],
+      [
+       "z",
+       {
+        "number": "-0"
+       }
+      ],
+      [
+       "i",
+       {
+        "number": "-Infinity"
+       }
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "n",
+       {
+        "number": "NaN"
+       }
+      ],
+      [
+       "z",
+       {
+        "number": "-0"
+       }
+      ],
+      [
+       "i",
+       {
+        "number": "-Infinity"
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "n": {
+      "$ppo": "number",
+      "v": "NaN"
+     },
+     "z": {
+      "$ppo": "number",
+      "v": "-0"
+     },
+     "i": {
+      "$ppo": "number",
+      "v": "-Infinity"
+     }
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "n": {
+      "$ppo": "number",
+      "v": "NaN"
+     },
+     "z": {
+      "$ppo": "number",
+      "v": "-0"
+     },
+     "i": {
+      "$ppo": "number",
+      "v": "-Infinity"
+     }
+    }
+   }
+  },
+  {
+   "name": "BigInt field",
+   "source": "({ big: 1n })",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "big",
+       {
+        "bigint": "1"
+       }
+      ]
+     ]
+    },
+    "hash": "TypeError: Do not know how to serialize a BigInt"
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "big",
+       {
+        "bigint": "1"
+       }
+      ]
+     ]
+    },
+    "hash": "TypeError: Do not know how to serialize a BigInt"
+   },
+   "wire": {
+    "payload": {
+     "big": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
+   },
+   "preloadWire": {
+    "payload": {
+     "big": {
+      "$ppo": "bigint",
+      "v": "1"
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
+   }
+  },
+  {
+   "name": "Date field",
+   "source": "({ when: new Date(5) })",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "when",
+       {
+        "date": "5"
+       }
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "when",
+       {
+        "date": "5"
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "when": {
+      "$ppo": "date",
+      "v": 5
+     }
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "when": {
+      "$ppo": "date",
+      "v": 5
+     }
+    }
+   }
+  },
+  {
+   "name": "nested undefined",
+   "source": "({ nested: { deep: [undefined, { u: undefined, n: null }] } })",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "nested",
+       {
+        "object": [
+         [
+          "deep",
+          {
+           "array": [
+            "undefined",
+            {
+             "object": [
+              [
+               "u",
+               "undefined"
+              ],
+              [
+               "n",
+               "null"
+              ]
+             ]
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "nested",
+       {
+        "object": [
+         [
+          "deep",
+          {
+           "array": [
+            "undefined",
+            {
+             "object": [
+              [
+               "u",
+               "undefined"
+              ],
+              [
+               "n",
+               "null"
+              ]
+             ]
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "nested": {
+      "deep": [
+       {
+        "$ppo": "undefined"
+       },
+       {
+        "u": {
+         "$ppo": "undefined"
+        },
+        "n": null
+       }
+      ]
+     }
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "nested": {
+      "deep": [
+       {
+        "$ppo": "undefined"
+       },
+       {
+        "u": {
+         "$ppo": "undefined"
+        },
+        "n": null
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "index keys",
+   "source": "({ 2: 'b', 1: 'a', x: 'c' })",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "1",
+       {
+        "string": "a"
+       }
+      ],
+      [
+       "2",
+       {
+        "string": "b"
+       }
+      ],
+      [
+       "x",
+       {
+        "string": "c"
+       }
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "1",
+       {
+        "string": "a"
+       }
+      ],
+      [
+       "2",
+       {
+        "string": "b"
+       }
+      ],
+      [
+       "x",
+       {
+        "string": "c"
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "1": "a",
+     "2": "b",
+     "x": "c"
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "1": "a",
+     "2": "b",
+     "x": "c"
+    }
+   }
+  },
+  {
+   "name": "no prototype",
+   "source": "Object.assign(Object.create(null), { k: 1 })",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "k",
+       {
+        "number": "1"
+       }
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "k",
+       {
+        "number": "1"
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "k": 1
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "k": 1
+    }
+   }
+  },
+  {
+   "name": "own __proto__",
+   "source": "JSON.parse('{\"__proto__\": 1}')",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": []
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "__proto__",
+       {
+        "number": "1"
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {}
+   },
+   "preloadWire": {
+    "payload": {
+     "__proto__": 1
+    }
+   }
+  },
+  {
+   "name": "own $ppo",
+   "source": "({ $ppo: 'undefined' })",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "$ppo",
+       {
+        "string": "undefined"
+       }
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "$ppo",
+       {
+        "string": "undefined"
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "object",
+     "v": {
+      "$ppo": "undefined"
+     }
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "object",
+     "v": {
+      "$ppo": "undefined"
+     }
+    }
+   }
+  },
+  {
+   "name": "class",
+   "source": "new (class P { constructor() { this.x = 1; } double() { return 2; } })()",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "x",
+       {
+        "number": "1"
+       }
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "x",
+       {
+        "number": "1"
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "x": 1
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "x": 1
+    }
+   }
+  },
+  {
+   "name": "getter",
+   "source": "({ get g() { return 1; } })",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "g",
+       {
+        "number": "1"
+       }
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "g",
+       {
+        "number": "1"
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "g": 1
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "g": 1
+    }
+   }
+  },
+  {
+   "name": "Error",
+   "source": "new Error('boom')",
+   "page": {
+    "count": 1,
+    "value": {
+     "error": "Error",
+     "message": "boom"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "error": "Error",
+     "message": "boom"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "error",
+     "name": "Error",
+     "message": "boom",
+     "stack": "Error: boom"
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "error",
+     "name": "Error",
+     "message": "boom",
+     "stack": "Error: boom"
+    }
+   }
+  },
+  {
+   "name": "TypeError",
+   "source": "new TypeError('bad')",
+   "page": {
+    "count": 1,
+    "value": {
+     "error": "Error",
+     "message": "bad"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "error": "TypeError",
+     "message": "bad"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "error",
+     "name": "Error",
+     "message": "bad",
+     "stack": "Error: bad"
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "error",
+     "name": "TypeError",
+     "message": "bad",
+     "stack": "TypeError: bad"
+    }
+   }
+  },
+  {
+   "name": "Error with a field",
+   "source": "Object.assign(new Error('e'), { code: 'X' })",
+   "page": {
+    "count": 1,
+    "value": {
+     "error": "Error",
+     "message": "e"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "error": "Error",
+     "message": "e"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "error",
+     "name": "Error",
+     "message": "e",
+     "stack": "Error: e"
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "error",
+     "name": "Error",
+     "message": "e",
+     "stack": "Error: e"
+    }
+   }
+  },
+  {
+   "name": "Error field",
+   "source": "({ err: new RangeError('r') })",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "err",
+       {
+        "error": "Error",
+        "message": "r"
+       }
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "err",
+       {
+        "error": "RangeError",
+        "message": "r"
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "err": {
+      "$ppo": "error",
+      "name": "Error",
+      "message": "r",
+      "stack": "Error: r"
+     }
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "err": {
+      "$ppo": "error",
+      "name": "RangeError",
+      "message": "r",
+      "stack": "RangeError: r"
+     }
+    }
+   }
+  },
+  {
+   "name": "RegExp",
+   "source": "/a/g",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [],
+     "proto": "RegExp"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [],
+     "proto": "RegExp"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "regexp",
+     "source": "a",
+     "flags": "g"
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "regexp",
+     "source": "a",
+     "flags": "g"
+    }
+   }
+  },
+  {
+   "name": "Boolean object",
+   "source": "new Boolean(false)",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [],
+     "proto": "Boolean"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [],
+     "proto": "Boolean"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "booleanObject",
+     "v": false
+    }
+   }
+  },
+  {
+   "name": "String object",
+   "source": "new String('s')",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "0",
+       {
+        "string": "s"
+       }
+      ]
+     ],
+     "proto": "String"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "0",
+       {
+        "string": "s"
+       }
+      ]
+     ],
+     "proto": "String"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "stringObject",
+     "v": "s"
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "stringObject",
+     "v": "s"
+    }
+   }
+  },
+  {
+   "name": "function",
+   "source": "() => 1",
+   "page": {
+    "rejected": "Error: An object could not be cloned."
+   },
+   "preload": {
+    "rejected": "Error: An object could not be cloned."
+   },
+   "wire": {
+    "rejected": "Error: An object could not be cloned."
+   },
+   "preloadWire": {
+    "rejected": "Error: An object could not be cloned."
+   }
+  },
+  {
+   "name": "method field",
+   "source": "({ f() { return 1; }, k: 1 })",
+   "page": {
+    "rejected": "Error: An object could not be cloned."
+   },
+   "preload": {
+    "rejected": "Error: An object could not be cloned."
+   },
+   "wire": {
+    "rejected": "Error: An object could not be cloned."
+   },
+   "preloadWire": {
+    "rejected": "Error: An object could not be cloned."
+   }
+  },
+  {
+   "name": "function in a list",
+   "source": "[() => 1]",
+   "page": {
+    "rejected": "Error: An object could not be cloned."
+   },
+   "preload": {
+    "rejected": "Error: An object could not be cloned."
+   },
+   "wire": {
+    "rejected": "Error: An object could not be cloned."
+   },
+   "preloadWire": {
+    "rejected": "Error: An object could not be cloned."
+   }
+  },
+  {
+   "name": "symbol",
+   "source": "Symbol('s')",
+   "page": {
+    "rejected": "Error: An object could not be cloned."
+   },
+   "preload": {
+    "rejected": "Error: An object could not be cloned."
+   },
+   "wire": {
+    "rejected": "Error: An object could not be cloned."
+   },
+   "preloadWire": {
+    "rejected": "Error: An object could not be cloned."
+   }
+  },
+  {
+   "name": "symbol field",
+   "source": "({ s: Symbol('s'), k: 1 })",
+   "page": {
+    "rejected": "Error: An object could not be cloned."
+   },
+   "preload": {
+    "rejected": "Error: An object could not be cloned."
+   },
+   "wire": {
+    "rejected": "Error: An object could not be cloned."
+   },
+   "preloadWire": {
+    "rejected": "Error: An object could not be cloned."
+   }
+  },
+  {
+   "name": "symbol key",
+   "source": "({ [Symbol('s')]: 1, k: 1 })",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "k",
+       {
+        "number": "1"
+       }
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "k",
+       {
+        "number": "1"
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "k": 1
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "k": 1
+    }
+   }
+  },
+  {
+   "name": "symbol in a list",
+   "source": "[Symbol('s')]",
+   "page": {
+    "rejected": "Error: An object could not be cloned."
+   },
+   "preload": {
+    "rejected": "Error: An object could not be cloned."
+   },
+   "wire": {
+    "rejected": "Error: An object could not be cloned."
+   },
+   "preloadWire": {
+    "rejected": "Error: An object could not be cloned."
+   }
+  },
+  {
+   "name": "shared object",
+   "source": "(() => { const s = { k: 1 }; return { a: s, b: s }; })()",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "a",
+       {
+        "object": [
+         [
+          "k",
+          {
+           "number": "1"
+          }
+         ]
+        ]
+       }
+      ],
+      [
+       "b",
+       {
+        "object": [
+         [
+          "k",
+          {
+           "number": "1"
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "a",
+       {
+        "object": [
+         [
+          "k",
+          {
+           "number": "1"
+          }
+         ]
+        ]
+       }
+      ],
+      [
+       "b",
+       {
+        "object": [
+         [
+          "k",
+          {
+           "number": "1"
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "a": {
+      "k": 1
+     },
+     "b": {
+      "k": 1
+     }
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "a": {
+      "k": 1
+     },
+     "b": {
+      "k": 1
+     }
+    }
+   }
+  },
+  {
+   "name": "cycle",
+   "source": "(() => { const o = { k: 1 }; o.self = o; return o; })()",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "k",
+       {
+        "number": "1"
+       }
+      ],
+      [
+       "self",
+       "seen"
+      ]
+     ]
+    },
+    "hash": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle"
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "k",
+       {
+        "number": "1"
+       }
+      ],
+      [
+       "self",
+       "seen"
+      ]
+     ]
+    },
+    "hash": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle"
+   },
+   "wire": {
+    "payload": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 0
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle"
+   },
+   "preloadWire": {
+    "payload": {
+     "k": 1,
+     "self": {
+      "$ppo": "ref",
+      "v": 0
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'self' closes the circle"
+   }
+  },
+  {
+   "name": "Number object",
+   "source": "new Number(-0)",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [],
+     "proto": "Number"
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [],
+     "proto": "Number"
+    }
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "numberObject",
+     "v": {
+      "$ppo": "number",
+      "v": "-0"
+     }
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "numberObject",
+     "v": {
+      "$ppo": "number",
+      "v": "-0"
+     }
+    }
+   }
+  },
+  {
+   "name": "BigInt object",
+   "source": "Object(5n)",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [],
+     "proto": "BigInt"
+    },
+    "hash": "TypeError: Do not know how to serialize a BigInt"
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [],
+     "proto": "BigInt"
+    },
+    "hash": "TypeError: Do not know how to serialize a BigInt"
+   },
+   "wire": {
+    "payload": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "5"
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
+   },
+   "preloadWire": {
+    "payload": {
+     "$ppo": "bigintObject",
+     "v": {
+      "$ppo": "bigint",
+      "v": "5"
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
+   }
+  },
+  {
+   "name": "wrapper with a field",
+   "source": "({ s: Object.assign(new String('ab'), { x: 1 }), r: Object.assign(/b/y, { lastIndex: 3 }) })",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "s",
+       {
+        "object": [
+         [
+          "0",
+          {
+           "string": "a"
+          }
+         ],
+         [
+          "1",
+          {
+           "string": "b"
+          }
+         ]
+        ],
+        "proto": "String"
+       }
+      ],
+      [
+       "r",
+       {
+        "object": [],
+        "proto": "RegExp"
+       }
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "s",
+       {
+        "object": [
+         [
+          "0",
+          {
+           "string": "a"
+          }
+         ],
+         [
+          "1",
+          {
+           "string": "b"
+          }
+         ]
+        ],
+        "proto": "String"
+       }
+      ],
+      [
+       "r",
+       {
+        "object": [],
+        "proto": "RegExp"
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "s": {
+      "$ppo": "stringObject",
+      "v": "ab"
+     },
+     "r": {
+      "$ppo": "regexp",
+      "source": "b",
+      "flags": "y"
+     }
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "s": {
+      "$ppo": "stringObject",
+      "v": "ab"
+     },
+     "r": {
+      "$ppo": "regexp",
+      "source": "b",
+      "flags": "y"
+     }
+    }
+   }
+  },
+  {
+   "name": "cycle in a list",
+   "source": "(() => { const a = [1]; a.push(a); return a; })()",
+   "page": {
+    "rejected": "TypeError: Electron contextBridge recursion depth exceeded.  Nested objects deeper than 1000 are not supported."
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "array": [
+      {
+       "number": "1"
+      },
+      "seen"
+     ]
+    },
+    "hash": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Array'\n    --- index 1 closes the circle"
+   },
+   "wire": {
+    "rejected": "TypeError: Electron contextBridge recursion depth exceeded.  Nested objects deeper than 1000 are not supported."
+   },
+   "preloadWire": {
+    "payload": [
+     1,
+     {
+      "$ppo": "ref",
+      "v": 0
+     }
+    ],
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Array'\n    --- index 1 closes the circle"
+   }
+  },
+  {
+   "name": "cycle through a Map",
+   "source": "(() => { const o = { k: 1 }; o.m = new Map([['o', o]]); return o; })()",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "k",
+       {
+        "number": "1"
+       }
+      ],
+      [
+       "m",
+       {
+        "map": [
+         [
+          {
+           "string": "o"
+          },
+          {
+           "object": [
+            [
+             "k",
+             {
+              "number": "1"
+             }
+            ],
+            [
+             "m",
+             "seen"
+            ]
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    }
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "k",
+       {
+        "number": "1"
+       }
+      ],
+      [
+       "m",
+       {
+        "map": [
+         [
+          {
+           "string": "o"
+          },
+          "seen"
+         ]
+        ]
+       }
+      ]
+     ]
+    }
+   },
+   "wire": {
+    "payload": {
+     "k": 1,
+     "m": {
+      "$ppo": "map",
+      "v": [
+       [
+        "o",
+        {
+         "k": 1,
+         "m": {
+          "$ppo": "ref",
+          "v": 1
+         }
+        }
+       ]
+      ]
+     }
+    }
+   },
+   "preloadWire": {
+    "payload": {
+     "k": 1,
+     "m": {
+      "$ppo": "map",
+      "v": [
+       [
+        "o",
+        {
+         "$ppo": "ref",
+         "v": 0
+        }
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "deep cycle",
+   "source": "(() => { const o = { a: { b: [{ c: {} }] } }; o.a.b[0].c.d = o.a; return o; })()",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "a",
+       {
+        "object": [
+         [
+          "b",
+          {
+           "array": [
+            {
+             "object": [
+              [
+               "c",
+               {
+                "object": [
+                 [
+                  "d",
+                  "seen"
+                 ]
+                ]
+               }
+              ]
+             ]
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    "hash": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Array'\n    |     index 0 -> object with constructor 'Object'\n    |     property 'c' -> object with constructor 'Object'\n    --- property 'd' closes the circle"
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "a",
+       {
+        "object": [
+         [
+          "b",
+          {
+           "array": [
+            {
+             "object": [
+              [
+               "c",
+               {
+                "object": [
+                 [
+                  "d",
+                  "seen"
+                 ]
+                ]
+               }
+              ]
+             ]
+            }
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    "hash": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Array'\n    |     index 0 -> object with constructor 'Object'\n    |     property 'c' -> object with constructor 'Object'\n    --- property 'd' closes the circle"
+   },
+   "wire": {
+    "payload": {
+     "a": {
+      "b": [
+       {
+        "c": {
+         "d": {
+          "$ppo": "ref",
+          "v": 1
+         }
+        }
+       }
+      ]
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Array'\n    |     index 0 -> object with constructor 'Object'\n    |     property 'c' -> object with constructor 'Object'\n    --- property 'd' closes the circle"
+   },
+   "preloadWire": {
+    "payload": {
+     "a": {
+      "b": [
+       {
+        "c": {
+         "d": {
+          "$ppo": "ref",
+          "v": 1
+         }
+        }
+       }
+      ]
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Array'\n    |     index 0 -> object with constructor 'Object'\n    |     property 'c' -> object with constructor 'Object'\n    --- property 'd' closes the circle"
+   }
+  },
+  {
+   "name": "long cycle",
+   "source": "(() => { const o = { a: { b: { c: { d: { e: {} } } } } }; o.a.b.c.d.e.f = o; return o; })()",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "a",
+       {
+        "object": [
+         [
+          "b",
+          {
+           "object": [
+            [
+             "c",
+             {
+              "object": [
+               [
+                "d",
+                {
+                 "object": [
+                  [
+                   "e",
+                   {
+                    "object": [
+                     [
+                      "f",
+                      "seen"
+                     ]
+                    ]
+                   }
+                  ]
+                 ]
+                }
+               ]
+              ]
+             }
+            ]
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    "hash": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    |     property 'a' -> object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Object'\n    |     ...\n    |     property 'e' -> object with constructor 'Object'\n    --- property 'f' closes the circle"
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "a",
+       {
+        "object": [
+         [
+          "b",
+          {
+           "object": [
+            [
+             "c",
+             {
+              "object": [
+               [
+                "d",
+                {
+                 "object": [
+                  [
+                   "e",
+                   {
+                    "object": [
+                     [
+                      "f",
+                      "seen"
+                     ]
+                    ]
+                   }
+                  ]
+                 ]
+                }
+               ]
+              ]
+             }
+            ]
+           ]
+          }
+         ]
+        ]
+       }
+      ]
+     ]
+    },
+    "hash": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    |     property 'a' -> object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Object'\n    |     ...\n    |     property 'e' -> object with constructor 'Object'\n    --- property 'f' closes the circle"
+   },
+   "wire": {
+    "payload": {
+     "a": {
+      "b": {
+       "c": {
+        "d": {
+         "e": {
+          "f": {
+           "$ppo": "ref",
+           "v": 0
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    |     property 'a' -> object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Object'\n    |     ...\n    |     property 'e' -> object with constructor 'Object'\n    --- property 'f' closes the circle"
+   },
+   "preloadWire": {
+    "payload": {
+     "a": {
+      "b": {
+       "c": {
+        "d": {
+         "e": {
+          "f": {
+           "$ppo": "ref",
+           "v": 0
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    |     property 'a' -> object with constructor 'Object'\n    |     property 'b' -> object with constructor 'Object'\n    |     ...\n    |     property 'e' -> object with constructor 'Object'\n    --- property 'f' closes the circle"
+   }
+  },
+  {
+   "name": "cycle after a BigInt",
+   "source": "(() => { const o = { b: 1n }; o.self = o; return o; })()",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "b",
+       {
+        "bigint": "1"
+       }
+      ],
+      [
+       "self",
+       "seen"
+      ]
+     ]
+    },
+    "hash": "TypeError: Do not know how to serialize a BigInt"
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "b",
+       {
+        "bigint": "1"
+       }
+      ],
+      [
+       "self",
+       "seen"
+      ]
+     ]
+    },
+    "hash": "TypeError: Do not know how to serialize a BigInt"
+   },
+   "wire": {
+    "payload": {
+     "b": {
+      "$ppo": "bigint",
+      "v": "1"
+     },
+     "self": {
+      "$ppo": "ref",
+      "v": 0
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
+   },
+   "preloadWire": {
+    "payload": {
+     "b": {
+      "$ppo": "bigint",
+      "v": "1"
+     },
+     "self": {
+      "$ppo": "ref",
+      "v": 0
+     }
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Do not know how to serialize a BigInt"
+   }
+  },
+  {
+   "name": "shared cycle",
+   "source": "(() => { const s = { k: 1 }; s.up = s; return { a: s, b: [s] }; })()",
+   "page": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "a",
+       {
+        "object": [
+         [
+          "k",
+          {
+           "number": "1"
+          }
+         ],
+         [
+          "up",
+          "seen"
+         ]
+        ]
+       }
+      ],
+      [
+       "b",
+       {
+        "array": [
+         {
+          "object": [
+           [
+            "k",
+            {
+             "number": "1"
+            }
+           ],
+           [
+            "up",
+            "seen"
+           ]
+          ]
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    "hash": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'up' closes the circle"
+   },
+   "preload": {
+    "count": 1,
+    "value": {
+     "object": [
+      [
+       "a",
+       {
+        "object": [
+         [
+          "k",
+          {
+           "number": "1"
+          }
+         ],
+         [
+          "up",
+          "seen"
+         ]
+        ]
+       }
+      ],
+      [
+       "b",
+       {
+        "array": [
+         {
+          "object": [
+           [
+            "k",
+            {
+             "number": "1"
+            }
+           ],
+           [
+            "up",
+            "seen"
+           ]
+          ]
+         }
+        ]
+       }
+      ]
+     ]
+    },
+    "hash": "TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'up' closes the circle"
+   },
+   "wire": {
+    "payload": {
+     "a": {
+      "k": 1,
+      "up": {
+       "$ppo": "ref",
+       "v": 1
+      }
+     },
+     "b": [
+      {
+       "k": 1,
+       "up": {
+        "$ppo": "ref",
+        "v": 2
+       }
+      }
+     ]
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'up' closes the circle"
+   },
+   "preloadWire": {
+    "payload": {
+     "a": {
+      "k": 1,
+      "up": {
+       "$ppo": "ref",
+       "v": 1
+      }
+     },
+     "b": [
+      {
+       "k": 1,
+       "up": {
+        "$ppo": "ref",
+        "v": 2
+       }
+      }
+     ]
+    },
+    "rejected": "Error: Error invoking remote method 'echo': TypeError: Converting circular structure to JSON\n    --> starting at object with constructor 'Object'\n    --- property 'up' closes the circle"
+   }
+  }
+ ]
+}

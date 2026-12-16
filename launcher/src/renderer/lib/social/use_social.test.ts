@@ -18,7 +18,7 @@ const state = (online: SocialPlayer[], invites: SocialState["invites"] = []): So
   requestPopups: [],
 });
 
-/** As the main process sends it: every object new. */
+/** As the app sends it: every object new. */
 const sent = (s: SocialState) => useSocial.getState().setState(structuredClone(s));
 
 afterEach(() => {
@@ -26,7 +26,7 @@ afterEach(() => {
   useSocial.setState({ state: state([]), tabs: [] });
 });
 
-describe("the social state from the main process", () => {
+describe("the social state from the app", () => {
   it("keeps the objects of what did not change, so only a changed player's row draws again", () => {
     sent(state([player("a", "fox"), player("b", "ike")]));
     const before = useSocial.getState().state.online;

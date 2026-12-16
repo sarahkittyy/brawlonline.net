@@ -790,7 +790,7 @@ describe("ModsView", () => {
     fireEvent.click(items[1]);
     expect(p.onSetRoomGame).toHaveBeenCalledWith(roomHash, "rex");
     expect(p.onJoin).toHaveBeenCalledWith(rex, "NATH");
-    // The main process keeps the pick: the row says it, its chip the size, and Join joins at once.
+    // The app keeps the pick: the row says it, its chip the size, and Join joins at once.
     rerender(
       <ModsView
         {...props(

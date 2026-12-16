@@ -1,0 +1,3786 @@
+{
+ "bins": [
+  {
+   "spec": {
+    "titleId": "0000000000000001",
+    "banner": [
+     24736,
+     0
+    ],
+    "files": [
+     [
+      "odd:name",
+      [
+       25,
+       0
+      ]
+     ],
+     [
+      "trail/",
+      [
+       137,
+       1
+      ]
+     ],
+     [
+      "\u0001\u001f",
+      null
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     24736,
+     1
+    ],
+    "files": [],
+    "cut": null,
+    "patches": [
+     [
+      61663,
+      73
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     61600,
+     2
+    ],
+    "files": [
+     [
+      "a__b",
+      null
+     ],
+     [
+      "a\\b",
+      null
+     ]
+    ],
+    "cut": 29603,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     29345,
+     3
+    ],
+    "files": [],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     61600,
+     4
+    ],
+    "files": [
+     [
+      "...",
+      [
+       115,
+       40
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "titleId": "00010004524d4345",
+    "entries": [
+     [
+      "banner.bin",
+      "5ec1ab2612c15af028617c4b7e03e3010494fe25d0662475b72d34eb56c1a578"
+     ],
+     [
+      "...",
+      "218f92acdd6ec0356993301a31efeaf839d196fa2a8081679a61544760375101"
+     ]
+    ]
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     61600,
+     5
+    ],
+    "files": [
+     [
+      "/lead",
+      [
+       194,
+       50
+      ]
+     ],
+     [
+      "sub/x.bin",
+      [
+       173,
+       51
+      ]
+     ],
+     [
+      "..",
+      [
+       182,
+       52
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This data.bin has a file with a bad name: \"/lead\"."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     61600,
+     6
+    ],
+    "files": [
+     [
+      "a?*",
+      null
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "titleId": "00010000534d4e45",
+    "entries": [
+     [
+      "banner.bin",
+      "5f1126ac623e28d0e0030a94076be7427dd465580ecf27e3001a1d521e937b73"
+     ],
+     [
+      "a?*",
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     33952,
+     7
+    ],
+    "files": [
+     [
+      "wiiking2.sav",
+      [
+       227,
+       70
+      ]
+     ],
+     [
+      "..",
+      [
+       23,
+       71
+      ]
+     ],
+     [
+      "sub",
+      [
+       157,
+       72
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This data.bin has a file with a bad name: \"..\"."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "ffffffffffffffff",
+    "banner": [
+     29344,
+     8
+    ],
+    "files": [
+     [
+      "...",
+      [
+       159,
+       80
+      ]
+     ],
+     [
+      "a?*",
+      [
+       173,
+       81
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "titleId": "ffffffffffffffff",
+    "entries": [
+     [
+      "banner.bin",
+      "8a91f3277e23f8ad5ecd00f22db9a5a2ff495e5a94d5b7e88a8036b729028844"
+     ],
+     [
+      "...",
+      "0724ccdf91c86cd76b7ed8820972bf87b64c4110f9689a7650555effda406475"
+     ],
+     [
+      "a?*",
+      "5d290b56babbe316143ae9ad24afd4ef8eb78e695f34668a1c4bef9ff099398d"
+     ]
+    ]
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     29344,
+     9
+    ],
+    "files": [],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "titleId": "00010004524d4345",
+    "entries": [
+     [
+      "banner.bin",
+      "546be07179b59b8f26cc4394720d01642a03165dd0cadff37d57035e29048828"
+     ]
+    ]
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     33952,
+     10
+    ],
+    "files": [
+     [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      null
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      61651,
+      164
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     61600,
+     11
+    ],
+    "files": [],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "titleId": "00010004524d4345",
+    "entries": [
+     [
+      "banner.bin",
+      "ebda07c953d0c3be1fa23b56835db4d2bf7a5e46041b15e13f6af30e6d544fd9"
+     ]
+    ]
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     61600,
+     12
+    ],
+    "files": [
+     [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      null
+     ],
+     [
+      "a\\b",
+      [
+       181,
+       121
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      61639,
+      13
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     61600,
+     13
+    ],
+    "files": [
+     [
+      "..",
+      [
+       15,
+       130
+      ]
+     ],
+     [
+      "a\\b",
+      null
+     ],
+     [
+      "/lead",
+      [
+       62,
+       132
+      ]
+     ]
+    ],
+    "cut": 23005,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     24736,
+     14
+    ],
+    "files": [
+     [
+      "ünï",
+      null
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0000000000000001",
+    "banner": [
+     24736,
+     15
+    ],
+    "files": [
+     [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      null
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     29344,
+     16
+    ],
+    "files": [],
+    "cut": null,
+    "patches": [
+     [
+      61647,
+      242
+     ]
+    ]
+   },
+   "result": {
+    "error": "This data.bin is cut short or damaged."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     24736,
+     17
+    ],
+    "files": [
+     [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      [
+       19,
+       170
+      ]
+     ],
+     [
+      "odd:name",
+      null
+     ],
+     [
+      "a__b",
+      [
+       135,
+       172
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     24736,
+     18
+    ],
+    "files": [
+     [
+      "\u0001\u001f",
+      [
+       291,
+       180
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      50848,
+      70
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0000000000000001",
+    "banner": [
+     61600,
+     19
+    ],
+    "files": [
+     [
+      "wiiking2.sav",
+      [
+       159,
+       190
+      ]
+     ],
+     [
+      "a__b",
+      null
+     ],
+     [
+      "",
+      [
+       169,
+       192
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This data.bin has a file with a bad name: \"\"."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0000000000000001",
+    "banner": [
+     61600,
+     20
+    ],
+    "files": [
+     [
+      "odd:name",
+      null
+     ],
+     [
+      ".",
+      [
+       18,
+       201
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      61770,
+      3
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     61600,
+     21
+    ],
+    "files": [
+     [
+      ".",
+      [
+       130,
+       210
+      ]
+     ],
+     [
+      "/lead",
+      [
+       107,
+       211
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This data.bin has a file with a bad name: \".\"."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     29344,
+     22
+    ],
+    "files": [
+     [
+      "ünï",
+      null
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "titleId": "00010000534d4e45",
+    "entries": [
+     [
+      "banner.bin",
+      "b6c63dd33012ca0be2faf2f2f52207ae3453702292e14699b10bf7f9e74eae59"
+     ],
+     [
+      "ünï",
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     29344,
+     23
+    ],
+    "files": [
+     [
+      "../evil",
+      null
+     ],
+     [
+      "odd:name",
+      [
+       117,
+       231
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This data.bin has a file with a bad name: \"../evil\"."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0000000000000001",
+    "banner": [
+     24736,
+     24
+    ],
+    "files": [
+     [
+      "/lead",
+      null
+     ],
+     [
+      "odd:name",
+      [
+       287,
+       241
+      ]
+     ],
+     [
+      "/lead",
+      null
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      61770,
+      3
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     29344,
+     25
+    ],
+    "files": [
+     [
+      "...",
+      [
+       54,
+       250
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "titleId": "00010004524d4345",
+    "entries": [
+     [
+      "banner.bin",
+      "3413b3938315953f18a0a90b0b0ccc628efdb60bd33f3d0b4fa9e75f109e8d5f"
+     ],
+     [
+      "...",
+      "f75fc1f6ad70dd8d43d7faaf1008e260f62df286f41122e8f033eb19d92c67aa"
+     ]
+    ]
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     33952,
+     26
+    ],
+    "files": [
+     [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      [
+       1,
+       260
+      ]
+     ],
+     [
+      "../evil",
+      [
+       0,
+       261
+      ]
+     ],
+     [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      [
+       166,
+       262
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      61647,
+      220
+     ]
+    ]
+   },
+   "result": {
+    "error": "This data.bin has a file with a bad name: \"../evil\"."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     33952,
+     27
+    ],
+    "files": [
+     [
+      "wiiking2.sav",
+      [
+       244,
+       270
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "titleId": "0001000152534245",
+    "entries": [
+     [
+      "banner.bin",
+      "8f5c4050975487a58248a05d3868ada09358d4ceb468e06ec8e6938a116a1a2e"
+     ],
+     [
+      "wiiking2.sav",
+      "115513e5783c63270e7c05c3a7747480f88bb549e0a25c8059becd7a7b33f7c8"
+     ]
+    ]
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     29345,
+     28
+    ],
+    "files": [
+     [
+      "",
+      null
+     ],
+     [
+      "sub",
+      [
+       152,
+       281
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     61600,
+     29
+    ],
+    "files": [],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "titleId": "0001000152534245",
+    "entries": [
+     [
+      "banner.bin",
+      "1586a9e04979548d8d55c2f1bcd5fa029ce4596825578ef0a31c8e08d706d274"
+     ]
+    ]
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     29344,
+     30
+    ],
+    "files": [],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "titleId": "00010004524d4345",
+    "entries": [
+     [
+      "banner.bin",
+      "45d5925f7683cb4db5aa8f5aa8f011010fb2263ab3f62f5da2bfa6d6e7b0633d"
+     ]
+    ]
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     29345,
+     31
+    ],
+    "files": [
+     [
+      "a//b",
+      null
+     ],
+     [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      [
+       261,
+       311
+      ]
+     ],
+     [
+      "ünï",
+      null
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0000000000000001",
+    "banner": [
+     29345,
+     32
+    ],
+    "files": [
+     [
+      "sub",
+      [
+       172,
+       320
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      37639,
+      95
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     24736,
+     33
+    ],
+    "files": [
+     [
+      ".",
+      null
+     ],
+     [
+      "../evil",
+      [
+       59,
+       331
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      61651,
+      118
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0000000000000001",
+    "banner": [
+     33952,
+     34
+    ],
+    "files": [],
+    "cut": null,
+    "patches": [
+     [
+      50396,
+      116
+     ]
+    ]
+   },
+   "result": {
+    "error": "This data.bin is damaged (its header does not check out)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     29344,
+     35
+    ],
+    "files": [
+     [
+      "\u0001\u001f",
+      null
+     ],
+     [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      [
+       219,
+       351
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      61651,
+      126
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     33952,
+     36
+    ],
+    "files": [],
+    "cut": null,
+    "patches": [
+     [
+      51314,
+      107
+     ]
+    ]
+   },
+   "result": {
+    "error": "This data.bin is damaged (its header does not check out)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "ffffffffffffffff",
+    "banner": [
+     24736,
+     37
+    ],
+    "files": [],
+    "cut": 37109,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     29344,
+     38
+    ],
+    "files": [
+     [
+      "a__b",
+      [
+       214,
+       380
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "titleId": "00010004524d4345",
+    "entries": [
+     [
+      "banner.bin",
+      "96df1285cf839a709468d4e8ace9310ff1c8eccfa3d724eb3e54fe6bf686d684"
+     ],
+     [
+      "a__b",
+      "fe57bbcb9956a7d384576326f501b1decdbd41bd814c0709f6a276febc320a3b"
+     ]
+    ]
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0000000000000001",
+    "banner": [
+     61600,
+     39
+    ],
+    "files": [
+     [
+      "a__b",
+      [
+       265,
+       390
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      61770,
+      2
+     ]
+    ]
+   },
+   "result": {
+    "titleId": "0000000000000001",
+    "entries": [
+     [
+      "banner.bin",
+      "9db28e9142c3f9fbfdee16b5383f604d86e2969ee7a67ee7fdb24b8d6d59422f"
+     ],
+     [
+      "a__b",
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     29345,
+     40
+    ],
+    "files": [
+     [
+      ".",
+      [
+       5,
+       400
+      ]
+     ]
+    ],
+    "cut": 3062,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     61600,
+     41
+    ],
+    "files": [
+     [
+      ".",
+      [
+       261,
+       410
+      ]
+     ],
+     [
+      "a__b",
+      null
+     ],
+     [
+      "",
+      [
+       213,
+       412
+      ]
+     ]
+    ],
+    "cut": 61596,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0000000000000001",
+    "banner": [
+     24736,
+     42
+    ],
+    "files": [
+     [
+      "a\\b",
+      [
+       153,
+       420
+      ]
+     ],
+     [
+      ".",
+      [
+       231,
+       421
+      ]
+     ],
+     [
+      "\u0001\u001f",
+      [
+       47,
+       422
+      ]
+     ]
+    ],
+    "cut": 6907,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0000000000000001",
+    "banner": [
+     61600,
+     43
+    ],
+    "files": [
+     [
+      "ünï",
+      [
+       144,
+       430
+      ]
+     ],
+     [
+      ".",
+      [
+       289,
+       431
+      ]
+     ],
+     [
+      "sub",
+      null
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This data.bin has a file with a bad name: \".\"."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     33952,
+     44
+    ],
+    "files": [
+     [
+      "a?*",
+      null
+     ],
+     [
+      "a\\b",
+      [
+       252,
+       441
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      9313,
+      121
+     ]
+    ]
+   },
+   "result": {
+    "error": "This data.bin is damaged (its header does not check out)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "ffffffffffffffff",
+    "banner": [
+     61600,
+     45
+    ],
+    "files": [
+     [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      null
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      53142,
+      212
+     ]
+    ]
+   },
+   "result": {
+    "error": "This data.bin is damaged (its header does not check out)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     29344,
+     46
+    ],
+    "files": [],
+    "cut": 51392,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "ffffffffffffffff",
+    "banner": [
+     29345,
+     47
+    ],
+    "files": [],
+    "cut": null,
+    "patches": [
+     [
+      61639,
+      89
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     29344,
+     48
+    ],
+    "files": [
+     [
+      "wiiking2.sav",
+      null
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      26611,
+      53
+     ]
+    ]
+   },
+   "result": {
+    "error": "This data.bin is damaged (its header does not check out)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     61600,
+     49
+    ],
+    "files": [
+     [
+      "...",
+      [
+       267,
+       490
+      ]
+     ],
+     [
+      "a?*",
+      [
+       149,
+       491
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "titleId": "0001000152534245",
+    "entries": [
+     [
+      "banner.bin",
+      "ef6f3c54941e8e95726f51be367ff1e6cc60f0756a7a149d34c320d8771a37ee"
+     ],
+     [
+      "...",
+      "79b25562bc269e44baee3b0759623183fff1ce8a933a3df15ac3a7510df384ed"
+     ],
+     [
+      "a?*",
+      "3230db13486dc8c380158e2499b41c0b76723471ee6f90582b9407a6fad85022"
+     ]
+    ]
+   }
+  },
+  {
+   "spec": {
+    "titleId": "ffffffffffffffff",
+    "banner": [
+     29345,
+     50
+    ],
+    "files": [],
+    "cut": null,
+    "patches": [
+     [
+      17708,
+      52
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     33952,
+     51
+    ],
+    "files": [
+     [
+      "wiiking2.sav",
+      [
+       156,
+       510
+      ]
+     ],
+     [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      [
+       177,
+       511
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      61651,
+      181
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0000000000000001",
+    "banner": [
+     29344,
+     52
+    ],
+    "files": [
+     [
+      "ünï",
+      null
+     ],
+     [
+      "/lead",
+      [
+       162,
+       521
+      ]
+     ],
+     [
+      "\u0001\u001f",
+      [
+       74,
+       522
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This data.bin has a file with a bad name: \"/lead\"."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0000000000000001",
+    "banner": [
+     29344,
+     53
+    ],
+    "files": [
+     [
+      "ünï",
+      [
+       159,
+       530
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      61770,
+      3
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     61600,
+     54
+    ],
+    "files": [
+     [
+      ".",
+      [
+       169,
+       540
+      ]
+     ],
+     [
+      "sub",
+      [
+       42,
+       541
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This data.bin has a file with a bad name: \".\"."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     29345,
+     55
+    ],
+    "files": [
+     [
+      "wiiking2.sav",
+      [
+       145,
+       550
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      19967,
+      201
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     61600,
+     56
+    ],
+    "files": [
+     [
+      "",
+      [
+       227,
+       560
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This data.bin has a file with a bad name: \"\"."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     24736,
+     57
+    ],
+    "files": [
+     [
+      "ünï",
+      [
+       289,
+       570
+      ]
+     ],
+     [
+      "../evil",
+      [
+       195,
+       571
+      ]
+     ],
+     [
+      "sub",
+      [
+       115,
+       572
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     24736,
+     58
+    ],
+    "files": [],
+    "cut": 56317,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     61600,
+     59
+    ],
+    "files": [],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "titleId": "00010000534d4e45",
+    "entries": [
+     [
+      "banner.bin",
+      "0031be6826c9d56dd48fd97613b9c2ba1d85300024801af98627be9c0f6eb05c"
+     ]
+    ]
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0000000000000001",
+    "banner": [
+     29344,
+     60
+    ],
+    "files": [
+     [
+      "/lead",
+      null
+     ],
+     [
+      ".",
+      [
+       56,
+       601
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This data.bin has a file with a bad name: \"/lead\"."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     29344,
+     61
+    ],
+    "files": [
+     [
+      "wiiking2.sav",
+      [
+       241,
+       610
+      ]
+     ]
+    ],
+    "cut": 23123,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     33952,
+     62
+    ],
+    "files": [
+     [
+      "sub",
+      [
+       60,
+       620
+      ]
+     ],
+     [
+      "a//b",
+      [
+       234,
+       621
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      61647,
+      107
+     ]
+    ]
+   },
+   "result": {
+    "error": "This data.bin has a file with a bad name: \"a//b\"."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "ffffffffffffffff",
+    "banner": [
+     61600,
+     63
+    ],
+    "files": [
+     [
+      "sub",
+      [
+       45,
+       630
+      ]
+     ],
+     [
+      "trail/",
+      [
+       44,
+       631
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      61635,
+      111
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     29344,
+     64
+    ],
+    "files": [
+     [
+      "sub",
+      [
+       114,
+       640
+      ]
+     ],
+     [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      [
+       137,
+       641
+      ]
+     ],
+     [
+      "a//b",
+      null
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This data.bin has a file with a bad name: \"a//b\"."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     29344,
+     65
+    ],
+    "files": [],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "titleId": "00010000534d4e45",
+    "entries": [
+     [
+      "banner.bin",
+      "16a4be816e62154b73981ef22d4a27f928d1ec0bbb618eb9a5d9f9d1cfb367de"
+     ]
+    ]
+   }
+  },
+  {
+   "spec": {
+    "titleId": "ffffffffffffffff",
+    "banner": [
+     33952,
+     66
+    ],
+    "files": [
+     [
+      ".",
+      null
+     ],
+     [
+      "trail/",
+      [
+       298,
+       661
+      ]
+     ],
+     [
+      "a__b",
+      null
+     ]
+    ],
+    "cut": 32593,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     24736,
+     67
+    ],
+    "files": [
+     [
+      "a?*",
+      null
+     ],
+     [
+      "sub/x.bin",
+      [
+       113,
+       671
+      ]
+     ],
+     [
+      "ünï",
+      [
+       201,
+       672
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      61770,
+      2
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     29344,
+     68
+    ],
+    "files": [
+     [
+      "sub/x.bin",
+      [
+       99,
+       680
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "titleId": "00010000534d4e45",
+    "entries": [
+     [
+      "banner.bin",
+      "260462553a6d7d95e9b5cedb2bf5fdaec257c0df17aefd38a1f39fe6443dbc55"
+     ],
+     [
+      "sub/x.bin",
+      "d745bef89aef3c6709e3cf88996afe2495dea20e213414b96c9b34b7a947e96b"
+     ]
+    ]
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     24736,
+     69
+    ],
+    "files": [
+     [
+      ".",
+      [
+       96,
+       690
+      ]
+     ],
+     [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      null
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     29345,
+     70
+    ],
+    "files": [
+     [
+      "ünï",
+      null
+     ],
+     [
+      "a__b",
+      [
+       201,
+       701
+      ]
+     ],
+     [
+      "wiiking2.sav",
+      [
+       152,
+       702
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     29344,
+     71
+    ],
+    "files": [],
+    "cut": 34532,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     29344,
+     72
+    ],
+    "files": [
+     [
+      "wiiking2.sav",
+      [
+       8,
+       720
+      ]
+     ],
+     [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      [
+       54,
+       721
+      ]
+     ],
+     [
+      "...",
+      [
+       79,
+       722
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      61632,
+      35
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "ffffffffffffffff",
+    "banner": [
+     29344,
+     73
+    ],
+    "files": [
+     [
+      "\u0001\u001f",
+      [
+       81,
+       730
+      ]
+     ],
+     [
+      "sub/x.bin",
+      [
+       207,
+       731
+      ]
+     ]
+    ],
+    "cut": 40330,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0000000000000001",
+    "banner": [
+     61600,
+     74
+    ],
+    "files": [
+     [
+      ".",
+      null
+     ],
+     [
+      "...",
+      [
+       27,
+       741
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      61770,
+      0
+     ]
+    ]
+   },
+   "result": {
+    "error": "This data.bin has a file with a bad name: \".\"."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     33952,
+     75
+    ],
+    "files": [
+     [
+      "ünï",
+      [
+       96,
+       750
+      ]
+     ],
+     [
+      "../evil",
+      [
+       249,
+       751
+      ]
+     ]
+    ],
+    "cut": 9760,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     61600,
+     76
+    ],
+    "files": [
+     [
+      "\u0001\u001f",
+      [
+       277,
+       760
+      ]
+     ],
+     [
+      "...",
+      null
+     ],
+     [
+      "a//b",
+      [
+       229,
+       762
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      45518,
+      91
+     ]
+    ]
+   },
+   "result": {
+    "error": "This data.bin is damaged (its header does not check out)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0000000000000001",
+    "banner": [
+     33952,
+     77
+    ],
+    "files": [],
+    "cut": null,
+    "patches": [
+     [
+      24640,
+      251
+     ]
+    ]
+   },
+   "result": {
+    "error": "This data.bin is damaged (its header does not check out)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0000000000000001",
+    "banner": [
+     29345,
+     78
+    ],
+    "files": [],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0000000000000001",
+    "banner": [
+     33952,
+     79
+    ],
+    "files": [
+     [
+      "a?*",
+      [
+       210,
+       790
+      ]
+     ],
+     [
+      "a__b",
+      [
+       215,
+       791
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "titleId": "0000000000000001",
+    "entries": [
+     [
+      "banner.bin",
+      "dcc909d6ee897766f36b3f11018da90eb95dc6b18ada416d55aaf382dc30ba46"
+     ],
+     [
+      "a?*",
+      "e7ffada0fd7069c5568941790df489dfdd5aed2aeca7ac2ecdf9b89702bc17c9"
+     ],
+     [
+      "a__b",
+      "9c4284334583170881468a62e654f3d00747987cc6eb586a93764675921bf63e"
+     ]
+    ]
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     24736,
+     80
+    ],
+    "files": [],
+    "cut": null,
+    "patches": [
+     [
+      61488,
+      14
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0000000000000001",
+    "banner": [
+     29345,
+     81
+    ],
+    "files": [
+     [
+      "/lead",
+      [
+       274,
+       810
+      ]
+     ],
+     [
+      "\u0001\u001f",
+      [
+       269,
+       811
+      ]
+     ],
+     [
+      ".",
+      [
+       33,
+       812
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      61310,
+      35
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     29345,
+     82
+    ],
+    "files": [],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     29344,
+     83
+    ],
+    "files": [
+     [
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      [
+       188,
+       830
+      ]
+     ],
+     [
+      ".",
+      [
+       208,
+       831
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This data.bin has a file with a bad name: \".\"."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     24736,
+     84
+    ],
+    "files": [
+     [
+      "a?*",
+      [
+       70,
+       840
+      ]
+     ],
+     [
+      "..",
+      [
+       218,
+       841
+      ]
+     ],
+     [
+      "a?*",
+      null
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      61770,
+      3
+     ]
+    ]
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     29344,
+     85
+    ],
+    "files": [],
+    "cut": 15785,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "0001000152534245",
+    "banner": [
+     33952,
+     86
+    ],
+    "files": [
+     [
+      "odd:name",
+      [
+       170,
+       860
+      ]
+     ],
+     [
+      "a//b",
+      null
+     ]
+    ],
+    "cut": null,
+    "patches": []
+   },
+   "result": {
+    "error": "This data.bin has a file with a bad name: \"a//b\"."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010004524d4345",
+    "banner": [
+     29344,
+     87
+    ],
+    "files": [
+     [
+      "..",
+      [
+       35,
+       870
+      ]
+     ],
+     [
+      "wiiking2.sav",
+      null
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      29342,
+      99
+     ]
+    ]
+   },
+   "result": {
+    "error": "This data.bin is damaged (its header does not check out)."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "ffffffffffffffff",
+    "banner": [
+     61600,
+     88
+    ],
+    "files": [
+     [
+      ".",
+      [
+       7,
+       880
+      ]
+     ],
+     [
+      "odd:name",
+      [
+       265,
+       881
+      ]
+     ],
+     [
+      "...",
+      [
+       177,
+       882
+      ]
+     ]
+    ],
+    "cut": null,
+    "patches": [
+     [
+      61770,
+      1
+     ]
+    ]
+   },
+   "result": {
+    "error": "This data.bin has a file with a bad name: \".\"."
+   }
+  },
+  {
+   "spec": {
+    "titleId": "00010000534d4e45",
+    "banner": [
+     61600,
+     89
+    ],
+    "files": [
+     [
+      "odd:name",
+      [
+       211,
+       890
+      ]
+     ],
+     [
+      "wiiking2.sav",
+      [
+       204,
+       891
+      ]
+     ]
+    ],
+    "cut": 41731,
+    "patches": []
+   },
+   "result": {
+    "error": "This file is not a Wii save (data.bin)."
+   }
+  }
+ ],
+ "smallBins": [
+  "This file is not a Wii save (data.bin).",
+  "This file is not a Wii save (data.bin).",
+  "This file is not a Wii save (data.bin).",
+  "This file is not a Wii save (data.bin)."
+ ],
+ "escape": [
+  {
+   "name": "wiiking2.sav",
+   "escaped": "wiiking2.sav"
+  },
+  {
+   "name": "sub",
+   "escaped": "sub"
+  },
+  {
+   "name": "sub/x.bin",
+   "escaped": "sub__2f__x.bin"
+  },
+  {
+   "name": "odd:name",
+   "escaped": "odd__3a__name"
+  },
+  {
+   "name": "a__b",
+   "escaped": "a__5f____5f__b"
+  },
+  {
+   "name": "..",
+   "escaped": "__2e____2e__"
+  },
+  {
+   "name": ".",
+   "escaped": "__2e__"
+  },
+  {
+   "name": "../evil",
+   "escaped": "..__2f__evil"
+  },
+  {
+   "name": "a//b",
+   "escaped": "a__2f____2f__b"
+  },
+  {
+   "name": "/lead",
+   "escaped": "__2f__lead"
+  },
+  {
+   "name": "trail/",
+   "escaped": "trail__2f__"
+  },
+  {
+   "name": "",
+   "escaped": ""
+  },
+  {
+   "name": "ünï",
+   "escaped": "ünï"
+  },
+  {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "escaped": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "name": "a\\b",
+   "escaped": "a__5c__b"
+  },
+  {
+   "name": "a?*",
+   "escaped": "a__3f____2a__"
+  },
+  {
+   "name": "\u0001\u001f",
+   "escaped": "__01____1f__"
+  },
+  {
+   "name": "...",
+   "escaped": "__2e____2e____2e__"
+  },
+  {
+   "name": "__",
+   "escaped": "__5f____5f__"
+  },
+  {
+   "name": "____",
+   "escaped": "__5f____5f____5f____5f__"
+  },
+  {
+   "name": "_",
+   "escaped": "_"
+  },
+  {
+   "name": "a_b",
+   "escaped": "a_b"
+  },
+  {
+   "name": "",
+   "escaped": "__7f__"
+  },
+  {
+   "name": "😀",
+   "escaped": "😀"
+  },
+  {
+   "name": "a<b>c|d\"e",
+   "escaped": "a__3c__b__3e__c__7c__d__22__e"
+  }
+ ],
+ "titles": [
+  {
+   "titleId": "00010000534d4e45",
+   "gameId": "SMNE",
+   "dataDir": "S\\title\\00010000\\534d4e45\\data"
+  },
+  {
+   "titleId": "00010004524d4345",
+   "gameId": "RMCE",
+   "dataDir": "S\\title\\00010004\\524d4345\\data"
+  },
+  {
+   "titleId": "0001000152534245",
+   "gameId": "RSBE",
+   "dataDir": "S\\title\\00010001\\52534245\\data"
+  },
+  {
+   "titleId": "0000000000000001",
+   "gameId": "0000000000000001",
+   "dataDir": "S\\title\\00000000\\00000001\\data"
+  },
+  {
+   "titleId": "ffffffffffffffff",
+   "gameId": "ffffffffffffffff",
+   "dataDir": "S\\title\\ffffffff\\ffffffff\\data"
+  },
+  {
+   "titleId": "00010000534D4E45",
+   "gameId": "SMNE",
+   "dataDir": "S\\title\\00010000\\534d4e45\\data"
+  },
+  {
+   "titleId": "0001000041424344",
+   "gameId": "ABCD",
+   "dataDir": "S\\title\\00010000\\41424344\\data"
+  },
+  {
+   "titleId": "000100002f303132",
+   "gameId": "000100002f303132",
+   "dataDir": "S\\title\\00010000\\2f303132\\data"
+  },
+  {
+   "titleId": "00010000303132ff",
+   "gameId": "00010000303132ff",
+   "dataDir": "S\\title\\00010000\\303132ff\\data"
+  },
+  {
+   "titleId": "0001",
+   "gameId": {
+    "error": "Not a Wii title ID: 0001"
+   },
+   "dataDir": {
+    "error": "Not a Wii title ID: 0001"
+   }
+  },
+  {
+   "titleId": "zz010000534d4e45",
+   "gameId": {
+    "error": "Not a Wii title ID: zz010000534d4e45"
+   },
+   "dataDir": {
+    "error": "Not a Wii title ID: zz010000534d4e45"
+   }
+  },
+  {
+   "titleId": "",
+   "gameId": {
+    "error": "Not a Wii title ID: "
+   },
+   "dataDir": {
+    "error": "Not a Wii title ID: "
+   }
+  }
+ ],
+ "titleIdHex": [
+  {
+   "id": 281476374285893,
+   "hex": "00010000534d4e45"
+  },
+  {
+   "id": 0,
+   "hex": "0000000000000000"
+  },
+  {
+   "id": 1,
+   "hex": "0000000000000001"
+  },
+  {
+   "id": 9007199254740991,
+   "hex": "001fffffffffffff"
+  },
+  {
+   "id": 4294967296,
+   "hex": "0000000100000000"
+  },
+  {
+   "id": 255,
+   "hex": "00000000000000ff"
+  }
+ ],
+ "storeDirs": [
+  "U\\Saves\\14e34197d0329e2e",
+  "U\\Saves\\abc",
+  "U\\Saves",
+  "U\\Saves\\日本語のハッシュ値ですよ十六文字"
+ ],
+ "layouts": [
+  "User/Wii/title/00010000/534d4e45/data",
+  "Wii/title/00010000/534d4e45/data",
+  "title/00010000/534d4e45/data",
+  "Wii/title/00010004/524d4345/data",
+  "DATA",
+  "x/534D4E45/data",
+  "y/524d4345/Data",
+  "z/zzzzzzzz/data"
+ ],
+ "finds": [
+  {
+   "pick": "",
+   "titleId": "00010000534d4e45",
+   "found": "<root>\\nand\\title\\00010000\\534d4e45\\data"
+  },
+  {
+   "pick": "",
+   "titleId": "00010004524d4345",
+   "found": "<root>\\nand\\Wii\\title\\00010004\\524d4345\\data"
+  },
+  {
+   "pick": "",
+   "titleId": "000100045a5a4345",
+   "found": {
+    "error": "There's no save of ZZCE in this folder. Pick your Dolphin's User folder (the one with a Wii folder in it), or the save's own folder: Wii/title/00010004/5a5a4345/data."
+   }
+  },
+  {
+   "pick": "",
+   "titleId": "bad",
+   "found": {
+    "error": "Not a Wii title ID: bad"
+   }
+  },
+  {
+   "pick": "User",
+   "titleId": "00010000534d4e45",
+   "found": "<root>\\nand\\User\\Wii\\title\\00010000\\534d4e45\\data"
+  },
+  {
+   "pick": "User",
+   "titleId": "00010004524d4345",
+   "found": {
+    "error": "There's no save of RMCE in this folder. Pick your Dolphin's User folder (the one with a Wii folder in it), or the save's own folder: Wii/title/00010004/524d4345/data."
+   }
+  },
+  {
+   "pick": "User",
+   "titleId": "000100045a5a4345",
+   "found": {
+    "error": "There's no save of ZZCE in this folder. Pick your Dolphin's User folder (the one with a Wii folder in it), or the save's own folder: Wii/title/00010004/5a5a4345/data."
+   }
+  },
+  {
+   "pick": "User",
+   "titleId": "bad",
+   "found": {
+    "error": "Not a Wii title ID: bad"
+   }
+  },
+  {
+   "pick": "User/Wii",
+   "titleId": "00010000534d4e45",
+   "found": "<root>\\nand\\User\\Wii\\title\\00010000\\534d4e45\\data"
+  },
+  {
+   "pick": "User/Wii",
+   "titleId": "00010004524d4345",
+   "found": {
+    "error": "There's no save of RMCE in this folder. Pick your Dolphin's User folder (the one with a Wii folder in it), or the save's own folder: Wii/title/00010004/524d4345/data."
+   }
+  },
+  {
+   "pick": "User/Wii",
+   "titleId": "000100045a5a4345",
+   "found": {
+    "error": "There's no save of ZZCE in this folder. Pick your Dolphin's User folder (the one with a Wii folder in it), or the save's own folder: Wii/title/00010004/5a5a4345/data."
+   }
+  },
+  {
+   "pick": "User/Wii",
+   "titleId": "bad",
+   "found": {
+    "error": "Not a Wii title ID: bad"
+   }
+  },
+  {
+   "pick": "Wii",
+   "titleId": "00010000534d4e45",
+   "found": "<root>\\nand\\Wii\\title\\00010000\\534d4e45\\data"
+  },
+  {
+   "pick": "Wii",
+   "titleId": "00010004524d4345",
+   "found": "<root>\\nand\\Wii\\title\\00010004\\524d4345\\data"
+  },
+  {
+   "pick": "Wii",
+   "titleId": "000100045a5a4345",
+   "found": {
+    "error": "There's no save of ZZCE in this folder. Pick your Dolphin's User folder (the one with a Wii folder in it), or the save's own folder: Wii/title/00010004/5a5a4345/data."
+   }
+  },
+  {
+   "pick": "Wii",
+   "titleId": "bad",
+   "found": {
+    "error": "Not a Wii title ID: bad"
+   }
+  },
+  {
+   "pick": "Wii/title/00010000/534d4e45",
+   "titleId": "00010000534d4e45",
+   "found": "<root>\\nand\\Wii\\title\\00010000\\534d4e45\\data"
+  },
+  {
+   "pick": "Wii/title/00010000/534d4e45",
+   "titleId": "00010004524d4345",
+   "found": {
+    "error": "There's no save of RMCE in this folder. Pick your Dolphin's User folder (the one with a Wii folder in it), or the save's own folder: Wii/title/00010004/524d4345/data."
+   }
+  },
+  {
+   "pick": "Wii/title/00010000/534d4e45",
+   "titleId": "000100045a5a4345",
+   "found": {
+    "error": "There's no save of ZZCE in this folder. Pick your Dolphin's User folder (the one with a Wii folder in it), or the save's own folder: Wii/title/00010004/5a5a4345/data."
+   }
+  },
+  {
+   "pick": "Wii/title/00010000/534d4e45",
+   "titleId": "bad",
+   "found": {
+    "error": "Not a Wii title ID: bad"
+   }
+  },
+  {
+   "pick": "Wii/title/00010000/534d4e45/data",
+   "titleId": "00010000534d4e45",
+   "found": "<root>\\nand\\Wii\\title\\00010000\\534d4e45\\data"
+  },
+  {
+   "pick": "Wii/title/00010000/534d4e45/data",
+   "titleId": "00010004524d4345",
+   "found": {
+    "error": "This folder is the save of another game (SMNE), not RMCE."
+   }
+  },
+  {
+   "pick": "Wii/title/00010000/534d4e45/data",
+   "titleId": "000100045a5a4345",
+   "found": {
+    "error": "This folder is the save of another game (SMNE), not ZZCE."
+   }
+  },
+  {
+   "pick": "Wii/title/00010000/534d4e45/data",
+   "titleId": "bad",
+   "found": {
+    "error": "Not a Wii title ID: bad"
+   }
+  },
+  {
+   "pick": "Wii/title/00010004/524d4345/data",
+   "titleId": "00010000534d4e45",
+   "found": {
+    "error": "This folder is the save of another game (RMCE), not SMNE."
+   }
+  },
+  {
+   "pick": "Wii/title/00010004/524d4345/data",
+   "titleId": "00010004524d4345",
+   "found": "<root>\\nand\\Wii\\title\\00010004\\524d4345\\data"
+  },
+  {
+   "pick": "Wii/title/00010004/524d4345/data",
+   "titleId": "000100045a5a4345",
+   "found": {
+    "error": "This folder is the save of another game (RMCE), not ZZCE."
+   }
+  },
+  {
+   "pick": "Wii/title/00010004/524d4345/data",
+   "titleId": "bad",
+   "found": {
+    "error": "Not a Wii title ID: bad"
+   }
+  },
+  {
+   "pick": "DATA",
+   "titleId": "00010000534d4e45",
+   "found": "<root>\\nand\\DATA"
+  },
+  {
+   "pick": "DATA",
+   "titleId": "00010004524d4345",
+   "found": "<root>\\nand\\DATA"
+  },
+  {
+   "pick": "DATA",
+   "titleId": "000100045a5a4345",
+   "found": "<root>\\nand\\DATA"
+  },
+  {
+   "pick": "DATA",
+   "titleId": "bad",
+   "found": {
+    "error": "Not a Wii title ID: bad"
+   }
+  },
+  {
+   "pick": "x/534D4E45",
+   "titleId": "00010000534d4e45",
+   "found": "<root>\\nand\\x\\534D4E45\\data"
+  },
+  {
+   "pick": "x/534D4E45",
+   "titleId": "00010004524d4345",
+   "found": {
+    "error": "There's no save of RMCE in this folder. Pick your Dolphin's User folder (the one with a Wii folder in it), or the save's own folder: Wii/title/00010004/524d4345/data."
+   }
+  },
+  {
+   "pick": "x/534D4E45",
+   "titleId": "000100045a5a4345",
+   "found": {
+    "error": "There's no save of ZZCE in this folder. Pick your Dolphin's User folder (the one with a Wii folder in it), or the save's own folder: Wii/title/00010004/5a5a4345/data."
+   }
+  },
+  {
+   "pick": "x/534D4E45",
+   "titleId": "bad",
+   "found": {
+    "error": "Not a Wii title ID: bad"
+   }
+  },
+  {
+   "pick": "x/534D4E45/data",
+   "titleId": "00010000534d4e45",
+   "found": "<root>\\nand\\x\\534D4E45\\data"
+  },
+  {
+   "pick": "x/534D4E45/data",
+   "titleId": "00010004524d4345",
+   "found": {
+    "error": "This folder is the save of another game (SMNE), not RMCE."
+   }
+  },
+  {
+   "pick": "x/534D4E45/data",
+   "titleId": "000100045a5a4345",
+   "found": {
+    "error": "This folder is the save of another game (SMNE), not ZZCE."
+   }
+  },
+  {
+   "pick": "x/534D4E45/data",
+   "titleId": "bad",
+   "found": {
+    "error": "Not a Wii title ID: bad"
+   }
+  },
+  {
+   "pick": "y/524d4345/Data",
+   "titleId": "00010000534d4e45",
+   "found": {
+    "error": "This folder is the save of another game (RMCE), not SMNE."
+   }
+  },
+  {
+   "pick": "y/524d4345/Data",
+   "titleId": "00010004524d4345",
+   "found": "<root>\\nand\\y\\524d4345\\Data"
+  },
+  {
+   "pick": "y/524d4345/Data",
+   "titleId": "000100045a5a4345",
+   "found": {
+    "error": "This folder is the save of another game (RMCE), not ZZCE."
+   }
+  },
+  {
+   "pick": "y/524d4345/Data",
+   "titleId": "bad",
+   "found": {
+    "error": "Not a Wii title ID: bad"
+   }
+  },
+  {
+   "pick": "z/zzzzzzzz/data",
+   "titleId": "00010000534d4e45",
+   "found": "<root>\\nand\\z\\zzzzzzzz\\data"
+  },
+  {
+   "pick": "z/zzzzzzzz/data",
+   "titleId": "00010004524d4345",
+   "found": "<root>\\nand\\z\\zzzzzzzz\\data"
+  },
+  {
+   "pick": "z/zzzzzzzz/data",
+   "titleId": "000100045a5a4345",
+   "found": "<root>\\nand\\z\\zzzzzzzz\\data"
+  },
+  {
+   "pick": "z/zzzzzzzz/data",
+   "titleId": "bad",
+   "found": {
+    "error": "Not a Wii title ID: bad"
+   }
+  },
+  {
+   "pick": "missing",
+   "titleId": "00010000534d4e45",
+   "found": {
+    "error": "There's no save of SMNE in this folder. Pick your Dolphin's User folder (the one with a Wii folder in it), or the save's own folder: Wii/title/00010000/534d4e45/data."
+   }
+  },
+  {
+   "pick": "missing",
+   "titleId": "00010004524d4345",
+   "found": {
+    "error": "There's no save of RMCE in this folder. Pick your Dolphin's User folder (the one with a Wii folder in it), or the save's own folder: Wii/title/00010004/524d4345/data."
+   }
+  },
+  {
+   "pick": "missing",
+   "titleId": "000100045a5a4345",
+   "found": {
+    "error": "There's no save of ZZCE in this folder. Pick your Dolphin's User folder (the one with a Wii folder in it), or the save's own folder: Wii/title/00010004/5a5a4345/data."
+   }
+  },
+  {
+   "pick": "missing",
+   "titleId": "bad",
+   "found": {
+    "error": "Not a Wii title ID: bad"
+   }
+  },
+  {
+   "pick": "title/00010000",
+   "titleId": "00010000534d4e45",
+   "found": {
+    "error": "There's no save of SMNE in this folder. Pick your Dolphin's User folder (the one with a Wii folder in it), or the save's own folder: Wii/title/00010000/534d4e45/data."
+   }
+  },
+  {
+   "pick": "title/00010000",
+   "titleId": "00010004524d4345",
+   "found": {
+    "error": "There's no save of RMCE in this folder. Pick your Dolphin's User folder (the one with a Wii folder in it), or the save's own folder: Wii/title/00010004/524d4345/data."
+   }
+  },
+  {
+   "pick": "title/00010000",
+   "titleId": "000100045a5a4345",
+   "found": {
+    "error": "There's no save of ZZCE in this folder. Pick your Dolphin's User folder (the one with a Wii folder in it), or the save's own folder: Wii/title/00010004/5a5a4345/data."
+   }
+  },
+  {
+   "pick": "title/00010000",
+   "titleId": "bad",
+   "found": {
+    "error": "Not a Wii title ID: bad"
+   }
+  }
+ ],
+ "imports": [
+  {
+   "source": {
+    "kind": "bin",
+    "spec": {
+     "titleId": "00010000534d4e45",
+     "banner": [
+      29344,
+      1
+     ],
+     "files": [
+      [
+       "wiiking2.sav",
+       [
+        2000,
+        2
+       ]
+      ],
+      [
+       "sub",
+       null
+      ],
+      [
+       "sub/a:b",
+       [
+        5,
+        3
+       ]
+      ]
+     ],
+     "cut": null,
+     "patches": []
+    }
+   },
+   "now": 1792377000123,
+   "result": {
+    "files": 3,
+    "bytes": 31349,
+    "folder": "<root>\\User\\Saves\\abcdef0123456789\\title\\00010000\\534d4e45\\data",
+    "backup": null
+   },
+   "tree": [
+    "SaveBackups/",
+    "Saves/",
+    "Saves/abcdef0123456789/",
+    "Saves/abcdef0123456789/title/",
+    "Saves/abcdef0123456789/title/00010000/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/sub/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3"
+   ]
+  },
+  {
+   "source": {
+    "kind": "bin",
+    "spec": {
+     "titleId": "00010000534d4e45",
+     "banner": [
+      29344,
+      1
+     ],
+     "files": [
+      [
+       "wiiking2.sav",
+       [
+        2000,
+        2
+       ]
+      ],
+      [
+       "sub",
+       null
+      ],
+      [
+       "sub/a:b",
+       [
+        5,
+        3
+       ]
+      ]
+     ],
+     "cut": null,
+     "patches": []
+    }
+   },
+   "now": 1792377001005,
+   "result": {
+    "files": 3,
+    "bytes": 31349,
+    "folder": "<root>\\User\\Saves\\abcdef0123456789\\title\\00010000\\534d4e45\\data",
+    "backup": "<root>\\User\\SaveBackups\\abcdef0123456789\\20261019-023001-005\\data"
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/abcdef0123456789/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "Saves/",
+    "Saves/abcdef0123456789/",
+    "Saves/abcdef0123456789/title/",
+    "Saves/abcdef0123456789/title/00010000/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/sub/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3"
+   ]
+  },
+  {
+   "source": {
+    "kind": "bin",
+    "spec": {
+     "titleId": "00010004524d4345",
+     "banner": [
+      29344,
+      1
+     ],
+     "files": [
+      [
+       "rksys.dat",
+       [
+        20,
+        2
+       ]
+      ]
+     ],
+     "cut": null,
+     "patches": []
+    }
+   },
+   "now": 1792377000123,
+   "result": {
+    "error": "This save is for another game (RMCE), not SMNE."
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/abcdef0123456789/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "Saves/",
+    "Saves/abcdef0123456789/",
+    "Saves/abcdef0123456789/title/",
+    "Saves/abcdef0123456789/title/00010000/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/sub/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3"
+   ]
+  },
+  {
+   "source": {
+    "kind": "bin",
+    "spec": {
+     "titleId": "00010004524d4345",
+     "banner": [
+      29344,
+      1
+     ],
+     "files": [
+      [
+       "rksys.dat",
+       [
+        20,
+        2
+       ]
+      ]
+     ],
+     "cut": null,
+     "patches": []
+    }
+   },
+   "now": 1792377001005,
+   "result": {
+    "error": "This save is for another game (RMCE), not SMNE."
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/abcdef0123456789/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "Saves/",
+    "Saves/abcdef0123456789/",
+    "Saves/abcdef0123456789/title/",
+    "Saves/abcdef0123456789/title/00010000/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/sub/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3"
+   ]
+  },
+  {
+   "source": {
+    "kind": "bin",
+    "spec": {
+     "titleId": "00010000534d4e45",
+     "banner": [
+      29344,
+      1
+     ],
+     "files": [],
+     "cut": null,
+     "patches": []
+    }
+   },
+   "now": 1792377000123,
+   "result": {
+    "files": 1,
+    "bytes": 29344,
+    "folder": "<root>\\User\\Saves\\abcdef0123456789\\title\\00010000\\534d4e45\\data",
+    "backup": "<root>\\User\\SaveBackups\\abcdef0123456789\\20261019-023000-123\\data"
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/abcdef0123456789/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "Saves/",
+    "Saves/abcdef0123456789/",
+    "Saves/abcdef0123456789/title/",
+    "Saves/abcdef0123456789/title/00010000/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b"
+   ]
+  },
+  {
+   "source": {
+    "kind": "bin",
+    "spec": {
+     "titleId": "00010000534d4e45",
+     "banner": [
+      29344,
+      1
+     ],
+     "files": [],
+     "cut": null,
+     "patches": []
+    }
+   },
+   "now": 1792377001005,
+   "result": {
+    "error": "EPERM: operation not permitted, rename '<root>\\User\\Saves\\abcdef0123456789\\title\\00010000\\534d4e45\\data' -> '<root>\\User\\SaveBackups\\abcdef0123456789\\20261019-023001-005\\data'"
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/abcdef0123456789/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "Saves/",
+    "Saves/abcdef0123456789/",
+    "Saves/abcdef0123456789/title/",
+    "Saves/abcdef0123456789/title/00010000/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b"
+   ]
+  },
+  {
+   "source": {
+    "kind": "tree",
+    "tree": {
+     "Wii/title/00010000/534d4e45/data/a.sav": [
+      10,
+      1
+     ],
+     "Wii/title/00010000/534d4e45/data/d/b.sav": [
+      11,
+      2
+     ]
+    }
+   },
+   "now": 1792377000123,
+   "result": {
+    "error": "EPERM: operation not permitted, rename '<root>\\User\\Saves\\abcdef0123456789\\title\\00010000\\534d4e45\\data' -> '<root>\\User\\SaveBackups\\abcdef0123456789\\20261019-023000-123\\data'"
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/abcdef0123456789/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "Saves/",
+    "Saves/abcdef0123456789/",
+    "Saves/abcdef0123456789/title/",
+    "Saves/abcdef0123456789/title/00010000/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b"
+   ]
+  },
+  {
+   "source": {
+    "kind": "tree",
+    "tree": {
+     "Wii/title/00010000/534d4e45/data/a.sav": [
+      10,
+      1
+     ],
+     "Wii/title/00010000/534d4e45/data/d/b.sav": [
+      11,
+      2
+     ]
+    }
+   },
+   "now": 1792377001005,
+   "result": {
+    "error": "EPERM: operation not permitted, rename '<root>\\User\\Saves\\abcdef0123456789\\title\\00010000\\534d4e45\\data' -> '<root>\\User\\SaveBackups\\abcdef0123456789\\20261019-023001-005\\data'"
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/abcdef0123456789/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "Saves/",
+    "Saves/abcdef0123456789/",
+    "Saves/abcdef0123456789/title/",
+    "Saves/abcdef0123456789/title/00010000/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b"
+   ]
+  },
+  {
+   "source": {
+    "kind": "tree",
+    "tree": {
+     "title/00010000/534d4e45/data/c.sav": [
+      12,
+      3
+     ]
+    }
+   },
+   "now": 1792377000123,
+   "result": {
+    "error": "EPERM: operation not permitted, rename '<root>\\User\\Saves\\abcdef0123456789\\title\\00010000\\534d4e45\\data' -> '<root>\\User\\SaveBackups\\abcdef0123456789\\20261019-023000-123\\data'"
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/abcdef0123456789/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "Saves/",
+    "Saves/abcdef0123456789/",
+    "Saves/abcdef0123456789/title/",
+    "Saves/abcdef0123456789/title/00010000/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b"
+   ]
+  },
+  {
+   "source": {
+    "kind": "tree",
+    "tree": {
+     "title/00010000/534d4e45/data/c.sav": [
+      12,
+      3
+     ]
+    }
+   },
+   "now": 1792377001005,
+   "result": {
+    "error": "EPERM: operation not permitted, rename '<root>\\User\\Saves\\abcdef0123456789\\title\\00010000\\534d4e45\\data' -> '<root>\\User\\SaveBackups\\abcdef0123456789\\20261019-023001-005\\data'"
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/abcdef0123456789/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "Saves/",
+    "Saves/abcdef0123456789/",
+    "Saves/abcdef0123456789/title/",
+    "Saves/abcdef0123456789/title/00010000/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b"
+   ]
+  },
+  {
+   "source": {
+    "kind": "tree",
+    "tree": {
+     "other/x": [
+      1,
+      1
+     ]
+    }
+   },
+   "now": 1792377000123,
+   "result": {
+    "error": "There's no save of SMNE in this folder. Pick your Dolphin's User folder (the one with a Wii folder in it), or the save's own folder: Wii/title/00010000/534d4e45/data."
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/abcdef0123456789/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "Saves/",
+    "Saves/abcdef0123456789/",
+    "Saves/abcdef0123456789/title/",
+    "Saves/abcdef0123456789/title/00010000/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b"
+   ]
+  },
+  {
+   "source": {
+    "kind": "tree",
+    "tree": {
+     "other/x": [
+      1,
+      1
+     ]
+    }
+   },
+   "now": 1792377001005,
+   "result": {
+    "error": "There's no save of SMNE in this folder. Pick your Dolphin's User folder (the one with a Wii folder in it), or the save's own folder: Wii/title/00010000/534d4e45/data."
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/abcdef0123456789/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "Saves/",
+    "Saves/abcdef0123456789/",
+    "Saves/abcdef0123456789/title/",
+    "Saves/abcdef0123456789/title/00010000/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b"
+   ]
+  },
+  {
+   "source": {
+    "kind": "missing"
+   },
+   "now": 1792377000123,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\src12'"
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/abcdef0123456789/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "Saves/",
+    "Saves/abcdef0123456789/",
+    "Saves/abcdef0123456789/title/",
+    "Saves/abcdef0123456789/title/00010000/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b"
+   ]
+  },
+  {
+   "source": {
+    "kind": "missing"
+   },
+   "now": 1792377001005,
+   "result": {
+    "error": "ENOENT: no such file or directory, stat '<root>\\src13'"
+   },
+   "tree": [
+    "SaveBackups/",
+    "SaveBackups/abcdef0123456789/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023000-123/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/sub/a__3a__b 293d46010cdbed7e4c73b7a6b8399a57454a285f1955fec42d533e3cacfcc619",
+    "SaveBackups/abcdef0123456789/20261019-023001-005/data/wiiking2.sav b7b50a23967701da65453501b9495bf2f40c8453d6c89670b8a1369958c24da3",
+    "Saves/",
+    "Saves/abcdef0123456789/",
+    "Saves/abcdef0123456789/title/",
+    "Saves/abcdef0123456789/title/00010000/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/",
+    "Saves/abcdef0123456789/title/00010000/534d4e45/data/banner.bin 931ca4e85e8132114ca2ee7c8e789713913992767fea8eb706ce38c8b31c788b"
+   ]
+  }
+ ]
+}

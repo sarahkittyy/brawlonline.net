@@ -34,7 +34,7 @@ The popup is a feed (2026-11-26; only what fits is drawn, more loads on scrollin
 
 Exactly when:
 
-- At each start the main process compares its version with the one that ran last (`lastRunVersion` in Settings, `main/changelog_version.ts`). A different one is an update and sets `changelogPending`. The first start of the release that brings changelogs has no `lastRunVersion`: it counts as an update unless the launcher has no settings at all (a new install, which shows nothing).
+- At each start the launcher compares its version with the one that ran last (`lastRunVersion` in Settings, `launcher/src-tauri/crates/platform/src/changelog_version.rs`). A different one is an update and sets `changelogPending`. The first start of the release that brings changelogs has no `lastRunVersion`: it counts as an update unless the launcher has no settings at all (a new install, which shows nothing).
 - With `changelogPending`, the page (`lib/changelog/changelog_dialog.tsx`, mounted with the main screen, so after setup or login) asks once for the feed's first page of the changelogs published before this launcher was built (`GET /v1/changelogs?before=<__DATE__>`). It opens the popup when the newest of them was published after the last one this launcher showed (`changelogSeenAt`); otherwise it clears `changelogPending`. Closing the popup clears it and stores that newest one's publish time in `changelogSeenAt`. Offline or a failed request: it asks again at the next start.
 - A test-mode launcher asks at every start, and an `everyStart` changelog opens every time without being stored as seen.
 - So (2026-11-26): a release without patch notes shows the last ones to a launcher that hasn't seen them and nothing to one that has. A launcher that skipped releases sees every changelog since, the newest first. One published for a release still building doesn't show on the release before it, and doesn't hide the ones before it either (the old `latest` check saw only the newest, so a launcher that started after the next release's notes were published but before that release came out never saw its own).
@@ -91,7 +91,7 @@ The Discord bot (`D:/code/rust/brawlonline-bot`, its README "patch notes") posts
 - `GET /v1/changelogs/latest` (public, `max-age=60`): `{changelog: {id, html, markdown, publishedAt, everyStart} | null}`, the every-start one if there is one, else the newest. The launchers before the feed ask this; kept for them.
 - `pp-admin user directory`: every account with a code and not banned, a JSON line each (uid, code, name, the Discord username on its profile), for the board's `@` list.
 - `pp-admin changelog publish [--every-start] | clear-every-start | list | render` (`server/crates/admin/src/changelog.rs`, `accounts::changelog::publish`). `publish` refuses a picture that is neither sent nor already in the media folder, and anything that isn't a PNG, JPEG, GIF, WebP, AVIF, MP4, WebM or MOV (by its bytes). Audited as `changelog.publish` / `changelog.publish_every_start`.
-- Tests: `changelog::tests`, `mentions::tests`, `e2e --test changelogs` (`changelog_mentions`) (`changelogs_feed_pages`: pages, `before`, the every-start one, bad cursors); launcher `main/changelog_version.test.ts`, `lib/changelog/changelog_html.test.ts`.
+- Tests: `changelog::tests`, `mentions::tests`, `e2e --test changelogs` (`changelog_mentions`) (`changelogs_feed_pages`: pages, `before`, the every-start one, bad cursors); launcher `changelog_version` tests (ppo-platform), `lib/changelog/changelog_html.test.ts`.
 
 ## The first push
 

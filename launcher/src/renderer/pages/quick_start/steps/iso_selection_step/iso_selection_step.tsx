@@ -82,7 +82,7 @@ export const IsoSelectionStep = () => {
           valid: IsoValidity.UNVALIDATED,
         };
       }
-      return window.electron.common.checkValidIso(tempIsoPath);
+      return window.launcher.common.checkValidIso(tempIsoPath);
     },
     enabled: Boolean(tempIsoPath),
   });
@@ -114,13 +114,13 @@ export const IsoSelectionStep = () => {
     const accepted = acceptedFiles[0];
     const isoFile = findNativeFile(accepted, nativeFilesRef.current) ?? accepted;
     nativeFilesRef.current = null;
-    chooseIsoPath(window.electron.utils.getFilePath(isoFile));
+    chooseIsoPath(window.launcher.utils.getFilePath(isoFile));
   };
 
   // Select opens the native file dialog, as Settings > Game does: it gives the path directly and
   // filters by extension on every OS.
   const onSelect = async () => {
-    const result = await window.electron.common.showOpenDialog({
+    const result = await window.launcher.common.showOpenDialog({
       properties: ["openFile"],
       filters: [{ name: "Brawl disc image", extensions: [...ISO_STEP_EXTENSIONS] }],
     });
@@ -184,7 +184,7 @@ export const IsoSelectionStep = () => {
           isDragReject,
           onDropCapture: (e) => {
             // This is a hack to get the native file object from the drag event.
-            // In newer Chromium/Electron versions, the drag data store can become protected
+            // In newer Chromium versions, the drag data store can become protected
             // after the drop handling phase, so by the time onDrop fires, event.dataTransfer.files is empty.
             // The reliable fix is to intercept the native drop event before react-dropzone processes it.
             // We need to do this to get the full file path.

@@ -1,0 +1,6448 @@
+{
+ "electron": "34.5.8",
+ "zone": "Europe/Stockholm",
+ "channels": [
+  {
+   "channel": "showOpenDialog",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Open",
+     "buttonLabel": "",
+     "defaultPath": "",
+     "filters": [],
+     "message": "",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 1
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "payload null",
+   "payload": null,
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Open",
+     "buttonLabel": "",
+     "defaultPath": "",
+     "filters": [],
+     "message": "",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 1
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "payload 5",
+   "payload": 5,
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "",
+     "buttonLabel": "",
+     "defaultPath": "",
+     "filters": [],
+     "message": "",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 1
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Open",
+     "buttonLabel": "",
+     "defaultPath": "",
+     "filters": [],
+     "message": "",
+     "securityScopedBookmarks": false,
+     "window": {
+      "$ppo": "number",
+      "v": "NaN"
+     },
+     "properties": 1
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "",
+     "buttonLabel": "",
+     "defaultPath": "",
+     "filters": [],
+     "message": "",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 1
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "payload []",
+   "payload": [],
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "",
+     "buttonLabel": "",
+     "defaultPath": "",
+     "filters": [],
+     "message": "",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 1
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "payload true",
+   "payload": true,
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "",
+     "buttonLabel": "",
+     "defaultPath": "",
+     "filters": [],
+     "message": "",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 1
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "dialog": [
+    {
+     "title": "",
+     "buttonLabel": "",
+     "defaultPath": "",
+     "filters": [],
+     "message": "",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 1
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Open",
+     "buttonLabel": "",
+     "defaultPath": "",
+     "filters": [],
+     "message": "",
+     "securityScopedBookmarks": false,
+     "window": {
+      "$ppo": "bigint",
+      "v": "0"
+     },
+     "properties": 1
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "",
+     "buttonLabel": "",
+     "defaultPath": "",
+     "filters": [],
+     "message": "",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 1
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "",
+     "buttonLabel": "",
+     "defaultPath": "",
+     "filters": [],
+     "message": "",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 1
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "payload {}",
+   "payload": {},
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "",
+     "buttonLabel": "",
+     "defaultPath": "",
+     "filters": [],
+     "message": "",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 1
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "extra field",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false,
+    "extra": 1
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "extra BigInt",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false,
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title missing",
+   "payload": {
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title undefined",
+   "payload": {
+    "title": {
+     "$ppo": "undefined"
+    },
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title null",
+   "payload": {
+    "title": null,
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Title must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title 5",
+   "payload": {
+    "title": 5,
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Title must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title 0",
+   "payload": {
+    "title": 0,
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Title must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title -1.5",
+   "payload": {
+    "title": -1.5,
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Title must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title NaN",
+   "payload": {
+    "title": {
+     "$ppo": "number",
+     "v": "NaN"
+    },
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Title must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title \"x\"",
+   "payload": {
+    "title": "x",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "x",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title \"\"",
+   "payload": {
+    "title": "",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title \"5\"",
+   "payload": {
+    "title": "5",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "5",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title true",
+   "payload": {
+    "title": true,
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Title must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title false",
+   "payload": {
+    "title": false,
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Title must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title []",
+   "payload": {
+    "title": [],
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Title must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title [\"x\"]",
+   "payload": {
+    "title": [
+     "x"
+    ],
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Title must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title {}",
+   "payload": {
+    "title": {},
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Title must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title {a: 1}",
+   "payload": {
+    "title": {
+     "a": 1
+    },
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Title must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title 1n",
+   "payload": {
+    "title": {
+     "$ppo": "bigint",
+     "v": "1"
+    },
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Title must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title 0n",
+   "payload": {
+    "title": {
+     "$ppo": "bigint",
+     "v": "0"
+    },
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Title must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title Date",
+   "payload": {
+    "title": {
+     "$ppo": "date",
+     "v": 0
+    },
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Title must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath missing",
+   "payload": {
+    "title": "Pick a disc",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath undefined",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": {
+     "$ppo": "undefined"
+    },
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath null",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": null,
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Default path must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath 5",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": 5,
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Default path must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath 0",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": 0,
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Default path must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath -1.5",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": -1.5,
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Default path must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath NaN",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": {
+     "$ppo": "number",
+     "v": "NaN"
+    },
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Default path must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath \"x\"",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "x",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "x",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath \"\"",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath \"5\"",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "5",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "5",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath true",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": true,
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Default path must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath false",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": false,
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Default path must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath []",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": [],
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Default path must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath [\"x\"]",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": [
+     "x"
+    ],
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Default path must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath {}",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": {},
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Default path must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath {a: 1}",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": {
+     "a": 1
+    },
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Default path must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath 1n",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": {
+     "$ppo": "bigint",
+     "v": "1"
+    },
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Default path must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath 0n",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": {
+     "$ppo": "bigint",
+     "v": "0"
+    },
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Default path must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath Date",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": {
+     "$ppo": "date",
+     "v": 0
+    },
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Default path must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel missing",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel undefined",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": {
+     "$ppo": "undefined"
+    },
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel null",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": null,
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Button label must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel 5",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": 5,
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Button label must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel 0",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": 0,
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Button label must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel -1.5",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": -1.5,
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Button label must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel NaN",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": {
+     "$ppo": "number",
+     "v": "NaN"
+    },
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Button label must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel \"x\"",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "x",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "x",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel \"\"",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel \"5\"",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "5",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "5",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel true",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": true,
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Button label must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel false",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": false,
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Button label must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel []",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": [],
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Button label must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel [\"x\"]",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": [
+     "x"
+    ],
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Button label must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel {}",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": {},
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Button label must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel {a: 1}",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": {
+     "a": 1
+    },
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Button label must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel 1n",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": {
+     "$ppo": "bigint",
+     "v": "1"
+    },
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Button label must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel 0n",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": {
+     "$ppo": "bigint",
+     "v": "0"
+    },
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Button label must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel Date",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": {
+     "$ppo": "date",
+     "v": 0
+    },
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Button label must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message missing",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message undefined",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": {
+     "$ppo": "undefined"
+    },
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message null",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": null,
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Message must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message 5",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": 5,
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Message must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message 0",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": 0,
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Message must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message -1.5",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": -1.5,
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Message must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message NaN",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": {
+     "$ppo": "number",
+     "v": "NaN"
+    },
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Message must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message \"x\"",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "x",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "x",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message \"\"",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message \"5\"",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "5",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "5",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message true",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": true,
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Message must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message false",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": false,
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Message must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message []",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": [],
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Message must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message [\"x\"]",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": [
+     "x"
+    ],
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Message must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message {}",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": {},
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Message must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message {a: 1}",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": {
+     "a": 1
+    },
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Message must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message 1n",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": {
+     "$ppo": "bigint",
+     "v": "1"
+    },
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Message must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message 0n",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": {
+     "$ppo": "bigint",
+     "v": "0"
+    },
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Message must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "message Date",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": {
+     "$ppo": "date",
+     "v": 0
+    },
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Message must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters missing",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters undefined",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": {
+     "$ppo": "undefined"
+    },
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters null",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": null,
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": null,
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters 5",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": 5,
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": 5,
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters 0",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": 0,
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": 0,
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters -1.5",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": -1.5,
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": -1.5,
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters NaN",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": {
+     "$ppo": "number",
+     "v": "NaN"
+    },
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": {
+      "$ppo": "number",
+      "v": "NaN"
+     },
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters \"x\"",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": "x",
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": "x",
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters \"\"",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": "",
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": "",
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters \"5\"",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": "5",
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": "5",
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters true",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": true,
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": true,
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters false",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": false,
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": false,
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters []",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters [\"x\"]",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     "x"
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      "x"
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters {}",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": {},
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": {},
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters {a: 1}",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": {
+     "a": 1
+    },
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": {
+      "a": 1
+     },
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters 1n",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": {
+     "$ppo": "bigint",
+     "v": "1"
+    },
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": {
+      "$ppo": "bigint",
+      "v": "1"
+     },
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters 0n",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": {
+     "$ppo": "bigint",
+     "v": "0"
+    },
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": {
+      "$ppo": "bigint",
+      "v": "0"
+     },
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "filters Date",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": {
+     "$ppo": "date",
+     "v": 0
+    },
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": {
+      "$ppo": "date",
+      "v": 0
+     },
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties missing",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 1
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties undefined",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": {
+     "$ppo": "undefined"
+    },
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 1
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties null",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": null,
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Properties must be an array",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties 5",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": 5,
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Properties must be an array",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties 0",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": 0,
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Properties must be an array",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties -1.5",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": -1.5,
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Properties must be an array",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties NaN",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": {
+     "$ppo": "number",
+     "v": "NaN"
+    },
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Properties must be an array",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties \"x\"",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": "x",
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Properties must be an array",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties \"\"",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": "",
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Properties must be an array",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties \"5\"",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": "5",
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Properties must be an array",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties true",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": true,
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Properties must be an array",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties false",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": false,
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Properties must be an array",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties []",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 0
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties [\"x\"]",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "x"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 0
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties {}",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": {},
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Properties must be an array",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties {a: 1}",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": {
+     "a": 1
+    },
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Properties must be an array",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties 1n",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": {
+     "$ppo": "bigint",
+     "v": "1"
+    },
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Properties must be an array",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties 0n",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": {
+     "$ppo": "bigint",
+     "v": "0"
+    },
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Properties must be an array",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties Date",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": {
+     "$ppo": "date",
+     "v": 0
+    },
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Properties must be an array",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks missing",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ]
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks undefined",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": {
+     "$ppo": "undefined"
+    }
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks null",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": null
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": null,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks 5",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": 5
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": 5,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks 0",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": 0
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": 0,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks -1.5",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": -1.5
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": -1.5,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks NaN",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": {
+     "$ppo": "number",
+     "v": "NaN"
+    }
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": {
+      "$ppo": "number",
+      "v": "NaN"
+     },
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks \"x\"",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": "x"
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": "x",
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks \"\"",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": ""
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": "",
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks \"5\"",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": "5"
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": "5",
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks true",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": true
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": true,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks false",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks []",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": []
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": [],
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks [\"x\"]",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": [
+     "x"
+    ]
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": [
+      "x"
+     ],
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks {}",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": {}
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": {},
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks {a: 1}",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": {
+     "a": 1
+    }
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": {
+      "a": 1
+     },
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks 1n",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": {
+      "$ppo": "bigint",
+      "v": "1"
+     },
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks 0n",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": {
+     "$ppo": "bigint",
+     "v": "0"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": {
+      "$ppo": "bigint",
+      "v": "0"
+     },
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "securityScopedBookmarks Date",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": {
+     "$ppo": "date",
+     "v": 0
+    }
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": {
+      "$ppo": "date",
+      "v": 0
+     },
+     "window": null,
+     "properties": 5
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties every property",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "openDirectory",
+     "multiSelections",
+     "showHiddenFiles",
+     "createDirectory",
+     "promptToCreate",
+     "noResolveAliases",
+     "treatPackageAsDirectory",
+     "dontAddToRecent"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 511
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties unknown names",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "x",
+     "OpenFile",
+     "constructor",
+     "hasOwnProperty",
+     "__proto__"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 0
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties odd items",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     5,
+     null,
+     true,
+     [
+      "openDirectory"
+     ],
+     {
+      "a": 1
+     },
+     {
+      "$ppo": "bigint",
+      "v": "1"
+     },
+     {
+      "$ppo": "date",
+      "v": 0
+     }
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 2
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties a hole",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     {
+      "$ppo": "undefined"
+     },
+     "openDirectory"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 2
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "properties empty",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [],
+    "securityScopedBookmarks": false
+   },
+   "result": {
+    "canceled": true,
+    "filePaths": []
+   },
+   "dialog": [
+    {
+     "title": "Pick a disc",
+     "buttonLabel": "Use",
+     "defaultPath": "C:\\Games",
+     "filters": [
+      {
+       "name": "Discs",
+       "extensions": [
+        "iso",
+        "wbfs"
+       ]
+      }
+     ],
+     "message": "m",
+     "securityScopedBookmarks": false,
+     "window": null,
+     "properties": 0
+    }
+   ]
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title, properties 5",
+   "payload": {
+    "title": 5,
+    "defaultPath": "C:\\Games",
+    "buttonLabel": "Use",
+    "message": "m",
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": 5,
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Properties must be an array",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "title, buttonLabel, defaultPath, message 5",
+   "payload": {
+    "title": 5,
+    "defaultPath": 5,
+    "buttonLabel": 5,
+    "message": 5,
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Title must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "buttonLabel, defaultPath, message 5",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": 5,
+    "buttonLabel": 5,
+    "message": 5,
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Button label must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "showOpenDialog",
+   "name": "defaultPath, message 5",
+   "payload": {
+    "title": "Pick a disc",
+    "defaultPath": 5,
+    "buttonLabel": "Use",
+    "message": 5,
+    "filters": [
+     {
+      "name": "Discs",
+      "extensions": [
+       "iso",
+       "wbfs"
+      ]
+     }
+    ],
+    "properties": [
+     "openFile",
+     "multiSelections"
+    ],
+    "securityScopedBookmarks": false
+   },
+   "error": "TypeError: Default path must be a string",
+   "dialog": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "payload no payload",
+   "payload": {
+    "$ppo": "undefined"
+   },
+   "error": "TypeError: Cannot destructure property 'url' of 'undefined' as it is undefined.",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "payload null",
+   "payload": null,
+   "error": "TypeError: Cannot destructure property 'url' of 'object null' as it is null.",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "payload 5",
+   "payload": 5,
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "payload NaN",
+   "payload": {
+    "$ppo": "number",
+    "v": "NaN"
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "payload \"x\"",
+   "payload": "x",
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "payload []",
+   "payload": [],
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "payload true",
+   "payload": true,
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "payload 1n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "1"
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "payload 0n",
+   "payload": {
+    "$ppo": "bigint",
+    "v": "0"
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "payload Date",
+   "payload": {
+    "$ppo": "date",
+    "v": 0
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "payload Map",
+   "payload": {
+    "$ppo": "map",
+    "v": [
+     [
+      "a",
+      1
+     ]
+    ]
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "payload {}",
+   "payload": {},
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "extra field",
+   "payload": {
+    "url": "https://example.com/stream?a=1",
+    "extra": 1
+   },
+   "result": {
+    "success": true
+   },
+   "windows": [
+    {
+     "partition": "temp:example.com",
+     "width": 960,
+     "height": 540,
+     "loaded": [
+      "https://example.com/stream?a=1"
+     ]
+    }
+   ]
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "extra BigInt",
+   "payload": {
+    "url": "https://example.com/stream?a=1",
+    "extra": {
+     "$ppo": "bigint",
+     "v": "2"
+    }
+   },
+   "error": "TypeError: Do not know how to serialize a BigInt",
+   "windows": [
+    {
+     "partition": "temp:example.com",
+     "width": 960,
+     "height": 540,
+     "loaded": [
+      "https://example.com/stream?a=1"
+     ]
+    }
+   ]
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url missing",
+   "payload": {},
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url undefined",
+   "payload": {
+    "url": {
+     "$ppo": "undefined"
+    }
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url null",
+   "payload": {
+    "url": null
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url 5",
+   "payload": {
+    "url": 5
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url 0",
+   "payload": {
+    "url": 0
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url -1.5",
+   "payload": {
+    "url": -1.5
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url NaN",
+   "payload": {
+    "url": {
+     "$ppo": "number",
+     "v": "NaN"
+    }
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url \"x\"",
+   "payload": {
+    "url": "x"
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url \"\"",
+   "payload": {
+    "url": ""
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url \"5\"",
+   "payload": {
+    "url": "5"
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url true",
+   "payload": {
+    "url": true
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url false",
+   "payload": {
+    "url": false
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url []",
+   "payload": {
+    "url": []
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url [\"x\"]",
+   "payload": {
+    "url": [
+     "x"
+    ]
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url {}",
+   "payload": {
+    "url": {}
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url {a: 1}",
+   "payload": {
+    "url": {
+     "a": 1
+    }
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url 1n",
+   "payload": {
+    "url": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url 0n",
+   "payload": {
+    "url": {
+     "$ppo": "bigint",
+     "v": "0"
+    }
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url Date",
+   "payload": {
+    "url": {
+     "$ppo": "date",
+     "v": 0
+    }
+   },
+   "error": "TypeError: Invalid URL",
+   "windows": []
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url a list of an address",
+   "payload": {
+    "url": [
+     "https://example.com/a"
+    ]
+   },
+   "result": {
+    "success": true
+   },
+   "windows": [
+    {
+     "partition": "temp:example.com",
+     "width": 960,
+     "height": 540,
+     "loaded": [
+      [
+       "https://example.com/a"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url \"http://[::1]:8080/x\"",
+   "payload": {
+    "url": "http://[::1]:8080/x"
+   },
+   "result": {
+    "success": true
+   },
+   "windows": [
+    {
+     "partition": "temp:[::1]",
+     "width": 960,
+     "height": 540,
+     "loaded": [
+      "http://[::1]:8080/x"
+     ]
+    }
+   ]
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url \"HTTPS://Example.COM\"",
+   "payload": {
+    "url": "HTTPS://Example.COM"
+   },
+   "result": {
+    "success": true
+   },
+   "windows": [
+    {
+     "partition": "temp:example.com",
+     "width": 960,
+     "height": 540,
+     "loaded": [
+      "HTTPS://Example.COM"
+     ]
+    }
+   ]
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url \"about:blank\"",
+   "payload": {
+    "url": "about:blank"
+   },
+   "result": {
+    "success": true
+   },
+   "windows": [
+    {
+     "partition": "temp:",
+     "width": 960,
+     "height": 540,
+     "loaded": [
+      "about:blank"
+     ]
+    }
+   ]
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url \"file:///C:/x\"",
+   "payload": {
+    "url": "file:///C:/x"
+   },
+   "result": {
+    "success": true
+   },
+   "windows": [
+    {
+     "partition": "temp:",
+     "width": 960,
+     "height": 540,
+     "loaded": [
+      "file:///C:/x"
+     ]
+    }
+   ]
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url \"https://ex%41mple.com/\"",
+   "payload": {
+    "url": "https://ex%41mple.com/"
+   },
+   "result": {
+    "success": true
+   },
+   "windows": [
+    {
+     "partition": "temp:example.com",
+     "width": 960,
+     "height": 540,
+     "loaded": [
+      "https://ex%41mple.com/"
+     ]
+    }
+   ]
+  },
+  {
+   "channel": "openInNewBrowserWindow",
+   "name": "url \" https://example.com/ \"",
+   "payload": {
+    "url": " https://example.com/ "
+   },
+   "result": {
+    "success": true
+   },
+   "windows": [
+    {
+     "partition": "temp:example.com",
+     "width": 960,
+     "height": 540,
+     "loaded": [
+      " https://example.com/ "
+     ]
+    }
+   ]
+  }
+ ],
+ "pathExists": {
+  "there": "<scratch>\\there",
+  "steps": [
+   {
+    "name": "missing",
+    "value": "missing",
+    "result": false
+   },
+   {
+    "name": "undefined",
+    "value": {
+     "$ppo": "undefined"
+    },
+    "result": false
+   },
+   {
+    "name": "null",
+    "value": null,
+    "result": false
+   },
+   {
+    "name": "5",
+    "value": 5,
+    "result": false
+   },
+   {
+    "name": "0",
+    "value": 0,
+    "result": false
+   },
+   {
+    "name": "-1.5",
+    "value": -1.5,
+    "result": false
+   },
+   {
+    "name": "NaN",
+    "value": {
+     "$ppo": "number",
+     "v": "NaN"
+    },
+    "result": false
+   },
+   {
+    "name": "\"x\"",
+    "value": "x",
+    "result": false
+   },
+   {
+    "name": "\"\"",
+    "value": "",
+    "result": false
+   },
+   {
+    "name": "\"5\"",
+    "value": "5",
+    "result": false
+   },
+   {
+    "name": "true",
+    "value": true,
+    "result": false
+   },
+   {
+    "name": "false",
+    "value": false,
+    "result": false
+   },
+   {
+    "name": "[]",
+    "value": [],
+    "result": false
+   },
+   {
+    "name": "[\"x\"]",
+    "value": [
+     "x"
+    ],
+    "result": false
+   },
+   {
+    "name": "{}",
+    "value": {},
+    "result": false
+   },
+   {
+    "name": "{a: 1}",
+    "value": {
+     "a": 1
+    },
+    "result": false
+   },
+   {
+    "name": "1n",
+    "value": {
+     "$ppo": "bigint",
+     "v": "1"
+    },
+    "result": false
+   },
+   {
+    "name": "0n",
+    "value": {
+     "$ppo": "bigint",
+     "v": "0"
+    },
+    "result": false
+   },
+   {
+    "name": "Date",
+    "value": {
+     "$ppo": "date",
+     "v": 0
+    },
+    "result": false
+   },
+   {
+    "name": "\"<there>\"",
+    "value": "<scratch>\\there",
+    "result": true
+   },
+   {
+    "name": "\"a\\u0000b\"",
+    "value": "a\u0000b",
+    "result": false
+   }
+  ]
+ },
+ "shell": [
+  {
+   "fn": "openPath",
+   "name": "missing",
+   "electron": {
+    "threw": "[object Error] Error: Insufficient number of arguments."
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Insufficient number of arguments."
+   },
+   "sent": []
+  },
+  {
+   "fn": "openPath",
+   "name": "undefined",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from undefined"
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from undefined"
+   },
+   "sent": []
+  },
+  {
+   "fn": "openPath",
+   "name": "5",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openPath",
+   "name": "0",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openPath",
+   "name": "-1.5",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openPath",
+   "name": "NaN",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openPath",
+   "name": "true",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openPath",
+   "name": "false",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openPath",
+   "name": "[]",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openPath",
+   "name": "[\"x\"]",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openPath",
+   "name": "{}",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openPath",
+   "name": "{a: 1}",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openPath",
+   "name": "1n",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openPath",
+   "name": "0n",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openPath",
+   "name": "Date",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openExternal",
+   "name": "missing",
+   "electron": {
+    "threw": "[object Error] Error: Insufficient number of arguments."
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Insufficient number of arguments."
+   },
+   "sent": []
+  },
+  {
+   "fn": "openExternal",
+   "name": "undefined",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from undefined"
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from undefined"
+   },
+   "sent": []
+  },
+  {
+   "fn": "openExternal",
+   "name": "5",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openExternal",
+   "name": "0",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openExternal",
+   "name": "-1.5",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openExternal",
+   "name": "NaN",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openExternal",
+   "name": "true",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openExternal",
+   "name": "false",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openExternal",
+   "name": "[]",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openExternal",
+   "name": "[\"x\"]",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openExternal",
+   "name": "{}",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openExternal",
+   "name": "{a: 1}",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openExternal",
+   "name": "1n",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openExternal",
+   "name": "0n",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "openExternal",
+   "name": "Date",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "showItemInFolder",
+   "name": "missing",
+   "electron": {
+    "threw": "[object Error] Error: Insufficient number of arguments."
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Insufficient number of arguments."
+   },
+   "sent": []
+  },
+  {
+   "fn": "showItemInFolder",
+   "name": "undefined",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from undefined"
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from undefined"
+   },
+   "sent": []
+  },
+  {
+   "fn": "showItemInFolder",
+   "name": "5",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "showItemInFolder",
+   "name": "0",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "showItemInFolder",
+   "name": "-1.5",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "showItemInFolder",
+   "name": "NaN",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "showItemInFolder",
+   "name": "true",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "showItemInFolder",
+   "name": "false",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "showItemInFolder",
+   "name": "[]",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "showItemInFolder",
+   "name": "[\"x\"]",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "showItemInFolder",
+   "name": "{}",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "showItemInFolder",
+   "name": "{a: 1}",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "showItemInFolder",
+   "name": "1n",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "showItemInFolder",
+   "name": "0n",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  },
+  {
+   "fn": "showItemInFolder",
+   "name": "Date",
+   "electron": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "bridge": {
+    "threw": "[object Error] Error: Error processing argument at index 0, conversion failure from "
+   },
+   "sent": []
+  }
+ ]
+}

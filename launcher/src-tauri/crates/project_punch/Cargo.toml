@@ -1,0 +1,28 @@
+[package]
+name = "ppo-project-punch"
+description = "Project Punch, the Training mode plugin for Project+: its release from GitHub, its own SD card made from Project+'s, and the endpoints"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-core.workspace = true
+ppo-ipc.workspace = true
+# fetch_error (fetchRetrying, fetchErrorMessage), copy_file, node_path, node_fetch, test_mode.
+ppo-common = { path = "../common" }
+# js_json::date_to_iso_string (installedAt).
+ppo-settings = { path = "../settings" }
+# fat32 (reading files back), fat32_writer (writing the card).
+ppo-brawl-assets = { path = "../brawl_assets" }
+# disk_space, paths (PLUGIN_SD_PATH), pplus_builds (otherProjectPlusBuild), stream_zip.
+ppo-dolphin-install = { path = "../dolphin_install" }
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+sha2 = "0.11"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+flate2 = { version = "1", features = ["zlib-rs"] }

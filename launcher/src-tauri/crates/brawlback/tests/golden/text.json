@@ -1,0 +1,3280 @@
+{
+ "sections": [
+  "Core",
+  "core",
+  "Display",
+  "GCPad2",
+  " Core ",
+  "Ünïcödé",
+  "a]b",
+  "",
+  "Missing",
+  "Other"
+ ],
+ "keys": [
+  "SIDevice0",
+  "sidevice1",
+  "Key",
+  "KÉY",
+  "Indented",
+  "",
+  "RenderToMain",
+  "Device",
+  "k",
+  "no header"
+ ],
+ "iniCases": [
+  {
+   "ini": "",
+   "values": [
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "sections": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "setSection": [
+    [
+     "[Core]\nA = 1\nB = 2\n",
+     "[Core]\n",
+     ""
+    ],
+    [
+     "[core]\nA = 1\nB = 2\n",
+     "[core]\n",
+     ""
+    ],
+    [
+     "[Display]\nA = 1\nB = 2\n",
+     "[Display]\n",
+     ""
+    ],
+    [
+     "[GCPad2]\nA = 1\nB = 2\n",
+     "[GCPad2]\n",
+     ""
+    ],
+    [
+     "[ Core ]\nA = 1\nB = 2\n",
+     "[ Core ]\n",
+     ""
+    ],
+    [
+     "[Ünïcödé]\nA = 1\nB = 2\n",
+     "[Ünïcödé]\n",
+     ""
+    ],
+    [
+     "[a]b]\nA = 1\nB = 2\n",
+     "[a]b]\n",
+     ""
+    ],
+    [
+     "[]\nA = 1\nB = 2\n",
+     "[]\n",
+     ""
+    ],
+    [
+     "[Missing]\nA = 1\nB = 2\n",
+     "[Missing]\n",
+     ""
+    ],
+    [
+     "[Other]\nA = 1\nB = 2\n",
+     "[Other]\n",
+     ""
+    ]
+   ],
+   "setValues": [
+    "[Core]\nSIDevice0 = 6\nSIDevice1 = 0\n",
+    "[core]\nsidevice0 = x\n\n[Display]\nRenderToMain = False\n",
+    "[Missing]\nKey = v\n\n[Core]\nKey = w\nIndented = no\n",
+    "[a]b]\nk = 9\n\n[Other]\nKey = y\n",
+    "\n"
+   ]
+  },
+  {
+   "ini": "\n",
+   "values": [
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "sections": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "setSection": [
+    [
+     "\n[Core]\nA = 1\nB = 2\n",
+     "\n[Core]\n",
+     "\n"
+    ],
+    [
+     "\n[core]\nA = 1\nB = 2\n",
+     "\n[core]\n",
+     "\n"
+    ],
+    [
+     "\n[Display]\nA = 1\nB = 2\n",
+     "\n[Display]\n",
+     "\n"
+    ],
+    [
+     "\n[GCPad2]\nA = 1\nB = 2\n",
+     "\n[GCPad2]\n",
+     "\n"
+    ],
+    [
+     "\n[ Core ]\nA = 1\nB = 2\n",
+     "\n[ Core ]\n",
+     "\n"
+    ],
+    [
+     "\n[Ünïcödé]\nA = 1\nB = 2\n",
+     "\n[Ünïcödé]\n",
+     "\n"
+    ],
+    [
+     "\n[a]b]\nA = 1\nB = 2\n",
+     "\n[a]b]\n",
+     "\n"
+    ],
+    [
+     "\n[]\nA = 1\nB = 2\n",
+     "\n[]\n",
+     "\n"
+    ],
+    [
+     "\n[Missing]\nA = 1\nB = 2\n",
+     "\n[Missing]\n",
+     "\n"
+    ],
+    [
+     "\n[Other]\nA = 1\nB = 2\n",
+     "\n[Other]\n",
+     "\n"
+    ]
+   ],
+   "setValues": [
+    "\n[Core]\nSIDevice0 = 6\nSIDevice1 = 0\n",
+    "\n[core]\nsidevice0 = x\n\n[Display]\nRenderToMain = False\n",
+    "\n[Missing]\nKey = v\n\n[Core]\nKey = w\nIndented = no\n",
+    "\n[a]b]\nk = 9\n\n[Other]\nKey = y\n",
+    "\n"
+   ]
+  },
+  {
+   "ini": "\r\n",
+   "values": [
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "sections": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "setSection": [
+    [
+     "\r\n[Core]\r\nA = 1\r\nB = 2\r\n",
+     "\r\n[Core]\r\n",
+     "\r\n"
+    ],
+    [
+     "\r\n[core]\r\nA = 1\r\nB = 2\r\n",
+     "\r\n[core]\r\n",
+     "\r\n"
+    ],
+    [
+     "\r\n[Display]\r\nA = 1\r\nB = 2\r\n",
+     "\r\n[Display]\r\n",
+     "\r\n"
+    ],
+    [
+     "\r\n[GCPad2]\r\nA = 1\r\nB = 2\r\n",
+     "\r\n[GCPad2]\r\n",
+     "\r\n"
+    ],
+    [
+     "\r\n[ Core ]\r\nA = 1\r\nB = 2\r\n",
+     "\r\n[ Core ]\r\n",
+     "\r\n"
+    ],
+    [
+     "\r\n[Ünïcödé]\r\nA = 1\r\nB = 2\r\n",
+     "\r\n[Ünïcödé]\r\n",
+     "\r\n"
+    ],
+    [
+     "\r\n[a]b]\r\nA = 1\r\nB = 2\r\n",
+     "\r\n[a]b]\r\n",
+     "\r\n"
+    ],
+    [
+     "\r\n[]\r\nA = 1\r\nB = 2\r\n",
+     "\r\n[]\r\n",
+     "\r\n"
+    ],
+    [
+     "\r\n[Missing]\r\nA = 1\r\nB = 2\r\n",
+     "\r\n[Missing]\r\n",
+     "\r\n"
+    ],
+    [
+     "\r\n[Other]\r\nA = 1\r\nB = 2\r\n",
+     "\r\n[Other]\r\n",
+     "\r\n"
+    ]
+   ],
+   "setValues": [
+    "\r\n[Core]\r\nSIDevice0 = 6\r\nSIDevice1 = 0\r\n",
+    "\r\n[core]\r\nsidevice0 = x\r\n\r\n[Display]\r\nRenderToMain = False\r\n",
+    "\r\n[Missing]\r\nKey = v\r\n\r\n[Core]\r\nKey = w\r\nIndented = no\r\n",
+    "\r\n[a]b]\r\nk = 9\r\n\r\n[Other]\r\nKey = y\r\n",
+    "\r\n"
+   ]
+  },
+  {
+   "ini": "[Core]\nSIDevice0 = 12\n",
+   "values": [
+    [
+     "12",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     "12",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "sections": [
+    [
+     "SIDevice0 = 12"
+    ],
+    [
+     "SIDevice0 = 12"
+    ],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "setSection": [
+    [
+     "[Core]\nA = 1\nB = 2\n",
+     "[Core]\n",
+     ""
+    ],
+    [
+     "[core]\nA = 1\nB = 2\n",
+     "[core]\n",
+     ""
+    ],
+    [
+     "[Core]\nSIDevice0 = 12\n[Display]\nA = 1\nB = 2\n",
+     "[Core]\nSIDevice0 = 12\n[Display]\n",
+     "[Core]\nSIDevice0 = 12\n"
+    ],
+    [
+     "[Core]\nSIDevice0 = 12\n[GCPad2]\nA = 1\nB = 2\n",
+     "[Core]\nSIDevice0 = 12\n[GCPad2]\n",
+     "[Core]\nSIDevice0 = 12\n"
+    ],
+    [
+     "[Core]\nSIDevice0 = 12\n[ Core ]\nA = 1\nB = 2\n",
+     "[Core]\nSIDevice0 = 12\n[ Core ]\n",
+     "[Core]\nSIDevice0 = 12\n"
+    ],
+    [
+     "[Core]\nSIDevice0 = 12\n[Ünïcödé]\nA = 1\nB = 2\n",
+     "[Core]\nSIDevice0 = 12\n[Ünïcödé]\n",
+     "[Core]\nSIDevice0 = 12\n"
+    ],
+    [
+     "[Core]\nSIDevice0 = 12\n[a]b]\nA = 1\nB = 2\n",
+     "[Core]\nSIDevice0 = 12\n[a]b]\n",
+     "[Core]\nSIDevice0 = 12\n"
+    ],
+    [
+     "[Core]\nSIDevice0 = 12\n[]\nA = 1\nB = 2\n",
+     "[Core]\nSIDevice0 = 12\n[]\n",
+     "[Core]\nSIDevice0 = 12\n"
+    ],
+    [
+     "[Core]\nSIDevice0 = 12\n[Missing]\nA = 1\nB = 2\n",
+     "[Core]\nSIDevice0 = 12\n[Missing]\n",
+     "[Core]\nSIDevice0 = 12\n"
+    ],
+    [
+     "[Core]\nSIDevice0 = 12\n[Other]\nA = 1\nB = 2\n",
+     "[Core]\nSIDevice0 = 12\n[Other]\n",
+     "[Core]\nSIDevice0 = 12\n"
+    ]
+   ],
+   "setValues": [
+    "[Core]\nSIDevice0 = 6\nSIDevice1 = 0\n",
+    "[Core]\nsidevice0 = x\n\n[Display]\nRenderToMain = False\n",
+    "[Core]\nSIDevice0 = 12\n\nKey = w\nIndented = no\n[Missing]\nKey = v\n",
+    "[Core]\nSIDevice0 = 12\n\n[a]b]\nk = 9\n\n[Other]\nKey = y\n",
+    "[Core]\nSIDevice0 = 12\n"
+   ]
+  },
+  {
+   "ini": "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n",
+   "values": [
+    [
+     "12",
+     "6",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     "12",
+     "6",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     "True",
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "sections": [
+    [
+     "SIDevice0 = 12",
+     "SIDevice1=6"
+    ],
+    [
+     "SIDevice0 = 12",
+     "SIDevice1=6"
+    ],
+    [
+     "RenderToMain = True"
+    ],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "setSection": [
+    [
+     "[Display]\r\nRenderToMain = True\r\n[Core]\r\nA = 1\r\nB = 2\r\n",
+     "[Display]\r\nRenderToMain = True\r\n[Core]\r\n",
+     "[Display]\r\nRenderToMain = True\r\n"
+    ],
+    [
+     "[Display]\r\nRenderToMain = True\r\n[core]\r\nA = 1\r\nB = 2\r\n",
+     "[Display]\r\nRenderToMain = True\r\n[core]\r\n",
+     "[Display]\r\nRenderToMain = True\r\n"
+    ],
+    [
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nA = 1\r\nB = 2\r\n",
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\n",
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n"
+    ],
+    [
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n[GCPad2]\r\nA = 1\r\nB = 2\r\n",
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n[GCPad2]\r\n",
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n"
+    ],
+    [
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n[ Core ]\r\nA = 1\r\nB = 2\r\n",
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n[ Core ]\r\n",
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n"
+    ],
+    [
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n[Ünïcödé]\r\nA = 1\r\nB = 2\r\n",
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n[Ünïcödé]\r\n",
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n"
+    ],
+    [
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n[a]b]\r\nA = 1\r\nB = 2\r\n",
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n[a]b]\r\n",
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n"
+    ],
+    [
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n[]\r\nA = 1\r\nB = 2\r\n",
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n[]\r\n",
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n"
+    ],
+    [
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n[Missing]\r\nA = 1\r\nB = 2\r\n",
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n[Missing]\r\n",
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n"
+    ],
+    [
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n[Other]\r\nA = 1\r\nB = 2\r\n",
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n[Other]\r\n",
+     "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n"
+    ]
+   ],
+   "setValues": [
+    "[Core]\r\nSIDevice0 = 6\r\nSIDevice1 = 0\r\n\r\n[Display]\r\nRenderToMain = True\r\n",
+    "[Core]\r\nsidevice0 = x\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = False\r\n",
+    "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\nKey = w\r\nIndented = no\r\n[Display]\r\nRenderToMain = True\r\n\r\n[Missing]\r\nKey = v\r\n",
+    "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n\r\n[a]b]\r\nk = 9\r\n\r\n[Other]\r\nKey = y\r\n",
+    "[Core]\r\nSIDevice0 = 12\r\nSIDevice1=6\r\n\r\n[Display]\r\nRenderToMain = True\r\n"
+   ]
+  },
+  {
+   "ini": "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n",
+   "values": [
+    [
+     "1",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     "1",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "sections": [
+    [
+     "sidevice0=1",
+     "SIDevice0 = 2"
+    ],
+    [
+     "sidevice0=1",
+     "SIDevice0 = 2"
+    ],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "setSection": [
+    [
+     "[Core]\nA = 1\nB = 2\n",
+     "[Core]\n",
+     ""
+    ],
+    [
+     "[core]\nA = 1\nB = 2\n",
+     "[core]\n",
+     ""
+    ],
+    [
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n[Display]\nA = 1\nB = 2\n",
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n[Display]\n",
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n"
+    ],
+    [
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n[GCPad2]\nA = 1\nB = 2\n",
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n[GCPad2]\n",
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n"
+    ],
+    [
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n[ Core ]\nA = 1\nB = 2\n",
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n[ Core ]\n",
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n"
+    ],
+    [
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n[Ünïcödé]\nA = 1\nB = 2\n",
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n[Ünïcödé]\n",
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n"
+    ],
+    [
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n[a]b]\nA = 1\nB = 2\n",
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n[a]b]\n",
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n"
+    ],
+    [
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n[]\nA = 1\nB = 2\n",
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n[]\n",
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n"
+    ],
+    [
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n[Missing]\nA = 1\nB = 2\n",
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n[Missing]\n",
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n"
+    ],
+    [
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n[Other]\nA = 1\nB = 2\n",
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n[Other]\n",
+     "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n"
+    ]
+   ],
+   "setValues": [
+    "[core]\nSIDevice0 = 6\nSIDevice1 = 0\n[CORE]\nSIDevice0 = 2\n",
+    "[core]\nsidevice0 = x\n[CORE]\nSIDevice0 = 2\n\n[Display]\nRenderToMain = False\n",
+    "[core]\nsidevice0=1\nKey = w\nIndented = no\n[CORE]\nSIDevice0 = 2\n\n[Missing]\nKey = v\n",
+    "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n\n[a]b]\nk = 9\n\n[Other]\nKey = y\n",
+    "[core]\nsidevice0=1\n[CORE]\nSIDevice0 = 2\n"
+   ]
+  },
+  {
+   "ini": "  [ Core ]  \nKey = a = b\n=nokey\nKey\n",
+   "values": [
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     "a = b",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "sections": [
+    null,
+    null,
+    null,
+    null,
+    [
+     "Key = a = b",
+     "=nokey",
+     "Key"
+    ],
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "setSection": [
+    [
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n[Core]\nA = 1\nB = 2\n",
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n[Core]\n",
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n"
+    ],
+    [
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n[core]\nA = 1\nB = 2\n",
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n[core]\n",
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n"
+    ],
+    [
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n[Display]\nA = 1\nB = 2\n",
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n[Display]\n",
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n"
+    ],
+    [
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n[GCPad2]\nA = 1\nB = 2\n",
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n[GCPad2]\n",
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n"
+    ],
+    [
+     "[ Core ]\nA = 1\nB = 2\n",
+     "[ Core ]\n",
+     ""
+    ],
+    [
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n[Ünïcödé]\nA = 1\nB = 2\n",
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n[Ünïcödé]\n",
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n"
+    ],
+    [
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n[a]b]\nA = 1\nB = 2\n",
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n[a]b]\n",
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n"
+    ],
+    [
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n[]\nA = 1\nB = 2\n",
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n[]\n",
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n"
+    ],
+    [
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n[Missing]\nA = 1\nB = 2\n",
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n[Missing]\n",
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n"
+    ],
+    [
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n[Other]\nA = 1\nB = 2\n",
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n[Other]\n",
+     "  [ Core ]  \nKey = a = b\n=nokey\nKey\n"
+    ]
+   ],
+   "setValues": [
+    "  [ Core ]  \nKey = a = b\n=nokey\nKey\n\n[Core]\nSIDevice0 = 6\nSIDevice1 = 0\n",
+    "  [ Core ]  \nKey = a = b\n=nokey\nKey\n\n[core]\nsidevice0 = x\n\n[Display]\nRenderToMain = False\n",
+    "  [ Core ]  \nKey = a = b\n=nokey\nKey\n\n[Missing]\nKey = v\n\n[Core]\nKey = w\nIndented = no\n",
+    "  [ Core ]  \nKey = a = b\n=nokey\nKey\n\n[a]b]\nk = 9\n\n[Other]\nKey = y\n",
+    "  [ Core ]  \nKey = a = b\n=nokey\nKey\n"
+   ]
+  },
+  {
+   "ini": "[Core]\rKey = lone cr\n[Other]\nKey = x",
+   "values": [
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     "x",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "sections": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    [
+     "Key = x"
+    ]
+   ],
+   "setSection": [
+    [
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n[Core]\nA = 1\nB = 2\n",
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n[Core]\n",
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n"
+    ],
+    [
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n[core]\nA = 1\nB = 2\n",
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n[core]\n",
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n"
+    ],
+    [
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n[Display]\nA = 1\nB = 2\n",
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n[Display]\n",
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n"
+    ],
+    [
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n[GCPad2]\nA = 1\nB = 2\n",
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n[GCPad2]\n",
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n"
+    ],
+    [
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n[ Core ]\nA = 1\nB = 2\n",
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n[ Core ]\n",
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n"
+    ],
+    [
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n[Ünïcödé]\nA = 1\nB = 2\n",
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n[Ünïcödé]\n",
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n"
+    ],
+    [
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n[a]b]\nA = 1\nB = 2\n",
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n[a]b]\n",
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n"
+    ],
+    [
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n[]\nA = 1\nB = 2\n",
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n[]\n",
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n"
+    ],
+    [
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n[Missing]\nA = 1\nB = 2\n",
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n[Missing]\n",
+     "[Core]\rKey = lone cr\n[Other]\nKey = x\n"
+    ],
+    [
+     "[Core]\rKey = lone cr\n[Other]\nA = 1\nB = 2\n",
+     "[Core]\rKey = lone cr\n[Other]\n",
+     "[Core]\rKey = lone cr\n"
+    ]
+   ],
+   "setValues": [
+    "[Core]\rKey = lone cr\n[Other]\nKey = x\n\n[Core]\nSIDevice0 = 6\nSIDevice1 = 0\n",
+    "[Core]\rKey = lone cr\n[Other]\nKey = x\n\n[core]\nsidevice0 = x\n\n[Display]\nRenderToMain = False\n",
+    "[Core]\rKey = lone cr\n[Other]\nKey = x\n\n[Missing]\nKey = v\n\n[Core]\nKey = w\nIndented = no\n",
+    "[Core]\rKey = lone cr\n[Other]\nKey = y\n\n[a]b]\nk = 9\n",
+    "[Core]\rKey = lone cr\n[Other]\nKey = x\n"
+   ]
+  },
+  {
+   "ini": "[a]b]\nk = 1\n[c\rd]\nk = 2\n",
+   "values": [
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     "1",
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "sections": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    [
+     "k = 1",
+     "[c\rd]",
+     "k = 2"
+    ],
+    null,
+    null,
+    null
+   ],
+   "setSection": [
+    [
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n[Core]\nA = 1\nB = 2\n",
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n[Core]\n",
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n"
+    ],
+    [
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n[core]\nA = 1\nB = 2\n",
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n[core]\n",
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n"
+    ],
+    [
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n[Display]\nA = 1\nB = 2\n",
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n[Display]\n",
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n"
+    ],
+    [
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n[GCPad2]\nA = 1\nB = 2\n",
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n[GCPad2]\n",
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n"
+    ],
+    [
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n[ Core ]\nA = 1\nB = 2\n",
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n[ Core ]\n",
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n"
+    ],
+    [
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n[Ünïcödé]\nA = 1\nB = 2\n",
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n[Ünïcödé]\n",
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n"
+    ],
+    [
+     "[a]b]\nA = 1\nB = 2\n",
+     "[a]b]\n",
+     ""
+    ],
+    [
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n[]\nA = 1\nB = 2\n",
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n[]\n",
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n"
+    ],
+    [
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n[Missing]\nA = 1\nB = 2\n",
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n[Missing]\n",
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n"
+    ],
+    [
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n[Other]\nA = 1\nB = 2\n",
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n[Other]\n",
+     "[a]b]\nk = 1\n[c\rd]\nk = 2\n"
+    ]
+   ],
+   "setValues": [
+    "[a]b]\nk = 1\n[c\rd]\nk = 2\n\n[Core]\nSIDevice0 = 6\nSIDevice1 = 0\n",
+    "[a]b]\nk = 1\n[c\rd]\nk = 2\n\n[core]\nsidevice0 = x\n\n[Display]\nRenderToMain = False\n",
+    "[a]b]\nk = 1\n[c\rd]\nk = 2\n\n[Missing]\nKey = v\n\n[Core]\nKey = w\nIndented = no\n",
+    "[a]b]\nk = 9\n[c\rd]\nk = 2\n\n[Other]\nKey = y\n",
+    "[a]b]\nk = 1\n[c\rd]\nk = 2\n"
+   ]
+  },
+  {
+   "ini": "no header = 1\n[Core]\n",
+   "values": [
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "sections": [
+    [],
+    [],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "setSection": [
+    [
+     "no header = 1\n[Core]\nA = 1\nB = 2\n",
+     "no header = 1\n[Core]\n",
+     "no header = 1\n"
+    ],
+    [
+     "no header = 1\n[core]\nA = 1\nB = 2\n",
+     "no header = 1\n[core]\n",
+     "no header = 1\n"
+    ],
+    [
+     "no header = 1\n[Core]\n[Display]\nA = 1\nB = 2\n",
+     "no header = 1\n[Core]\n[Display]\n",
+     "no header = 1\n[Core]\n"
+    ],
+    [
+     "no header = 1\n[Core]\n[GCPad2]\nA = 1\nB = 2\n",
+     "no header = 1\n[Core]\n[GCPad2]\n",
+     "no header = 1\n[Core]\n"
+    ],
+    [
+     "no header = 1\n[Core]\n[ Core ]\nA = 1\nB = 2\n",
+     "no header = 1\n[Core]\n[ Core ]\n",
+     "no header = 1\n[Core]\n"
+    ],
+    [
+     "no header = 1\n[Core]\n[Ünïcödé]\nA = 1\nB = 2\n",
+     "no header = 1\n[Core]\n[Ünïcödé]\n",
+     "no header = 1\n[Core]\n"
+    ],
+    [
+     "no header = 1\n[Core]\n[a]b]\nA = 1\nB = 2\n",
+     "no header = 1\n[Core]\n[a]b]\n",
+     "no header = 1\n[Core]\n"
+    ],
+    [
+     "no header = 1\n[Core]\n[]\nA = 1\nB = 2\n",
+     "no header = 1\n[Core]\n[]\n",
+     "no header = 1\n[Core]\n"
+    ],
+    [
+     "no header = 1\n[Core]\n[Missing]\nA = 1\nB = 2\n",
+     "no header = 1\n[Core]\n[Missing]\n",
+     "no header = 1\n[Core]\n"
+    ],
+    [
+     "no header = 1\n[Core]\n[Other]\nA = 1\nB = 2\n",
+     "no header = 1\n[Core]\n[Other]\n",
+     "no header = 1\n[Core]\n"
+    ]
+   ],
+   "setValues": [
+    "no header = 1\n[Core]\nSIDevice0 = 6\nSIDevice1 = 0\n",
+    "no header = 1\n[Core]\nsidevice0 = x\n\n[Display]\nRenderToMain = False\n",
+    "no header = 1\n[Core]\n\nKey = w\nIndented = no\n[Missing]\nKey = v\n",
+    "no header = 1\n[Core]\n\n[a]b]\nk = 9\n\n[Other]\nKey = y\n",
+    "no header = 1\n[Core]\n"
+   ]
+  },
+  {
+   "ini": "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n",
+   "values": [
+    [
+     null,
+     null,
+     null,
+     null,
+     "yes",
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     "yes",
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     "välue",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "sections": [
+    [
+     "  Indented = yes  "
+    ],
+    [
+     "  Indented = yes  "
+    ],
+    null,
+    null,
+    null,
+    [
+     "KÉY = välue"
+    ],
+    null,
+    null,
+    null,
+    null
+   ],
+   "setSection": [
+    [
+     "[Ünïcödé]\nKÉY = välue\n[Core]\nA = 1\nB = 2\n",
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n",
+     "[Ünïcödé]\nKÉY = välue\n"
+    ],
+    [
+     "[Ünïcödé]\nKÉY = välue\n[core]\nA = 1\nB = 2\n",
+     "[Ünïcödé]\nKÉY = välue\n[core]\n",
+     "[Ünïcödé]\nKÉY = välue\n"
+    ],
+    [
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n[Display]\nA = 1\nB = 2\n",
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n[Display]\n",
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n"
+    ],
+    [
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n[GCPad2]\nA = 1\nB = 2\n",
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n[GCPad2]\n",
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n"
+    ],
+    [
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n[ Core ]\nA = 1\nB = 2\n",
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n[ Core ]\n",
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n"
+    ],
+    [
+     "[Core]\n  Indented = yes  \n\n\n[Ünïcödé]\nA = 1\nB = 2\n",
+     "[Core]\n  Indented = yes  \n\n\n[Ünïcödé]\n",
+     "[Core]\n  Indented = yes  \n\n\n"
+    ],
+    [
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n[a]b]\nA = 1\nB = 2\n",
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n[a]b]\n",
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n"
+    ],
+    [
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n[]\nA = 1\nB = 2\n",
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n[]\n",
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n"
+    ],
+    [
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n[Missing]\nA = 1\nB = 2\n",
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n[Missing]\n",
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n"
+    ],
+    [
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n[Other]\nA = 1\nB = 2\n",
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n[Other]\n",
+     "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n"
+    ]
+   ],
+   "setValues": [
+    "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\nSIDevice0 = 6\nSIDevice1 = 0\n",
+    "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\nsidevice0 = x\n\n[Display]\nRenderToMain = False\n",
+    "[Ünïcödé]\nKÉY = välue\n[Core]\nIndented = no\n\n\nKey = w\n[Missing]\nKey = v\n",
+    "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n[a]b]\nk = 9\n\n[Other]\nKey = y\n",
+    "[Ünïcödé]\nKÉY = välue\n[Core]\n  Indented = yes  \n\n\n"
+   ]
+  },
+  {
+   "ini": "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n",
+   "values": [
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     "DInput/0/Keyboard Mouse",
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "sections": [
+    null,
+    null,
+    null,
+    [
+     "Device = DInput/0/Keyboard Mouse"
+    ],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "setSection": [
+    [
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n[Core]\nA = 1\nB = 2\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n[Core]\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n"
+    ],
+    [
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n[core]\nA = 1\nB = 2\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n[core]\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n"
+    ],
+    [
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n[Display]\nA = 1\nB = 2\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n[Display]\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n"
+    ],
+    [
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nA = 1\nB = 2\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n"
+    ],
+    [
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n[ Core ]\nA = 1\nB = 2\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n[ Core ]\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n"
+    ],
+    [
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n[Ünïcödé]\nA = 1\nB = 2\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n[Ünïcödé]\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n"
+    ],
+    [
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n[a]b]\nA = 1\nB = 2\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n[a]b]\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n"
+    ],
+    [
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n[]\nA = 1\nB = 2\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n[]\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n"
+    ],
+    [
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n[Missing]\nA = 1\nB = 2\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n[Missing]\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n"
+    ],
+    [
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n[Other]\nA = 1\nB = 2\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n[Other]\n",
+     "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n"
+    ]
+   ],
+   "setValues": [
+    "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n\n[Core]\nSIDevice0 = 6\nSIDevice1 = 0\n",
+    "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n\n[core]\nsidevice0 = x\n\n[Display]\nRenderToMain = False\n",
+    "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n\n[Missing]\nKey = v\n\n[Core]\nKey = w\nIndented = no\n",
+    "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n\n[a]b]\nk = 9\n\n[Other]\nKey = y\n",
+    "[GCPad1]\nDevice = XInput/0/Gamepad\nButtons/A = `Button A`\n[GCPad2]\nDevice = DInput/0/Keyboard Mouse\n"
+   ]
+  },
+  {
+   "ini": "[Core]\nSIDevice0 = 12",
+   "values": [
+    [
+     "12",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     "12",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "sections": [
+    [
+     "SIDevice0 = 12"
+    ],
+    [
+     "SIDevice0 = 12"
+    ],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "setSection": [
+    [
+     "[Core]\nA = 1\nB = 2\n",
+     "[Core]\n",
+     ""
+    ],
+    [
+     "[core]\nA = 1\nB = 2\n",
+     "[core]\n",
+     ""
+    ],
+    [
+     "[Core]\nSIDevice0 = 12\n[Display]\nA = 1\nB = 2\n",
+     "[Core]\nSIDevice0 = 12\n[Display]\n",
+     "[Core]\nSIDevice0 = 12\n"
+    ],
+    [
+     "[Core]\nSIDevice0 = 12\n[GCPad2]\nA = 1\nB = 2\n",
+     "[Core]\nSIDevice0 = 12\n[GCPad2]\n",
+     "[Core]\nSIDevice0 = 12\n"
+    ],
+    [
+     "[Core]\nSIDevice0 = 12\n[ Core ]\nA = 1\nB = 2\n",
+     "[Core]\nSIDevice0 = 12\n[ Core ]\n",
+     "[Core]\nSIDevice0 = 12\n"
+    ],
+    [
+     "[Core]\nSIDevice0 = 12\n[Ünïcödé]\nA = 1\nB = 2\n",
+     "[Core]\nSIDevice0 = 12\n[Ünïcödé]\n",
+     "[Core]\nSIDevice0 = 12\n"
+    ],
+    [
+     "[Core]\nSIDevice0 = 12\n[a]b]\nA = 1\nB = 2\n",
+     "[Core]\nSIDevice0 = 12\n[a]b]\n",
+     "[Core]\nSIDevice0 = 12\n"
+    ],
+    [
+     "[Core]\nSIDevice0 = 12\n[]\nA = 1\nB = 2\n",
+     "[Core]\nSIDevice0 = 12\n[]\n",
+     "[Core]\nSIDevice0 = 12\n"
+    ],
+    [
+     "[Core]\nSIDevice0 = 12\n[Missing]\nA = 1\nB = 2\n",
+     "[Core]\nSIDevice0 = 12\n[Missing]\n",
+     "[Core]\nSIDevice0 = 12\n"
+    ],
+    [
+     "[Core]\nSIDevice0 = 12\n[Other]\nA = 1\nB = 2\n",
+     "[Core]\nSIDevice0 = 12\n[Other]\n",
+     "[Core]\nSIDevice0 = 12\n"
+    ]
+   ],
+   "setValues": [
+    "[Core]\nSIDevice0 = 6\nSIDevice1 = 0\n",
+    "[Core]\nsidevice0 = x\n\n[Display]\nRenderToMain = False\n",
+    "[Core]\nSIDevice0 = 12\n\nKey = w\nIndented = no\n[Missing]\nKey = v\n",
+    "[Core]\nSIDevice0 = 12\n\n[a]b]\nk = 9\n\n[Other]\nKey = y\n",
+    "[Core]\nSIDevice0 = 12\n"
+   ]
+  },
+  {
+   "ini": " [Core] \nKey = nbsp \n",
+   "values": [
+    [
+     null,
+     null,
+     "nbsp",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     "nbsp",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "sections": [
+    [
+     "Key = nbsp "
+    ],
+    [
+     "Key = nbsp "
+    ],
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "setSection": [
+    [
+     "[Core]\nA = 1\nB = 2\n",
+     "[Core]\n",
+     ""
+    ],
+    [
+     "[core]\nA = 1\nB = 2\n",
+     "[core]\n",
+     ""
+    ],
+    [
+     " [Core] \nKey = nbsp \n[Display]\nA = 1\nB = 2\n",
+     " [Core] \nKey = nbsp \n[Display]\n",
+     " [Core] \nKey = nbsp \n"
+    ],
+    [
+     " [Core] \nKey = nbsp \n[GCPad2]\nA = 1\nB = 2\n",
+     " [Core] \nKey = nbsp \n[GCPad2]\n",
+     " [Core] \nKey = nbsp \n"
+    ],
+    [
+     " [Core] \nKey = nbsp \n[ Core ]\nA = 1\nB = 2\n",
+     " [Core] \nKey = nbsp \n[ Core ]\n",
+     " [Core] \nKey = nbsp \n"
+    ],
+    [
+     " [Core] \nKey = nbsp \n[Ünïcödé]\nA = 1\nB = 2\n",
+     " [Core] \nKey = nbsp \n[Ünïcödé]\n",
+     " [Core] \nKey = nbsp \n"
+    ],
+    [
+     " [Core] \nKey = nbsp \n[a]b]\nA = 1\nB = 2\n",
+     " [Core] \nKey = nbsp \n[a]b]\n",
+     " [Core] \nKey = nbsp \n"
+    ],
+    [
+     " [Core] \nKey = nbsp \n[]\nA = 1\nB = 2\n",
+     " [Core] \nKey = nbsp \n[]\n",
+     " [Core] \nKey = nbsp \n"
+    ],
+    [
+     " [Core] \nKey = nbsp \n[Missing]\nA = 1\nB = 2\n",
+     " [Core] \nKey = nbsp \n[Missing]\n",
+     " [Core] \nKey = nbsp \n"
+    ],
+    [
+     " [Core] \nKey = nbsp \n[Other]\nA = 1\nB = 2\n",
+     " [Core] \nKey = nbsp \n[Other]\n",
+     " [Core] \nKey = nbsp \n"
+    ]
+   ],
+   "setValues": [
+    " [Core] \nKey = nbsp \nSIDevice0 = 6\nSIDevice1 = 0\n",
+    " [Core] \nKey = nbsp \nsidevice0 = x\n\n[Display]\nRenderToMain = False\n",
+    " [Core] \nKey = w\n\nIndented = no\n[Missing]\nKey = v\n",
+    " [Core] \nKey = nbsp \n\n[a]b]\nk = 9\n\n[Other]\nKey = y\n",
+    " [Core] \nKey = nbsp \n"
+   ]
+  },
+  {
+   "ini": "[]\nk=1\n[",
+   "values": [
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     "1",
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   ],
+   "sections": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    [
+     "k=1",
+     "["
+    ],
+    null,
+    null
+   ],
+   "setSection": [
+    [
+     "[]\nk=1\n[\n[Core]\nA = 1\nB = 2\n",
+     "[]\nk=1\n[\n[Core]\n",
+     "[]\nk=1\n[\n"
+    ],
+    [
+     "[]\nk=1\n[\n[core]\nA = 1\nB = 2\n",
+     "[]\nk=1\n[\n[core]\n",
+     "[]\nk=1\n[\n"
+    ],
+    [
+     "[]\nk=1\n[\n[Display]\nA = 1\nB = 2\n",
+     "[]\nk=1\n[\n[Display]\n",
+     "[]\nk=1\n[\n"
+    ],
+    [
+     "[]\nk=1\n[\n[GCPad2]\nA = 1\nB = 2\n",
+     "[]\nk=1\n[\n[GCPad2]\n",
+     "[]\nk=1\n[\n"
+    ],
+    [
+     "[]\nk=1\n[\n[ Core ]\nA = 1\nB = 2\n",
+     "[]\nk=1\n[\n[ Core ]\n",
+     "[]\nk=1\n[\n"
+    ],
+    [
+     "[]\nk=1\n[\n[Ünïcödé]\nA = 1\nB = 2\n",
+     "[]\nk=1\n[\n[Ünïcödé]\n",
+     "[]\nk=1\n[\n"
+    ],
+    [
+     "[]\nk=1\n[\n[a]b]\nA = 1\nB = 2\n",
+     "[]\nk=1\n[\n[a]b]\n",
+     "[]\nk=1\n[\n"
+    ],
+    [
+     "[]\nA = 1\nB = 2\n",
+     "[]\n",
+     ""
+    ],
+    [
+     "[]\nk=1\n[\n[Missing]\nA = 1\nB = 2\n",
+     "[]\nk=1\n[\n[Missing]\n",
+     "[]\nk=1\n[\n"
+    ],
+    [
+     "[]\nk=1\n[\n[Other]\nA = 1\nB = 2\n",
+     "[]\nk=1\n[\n[Other]\n",
+     "[]\nk=1\n[\n"
+    ]
+   ],
+   "setValues": [
+    "[]\nk=1\n[\n\n[Core]\nSIDevice0 = 6\nSIDevice1 = 0\n",
+    "[]\nk=1\n[\n\n[core]\nsidevice0 = x\n\n[Display]\nRenderToMain = False\n",
+    "[]\nk=1\n[\n\n[Missing]\nKey = v\n\n[Core]\nKey = w\nIndented = no\n",
+    "[]\nk=1\n[\n\n[a]b]\nk = 9\n\n[Other]\nKey = y\n",
+    "[]\nk=1\n[\n"
+   ]
+  }
+ ],
+ "geometries": [
+  "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)",
+  "\"@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\"",
+  "  @ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)  ",
+  "\"",
+  "\"\"",
+  "@ByteArray()",
+  "@ByteArray(",
+  "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x20\\0\\0\\0\\x5f\\0\\0\\0\\x7f)",
+  "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\377\\377\\377\\377\\0\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10)",
+  "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\x123456789abcdef01\\0\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10\\0\\0)",
+  "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\x1234567890abcdef0123456789\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10\\0\\0\\0)",
+  "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10\\0\\0\\0)",
+  "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\1234567012345670123456\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10\\0\\0\\0)",
+  "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\a\\b\\f\\n\\r\\t\\v\\q\\\\\\\"\\0\\0\\0\\x10\\0\\0\\0\\x10\\0\\0\\0\\0)",
+  "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0é€\\0\\0\\0\\x10\\0\\0\\0\\x10\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\\\",
+  "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10\\)",
+  "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\x\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10)",
+  "@ByteArray(\\x2\\xd9\\xd0\\xcb\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0)",
+  "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\x80\\0\\0\\0\\x7f\\xff\\xff\\xff\\x7f\\xff\\xff\\xff\\x80\\0\\0\\0)"
+ ],
+ "qtInis": [
+  "",
+  "[MainWindow]\r\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\r\n[renderwidget]\r\n geometry=x\r\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\377\\377\\377\\377\\0\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10)\r\n",
+  "[renderwidget]\nfloating=false\n",
+  "[renderwidget]\n[mainwindow]\ngeometry=a\n",
+  "  [RenderWidget]  \ngeometry=one\ngeometry=two\n"
+ ],
+ "qtCases": {
+  "rects": [
+   {
+    "raw": "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)",
+    "rect": {
+     "x": 960,
+     "y": 460,
+     "width": 800,
+     "height": 600
+    }
+   },
+   {
+    "raw": "\"@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\"",
+    "rect": {
+     "x": 960,
+     "y": 460,
+     "width": 800,
+     "height": 600
+    }
+   },
+   {
+    "raw": "  @ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)  ",
+    "rect": {
+     "x": 960,
+     "y": 460,
+     "width": 800,
+     "height": 600
+    }
+   },
+   {
+    "raw": "\"",
+    "rect": null
+   },
+   {
+    "raw": "\"\"",
+    "rect": null
+   },
+   {
+    "raw": "@ByteArray()",
+    "rect": null
+   },
+   {
+    "raw": "@ByteArray(",
+    "rect": null
+   },
+   {
+    "raw": "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x20\\0\\0\\0\\x5f\\0\\0\\0\\x7f)",
+    "rect": {
+     "x": 16,
+     "y": 32,
+     "width": 80,
+     "height": 96
+    }
+   },
+   {
+    "raw": "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\377\\377\\377\\377\\0\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10)",
+    "rect": {
+     "x": -1,
+     "y": 0,
+     "width": 18,
+     "height": 17
+    }
+   },
+   {
+    "raw": "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\x123456789abcdef01\\0\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10\\0\\0)",
+    "rect": null
+   },
+   {
+    "raw": "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\x1234567890abcdef0123456789\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10\\0\\0\\0)",
+    "rect": null
+   },
+   {
+    "raw": "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10\\0\\0\\0)",
+    "rect": null
+   },
+   {
+    "raw": "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\1234567012345670123456\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10\\0\\0\\0)",
+    "rect": null
+   },
+   {
+    "raw": "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\a\\b\\f\\n\\r\\t\\v\\q\\\\\\\"\\0\\0\\0\\x10\\0\\0\\0\\x10\\0\\0\\0\\0)",
+    "rect": null
+   },
+   {
+    "raw": "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0é€\\0\\0\\0\\x10\\0\\0\\0\\x10\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\\\",
+    "rect": null
+   },
+   {
+    "raw": "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10\\)",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "width": 17,
+     "height": 17
+    }
+   },
+   {
+    "raw": "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\x\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10)",
+    "rect": {
+     "x": 0,
+     "y": 0,
+     "width": 17,
+     "height": 17
+    }
+   },
+   {
+    "raw": "@ByteArray(\\x2\\xd9\\xd0\\xcb\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0)",
+    "rect": null
+   },
+   {
+    "raw": "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\x80\\0\\0\\0\\x7f\\xff\\xff\\xff\\x7f\\xff\\xff\\xff\\x80\\0\\0\\0)",
+    "rect": null
+   }
+  ],
+  "reads": [
+   [
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)",
+    "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\377\\377\\377\\377\\0\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10)",
+    "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\377\\377\\377\\377\\0\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10)",
+    null
+   ],
+   [
+    null,
+    null,
+    null,
+    null
+   ],
+   [
+    "a",
+    null,
+    null,
+    null
+   ],
+   [
+    null,
+    "one",
+    "one",
+    null
+   ]
+  ],
+  "writes": [
+   [
+    "[mainwindow]\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\n",
+    "[renderwidget]\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\n",
+    "[New]\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\n"
+   ],
+   [
+    "[MainWindow]\r\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\r\n[renderwidget]\r\n geometry=x\r\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\377\\377\\377\\377\\0\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10)\r\n",
+    "[MainWindow]\r\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\r\n[renderwidget]\r\n geometry=x\r\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\r\n",
+    "[MainWindow]\r\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\r\n[renderwidget]\r\n geometry=x\r\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\377\\377\\377\\377\\0\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10)\r\n[New]\r\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\r\n"
+   ],
+   [
+    "[renderwidget]\nfloating=false\n[mainwindow]\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\n",
+    "[renderwidget]\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\nfloating=false\n",
+    "[renderwidget]\nfloating=false\n[New]\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\n"
+   ],
+   [
+    "[renderwidget]\n[mainwindow]\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\n",
+    "[renderwidget]\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\n[mainwindow]\ngeometry=a\n",
+    "[renderwidget]\n[mainwindow]\ngeometry=a\n[New]\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\n"
+   ],
+   [
+    "  [RenderWidget]  \ngeometry=one\ngeometry=two\n[mainwindow]\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\n",
+    "  [RenderWidget]  \ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\ngeometry=two\n",
+    "  [RenderWidget]  \ngeometry=one\ngeometry=two\n[New]\ngeometry=@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)\n"
+   ]
+  ],
+  "ours": [
+   null,
+   null,
+   null,
+   "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\377\\377\\377\\377\\0\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10)",
+   "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xad\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#\\0\\0\\0\\0\\0\\0\\0\\0\\n\\0\\0\\0\\x3\\xc0\\0\\0\\x1\\xcc\\0\\0\\x6\\xdf\\0\\0\\x4#)",
+   "@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\377\\377\\377\\377\\0\\0\\0\\0\\0\\0\\0\\x10\\0\\0\\0\\x10)",
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "phases": [
+  "Starting Dolphin…",
+  "Starting Dolphin…",
+  "Connecting...",
+  "Connecting...",
+  "Starting Dolphin…"
+ ],
+ "pageCases": [
+  {
+   "opponents": [],
+   "phase": "closing",
+   "html": "<!doctype html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">\n<style>\n  html, body { margin: 0; height: 100%; overflow: hidden; background: #171a2e; }\n  body {\n    box-sizing: border-box;\n    display: flex;\n    align-items: center;\n    gap: 16px;\n    padding: 0 20px;\n    border: 2px solid #5463c8;\n    color: #e9e9e9;\n    font: 600 14px/1.35 \"Segoe UI\", system-ui, sans-serif;\n    user-select: none;\n    cursor: default;\n  }\n  .mark { position: relative; flex: none; width: 48px; height: 48px; display: grid; place-items: center; }\n  .mark svg { width: 25px; height: 24px; fill: currentColor; }\n  .ring {\n    position: absolute;\n    inset: 0;\n    border: 3px solid rgb(255 255 255 / 14%);\n    border-top-color: #5463c8;\n    border-radius: 50%;\n    animation: turn 0.9s linear infinite;\n  }\n  @keyframes turn { to { transform: rotate(360deg); } }\n  .text { min-width: 0; }\n  .name { font-size: 16px; font-weight: 700; }\n  .sub { color: #b4b4b4; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n</style>\n</head>\n<body>\n  <div class=\"mark\">\n    <div class=\"ring\"></div>\n    <svg viewBox=\"0 0 662.04 624.51\" role=\"img\" aria-label=\"Brawlback\">\n      <path d=\"M205.68,269.48l101.79,58.77v117.54l-101.79,58.77-101.79-58.77v-117.54l101.79-58.77M205.68,149.51L0,268.26v237.5l205.68,118.75,205.68-118.75v-237.5l-205.68-118.75h0Z\"/>\n      <polygon points=\"540.07 191.66 540.07 191.64 540.05 191.65 333.68 72.5 332.79 192.19 436.07 251.82 436.07 370.72 540.07 429.73 540.07 191.66 540.07 191.66 540.07 191.66\"/>\n      <polygon points=\"662.04 119.16 662.04 119.14 662.02 119.15 455.65 0 454.76 119.69 558.04 179.32 558.04 298.22 662.04 357.23 662.04 119.16 662.04 119.16 662.04 119.16\"/>\n    </svg>\n  </div>\n  <div class=\"text\">\n    <div class=\"name\">Brawlback</div>\n    <div class=\"sub\"></div>\n    <div class=\"sub\" id=\"phase\">Starting Dolphin…</div>\n  </div>\n</body>\n</html>",
+   "opponentsText": ""
+  },
+  {
+   "opponents": [
+    "Zigs"
+   ],
+   "phase": "connecting",
+   "color": "#ABCDEF",
+   "html": "<!doctype html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">\n<style>\n  html, body { margin: 0; height: 100%; overflow: hidden; background: #171a2e; }\n  body {\n    box-sizing: border-box;\n    display: flex;\n    align-items: center;\n    gap: 16px;\n    padding: 0 20px;\n    border: 2px solid #ABCDEF;\n    color: #e9e9e9;\n    font: 600 14px/1.35 \"Segoe UI\", system-ui, sans-serif;\n    user-select: none;\n    cursor: default;\n  }\n  .mark { position: relative; flex: none; width: 48px; height: 48px; display: grid; place-items: center; }\n  .mark svg { width: 25px; height: 24px; fill: currentColor; }\n  .ring {\n    position: absolute;\n    inset: 0;\n    border: 3px solid rgb(255 255 255 / 14%);\n    border-top-color: #ABCDEF;\n    border-radius: 50%;\n    animation: turn 0.9s linear infinite;\n  }\n  @keyframes turn { to { transform: rotate(360deg); } }\n  .text { min-width: 0; }\n  .name { font-size: 16px; font-weight: 700; }\n  .sub { color: #b4b4b4; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n</style>\n</head>\n<body>\n  <div class=\"mark\">\n    <div class=\"ring\"></div>\n    <svg viewBox=\"0 0 662.04 624.51\" role=\"img\" aria-label=\"Brawlback\">\n      <path d=\"M205.68,269.48l101.79,58.77v117.54l-101.79,58.77-101.79-58.77v-117.54l101.79-58.77M205.68,149.51L0,268.26v237.5l205.68,118.75,205.68-118.75v-237.5l-205.68-118.75h0Z\"/>\n      <polygon points=\"540.07 191.66 540.07 191.64 540.05 191.65 333.68 72.5 332.79 192.19 436.07 251.82 436.07 370.72 540.07 429.73 540.07 191.66 540.07 191.66 540.07 191.66\"/>\n      <polygon points=\"662.04 119.16 662.04 119.14 662.02 119.15 455.65 0 454.76 119.69 558.04 179.32 558.04 298.22 662.04 357.23 662.04 119.16 662.04 119.16 662.04 119.16\"/>\n    </svg>\n  </div>\n  <div class=\"text\">\n    <div class=\"name\">Brawlback</div>\n    <div class=\"sub\">vs Zigs</div>\n    <div class=\"sub\" id=\"phase\">Connecting...</div>\n  </div>\n</body>\n</html>",
+   "opponentsText": "vs Zigs"
+  },
+  {
+   "opponents": [
+    "A & B",
+    "<C>",
+    "'D'",
+    "\"E\""
+   ],
+   "phase": "playing",
+   "color": "#abcdeg",
+   "html": "<!doctype html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">\n<style>\n  html, body { margin: 0; height: 100%; overflow: hidden; background: #171a2e; }\n  body {\n    box-sizing: border-box;\n    display: flex;\n    align-items: center;\n    gap: 16px;\n    padding: 0 20px;\n    border: 2px solid #5463c8;\n    color: #e9e9e9;\n    font: 600 14px/1.35 \"Segoe UI\", system-ui, sans-serif;\n    user-select: none;\n    cursor: default;\n  }\n  .mark { position: relative; flex: none; width: 48px; height: 48px; display: grid; place-items: center; }\n  .mark svg { width: 25px; height: 24px; fill: currentColor; }\n  .ring {\n    position: absolute;\n    inset: 0;\n    border: 3px solid rgb(255 255 255 / 14%);\n    border-top-color: #5463c8;\n    border-radius: 50%;\n    animation: turn 0.9s linear infinite;\n  }\n  @keyframes turn { to { transform: rotate(360deg); } }\n  .text { min-width: 0; }\n  .name { font-size: 16px; font-weight: 700; }\n  .sub { color: #b4b4b4; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n</style>\n</head>\n<body>\n  <div class=\"mark\">\n    <div class=\"ring\"></div>\n    <svg viewBox=\"0 0 662.04 624.51\" role=\"img\" aria-label=\"Brawlback\">\n      <path d=\"M205.68,269.48l101.79,58.77v117.54l-101.79,58.77-101.79-58.77v-117.54l101.79-58.77M205.68,149.51L0,268.26v237.5l205.68,118.75,205.68-118.75v-237.5l-205.68-118.75h0Z\"/>\n      <polygon points=\"540.07 191.66 540.07 191.64 540.05 191.65 333.68 72.5 332.79 192.19 436.07 251.82 436.07 370.72 540.07 429.73 540.07 191.66 540.07 191.66 540.07 191.66\"/>\n      <polygon points=\"662.04 119.16 662.04 119.14 662.02 119.15 455.65 0 454.76 119.69 558.04 179.32 558.04 298.22 662.04 357.23 662.04 119.16 662.04 119.16 662.04 119.16\"/>\n    </svg>\n  </div>\n  <div class=\"text\">\n    <div class=\"name\">Brawlback</div>\n    <div class=\"sub\">vs A &amp; B &amp; &lt;C&gt; &amp; &#39;D&#39; &amp; &quot;E&quot;</div>\n    <div class=\"sub\" id=\"phase\">Starting Dolphin…</div>\n  </div>\n</body>\n</html>",
+   "opponentsText": "vs A & B & <C> & 'D' & \"E\""
+  },
+  {
+   "opponents": [
+    "Ünï",
+    "ＢＯｔａｇ"
+   ],
+   "phase": "synchronizing",
+   "color": "#123456\n",
+   "html": "<!doctype html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">\n<style>\n  html, body { margin: 0; height: 100%; overflow: hidden; background: #171a2e; }\n  body {\n    box-sizing: border-box;\n    display: flex;\n    align-items: center;\n    gap: 16px;\n    padding: 0 20px;\n    border: 2px solid #5463c8;\n    color: #e9e9e9;\n    font: 600 14px/1.35 \"Segoe UI\", system-ui, sans-serif;\n    user-select: none;\n    cursor: default;\n  }\n  .mark { position: relative; flex: none; width: 48px; height: 48px; display: grid; place-items: center; }\n  .mark svg { width: 25px; height: 24px; fill: currentColor; }\n  .ring {\n    position: absolute;\n    inset: 0;\n    border: 3px solid rgb(255 255 255 / 14%);\n    border-top-color: #5463c8;\n    border-radius: 50%;\n    animation: turn 0.9s linear infinite;\n  }\n  @keyframes turn { to { transform: rotate(360deg); } }\n  .text { min-width: 0; }\n  .name { font-size: 16px; font-weight: 700; }\n  .sub { color: #b4b4b4; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }\n</style>\n</head>\n<body>\n  <div class=\"mark\">\n    <div class=\"ring\"></div>\n    <svg viewBox=\"0 0 662.04 624.51\" role=\"img\" aria-label=\"Brawlback\">\n      <path d=\"M205.68,269.48l101.79,58.77v117.54l-101.79,58.77-101.79-58.77v-117.54l101.79-58.77M205.68,149.51L0,268.26v237.5l205.68,118.75,205.68-118.75v-237.5l-205.68-118.75h0Z\"/>\n      <polygon points=\"540.07 191.66 540.07 191.64 540.05 191.65 333.68 72.5 332.79 192.19 436.07 251.82 436.07 370.72 540.07 429.73 540.07 191.66 540.07 191.66 540.07 191.66\"/>\n      <polygon points=\"662.04 119.16 662.04 119.14 662.02 119.15 455.65 0 454.76 119.69 558.04 179.32 558.04 298.22 662.04 357.23 662.04 119.16 662.04 119.16 662.04 119.16\"/>\n    </svg>\n  </div>\n  <div class=\"text\">\n    <div class=\"name\">Brawlback</div>\n    <div class=\"sub\">vs Ünï &amp; ＢＯｔａｇ</div>\n    <div class=\"sub\" id=\"phase\">Connecting...</div>\n  </div>\n</body>\n</html>",
+   "opponentsText": "vs Ünï & ＢＯｔａｇ"
+  }
+ ]
+}

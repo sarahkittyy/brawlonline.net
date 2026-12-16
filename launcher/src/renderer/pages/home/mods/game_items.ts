@@ -69,7 +69,7 @@ export type RoomGameInput = {
 
 type Art = { url: string; cover: boolean };
 
-/** The build hash a mod's launcher file makes on a disc (build_hash.ts: the card counts only as there or not). */
+/** The build hash a mod's launcher file makes on a disc (dolphin_mods' build_hash.rs: the card counts only as there or not). */
 const launcherHashes = new Map<string, string>();
 function launcherBuildHash(disc: string, launcher: string, sd: boolean): string {
   const key = `${disc}|${launcher}|${sd}`;
@@ -96,7 +96,7 @@ export type RoomMod = { entry?: GameEntry; art?: Art; by: "card" | "launcher" };
 /**
  * The mod a public room plays, as the catalog knows it: by its card (a catalog game's root, or an `icons` rule's),
  * else by its launcher file. A room does not say its launcher, but its build hash is its disc, its launcher and
- * whether it has a card (build_hash.ts), not the card's contents: a host who changed a few files of Cobalt's card
+ * whether it has a card (dolphin_mods' build_hash.rs), not the card's contents: a host who changed a few files of Cobalt's card
  * still plays Cobalt (a Cobalt with a few changes is still known as Cobalt). A launcher the catalog gives to two mods (REX's offline one, which REX Raturdays
  * TE boots with too) tells the mod its rule without a card names, else none.
  */

@@ -1,5 +1,5 @@
 // A build's hash as text and its SHA-256, without Node's modules: the renderer's room list tells a room's mod by its
-// hash (renderer/pages/home/mods/game_items.ts), and build_hash.ts hashes builds with the same function.
+// hash (renderer/pages/home/mods/game_items.ts), and dolphin_mods' build_hash.rs hashes builds with the same function.
 import { sha256 } from "@noble/hashes/sha2";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils";
 
@@ -14,7 +14,7 @@ export function cardCodesPart(codes: { gct: string; config: string | null }): st
 
 /** Combines the parts' hashes (hex, or null for a part the build does not have). */
 export function combineBuildHash(parts: ModBuildParts): string {
-  // The card's codeset (card_codes.ts) only when the build boots with one, so every other build keeps its hash.
+  // The card's codeset (dolphin_mods' card_codes.rs) only when the build boots with one, so every other build keeps its hash.
   const text = `${BUILD_HASH_PREFIX}disc:${parts.disc}\nlauncher:${parts.launcher ?? "-"}\nsd:${
     parts.sd ? "card" : "-"
   }\n${parts.codes ? `codes:${parts.codes}\n` : ""}`;

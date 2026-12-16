@@ -1,0 +1,3586 @@
+{
+ "failedSetup": {
+  "error": "Error: the playback install is not there",
+  "channels": [],
+  "events": [],
+  "calls": [
+   [
+    "spectateDir"
+   ]
+  ],
+  "requests": [],
+  "log": []
+ },
+ "setup": {
+  "channels": [
+   "spectate_getState",
+   "spectate_list",
+   "spectate_setAutoPlay",
+   "spectate_setAutoPlayGames",
+   "spectate_stop",
+   "spectate_watch"
+  ],
+  "files": {
+   "Playback/": "",
+   "a-file": ""
+  },
+  "events": [],
+  "calls": [
+   [
+    "spectateDir"
+   ],
+   [
+    "onSettingChange",
+    "disableChat"
+   ]
+  ],
+  "requests": [],
+  "log": []
+ },
+ "steps": [
+  {
+   "op": "invoke",
+   "channel": "spectate_getState",
+   "payload": {},
+   "output": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "set",
+   "world": {
+    "token": null
+   },
+   "output": null,
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_list",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+   },
+   "output": {
+    "error": "Error: Log in to see live games."
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ]
+   ],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "set",
+   "world": {
+    "token": "token-of-the-session"
+   },
+   "output": null,
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_list",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+   },
+   "output": {
+    "list": {
+     "games": [
+      {
+       "id": "3fa9c0d1e2b4",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:00:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:00:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "p1",
+         "displayName": "ann",
+         "connectCode": "ANN#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        },
+        {
+         "uid": "p2",
+         "displayName": "bob",
+         "connectCode": "BOB#2",
+         "characterId": 9,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ],
+       "build": "mymod"
+      },
+      {
+       "id": "bbbbbbbbbbbb",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:05:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:05:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "p1",
+         "displayName": "ann",
+         "connectCode": "ANN#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        },
+        {
+         "uid": "p2",
+         "displayName": "bob",
+         "connectCode": "BOB#2",
+         "characterId": 9,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ]
+      },
+      {
+       "id": "cccccccccccc",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:06:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:06:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+         "displayName": "me",
+         "connectCode": "ME#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ]
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/live?builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    }
+   ],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_setAutoPlayGames",
+   "payload": {
+    "games": [
+     "pplus",
+     "mymod"
+    ]
+   },
+   "output": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_setAutoPlayGames",
+   "payload": {
+    "games": "ab"
+   },
+   "output": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_setAutoPlayGames",
+   "payload": {
+    "games": 5
+   },
+   "output": {
+    "error": "TypeError: games is not iterable"
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_setAutoPlayGames",
+   "payload": {},
+   "output": {
+    "error": "TypeError: games is not iterable"
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_setAutoPlayGames",
+   "payload": {
+    "games": []
+   },
+   "output": {
+    "success": true
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_setAutoPlay",
+   "payload": {
+    "on": true
+   },
+   "output": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": true,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_setAutoPlay",
+   "payload": {
+    "on": false
+   },
+   "output": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_setAutoPlay",
+   "payload": {},
+   "output": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": {
+        "$ppo": "undefined"
+       },
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_setAutoPlay",
+   "payload": {
+    "on": false
+   },
+   "output": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_watch",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": "nope"
+   },
+   "output": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_watch",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+   },
+   "output": {
+    "result": {
+     "ok": false,
+     "message": "That isn't a live game."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_watch",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": "dddddddddddd"
+   },
+   "output": {
+    "result": {
+     "ok": false,
+     "message": "This game has ended."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ]
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/live?builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    }
+   ],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_watch",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": "cccccccccccc"
+   },
+   "output": {
+    "result": {
+     "ok": false,
+     "message": "You're playing in this game."
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ]
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/live?builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    }
+   ],
+   "log": []
+  },
+  {
+   "op": "set",
+   "world": {
+    "dirIsFile": true
+   },
+   "output": null,
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_watch",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": "3fa9c0d1e2b4"
+   },
+   "output": {
+    "result": {
+     "ok": false,
+     "message": "ENOTDIR: not a directory, mkdir '<dir>\\a-file'"
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    [
+     "spectateDir"
+    ]
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/live?builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    }
+   ],
+   "log": [
+    "error () Error: ENOTDIR: not a directory, mkdir '<dir>\\a-file'"
+   ]
+  },
+  {
+   "op": "set",
+   "world": {
+    "dirIsFile": false,
+    "dirFails": "no playback install"
+   },
+   "output": null,
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_watch",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": "3fa9c0d1e2b4"
+   },
+   "output": {
+    "result": {
+     "ok": false,
+     "message": "no playback install"
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    [
+     "spectateDir"
+    ]
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/live?builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    }
+   ],
+   "log": [
+    "error () Error: no playback install"
+   ]
+  },
+  {
+   "op": "set",
+   "world": {
+    "dirFails": null
+   },
+   "output": null,
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_getState",
+   "payload": {},
+   "output": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false
+    }
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "begin",
+   "channel": "spectate_watch",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": "3fa9c0d1e2b4"
+   },
+   "output": null,
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "connecting",
+       "stream": "3fa9c0d1e2b4",
+       "entry": {
+        "id": "3fa9c0d1e2b4",
+        "mode": "direct",
+        "room": null,
+        "isTeams": false,
+        "startedAt": "2026-10-14T01:00:00Z",
+        "spectators": 2,
+        "game": {
+         "number": 1,
+         "place": 1,
+         "startedAt": "2026-10-14T01:00:00Z",
+         "stageId": 3,
+         "state": "playing"
+        },
+        "players": [
+         {
+          "uid": "p1",
+          "displayName": "ann",
+          "connectCode": "ANN#1",
+          "characterId": 2,
+          "costume": 0,
+          "teamId": null,
+          "wins": 0
+         },
+         {
+          "uid": "p2",
+          "displayName": "bob",
+          "connectCode": "BOB#2",
+          "characterId": 9,
+          "costume": 0,
+          "teamId": null,
+          "wins": 0
+         }
+        ],
+        "build": "mymod"
+       },
+       "spectators": 2,
+       "autoPlay": false,
+       "waitingForGame": false,
+       "message": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    [
+     "spectateDir"
+    ],
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    [
+     "getDisableChat"
+    ],
+    [
+     "netplayOnlineDir"
+    ],
+    [
+     "writePlaybackChat",
+     "playback",
+     {
+      "stream": "3fa9c0d1e2b4",
+      "you": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "over": false,
+      "count": 2,
+      "spectators": [],
+      "lines": [],
+      "hidden": []
+     }
+    ]
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/live?builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    },
+    {
+     "line": "GET /v1/live/3fa9c0d1e2b4/watch?game=1&chunk=0&builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "Accept: text/event-stream",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    }
+   ],
+   "log": []
+  },
+  {
+   "op": "push",
+   "text": "data: {\"type\":\"welcome\",\"stream\":{\"id\":\"3fa9c0d1e2b4\",\"mode\":\"direct\",\"room\":null,\"isTeams\":false,\"startedAt\":\"2026-10-14T01:00:00Z\",\"spectators\":2,\"game\":{\"number\":1,\"place\":1,\"startedAt\":\"2026-10-14T01:00:00Z\",\"stageId\":3,\"state\":\"playing\"},\"players\":[{\"uid\":\"p1\",\"displayName\":\"ann\",\"connectCode\":\"ANN#1\",\"characterId\":2,\"costume\":0,\"teamId\":null,\"wins\":0},{\"uid\":\"p2\",\"displayName\":\"bob\",\"connectCode\":\"BOB#2\",\"characterId\":9,\"costume\":0,\"teamId\":null,\"wins\":0}],\"build\":\"mymod\"},\"you\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"chat\":[{\"id\":1,\"uid\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"displayName\":\"bob\",\"connectCode\":\"BOB#1\",\"text\":\"hello\",\"at\":\"2026-11-15T20:00:00.000Z\"},{\"id\":2,\"uid\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"displayName\":\"me\",\"connectCode\":\"ME#1\",\"text\":\"hi\",\"at\":\"2026-11-15T20:00:00.000Z\"}],\"spectators\":[{\"uid\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"displayName\":\"bob\",\"connectCode\":\"BOB#1\"}]}\n\n",
+   "output": null,
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "watching",
+       "stream": "3fa9c0d1e2b4",
+       "entry": {
+        "id": "3fa9c0d1e2b4",
+        "mode": "direct",
+        "room": null,
+        "isTeams": false,
+        "startedAt": "2026-10-14T01:00:00Z",
+        "spectators": 2,
+        "game": {
+         "number": 1,
+         "place": 1,
+         "startedAt": "2026-10-14T01:00:00Z",
+         "stageId": 3,
+         "state": "playing"
+        },
+        "players": [
+         {
+          "uid": "p1",
+          "displayName": "ann",
+          "connectCode": "ANN#1",
+          "characterId": 2,
+          "costume": 0,
+          "teamId": null,
+          "wins": 0
+         },
+         {
+          "uid": "p2",
+          "displayName": "bob",
+          "connectCode": "BOB#2",
+          "characterId": 9,
+          "costume": 0,
+          "teamId": null,
+          "wins": 0
+         }
+        ],
+        "build": "mymod"
+       },
+       "spectators": 2,
+       "autoPlay": false,
+       "waitingForGame": false,
+       "message": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "getDisableChat"
+    ],
+    [
+     "netplayOnlineDir"
+    ],
+    [
+     "getCloseDolphinAfterSpectating"
+    ],
+    [
+     "launchPlaybackDolphin",
+     "playback",
+     {
+      "mode": "mirror",
+      "commandId": "spectate-3fa9c0d1e2b4-<t>",
+      "queue": [
+       {
+        "path": "<dir>\\Playback\\Spectate\\3fa9c0d1e2b4\\1.brep"
+       }
+      ],
+      "streamOver": false,
+      "closeOnEnd": true
+     },
+     {
+      "pplusRelease": "mod:mymod"
+     }
+    ],
+    [
+     "writePlaybackChat",
+     "playback",
+     {
+      "stream": "3fa9c0d1e2b4",
+      "you": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "over": false,
+      "count": 2,
+      "spectators": [
+       {
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": "BOB#1"
+       }
+      ],
+      "lines": [
+       {
+        "id": 1,
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": "BOB#1",
+        "text": "hello"
+       },
+       {
+        "id": 2,
+        "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "me",
+        "code": "ME#1",
+        "text": "hi"
+       }
+      ],
+      "hidden": []
+     }
+    ]
+   ],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "finish",
+   "output": {
+    "result": {
+     "ok": true
+    }
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "push",
+   "text": "data: {\"type\":\"game\",\"game\":1,\"number\":1,\"uid\":\"00112233445566778899aabbccddeeff\"}\n\ndata: {\"type\":\"chunk\",\"game\":1,\"i\":0,\"b\":\"SU5GTwAAAAACAAAAAgAAAEO/pqN7fQ==\"}\n\n",
+   "output": null,
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "push",
+   "text": "data: {\"type\":\"chunk\",\"game\":1,\"i\":1,\"b\":\"RlJNUwAAAAAQAAAAEAAAAHlsGWAHBwcHBwcHBwcHBwcHBwcH\"}\n\n",
+   "output": null,
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "push",
+   "text": "data: {\"type\":\"spectators\",\"count\":3,\"names\":[{\"uid\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"displayName\":\"bob\"}]}\n\n",
+   "output": null,
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "watching",
+       "stream": "3fa9c0d1e2b4",
+       "entry": {
+        "id": "3fa9c0d1e2b4",
+        "mode": "direct",
+        "room": null,
+        "isTeams": false,
+        "startedAt": "2026-10-14T01:00:00Z",
+        "spectators": 2,
+        "game": {
+         "number": 1,
+         "place": 1,
+         "startedAt": "2026-10-14T01:00:00Z",
+         "stageId": 3,
+         "state": "playing"
+        },
+        "players": [
+         {
+          "uid": "p1",
+          "displayName": "ann",
+          "connectCode": "ANN#1",
+          "characterId": 2,
+          "costume": 0,
+          "teamId": null,
+          "wins": 0
+         },
+         {
+          "uid": "p2",
+          "displayName": "bob",
+          "connectCode": "BOB#2",
+          "characterId": 9,
+          "costume": 0,
+          "teamId": null,
+          "wins": 0
+         }
+        ],
+        "build": "mymod"
+       },
+       "spectators": 3,
+       "autoPlay": false,
+       "waitingForGame": false,
+       "message": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "getDisableChat"
+    ],
+    [
+     "netplayOnlineDir"
+    ],
+    [
+     "writePlaybackChat",
+     "playback",
+     {
+      "stream": "3fa9c0d1e2b4",
+      "you": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "over": false,
+      "count": 3,
+      "spectators": [
+       {
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": ""
+       }
+      ],
+      "lines": [
+       {
+        "id": 1,
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": "BOB#1",
+        "text": "hello"
+       },
+       {
+        "id": 2,
+        "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "me",
+        "code": "ME#1",
+        "text": "hi"
+       }
+      ],
+      "hidden": []
+     }
+    ]
+   ],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "push",
+   "text": "data: {\"type\":\"chat\",\"line\":{\"id\":3,\"uid\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"displayName\":\"bob\",\"connectCode\":\"BOB#1\",\"text\":\"gg\",\"at\":\"2026-11-15T20:00:00.000Z\"}}\n\n",
+   "output": null,
+   "events": [],
+   "calls": [
+    [
+     "getDisableChat"
+    ],
+    [
+     "netplayOnlineDir"
+    ],
+    [
+     "writePlaybackChat",
+     "playback",
+     {
+      "stream": "3fa9c0d1e2b4",
+      "you": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "over": false,
+      "count": 3,
+      "spectators": [
+       {
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": ""
+       }
+      ],
+      "lines": [
+       {
+        "id": 1,
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": "BOB#1",
+        "text": "hello"
+       },
+       {
+        "id": 2,
+        "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "me",
+        "code": "ME#1",
+        "text": "hi"
+       },
+       {
+        "id": 3,
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": "BOB#1",
+        "text": "gg"
+       }
+      ],
+      "hidden": []
+     }
+    ]
+   ],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "set",
+   "world": {
+    "status": {
+     "commandId": "<last>",
+     "state": "playing",
+     "chat": {
+      "run": "run-1",
+      "out": [
+       {
+        "seq": 1,
+        "stream": "3fa9c0d1e2b4",
+        "hide": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "hidden": true
+       },
+       {
+        "seq": 2,
+        "stream": "3fa9c0d1e2b4",
+        "send": "nice"
+       },
+       {
+        "seq": 3,
+        "stream": "3fa9c0d1e2b4",
+        "list": "first"
+       }
+      ]
+     }
+    }
+   },
+   "output": null,
+   "events": [],
+   "calls": [
+    [
+     "netplayOnlineDir"
+    ],
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    [
+     "writePlaybackSpectators",
+     "playback",
+     {
+      "stream": "3fa9c0d1e2b4",
+      "count": 3,
+      "names": [
+       {
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": "BOB#1"
+       }
+      ],
+      "more": false
+     }
+    ],
+    [
+     "getDisableChat"
+    ],
+    [
+     "netplayOnlineDir"
+    ],
+    [
+     "writePlaybackChat",
+     "playback",
+     {
+      "stream": "3fa9c0d1e2b4",
+      "you": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "over": false,
+      "count": 3,
+      "spectators": [
+       {
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": ""
+       }
+      ],
+      "lines": [
+       {
+        "id": 1,
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": "BOB#1",
+        "text": "hello"
+       },
+       {
+        "id": 2,
+        "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "me",
+        "code": "ME#1",
+        "text": "hi"
+       },
+       {
+        "id": 3,
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": "BOB#1",
+        "text": "gg"
+       },
+       {
+        "id": 4,
+        "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "me",
+        "code": "ME#1",
+        "text": "nice"
+       }
+      ],
+      "hidden": [
+       "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+      ],
+      "done": {
+       "run": "run-1",
+       "seq": 3
+      }
+     }
+    ]
+   ],
+   "requests": [
+    {
+     "line": "POST /v1/live/3fa9c0d1e2b4/chat HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "Content-Type: application/json",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate",
+      "content-length: 15"
+     ],
+     "body": "{\"text\":\"nice\"}"
+    },
+    {
+     "line": "GET /v1/live/3fa9c0d1e2b4/spectators?limit=200 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    }
+   ],
+   "log": []
+  },
+  {
+   "op": "files",
+   "output": {
+    "Online/": "",
+    "Online\\chat-hidden.json": "7b0a20202268696464656e223a205b0a202020202262626262626262622d626262622d346262622d386262622d626262626262626262626262220a20205d0a7d",
+    "Playback/": "",
+    "Playback\\Spectate/": "",
+    "Playback\\Spectate\\3fa9c0d1e2b4/": "",
+    "Playback\\Spectate\\3fa9c0d1e2b4\\1.brep": "894252500d0a1a0a010000002000000000112233445566778899aabbccddeeff494e464f00000000020000000200000043bfa6a37b7d46524d53000000001000000010000000796c196007070707070707070707070707070707",
+    "a-file": ""
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "set",
+   "world": {
+    "onlineUnderFile": true,
+    "status": {
+     "commandId": "<last>",
+     "state": "playing",
+     "chat": {
+      "run": "run-1",
+      "out": [
+       {
+        "seq": 1,
+        "stream": "3fa9c0d1e2b4",
+        "hide": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "hidden": true
+       },
+       {
+        "seq": 2,
+        "stream": "3fa9c0d1e2b4",
+        "send": "nice"
+       },
+       {
+        "seq": 3,
+        "stream": "3fa9c0d1e2b4",
+        "list": "first"
+       },
+       {
+        "seq": 4,
+        "stream": "3fa9c0d1e2b4",
+        "hide": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "hidden": true
+       }
+      ]
+     }
+    }
+   },
+   "output": null,
+   "events": [],
+   "calls": [
+    [
+     "netplayOnlineDir"
+    ],
+    [
+     "getDisableChat"
+    ],
+    [
+     "netplayOnlineDir"
+    ],
+    [
+     "writePlaybackChat",
+     "playback",
+     {
+      "stream": "3fa9c0d1e2b4",
+      "you": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "over": false,
+      "count": 3,
+      "spectators": [
+       {
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": ""
+       }
+      ],
+      "lines": [
+       {
+        "id": 1,
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": "BOB#1",
+        "text": "hello"
+       },
+       {
+        "id": 2,
+        "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "me",
+        "code": "ME#1",
+        "text": "hi"
+       },
+       {
+        "id": 3,
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": "BOB#1",
+        "text": "gg"
+       },
+       {
+        "id": 4,
+        "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "me",
+        "code": "ME#1",
+        "text": "nice"
+       }
+      ],
+      "hidden": [],
+      "done": {
+       "run": "run-1",
+       "seq": 4
+      }
+     }
+    ]
+   ],
+   "requests": [],
+   "log": [
+    "warn () spectator chat: ENOTDIR: not a directory, mkdir '<dir>\\a-file'"
+   ]
+  },
+  {
+   "op": "set",
+   "world": {
+    "onlineUnderFile": false
+   },
+   "output": null,
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "set",
+   "world": {
+    "disableChat": true
+   },
+   "output": null,
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "setting",
+   "key": "disableChat",
+   "output": null,
+   "events": [],
+   "calls": [
+    [
+     "getDisableChat"
+    ],
+    [
+     "writePlaybackChat",
+     "playback",
+     null
+    ]
+   ],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "set",
+   "world": {
+    "disableChat": false,
+    "closeOnEnd": false
+   },
+   "output": null,
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_setAutoPlay",
+   "payload": {
+    "on": false
+   },
+   "output": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "watching",
+       "stream": "3fa9c0d1e2b4",
+       "entry": {
+        "id": "3fa9c0d1e2b4",
+        "mode": "direct",
+        "room": null,
+        "isTeams": false,
+        "startedAt": "2026-10-14T01:00:00Z",
+        "spectators": 2,
+        "game": {
+         "number": 1,
+         "place": 1,
+         "startedAt": "2026-10-14T01:00:00Z",
+         "stageId": 3,
+         "state": "playing"
+        },
+        "players": [
+         {
+          "uid": "p1",
+          "displayName": "ann",
+          "connectCode": "ANN#1",
+          "characterId": 2,
+          "costume": 0,
+          "teamId": null,
+          "wins": 0
+         },
+         {
+          "uid": "p2",
+          "displayName": "bob",
+          "connectCode": "BOB#2",
+          "characterId": 9,
+          "costume": 0,
+          "teamId": null,
+          "wins": 0
+         }
+        ],
+        "build": "mymod"
+       },
+       "spectators": 3,
+       "autoPlay": false,
+       "waitingForGame": false,
+       "message": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "getCloseDolphinAfterSpectating"
+    ],
+    [
+     "launchPlaybackDolphin",
+     "playback",
+     {
+      "mode": "mirror",
+      "commandId": "spectate-3fa9c0d1e2b4-<t>",
+      "queue": [
+       {
+        "path": "<dir>\\Playback\\Spectate\\3fa9c0d1e2b4\\1.brep"
+       }
+      ],
+      "streamOver": false,
+      "closeOnEnd": false
+     },
+     {
+      "pplusRelease": "mod:mymod"
+     }
+    ]
+   ],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "push",
+   "text": "data: {\"type\":\"end\",\"game\":1}\n\ndata: {\"type\":\"over\"}\n\n",
+   "race": "the chat file and the last playback request",
+   "output": null,
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "over",
+       "stream": "3fa9c0d1e2b4",
+       "entry": {
+        "id": "3fa9c0d1e2b4",
+        "mode": "direct",
+        "room": null,
+        "isTeams": false,
+        "startedAt": "2026-10-14T01:00:00Z",
+        "spectators": 2,
+        "game": {
+         "number": 1,
+         "place": 1,
+         "startedAt": "2026-10-14T01:00:00Z",
+         "stageId": 3,
+         "state": "playing"
+        },
+        "players": [
+         {
+          "uid": "p1",
+          "displayName": "ann",
+          "connectCode": "ANN#1",
+          "characterId": 2,
+          "costume": 0,
+          "teamId": null,
+          "wins": 0
+         },
+         {
+          "uid": "p2",
+          "displayName": "bob",
+          "connectCode": "BOB#2",
+          "characterId": 9,
+          "costume": 0,
+          "teamId": null,
+          "wins": 0
+         }
+        ],
+        "build": "mymod"
+       },
+       "spectators": 3,
+       "autoPlay": false,
+       "waitingForGame": false,
+       "message": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "getDisableChat"
+    ],
+    [
+     "netplayOnlineDir"
+    ],
+    [
+     "writePlaybackChat",
+     "playback",
+     {
+      "stream": "3fa9c0d1e2b4",
+      "you": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "over": true,
+      "count": 3,
+      "spectators": [
+       {
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": ""
+       }
+      ],
+      "lines": [
+       {
+        "id": 1,
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": "BOB#1",
+        "text": "hello"
+       },
+       {
+        "id": 2,
+        "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "me",
+        "code": "ME#1",
+        "text": "hi"
+       },
+       {
+        "id": 3,
+        "uid": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "name": "bob",
+        "code": "BOB#1",
+        "text": "gg"
+       },
+       {
+        "id": 4,
+        "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "me",
+        "code": "ME#1",
+        "text": "nice"
+       }
+      ],
+      "hidden": [
+       "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+      ],
+      "done": {
+       "run": "run-1",
+       "seq": 4
+      }
+     }
+    ],
+    [
+     "getCloseDolphinAfterSpectating"
+    ],
+    [
+     "launchPlaybackDolphin",
+     "playback",
+     {
+      "mode": "mirror",
+      "commandId": "spectate-3fa9c0d1e2b4-<t>",
+      "queue": [
+       {
+        "path": "<dir>\\Playback\\Spectate\\3fa9c0d1e2b4\\1.brep"
+       }
+      ],
+      "streamOver": true,
+      "closeOnEnd": false
+     },
+     {
+      "pplusRelease": "mod:mymod"
+     }
+    ]
+   ],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "set",
+   "world": {
+    "status": {
+     "commandId": "<last>",
+     "state": "close"
+    }
+   },
+   "output": null,
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false,
+       "message": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "writePlaybackSpectators",
+     "playback",
+     null
+    ],
+    [
+     "closePlaybackDolphin",
+     "playback"
+    ],
+    [
+     "writePlaybackChat",
+     "playback",
+     null
+    ]
+   ],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_getState",
+   "payload": {},
+   "output": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false,
+     "message": {
+      "$ppo": "undefined"
+     }
+    }
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "set",
+   "world": {
+    "status": null
+   },
+   "output": null,
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "files",
+   "output": {
+    "Online/": "",
+    "Online\\chat-hidden.json": "7b0a20202268696464656e223a205b0a202020202262626262626262622d626262622d346262622d386262622d626262626262626262626262220a20205d0a7d",
+    "Playback/": "",
+    "Playback\\Spectate/": "",
+    "Playback\\Spectate\\3fa9c0d1e2b4/": "",
+    "Playback\\Spectate\\3fa9c0d1e2b4\\1.brep": "894252500d0a1a0a010000002000000000112233445566778899aabbccddeeff494e464f00000000020000000200000043bfa6a37b7d46524d53000000001000000010000000796c196007070707070707070707070707070707",
+    "a-file": ""
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "set",
+   "world": {
+    "playFail": "Dolphin could not start."
+   },
+   "output": null,
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "begin",
+   "channel": "spectate_watch",
+   "payload": {
+    "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    "stream": "bbbbbbbbbbbb"
+   },
+   "output": null,
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "connecting",
+       "stream": "bbbbbbbbbbbb",
+       "entry": {
+        "id": "bbbbbbbbbbbb",
+        "mode": "direct",
+        "room": null,
+        "isTeams": false,
+        "startedAt": "2026-10-14T01:05:00Z",
+        "spectators": 2,
+        "game": {
+         "number": 1,
+         "place": 1,
+         "startedAt": "2026-10-14T01:05:00Z",
+         "stageId": 3,
+         "state": "playing"
+        },
+        "players": [
+         {
+          "uid": "p1",
+          "displayName": "ann",
+          "connectCode": "ANN#1",
+          "characterId": 2,
+          "costume": 0,
+          "teamId": null,
+          "wins": 0
+         },
+         {
+          "uid": "p2",
+          "displayName": "bob",
+          "connectCode": "BOB#2",
+          "characterId": 9,
+          "costume": 0,
+          "teamId": null,
+          "wins": 0
+         }
+        ]
+       },
+       "spectators": 2,
+       "autoPlay": false,
+       "waitingForGame": false,
+       "message": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    [
+     "spectateDir"
+    ],
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    ],
+    [
+     "getDisableChat"
+    ],
+    [
+     "netplayOnlineDir"
+    ],
+    [
+     "writePlaybackChat",
+     "playback",
+     {
+      "stream": "bbbbbbbbbbbb",
+      "you": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "over": false,
+      "count": 2,
+      "spectators": [],
+      "lines": [],
+      "hidden": [
+       "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+      ],
+      "done": {
+       "run": "run-1",
+       "seq": 4
+      }
+     }
+    ]
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/live?builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    },
+    {
+     "line": "GET /v1/live/bbbbbbbbbbbb/watch?game=1&chunk=0&builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "Accept: text/event-stream",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    }
+   ],
+   "log": []
+  },
+  {
+   "op": "push",
+   "text": "data: {\"type\":\"welcome\",\"stream\":{\"id\":\"bbbbbbbbbbbb\",\"mode\":\"direct\",\"room\":null,\"isTeams\":false,\"startedAt\":\"2026-10-14T01:05:00Z\",\"spectators\":2,\"game\":{\"number\":1,\"place\":1,\"startedAt\":\"2026-10-14T01:05:00Z\",\"stageId\":3,\"state\":\"playing\"},\"players\":[{\"uid\":\"p1\",\"displayName\":\"ann\",\"connectCode\":\"ANN#1\",\"characterId\":2,\"costume\":0,\"teamId\":null,\"wins\":0},{\"uid\":\"p2\",\"displayName\":\"bob\",\"connectCode\":\"BOB#2\",\"characterId\":9,\"costume\":0,\"teamId\":null,\"wins\":0}]},\"you\":\"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\"chat\":[]}\n\n",
+   "output": null,
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "watching",
+       "stream": "bbbbbbbbbbbb",
+       "entry": {
+        "id": "bbbbbbbbbbbb",
+        "mode": "direct",
+        "room": null,
+        "isTeams": false,
+        "startedAt": "2026-10-14T01:05:00Z",
+        "spectators": 2,
+        "game": {
+         "number": 1,
+         "place": 1,
+         "startedAt": "2026-10-14T01:05:00Z",
+         "stageId": 3,
+         "state": "playing"
+        },
+        "players": [
+         {
+          "uid": "p1",
+          "displayName": "ann",
+          "connectCode": "ANN#1",
+          "characterId": 2,
+          "costume": 0,
+          "teamId": null,
+          "wins": 0
+         },
+         {
+          "uid": "p2",
+          "displayName": "bob",
+          "connectCode": "BOB#2",
+          "characterId": 9,
+          "costume": 0,
+          "teamId": null,
+          "wins": 0
+         }
+        ]
+       },
+       "spectators": 2,
+       "autoPlay": false,
+       "waitingForGame": false,
+       "message": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ],
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "error",
+       "stream": "bbbbbbbbbbbb",
+       "entry": {
+        "id": "bbbbbbbbbbbb",
+        "mode": "direct",
+        "room": null,
+        "isTeams": false,
+        "startedAt": "2026-10-14T01:05:00Z",
+        "spectators": 2,
+        "game": {
+         "number": 1,
+         "place": 1,
+         "startedAt": "2026-10-14T01:05:00Z",
+         "stageId": 3,
+         "state": "playing"
+        },
+        "players": [
+         {
+          "uid": "p1",
+          "displayName": "ann",
+          "connectCode": "ANN#1",
+          "characterId": 2,
+          "costume": 0,
+          "teamId": null,
+          "wins": 0
+         },
+         {
+          "uid": "p2",
+          "displayName": "bob",
+          "connectCode": "BOB#2",
+          "characterId": 9,
+          "costume": 0,
+          "teamId": null,
+          "wins": 0
+         }
+        ]
+       },
+       "spectators": 2,
+       "autoPlay": false,
+       "waitingForGame": false,
+       "message": "Dolphin could not start."
+      }
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "getDisableChat"
+    ],
+    [
+     "netplayOnlineDir"
+    ],
+    [
+     "getCloseDolphinAfterSpectating"
+    ],
+    [
+     "launchPlaybackDolphin",
+     "playback",
+     {
+      "mode": "mirror",
+      "commandId": "spectate-bbbbbbbbbbbb-<t>",
+      "queue": [
+       {
+        "path": "<dir>\\Playback\\Spectate\\bbbbbbbbbbbb\\1.brep"
+       }
+      ],
+      "streamOver": false,
+      "closeOnEnd": false
+     },
+     {
+      "pplusRelease": null
+     }
+    ],
+    [
+     "writePlaybackChat",
+     "playback",
+     {
+      "stream": "bbbbbbbbbbbb",
+      "you": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "over": false,
+      "count": 2,
+      "spectators": [],
+      "lines": [],
+      "hidden": [
+       "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+      ],
+      "done": {
+       "run": "run-1",
+       "seq": 4
+      }
+     }
+    ]
+   ],
+   "requests": [],
+   "log": [
+    "warn () spectate: could not open the playback Dolphin: Dolphin could not start."
+   ]
+  },
+  {
+   "op": "finish",
+   "output": {
+    "result": {
+     "ok": false,
+     "message": "Dolphin could not start."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "set",
+   "world": {
+    "playFail": null
+   },
+   "output": null,
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_stop",
+   "payload": {},
+   "output": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false,
+       "message": "Dolphin could not start."
+      }
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "writePlaybackChat",
+     "playback",
+     null
+    ]
+   ],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_getState",
+   "payload": {},
+   "output": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false,
+     "message": "Dolphin could not start."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_list",
+   "payload": {
+    "uid": 5
+   },
+   "output": {
+    "list": {
+     "games": [
+      {
+       "id": "3fa9c0d1e2b4",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:00:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:00:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "p1",
+         "displayName": "ann",
+         "connectCode": "ANN#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        },
+        {
+         "uid": "p2",
+         "displayName": "bob",
+         "connectCode": "BOB#2",
+         "characterId": 9,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ],
+       "build": "mymod"
+      },
+      {
+       "id": "bbbbbbbbbbbb",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:05:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:05:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "p1",
+         "displayName": "ann",
+         "connectCode": "ANN#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        },
+        {
+         "uid": "p2",
+         "displayName": "bob",
+         "connectCode": "BOB#2",
+         "characterId": 9,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ]
+      },
+      {
+       "id": "cccccccccccc",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:06:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:06:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+         "displayName": "me",
+         "connectCode": "ME#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "5"
+    ]
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/live?builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    }
+   ],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_list",
+   "payload": {
+    "uid": null
+   },
+   "output": {
+    "list": {
+     "games": [
+      {
+       "id": "3fa9c0d1e2b4",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:00:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:00:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "p1",
+         "displayName": "ann",
+         "connectCode": "ANN#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        },
+        {
+         "uid": "p2",
+         "displayName": "bob",
+         "connectCode": "BOB#2",
+         "characterId": 9,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ],
+       "build": "mymod"
+      },
+      {
+       "id": "bbbbbbbbbbbb",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:05:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:05:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "p1",
+         "displayName": "ann",
+         "connectCode": "ANN#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        },
+        {
+         "uid": "p2",
+         "displayName": "bob",
+         "connectCode": "BOB#2",
+         "characterId": 9,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ]
+      },
+      {
+       "id": "cccccccccccc",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:06:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:06:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+         "displayName": "me",
+         "connectCode": "ME#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "null"
+    ]
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/live?builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    }
+   ],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_list",
+   "payload": {},
+   "output": {
+    "list": {
+     "games": [
+      {
+       "id": "3fa9c0d1e2b4",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:00:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:00:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "p1",
+         "displayName": "ann",
+         "connectCode": "ANN#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        },
+        {
+         "uid": "p2",
+         "displayName": "bob",
+         "connectCode": "BOB#2",
+         "characterId": 9,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ],
+       "build": "mymod"
+      },
+      {
+       "id": "bbbbbbbbbbbb",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:05:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:05:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "p1",
+         "displayName": "ann",
+         "connectCode": "ANN#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        },
+        {
+         "uid": "p2",
+         "displayName": "bob",
+         "connectCode": "BOB#2",
+         "characterId": 9,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ]
+      },
+      {
+       "id": "cccccccccccc",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:06:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:06:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+         "displayName": "me",
+         "connectCode": "ME#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "undefined"
+    ]
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/live?builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    }
+   ],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_list",
+   "payload": {
+    "uid": {
+     "a": 1
+    }
+   },
+   "output": {
+    "list": {
+     "games": [
+      {
+       "id": "3fa9c0d1e2b4",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:00:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:00:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "p1",
+         "displayName": "ann",
+         "connectCode": "ANN#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        },
+        {
+         "uid": "p2",
+         "displayName": "bob",
+         "connectCode": "BOB#2",
+         "characterId": 9,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ],
+       "build": "mymod"
+      },
+      {
+       "id": "bbbbbbbbbbbb",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:05:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:05:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "p1",
+         "displayName": "ann",
+         "connectCode": "ANN#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        },
+        {
+         "uid": "p2",
+         "displayName": "bob",
+         "connectCode": "BOB#2",
+         "characterId": 9,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ]
+      },
+      {
+       "id": "cccccccccccc",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:06:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:06:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+         "displayName": "me",
+         "connectCode": "ME#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "[object Object]"
+    ]
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/live?builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    }
+   ],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_list",
+   "payload": {
+    "uid": [
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+     2,
+     null
+    ]
+   },
+   "output": {
+    "list": {
+     "games": [
+      {
+       "id": "3fa9c0d1e2b4",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:00:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:00:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "p1",
+         "displayName": "ann",
+         "connectCode": "ANN#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        },
+        {
+         "uid": "p2",
+         "displayName": "bob",
+         "connectCode": "BOB#2",
+         "characterId": 9,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ],
+       "build": "mymod"
+      },
+      {
+       "id": "bbbbbbbbbbbb",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:05:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:05:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "p1",
+         "displayName": "ann",
+         "connectCode": "ANN#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        },
+        {
+         "uid": "p2",
+         "displayName": "bob",
+         "connectCode": "BOB#2",
+         "characterId": 9,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ]
+      },
+      {
+       "id": "cccccccccccc",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:06:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:06:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+         "displayName": "me",
+         "connectCode": "ME#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa,2,"
+    ]
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/live?builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    }
+   ],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_list",
+   "payload": {
+    "uid": true
+   },
+   "output": {
+    "list": {
+     "games": [
+      {
+       "id": "3fa9c0d1e2b4",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:00:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:00:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "p1",
+         "displayName": "ann",
+         "connectCode": "ANN#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        },
+        {
+         "uid": "p2",
+         "displayName": "bob",
+         "connectCode": "BOB#2",
+         "characterId": 9,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ],
+       "build": "mymod"
+      },
+      {
+       "id": "bbbbbbbbbbbb",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:05:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:05:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "p1",
+         "displayName": "ann",
+         "connectCode": "ANN#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        },
+        {
+         "uid": "p2",
+         "displayName": "bob",
+         "connectCode": "BOB#2",
+         "characterId": 9,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ]
+      },
+      {
+       "id": "cccccccccccc",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:06:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:06:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+         "displayName": "me",
+         "connectCode": "ME#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "true"
+    ]
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/live?builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    }
+   ],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_list",
+   "payload": {
+    "uid": {
+     "$ppo": "number",
+     "v": "NaN"
+    }
+   },
+   "output": {
+    "list": {
+     "games": [
+      {
+       "id": "3fa9c0d1e2b4",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:00:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:00:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "p1",
+         "displayName": "ann",
+         "connectCode": "ANN#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        },
+        {
+         "uid": "p2",
+         "displayName": "bob",
+         "connectCode": "BOB#2",
+         "characterId": 9,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ],
+       "build": "mymod"
+      },
+      {
+       "id": "bbbbbbbbbbbb",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:05:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:05:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "p1",
+         "displayName": "ann",
+         "connectCode": "ANN#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        },
+        {
+         "uid": "p2",
+         "displayName": "bob",
+         "connectCode": "BOB#2",
+         "characterId": 9,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ]
+      },
+      {
+       "id": "cccccccccccc",
+       "mode": "direct",
+       "room": null,
+       "isTeams": false,
+       "startedAt": "2026-10-14T01:06:00Z",
+       "spectators": 2,
+       "game": {
+        "number": 1,
+        "place": 1,
+        "startedAt": "2026-10-14T01:06:00Z",
+        "stageId": 3,
+        "state": "playing"
+       },
+       "players": [
+        {
+         "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+         "displayName": "me",
+         "connectCode": "ME#1",
+         "characterId": 2,
+         "costume": 0,
+         "teamId": null,
+         "wins": 0
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "NaN"
+    ]
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/live?builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    }
+   ],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_list",
+   "payload": {
+    "uid": {
+     "$ppo": "bigint",
+     "v": "12"
+    }
+   },
+   "output": {
+    "error": "TypeError: Do not know how to serialize a BigInt"
+   },
+   "events": [],
+   "calls": [
+    [
+     "sessionToken",
+     "12"
+    ]
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/live?builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    }
+   ],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_setAutoPlay",
+   "payload": {
+    "on": false,
+    "extra": {
+     "$ppo": "bigint",
+     "v": "1"
+    }
+   },
+   "output": {
+    "error": "TypeError: Do not know how to serialize a BigInt"
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false,
+       "message": "Dolphin could not start."
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "begin",
+   "channel": "spectate_watch",
+   "payload": {
+    "uid": 7,
+    "stream": "cccccccccccc"
+   },
+   "output": null,
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "connecting",
+       "stream": "cccccccccccc",
+       "entry": {
+        "id": "cccccccccccc",
+        "mode": "direct",
+        "room": null,
+        "isTeams": false,
+        "startedAt": "2026-10-14T01:06:00Z",
+        "spectators": 2,
+        "game": {
+         "number": 1,
+         "place": 1,
+         "startedAt": "2026-10-14T01:06:00Z",
+         "stageId": 3,
+         "state": "playing"
+        },
+        "players": [
+         {
+          "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "displayName": "me",
+          "connectCode": "ME#1",
+          "characterId": 2,
+          "costume": 0,
+          "teamId": null,
+          "wins": 0
+         }
+        ]
+       },
+       "spectators": 2,
+       "autoPlay": false,
+       "waitingForGame": false,
+       "message": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "sessionToken",
+     "7"
+    ],
+    [
+     "spectateDir"
+    ],
+    [
+     "sessionToken",
+     "7"
+    ],
+    [
+     "getDisableChat"
+    ],
+    [
+     "netplayOnlineDir"
+    ],
+    [
+     "writePlaybackChat",
+     "playback",
+     {
+      "stream": "cccccccccccc",
+      "you": 7,
+      "over": false,
+      "count": 2,
+      "spectators": [],
+      "lines": [],
+      "hidden": [
+       "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+      ],
+      "done": {
+       "run": "run-1",
+       "seq": 4
+      }
+     }
+    ]
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/live?builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    },
+    {
+     "line": "GET /v1/live/cccccccccccc/watch?game=1&chunk=0&builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "Accept: text/event-stream",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    }
+   ],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_stop",
+   "payload": {},
+   "output": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false,
+       "message": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "writePlaybackChat",
+     "playback",
+     null
+    ]
+   ],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "finish",
+   "output": {
+    "result": {
+     "ok": false,
+     "message": "Stopped."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "begin",
+   "channel": "spectate_watch",
+   "payload": {
+    "stream": "cccccccccccc"
+   },
+   "output": null,
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "connecting",
+       "stream": "cccccccccccc",
+       "entry": {
+        "id": "cccccccccccc",
+        "mode": "direct",
+        "room": null,
+        "isTeams": false,
+        "startedAt": "2026-10-14T01:06:00Z",
+        "spectators": 2,
+        "game": {
+         "number": 1,
+         "place": 1,
+         "startedAt": "2026-10-14T01:06:00Z",
+         "stageId": 3,
+         "state": "playing"
+        },
+        "players": [
+         {
+          "uid": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          "displayName": "me",
+          "connectCode": "ME#1",
+          "characterId": 2,
+          "costume": 0,
+          "teamId": null,
+          "wins": 0
+         }
+        ]
+       },
+       "spectators": 2,
+       "autoPlay": false,
+       "waitingForGame": false,
+       "message": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "sessionToken",
+     "undefined"
+    ],
+    [
+     "spectateDir"
+    ],
+    [
+     "sessionToken",
+     "undefined"
+    ],
+    [
+     "getDisableChat"
+    ],
+    [
+     "netplayOnlineDir"
+    ],
+    [
+     "writePlaybackChat",
+     "playback",
+     {
+      "stream": "cccccccccccc",
+      "over": false,
+      "count": 2,
+      "spectators": [],
+      "lines": [],
+      "hidden": [
+       "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+      ],
+      "done": {
+       "run": "run-1",
+       "seq": 4
+      }
+     }
+    ]
+   ],
+   "requests": [
+    {
+     "line": "GET /v1/live?builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept: */*",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    },
+    {
+     "line": "GET /v1/live/cccccccccccc/watch?game=1&chunk=0&builds=1 HTTP/1.1",
+     "headers": [
+      "host: 127.0.0.1:4321",
+      "connection: keep-alive",
+      "Authorization: Bearer token-of-the-session",
+      "Accept: text/event-stream",
+      "User-Agent: brawl-online-launcher/0.1.0",
+      "accept-language: *",
+      "sec-fetch-mode: cors",
+      "accept-encoding: gzip, deflate"
+     ],
+     "body": ""
+    }
+   ],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_stop",
+   "payload": {},
+   "output": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false,
+       "message": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [
+    [
+     "writePlaybackChat",
+     "playback",
+     null
+    ]
+   ],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "finish",
+   "output": {
+    "result": {
+     "ok": false,
+     "message": "Stopped."
+    }
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_list",
+   "payload": null,
+   "output": {
+    "error": "TypeError: Cannot destructure property 'uid' of 'undefined' as it is undefined."
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_watch",
+   "payload": null,
+   "output": {
+    "error": "TypeError: Cannot destructure property 'uid' of 'undefined' as it is undefined."
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_setAutoPlay",
+   "payload": null,
+   "output": {
+    "error": "TypeError: Cannot destructure property 'on' of 'undefined' as it is undefined."
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_setAutoPlayGames",
+   "payload": null,
+   "output": {
+    "error": "TypeError: Cannot destructure property 'games' of 'undefined' as it is undefined."
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_stop",
+   "payload": null,
+   "output": {
+    "success": true
+   },
+   "events": [
+    [
+     "spectate_stateChanged",
+     {
+      "state": {
+       "status": "idle",
+       "stream": null,
+       "entry": null,
+       "spectators": 0,
+       "autoPlay": false,
+       "waitingForGame": false,
+       "message": {
+        "$ppo": "undefined"
+       }
+      }
+     }
+    ]
+   ],
+   "calls": [],
+   "requests": [],
+   "log": []
+  },
+  {
+   "op": "invoke",
+   "channel": "spectate_getState",
+   "payload": null,
+   "output": {
+    "state": {
+     "status": "idle",
+     "stream": null,
+     "entry": null,
+     "spectators": 0,
+     "autoPlay": false,
+     "waitingForGame": false,
+     "message": {
+      "$ppo": "undefined"
+     }
+    }
+   },
+   "events": [],
+   "calls": [],
+   "requests": [],
+   "log": []
+  }
+ ]
+}

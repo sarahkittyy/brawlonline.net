@@ -1,7 +1,7 @@
 import type { ModBuildCodes, ModCode } from "./types";
 
-/** The rules a room's codes keep (docs/design/room-codes.md), shared by the launcher's main process
- * and the Codes dialog: what Dolphin runs, and what fits a room. */
+/** The rules a room's codes keep (docs/design/room-codes.md), for the Codes dialog: what Dolphin runs,
+ * and what fits a room. The app keeps the same rules (dolphin_mods' code_rules.rs). */
 
 /** How many Gecko code lines Dolphin fits in the game's RAM: its code list goes between the code
  * handler (Sys/codehandler.bin, 2880 bytes from 0x80001800) and 0x80003000, 8 bytes a line

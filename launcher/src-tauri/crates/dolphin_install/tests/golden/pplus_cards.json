@@ -1,0 +1,1828 @@
+{
+ "clock": 1790858096789,
+ "steps": [
+  {
+   "name": "cards",
+   "tree": [
+    {
+     "path": "full.raw",
+     "size": 34336768,
+     "sha256": "5226a5585642dd8a5ac95e090ea90b069488a40bb668c46bfadf84f750c242ac"
+    },
+    {
+     "path": "garbage.raw",
+     "size": 4096,
+     "sha256": "27133c7d2f4b906b2dfd25bf9577e9ebe6ff96d33b90274711fefa57258a44ee"
+    },
+    {
+     "path": "new.raw",
+     "size": 35385344,
+     "sha256": "8c1fa1b088d084fb08503c45f00f134203dfcdf948d2fadf16f4ba33ea3accf1"
+    },
+    {
+     "path": "old.raw",
+     "size": 34336768,
+     "sha256": "6b86e58e0f5913ea8a685b652e3be81174b893e940ac38b64875ffa91a7951f7"
+    },
+    {
+     "path": "other.raw",
+     "size": 34336768,
+     "sha256": "2654d5bf8ed95293d546deba68102bb999c16f4a2f0ff374a4953f6d2ca45dfb"
+    }
+   ]
+  },
+  {
+   "name": "updates",
+   "update": {
+    "from": "v1.0.0",
+    "to": "v1.0.1",
+    "probe": {
+     "path": "/Project+/NETPLAY.GCT",
+     "from": "12722e06930f5221e058bd0d1d7e3d34c0dd08dd7818a74be17d737e86b5d0a2",
+     "to": "3508d65a37d5f51d4270cfcd60873b58e9e89dd91be352ee18b10b51ebf69dca"
+    },
+    "write": [
+     {
+      "path": "/Project+/NETPLAY.GCT",
+      "sha256": "3508d65a37d5f51d4270cfcd60873b58e9e89dd91be352ee18b10b51ebf69dca"
+     },
+     {
+      "path": "/Project+/pf/fighter/mario/FitMario00.pac",
+      "sha256": "39307436fc414832d1300647a8e9d79abae8a7ff1a15cf4e2731dd610d836105"
+     },
+     {
+      "path": "/Project+/pf/stage/Nouvelle scène/Ünïcode Stâge.pac",
+      "sha256": "53a327f537365bdf6f35a82a197aaafeb33c544e498bdd52b612b26ef231ffc0"
+     },
+     {
+      "path": "/Project+/codes/RSBE01.gct",
+      "sha256": "8c4577cc0320dedf0cc8a8d1d6af693f842dca9c9b893c2223989d3b64213ada"
+     }
+    ],
+    "remove": [
+     "/Project+/pf/sound/old song.brstm",
+     "/Project+/never there.txt"
+    ]
+   },
+   "wrongHash": {
+    "from": "v1.0.0",
+    "to": "v1.0.1",
+    "probe": {
+     "path": "/Project+/NETPLAY.GCT",
+     "from": "12722e06930f5221e058bd0d1d7e3d34c0dd08dd7818a74be17d737e86b5d0a2",
+     "to": "3508d65a37d5f51d4270cfcd60873b58e9e89dd91be352ee18b10b51ebf69dca"
+    },
+    "write": [
+     {
+      "path": "/Project+/NETPLAY.GCT",
+      "sha256": "3508d65a37d5f51d4270cfcd60873b58e9e89dd91be352ee18b10b51ebf69dca"
+     },
+     {
+      "path": "/Project+/pf/fighter/mario/FitMario00.pac",
+      "sha256": "39307436fc414832d1300647a8e9d79abae8a7ff1a15cf4e2731dd610d836105"
+     },
+     {
+      "path": "/Project+/pf/stage/Nouvelle scène/Ünïcode Stâge.pac",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+     }
+    ],
+    "remove": [
+     "/Project+/pf/sound/old song.brstm",
+     "/Project+/never there.txt"
+    ]
+   },
+   "missingFile": {
+    "from": "v1.0.0",
+    "to": "v1.0.1",
+    "probe": {
+     "path": "/Project+/NETPLAY.GCT",
+     "from": "12722e06930f5221e058bd0d1d7e3d34c0dd08dd7818a74be17d737e86b5d0a2",
+     "to": "3508d65a37d5f51d4270cfcd60873b58e9e89dd91be352ee18b10b51ebf69dca"
+    },
+    "write": [
+     {
+      "path": "/Project+/NETPLAY.GCT",
+      "sha256": "3508d65a37d5f51d4270cfcd60873b58e9e89dd91be352ee18b10b51ebf69dca"
+     },
+     {
+      "path": "/Project+/pf/fighter/mario/FitMario00.pac",
+      "sha256": "39307436fc414832d1300647a8e9d79abae8a7ff1a15cf4e2731dd610d836105"
+     },
+     {
+      "path": "/Project+/pf/stage/Nouvelle scène/Ünïcode Stâge.pac",
+      "sha256": "53a327f537365bdf6f35a82a197aaafeb33c544e498bdd52b612b26ef231ffc0"
+     },
+     {
+      "path": "/Project+/codes/RSBE01.gct",
+      "sha256": "8c4577cc0320dedf0cc8a8d1d6af693f842dca9c9b893c2223989d3b64213ada"
+     },
+     {
+      "path": "/Project+/not on the new card.bin",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+     }
+    ],
+    "remove": [
+     "/Project+/pf/sound/old song.brstm",
+     "/Project+/never there.txt"
+    ]
+   }
+  },
+  {
+   "name": "updated",
+   "result": "updated",
+   "logs": [
+    "Updated <root>\\runs\\updated\\sd.raw from Project+ v1.0.0 to v1.0.1: 4 files written, 1 removed"
+   ],
+   "progress": [
+    [
+     0,
+     34354968
+    ],
+    [
+     8388608,
+     34354968
+    ],
+    [
+     16777216,
+     34354968
+    ],
+    [
+     25165824,
+     34354968
+    ],
+    [
+     33554432,
+     34354968
+    ],
+    [
+     34336768,
+     34354968
+    ],
+    [
+     34339868,
+     34354968
+    ],
+    [
+     34351868,
+     34354968
+    ],
+    [
+     34354368,
+     34354968
+    ],
+    [
+     34354968,
+     34354968
+    ]
+   ],
+   "beforeWrite": [
+    {
+     "card": "<root>\\runs\\updated\\sd.raw",
+     "paths": [
+      "/Project+/NETPLAY.GCT",
+      "/Project+/pf/fighter/mario/FitMario00.pac",
+      "/Project+/pf/stage/Nouvelle scène/Ünïcode Stâge.pac",
+      "/Project+/codes/RSBE01.gct",
+      "/Project+/pf/sound/old song.brstm",
+      "/Project+/never there.txt"
+     ],
+     "update": {
+      "from": "v1.0.0",
+      "to": "v1.0.1"
+     },
+     "cardSha256": "6b86e58e0f5913ea8a685b652e3be81174b893e940ac38b64875ffa91a7951f7"
+    }
+   ],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "size": 34336768,
+     "sha256": "3527951aa8ca98747330e221dd88fd2de2abc1be31f5f3e48c92a7531e93c1c2"
+    }
+   ],
+   "release": "to"
+  },
+  {
+   "name": "already current",
+   "result": "current",
+   "logs": [],
+   "progress": [],
+   "beforeWrite": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "size": 34336768,
+     "sha256": "3527951aa8ca98747330e221dd88fd2de2abc1be31f5f3e48c92a7531e93c1c2"
+    }
+   ],
+   "release": "to"
+  },
+  {
+   "name": "on neither",
+   "result": "other",
+   "logs": [
+    "<root>\\runs\\on-neither\\sd.raw is on neither Project+ v1.0.0 nor v1.0.1; it is left as it is"
+   ],
+   "progress": [],
+   "beforeWrite": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "size": 34336768,
+     "sha256": "2654d5bf8ed95293d546deba68102bb999c16f4a2f0ff374a4953f6d2ca45dfb"
+    }
+   ],
+   "release": "other"
+  },
+  {
+   "name": "unreadable",
+   "result": "other",
+   "logs": [
+    "<root>\\runs\\unreadable\\sd.raw is on neither Project+ v1.0.0 nor v1.0.1; it is left as it is"
+   ],
+   "progress": [],
+   "beforeWrite": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "size": 4096,
+     "sha256": "27133c7d2f4b906b2dfd25bf9577e9ebe6ff96d33b90274711fefa57258a44ee"
+    }
+   ],
+   "release": "other"
+  },
+  {
+   "name": "no card",
+   "result": "other",
+   "logs": [
+    "<root>\\runs\\no-card\\sd.raw is on neither Project+ v1.0.0 nor v1.0.1; it is left as it is"
+   ],
+   "progress": [],
+   "beforeWrite": [],
+   "tree": [],
+   "release": "other"
+  },
+  {
+   "name": "beforeWrite fails",
+   "result": "updated",
+   "logs": [
+    "Keeping v1.0.0's files failed: could not keep them",
+    "Updated <root>\\runs\\beforeWrite-fails\\sd.raw from Project+ v1.0.0 to v1.0.1: 4 files written, 1 removed"
+   ],
+   "progress": [
+    [
+     0,
+     34354968
+    ],
+    [
+     8388608,
+     34354968
+    ],
+    [
+     16777216,
+     34354968
+    ],
+    [
+     25165824,
+     34354968
+    ],
+    [
+     33554432,
+     34354968
+    ],
+    [
+     34336768,
+     34354968
+    ],
+    [
+     34339868,
+     34354968
+    ],
+    [
+     34351868,
+     34354968
+    ],
+    [
+     34354368,
+     34354968
+    ],
+    [
+     34354968,
+     34354968
+    ]
+   ],
+   "beforeWrite": [
+    {
+     "card": "<root>\\runs\\beforeWrite-fails\\sd.raw",
+     "paths": [
+      "/Project+/NETPLAY.GCT",
+      "/Project+/pf/fighter/mario/FitMario00.pac",
+      "/Project+/pf/stage/Nouvelle scène/Ünïcode Stâge.pac",
+      "/Project+/codes/RSBE01.gct",
+      "/Project+/pf/sound/old song.brstm",
+      "/Project+/never there.txt"
+     ],
+     "update": {
+      "from": "v1.0.0",
+      "to": "v1.0.1"
+     },
+     "cardSha256": "6b86e58e0f5913ea8a685b652e3be81174b893e940ac38b64875ffa91a7951f7"
+    }
+   ],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "size": 34336768,
+     "sha256": "3527951aa8ca98747330e221dd88fd2de2abc1be31f5f3e48c92a7531e93c1c2"
+    }
+   ],
+   "release": "to"
+  },
+  {
+   "name": "a wrong source file",
+   "error": {
+    "class": "Error",
+    "message": "Project+ v1.0.1's /Project+/pf/stage/Nouvelle scène/Ünïcode Stâge.pac is not the expected file",
+    "code": null
+   },
+   "logs": [],
+   "progress": [],
+   "beforeWrite": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "size": 34336768,
+     "sha256": "6b86e58e0f5913ea8a685b652e3be81174b893e940ac38b64875ffa91a7951f7"
+    }
+   ],
+   "release": "from"
+  },
+  {
+   "name": "a file the source lacks",
+   "error": {
+    "class": "Error",
+    "message": "FAT: no such file: /Project+/not on the new card.bin",
+    "code": null
+   },
+   "logs": [],
+   "progress": [],
+   "beforeWrite": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "size": 34336768,
+     "sha256": "6b86e58e0f5913ea8a685b652e3be81174b893e940ac38b64875ffa91a7951f7"
+    }
+   ],
+   "release": "from"
+  },
+  {
+   "name": "no source card",
+   "error": {
+    "class": "Error",
+    "message": "ENOENT: no such file or directory, open '<root>\\cards\\none.raw'",
+    "code": "ENOENT"
+   },
+   "logs": [],
+   "progress": [],
+   "beforeWrite": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "size": 34336768,
+     "sha256": "6b86e58e0f5913ea8a685b652e3be81174b893e940ac38b64875ffa91a7951f7"
+    }
+   ],
+   "release": "from"
+  },
+  {
+   "name": "source unreadable",
+   "error": {
+    "class": "Error",
+    "message": "FAT: no MBR or boot sector signature",
+    "code": null
+   },
+   "logs": [],
+   "progress": [],
+   "beforeWrite": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "size": 34336768,
+     "sha256": "6b86e58e0f5913ea8a685b652e3be81174b893e940ac38b64875ffa91a7951f7"
+    }
+   ],
+   "release": "from"
+  },
+  {
+   "name": "a full card",
+   "error": {
+    "class": "FatError",
+    "message": "the SD card image is full",
+    "code": null
+   },
+   "logs": [],
+   "progress": [
+    [
+     0,
+     34354968
+    ],
+    [
+     8388608,
+     34354968
+    ],
+    [
+     16777216,
+     34354968
+    ],
+    [
+     25165824,
+     34354968
+    ],
+    [
+     33554432,
+     34354968
+    ],
+    [
+     34336768,
+     34354968
+    ],
+    [
+     34339868,
+     34354968
+    ],
+    [
+     34351868,
+     34354968
+    ]
+   ],
+   "beforeWrite": [],
+   "tree": [
+    {
+     "path": "sd.raw",
+     "size": 34336768,
+     "sha256": "5226a5585642dd8a5ac95e090ea90b069488a40bb668c46bfadf84f750c242ac"
+    }
+   ],
+   "release": "from"
+  },
+  {
+   "name": "cardRelease old.raw",
+   "release": "from"
+  },
+  {
+   "name": "cardRelease new.raw",
+   "release": "to"
+  },
+  {
+   "name": "cardRelease other.raw",
+   "release": "other"
+  },
+  {
+   "name": "cardRelease garbage.raw",
+   "release": "other"
+  },
+  {
+   "name": "cardRelease full.raw",
+   "release": "from"
+  },
+  {
+   "name": "cardRelease none.raw",
+   "release": "other"
+  },
+  {
+   "name": "cardUpdateTo",
+   "real": {
+    "from": "v3.2.0",
+    "to": "v3.2.1",
+    "probe": {
+     "path": "/Project+/NETPLAY.GCT",
+     "from": "dae3a5218b1516c5cf7c6f6d261274029f970b927c115eb010fc1dd85086883a",
+     "to": "be11a32696e6c5e6b4dde6351eddde251d2cec468dc2a801bd6a50d0d9ec2b58"
+    },
+    "write": 134,
+    "remove": [
+     "/Project+/pf/plugins/Physics.rel",
+     "/apps/project+/boot.dol",
+     "/apps/project+/icon.png",
+     "/apps/project+/loader.dol",
+     "/apps/project+/meta.xml",
+     "/apps/project+/textures.tpl",
+     "/apps/project+_alt_usb/boot.dol",
+     "/apps/project+_alt_usb/icon.png",
+     "/apps/project+_alt_usb/meta.xml",
+     "/private/wii/app/RSBE/hackless.elf",
+     "/private/wii/app/RSBE/project+.txt",
+     "/private/wii/app/RSBE/st/st_260626_1103.bin"
+    ]
+   },
+   "none": null,
+   "count": 1
+  },
+  {
+   "name": "made-up builds",
+   "builds": [
+    {
+     "release": "v2.0.0",
+     "publishedAt": "2025-01-02T00:00:00Z",
+     "netplayGct": "61ff14f1d9f40b8540babed4a26465c93680843c55976101b3b62dcacdcebade",
+     "infoVersion": "2.0"
+    },
+    {
+     "release": "v2.0.0-x",
+     "publishedAt": "2024-12-01T00:00:00Z",
+     "netplayGct": "61ff14f1d9f40b8540babed4a26465c93680843c55976101b3b62dcacdcebade",
+     "infoVersion": "2.0"
+    },
+    {
+     "release": "v3.2.0",
+     "publishedAt": "2026-01-01T00:00:00Z",
+     "netplayGct": "84623df5949094bd527d31eae375ce047f309c779880dd37215f07e9d2860fc9",
+     "infoVersion": "3.2"
+    },
+    {
+     "release": "v3.2.1",
+     "publishedAt": "2026-03-01T00:00:00Z",
+     "netplayGct": "496dbc3df429f7433b28c12c37e88cc99042844b1edd90107d9868bbf640610d",
+     "infoVersion": "3.2"
+    }
+   ]
+  },
+  {
+   "name": "otherProjectPlusBuild a release's own, older v3.2.1",
+   "card": 0,
+   "release": "v3.2.1",
+   "result": "v2.0.0-x"
+  },
+  {
+   "name": "otherProjectPlusBuild a release's own, older v2.0.0",
+   "card": 0,
+   "release": "v2.0.0",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild a release's own, older v9.9.9",
+   "card": 0,
+   "release": "v9.9.9",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild a release's own, older, real builds",
+   "card": 0,
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild the release's own v3.2.1",
+   "card": 1,
+   "release": "v3.2.1",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild the release's own v2.0.0",
+   "card": 1,
+   "release": "v2.0.0",
+   "result": "v3.2.1"
+  },
+  {
+   "name": "otherProjectPlusBuild the release's own v9.9.9",
+   "card": 1,
+   "release": "v9.9.9",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild the release's own, real builds",
+   "card": 1,
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild another release's v3.2.1",
+   "card": 2,
+   "release": "v3.2.1",
+   "result": "v3.2.0"
+  },
+  {
+   "name": "otherProjectPlusBuild another release's v2.0.0",
+   "card": 2,
+   "release": "v2.0.0",
+   "result": "v3.2.0"
+  },
+  {
+   "name": "otherProjectPlusBuild another release's v9.9.9",
+   "card": 2,
+   "release": "v9.9.9",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild another release's, real builds",
+   "card": 2,
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info older v3.2.1",
+   "card": 3,
+   "release": "v3.2.1",
+   "result": "v3.1"
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info older v2.0.0",
+   "card": 3,
+   "release": "v2.0.0",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info older v9.9.9",
+   "card": 3,
+   "release": "v9.9.9",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info older, real builds",
+   "card": 3,
+   "result": "v3.1"
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info same v3.2.1",
+   "card": 4,
+   "release": "v3.2.1",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info same v2.0.0",
+   "card": 4,
+   "release": "v2.0.0",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info same v9.9.9",
+   "card": 4,
+   "release": "v9.9.9",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info same, real builds",
+   "card": 4,
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info newer v3.2.1",
+   "card": 5,
+   "release": "v3.2.1",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info newer v2.0.0",
+   "card": 5,
+   "release": "v2.0.0",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info newer v9.9.9",
+   "card": 5,
+   "release": "v9.9.9",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info newer, real builds",
+   "card": 5,
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info with v v3.2.1",
+   "card": 6,
+   "release": "v3.2.1",
+   "result": "v3.0.5"
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info with v v2.0.0",
+   "card": 6,
+   "release": "v2.0.0",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info with v v9.9.9",
+   "card": 6,
+   "release": "v9.9.9",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info with v, real builds",
+   "card": 6,
+   "result": "v3.0.5"
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, no info v3.2.1",
+   "card": 7,
+   "release": "v3.2.1",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, no info v2.0.0",
+   "card": 7,
+   "release": "v2.0.0",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, no info v9.9.9",
+   "card": 7,
+   "release": "v9.9.9",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, no info, real builds",
+   "card": 7,
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info without version v3.2.1",
+   "card": 8,
+   "release": "v3.2.1",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info without version v2.0.0",
+   "card": 8,
+   "release": "v2.0.0",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info without version v9.9.9",
+   "card": 8,
+   "release": "v9.9.9",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild own codes, info without version, real builds",
+   "card": 8,
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild no NETPLAY.GCT v3.2.1",
+   "card": 9,
+   "release": "v3.2.1",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild no NETPLAY.GCT v2.0.0",
+   "card": 9,
+   "release": "v2.0.0",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild no NETPLAY.GCT v9.9.9",
+   "card": 9,
+   "release": "v9.9.9",
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild no NETPLAY.GCT, real builds",
+   "card": 9,
+   "result": null
+  },
+  {
+   "name": "otherProjectPlusBuild unreadable",
+   "result": null
+  },
+  {
+   "name": "PPLUS_BUILDS",
+   "count": 10,
+   "first": {
+    "release": "v3.1.2-mainline-beta.1",
+    "publishedAt": "2025-06-15",
+    "netplayGct": "7d6bec15493cec97abd79f94acb693a4bc26b4de34ea777ad21233b17288f3f4",
+    "infoVersion": "3.1.2"
+   },
+   "last": {
+    "release": "v3.2.1b",
+    "publishedAt": "2026-10-21",
+    "netplayGct": "be11a32696e6c5e6b4dde6351eddde251d2cec468dc2a801bd6a50d0d9ec2b58",
+    "infoVersion": "3.2"
+   }
+  },
+  {
+   "name": "readInfoVersion",
+   "cases": [
+    {
+     "xml": "<version>3.2</version>",
+     "version": "3.2"
+    },
+    {
+     "xml": "<VERSION>\n  3.2.1  \n</VERSION>",
+     "version": "3.2.1"
+    },
+    {
+     "xml": "<version></version>",
+     "version": null
+    },
+    {
+     "xml": "<version>3 2</version>",
+     "version": null
+    },
+    {
+     "xml": "<version>v3.1.5-2601</version><version>9</version>",
+     "version": "v3.1.5-2601"
+    },
+    {
+     "xml": "<versions>1</versions>",
+     "version": null
+    },
+    {
+     "xml": "<version>ünï</version>",
+     "version": "ünï"
+    },
+    {
+     "xml": "﻿<version>2.0</version>",
+     "version": "2.0"
+    },
+    {
+     "xml": "",
+     "version": null
+    }
+   ]
+  },
+  {
+   "name": "compareVersions",
+   "cases": [
+    {
+     "a": "3.1.5",
+     "b": "3.1.5",
+     "order": 0
+    },
+    {
+     "a": "3.1.5",
+     "b": "v3.1.5",
+     "order": 0
+    },
+    {
+     "a": "3.1.5",
+     "b": "V3.2",
+     "order": -1
+    },
+    {
+     "a": "3.1.5",
+     "b": "3.2.0",
+     "order": -1
+    },
+    {
+     "a": "3.1.5",
+     "b": "3.10",
+     "order": -1
+    },
+    {
+     "a": "3.1.5",
+     "b": "3.9.9",
+     "order": -1
+    },
+    {
+     "a": "3.1.5",
+     "b": "v3.1.5-2601",
+     "order": -1
+    },
+    {
+     "a": "3.1.5",
+     "b": "3.1.5-2512",
+     "order": -1
+    },
+    {
+     "a": "3.1.5",
+     "b": "x",
+     "order": 1
+    },
+    {
+     "a": "3.1.5",
+     "b": "",
+     "order": 1
+    },
+    {
+     "a": "3.1.5",
+     "b": "3..1",
+     "order": 1
+    },
+    {
+     "a": "3.1.5",
+     "b": "3.1a",
+     "order": 1
+    },
+    {
+     "a": "3.1.5",
+     "b": "-1",
+     "order": 1
+    },
+    {
+     "a": "3.1.5",
+     "b": "4",
+     "order": -1
+    },
+    {
+     "a": "v3.1.5",
+     "b": "3.1.5",
+     "order": 0
+    },
+    {
+     "a": "v3.1.5",
+     "b": "v3.1.5",
+     "order": 0
+    },
+    {
+     "a": "v3.1.5",
+     "b": "V3.2",
+     "order": -1
+    },
+    {
+     "a": "v3.1.5",
+     "b": "3.2.0",
+     "order": -1
+    },
+    {
+     "a": "v3.1.5",
+     "b": "3.10",
+     "order": -1
+    },
+    {
+     "a": "v3.1.5",
+     "b": "3.9.9",
+     "order": -1
+    },
+    {
+     "a": "v3.1.5",
+     "b": "v3.1.5-2601",
+     "order": -1
+    },
+    {
+     "a": "v3.1.5",
+     "b": "3.1.5-2512",
+     "order": -1
+    },
+    {
+     "a": "v3.1.5",
+     "b": "x",
+     "order": 1
+    },
+    {
+     "a": "v3.1.5",
+     "b": "",
+     "order": 1
+    },
+    {
+     "a": "v3.1.5",
+     "b": "3..1",
+     "order": 1
+    },
+    {
+     "a": "v3.1.5",
+     "b": "3.1a",
+     "order": 1
+    },
+    {
+     "a": "v3.1.5",
+     "b": "-1",
+     "order": 1
+    },
+    {
+     "a": "v3.1.5",
+     "b": "4",
+     "order": -1
+    },
+    {
+     "a": "V3.2",
+     "b": "3.1.5",
+     "order": 1
+    },
+    {
+     "a": "V3.2",
+     "b": "v3.1.5",
+     "order": 1
+    },
+    {
+     "a": "V3.2",
+     "b": "V3.2",
+     "order": 0
+    },
+    {
+     "a": "V3.2",
+     "b": "3.2.0",
+     "order": 0
+    },
+    {
+     "a": "V3.2",
+     "b": "3.10",
+     "order": -1
+    },
+    {
+     "a": "V3.2",
+     "b": "3.9.9",
+     "order": -1
+    },
+    {
+     "a": "V3.2",
+     "b": "v3.1.5-2601",
+     "order": 1
+    },
+    {
+     "a": "V3.2",
+     "b": "3.1.5-2512",
+     "order": 1
+    },
+    {
+     "a": "V3.2",
+     "b": "x",
+     "order": 1
+    },
+    {
+     "a": "V3.2",
+     "b": "",
+     "order": 1
+    },
+    {
+     "a": "V3.2",
+     "b": "3..1",
+     "order": 1
+    },
+    {
+     "a": "V3.2",
+     "b": "3.1a",
+     "order": 1
+    },
+    {
+     "a": "V3.2",
+     "b": "-1",
+     "order": 1
+    },
+    {
+     "a": "V3.2",
+     "b": "4",
+     "order": -1
+    },
+    {
+     "a": "3.2.0",
+     "b": "3.1.5",
+     "order": 1
+    },
+    {
+     "a": "3.2.0",
+     "b": "v3.1.5",
+     "order": 1
+    },
+    {
+     "a": "3.2.0",
+     "b": "V3.2",
+     "order": 0
+    },
+    {
+     "a": "3.2.0",
+     "b": "3.2.0",
+     "order": 0
+    },
+    {
+     "a": "3.2.0",
+     "b": "3.10",
+     "order": -1
+    },
+    {
+     "a": "3.2.0",
+     "b": "3.9.9",
+     "order": -1
+    },
+    {
+     "a": "3.2.0",
+     "b": "v3.1.5-2601",
+     "order": 1
+    },
+    {
+     "a": "3.2.0",
+     "b": "3.1.5-2512",
+     "order": 1
+    },
+    {
+     "a": "3.2.0",
+     "b": "x",
+     "order": 1
+    },
+    {
+     "a": "3.2.0",
+     "b": "",
+     "order": 1
+    },
+    {
+     "a": "3.2.0",
+     "b": "3..1",
+     "order": 1
+    },
+    {
+     "a": "3.2.0",
+     "b": "3.1a",
+     "order": 1
+    },
+    {
+     "a": "3.2.0",
+     "b": "-1",
+     "order": 1
+    },
+    {
+     "a": "3.2.0",
+     "b": "4",
+     "order": -1
+    },
+    {
+     "a": "3.10",
+     "b": "3.1.5",
+     "order": 1
+    },
+    {
+     "a": "3.10",
+     "b": "v3.1.5",
+     "order": 1
+    },
+    {
+     "a": "3.10",
+     "b": "V3.2",
+     "order": 1
+    },
+    {
+     "a": "3.10",
+     "b": "3.2.0",
+     "order": 1
+    },
+    {
+     "a": "3.10",
+     "b": "3.10",
+     "order": 0
+    },
+    {
+     "a": "3.10",
+     "b": "3.9.9",
+     "order": 1
+    },
+    {
+     "a": "3.10",
+     "b": "v3.1.5-2601",
+     "order": 1
+    },
+    {
+     "a": "3.10",
+     "b": "3.1.5-2512",
+     "order": 1
+    },
+    {
+     "a": "3.10",
+     "b": "x",
+     "order": 1
+    },
+    {
+     "a": "3.10",
+     "b": "",
+     "order": 1
+    },
+    {
+     "a": "3.10",
+     "b": "3..1",
+     "order": 1
+    },
+    {
+     "a": "3.10",
+     "b": "3.1a",
+     "order": 1
+    },
+    {
+     "a": "3.10",
+     "b": "-1",
+     "order": 1
+    },
+    {
+     "a": "3.10",
+     "b": "4",
+     "order": -1
+    },
+    {
+     "a": "3.9.9",
+     "b": "3.1.5",
+     "order": 1
+    },
+    {
+     "a": "3.9.9",
+     "b": "v3.1.5",
+     "order": 1
+    },
+    {
+     "a": "3.9.9",
+     "b": "V3.2",
+     "order": 1
+    },
+    {
+     "a": "3.9.9",
+     "b": "3.2.0",
+     "order": 1
+    },
+    {
+     "a": "3.9.9",
+     "b": "3.10",
+     "order": -1
+    },
+    {
+     "a": "3.9.9",
+     "b": "3.9.9",
+     "order": 0
+    },
+    {
+     "a": "3.9.9",
+     "b": "v3.1.5-2601",
+     "order": 1
+    },
+    {
+     "a": "3.9.9",
+     "b": "3.1.5-2512",
+     "order": 1
+    },
+    {
+     "a": "3.9.9",
+     "b": "x",
+     "order": 1
+    },
+    {
+     "a": "3.9.9",
+     "b": "",
+     "order": 1
+    },
+    {
+     "a": "3.9.9",
+     "b": "3..1",
+     "order": 1
+    },
+    {
+     "a": "3.9.9",
+     "b": "3.1a",
+     "order": 1
+    },
+    {
+     "a": "3.9.9",
+     "b": "-1",
+     "order": 1
+    },
+    {
+     "a": "3.9.9",
+     "b": "4",
+     "order": -1
+    },
+    {
+     "a": "v3.1.5-2601",
+     "b": "3.1.5",
+     "order": 1
+    },
+    {
+     "a": "v3.1.5-2601",
+     "b": "v3.1.5",
+     "order": 1
+    },
+    {
+     "a": "v3.1.5-2601",
+     "b": "V3.2",
+     "order": -1
+    },
+    {
+     "a": "v3.1.5-2601",
+     "b": "3.2.0",
+     "order": -1
+    },
+    {
+     "a": "v3.1.5-2601",
+     "b": "3.10",
+     "order": -1
+    },
+    {
+     "a": "v3.1.5-2601",
+     "b": "3.9.9",
+     "order": -1
+    },
+    {
+     "a": "v3.1.5-2601",
+     "b": "v3.1.5-2601",
+     "order": 0
+    },
+    {
+     "a": "v3.1.5-2601",
+     "b": "3.1.5-2512",
+     "order": 1
+    },
+    {
+     "a": "v3.1.5-2601",
+     "b": "x",
+     "order": 1
+    },
+    {
+     "a": "v3.1.5-2601",
+     "b": "",
+     "order": 1
+    },
+    {
+     "a": "v3.1.5-2601",
+     "b": "3..1",
+     "order": 1
+    },
+    {
+     "a": "v3.1.5-2601",
+     "b": "3.1a",
+     "order": 1
+    },
+    {
+     "a": "v3.1.5-2601",
+     "b": "-1",
+     "order": 1
+    },
+    {
+     "a": "v3.1.5-2601",
+     "b": "4",
+     "order": -1
+    },
+    {
+     "a": "3.1.5-2512",
+     "b": "3.1.5",
+     "order": 1
+    },
+    {
+     "a": "3.1.5-2512",
+     "b": "v3.1.5",
+     "order": 1
+    },
+    {
+     "a": "3.1.5-2512",
+     "b": "V3.2",
+     "order": -1
+    },
+    {
+     "a": "3.1.5-2512",
+     "b": "3.2.0",
+     "order": -1
+    },
+    {
+     "a": "3.1.5-2512",
+     "b": "3.10",
+     "order": -1
+    },
+    {
+     "a": "3.1.5-2512",
+     "b": "3.9.9",
+     "order": -1
+    },
+    {
+     "a": "3.1.5-2512",
+     "b": "v3.1.5-2601",
+     "order": -1
+    },
+    {
+     "a": "3.1.5-2512",
+     "b": "3.1.5-2512",
+     "order": 0
+    },
+    {
+     "a": "3.1.5-2512",
+     "b": "x",
+     "order": 1
+    },
+    {
+     "a": "3.1.5-2512",
+     "b": "",
+     "order": 1
+    },
+    {
+     "a": "3.1.5-2512",
+     "b": "3..1",
+     "order": 1
+    },
+    {
+     "a": "3.1.5-2512",
+     "b": "3.1a",
+     "order": 1
+    },
+    {
+     "a": "3.1.5-2512",
+     "b": "-1",
+     "order": 1
+    },
+    {
+     "a": "3.1.5-2512",
+     "b": "4",
+     "order": -1
+    },
+    {
+     "a": "x",
+     "b": "3.1.5",
+     "order": -1
+    },
+    {
+     "a": "x",
+     "b": "v3.1.5",
+     "order": -1
+    },
+    {
+     "a": "x",
+     "b": "V3.2",
+     "order": -1
+    },
+    {
+     "a": "x",
+     "b": "3.2.0",
+     "order": -1
+    },
+    {
+     "a": "x",
+     "b": "3.10",
+     "order": -1
+    },
+    {
+     "a": "x",
+     "b": "3.9.9",
+     "order": -1
+    },
+    {
+     "a": "x",
+     "b": "v3.1.5-2601",
+     "order": -1
+    },
+    {
+     "a": "x",
+     "b": "3.1.5-2512",
+     "order": -1
+    },
+    {
+     "a": "x",
+     "b": "x",
+     "order": 0
+    },
+    {
+     "a": "x",
+     "b": "",
+     "order": 0
+    },
+    {
+     "a": "x",
+     "b": "3..1",
+     "order": -1
+    },
+    {
+     "a": "x",
+     "b": "3.1a",
+     "order": -1
+    },
+    {
+     "a": "x",
+     "b": "-1",
+     "order": -1
+    },
+    {
+     "a": "x",
+     "b": "4",
+     "order": -1
+    },
+    {
+     "a": "",
+     "b": "3.1.5",
+     "order": -1
+    },
+    {
+     "a": "",
+     "b": "v3.1.5",
+     "order": -1
+    },
+    {
+     "a": "",
+     "b": "V3.2",
+     "order": -1
+    },
+    {
+     "a": "",
+     "b": "3.2.0",
+     "order": -1
+    },
+    {
+     "a": "",
+     "b": "3.10",
+     "order": -1
+    },
+    {
+     "a": "",
+     "b": "3.9.9",
+     "order": -1
+    },
+    {
+     "a": "",
+     "b": "v3.1.5-2601",
+     "order": -1
+    },
+    {
+     "a": "",
+     "b": "3.1.5-2512",
+     "order": -1
+    },
+    {
+     "a": "",
+     "b": "x",
+     "order": 0
+    },
+    {
+     "a": "",
+     "b": "",
+     "order": 0
+    },
+    {
+     "a": "",
+     "b": "3..1",
+     "order": -1
+    },
+    {
+     "a": "",
+     "b": "3.1a",
+     "order": -1
+    },
+    {
+     "a": "",
+     "b": "-1",
+     "order": -1
+    },
+    {
+     "a": "",
+     "b": "4",
+     "order": -1
+    },
+    {
+     "a": "3..1",
+     "b": "3.1.5",
+     "order": -1
+    },
+    {
+     "a": "3..1",
+     "b": "v3.1.5",
+     "order": -1
+    },
+    {
+     "a": "3..1",
+     "b": "V3.2",
+     "order": -1
+    },
+    {
+     "a": "3..1",
+     "b": "3.2.0",
+     "order": -1
+    },
+    {
+     "a": "3..1",
+     "b": "3.10",
+     "order": -1
+    },
+    {
+     "a": "3..1",
+     "b": "3.9.9",
+     "order": -1
+    },
+    {
+     "a": "3..1",
+     "b": "v3.1.5-2601",
+     "order": -1
+    },
+    {
+     "a": "3..1",
+     "b": "3.1.5-2512",
+     "order": -1
+    },
+    {
+     "a": "3..1",
+     "b": "x",
+     "order": 1
+    },
+    {
+     "a": "3..1",
+     "b": "",
+     "order": 1
+    },
+    {
+     "a": "3..1",
+     "b": "3..1",
+     "order": 0
+    },
+    {
+     "a": "3..1",
+     "b": "3.1a",
+     "order": -1
+    },
+    {
+     "a": "3..1",
+     "b": "-1",
+     "order": 1
+    },
+    {
+     "a": "3..1",
+     "b": "4",
+     "order": -1
+    },
+    {
+     "a": "3.1a",
+     "b": "3.1.5",
+     "order": -1
+    },
+    {
+     "a": "3.1a",
+     "b": "v3.1.5",
+     "order": -1
+    },
+    {
+     "a": "3.1a",
+     "b": "V3.2",
+     "order": -1
+    },
+    {
+     "a": "3.1a",
+     "b": "3.2.0",
+     "order": -1
+    },
+    {
+     "a": "3.1a",
+     "b": "3.10",
+     "order": -1
+    },
+    {
+     "a": "3.1a",
+     "b": "3.9.9",
+     "order": -1
+    },
+    {
+     "a": "3.1a",
+     "b": "v3.1.5-2601",
+     "order": -1
+    },
+    {
+     "a": "3.1a",
+     "b": "3.1.5-2512",
+     "order": -1
+    },
+    {
+     "a": "3.1a",
+     "b": "x",
+     "order": 1
+    },
+    {
+     "a": "3.1a",
+     "b": "",
+     "order": 1
+    },
+    {
+     "a": "3.1a",
+     "b": "3..1",
+     "order": 1
+    },
+    {
+     "a": "3.1a",
+     "b": "3.1a",
+     "order": 0
+    },
+    {
+     "a": "3.1a",
+     "b": "-1",
+     "order": 1
+    },
+    {
+     "a": "3.1a",
+     "b": "4",
+     "order": -1
+    },
+    {
+     "a": "-1",
+     "b": "3.1.5",
+     "order": -1
+    },
+    {
+     "a": "-1",
+     "b": "v3.1.5",
+     "order": -1
+    },
+    {
+     "a": "-1",
+     "b": "V3.2",
+     "order": -1
+    },
+    {
+     "a": "-1",
+     "b": "3.2.0",
+     "order": -1
+    },
+    {
+     "a": "-1",
+     "b": "3.10",
+     "order": -1
+    },
+    {
+     "a": "-1",
+     "b": "3.9.9",
+     "order": -1
+    },
+    {
+     "a": "-1",
+     "b": "v3.1.5-2601",
+     "order": -1
+    },
+    {
+     "a": "-1",
+     "b": "3.1.5-2512",
+     "order": -1
+    },
+    {
+     "a": "-1",
+     "b": "x",
+     "order": 1
+    },
+    {
+     "a": "-1",
+     "b": "",
+     "order": 1
+    },
+    {
+     "a": "-1",
+     "b": "3..1",
+     "order": -1
+    },
+    {
+     "a": "-1",
+     "b": "3.1a",
+     "order": -1
+    },
+    {
+     "a": "-1",
+     "b": "-1",
+     "order": 0
+    },
+    {
+     "a": "-1",
+     "b": "4",
+     "order": -1
+    },
+    {
+     "a": "4",
+     "b": "3.1.5",
+     "order": 1
+    },
+    {
+     "a": "4",
+     "b": "v3.1.5",
+     "order": 1
+    },
+    {
+     "a": "4",
+     "b": "V3.2",
+     "order": 1
+    },
+    {
+     "a": "4",
+     "b": "3.2.0",
+     "order": 1
+    },
+    {
+     "a": "4",
+     "b": "3.10",
+     "order": 1
+    },
+    {
+     "a": "4",
+     "b": "3.9.9",
+     "order": 1
+    },
+    {
+     "a": "4",
+     "b": "v3.1.5-2601",
+     "order": 1
+    },
+    {
+     "a": "4",
+     "b": "3.1.5-2512",
+     "order": 1
+    },
+    {
+     "a": "4",
+     "b": "x",
+     "order": 1
+    },
+    {
+     "a": "4",
+     "b": "",
+     "order": 1
+    },
+    {
+     "a": "4",
+     "b": "3..1",
+     "order": 1
+    },
+    {
+     "a": "4",
+     "b": "3.1a",
+     "order": 1
+    },
+    {
+     "a": "4",
+     "b": "-1",
+     "order": 1
+    },
+    {
+     "a": "4",
+     "b": "4",
+     "order": 0
+    }
+   ]
+  }
+ ]
+}

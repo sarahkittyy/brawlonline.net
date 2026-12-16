@@ -201,7 +201,7 @@ struct After
 After s_after;
 
 // The Manual Clip Hotkey's presses in a saved game (ReplayRecorder.h PollLauncherFile), as the
-// launcher's lrz_clips.ts finds them in the file after the game: a press is the first frame all
+// launcher's lrz_clips.rs finds them in the file after the game: a press is the first frame all
 // the buttons are down, and the next counts only CLIP_LOCKOUT frames later; after the end, one at
 // most. Frames are the session's (the after-end ones go on from the last recorded frame).
 constexpr s64 CLIP_LOCKOUT = 5 * 60;
@@ -349,7 +349,7 @@ std::string FileStem(const BeginInfo& info)
 }
 
 // Dolphin's own replay folder, inside its User folder: the default, and where a game goes when the
-// replay folder refuses the file (the launcher lists it then: replays/own_replay_folder.ts).
+// replay folder refuses the file (the launcher lists it then: replays/src/own_replay_folder.rs).
 std::string OwnReplayDir()
 {
   return ::File::GetUserPath(D_USER_IDX) + "Replays";

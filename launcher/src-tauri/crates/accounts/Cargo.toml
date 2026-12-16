@@ -1,0 +1,45 @@
+[package]
+name = "ppo-accounts"
+description = "The launcher's accounts: the HTTP client of the accounts API, the stored login sessions (sessions.json, encrypted as Electron's safeStorage does) and the accounts manager with its endpoints"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-core.workspace = true
+ppo-ipc.workspace = true
+ppo-common = { path = "../common" }
+# The search status the client reads (LauncherSearchStatus, SearchFound).
+ppo-social = { path = "../social" }
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+# The HTTP client: requests as Node's fetch (undici) sends them.
+ppo-http = { path = "../http" }
+url = "2"
+# The session tokens' encryption (Chromium's os_crypt, as Electron's safeStorage uses it): AES-256-GCM on Windows, AES-128-CBC with a PBKDF2 key on macOS and Linux.
+aes-gcm = "0.10"
+aes = "0.8"
+cbc = { version = "0.1", features = ["alloc"] }
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+sha1 = "0.10"
+getrandom = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+# DPAPI (CryptProtectData), which keeps os_crypt's key in the profile's Local State.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The login Keychain, which holds the password os_crypt's key is derived from. (Not verified: see safe_storage/mac.rs.)
+security-framework = "3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# The Secret Service (what libsecret talks to), which holds the password os_crypt's key is derived from. (Not verified: see safe_storage/linux.rs.)
+# (crypto-rust only because the crate refuses to build without a cipher: the key is read over a
+# Plain session.)
+secret-service = { version = "6", default-features = false, features = ["rt-tokio", "crypto-rust"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

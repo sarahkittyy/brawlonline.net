@@ -4,7 +4,7 @@
 `sudo pp-release pplus DIR` on sarahvps2.
 
     python tools/pplus_packs/make_packs.py --card v3.2.0=path/to/v3.2.0/sd.raw \\
-        --update launcher/src/dolphin/install/pplus_card_update_v3.2.1.json --out DIR
+        --update launcher/src-tauri/crates/dolphin_install/data/pplus_card_update_v3.2.1.json --out DIR
 
 DIR gets:
 
@@ -22,7 +22,7 @@ release whose card is not at hand, from the release before it and the launcher's
 releases' cards file by file). Blobs can only come from a card that is at hand, so give the card of
 every release older than the newest. A player's launcher turns its own card (on the newest release)
 into an older release's by writing that release's differing files and deleting the newest's extra
-ones (launcher/src/dolphin/install/pplus_versions.ts).
+ones (launcher/src-tauri/crates/dolphin_install/src/pplus_versions.rs).
 
 When P+ releases again: add the new release's update list (as for v3.2.1), keep the older cards'
 --card arguments, rebuild into a fresh DIR and publish it: blobs are never removed on the server,

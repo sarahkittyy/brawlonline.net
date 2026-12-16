@@ -53,7 +53,7 @@ const emptyState: SocialState = {
 };
 
 /**
- * The social state from the main process (docs/social-protocol.md) and the chat tabs, which only
+ * The social state from the app (docs/social-protocol.md) and the chat tabs, which only
  * the renderer has: tabs open from the bottom left to the right, in the order they were opened.
  */
 /** The online list is held (holdOnlineList), and the latest list that came meanwhile. */
@@ -63,7 +63,7 @@ let heldOnline: SocialPlayer[] | null = null;
 export const useSocial = create(
   combine({ state: emptyState, tabs: [] as ChatTab[], pendingRoom: null as PendingRoom | null }, (set, get) => {
     const setState = (incoming: SocialState) => {
-      // Every change comes from the main process all new (IPC): what is the same as before keeps its
+      // Every change comes from the app all new (IPC): what is the same as before keeps its
       // object, so the lists drawn from it (the online list's rows, memoized) draw again only what changed. With
       // hundreds of players online every player's change drew the whole list again, 90-230 ms a frame, and the page
       // beside it stuttered as it scrolled (bug reports #629 and #632, launcher 0.2.45).

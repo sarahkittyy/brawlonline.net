@@ -1,0 +1,1249 @@
+{
+ "checked": [
+  {
+   "value": {},
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "serverUrl": "wss://a.example"
+   },
+   "settings": {
+    "serverUrl": "wss://a.example",
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "serverUrl": "wss://a.example/"
+   },
+   "settings": {
+    "serverUrl": "wss://a.example",
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "serverUrl": "wss://a.example/x/"
+   },
+   "settings": {
+    "serverUrl": "wss://a.example/x",
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "serverUrl": "wss://A.Example:443/p?q=1#f"
+   },
+   "settings": {
+    "serverUrl": "wss://a.example/p?q=1#f",
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "serverUrl": "wss://a.example:8443"
+   },
+   "settings": {
+    "serverUrl": "wss://a.example:8443",
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "serverUrl": "wss://u@a.example"
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "serverUrl": "wss://:p@a.example"
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "serverUrl": "ws://a.example"
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "serverUrl": "https://a.example"
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "serverUrl": "not a url"
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "serverUrl": 5
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "serverUrl": null
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "serverUrl": [
+     "wss://a.example"
+    ]
+   },
+   "settings": {
+    "serverUrl": "wss://a.example",
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "serverUrl": "wss://bücher.example/"
+   },
+   "settings": {
+    "serverUrl": "wss://xn--bcher-kva.example",
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "workosClientId": "client_0123456789"
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": "client_0123456789",
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "workosClientId": "client_012345678"
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "workosClientId": "client_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": "client_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "workosClientId": "client_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "workosClientId": "client_0123456789!"
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "workosClientId": 7
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "card": {
+     "bytes": 5,
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": {
+     "bytes": 5,
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   }
+  },
+  {
+   "value": {
+    "card": {
+     "bytes": 0,
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "card": {
+     "bytes": 1.5,
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "card": {
+     "bytes": 9007199254740992,
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "card": {
+     "bytes": "5",
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "card": {
+     "bytes": 5,
+     "sha256": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "card": {
+     "bytes": 5,
+     "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "card": {
+     "bytes": 5
+    }
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "card": null
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  },
+  {
+   "value": {
+    "card": 0
+   },
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   }
+  }
+ ],
+ "releaseSettings": [
+  {
+   "files": {},
+   "version": "v1.2.0 β/x",
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": null
+   },
+   "requests": [
+    "https://raw.githubusercontent.com/Brawlback-Team/brawlback-client/v1.2.0%20%CE%B2%2Fx/src-tauri/resources/project-plus-sd.json",
+    "https://raw.githubusercontent.com/Brawlback-Team/brawlback-client/v1.2.0%20%CE%B2%2Fx/src/app-model.ts",
+    "https://raw.githubusercontent.com/Brawlback-Team/brawlback-client/v1.2.0%20%CE%B2%2Fx/src-tauri/src/lib.rs"
+   ]
+  },
+  {
+   "files": {
+    "src/app-model.ts": "serverUrl: x || \"wss://first.example\", y: \"wss://second.example\"",
+    "src-tauri/src/lib.rs": "\"client_short\" \"client_0123456789abc\"",
+    "src-tauri/resources/project-plus-sd.json": "{\"size_bytes\":\"2097152000\",\"sha256\":\"ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB\"}"
+   },
+   "version": "v1.2.0 β/x",
+   "settings": {
+    "serverUrl": "wss://first.example",
+    "workosClientId": "client_0123456789abc",
+    "card": {
+     "bytes": 2097152000,
+     "sha256": "abababababababababababababababababababababababababababababababab"
+    }
+   },
+   "requests": [
+    "https://raw.githubusercontent.com/Brawlback-Team/brawlback-client/v1.2.0%20%CE%B2%2Fx/src-tauri/resources/project-plus-sd.json",
+    "https://raw.githubusercontent.com/Brawlback-Team/brawlback-client/v1.2.0%20%CE%B2%2Fx/src/app-model.ts",
+    "https://raw.githubusercontent.com/Brawlback-Team/brawlback-client/v1.2.0%20%CE%B2%2Fx/src-tauri/src/lib.rs"
+   ]
+  },
+  {
+   "files": {
+    "src/app-model.ts": "serverUrl: nothing\nserverUrl: \"wss://second.line/a\"",
+    "src-tauri/src/lib.rs": "\"client_0123456789",
+    "src-tauri/resources/project-plus-sd.json": "null"
+   },
+   "version": "v1.2.0 β/x",
+   "settings": {
+    "serverUrl": "wss://second.line/a",
+    "workosClientId": null,
+    "card": null
+   },
+   "requests": [
+    "https://raw.githubusercontent.com/Brawlback-Team/brawlback-client/v1.2.0%20%CE%B2%2Fx/src-tauri/resources/project-plus-sd.json",
+    "https://raw.githubusercontent.com/Brawlback-Team/brawlback-client/v1.2.0%20%CE%B2%2Fx/src/app-model.ts",
+    "https://raw.githubusercontent.com/Brawlback-Team/brawlback-client/v1.2.0%20%CE%B2%2Fx/src-tauri/src/lib.rs"
+   ]
+  },
+  {
+   "files": {
+    "src/app-model.ts": "serverUrl: \"wss://has space\" \"wss://ok.example\"",
+    "src-tauri/resources/project-plus-sd.json": "[1]"
+   },
+   "version": "v1.2.0 β/x",
+   "settings": {
+    "serverUrl": "wss://ok.example",
+    "workosClientId": null,
+    "card": null
+   },
+   "requests": [
+    "https://raw.githubusercontent.com/Brawlback-Team/brawlback-client/v1.2.0%20%CE%B2%2Fx/src-tauri/resources/project-plus-sd.json",
+    "https://raw.githubusercontent.com/Brawlback-Team/brawlback-client/v1.2.0%20%CE%B2%2Fx/src/app-model.ts",
+    "https://raw.githubusercontent.com/Brawlback-Team/brawlback-client/v1.2.0%20%CE%B2%2Fx/src-tauri/src/lib.rs"
+   ]
+  },
+  {
+   "files": {
+    "src/app-model.ts": "serverUrl:\"wss://\"  \"wss://x y\"",
+    "src-tauri/resources/project-plus-sd.json": "{\"size_bytes\": 1e3, \"sha256\": \"0000000000000000000000000000000000000000000000000000000000000000\"}"
+   },
+   "version": "v1.2.0 β/x",
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": {
+     "bytes": 1000,
+     "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+   },
+   "requests": [
+    "https://raw.githubusercontent.com/Brawlback-Team/brawlback-client/v1.2.0%20%CE%B2%2Fx/src-tauri/resources/project-plus-sd.json",
+    "https://raw.githubusercontent.com/Brawlback-Team/brawlback-client/v1.2.0%20%CE%B2%2Fx/src/app-model.ts",
+    "https://raw.githubusercontent.com/Brawlback-Team/brawlback-client/v1.2.0%20%CE%B2%2Fx/src-tauri/src/lib.rs"
+   ]
+  },
+  {
+   "files": {
+    "src-tauri/resources/project-plus-sd.json": "﻿{\"size_bytes\": 10, \"sha256\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\"}"
+   },
+   "version": "v1.2.0 β/x",
+   "settings": {
+    "serverUrl": null,
+    "workosClientId": null,
+    "card": {
+     "bytes": 10,
+     "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    }
+   },
+   "requests": [
+    "https://raw.githubusercontent.com/Brawlback-Team/brawlback-client/v1.2.0%20%CE%B2%2Fx/src-tauri/resources/project-plus-sd.json",
+    "https://raw.githubusercontent.com/Brawlback-Team/brawlback-client/v1.2.0%20%CE%B2%2Fx/src/app-model.ts",
+    "https://raw.githubusercontent.com/Brawlback-Team/brawlback-client/v1.2.0%20%CE%B2%2Fx/src-tauri/src/lib.rs"
+   ]
+  }
+ ],
+ "latest": [
+  {
+   "answers": {
+    "api": {
+     "status": 200,
+     "body": "{\"tag_name\":\"v1\",\"assets\":[]}"
+    }
+   },
+   "release": {
+    "error": "Brawlback's latest release has no download for this computer"
+   },
+   "requests": [
+    {
+     "url": "https://api.github.com/repos/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "headers": {
+       "accept": "application/vnd.github+json"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "answers": {
+    "api": {
+     "status": 200,
+     "body": "{\"tag_name\":\"v2\",\"assets\":[{\"name\":\"Brawlback-Windows.zip\",\"size\":9,\"browser_download_url\":\"https://github.com/x.zip\"}]}"
+    }
+   },
+   "release": {
+    "ok": {
+     "version": "v2",
+     "url": "https://github.com/x.zip",
+     "size": 9
+    }
+   },
+   "requests": [
+    {
+     "url": "https://api.github.com/repos/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "headers": {
+       "accept": "application/vnd.github+json"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "answers": {
+    "api": {
+     "status": 200,
+     "body": "{\"tag_name\":\"v2\",\"assets\":[{\"name\":\"Brawlback-Windows.zip\",\"size\":9,\"browser_download_url\":\"https://evil.example/x.zip\"}]}"
+    }
+   },
+   "release": {
+    "error": "Brawlback's latest release has no download for this computer"
+   },
+   "requests": [
+    {
+     "url": "https://api.github.com/repos/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "headers": {
+       "accept": "application/vnd.github+json"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "answers": {
+    "api": {
+     "status": 200,
+     "body": "{\"tag_name\":3,\"assets\":[{\"name\":\"Brawlback-Windows.zip\",\"size\":9,\"browser_download_url\":\"https://github.com/x.zip\"}]}"
+    }
+   },
+   "release": {
+    "error": "Brawlback's latest release has no download for this computer"
+   },
+   "requests": [
+    {
+     "url": "https://api.github.com/repos/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "headers": {
+       "accept": "application/vnd.github+json"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "answers": {
+    "api": {
+     "status": 200,
+     "body": "{\"tag_name\":\"v2\",\"assets\":[{\"name\":\"Brawlback-Windows.zip\",\"size\":\"9\",\"browser_download_url\":\"https://github.com/x.zip\"}]}"
+    }
+   },
+   "release": {
+    "error": "Brawlback's latest release has no download for this computer"
+   },
+   "requests": [
+    {
+     "url": "https://api.github.com/repos/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "headers": {
+       "accept": "application/vnd.github+json"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "answers": {
+    "api": {
+     "status": 200,
+     "body": "{\"tag_name\":\"v2\"}"
+    }
+   },
+   "release": {
+    "error": "Brawlback's latest release has no download for this computer"
+   },
+   "requests": [
+    {
+     "url": "https://api.github.com/repos/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "headers": {
+       "accept": "application/vnd.github+json"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "answers": {
+    "api": {
+     "status": 200,
+     "body": "not json"
+    }
+   },
+   "release": {
+    "error": "Unexpected token 'o', \"not json\" is not valid JSON"
+   },
+   "requests": [
+    {
+     "url": "https://api.github.com/repos/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "headers": {
+       "accept": "application/vnd.github+json"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "answers": {
+    "api": {
+     "status": 200,
+     "body": "null"
+    }
+   },
+   "release": {
+    "error": "Cannot read properties of null (reading 'assets')"
+   },
+   "requests": [
+    {
+     "url": "https://api.github.com/repos/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "headers": {
+       "accept": "application/vnd.github+json"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "answers": {
+    "api": {
+     "status": 200,
+     "body": "{\"assets\":[null]}"
+    }
+   },
+   "release": {
+    "error": "Cannot read properties of null (reading 'name')"
+   },
+   "requests": [
+    {
+     "url": "https://api.github.com/repos/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "headers": {
+       "accept": "application/vnd.github+json"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "answers": {
+    "api": {
+     "status": 200,
+     "body": "{\"assets\":5}"
+    }
+   },
+   "release": {
+    "error": "(release.assets ?? []).find is not a function"
+   },
+   "requests": [
+    {
+     "url": "https://api.github.com/repos/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "headers": {
+       "accept": "application/vnd.github+json"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "answers": {
+    "api": {
+     "status": 403,
+     "body": ""
+    },
+    "page": {
+     "status": 302,
+     "body": null,
+     "headers": {}
+    }
+   },
+   "release": {
+    "error": "Could not look up Brawlback's latest release: HTTP 403"
+   },
+   "requests": [
+    {
+     "url": "https://api.github.com/repos/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "headers": {
+       "accept": "application/vnd.github+json"
+      }
+     }
+    },
+    {
+     "url": "https://github.com/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "redirect": "manual"
+     }
+    }
+   ]
+  },
+  {
+   "answers": {
+    "api": {
+     "status": 500,
+     "body": ""
+    },
+    "page": {
+     "status": 302,
+     "body": null,
+     "headers": {
+      "location": "https://github.com/a/releases/tag/v1.0.3%2Bb"
+     }
+    },
+    "sums": {
+     "status": 200,
+     "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa *Brawlback-1.0.3+b-windows-x86_64.zip\r\n"
+    }
+   },
+   "release": {
+    "ok": {
+     "version": "v1.0.3+b",
+     "url": "https://github.com/Brawlback-Team/brawlback-client/releases/download/v1.0.3%2Bb/Brawlback-1.0.3%2Bb-windows-x86_64.zip",
+     "size": 0
+    }
+   },
+   "requests": [
+    {
+     "url": "https://api.github.com/repos/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "headers": {
+       "accept": "application/vnd.github+json"
+      }
+     }
+    },
+    {
+     "url": "https://github.com/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "redirect": "manual"
+     }
+    },
+    {
+     "url": "https://github.com/Brawlback-Team/brawlback-client/releases/download/v1.0.3%2Bb/SHA256SUMS",
+     "init": null
+    }
+   ]
+  },
+  {
+   "answers": {
+    "api": {
+     "status": 500,
+     "body": ""
+    },
+    "page": {
+     "status": 302,
+     "body": null,
+     "headers": {
+      "location": "https://github.com/a/releases/tag/v%E2%82%AC"
+     }
+    },
+    "sums": {
+     "status": 200,
+     "body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  Brawlback-Windows.zip\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\tBrawlback-x-windows-x86_64.zip  \n"
+    }
+   },
+   "release": {
+    "ok": {
+     "version": "v€",
+     "url": "https://github.com/Brawlback-Team/brawlback-client/releases/download/v%E2%82%AC/Brawlback-x-windows-x86_64.zip",
+     "size": 0
+    }
+   },
+   "requests": [
+    {
+     "url": "https://api.github.com/repos/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "headers": {
+       "accept": "application/vnd.github+json"
+      }
+     }
+    },
+    {
+     "url": "https://github.com/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "redirect": "manual"
+     }
+    },
+    {
+     "url": "https://github.com/Brawlback-Team/brawlback-client/releases/download/v%E2%82%AC/SHA256SUMS",
+     "init": null
+    }
+   ]
+  },
+  {
+   "answers": {
+    "api": {
+     "status": 500,
+     "body": ""
+    },
+    "page": {
+     "status": 302,
+     "body": null,
+     "headers": {
+      "location": "https://github.com/a/releases/tag/v%ZZ"
+     }
+    }
+   },
+   "release": {
+    "error": "URI malformed"
+   },
+   "requests": [
+    {
+     "url": "https://api.github.com/repos/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "headers": {
+       "accept": "application/vnd.github+json"
+      }
+     }
+    },
+    {
+     "url": "https://github.com/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "redirect": "manual"
+     }
+    }
+   ]
+  },
+  {
+   "answers": {
+    "api": {
+     "status": 500,
+     "body": ""
+    },
+    "page": {
+     "status": 302,
+     "body": null,
+     "headers": {
+      "location": "https://github.com/a/releases/tag/v1/x"
+     }
+    }
+   },
+   "release": {
+    "error": "Could not look up Brawlback's latest release: HTTP 500"
+   },
+   "requests": [
+    {
+     "url": "https://api.github.com/repos/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "headers": {
+       "accept": "application/vnd.github+json"
+      }
+     }
+    },
+    {
+     "url": "https://github.com/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "redirect": "manual"
+     }
+    }
+   ]
+  },
+  {
+   "answers": {
+    "api": {
+     "status": 500,
+     "body": ""
+    },
+    "page": {
+     "status": 302,
+     "body": null,
+     "headers": {
+      "location": "https://github.com/a/releases/tag/1.0.0"
+     }
+    },
+    "sums": {
+     "status": 500,
+     "body": "x"
+    }
+   },
+   "release": {
+    "ok": {
+     "version": "1.0.0",
+     "url": "https://github.com/Brawlback-Team/brawlback-client/releases/download/1.0.0/Brawlback-Windows.zip",
+     "size": 0
+    }
+   },
+   "requests": [
+    {
+     "url": "https://api.github.com/repos/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "headers": {
+       "accept": "application/vnd.github+json"
+      }
+     }
+    },
+    {
+     "url": "https://github.com/Brawlback-Team/brawlback-client/releases/latest",
+     "init": {
+      "redirect": "manual"
+     }
+    },
+    {
+     "url": "https://github.com/Brawlback-Team/brawlback-client/releases/download/1.0.0/SHA256SUMS",
+     "init": null
+    }
+   ]
+  }
+ ],
+ "assets": [
+  {
+   "name": "Brawlback-Windows.zip",
+   "windows": true,
+   "linux": false
+  },
+  {
+   "name": "Brawlback-Linux.zip",
+   "windows": false,
+   "linux": true
+  },
+  {
+   "name": "Brawlback-1.0.1-windows-x86_64-portable.zip",
+   "windows": true,
+   "linux": false
+  },
+  {
+   "name": "Brawlback-1.0.1-windows-x86_64.zip",
+   "windows": true,
+   "linux": false
+  },
+  {
+   "name": "Brawlback--windows-x86_64.zip",
+   "windows": false,
+   "linux": false
+  },
+  {
+   "name": "Brawlback-a-b-windows-x86_64.zip",
+   "windows": true,
+   "linux": false
+  },
+  {
+   "name": "Brawlback-1.0+x-windows-x86_64-portable.zip",
+   "windows": true,
+   "linux": false
+  },
+  {
+   "name": "Brawlback-1_0-windows-x86_64.zip",
+   "windows": false,
+   "linux": false
+  },
+  {
+   "name": "brawlback-1.0-windows-x86_64.zip",
+   "windows": false,
+   "linux": false
+  },
+  {
+   "name": "Brawlback-1.0-windows-x86_64.ZIP",
+   "windows": false,
+   "linux": false
+  },
+  {
+   "name": "Brawlback-1.0-linux-x86_64.zip",
+   "windows": false,
+   "linux": true
+  },
+  {
+   "name": "Brawlback-1.0-windows-x86_64-portable-portable.zip",
+   "windows": false,
+   "linux": false
+  },
+  {
+   "name": "Brawlback-windows-x86_64.zip",
+   "windows": false,
+   "linux": false
+  }
+ ],
+ "assetNames": [
+  {
+   "version": "v1.0.0",
+   "name": "Brawlback-Windows.zip"
+  },
+  {
+   "version": "1.0.0",
+   "name": "Brawlback-Windows.zip"
+  },
+  {
+   "version": "v1.0.0-rc",
+   "name": "Brawlback-1.0.0-rc-windows-x86_64-portable.zip"
+  },
+  {
+   "version": "v1.0.1",
+   "name": "Brawlback-1.0.1-windows-x86_64-portable.zip"
+  },
+  {
+   "version": "1.2",
+   "name": "Brawlback-1.2-windows-x86_64-portable.zip"
+  },
+  {
+   "version": "vv1",
+   "name": "Brawlback-v1-windows-x86_64-portable.zip"
+  },
+  {
+   "version": "",
+   "name": "Brawlback--windows-x86_64-portable.zip"
+  },
+  {
+   "version": "v1.0.0 ",
+   "name": "Brawlback-1.0.0 -windows-x86_64-portable.zip"
+  }
+ ],
+ "items": [
+  {
+   "names": [
+    "Brawlback Client/Dolphin/Dolphin.exe",
+    "Brawlback Client/Dolphin/sub/UPDATER.EXE",
+    "Brawlback Client/Dolphin/x.PDB"
+   ],
+   "items": [
+    "X/brawlback/client/Dolphin/Dolphin.exe"
+   ]
+  },
+  {
+   "names": [
+    "Dolphin/Dolphin.exe",
+    "Dolphin/a.dll",
+    "GameConfigs/g/card.IMG",
+    "GameConfigs/g/game.json",
+    "Other/x"
+   ],
+   "items": [
+    "X/brawlback/client/Dolphin/Dolphin.exe",
+    "X/brawlback/client/Dolphin/a.dll",
+    "X/brawlback/client/GameConfigs/g/game.json"
+   ]
+  },
+  {
+   "names": [
+    "a/b/Dolphin/Dolphin.exe",
+    "a/b/Dolphin/./x",
+    "a/b/Dolphin/y\\z",
+    "a/b/Dolphin//w",
+    "a/Dolphin/q",
+    "a/b/GameConfigs/"
+   ],
+   "items": [
+    "X/brawlback/client/Dolphin/Dolphin.exe"
+   ]
+  },
+  {
+   "names": [
+    "X/Dolphin/Dolphin.exe.bak",
+    "X/Dolphin/Dolphin.exe",
+    "X/Dolphin/DolphinTool",
+    "X/Dolphin/Updater.exe.old"
+   ],
+   "items": [
+    "X/brawlback/client/Dolphin/Dolphin.exe.bak",
+    "X/brawlback/client/Dolphin/Dolphin.exe",
+    "X/brawlback/client/Dolphin/Updater.exe.old"
+   ]
+  },
+  {
+   "names": [
+    "Dolphin/Dolphin.exe/",
+    "Y/Dolphin/Dolphin.exe"
+   ],
+   "items": [
+    "X/brawlback/client/Dolphin/Dolphin.exe"
+   ]
+  }
+ ],
+ "states": [
+  {
+   "text": "",
+   "written": "{\n  \"dolphin\": null,\n  \"card\": null,\n  \"discs\": {}\n}"
+  },
+  {
+   "text": "null",
+   "written": "{\n  \"dolphin\": null,\n  \"card\": null,\n  \"discs\": {}\n}"
+  },
+  {
+   "text": "5",
+   "written": "{\n  \"dolphin\": null,\n  \"card\": null,\n  \"discs\": {}\n}"
+  },
+  {
+   "text": "[]",
+   "written": "{\n  \"dolphin\": null,\n  \"card\": null,\n  \"discs\": {}\n}"
+  },
+  {
+   "text": "{}",
+   "written": "{\n  \"dolphin\": null,\n  \"card\": null,\n  \"discs\": {}\n}"
+  },
+  {
+   "text": "{\"dolphin\":{\"version\":\"v1\",\"bytes\":\"12\",\"url\":\"u\",\"compat\":{\"launcher\":\"1\",\"ok\":true,\"reason\":\"\",\"extra\":1}}}",
+   "written": "{\n  \"dolphin\": {\n    \"version\": \"v1\",\n    \"bytes\": 12,\n    \"url\": \"u\",\n    \"compat\": {\n      \"launcher\": \"1\",\n      \"ok\": true,\n      \"reason\": \"\",\n      \"extra\": 1\n    }\n  },\n  \"card\": null,\n  \"discs\": {}\n}"
+  },
+  {
+   "text": "{\"dolphin\":{\"version\":\"v1\",\"bytes\":\"x\",\"url\":5,\"compat\":{\"ok\":\"yes\"}}}",
+   "written": "{\n  \"dolphin\": {\n    \"version\": \"v1\",\n    \"bytes\": 0\n  },\n  \"card\": null,\n  \"discs\": {}\n}"
+  },
+  {
+   "text": "{\"dolphin\":{\"version\":5},\"card\":{\"size\":\"5\"},\"discs\":[]}",
+   "written": "{\n  \"dolphin\": null,\n  \"card\": null,\n  \"discs\": []\n}"
+  },
+  {
+   "text": "{\"card\":{\"size\":10,\"mtimeMs\":1.5,\"sha256\":\"s\",\"other\":[1]},\"discs\":{\"D:\\\\a.iso\":{\"md5\":\"m\"}}}",
+   "written": "{\n  \"dolphin\": null,\n  \"card\": {\n    \"size\": 10,\n    \"mtimeMs\": 1.5,\n    \"sha256\": \"s\",\n    \"other\": [\n      1\n    ]\n  },\n  \"discs\": {\n    \"D:\\\\a.iso\": {\n      \"md5\": \"m\"\n    }\n  }\n}"
+  },
+  {
+   "text": "{\"settings\":{\"version\":\"v2\",\"serverUrl\":\"wss://x/\",\"workosClientId\":\"client_0123456789\",\"card\":null}}",
+   "written": "{\n  \"dolphin\": null,\n  \"card\": null,\n  \"discs\": {},\n  \"settings\": {\n    \"serverUrl\": \"wss://x\",\n    \"workosClientId\": \"client_0123456789\",\n    \"card\": null,\n    \"version\": \"v2\"\n  }\n}"
+  },
+  {
+   "text": "{\"settings\":{\"version\":2},\"discs\":null,\"extra\":true}",
+   "written": "{\n  \"dolphin\": null,\n  \"card\": null,\n  \"discs\": {}\n}"
+  },
+  {
+   "text": "{\"dolphin\":null,\"card\":null,\"discs\":{},\"settings\":{\"version\":\"v\",\"card\":{\"bytes\":1,\"sha256\":\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\"}}}",
+   "written": "{\n  \"dolphin\": null,\n  \"card\": null,\n  \"discs\": {},\n  \"settings\": {\n    \"serverUrl\": null,\n    \"workosClientId\": null,\n    \"card\": {\n      \"bytes\": 1,\n      \"sha256\": \"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\"\n    },\n    \"version\": \"v\"\n  }\n}"
+  }
+ ],
+ "carry": [
+  {
+   "ours": {},
+   "theirs": {},
+   "overrides": false,
+   "video": {
+    "ok": {
+     "backend": "Vulkan",
+     "internalResolution": 1,
+     "aspectRatio": 5,
+     "fullscreen": false
+    }
+   },
+   "said": [
+    "Controls: GameCube port 1 (the adapter) as Brawlback's port 1"
+   ],
+   "left": {
+    "Dolphin.ini": "[DSP]\n\n[Interface]\nConfirmStop = False\n\n[Analytics]\nPermissionAsked = True\n\n[Core]\nSIDevice0 = 12\nSIDevice1 = 0\nSIDevice2 = 0\nSIDevice3 = 0\nAdapterRumble0 = True\n",
+    "GFX.ini": "[Settings]\nBorderlessFullscreen = True\n",
+    "Logger.ini": "[Options]\nWriteToFile = True\nVerbosity = 4\n\n[Logs]\nNETPLAY = True\nCORE = True\nBOOT = True\nCOMMON = True\nCI = True\nBrawlback = True\nRollback = True\nGekkoNet = True\n"
+   },
+   "logs": true
+  },
+  {
+   "ours": {
+    "Dolphin.ini": "[Core]\r\nSIDevice0 = 6\r\nGFXBackend = OGL\r\n[DSP]\r\nVolume = 0\r\n[Display]\r\nFullscreen = TRUE\r\n",
+    "GFX.ini": "[Settings]\r\nInternalResolution = 12\r\n"
+   },
+   "theirs": {
+    "Dolphin.ini": "[Interface]\r\nConfirmStop = True\r\n[DSP]\r\nBackend = Cubeb\r\n",
+    "GFX.ini": "[Settings]\r\nBorderlessFullscreen = False\r\nMSAA = 4\r\n",
+    "Logger.ini": "[Logs]\r\nOSREPORT = True\r\n"
+   },
+   "overrides": true,
+   "video": {
+    "ok": {
+     "backend": "OGL",
+     "internalResolution": 12,
+     "aspectRatio": 5,
+     "fullscreen": true
+    }
+   },
+   "said": [
+    "Controls: GameCube port 1 (no device) as Brawlback's port 1"
+   ],
+   "left": {
+    "Dolphin.ini": "[Interface]\r\nConfirmStop = False\r\n[DSP]\r\nBackend = Cubeb\r\nVolume = 0\r\n\r\n[Analytics]\r\nPermissionAsked = True\r\n\r\n[Core]\r\nSIDevice0 = 6\r\nSIDevice1 = 0\r\nSIDevice2 = 0\r\nSIDevice3 = 0\r\nAdapterRumble0 = True\r\n\r\n[Extra]\r\nA = 1\r\n",
+    "GFX.ini": "[Settings]\r\nBorderlessFullscreen = True\r\nMSAA = 4\r\n",
+    "Logger.ini": "[Logs]\r\nOSREPORT = True\r\n\r\nNETPLAY = True\r\nCORE = True\r\nBOOT = True\r\nCOMMON = True\r\nCI = True\r\nBrawlback = True\r\nRollback = True\r\nGekkoNet = True\r\n[Options]\r\nWriteToFile = True\r\nVerbosity = 4\r\n"
+   },
+   "logs": true
+  },
+  {
+   "ours": {
+    "Dolphin.ini": "[Core]\nGFXBackend = Metal\n",
+    "GFX.ini": "[Settings]\nInternalResolution = 13\n"
+   },
+   "theirs": {},
+   "overrides": false,
+   "video": {
+    "ok": {
+     "backend": "Vulkan",
+     "internalResolution": 1,
+     "aspectRatio": 5,
+     "fullscreen": false
+    }
+   },
+   "said": [
+    "Controls: GameCube port 1 (the adapter) as Brawlback's port 1"
+   ],
+   "left": {
+    "Dolphin.ini": "[DSP]\n\n[Interface]\nConfirmStop = False\n\n[Analytics]\nPermissionAsked = True\n\n[Core]\nSIDevice0 = 12\nSIDevice1 = 0\nSIDevice2 = 0\nSIDevice3 = 0\nAdapterRumble0 = True\n",
+    "GFX.ini": "[Settings]\nBorderlessFullscreen = True\n",
+    "Logger.ini": "[Options]\nWriteToFile = True\nVerbosity = 4\n\n[Logs]\nNETPLAY = True\nCORE = True\nBOOT = True\nCOMMON = True\nCI = True\nBrawlback = True\nRollback = True\nGekkoNet = True\n"
+   },
+   "logs": true
+  },
+  {
+   "ours": {
+    "Dolphin.ini": "[Core]\nGFXBackend = D3D12\n",
+    "GFX.ini": "[Settings]\nInternalResolution = 2.5\n"
+   },
+   "theirs": {},
+   "overrides": false,
+   "video": {
+    "ok": {
+     "backend": "D3D12",
+     "internalResolution": 1,
+     "aspectRatio": 5,
+     "fullscreen": false
+    }
+   },
+   "said": [
+    "Controls: GameCube port 1 (the adapter) as Brawlback's port 1"
+   ],
+   "left": {
+    "Dolphin.ini": "[DSP]\n\n[Interface]\nConfirmStop = False\n\n[Analytics]\nPermissionAsked = True\n\n[Core]\nSIDevice0 = 12\nSIDevice1 = 0\nSIDevice2 = 0\nSIDevice3 = 0\nAdapterRumble0 = True\n",
+    "GFX.ini": "[Settings]\nBorderlessFullscreen = True\n",
+    "Logger.ini": "[Options]\nWriteToFile = True\nVerbosity = 4\n\n[Logs]\nNETPLAY = True\nCORE = True\nBOOT = True\nCOMMON = True\nCI = True\nBrawlback = True\nRollback = True\nGekkoNet = True\n"
+   },
+   "logs": true
+  },
+  {
+   "ours": {
+    "Dolphin.ini": "[Display]\nFullscreen = False\nRenderToMain = False\n[Core]\nGFXBackend = Vulkan\n",
+    "Qt.ini": "[renderwidget]\ngeometry=\"@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\x64\\0\\0\\0\\x64\\0\\0\\x3\\x83\\0\\0\\x2\\x57\\0\\0\\0\\x64\\0\\0\\0\\x64\\0\\0\\x3\\x83\\0\\0\\x2\\x57\\0\\0\\0\\0\\0\\0\\0\\0\\a\\x80\\0\\0\\0\\x64\\0\\0\\0\\x64\\0\\0\\x3\\x83\\0\\0\\x2\\x57)\"\n",
+    "GFX.ini": "[Settings]\nInternalResolution = 1\n"
+   },
+   "theirs": {
+    "Qt.ini": "[mainwindow]\ngeometry=x\n"
+   },
+   "overrides": false,
+   "video": {
+    "ok": {
+     "backend": "Vulkan",
+     "internalResolution": 1,
+     "aspectRatio": 5,
+     "fullscreen": false
+    }
+   },
+   "said": [
+    "Controls: GameCube port 1 (the adapter) as Brawlback's port 1"
+   ],
+   "left": {
+    "Dolphin.ini": "[DSP]\n\n[Interface]\nConfirmStop = False\n\n[Analytics]\nPermissionAsked = True\n\n[Core]\nSIDevice0 = 12\nSIDevice1 = 0\nSIDevice2 = 0\nSIDevice3 = 0\nAdapterRumble0 = True\n",
+    "GFX.ini": "[Settings]\nBorderlessFullscreen = True\n",
+    "Logger.ini": "[Options]\nWriteToFile = True\nVerbosity = 4\n\n[Logs]\nNETPLAY = True\nCORE = True\nBOOT = True\nCOMMON = True\nCI = True\nBrawlback = True\nRollback = True\nGekkoNet = True\n",
+    "Qt.ini": "[mainwindow]\ngeometry=x\n[renderwidget]\ngeometry=\"@ByteArray(\\x1\\xd9\\xd0\\xcb\\0\\x3\\0\\0\\0\\0\\0\\x64\\0\\0\\0\\x64\\0\\0\\x3\\x83\\0\\0\\x2\\x57\\0\\0\\0\\x64\\0\\0\\0\\x64\\0\\0\\x3\\x83\\0\\0\\x2\\x57\\0\\0\\0\\0\\0\\0\\0\\0\\a\\x80\\0\\0\\0\\x64\\0\\0\\0\\x64\\0\\0\\x3\\x83\\0\\0\\x2\\x57)\"\n"
+   },
+   "logs": true
+  }
+ ]
+}

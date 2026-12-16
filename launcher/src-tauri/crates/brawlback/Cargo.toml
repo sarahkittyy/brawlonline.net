@@ -1,0 +1,64 @@
+[package]
+name = "ppo-brawlback"
+description = "The launcher's support for Brawlback, another rollback build of the game with its own emulator, matchmaking server and SD card"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-core.workspace = true
+ppo-ipc.workspace = true
+ppo-common = { path = "../common" }
+# auth.rs: the sign-in listener's warm-up through Node's http (node_http).
+ppo-http = { path = "../http" }
+# Deflate64 (its own crate: ppo-dolphin-install's remote_zip needs it too).
+ppo-brawlback-inflate64 = { path = "../brawlback_inflate64" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+futures.workspace = true
+# crash_log (isAbnormalExit, keepCrashLog: match.rs).
+ppo-dolphin-base = { path = "../dolphin_base" }
+# brawl_save (nandRootFor, BRAWL_SAVE_DIR); remote_zip.
+ppo-dolphin-install = { path = "../dolphin_install" }
+# mods/controllers (readDolphinControllers, defaultControllerKind).
+ppo-dolphin-mods = { path = "../dolphin_mods" }
+# js_json / js_value: JSON.parse as V8 parses it (server messages, status files, game configs), values as JavaScript holds them.
+ppo-settings = { path = "../settings" }
+# session_store: the signed-in account, kept as the accounts module keeps its sessions (setup.rs).
+ppo-accounts = { path = "../accounts" }
+url = "2"
+# ws_client.rs: the key and the handshake's check (the request and wss:// are ppo-http's Node http).
+getrandom = "0.3"
+sha1 = "0.11"
+base64 = "0.22"
+sha2 = "0.11"
+md-5 = "0.11"
+hex = "0.4"
+# peer_ping.rs: udp6 sockets that take IPv4 too, as Node's.
+socket2 = "0.6"
+# testing.rs: make_zip's deflated entries.
+flate2 = "1"
+# brawlback.rs our_search_of: our own search as the social link has it (SocialState's queue).
+ppo-social = { path = "../social" }
+
+[dev-dependencies]
+# tests/auth.rs: a client of the sign-in listener.
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+hex = "0.4"
+sha2 = "0.11"
+tempfile = "3"
+tokio = { workspace = true, features = ["test-util"] }
+flate2 = "1"
+base64 = "0.22"
+url = "2"
+
+# The stand-in program put where Brawlback's Dolphin would be (tests/spawn.rs): ppo-common's node_probe, built
+# here so that this crate's tests have it. Never a real program.
+[[bin]]
+name = "ppo-brawlback-probe"
+path = "../common/node_probe/main.rs"
+test = false
+doctest = false
+bench = false

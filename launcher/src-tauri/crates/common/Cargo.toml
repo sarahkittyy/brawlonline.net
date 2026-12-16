@@ -1,0 +1,60 @@
+[package]
+name = "ppo-common"
+description = "What the launcher's modules share: product names, game data, settings' value rules, file copy, move, delete and download, and the JavaScript and Node rules the page, the files and the servers expect"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-ipc.workspace = true
+# Node's zlib is zlib: zlib-rs is its port to Rust and takes and refuses the same streams
+# (miniz_oxide is more lenient with damaged ones). node_zlib.rs; the tests read gzipped golden files.
+flate2 = { version = "1", features = ["zlib-rs"] }
+serde.workspace = true
+# raw_value: js_number::JsNumber writes the numbers serde_json would spell another way than JavaScript.
+serde_json = { workspace = true, features = ["raw_value"] }
+tokio.workspace = true
+# An object's keys in JavaScript's order (js_value.rs).
+indexmap = "2"
+md-5 = "0.11"
+# Node's fetch for download.rs and the other crates (node_fetch.rs): requests written byte for byte as undici writes them.
+ppo-http = { path = "../http" }
+# net.isIP (node_net.rs).
+regex = "1"
+sha1 = "0.11"
+sha2 = "0.11"
+# Intl as V8 has it from ICU 74 (CLDR 44.1, Unicode 15.1): ICU4X 1.4 has the same data (intl.rs).
+icu_collator = "~1.4.0"
+icu_locid = "~1.4.0"
+icu_locid_transform = "~1.4.0"
+icu_normalizer = "~1.4.0"
+# "sync": the collator and the normalizer are made once and shared between threads.
+icu_provider = { version = "~1.4.0", features = ["sync"] }
+url = "2"
+
+# Local time as JavaScript's Date has it: the IANA rules of the system's zone (V8 reads ICU's). js_date.rs.
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+chrono-tz = "0.10"
+iana-time-zone = "0.1"
+
+[target.'cfg(windows)'.dependencies]
+# os.networkInterfaces() (node_os.rs): GetAdaptersAddresses. node_spawn.rs: libuv's CreateProcessW
+# (its command line, environment block, pipes and job object).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_Security", "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Environment", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_IO", "Win32_System_Threading"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+
+# The stand-in program the tests of starting programs put where a real one would be (what it saw
+# of how it was started): never a real program. It uses no crate, so that other crates' tests can
+# build it as a [[bin]] of their own from the same file.
+[[bin]]
+name = "ppo-node-probe"
+path = "node_probe/main.rs"
+test = false
+doctest = false
+bench = false

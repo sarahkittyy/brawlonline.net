@@ -1,0 +1,396 @@
+{
+ "requests": [
+  {
+   "line": "GET /v1/social/stream HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "Accept: text/event-stream",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "X-Chat-Key: 207a067892821e25d770f1fba0c47c11ff4b813e54162ece9eb839e076231ab6",
+    "X-Chat-Kx: <hex 64>",
+    "X-Chat-Kx-Sig: <hex 128>",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate"
+   ],
+   "body": ""
+  },
+  {
+   "line": "GET /v1/friends HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate"
+   ],
+   "body": ""
+  },
+  {
+   "line": "GET /v1/me/ignores HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate"
+   ],
+   "body": ""
+  },
+  {
+   "line": "POST /v1/social/feeds HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "Content-Type: application/json",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate",
+    "content-length: 27"
+   ],
+   "body": "{\"rooms\":true,\"live\":false}"
+  },
+  {
+   "line": "POST /v1/me/ignores/import HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "Content-Type: application/json",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate",
+    "content-length: 11"
+   ],
+   "body": "{\"uids\":[]}"
+  },
+  {
+   "line": "POST /v1/social/chat HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "Content-Type: application/json",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate",
+    "content-length: 35"
+   ],
+   "body": "{\"text\":\"héllo 😀 \\\"q\\\" \\\\ <b>\"}"
+  },
+  {
+   "line": "GET /v1/social/chat?limit=50&before=10 HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate"
+   ],
+   "body": ""
+  },
+  {
+   "line": "DELETE /v1/admin/chat/12 HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate"
+   ],
+   "body": ""
+  },
+  {
+   "line": "POST /v1/social/chat/12/report HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "Content-Type: application/json",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate",
+    "content-length: 2"
+   ],
+   "body": "{}"
+  },
+  {
+   "line": "POST /v1/social/dm/report HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "Content-Type: application/json",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate",
+    "content-length: 412"
+   ],
+   "body": "{\"from\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"messages\":[{\"seq\":7,\"text\":\"as‮signed\",\"sig\":\"abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab\"},{\"seq\":9007199254740991,\"text\":\"plain ねこ\",\"sig\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\"}]}"
+  },
+  {
+   "line": "POST /v1/social/invite HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "Content-Type: application/json",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate",
+    "content-length: 45"
+   ],
+   "body": "{\"to\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\"}"
+  },
+  {
+   "line": "POST /v1/social/invite/answer HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "Content-Type: application/json",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate",
+    "content-length: 62"
+   ],
+   "body": "{\"from\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"accept\":false}"
+  },
+  {
+   "line": "PUT /v1/me/ignores/cccccccc-cccc-4ccc-8ccc-cccccccccccc HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate",
+    "content-length: 0"
+   ],
+   "body": ""
+  },
+  {
+   "line": "GET /v1/friends HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate"
+   ],
+   "body": ""
+  },
+  {
+   "line": "DELETE /v1/me/ignores/cccccccc-cccc-4ccc-8ccc-cccccccccccc HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate"
+   ],
+   "body": ""
+  },
+  {
+   "line": "GET /v1/friends HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate"
+   ],
+   "body": ""
+  },
+  {
+   "line": "POST /v1/friends/requests HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "Content-Type: application/json",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate",
+    "content-length: 13"
+   ],
+   "body": "{\"to\":\"DA#2\"}"
+  },
+  {
+   "line": "POST /v1/friends/requests/dddddddd-dddd-4ddd-8ddd-dddddddddddd/accept HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "Content-Type: application/json",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate",
+    "content-length: 2"
+   ],
+   "body": "{}"
+  },
+  {
+   "line": "POST /v1/friends/requests/dddddddd-dddd-4ddd-8ddd-dddddddddddd/decline HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "Content-Type: application/json",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate",
+    "content-length: 2"
+   ],
+   "body": "{}"
+  },
+  {
+   "line": "DELETE /v1/friends/requests/dddddddd-dddd-4ddd-8ddd-dddddddddddd HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate"
+   ],
+   "body": ""
+  },
+  {
+   "line": "GET /v1/friends HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate"
+   ],
+   "body": ""
+  },
+  {
+   "line": "DELETE /v1/friends/dddddddd-dddd-4ddd-8ddd-dddddddddddd HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate"
+   ],
+   "body": ""
+  },
+  {
+   "line": "GET /v1/friends HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate"
+   ],
+   "body": ""
+  },
+  {
+   "line": "GET /v1/me/ignores HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate"
+   ],
+   "body": ""
+  },
+  {
+   "line": "POST /v1/social/feeds HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "Content-Type: application/json",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate",
+    "content-length: 26"
+   ],
+   "body": "{\"rooms\":true,\"live\":true}"
+  },
+  {
+   "line": "POST /v1/social/dm HTTP/1.1",
+   "headers": [
+    "host: 127.0.0.1:<port>",
+    "connection: keep-alive",
+    "Authorization: Bearer token-of-the-session",
+    "Content-Type: application/json",
+    "User-Agent: brawl-online-launcher/0.2.44",
+    "accept: */*",
+    "accept-language: *",
+    "sec-fetch-mode: cors",
+    "accept-encoding: gzip, deflate",
+    "content-length: 298"
+   ],
+   "body": "{\"to\":\"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb\",\"box\":\"<hex 244>\"}"
+  }
+ ]
+}

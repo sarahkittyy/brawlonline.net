@@ -21,11 +21,12 @@ cd game-code
 ./build.sh   # make
 cd ..
 
-# Launcher
+# Launcher (Windows; Linux: node src-tauri/packaging/linux/package.mjs --build,
+# macOS: src-tauri/packaging/mac/package.sh <out dir>)
 cd launcher
 npm ci
 npm run stage:plugin
-npm run package
+npm run package:win
 cd ..
 
 # Server

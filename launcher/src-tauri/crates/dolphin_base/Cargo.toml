@@ -1,0 +1,53 @@
+[package]
+name = "ppo-dolphin-base"
+description = "What every part of the launcher's Dolphin module stands on: its shared types, Dolphin's INI files, and the files and command lines handed to the game"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-core.workspace = true
+ppo-ipc.workspace = true
+# JavaScript's and Node's own behaviour (numbers, dates, path, fs error codes, os.tmpdir, AbortSignal).
+ppo-common = { path = "../common" }
+futures.workspace = true
+serde.workspace = true
+# raw_value: JsNumber writes the numbers serde_json would spell another way than JavaScript.
+serde_json = { workspace = true, features = ["raw_value"] }
+tokio.workspace = true
+# Local wall-clock time (a kept crash log's stamp) and ISO dates.
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+sha2 = "0.11"
+uuid = { version = "1", features = ["v4"] }
+# The path a file URL names (search_game_art reads one as Node's fileURLToPath does).
+url = "2"
+
+[target.'cfg(windows)'.dependencies]
+# node_spawn: libuv's CreateProcessW (its command line, environment block, pipes and job object).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Environment", "Win32_System_JobObjects", "Win32_System_Pipes", "Win32_System_IO", "Win32_System_Threading"] }
+
+[target.'cfg(unix)'.dependencies]
+# node_spawn: kill(2).
+libc = "0.2"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+
+# What a started program sees of how it was started (its raw command line, environment block,
+# start-up information, standard handles), for the spawn golden: never a real program.
+[[bin]]
+name = "ppo-spawn-probe"
+path = "spawn_probe/main.rs"
+test = false
+doctest = false
+bench = false
+
+# Another program holding a file open (with or without FILE_SHARE_DELETE), for the delete golden:
+# never a real program.
+[[bin]]
+name = "ppo-file-holder"
+path = "holder/main.rs"
+test = false
+doctest = false
+bench = false

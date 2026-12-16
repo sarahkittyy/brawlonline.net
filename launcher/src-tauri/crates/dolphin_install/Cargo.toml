@@ -1,0 +1,58 @@
+[package]
+name = "ppo-dolphin-install"
+description = "Installing what the game runs on: the bundled Dolphin, Project+'s files from its release, the Brawl save, SD card images with the plugin, and moving the game files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-core.workspace = true
+ppo-ipc.workspace = true
+# product names, disk space messages, copy with progress, Node's fs errors and fetch.
+ppo-common = { path = "../common" }
+# The Dolphin types, config/ (Dolphin.ini), app_image_env, brawl_online_build, Node's path.
+ppo-dolphin-base = { path = "../dolphin_base" }
+# The Settings types (main_folder); js_json: JSON.parse as V8 parses, with its SyntaxError texts.
+ppo-settings = { path = "../settings" }
+# fat32 and fat32_writer: SD card images read and written.
+ppo-brawl-assets = { path = "../brawl_assets" }
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+# toISOString of now (markers, manifests, backup folder names).
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+# zlib.createInflateRaw / inflate: zip entries and the hosted Project+ blobs.
+flate2 = { version = "1", features = ["zlib-rs"] }
+# zlib.crc32 continued from a value.
+crc32fast = "1"
+# Deflate64 (zip method 9) entries of a remote zip.
+deflate64 = "0.1"
+regex = "1"
+# new URL(text): a download's file name, a file URL.
+url = "2"
+sha2 = "0.11"
+
+[target.'cfg(windows)'.dependencies]
+# GetDiskFreeSpaceW (fs.statfs), file ids (fs.stat's ino and dev), junctions.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Ioctl", "Win32_Security"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+# The release golden's fetch to its stand-in server behind a named pipe (undici's socketPath).
+ppo-http = { path = "../http" }
+url = "2"
+flate2 = "1"
+tokio = { workspace = true, features = ["test-util"] }
+
+# The stand-in program put where Dolphin would be (tests/spawn.rs): ppo-common's node_probe, built here so
+# that this crate's tests have it. Never a real program.
+[[bin]]
+name = "ppo-dolphin-install-probe"
+path = "../common/node_probe/main.rs"
+test = false
+doctest = false
+bench = false

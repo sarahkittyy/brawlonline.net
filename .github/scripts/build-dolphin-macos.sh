@@ -96,7 +96,7 @@ ccache -s -v   # verbose: shows why calls are uncacheable
 
 # ---- Bundle -------------------------------------------------------------------------------
 # The launcher runs <netplay>/Dolphin.app/Contents/MacOS/Dolphin and looks for dolphin-tool next
-# to it (launcher/src/dolphin/install/paths.ts, src/game_assets/setup.ts).
+# to it (launcher/src-tauri/crates/dolphin_install/src/paths.rs, crates/dolphin_base/src/dolphin_tool.rs).
 rm -rf "$out"
 mkdir -p "$out"
 app="$out/Dolphin.app"

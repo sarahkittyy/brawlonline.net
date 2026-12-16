@@ -10,7 +10,8 @@ import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { GameEnding, MatchReplay } from "@replays/types";
-import { useQuery } from "@tanstack/react-query";
+import type { UseQueryResult } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import React, { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -169,21 +170,43 @@ export const MatchHistory = ({
   );
 };
 
+/** The matches whose replays are looked up together: a page of the list (MATCH_HISTORY_PAGE_SIZE). */
+const MATCH_REPLAYS_GROUP = 20;
+
+/** The groups' lookups as one: every match found so far (`undefined` until a group has answered). */
+const combineMatchReplays = (results: UseQueryResult<Record<string, MatchReplay[]>>[]) => {
+  const found = results.filter((r) => r.data != null);
+  return { data: found.length > 0 ? Object.assign({}, ...found.map((r) => r.data)) : undefined } as {
+    data: Record<string, MatchReplay[]> | undefined;
+  };
+};
+
 /**
  * The replays on this computer of each listed match (docs/design/replays.md §9.2): every player's
  * Dolphin saves the games it played, named by match in the file, so the server's match id finds
- * them in the replay folders. Looked up again when the list grows or the folders change.
+ * them in the replay folders. Looked up a page of matches at a time, so a page loaded further down
+ * looks up its own matches alone; the newest page again when the window regains focus (a set just
+ * played), not every page loaded (board card, 2026-12-15); all again when the folders change.
  */
 const useMatchReplays = (items: MatchHistoryItem[]) => {
   const { replayService } = useServices();
   const rootSlpPath = useSettings((store) => store.settings.rootSlpPath);
   const extraSlpPaths = useSettings((store) => store.settings.extraSlpPaths);
-  const matchIds = useMemo(() => items.map((m) => m.matchId), [items]);
-  return useQuery({
-    queryKey: ["matchReplays", matchIds, rootSlpPath, extraSlpPaths],
-    queryFn: () => replayService.findReplaysForMatches(matchIds, [rootSlpPath, ...extraSlpPaths]),
-    enabled: matchIds.length > 0,
-    refetchOnWindowFocus: "always",
+  const groups = useMemo(() => {
+    const ids = items.map((m) => m.matchId);
+    const out: string[][] = [];
+    for (let at = 0; at < ids.length; at += MATCH_REPLAYS_GROUP) {
+      out.push(ids.slice(at, at + MATCH_REPLAYS_GROUP));
+    }
+    return out;
+  }, [items]);
+  return useQueries({
+    queries: groups.map((matchIds, i) => ({
+      queryKey: ["matchReplays", matchIds, rootSlpPath, extraSlpPaths],
+      queryFn: () => replayService.findReplaysForMatches(matchIds, [rootSlpPath, ...extraSlpPaths]),
+      refetchOnWindowFocus: i === 0 ? ("always" as const) : false,
+    })),
+    combine: combineMatchReplays,
   });
 };
 
@@ -191,7 +214,7 @@ const dirname = (p: string) => p.slice(0, Math.max(p.lastIndexOf("/"), p.lastInd
 
 /** The replay folder (Settings > Replays: the root or an extra one) that holds `file`, else its own folder. */
 const replayRootOf = (file: string, roots: string[]): string => {
-  const holding = roots.filter((r) => r && window.electron.utils.isSubdirectory(r, file));
+  const holding = roots.filter((r) => r && window.launcher.utils.isSubdirectory(r, file));
   return holding.sort((a, b) => b.length - a.length)[0] ?? dirname(file);
 };
 
@@ -341,7 +364,7 @@ const RulesetLink = ({ ruleset }: { ruleset: { code: string; name: string; versi
     title={Messages.rulesetPage(ruleset.code)}
     onClick={(e) => {
       e.preventDefault();
-      window.electron.shell.openExternal(ruleset.link).catch(() => undefined);
+      window.launcher.shell.openExternal(ruleset.link).catch(() => undefined);
     }}
     style={{ fontSize: 12, color: "var(--text-secondary)" }}
   >

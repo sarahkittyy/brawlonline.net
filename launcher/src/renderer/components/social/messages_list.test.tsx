@@ -39,8 +39,8 @@ const reportDm = vi.fn(async () => ({ ok: true }));
 function setUp(over: Partial<SocialState> = {}) {
   useAccount.setState({ user: { uid: "me" }, userData: { playKey: {} } } as any);
   const unignored: string[] = [];
-  (window as any).electron = {
-    ...(window as any).electron,
+  (window as any).launcher = {
+    ...(window as any).launcher,
     social: {
       conversations: async () => conversations,
       ignoredPlayers: async () => [sora, lee],

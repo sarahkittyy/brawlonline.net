@@ -1,4 +1,4 @@
-// EmissaryRecomp (emissary.ts): Brawl as a native PC program, an add-on the launcher downloads,
+// EmissaryRecomp (src-tauri/crates/emissary): Brawl as a native PC program, an add-on the launcher downloads,
 // keeps up to date and plays Project+ with instead of Dolphin (docs/design/brawl-recompiled.md).
 
 export const EMISSARY_REPO = "kalomaze/EmissaryRecomp";
@@ -57,7 +57,7 @@ export type EmissaryRelease = EmissaryAsset & {
 export type EmissaryFallback =
   | { reason: "status"; status: EmissaryStatus }
   | { reason: "noOnline" }
-  /** A mod of Project+ (mods/plus_family.ts), and the release's core can't name its build to mm. */
+  /** A mod of Project+ (dolphin_mods' plus_family.rs), and the release's core can't name its build to mm. */
   | { reason: "noMods" }
   | { reason: "updateFailed"; message: string };
 
@@ -75,7 +75,7 @@ export type EmissaryJob = {
  */
 export type EmissaryStatus =
   | "unavailable" // no release for this platform (an Intel Mac)
-  | "needsNewerCpu" // the release can't run on this processor (Linux without AVX2: host_cpu.ts)
+  | "needsNewerCpu" // the release can't run on this processor (Linux without AVX2: emissary's host_cpu.rs)
   | "needsDisc" // no valid Brawl disc in Settings > Game
   | "notInstalled"
   | "downloading" // download or unpack (job)
@@ -137,6 +137,6 @@ export interface EmissaryService {
   cancel(): Promise<void>;
   remove(): Promise<void>;
   onState(handle: (state: EmissaryState) => void): () => void;
-  /** Update Now closed the game for its update (update_watch.ts): Play again. */
+  /** Update Now closed the game for its update (emissary's update_watch.rs): Play again. */
   onRelaunch(handle: () => void): () => void;
 }

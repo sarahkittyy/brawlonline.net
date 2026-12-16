@@ -35,7 +35,7 @@ export const IgnoredUsers = () => {
       return;
     }
     let alive = true;
-    window.electron.social
+    window.launcher.social
       .ignoredPlayers()
       .then((list) => alive && setPlayers(list))
       .catch(() => alive && setPlayers((p) => p ?? []));

@@ -64,8 +64,8 @@ export interface SettingsSchema {
   brawlbackMaxPing: number;
   autoUpdateLauncher: boolean;
 
-  // "Hardware Acceleration": the launcher draws with the graphics card. Read once at start (main.ts:
-  // off is app.disableHardwareAcceleration).
+  // "Hardware Acceleration": the launcher draws with the graphics card. Read once at start
+  // (src-tauri/app/src/adapters.rs).
   hardwareAcceleration: boolean;
 
   // Online: the input delay of the player's own inputs (common/input_delay.ts): a profile (0 Normal, -1 Aggressive,
@@ -153,7 +153,7 @@ export interface SettingsSchema {
   // SD card; null = <userData>/netplay). Only DolphinManager.moveGameFiles changes it, after moving them.
   gameFilesFolder: string | null;
 
-  // The Brawl Online folder (dolphin/install/main_folder.ts): the folder the player chose to keep
+  // The Brawl Online folder (dolphin_install's main_folder.rs): the folder the player chose to keep
   // the game files and the replays in, null until they choose one (everything where it was). Only
   // DolphinManager.moveMainFolder changes it, after moving them.
   mainFolder: string | null;
@@ -191,19 +191,20 @@ export interface RootSettingsSchema {
   // Other Games: the game the player joins a room's mod with (the room list's "Joins with"), by
   // the room's build hash; absent until they pick one.
   modRoomGames?: Record<string, string>;
-  // The build hash version (build_hash.ts BUILD_HASH_VERSION) whose one pass over the games hashed
+  // The build hash version (dolphin_mods' build_hash.rs BUILD_HASH_VERSION) whose one pass over the games hashed
   // by an older launcher has run (ModsManager.rehashChanged); absent before the first.
   modsHashVersion?: string;
   previousVersion?: string;
   pendingUpdateVersion?: string;
-  // The launcher version that ran last (main/changelog_version.ts); absent before the release with changelogs.
+  // The launcher version that ran last (the platform crate's changelog_version.rs); absent before the release with changelogs.
   lastRunVersion?: string;
   // This start is the first since an update: the page shows the newest changelog once, if it has one
   // it hasn't shown (lib/changelog); cleared once it has looked.
   changelogPending?: boolean;
   // The publish time (ISO) of the last changelog shown and closed: only newer ones show.
   changelogSeenAt?: string;
-  // The page's localStorage was moved from file:// to app://launcher (main/app_scheme.ts); absent before.
+  // The page's localStorage was moved from file:// to app://launcher (src-tauri/app/src/legacy_storage.rs);
+  // absent before.
   rendererStorageMoved?: boolean;
 }
 

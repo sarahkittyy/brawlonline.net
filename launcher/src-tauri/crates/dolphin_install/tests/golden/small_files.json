@@ -1,0 +1,567 @@
+{
+ "steps": [
+  {
+   "name": "whole, with a length",
+   "url": "http://127.0.0.1:<port>/ok/Dolphin.zip",
+   "result": "<root>\\downloads\\Ünï côdé\\Dolphin.zip",
+   "progress": [
+    [
+     1000,
+     7000
+    ],
+    [
+     5000,
+     7000
+    ],
+    [
+     7000,
+     7000
+    ]
+   ],
+   "logs": [
+    "info [] Downloading http://127.0.0.1:<port>/ok/Dolphin.zip to <root>\\downloads\\Ünï côdé\\Dolphin.zip",
+    "info [] Successfully downloaded http://127.0.0.1:<port>/ok/Dolphin.zip to <root>\\downloads\\Ünï côdé\\Dolphin.zip"
+   ],
+   "requests": [
+    [
+     "GET /ok/Dolphin.zip HTTP/1.1",
+     "host: 127.0.0.1:<port>",
+     "connection: keep-alive",
+     "accept: */*",
+     "accept-language: *",
+     "sec-fetch-mode: cors",
+     "user-agent: node",
+     "accept-encoding: gzip, deflate"
+    ]
+   ],
+   "files": [
+    {
+     "name": "Dolphin.zip",
+     "size": 7000,
+     "sha256": "ad79b93cd75ac128045e07858b9e529ba1c8f0be56b7f57c2320d53e5e78438f"
+    }
+   ]
+  },
+  {
+   "name": "chunked, no length",
+   "url": "http://127.0.0.1:<port>/chunked/Dolphin.zip?x=1#frag",
+   "result": "<root>\\downloads\\Ünï côdé\\Dolphin.zip",
+   "progress": [
+    [
+     1000,
+     0
+    ],
+    [
+     3000,
+     0
+    ]
+   ],
+   "logs": [
+    "info [] Downloading http://127.0.0.1:<port>/chunked/Dolphin.zip?x=1#frag to <root>\\downloads\\Ünï côdé\\Dolphin.zip",
+    "info [] Successfully downloaded http://127.0.0.1:<port>/chunked/Dolphin.zip?x=1#frag to <root>\\downloads\\Ünï côdé\\Dolphin.zip"
+   ],
+   "requests": [
+    [
+     "GET /chunked/Dolphin.zip?x=1 HTTP/1.1",
+     "host: 127.0.0.1:<port>",
+     "connection: keep-alive",
+     "accept: */*",
+     "accept-language: *",
+     "sec-fetch-mode: cors",
+     "user-agent: node",
+     "accept-encoding: gzip, deflate"
+    ]
+   ],
+   "files": [
+    {
+     "name": "Dolphin.zip",
+     "size": 3000,
+     "sha256": "12722e06930f5221e058bd0d1d7e3d34c0dd08dd7818a74be17d737e86b5d0a2"
+    }
+   ]
+  },
+  {
+   "name": "no length, ends at the close",
+   "url": "http://127.0.0.1:<port>/closed/Dolphin.zip",
+   "result": "<root>\\downloads\\Ünï côdé\\Dolphin.zip",
+   "progress": [
+    [
+     1000,
+     0
+    ],
+    [
+     2500,
+     0
+    ]
+   ],
+   "logs": [
+    "info [] Downloading http://127.0.0.1:<port>/closed/Dolphin.zip to <root>\\downloads\\Ünï côdé\\Dolphin.zip",
+    "info [] Successfully downloaded http://127.0.0.1:<port>/closed/Dolphin.zip to <root>\\downloads\\Ünï côdé\\Dolphin.zip"
+   ],
+   "requests": [
+    [
+     "GET /closed/Dolphin.zip HTTP/1.1",
+     "host: 127.0.0.1:<port>",
+     "connection: keep-alive",
+     "accept: */*",
+     "accept-language: *",
+     "sec-fetch-mode: cors",
+     "user-agent: node",
+     "accept-encoding: gzip, deflate"
+    ]
+   ],
+   "files": [
+    {
+     "name": "Dolphin.zip",
+     "size": 2500,
+     "sha256": "fddbd97bc6d4c6d955f8534027a12bd8e1ad5d611a521e8d2f08a24fbac1c55f"
+    }
+   ]
+  },
+  {
+   "name": "escaped name",
+   "url": "http://127.0.0.1:<port>/files/Dolphin%20Build%C3%A9.zip",
+   "result": "<root>\\downloads\\Ünï côdé\\Dolphin%20Build%C3%A9.zip",
+   "progress": [
+    [
+     10,
+     10
+    ]
+   ],
+   "logs": [
+    "info [] Downloading http://127.0.0.1:<port>/files/Dolphin%20Build%C3%A9.zip to <root>\\downloads\\Ünï côdé\\Dolphin%20Build%C3%A9.zip",
+    "info [] Successfully downloaded http://127.0.0.1:<port>/files/Dolphin%20Build%C3%A9.zip to <root>\\downloads\\Ünï côdé\\Dolphin%20Build%C3%A9.zip"
+   ],
+   "requests": [
+    [
+     "GET /files/Dolphin%20Build%C3%A9.zip HTTP/1.1",
+     "host: 127.0.0.1:<port>",
+     "connection: keep-alive",
+     "accept: */*",
+     "accept-language: *",
+     "sec-fetch-mode: cors",
+     "user-agent: node",
+     "accept-encoding: gzip, deflate"
+    ]
+   ],
+   "files": [
+    {
+     "name": "Dolphin%20Build%C3%A9.zip",
+     "size": 10,
+     "sha256": "cb2534a80420a04241efff0b65dec56c08c274895157bc5daeba3abeaa25958d"
+    },
+    {
+     "name": "Dolphin.zip",
+     "size": 2500,
+     "sha256": "fddbd97bc6d4c6d955f8534027a12bd8e1ad5d611a521e8d2f08a24fbac1c55f"
+    }
+   ]
+  },
+  {
+   "name": "not found",
+   "url": "http://127.0.0.1:<port>/missing.zip",
+   "error": {
+    "class": "Error",
+    "message": "Failed to download http://127.0.0.1:<port>/missing.zip: HTTP 404 Not Found",
+    "code": null
+   },
+   "progress": [],
+   "logs": [
+    "info [] Downloading http://127.0.0.1:<port>/missing.zip to <root>\\downloads\\Ünï côdé\\missing.zip"
+   ],
+   "requests": [
+    [
+     "GET /missing.zip HTTP/1.1",
+     "host: 127.0.0.1:<port>",
+     "connection: keep-alive",
+     "accept: */*",
+     "accept-language: *",
+     "sec-fetch-mode: cors",
+     "user-agent: node",
+     "accept-encoding: gzip, deflate"
+    ]
+   ],
+   "files": [
+    {
+     "name": "Dolphin%20Build%C3%A9.zip",
+     "size": 10,
+     "sha256": "cb2534a80420a04241efff0b65dec56c08c274895157bc5daeba3abeaa25958d"
+    },
+    {
+     "name": "Dolphin.zip",
+     "size": 2500,
+     "sha256": "fddbd97bc6d4c6d955f8534027a12bd8e1ad5d611a521e8d2f08a24fbac1c55f"
+    }
+   ]
+  },
+  {
+   "name": "server error",
+   "url": "http://127.0.0.1:<port>/broken.zip",
+   "error": {
+    "class": "Error",
+    "message": "Failed to download http://127.0.0.1:<port>/broken.zip: HTTP 500 Broken Thing",
+    "code": null
+   },
+   "progress": [],
+   "logs": [
+    "info [] Downloading http://127.0.0.1:<port>/broken.zip to <root>\\downloads\\Ünï côdé\\broken.zip"
+   ],
+   "requests": [
+    [
+     "GET /broken.zip HTTP/1.1",
+     "host: 127.0.0.1:<port>",
+     "connection: keep-alive",
+     "accept: */*",
+     "accept-language: *",
+     "sec-fetch-mode: cors",
+     "user-agent: node",
+     "accept-encoding: gzip, deflate"
+    ]
+   ],
+   "files": [
+    {
+     "name": "Dolphin%20Build%C3%A9.zip",
+     "size": 10,
+     "sha256": "cb2534a80420a04241efff0b65dec56c08c274895157bc5daeba3abeaa25958d"
+    },
+    {
+     "name": "Dolphin.zip",
+     "size": 2500,
+     "sha256": "fddbd97bc6d4c6d955f8534027a12bd8e1ad5d611a521e8d2f08a24fbac1c55f"
+    }
+   ]
+  },
+  {
+   "name": "cut short",
+   "url": "http://127.0.0.1:<port>/cut.zip",
+   "error": {
+    "class": "TypeError",
+    "message": "terminated",
+    "code": null
+   },
+   "progress": [
+    [
+     1000,
+     5000
+    ]
+   ],
+   "logs": [
+    "info [] Downloading http://127.0.0.1:<port>/cut.zip to <root>\\downloads\\Ünï côdé\\cut.zip"
+   ],
+   "requests": [
+    [
+     "GET /cut.zip HTTP/1.1",
+     "host: 127.0.0.1:<port>",
+     "connection: keep-alive",
+     "accept: */*",
+     "accept-language: *",
+     "sec-fetch-mode: cors",
+     "user-agent: node",
+     "accept-encoding: gzip, deflate"
+    ]
+   ],
+   "files": [
+    {
+     "name": "Dolphin%20Build%C3%A9.zip",
+     "size": 10,
+     "sha256": "cb2534a80420a04241efff0b65dec56c08c274895157bc5daeba3abeaa25958d"
+    },
+    {
+     "name": "Dolphin.zip",
+     "size": 2500,
+     "sha256": "fddbd97bc6d4c6d955f8534027a12bd8e1ad5d611a521e8d2f08a24fbac1c55f"
+    }
+   ]
+  },
+  {
+   "name": "empty",
+   "url": "http://127.0.0.1:<port>/empty.zip",
+   "result": "<root>\\downloads\\Ünï côdé\\empty.zip",
+   "progress": [],
+   "logs": [
+    "info [] Downloading http://127.0.0.1:<port>/empty.zip to <root>\\downloads\\Ünï côdé\\empty.zip",
+    "info [] Successfully downloaded http://127.0.0.1:<port>/empty.zip to <root>\\downloads\\Ünï côdé\\empty.zip"
+   ],
+   "requests": [
+    [
+     "GET /empty.zip HTTP/1.1",
+     "host: 127.0.0.1:<port>",
+     "connection: keep-alive",
+     "accept: */*",
+     "accept-language: *",
+     "sec-fetch-mode: cors",
+     "user-agent: node",
+     "accept-encoding: gzip, deflate"
+    ]
+   ],
+   "files": [
+    {
+     "name": "Dolphin%20Build%C3%A9.zip",
+     "size": 10,
+     "sha256": "cb2534a80420a04241efff0b65dec56c08c274895157bc5daeba3abeaa25958d"
+    },
+    {
+     "name": "Dolphin.zip",
+     "size": 2500,
+     "sha256": "fddbd97bc6d4c6d955f8534027a12bd8e1ad5d611a521e8d2f08a24fbac1c55f"
+    },
+    {
+     "name": "empty.zip",
+     "size": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+   ]
+  },
+  {
+   "name": "not a URL",
+   "url": "not a url",
+   "error": {
+    "class": "TypeError",
+    "message": "Invalid URL",
+    "code": "ERR_INVALID_URL"
+   },
+   "progress": [],
+   "logs": [],
+   "requests": [],
+   "files": [
+    {
+     "name": "Dolphin%20Build%C3%A9.zip",
+     "size": 10,
+     "sha256": "cb2534a80420a04241efff0b65dec56c08c274895157bc5daeba3abeaa25958d"
+    },
+    {
+     "name": "Dolphin.zip",
+     "size": 2500,
+     "sha256": "fddbd97bc6d4c6d955f8534027a12bd8e1ad5d611a521e8d2f08a24fbac1c55f"
+    },
+    {
+     "name": "empty.zip",
+     "size": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+   ]
+  },
+  {
+   "name": "nothing listening",
+   "url": "http://127.0.0.1:9/x.zip",
+   "error": {
+    "class": "TypeError",
+    "message": "fetch failed",
+    "code": null
+   },
+   "progress": [],
+   "logs": [
+    "info [] Downloading http://127.0.0.1:9/x.zip to <root>\\downloads\\Ünï côdé\\x.zip"
+   ],
+   "requests": [],
+   "files": [
+    {
+     "name": "Dolphin%20Build%C3%A9.zip",
+     "size": 10,
+     "sha256": "cb2534a80420a04241efff0b65dec56c08c274895157bc5daeba3abeaa25958d"
+    },
+    {
+     "name": "Dolphin.zip",
+     "size": 2500,
+     "sha256": "fddbd97bc6d4c6d955f8534027a12bd8e1ad5d611a521e8d2f08a24fbac1c55f"
+    },
+    {
+     "name": "empty.zip",
+     "size": 0,
+     "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+   ]
+  },
+  {
+   "name": "stdout",
+   "command": "node",
+   "args": [
+    "-e",
+    "process.stdout.write(JSON.stringify(process.argv.slice(1)))"
+   ],
+   "env": null,
+   "result": "[]"
+  },
+  {
+   "name": "quoting",
+   "command": "node",
+   "args": [
+    "-e",
+    "process.stdout.write(JSON.stringify(process.argv.slice(1)))",
+    "a b",
+    "say \"hi\"",
+    "back\\slash\\",
+    "tail\\\"",
+    "",
+    "ünï côdé",
+    "%PATH%",
+    "a&b|c"
+   ],
+   "env": null,
+   "result": "[\"a b\",\"say \\\"hi\\\"\",\"back\\\\slash\\\\\",\"tail\\\\\\\"\",\"\",\"ünï côdé\",\"%PATH%\",\"a&b|c\"]"
+  },
+  {
+   "name": "stderr only",
+   "command": "node",
+   "args": [
+    "-e",
+    "process.stderr.write('  version 1.2.3\\n')"
+   ],
+   "env": null,
+   "result": "version 1.2.3"
+  },
+  {
+   "name": "both",
+   "command": "node",
+   "args": [
+    "-e",
+    "process.stdout.write(' out ');process.stderr.write('err')"
+   ],
+   "env": null,
+   "result": "out"
+  },
+  {
+   "name": "exit 3, nothing printed",
+   "command": "node",
+   "args": [
+    "-e",
+    "process.exit(3)"
+   ],
+   "env": null,
+   "error": {
+    "class": "Error",
+    "message": "Command failed with code 3: ",
+    "code": null
+   }
+  },
+  {
+   "name": "exit 3, stderr",
+   "command": "node",
+   "args": [
+    "-e",
+    "process.stderr.write('bad\\n');process.exit(3)"
+   ],
+   "env": null,
+   "result": "bad"
+  },
+  {
+   "name": "exit 4, stdout blank",
+   "command": "node",
+   "args": [
+    "-e",
+    "process.stdout.write('   \\n');process.stderr.write('  \\n');process.exit(4)"
+   ],
+   "env": null,
+   "error": {
+    "class": "Error",
+    "message": "Command failed with code 4:   \n",
+    "code": null
+   }
+  },
+  {
+   "name": "text in pieces",
+   "command": "node",
+   "args": [
+    "-e",
+    "process.stdout.write('é'.repeat(70000))"
+   ],
+   "env": null,
+   "result": {
+    "length": 70000,
+    "sha256": "035b3a423830de8b41c574dc704c743e8e5c0abd1454358c3052139dd9a65547"
+   }
+  },
+  {
+   "name": "environment",
+   "command": "node",
+   "args": [
+    "-e",
+    "process.stdout.write(JSON.stringify([process.env.PPO_GOLDEN, process.env.PPO_OTHER ?? null]))"
+   ],
+   "env": {
+    "PPO_GOLDEN": "ünï=côdé",
+    "PATH": "C:\\Program Files\\PowerShell\\7;C:\\Program Files\\ImageMagick-7.1.1-Q16-HDRI;c:\\program files\\powershell\\7;C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v12.5\\bin;C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v12.5\\libnvvp;C:\\Program Files\\Alacritty\\;C:\\Program Files (x86)\\Razer\\ChromaBroadcast\\bin;C:\\Program Files\\Razer\\ChromaBroadcast\\bin;C:\\Program Files\\Common Files\\Oracle\\Java\\javapath;C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath;C:\\WINDOWS\\system32;C:\\WINDOWS;C:\\WINDOWS\\System32\\Wbem;C:\\Program Files (x86)\\NVIDIA Corporation\\PhysX\\Common;C:\\Program Files\\dotnet\\;C:\\Program Files\\Microsoft SQL Server\\Client SDK\\ODBC\\170\\Tools\\Binn\\;C:\\ProgramData\\chocolatey\\bin;C:\\WINDOWS\\system32\\config\\systemprofile\\AppData\\Local\\Microsoft\\WindowsApps;C:\\Users\\sarah\\AppData\\Local\\Microsoft\\WindowsApps;C:\\Program Files\\Certbot\\bin;C:\\Program Files\\Microsoft SQL Server\\150\\Tools\\Binn\\;C:\\Users\\sarah\\Desktop\\stuff\\vcpkg;D:\\ForceBindIP;C:\\Program Files\\Neovide\\;C:\\Users\\sarah\\Desktop\\stuff\\nvim-win64\\bin;C:\\Ruby32-x64\\bin;D:\\zig;C:\\Program Files\\PuTTY\\;C:\\Program Files\\CMake\\bin;C:\\Program Files\\FileBot\\;C:\\Program Files\\Calibre2\\;C:\\Program Files\\LLVM\\bin;C:\\Users\\sarah\\Desktop\\stuff\\PATH;C:\\Program Files (x86)\\WinSCP;C:\\Windows\\System32\\WindowsPowerShell\\v1.0;C:\\Python312\\Scripts;C:\\Program Files\\Git LFS;C:\\Program Files\\usbipd-win\\;C:\\Program Files\\SlikSvn\\bin;C:\\Users\\sarah\\Documents\\COLMAP;C:\\Python312\\;C:\\Program Files\\NVIDIA Corporation\\Nsight Compute 2024.2.1\\;C:\\Program Files\\Docker\\Docker\\resources\\bin;C:\\Program Files\\NVIDIA Corporation\\NVIDIA app\\NvDLISR;C:\\Program Files\\Sunshine;C:\\Program Files\\gs\\gs10.04.0\\binC:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC\\14.34.31933\\bin\\Hostx64\\x64;C:\\Program Files\\Sunshine\\tools;C:\\WINDOWS\\System32\\OpenSSH\\;C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC\\14.34.31933\\bin\\Hostx64\\x64;C:\\Program Files (x86)\\Nmap;C:\\Users\\sarah\\Documents\\PowerShell\\Scripts;C:\\Program Files\\gs\\gs10.04.0\\lib;C:\\Program Files\\Microsoft VS Code\\bin;C:\\Program Files\\nodejs;C:\\Program Files\\OpenSSL-Win64\\bin;C:\\Users\\sarah\\.cargo\\bin;C:\\Users\\sarah\\.dotnet\\tools;C:\\Users\\sarah\\.local\\share\\solana\\install\\active_release\\bin;C:\\Users\\sarah\\.rustup\\toolchains\\esp\\xtensa-esp-elf\\bin;C:\\Users\\sarah\\.rustup\\toolchains\\esp\\xtensa-esp32-elf-clang\\esp-clang\\bin;C:\\Users\\sarah\\AppData\\Local\\Keybase\\;C:\\Users\\sarah\\AppData\\Local\\Microsoft\\WinGet\\Links;C:\\Users\\sarah\\AppData\\Local\\Programs\\oh-my-posh\\bin;C:\\Users\\sarah\\AppData\\Roaming\\npm;C:\\Users\\sarah\\AppData\\Roaming\\nvm;C:\\Users\\sarah\\Documents\\platform-tools;C:\\Program Files\\gs\\gs10.04.0\\bin;C:\\Program Files\\Tailscale\\;C:\\Program Files (x86)\\Gpg4win\\bin;C:\\Program Files\\JetBrains\\JetBrains Rider 2024.3.4\\bin;C:\\ProgramData\\chocolatey\\lib\\maven\\apache-maven-3.9.9\\bin;C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\;C:\\Program Files\\Mullvad VPN\\resources;C:\\Program Files\\GitHub CLI\\;C:\\Program Files\\PowerToys\\DSCModules\\;C:\\Program Files\\PowerToys\\bin\\;C:\\Program Files\\WSL\\;C:\\Program Files\\Git\\cmd;C:\\Program Files\\PowerShell\\7\\;C:\\Program Files\\PowerShell\\7;C:\\Program Files\\ImageMagick-7.1.1-Q16-HDRI;c:\\program files\\powershell\\7;C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v12.5\\bin;C:\\Program Files\\NVIDIA GPU Computing Toolkit\\CUDA\\v12.5\\libnvvp;C:\\Program Files\\Alacritty\\;C:\\Program Files (x86)\\Razer\\ChromaBroadcast\\bin;C:\\Program Files\\Razer\\ChromaBroadcast\\bin;C:\\Program Files\\Common Files\\Oracle\\Java\\javapath;C:\\Program Files (x86)\\Common Files\\Oracle\\Java\\javapath;C:\\WINDOWS\\system32;C:\\WINDOWS;C:\\WINDOWS\\System32\\Wbem;C:\\Program Files (x86)\\NVIDIA Corporation\\PhysX\\Common;C:\\Program Files\\dotnet\\;C:\\Program Files\\Microsoft SQL Server\\Client SDK\\ODBC\\170\\Tools\\Binn\\;C:\\ProgramData\\chocolatey\\bin;C:\\WINDOWS\\system32\\config\\systemprofile\\AppData\\Local\\Microsoft\\WindowsApps;C:\\Users\\sarah\\AppData\\Local\\Microsoft\\WindowsApps;C:\\Program Files\\Certbot\\bin;C:\\Program Files\\Microsoft SQL Server\\150\\Tools\\Binn\\;C:\\Users\\sarah\\Desktop\\stuff\\vcpkg;D:\\ForceBindIP;C:\\Program Files\\Neovide\\;C:\\Users\\sarah\\Desktop\\stuff\\nvim-win64\\bin;C:\\Ruby32-x64\\bin;C:\\Program Files (x86)\\Windows Kits\\10\\Windows Performance Toolkit\\;D:\\zig;C:\\Program Files\\PuTTY\\;C:\\Program Files\\CMake\\bin;C:\\Program Files\\FileBot\\;C:\\Program Files\\Calibre2\\;C:\\Program Files\\LLVM\\bin;C:\\Users\\sarah\\Desktop\\stuff\\PATH;C:\\Program Files (x86)\\WinSCP;C:\\Windows\\System32\\WindowsPowerShell\\v1.0;C:\\Python312\\Scripts;C:\\Program Files\\Git LFS;C:\\Program Files\\usbipd-win\\;C:\\Program Files\\SlikSvn\\bin;C:\\Users\\sarah\\Documents\\COLMAP;C:\\Python312\\;C:\\Program Files\\NVIDIA Corporation\\Nsight Compute 2024.2.1\\;C:\\Program Files\\Docker\\Docker\\resources\\bin;C:\\Program Files\\PowerShell\\7\\;C:\\Program Files\\NVIDIA Corporation\\NVIDIA app\\NvDLISR;C:\\Program Files\\Sunshine;C:\\Program Files\\gs\\gs10.04.0\\binC:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC\\14.34.31933\\bin\\Hostx64\\x64;C:\\Program Files\\Sunshine\\tools;C:\\WINDOWS\\System32\\OpenSSH\\;C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\VC\\Tools\\MSVC\\14.34.31933\\bin\\Hostx64\\x64;C:\\Program Files (x86)\\Nmap;C:\\Users\\sarah\\Documents\\PowerShell\\Scripts;C:\\Program Files\\gs\\gs10.04.0\\lib;C:\\Program Files\\Microsoft VS Code\\bin;C:\\Program Files\\nodejs;C:\\Program Files\\OpenSSL-Win64\\bin;C:\\Users\\sarah\\.cargo\\bin;C:\\Users\\sarah\\.dotnet\\tools;C:\\Users\\sarah\\.local\\share\\solana\\install\\active_release\\bin;C:\\Users\\sarah\\.rustup\\toolchains\\esp\\xtensa-esp-elf\\bin;C:\\Users\\sarah\\.rustup\\toolchains\\esp\\xtensa-esp32-elf-clang\\esp-clang\\bin;C:\\Users\\sarah\\AppData\\Local\\Keybase\\;C:\\Users\\sarah\\AppData\\Local\\Microsoft\\WinGet\\Links;C:\\Users\\sarah\\AppData\\Local\\Programs\\oh-my-posh\\bin;C:\\Users\\sarah\\AppData\\Roaming\\npm;C:\\Users\\sarah\\AppData\\Roaming\\nvm;C:\\Users\\sarah\\Documents\\platform-tools;C:\\Program Files\\gs\\gs10.04.0\\bin;C:\\Program Files\\Git\\cmd;C:\\Program Files\\Tailscale\\;;C:\\Program Files\\JetBrains\\JetBrains Rider 2024.3.4\\bin;C:\\msys64;E:\\SteamLibrary\\steamapps\\common\\ProjectZomboid\\jre64\\bin;E:\\emissary\\src\\build\\dotnet-home\\.dotnet\\tools;E:\\emissary\\src-ui\\build\\dotnet-home\\.dotnet\\tools;E:\\emissary\\src-release\\build\\release\\dotnet-home\\.dotnet\\tools;D:\\emissary-stall\\rbuild\\dotnet-home\\.dotnet\\tools;E:\\emissary\\src-release\\build\\release-v2\\dotnet-home\\.dotnet\\tools;E:\\brawl-online-testing\\760\\rbuild\\dotnet-home\\.dotnet\\tools;E:\\brawl-online-testing\\758\\build\\dotnet-home\\.dotnet\\tools;D:\\code\\pm_rollback\\run\\scratch\\c759\\rbuild\\dotnet-home\\.dotnet\\tools;E:\\brawl-online-testing\\761\\src\\build\\release\\dotnet-home\\.dotnet\\tools;E:\\brawl-online-testing\\emissary-ux\\src\\build\\dotnet-home\\.dotnet\\tools;E:\\brawl-online-testing\\762\\src\\build\\dotnet-home\\.dotnet\\tools;E:\\brawl-online-testing\\fps240\\src\\build\\dotnet-home\\.dotnet\\tools;E:\\brawl-online-testing\\774\\src\\build\\dotnet-home\\.dotnet\\tools;E:\\brawl-online-testing\\emissary-aspect\\src\\build\\dotnet-home\\.dotnet\\tools;E:\\brawl-online-testing\\775\\src\\build\\dotnet-home\\.dotnet\\tools;E:\\brawl-online-testing\\762\\rel\\build\\release\\dotnet-home\\.dotnet\\tools;E:\\brawl-online-testing\\762\\rel\\build\\release-v2\\dotnet-home\\.dotnet\\tools;E:\\brawl-online-testing\\audio\\src\\build\\dotnet-home\\.dotnet\\tools;E:\\brawl-online-testing\\dolphin-controls\\src\\build\\dotnet-home\\.dotnet\\tools;C:\\Users\\sarah\\brawl-staging\\staging-emissary\\emissary\\build\\dotnet-home\\.dotnet\\tools;E:\\brawl-online-testing\\kalo-perf\\src\\build\\dotnet-home\\.dotnet\\tools;E:\\brawl-online-testing\\title\\src\\build\\dotnet-home\\.dotnet\\tools;C:\\Users\\sarah\\c806\\build\\dotnet-home\\.dotnet\\tools;E:\\brawl-online-testing\\emissary-mac2\\wbuild\\dotnet-home\\.dotnet\\tools;D:\\code\\pm_rollback\\run\\staging\\emissary\\build\\dotnet-home\\.dotnet\\tools",
+    "SystemRoot": "C:\\WINDOWS"
+   },
+   "result": "[\"ünï=côdé\",null]"
+  },
+  {
+   "name": "no such program",
+   "command": "ppo-no-such-program",
+   "args": [
+    "x"
+   ],
+   "env": null,
+   "error": {
+    "class": "Error",
+    "message": "spawn ppo-no-such-program ENOENT",
+    "code": "ENOENT"
+   }
+  },
+  {
+   "name": "no such program, path",
+   "command": "<root>\\none\\x.exe",
+   "args": [],
+   "env": null,
+   "error": {
+    "class": "Error",
+    "message": "spawn <root>\\none\\x.exe ENOENT",
+    "code": "ENOENT"
+   }
+  },
+  {
+   "name": "fetchLatestVersion netplay false",
+   "type": "netplay",
+   "beta": false,
+   "result": null,
+   "logs": [
+    "debug [dolphin/fetchLatestVersion] Dolphin update channel not configured (type=netplay, beta=false); skipping"
+   ]
+  },
+  {
+   "name": "fetchLatestVersion netplay true",
+   "type": "netplay",
+   "beta": true,
+   "result": null,
+   "logs": [
+    "debug [dolphin/fetchLatestVersion] Dolphin update channel not configured (type=netplay, beta=true); skipping"
+   ]
+  },
+  {
+   "name": "fetchLatestVersion netplay null",
+   "type": "netplay",
+   "beta": null,
+   "result": null,
+   "logs": [
+    "debug [dolphin/fetchLatestVersion] Dolphin update channel not configured (type=netplay, beta=false); skipping"
+   ]
+  },
+  {
+   "name": "fetchLatestVersion playback false",
+   "type": "playback",
+   "beta": false,
+   "result": null,
+   "logs": [
+    "debug [dolphin/fetchLatestVersion] Dolphin update channel not configured (type=playback, beta=false); skipping"
+   ]
+  },
+  {
+   "name": "fetchLatestVersion playback true",
+   "type": "playback",
+   "beta": true,
+   "result": null,
+   "logs": [
+    "debug [dolphin/fetchLatestVersion] Dolphin update channel not configured (type=playback, beta=true); skipping"
+   ]
+  },
+  {
+   "name": "fetchLatestVersion playback null",
+   "type": "playback",
+   "beta": null,
+   "result": null,
+   "logs": [
+    "debug [dolphin/fetchLatestVersion] Dolphin update channel not configured (type=playback, beta=false); skipping"
+   ]
+  }
+ ]
+}

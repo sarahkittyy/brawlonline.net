@@ -1,0 +1,640 @@
+//! The playback Dolphin: replays, highlights, spectated games and renders.
+
+use super::closing::from_dolphin;
+use super::{error_text, map_delete, map_get, map_set, DolphinManager, Inner, ManagerResult, MessageBoxOptions, PlaybackEngine, LOG};
+use crate::instance::{random_command_id, start_now, PlaybackDolphinInstance, SpawnOptions};
+use futures::future::BoxFuture;
+use futures::FutureExt;
+use ppo_common::file_exists::file_exists;
+use ppo_common::node_path;
+use ppo_common::test_mode::TestModeOptions;
+use ppo_dolphin_base::error::{DolphinError, DolphinResult};
+use ppo_dolphin_base::netplay_args::{build_playback_dolphin_args, build_render_dolphin_args, NetplayArgsInput, NetplayTestMode, PlaybackArgsInput, RenderDolphinSettings};
+use ppo_dolphin_base::playback_textures::{find_playback_textures, GfxTextureSettings, PlaybackTextures};
+use ppo_dolphin_base::render_queue::{RenderDolphin, RenderKey};
+use ppo_dolphin_base::types::{
+    DolphinClosedEvent, DolphinErrorEvent, DolphinEvent, DolphinLaunchType, DolphinPlaybackClosedEvent, DolphinPlaybackStatusEvent, DolphinRosettaRequiredEvent,
+    DolphinSetupPhase, PlaybackOverlayFile, ReplayPlaybackStatus,
+};
+use ppo_dolphin_base::config::config::PartialSyncedDolphinSettings;
+use ppo_dolphin_base::from_others::InputDisplaySettings;
+use ppo_dolphin_base::js::JsNumber;
+use ppo_dolphin_install::local_installation::LocalDolphinInstallation;
+use ppo_dolphin_install::paths::project_plus_store_folder;
+use ppo_dolphin_install::InstallError;
+use ppo_dolphin_mods::mod_textures::{find_mod_textures, read_cache_hires_textures_setting, read_hires_textures_setting};
+use ppo_dolphin_mods::plus_family::{mod_id_from_release, plus_family_build, plus_family_game_settings};
+use ppo_settings::types::PlayProjectPlusWith;
+use serde_json::{Map, Value};
+use std::sync::{Arc, Weak};
+use std::time::Duration;
+
+/// `${err}` of `writeFile(tmp, JSON.stringify(undefined))` (Node 20): writeOverlay of an overlay that is `undefined`.
+pub const OVERLAY_OF_UNDEFINED: &str = "TypeError [ERR_INVALID_ARG_TYPE]: The \"data\" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received undefined";
+
+/// `Pick<TestModeOptions, "active" | "harnessPort" | "dolphinExtraArgs">`.
+pub(crate) fn netplay_test_mode(test: &TestModeOptions) -> NetplayTestMode {
+    NetplayTestMode { active: test.active, harness_port: test.harness_port.map(u32::from), dolphin_extra_args: test.dolphin_extra_args.clone() }
+}
+
+/// The GFX.ini readers of ppo-dolphin-mods, for playback_textures.
+struct GfxSettings;
+
+impl GfxTextureSettings for GfxSettings {
+    fn read_hires_textures_setting<'a>(&'a self, user_folder: &'a str) -> BoxFuture<'a, Option<bool>> {
+        read_hires_textures_setting(user_folder).boxed()
+    }
+    fn read_cache_hires_textures_setting<'a>(&'a self, user_folder: &'a str) -> BoxFuture<'a, Option<bool>> {
+        read_cache_hires_textures_setting(user_folder).boxed()
+    }
+}
+
+/// `JSON.stringify(render)`: `{"music":...,"resolution":...}`.
+fn render_text(render: &RenderDolphinSettings) -> String {
+    format!("{{\"music\":{},\"resolution\":{}}}", render.music, render.resolution)
+}
+
+/// `mkdir(dirname(file), { recursive: true })` then `writeFile(file, text)`.
+pub(crate) async fn write_file_p(file: &str, text: &str) -> ManagerResult<()> {
+    let dir = node_path::dirname(file);
+    tokio::fs::create_dir_all(&dir).await.map_err(|err| InstallError::io(&err, "mkdir", &dir))?;
+    tokio::fs::write(file, text).await.map_err(|err| InstallError::io(&err, "open", file))
+}
+
+/// The render Dolphin of one key, as the render queue sees it.
+struct RenderHandle {
+    manager: Weak<Inner>,
+    key: RenderKey,
+}
+
+const RENDER_ID: &str = "render";
+
+impl RenderHandle {
+    fn manager(&self) -> DolphinResult<DolphinManager> {
+        DolphinManager::from_weak(&self.manager).ok_or_else(|| DolphinError::new("The Dolphin manager is gone"))
+    }
+}
+
+impl RenderDolphin for RenderHandle {
+    fn play(&self, comm: Map<String, Value>) -> BoxFuture<'_, DolphinResult<()>> {
+        async move {
+            let manager = self.manager()?;
+            let render = RenderDolphinSettings { music: self.key.music, resolution: self.key.resolution };
+            manager
+                .launch_playback_dolphin(RENDER_ID, comm, self.key.release.clone(), Some(render))
+                .await
+                .map_err(|err| DolphinError::new(err.message))
+        }
+        .boxed()
+    }
+
+    fn read_status(&self) -> BoxFuture<'_, DolphinResult<Option<ReplayPlaybackStatus>>> {
+        async move { Ok(self.manager()?.playback_status(RENDER_ID).await) }.boxed()
+    }
+
+    fn is_open(&self) -> bool {
+        self.manager().is_ok_and(|m| m.is_playback_open(RENDER_ID))
+    }
+
+    fn close(&self) -> BoxFuture<'_, DolphinResult<()>> {
+        async move {
+            let manager = self.manager()?;
+            let instance = map_get(&manager.state().playback_dolphin_instances, RENDER_ID).cloned();
+            if let Some(instance) = instance {
+                manager.stop_playback(RENDER_ID, &instance).await;
+            }
+            Ok(())
+        }
+        .boxed()
+    }
+}
+
+impl DolphinManager {
+    /// Whether the playback Dolphin `id` is open (`id` "playback" unless given).
+    pub fn is_playback_open(&self, id: &str) -> bool {
+        map_get(&self.state().playback_dolphin_instances, id).is_some()
+    }
+
+    /// What the playback Dolphin `id` plays (its status file), or `None` when it isn't open.
+    pub async fn playback_status(&self, id: &str) -> Option<ReplayPlaybackStatus> {
+        let instance = map_get(&self.state().playback_dolphin_instances, id).cloned();
+        match instance {
+            Some(instance) => instance.read_status().await,
+            None => None,
+        }
+    }
+
+    /// Writes the spectator chat for the playback Dolphin `id`'s window; false when it isn't open.
+    pub async fn write_playback_chat(&self, id: &str, chat: Option<&Value>) -> ManagerResult<bool> {
+        let instance = map_get(&self.state().playback_dolphin_instances, id).cloned();
+        let Some(instance) = instance else {
+            return Ok(false);
+        };
+        instance.write_chat(chat).await?;
+        Ok(true)
+    }
+
+    /// Writes the spectator list (the chat's Spectators window) for the playback Dolphin `id`; false when it isn't open.
+    pub async fn write_playback_spectators(&self, id: &str, list: Option<&Value>) -> ManagerResult<bool> {
+        let instance = map_get(&self.state().playback_dolphin_instances, id).cloned();
+        let Some(instance) = instance else {
+            return Ok(false);
+        };
+        instance.write_spectators(list).await?;
+        Ok(true)
+    }
+
+    /// The seek bar's launcher side for the playback Dolphins (also each one started later).
+    pub async fn set_playback_overlay(&self, overlay: Option<PlaybackOverlayFile>) {
+        self.set_overlay(overlay, false).await;
+    }
+
+    /// setPlaybackOverlay without `overlay` (`undefined`): none for room watch, and each playback Dolphin's write of
+    /// it fails as `writeFile(tmp, JSON.stringify(undefined))` does, logged.
+    pub async fn set_playback_overlay_undefined(&self) {
+        self.set_overlay(None, true).await;
+    }
+
+    async fn set_overlay(&self, overlay: Option<PlaybackOverlayFile>, undefined: bool) {
+        let value = overlay.as_ref().map(|o| serde_json::to_value(o).expect("an overlay is JSON"));
+        let instances: Vec<PlaybackDolphinInstance> = {
+            let mut state = self.state();
+            state.playback_overlay = overlay;
+            state.playback_overlay_undefined = undefined;
+            state.playback_dolphin_instances.iter().filter(|(id, _)| id != RENDER_ID && id != "configure").map(|(_, i)| i.clone()).collect()
+        };
+        let writes = instances.iter().map(|instance| {
+            let value = value.clone();
+            async move {
+                if undefined {
+                    LOG.warn(format!("overlay: {OVERLAY_OF_UNDEFINED}"));
+                } else if let Err(err) = instance.write_overlay(value.as_ref()).await {
+                    LOG.warn(format!("overlay: {}", error_text(&err)));
+                }
+            }
+        });
+        futures::future::join_all(writes).await;
+    }
+
+    /// A replay request's stars, once they are known: written to it again (the same commandId).
+    async fn add_replay_marks(&self, instance: PlaybackDolphinInstance, comm: Map<String, Value>) {
+        let mode = comm.get("mode").and_then(Value::as_str);
+        let replay = comm.get("replay").and_then(Value::as_str).filter(|r| !r.is_empty());
+        let paths: Vec<String> = match (mode, replay) {
+            (Some("normal"), Some(replay)) => vec![replay.to_owned()],
+            _ => comm
+                .get("queue")
+                .and_then(Value::as_array)
+                .map(|queue| queue.iter().map(|q| q.get("path").and_then(Value::as_str).unwrap_or_default().to_owned()).collect())
+                .unwrap_or_default(),
+        };
+        let marks_of = self.state().replay_marks.clone();
+        let command_id = comm.get("commandId").and_then(Value::as_str).filter(|id| !id.is_empty());
+        let (Some(marks_of), Some(command_id)) = (marks_of, command_id) else {
+            return;
+        };
+        if paths.is_empty() {
+            return;
+        }
+        let result: ManagerResult<()> = async {
+            let marks = marks_of(paths).await?;
+            if !marks.is_empty() {
+                let mut patch = Map::new();
+                patch.insert("marks".to_owned(), serde_json::to_value(&marks).expect("marks are JSON"));
+                if !instance.update(command_id, patch).await? {
+                    LOG.info("replay marks: another request plays now");
+                }
+            }
+            Ok(())
+        }
+        .await;
+        if let Err(err) = result {
+            LOG.warn(format!("replay marks: {}", err.message));
+        }
+    }
+
+    /// Closes the playback Dolphin `id`.
+    pub fn close_playback_dolphin(&self, id: &str) {
+        let instance = map_get(&self.state().playback_dolphin_instances, id).cloned();
+        if let Some(instance) = instance {
+            instance.stop();
+        }
+    }
+
+    /// Where spectated games are written (docs/design/spectating.md §3.3): the playback User folder's `Spectate`.
+    pub fn spectate_dir(&self) -> String {
+        node_path::join(&[self.get_installation(DolphinLaunchType::Playback).user_folder(), "Spectate"])
+    }
+
+    /// Plays `replay_comm` in the playback Dolphin `id`. `pplus_release`: the Project+ release the
+    /// replays were recorded on, when it is not the launcher's own: the Dolphin then boots that
+    /// release's card (pplus_versions; its files must be here: preparePPlusRelease), and a running
+    /// one on another release is closed first. `replay_comm` is the request as the caller made it
+    /// (its keys are written in its order); a `commandId` is added when it has none.
+    pub async fn launch_playback_dolphin(
+        &self,
+        id: &str,
+        replay_comm: Map<String, Value>,
+        pplus_release: Option<String>,
+        render: Option<RenderDolphinSettings>,
+    ) -> ManagerResult<()> {
+        let current = self.pplus_versions()?.current_release().to_owned();
+        let release = pplus_release.filter(|r| !r.is_empty() && *r != current);
+        // A second request waits, then finds the Dolphin the first one opened.
+        let _turn = self.0.sd_card_starts.lock().await;
+        self.launch_playback_dolphin_inner(id, replay_comm, release, render).await
+    }
+
+    /// The render Dolphin (render_queue): the playback Dolphin with no window (`-b --render`),
+    /// started by the first request, in its own User folder (`<userData>/render/User`) so that it never
+    /// shares a NAND or a log with a playback Dolphin open at the same time.
+    pub fn launch_render_dolphin(&self, key: RenderKey) -> Arc<dyn RenderDolphin> {
+        Arc::new(RenderHandle { manager: self.weak(), key })
+    }
+
+    fn render_installation(&self) -> LocalDolphinInstallation {
+        LocalDolphinInstallation::new(
+            DolphinLaunchType::Playback,
+            &self.get_dolphin_executable_path(DolphinLaunchType::Playback),
+            &node_path::join(&[&self.user_data(), "render"]),
+            None,
+            false,
+        )
+    }
+
+    /// The render Dolphin's User folder (its logs go in a bug report's zip).
+    pub fn render_user_folder(&self) -> String {
+        self.render_installation().user_folder().to_owned()
+    }
+
+    async fn launch_playback_dolphin_inner(
+        &self,
+        id: &str,
+        mut replay_comm: Map<String, Value>,
+        release: Option<String>,
+        render: Option<RenderDolphinSettings>,
+    ) -> ManagerResult<()> {
+        let playback_installation = if render.is_some() { self.render_installation() } else { self.get_installation(DolphinLaunchType::Playback) };
+        self.assert_not_moving()?;
+        let netplay_installation = self.get_installation(DolphinLaunchType::Netplay);
+        self.repair_bundled_dolphin().await?;
+        let dolphin_path = playback_installation.find_dolphin_executable().await?;
+        if render.is_none() {
+            self.assert_brawl_online_dolphin(DolphinLaunchType::Playback, true).await?;
+        }
+        playback_installation.ensure_user_folder(None).await?;
+
+        if map_get(&self.state().playback_dolphin_instances, "configure").is_some() {
+            return Err(InstallError::new("Cannot open dolphin if a configuring dolphin is open."));
+        }
+        let mod_id = mod_id_from_release(release.as_deref());
+        let mod_card = match &mod_id {
+            Some(mod_id) => self.find_plus_family_card(mod_id).await,
+            None => None,
+        };
+        if let (Some(mod_id), None) = (&mod_id, &mod_card) {
+            let name = plus_family_build(mod_id).map_or_else(|| mod_id.clone(), |b| b.name.clone());
+            return Err(InstallError::new(format!("Could not find {name}'s SD card. Add {name} in Games, then try again.")));
+        }
+        // "Play Project+ with: EmissaryRecomp": replays, highlights and spectated games in it too (a
+        // spectated game opened Dolphin with EmissaryRecomp set). A render (the recomp can't make
+        // videos) and Configure stay Dolphin's.
+        let engine = if render.is_none() && id != "configure" && self.0.settings.get().settings.play_project_plus_with == PlayProjectPlusWith::Emissary {
+            PlaybackEngine::Emissary
+        } else {
+            PlaybackEngine::Dolphin
+        };
+        let mut playback_instance = map_get(&self.state().playback_dolphin_instances, id).cloned();
+        if let Some(instance) = playback_instance.clone() {
+            let open_engine = map_get(&self.state().playback_engines, id).copied().unwrap_or(PlaybackEngine::Dolphin);
+            if open_engine != engine {
+                // Settings > Game changed while it was open: the next request opens the other one.
+                LOG.info(format!("Restarting the playback in {}", if engine == PlaybackEngine::Emissary { "EmissaryRecomp" } else { "Dolphin" }));
+                instance.set_replaced(true);
+                self.stop_playback(id, &instance).await;
+                playback_instance = None;
+            }
+        }
+        if let Some(instance) = playback_instance.clone() {
+            let open_release = map_get(&self.state().playback_releases, id).cloned().flatten();
+            if open_release != release {
+                // Its card is another Project+ release's or mod's: the game's files are read at boot, so it starts again.
+                let next_label = match &mod_card {
+                    Some((_, card)) => card.build.name.clone(),
+                    None => format!("Project+ {}", release.clone().map_or_else(|| self.pplus_versions().map(|v| v.current_release().to_owned()), Ok)?),
+                };
+                LOG.info(format!("Restarting the playback Dolphin for {next_label}"));
+                instance.set_replaced(true);
+                self.stop_playback(id, &instance).await;
+                playback_instance = None;
+            }
+        }
+        if let (Some(instance), Some(render)) = (playback_instance.clone(), render.as_ref()) {
+            let open_settings = map_get(&self.state().render_settings, id).cloned();
+            if open_settings.as_deref() != Some(render_text(render).as_str()) {
+                // (Its music and resolution are on its command line.)
+                instance.set_replaced(true);
+                self.stop_playback(id, &instance).await;
+                playback_instance = None;
+            }
+        }
+        let playback_instance = match playback_instance {
+            Some(instance) => instance,
+            None => {
+                self.start_playback_instance(id, &playback_installation, &netplay_installation, &dolphin_path, release, render, engine, mod_card).await?
+            }
+        };
+
+        let result: ManagerResult<()> = async {
+            if render.is_none() && id != "configure" {
+                let (overlay, undefined) = {
+                    let state = self.state();
+                    (state.playback_overlay.clone(), state.playback_overlay_undefined)
+                };
+                let overlay = overlay.map(|o| serde_json::to_value(o).expect("an overlay is JSON"));
+                if undefined {
+                    LOG.warn(format!("overlay: {OVERLAY_OF_UNDEFINED}"));
+                } else if let Err(err) = playback_instance.write_overlay(overlay.as_ref()).await {
+                    LOG.warn(format!("overlay: {}", error_text(&err)));
+                }
+            }
+            // (`play` gives a request without one its commandId, in the caller's object.)
+            let has_id = matches!(replay_comm.get("commandId"), Some(Value::String(id)) if !id.is_empty());
+            if !has_id {
+                replay_comm.insert("commandId".to_owned(), Value::String(random_command_id()));
+            }
+            playback_instance.play(replay_comm.clone()).await.map_err(|err| {
+                if err.is_rosetta_required() {
+                    self.emit(DolphinEvent::Error(DolphinErrorEvent::RosettaRequired(DolphinRosettaRequiredEvent {
+                        dolphin_type: Some(DolphinLaunchType::Playback),
+                    })));
+                }
+                InstallError::from(err)
+            })?;
+            // A replay (not a list's highlight, a spectated game or a render): its stars as soon as they are known.
+            let mode = replay_comm.get("mode").and_then(Value::as_str);
+            let marks = replay_comm.get("marks").is_some_and(|m| !m.is_null());
+            if render.is_none() && (mode == Some("queue") || mode == Some("normal")) && !marks {
+                let manager = self.clone();
+                let instance = playback_instance.clone();
+                start_now(async move { manager.add_replay_marks(instance, replay_comm).await });
+            }
+            Ok(())
+        }
+        .await;
+        result
+    }
+
+    /// The `if (!playbackInstance) { ... }` of `_launchPlaybackDolphin`: the instance made, kept and its listeners set.
+    #[allow(clippy::too_many_arguments)]
+    async fn start_playback_instance(
+        &self,
+        id: &str,
+        playback_installation: &LocalDolphinInstallation,
+        netplay_installation: &LocalDolphinInstallation,
+        dolphin_path: &str,
+        release: Option<String>,
+        render: Option<RenderDolphinSettings>,
+        engine: PlaybackEngine,
+        mod_card: Option<(ppo_dolphin_mods::types::ModBuild, ppo_dolphin_mods::plus_family::PlusFamilyCard)>,
+    ) -> ManagerResult<PlaybackDolphinInstance> {
+        self.launch_gate().await?;
+        let mod_disc = match &mod_card {
+            Some((m, _)) if file_exists(&m.disc_path).await => Some(m.disc_path.clone()),
+            _ => None,
+        };
+        let iso_path = match mod_disc {
+            Some(disc) => Some(disc),
+            None => self.get_iso_path().await?,
+        };
+        let iso_path = iso_path.ok_or_else(|| InstallError::new("No Brawl disc image set. Choose one in Settings > Game."))?;
+        self.ensure_netplay_user_folder().await?;
+        if mod_card.is_some() {
+            // A mod's replay plays on its own card: of Project+'s release only what a mod needs, as its Play gets.
+            self.ensure_mod_boot_files(netplay_installation).await?;
+        } else {
+            self.ensure_project_plus_files(netplay_installation).await?;
+            netplay_installation.assert_project_plus_files().await?;
+        }
+        // The template is in the netplay folder (also when Settings moved it), not in userData
+        let store_dir = project_plus_store_folder(&self.netplay_folder());
+        // No player's save is there: one without the template's unlocks (the game's own, made at its
+        // "Create save file" prompt) is replaced, or vBrawl announces every character after a game.
+        // Not while another playback Dolphin has it open.
+        let with_unlocks = render.is_some() || self.state().playback_count() == 0;
+        self.ensure_brawl_save(playback_installation, &store_dir, false, with_unlocks).await;
+        playback_installation.add_game_path(&node_path::dirname(&iso_path)).await?;
+        playback_installation.set_default_iso(&iso_path).await?;
+        if let Some((_, card)) = &mod_card {
+            if let Some(settings) = plus_family_game_settings(card) {
+                let file = node_path::join(&[playback_installation.user_folder(), &settings.file]);
+                write_file_p(&file, &settings.text).await?;
+            }
+        }
+        // The launcher's Music setting: off applies P+'s Music Off code here too. (A render's is the
+        // job's, on its command line.)
+        if render.is_none() {
+            // And chat as in the game (spectator chat): Disable Chat, and the key that opens the box.
+            let s = &self.0.settings;
+            let display = s.get_input_display();
+            playback_installation
+                .update_settings(&PartialSyncedDolphinSettings {
+                    enable_music: Some(s.get_enable_music()),
+                    disable_chat: Some(s.get_disable_chat()),
+                    // Replays and spectated games show every player's controller.
+                    input_display: Some(InputDisplaySettings {
+                        enabled: display.enabled,
+                        x: JsNumber(f64::from(display.x)),
+                        y: JsNumber(f64::from(display.y)),
+                        width: JsNumber(f64::from(display.width)),
+                    }),
+                    ..Default::default()
+                })
+                .await?;
+            let chat_key = netplay_installation.get_chat_key().await;
+            if !chat_key.is_empty() {
+                playback_installation.set_chat_key(&chat_key).await?;
+            }
+        }
+        // A Play Dolphin (a game, a queue, a room) may have the card open: spectating then shares it.
+        let in_use = {
+            let state = self.state();
+            state.netplay_dolphin_instance.is_some() || state.playback_count() > 0
+        };
+        let sd_card_image: Option<String> = match &mod_card {
+            Some((m, card)) => {
+                Some(self.prepare_plus_family_sd_card(m.sd_path.as_deref().unwrap_or_default(), card, DolphinLaunchType::Playback, in_use, true).await?)
+            }
+            None => {
+                self.with_progress(DolphinLaunchType::Playback, DolphinSetupPhase::PrepareSdCard, |progress| async {
+                    match &release {
+                        Some(release) => self.release_card(netplay_installation, release, Some(progress)).await.map(Some),
+                        None => self.install_online_plugin(netplay_installation, true, in_use, Some(progress)).await,
+                    }
+                })
+                .await?
+            }
+        };
+        map_set(&mut self.state().playback_releases, id, release.clone());
+        let boot_file = match &mod_card {
+            Some((_, card)) => card.boot_file.clone(),
+            None => netplay_installation.netplay_launcher_dol(),
+        };
+        // The texture pack Play shows (playback_textures): replays, highlights, spectating, renders.
+        let textures: Option<PlaybackTextures> = match &mod_card {
+            Some((m, _)) => find_mod_textures(m.launcher_path.as_deref(), m.sd_path.as_deref(), m.game_id.clone().flatten().as_deref(), playback_installation.user_folder())
+                .await
+                .map(|t| PlaybackTextures { load_path: t.load_path, prefetch: None }),
+            None => find_playback_textures(netplay_installation.user_folder(), playback_installation.user_folder(), &GfxSettings).await,
+        };
+        let test_mode = self.test_mode()?;
+        let mut params = build_playback_dolphin_args(&PlaybackArgsInput {
+            input: NetplayArgsInput {
+                user_args: playback_installation.user_args(),
+                sd_card_image: sd_card_image.clone(),
+                boot_file: Some(boot_file.clone()),
+                test_mode: netplay_test_mode(&test_mode),
+            },
+            textures,
+        })
+        .map_err(from_dolphin)?;
+        if let Some(render) = &render {
+            params.extend(build_render_dolphin_args(*render));
+            map_set(&mut self.state().render_settings, id, render_text(render));
+        }
+        // The playback NAND must have a Brawl save, or P+ asks to create one before every first replay
+        self.check_brawl_save(playback_installation, &store_dir).await;
+        let recomp = match (&sd_card_image, engine) {
+            (Some(sd), PlaybackEngine::Emissary) if !sd.is_empty() => {
+                let folder = mod_card.as_ref().map(|(_, card)| card.build.folder.clone());
+                self.emissary_playback(sd, playback_installation, dolphin_path, folder, Some(boot_file.clone())).await
+            }
+            _ => None,
+        };
+        let user_data = self.user_data();
+        let playback_instance = match &recomp {
+            Some(recomp) => {
+                let core = recomp.env.iter().find(|(k, _)| k == "BRAWL_ONLINE_CORE").map_or("undefined", |(_, v)| v.as_str());
+                LOG.info(format!("Launching EmissaryRecomp {} for playback at path: {} (BRAWL_ONLINE_CORE={core})", recomp.version, recomp.exe));
+                PlaybackDolphinInstance::new(
+                    &user_data,
+                    &recomp.exe,
+                    Vec::new(),
+                    SpawnOptions { env: Some(recomp.env.clone()), cwd: Some(node_path::dirname(&recomp.exe)), ignore_output: true },
+                    Some("BRAWL_ONLINE_REPLAY_COMM".to_owned()),
+                )
+            }
+            None => {
+                LOG.info(format!("Launching playback dolphin at path: {dolphin_path} {}", params.join(" ")));
+                PlaybackDolphinInstance::new(&user_data, dolphin_path, params, SpawnOptions::default(), None)
+            }
+        };
+        map_set(&mut self.state().playback_engines, id, engine);
+        let created = playback_instance.clone();
+        let emissary = if recomp.is_some() { self.emissary() } else { None };
+        if let Some(emissary) = &emissary {
+            emissary.set_playback_running(true);
+        }
+        let weak = self.weak();
+        let close_id = id.to_owned();
+        playback_instance.on_close(move |exit_code, _signal| {
+            let manager = DolphinManager::from_weak(&weak);
+            let emissary = emissary.clone();
+            let created = created.clone();
+            let id = close_id.clone();
+            async move {
+                if let Some(emissary) = &emissary {
+                    emissary.set_playback_running(false);
+                }
+                let Some(manager) = manager else {
+                    return;
+                };
+                manager.emit(DolphinEvent::Closed(DolphinClosedEvent::Playback(DolphinPlaybackClosedEvent {
+                    instance_id: id.clone(),
+                    exit_code: super::configure::closed_code(exit_code),
+                    replaced: created.replaced().then_some(true),
+                    dolphin_type_first: false,
+                })));
+                // Remove the instance from the map on close (not a newer one started for the same id meanwhile)
+                let mut state = manager.state();
+                if map_get(&state.playback_dolphin_instances, &id).is_some_and(|open| open.same(&created)) {
+                    map_delete(&mut state.playback_dolphin_instances, &id);
+                    map_delete(&mut state.playback_releases, &id);
+                    map_delete(&mut state.render_settings, &id);
+                    map_delete(&mut state.playback_engines, &id);
+                }
+            }
+            .boxed()
+        });
+        // (Logged, not thrown: a throw in the listener would reach no caller.)
+        playback_instance.on_error(|err| LOG.error(error_text(&err)));
+        // A replay from another version: ask, as §6.5 of docs/design/replays.md says.
+        // (A render gives up instead: the player chose before it was queued.)
+        if render.is_some() {
+            playback_instance.set_on_needs_play_anyway(None);
+        } else {
+            let host = self.0.host.clone();
+            let asked = playback_instance.downgrade();
+            playback_instance.set_on_needs_play_anyway(Some(Arc::new(move |status: ReplayPlaybackStatus| {
+                LOG.info(format!("Replay refused: {}", status.error_text().unwrap_or_default()));
+                let answer = host.show_message_box(MessageBoxOptions {
+                    kind: "question".to_owned(),
+                    buttons: vec!["Play anyway".to_owned(), "Cancel".to_owned()],
+                    default_id: 1,
+                    cancel_id: 1,
+                    title: Some("Replay".to_owned()),
+                    message: "This replay may not play as it was played.".to_owned(),
+                    detail: format!("{}\n\nPlay it anyway?", status.error_text().unwrap_or_else(|| "It was recorded with another version.".to_owned())),
+                    on_window: false,
+                });
+                let asked = asked.clone();
+                tokio::spawn(async move {
+                    if answer.await == 0 {
+                        if let Some(instance) = asked.upgrade() {
+                            if let Err(err) = instance.play_anyway().await {
+                                LOG.error(error_text(&InstallError::from(err)));
+                            }
+                        }
+                    }
+                });
+            })));
+        }
+        let weak = self.weak();
+        let status_id = id.to_owned();
+        playback_instance.set_on_status(Some(Arc::new(move |status| {
+            if let Some(manager) = DolphinManager::from_weak(&weak) {
+                manager.emit(DolphinEvent::PlaybackStatus(DolphinPlaybackStatusEvent { instance_id: status_id.clone(), status }));
+            }
+        })));
+        map_set(&mut self.state().playback_dolphin_instances, id, playback_instance.clone());
+        Ok(playback_instance)
+    }
+
+    /// Stops the playback instance `id` and forgets it once it closed (10 s at most).
+    pub(crate) fn stop_playback(&self, id: &str, instance: &PlaybackDolphinInstance) -> futures::future::BoxFuture<'static, ()> {
+        // (Owned and boxed: callers' futures stay provably Send through the IPC handlers' closures.)
+        let (this, id, instance) = (self.clone(), id.to_owned(), instance.clone());
+        async move { this.stop_playback_now(&id, &instance).await }.boxed()
+    }
+
+    async fn stop_playback_now(&self, id: &str, instance: &PlaybackDolphinInstance) {
+        let (tx, rx) = tokio::sync::oneshot::channel::<()>();
+        let tx = std::sync::Mutex::new(Some(tx));
+        instance.once_close(move |_, _| {
+            if let Some(tx) = tx.lock().unwrap().take() {
+                let _ = tx.send(());
+            }
+            async {}.boxed()
+        });
+        instance.stop();
+        if tokio::time::timeout(Duration::from_millis(10_000), rx).await.is_ok() {
+            // (after the instance's own close handler, which removes it)
+            tokio::task::yield_now().await;
+        }
+        let mut state = self.state();
+        map_delete(&mut state.playback_dolphin_instances, id);
+        map_delete(&mut state.playback_releases, id);
+        map_delete(&mut state.render_settings, id);
+        map_delete(&mut state.playback_engines, id);
+    }
+}

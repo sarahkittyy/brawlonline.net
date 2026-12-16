@@ -1,11 +1,11 @@
 /**
- * Storybook only: the settings store reads the main process's settings when it loads
+ * Storybook only: the settings store reads the app's settings when it loads
  * (use_settings.ts), so the stories' window gets a stand-in first, with Settings > Clips' settings
  * and an L+R+A hotkey set.
  */
 const w = window as any;
-w.electron ??= {};
-w.electron.settings ??= {
+w.launcher ??= {};
+w.launcher.settings ??= {
   getAppSettingsSync: () => ({
     previousVersion: null,
     settings: {

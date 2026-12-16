@@ -134,8 +134,8 @@ export const EmissaryGroup = React.memo(function EmissaryGroup() {
         onGet={() => void get()}
         onCancel={cancelEmissary}
         onRemove={() => setConfirmRemove(true)}
-        onOpenFolder={() => state && void window.electron.shell.openPath(state.folder)}
-        onOpenRepo={() => void window.electron.shell.openExternal(EMISSARY_REPO_URL)}
+        onOpenFolder={() => state && void window.launcher.shell.openPath(state.folder)}
+        onOpenRepo={() => void window.launcher.shell.openExternal(EMISSARY_REPO_URL)}
         onChooseDisc={() => navigate(GAME_SETTINGS_PATH)}
         onAutoUpdate={(value) => void setAutoUpdate(value)}
         playWithEmissary={playWith === "emissary"}
@@ -206,8 +206,8 @@ export const BrawlbackGroup = React.memo(function BrawlbackGroup() {
         onRetry={() => void runBrawlback(setUpBrawlback)}
         onCancelJob={cancelBrawlbackJob}
         onRemove={() => setConfirmRemoveBrawlback(true)}
-        onOpenFolder={() => brawlback && void window.electron.shell.openPath(brawlback.folder)}
-        onOpenSite={() => void window.electron.shell.openExternal(BRAWLBACK_SITE_URL)}
+        onOpenFolder={() => brawlback && void window.launcher.shell.openPath(brawlback.folder)}
+        onOpenSite={() => void window.launcher.shell.openExternal(BRAWLBACK_SITE_URL)}
         onChooseDisc={() => navigate(GAME_SETTINGS_PATH)}
         onCrossplay={(value) => void setCrossplay(value).catch(showError)}
         hideOnHome={hideOnHome}

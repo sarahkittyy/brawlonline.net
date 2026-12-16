@@ -55,7 +55,7 @@ import styles from "./sidebar.module.css";
 import { LauncherUpdateRing, SetupRing } from "./update_ring";
 import { WindowDragStrip } from "./window_drag_strip";
 
-const isMac = window.electron.bootstrap.isMac;
+const isMac = window.launcher.bootstrap.isMac;
 
 /** Open, or folded to its icons; remembered on this computer. */
 type SidebarChoice = "open" | "folded";

@@ -1,0 +1,6923 @@
+[
+ {
+  "name": "connects, sets up and is removed",
+  "error": null,
+  "notes": [
+   [
+    "before",
+    {
+     "status": "signedOut",
+     "folder": "<dir>\\p1\\brawlback",
+     "account": null,
+     "dolphin": {
+      "installed": null,
+      "latest": null
+     },
+     "cardReady": false,
+     "cardBytes": 29,
+     "disc": {
+      "status": "unknown",
+      "md5": null
+     },
+     "job": null,
+     "enabled": true,
+     "connection": "off",
+     "online": null,
+     "queue": "idle",
+     "match": null,
+     "room": null,
+     "error": null
+    }
+   ],
+   [
+    "connected",
+    {
+     "status": "needsDolphin",
+     "folder": "<dir>\\p1\\brawlback",
+     "account": {
+      "id": "test-player-7",
+      "username": "player7",
+      "displayName": "Player 7",
+      "avatarUrl": null
+     },
+     "dolphin": {
+      "installed": null,
+      "latest": null
+     },
+     "cardReady": false,
+     "cardBytes": 29,
+     "disc": {
+      "status": "unknown",
+      "md5": null
+     },
+     "job": null,
+     "enabled": true,
+     "connection": "off",
+     "online": null,
+     "queue": "idle",
+     "match": null,
+     "room": null,
+     "error": null
+    }
+   ],
+   [
+    "ticket asked about",
+    {
+     "schema_version": 1,
+     "mode": "netplay",
+     "match_id": "compatibility-check",
+     "player_id": "one",
+     "seat": 1,
+     "players": [
+      {
+       "player_id": "one",
+       "display_name": "one",
+       "seat": 1,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      },
+      {
+       "player_id": "two",
+       "display_name": "two",
+       "seat": 2,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      }
+     ],
+     "rendezvous_addr": "127.0.0.1:<port>",
+     "rendezvous_token": "check",
+     "expires_at": "<date>",
+     "test_solo": false,
+     "game": "project-plus",
+     "input_delay_mode": "safe",
+     "enable_deep_logging": false,
+     "enable_netplay_replays": false,
+     "enable_random_inputs": false,
+     "remote_ram_match": false,
+     "aspect_ratio": 5,
+     "video_backend": "D3D",
+     "internal_resolution": 1,
+     "frame_boundary": 1,
+     "gecko_codes_path": "",
+     "wii_save_data_bin_path": "",
+     "disable_project_plus_music": false,
+     "brawl_iso_path": "",
+     "project_plus_sd_path": "",
+     "sd_card_path": "<dir>\\p1\\brawlback\\sd.raw",
+     "game_path": "<dir>\\p1\\brawlback\\client\\Dolphin\\User\\Launcher\\Project+ Netplay Launcher.dol",
+     "game_id": "ID-Project+ Netplay Launcher",
+     "game_revision": 0,
+     "game_platform": 2,
+     "status_path": "<dir>\\p1\\brawlback\\tickets/compatibility-check.status.json",
+     "replay_output_path": "<dir>\\p1\\brawlback\\replays",
+     "save_replays": false,
+     "start_fullscreen": false,
+     "gamecube_memory_card_path": "",
+     "wii_nand_path": "<dir>\\p1\\brawlback\\nand",
+     "base_disc_path": "<dir>\\p1\\brawl.iso",
+     "replay_game_name": "Project+",
+     "session_fingerprint": "ca46220a51533bb8cb22707d2ff51800a489cd512081665ec6834c7454ad15fe"
+    }
+   ],
+   [
+    "set up",
+    {
+     "status": "ready",
+     "folder": "<dir>\\p1\\brawlback",
+     "account": {
+      "id": "test-player-7",
+      "username": "player7",
+      "displayName": "Player 7",
+      "avatarUrl": null
+     },
+     "dolphin": {
+      "installed": {
+       "version": "v1.0.1",
+       "bytes": 996,
+       "url": "<dir-url>/Brawlback-Windows.zip",
+       "compat": {
+        "launcher": "dev",
+        "ok": true,
+        "reason": ""
+       }
+      },
+      "latest": {
+       "version": "v1.0.1",
+       "downloadBytes": 996
+      }
+     },
+     "cardReady": true,
+     "cardBytes": 0,
+     "disc": {
+      "status": "unknown",
+      "md5": null
+     },
+     "job": null,
+     "enabled": true,
+     "connection": "off",
+     "online": null,
+     "queue": "idle",
+     "match": null,
+     "room": null,
+     "error": null
+    }
+   ],
+   [
+    "files",
+    [
+     [
+      "client/Dolphin/Dolphin.exe",
+      13
+     ],
+     [
+      "client/Dolphin/Sys/GameSettings/RSBE01.ini",
+      7
+     ],
+     [
+      "client/Dolphin/User/Launcher/Project+ Netplay Launcher.dol",
+      12
+     ],
+     [
+      "client/GameConfigs/project-plus/codes.ini",
+      38
+     ],
+     [
+      "client/GameConfigs/project-plus/game.json",
+      454
+     ],
+     [
+      "client/GameConfigs/vbrawl/codes.ini",
+      38
+     ],
+     [
+      "client/GameConfigs/vbrawl/game.json",
+      431
+     ],
+     [
+      "client/GameConfigs/vbrawl/nand/fst.bin",
+      3
+     ],
+     [
+      "sd.raw",
+      29
+     ],
+     [
+      "state.json",
+      null
+     ]
+    ]
+   ],
+   [
+    "state.json",
+    {
+     "dolphin": {
+      "version": "v1.0.1",
+      "bytes": 996,
+      "url": "<dir-url>/Brawlback-Windows.zip",
+      "compat": {
+       "launcher": "dev",
+       "ok": true,
+       "reason": ""
+      }
+     },
+     "card": {
+      "size": 29,
+      "mtimeMs": 0,
+      "sha256": "9ce922ac82de4d96b3190a4da690cd048f6725d4ed37c4ceedbcf834c7d9a39f"
+     },
+     "discs": {}
+    }
+   ],
+   [
+    "disconnected",
+    {
+     "status": "signedOut",
+     "folder": "<dir>\\p1\\brawlback",
+     "account": null,
+     "dolphin": {
+      "installed": {
+       "version": "v1.0.1",
+       "bytes": 996,
+       "url": "<dir-url>/Brawlback-Windows.zip",
+       "compat": {
+        "launcher": "dev",
+        "ok": true,
+        "reason": ""
+       }
+      },
+      "latest": {
+       "version": "v1.0.1",
+       "downloadBytes": 996
+      }
+     },
+     "cardReady": true,
+     "cardBytes": 0,
+     "disc": {
+      "status": "unknown",
+      "md5": null
+     },
+     "job": null,
+     "enabled": true,
+     "connection": "off",
+     "online": null,
+     "queue": "idle",
+     "match": null,
+     "room": null,
+     "error": null
+    }
+   ],
+   [
+    "removed",
+    false
+   ]
+  ],
+  "players": [
+   {
+    "logs": [
+     "Connected the Brawlback account player7",
+     "Downloading Brawlback's Dolphin v1.0.1",
+     "Brawlback's Dolphin v1.0.1 is installed",
+     "Brawlback's Dolphin v1.0.1 takes this launcher's tickets",
+     "Project+'s unchanged SD card is in place"
+    ],
+    "states": [
+     {
+      "status": "signedOut",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": null,
+      "dolphin": {
+       "installed": null,
+       "latest": null
+      },
+      "cardReady": false,
+      "cardBytes": 29,
+      "disc": {
+       "status": "unknown",
+       "md5": null
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "signingIn",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": null,
+      "dolphin": {
+       "installed": null,
+       "latest": null
+      },
+      "cardReady": false,
+      "cardBytes": 29,
+      "disc": {
+       "status": "unknown",
+       "md5": null
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "needsDolphin",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-7",
+       "username": "player7",
+       "displayName": "Player 7",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": null,
+       "latest": null
+      },
+      "cardReady": false,
+      "cardBytes": 29,
+      "disc": {
+       "status": "unknown",
+       "md5": null
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "needsDolphin",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-7",
+       "username": "player7",
+       "displayName": "Player 7",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": null,
+       "latest": {
+        "version": "v1.0.1",
+        "downloadBytes": 996
+       }
+      },
+      "cardReady": false,
+      "cardBytes": 29,
+      "disc": {
+       "status": "unknown",
+       "md5": null
+      },
+      "job": {
+       "kind": "dolphin",
+       "phase": "download"
+      },
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "needsCard",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-7",
+       "username": "player7",
+       "displayName": "Player 7",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.1",
+        "bytes": 996,
+        "url": "<dir-url>/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.1",
+        "downloadBytes": 996
+       }
+      },
+      "cardReady": false,
+      "cardBytes": 29,
+      "disc": {
+       "status": "unknown",
+       "md5": null
+      },
+      "job": {
+       "kind": "dolphin",
+       "phase": "download"
+      },
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "needsCard",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-7",
+       "username": "player7",
+       "displayName": "Player 7",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.1",
+        "bytes": 996,
+        "url": "<dir-url>/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.1",
+        "downloadBytes": 996
+       }
+      },
+      "cardReady": false,
+      "cardBytes": 29,
+      "disc": {
+       "status": "unknown",
+       "md5": null
+      },
+      "job": {
+       "kind": "card",
+       "phase": "download"
+      },
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "needsCard",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-7",
+       "username": "player7",
+       "displayName": "Player 7",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.1",
+        "bytes": 996,
+        "url": "<dir-url>/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.1",
+        "downloadBytes": 996
+       }
+      },
+      "cardReady": false,
+      "cardBytes": 29,
+      "disc": {
+       "status": "unknown",
+       "md5": null
+      },
+      "job": {
+       "kind": "card",
+       "phase": "unpack"
+      },
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "needsCard",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-7",
+       "username": "player7",
+       "displayName": "Player 7",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.1",
+        "bytes": 996,
+        "url": "<dir-url>/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.1",
+        "downloadBytes": 996
+       }
+      },
+      "cardReady": false,
+      "cardBytes": 29,
+      "disc": {
+       "status": "unknown",
+       "md5": null
+      },
+      "job": {
+       "kind": "card",
+       "phase": "verify"
+      },
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-7",
+       "username": "player7",
+       "displayName": "Player 7",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.1",
+        "bytes": 996,
+        "url": "<dir-url>/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.1",
+        "downloadBytes": 996
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "unknown",
+       "md5": null
+      },
+      "job": {
+       "kind": "card",
+       "phase": "verify"
+      },
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-7",
+       "username": "player7",
+       "displayName": "Player 7",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.1",
+        "bytes": 996,
+        "url": "<dir-url>/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.1",
+        "downloadBytes": 996
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "unknown",
+       "md5": null
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "signedOut",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": null,
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.1",
+        "bytes": 996,
+        "url": "<dir-url>/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.1",
+        "downloadBytes": 996
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "unknown",
+       "md5": null
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "signedOut",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": null,
+      "dolphin": {
+       "installed": null,
+       "latest": null
+      },
+      "cardReady": false,
+      "cardBytes": 29,
+      "disc": {
+       "status": "unknown",
+       "md5": null
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     }
+    ]
+   }
+  ],
+  "events": []
+ },
+ {
+  "name": "a set-up whose card can't be had",
+  "error": null,
+  "notes": [
+   [
+    "ticket asked about",
+    {
+     "schema_version": 1,
+     "mode": "netplay",
+     "match_id": "compatibility-check",
+     "player_id": "one",
+     "seat": 1,
+     "players": [
+      {
+       "player_id": "one",
+       "display_name": "one",
+       "seat": 1,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      },
+      {
+       "player_id": "two",
+       "display_name": "two",
+       "seat": 2,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      }
+     ],
+     "rendezvous_addr": "127.0.0.1:<port>",
+     "rendezvous_token": "check",
+     "expires_at": "<date>",
+     "test_solo": false,
+     "game": "project-plus",
+     "input_delay_mode": "safe",
+     "enable_deep_logging": false,
+     "enable_netplay_replays": false,
+     "enable_random_inputs": false,
+     "remote_ram_match": false,
+     "aspect_ratio": 5,
+     "video_backend": "D3D",
+     "internal_resolution": 1,
+     "frame_boundary": 1,
+     "gecko_codes_path": "",
+     "wii_save_data_bin_path": "",
+     "disable_project_plus_music": false,
+     "brawl_iso_path": "",
+     "project_plus_sd_path": "",
+     "sd_card_path": "<dir>\\p1\\brawlback\\sd.raw",
+     "game_path": "<dir>\\p1\\brawlback\\client\\Dolphin\\User\\Launcher\\Project+ Netplay Launcher.dol",
+     "game_id": "ID-Project+ Netplay Launcher",
+     "game_revision": 0,
+     "game_platform": 2,
+     "status_path": "<dir>\\p1\\brawlback\\tickets/compatibility-check.status.json",
+     "replay_output_path": "<dir>\\p1\\brawlback\\replays",
+     "save_replays": false,
+     "start_fullscreen": false,
+     "gamecube_memory_card_path": "",
+     "wii_nand_path": "<dir>\\p1\\brawlback\\nand",
+     "base_disc_path": "<dir>\\p1\\brawl.iso",
+     "replay_game_name": "Project+",
+     "session_fingerprint": "ca46220a51533bb8cb22707d2ff51800a489cd512081665ec6834c7454ad15fe"
+    }
+   ],
+   [
+    "state",
+    {
+     "status": "needsCard",
+     "folder": "<dir>\\p1\\brawlback",
+     "account": {
+      "id": "test-player-1",
+      "username": "player1",
+      "displayName": "Player 1",
+      "avatarUrl": null
+     },
+     "dolphin": {
+      "installed": {
+       "version": "v1.0.1",
+       "bytes": 996,
+       "url": "<dir-url>/Brawlback-Windows.zip",
+       "compat": {
+        "launcher": "dev",
+        "ok": true,
+        "reason": ""
+       }
+      },
+      "latest": {
+       "version": "v1.0.1",
+       "downloadBytes": 996
+      }
+     },
+     "cardReady": false,
+     "cardBytes": 29,
+     "disc": {
+      "status": "unknown",
+      "md5": null
+     },
+     "job": null,
+     "enabled": true,
+     "connection": "off",
+     "online": null,
+     "queue": "idle",
+     "match": null,
+     "room": null,
+     "error": "the script asked the network for https://github.com/Project-Plus-Development-Team/PPlusReleases/releases/latest/download/sd.raw"
+    }
+   ]
+  ],
+  "players": [
+   {
+    "logs": [
+     "Downloading Brawlback's Dolphin v1.0.1",
+     "Brawlback's Dolphin v1.0.1 is installed",
+     "Brawlback's Dolphin v1.0.1 takes this launcher's tickets",
+     "Brawlback's set-up failed: the script asked the network for https://github.com/Project-Plus-Development-Team/PPlusReleases/releases/latest/download/sd.raw"
+    ],
+    "states": [
+     {
+      "status": "needsDolphin",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": null,
+       "latest": null
+      },
+      "cardReady": false,
+      "cardBytes": 29,
+      "disc": {
+       "status": "unknown",
+       "md5": null
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "needsDolphin",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": null,
+       "latest": {
+        "version": "v1.0.1",
+        "downloadBytes": 996
+       }
+      },
+      "cardReady": false,
+      "cardBytes": 29,
+      "disc": {
+       "status": "unknown",
+       "md5": null
+      },
+      "job": {
+       "kind": "dolphin",
+       "phase": "download"
+      },
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "needsCard",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.1",
+        "bytes": 996,
+        "url": "<dir-url>/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.1",
+        "downloadBytes": 996
+       }
+      },
+      "cardReady": false,
+      "cardBytes": 29,
+      "disc": {
+       "status": "unknown",
+       "md5": null
+      },
+      "job": {
+       "kind": "dolphin",
+       "phase": "download"
+      },
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "needsCard",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.1",
+        "bytes": 996,
+        "url": "<dir-url>/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.1",
+        "downloadBytes": 996
+       }
+      },
+      "cardReady": false,
+      "cardBytes": 29,
+      "disc": {
+       "status": "unknown",
+       "md5": null
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": "the script asked the network for https://github.com/Project-Plus-Development-Team/PPlusReleases/releases/latest/download/sd.raw"
+     }
+    ]
+   }
+  ],
+  "events": []
+ },
+ {
+  "name": "searches, is matched and plays",
+  "error": null,
+  "notes": [
+   [
+    "ticket asked about",
+    {
+     "schema_version": 1,
+     "mode": "netplay",
+     "match_id": "compatibility-check",
+     "player_id": "one",
+     "seat": 1,
+     "players": [
+      {
+       "player_id": "one",
+       "display_name": "one",
+       "seat": 1,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      },
+      {
+       "player_id": "two",
+       "display_name": "two",
+       "seat": 2,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      }
+     ],
+     "rendezvous_addr": "127.0.0.1:<port>",
+     "rendezvous_token": "check",
+     "expires_at": "<date>",
+     "test_solo": false,
+     "game": "project-plus",
+     "input_delay_mode": "safe",
+     "enable_deep_logging": false,
+     "enable_netplay_replays": false,
+     "enable_random_inputs": false,
+     "remote_ram_match": false,
+     "aspect_ratio": 5,
+     "video_backend": "D3D",
+     "internal_resolution": 1,
+     "frame_boundary": 1,
+     "gecko_codes_path": "",
+     "wii_save_data_bin_path": "",
+     "disable_project_plus_music": false,
+     "brawl_iso_path": "",
+     "project_plus_sd_path": "",
+     "sd_card_path": "<dir>\\p1\\brawlback\\sd.raw",
+     "game_path": "<dir>\\p1\\brawlback\\client\\Dolphin\\User\\Launcher\\Project+ Netplay Launcher.dol",
+     "game_id": "ID-Project+ Netplay Launcher",
+     "game_revision": 0,
+     "game_platform": 2,
+     "status_path": "<dir>\\p1\\brawlback\\tickets/compatibility-check.status.json",
+     "replay_output_path": "<dir>\\p1\\brawlback\\replays",
+     "save_replays": false,
+     "start_fullscreen": false,
+     "gamecube_memory_card_path": "",
+     "wii_nand_path": "<dir>\\p1\\brawlback\\nand",
+     "base_disc_path": "<dir>\\p1\\brawl.iso",
+     "replay_game_name": "Project+",
+     "session_fingerprint": "ca46220a51533bb8cb22707d2ff51800a489cd512081665ec6834c7454ad15fe"
+    }
+   ],
+   [
+    "our game closes",
+    {
+     "patient": false
+    }
+   ],
+   [
+    "Dolphin starts",
+    {
+     "match": {
+      "type": "match_found",
+      "contract_version": 1,
+      "match_id": "<id>",
+      "player_id": "test-player-1",
+      "seat": 2,
+      "players": [
+       {
+        "player_id": "test-player-2",
+        "display_name": "Player 2",
+        "seat": 1,
+        "controller_type": "gamecube",
+        "controller_tag": "",
+        "controller_profile": ""
+       },
+       {
+        "player_id": "test-player-1",
+        "display_name": "Player 1",
+        "seat": 2,
+        "controller_type": "gamecube",
+        "controller_tag": "",
+        "controller_profile": ""
+       }
+      ],
+      "rendezvous_addr": "127.0.0.1:<port>",
+      "rendezvous_token": "<id>",
+      "expires_at": "<date>",
+      "test_solo": false,
+      "game": "project-plus",
+      "input_delay_mode": "safe",
+      "frame_boundary": 1
+     },
+     "game": {
+      "ticket": {
+       "gameId": "ID-Project+ Netplay Launcher",
+       "replayName": "Project+",
+       "cardBytes": 29,
+       "cardSha256": "9ce922ac82de4d96b3190a4da690cd048f6725d4ed37c4ceedbcf834c7d9a39f"
+      },
+      "launcher": "<dir>\\p1\\brawlback\\client\\Dolphin\\User\\Launcher\\Project+ Netplay Launcher.dol",
+      "card": "<dir>\\p1\\brawlback\\sd.raw",
+      "geckoCodesFile": "<dir>\\p1\\brawlback\\client\\GameConfigs\\project-plus\\codes.ini",
+      "nand": "<dir>\\p1\\brawlback\\nand"
+     },
+     "disc": "<dir>\\p1\\brawl.iso",
+     "video": {
+      "backend": "D3D",
+      "internalResolution": 1,
+      "aspectRatio": 5,
+      "fullscreen": false
+     },
+     "saveReplays": true,
+     "music": true,
+     "delay": null,
+     "release": "v1.0.0"
+    }
+   ],
+   [
+    "in match",
+    true
+   ],
+   [
+    "still linked",
+    true
+   ],
+   [
+    "closed",
+    1
+   ],
+   [
+    "in match",
+    false
+   ]
+  ],
+  "players": [
+   {
+    "logs": [
+     "Brawlback's Dolphin v1.0.0 takes this launcher's tickets",
+     "Searching Brawlback's queue too (game hash 7a0dfa26de9a, gamecube, no tag)",
+     "Brawlback connection check <id>: 42 ms (limit 150 ms), accepted",
+     "Brawlback match <id> against Player 2: closing our game",
+     "Controls: GameCube port 1 (the adapter) as Brawlback's port 1",
+     "Leaving Brawlback's server (nothing to do there)"
+    ],
+    "states": [
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip"
+       },
+       "latest": null
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "connecting",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "searching",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "checking",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": {
+       "id": "<id>",
+       "opponents": [
+        "Player 2"
+       ],
+       "phase": "closing"
+      },
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": {
+       "id": "<id>",
+       "opponents": [
+        "Player 2"
+       ],
+       "phase": "starting"
+      },
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": {
+       "id": "<id>",
+       "opponents": [
+        "Player 2"
+       ],
+       "phase": "connecting"
+      },
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": {
+       "id": "<id>",
+       "opponents": [
+        "Player 2"
+       ],
+       "phase": "synchronizing"
+      },
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": {
+       "id": "<id>",
+       "opponents": [
+        "Player 2"
+       ],
+       "phase": "playing"
+      },
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     }
+    ]
+   }
+  ],
+  "events": [
+   {
+    "event": "connected",
+    "player": "test-player-2"
+   },
+   {
+    "event": "connected",
+    "player": "test-player-1"
+   },
+   {
+    "event": "availability",
+    "player": "test-player-1",
+    "availability": "away"
+   },
+   {
+    "event": "queue_join",
+    "player": "test-player-1",
+    "game": "project-plus",
+    "game_hash": "7a0dfa26de9a06109ca19adcc053517d141269aed9d851b76ded6699276d3048",
+    "accepted": 2,
+    "rollback_window_override": null
+   },
+   {
+    "event": "queue_join",
+    "player": "test-player-2",
+    "game": "project-plus",
+    "game_hash": "7a0dfa26de9a06109ca19adcc053517d141269aed9d851b76ded6699276d3048",
+    "accepted": 0,
+    "rollback_window_override": null
+   },
+   {
+    "event": "match_probe",
+    "candidate": "<id>",
+    "players": [
+     "test-player-2",
+     "test-player-1"
+    ]
+   },
+   {
+    "event": "match_probe_result",
+    "player": "test-player-1",
+    "accepted": true,
+    "ping_ms": 42
+   },
+   {
+    "event": "match_probe_result",
+    "player": "test-player-2",
+    "accepted": true,
+    "ping_ms": 40
+   },
+   {
+    "event": "match_found",
+    "match": "<id>",
+    "game": "project-plus",
+    "players": [
+     "test-player-2",
+     "test-player-1"
+    ]
+   },
+   {
+    "event": "match_ended",
+    "player": "test-player-1",
+    "match": "<id>"
+   },
+   {
+    "event": "disconnected",
+    "player": "test-player-1"
+   }
+  ]
+ },
+ {
+  "name": "a match the server cancels before the game",
+  "error": null,
+  "notes": [
+   [
+    "ticket asked about",
+    {
+     "schema_version": 1,
+     "mode": "netplay",
+     "match_id": "compatibility-check",
+     "player_id": "one",
+     "seat": 1,
+     "players": [
+      {
+       "player_id": "one",
+       "display_name": "one",
+       "seat": 1,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      },
+      {
+       "player_id": "two",
+       "display_name": "two",
+       "seat": 2,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      }
+     ],
+     "rendezvous_addr": "127.0.0.1:<port>",
+     "rendezvous_token": "check",
+     "expires_at": "<date>",
+     "test_solo": false,
+     "game": "project-plus",
+     "input_delay_mode": "safe",
+     "enable_deep_logging": false,
+     "enable_netplay_replays": false,
+     "enable_random_inputs": false,
+     "remote_ram_match": false,
+     "aspect_ratio": 5,
+     "video_backend": "D3D",
+     "internal_resolution": 1,
+     "frame_boundary": 1,
+     "gecko_codes_path": "",
+     "wii_save_data_bin_path": "",
+     "disable_project_plus_music": false,
+     "brawl_iso_path": "",
+     "project_plus_sd_path": "",
+     "sd_card_path": "<dir>\\p1\\brawlback\\sd.raw",
+     "game_path": "<dir>\\p1\\brawlback\\client\\Dolphin\\User\\Launcher\\Project+ Netplay Launcher.dol",
+     "game_id": "ID-Project+ Netplay Launcher",
+     "game_revision": 0,
+     "game_platform": 2,
+     "status_path": "<dir>\\p1\\brawlback\\tickets/compatibility-check.status.json",
+     "replay_output_path": "<dir>\\p1\\brawlback\\replays",
+     "save_replays": false,
+     "start_fullscreen": false,
+     "gamecube_memory_card_path": "",
+     "wii_nand_path": "<dir>\\p1\\brawlback\\nand",
+     "base_disc_path": "<dir>\\p1\\brawl.iso",
+     "replay_game_name": "Project+",
+     "session_fingerprint": "ca46220a51533bb8cb22707d2ff51800a489cd512081665ec6834c7454ad15fe"
+    }
+   ],
+   [
+    "our game closes",
+    {
+     "patient": false
+    }
+   ],
+   [
+    "Dolphin starts",
+    {
+     "match": {
+      "type": "match_found",
+      "contract_version": 1,
+      "match_id": "<id>",
+      "player_id": "test-player-1",
+      "seat": 2,
+      "players": [
+       {
+        "player_id": "test-player-2",
+        "display_name": "Player 2",
+        "seat": 1,
+        "controller_type": "gamecube",
+        "controller_tag": "",
+        "controller_profile": ""
+       },
+       {
+        "player_id": "test-player-1",
+        "display_name": "Player 1",
+        "seat": 2,
+        "controller_type": "gamecube",
+        "controller_tag": "",
+        "controller_profile": ""
+       }
+      ],
+      "rendezvous_addr": "127.0.0.1:<port>",
+      "rendezvous_token": "<id>",
+      "expires_at": "<date>",
+      "test_solo": false,
+      "game": "project-plus",
+      "input_delay_mode": "safe",
+      "frame_boundary": 1
+     },
+     "game": {
+      "ticket": {
+       "gameId": "ID-Project+ Netplay Launcher",
+       "replayName": "Project+",
+       "cardBytes": 29,
+       "cardSha256": "9ce922ac82de4d96b3190a4da690cd048f6725d4ed37c4ceedbcf834c7d9a39f"
+      },
+      "launcher": "<dir>\\p1\\brawlback\\client\\Dolphin\\User\\Launcher\\Project+ Netplay Launcher.dol",
+      "card": "<dir>\\p1\\brawlback\\sd.raw",
+      "geckoCodesFile": "<dir>\\p1\\brawlback\\client\\GameConfigs\\project-plus\\codes.ini",
+      "nand": "<dir>\\p1\\brawlback\\nand"
+     },
+     "disc": "<dir>\\p1\\brawl.iso",
+     "video": {
+      "backend": "D3D",
+      "internalResolution": 1,
+      "aspectRatio": 5,
+      "fullscreen": false
+     },
+     "saveReplays": true,
+     "music": true,
+     "delay": null,
+     "release": "v1.0.0"
+    }
+   ],
+   [
+    "stopped",
+    1
+   ]
+  ],
+  "players": [
+   {
+    "logs": [
+     "Brawlback's Dolphin v1.0.0 takes this launcher's tickets",
+     "Searching Brawlback's queue too (game hash 7a0dfa26de9a, gamecube, no tag)",
+     "Brawlback connection check <id>: 42 ms (limit 150 ms), accepted",
+     "Brawlback match <id> against Player 2: closing our game",
+     "Controls: GameCube port 1 (the adapter) as Brawlback's port 1",
+     "Brawlback cancelled match <id>: The other player left",
+     "Searching Brawlback's queue too (game hash 7a0dfa26de9a, gamecube, no tag)",
+     "Leaving Brawlback's server (nothing to do there)"
+    ],
+    "states": [
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip"
+       },
+       "latest": null
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "connecting",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "searching",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "checking",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": {
+       "id": "<id>",
+       "opponents": [
+        "Player 2"
+       ],
+       "phase": "closing"
+      },
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": {
+       "id": "<id>",
+       "opponents": [
+        "Player 2"
+       ],
+       "phase": "starting"
+      },
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": {
+       "id": "<id>",
+       "opponents": [
+        "Player 2"
+       ],
+       "phase": "connecting"
+      },
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": "The other player left"
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "searching",
+      "match": null,
+      "room": null,
+      "error": "The other player left"
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": "The other player left"
+     }
+    ]
+   }
+  ],
+  "events": [
+   {
+    "event": "connected",
+    "player": "test-player-2"
+   },
+   {
+    "event": "connected",
+    "player": "test-player-1"
+   },
+   {
+    "event": "availability",
+    "player": "test-player-1",
+    "availability": "away"
+   },
+   {
+    "event": "queue_join",
+    "player": "test-player-1",
+    "game": "project-plus",
+    "game_hash": "7a0dfa26de9a06109ca19adcc053517d141269aed9d851b76ded6699276d3048",
+    "accepted": 2,
+    "rollback_window_override": null
+   },
+   {
+    "event": "queue_join",
+    "player": "test-player-2",
+    "game": "project-plus",
+    "game_hash": "7a0dfa26de9a06109ca19adcc053517d141269aed9d851b76ded6699276d3048",
+    "accepted": 0,
+    "rollback_window_override": null
+   },
+   {
+    "event": "match_probe",
+    "candidate": "<id>",
+    "players": [
+     "test-player-2",
+     "test-player-1"
+    ]
+   },
+   {
+    "event": "match_probe_result",
+    "player": "test-player-1",
+    "accepted": true,
+    "ping_ms": 42
+   },
+   {
+    "event": "match_probe_result",
+    "player": "test-player-2",
+    "accepted": true,
+    "ping_ms": 40
+   },
+   {
+    "event": "match_found",
+    "match": "<id>",
+    "game": "project-plus",
+    "players": [
+     "test-player-2",
+     "test-player-1"
+    ]
+   },
+   {
+    "event": "match_ended",
+    "player": "test-player-1",
+    "match": "<id>"
+   },
+   {
+    "event": "queue_join",
+    "player": "test-player-1",
+    "game": "project-plus",
+    "game_hash": "7a0dfa26de9a06109ca19adcc053517d141269aed9d851b76ded6699276d3048",
+    "accepted": 2,
+    "rollback_window_override": null
+   },
+   {
+    "event": "queue_leave",
+    "player": "test-player-1"
+   },
+   {
+    "event": "disconnected",
+    "player": "test-player-1"
+   }
+  ]
+ },
+ {
+  "name": "Brawlback's Dolphin fails before the game",
+  "error": null,
+  "notes": [
+   [
+    "ticket asked about",
+    {
+     "schema_version": 1,
+     "mode": "netplay",
+     "match_id": "compatibility-check",
+     "player_id": "one",
+     "seat": 1,
+     "players": [
+      {
+       "player_id": "one",
+       "display_name": "one",
+       "seat": 1,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      },
+      {
+       "player_id": "two",
+       "display_name": "two",
+       "seat": 2,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      }
+     ],
+     "rendezvous_addr": "127.0.0.1:<port>",
+     "rendezvous_token": "check",
+     "expires_at": "<date>",
+     "test_solo": false,
+     "game": "project-plus",
+     "input_delay_mode": "safe",
+     "enable_deep_logging": false,
+     "enable_netplay_replays": false,
+     "enable_random_inputs": false,
+     "remote_ram_match": false,
+     "aspect_ratio": 5,
+     "video_backend": "D3D",
+     "internal_resolution": 1,
+     "frame_boundary": 1,
+     "gecko_codes_path": "",
+     "wii_save_data_bin_path": "",
+     "disable_project_plus_music": false,
+     "brawl_iso_path": "",
+     "project_plus_sd_path": "",
+     "sd_card_path": "<dir>\\p1\\brawlback\\sd.raw",
+     "game_path": "<dir>\\p1\\brawlback\\client\\Dolphin\\User\\Launcher\\Project+ Netplay Launcher.dol",
+     "game_id": "ID-Project+ Netplay Launcher",
+     "game_revision": 0,
+     "game_platform": 2,
+     "status_path": "<dir>\\p1\\brawlback\\tickets/compatibility-check.status.json",
+     "replay_output_path": "<dir>\\p1\\brawlback\\replays",
+     "save_replays": false,
+     "start_fullscreen": false,
+     "gamecube_memory_card_path": "",
+     "wii_nand_path": "<dir>\\p1\\brawlback\\nand",
+     "base_disc_path": "<dir>\\p1\\brawl.iso",
+     "replay_game_name": "Project+",
+     "session_fingerprint": "ca46220a51533bb8cb22707d2ff51800a489cd512081665ec6834c7454ad15fe"
+    }
+   ],
+   [
+    "our game closes",
+    {
+     "patient": false
+    }
+   ],
+   [
+    "Dolphin starts",
+    {
+     "match": {
+      "type": "match_found",
+      "contract_version": 1,
+      "match_id": "<id>",
+      "player_id": "test-player-1",
+      "seat": 2,
+      "players": [
+       {
+        "player_id": "test-player-2",
+        "display_name": "Player 2",
+        "seat": 1,
+        "controller_type": "gamecube",
+        "controller_tag": "",
+        "controller_profile": ""
+       },
+       {
+        "player_id": "test-player-1",
+        "display_name": "Player 1",
+        "seat": 2,
+        "controller_type": "gamecube",
+        "controller_tag": "",
+        "controller_profile": ""
+       }
+      ],
+      "rendezvous_addr": "127.0.0.1:<port>",
+      "rendezvous_token": "<id>",
+      "expires_at": "<date>",
+      "test_solo": false,
+      "game": "project-plus",
+      "input_delay_mode": "safe",
+      "frame_boundary": 1
+     },
+     "game": {
+      "ticket": {
+       "gameId": "ID-Project+ Netplay Launcher",
+       "replayName": "Project+",
+       "cardBytes": 29,
+       "cardSha256": "9ce922ac82de4d96b3190a4da690cd048f6725d4ed37c4ceedbcf834c7d9a39f"
+      },
+      "launcher": "<dir>\\p1\\brawlback\\client\\Dolphin\\User\\Launcher\\Project+ Netplay Launcher.dol",
+      "card": "<dir>\\p1\\brawlback\\sd.raw",
+      "geckoCodesFile": "<dir>\\p1\\brawlback\\client\\GameConfigs\\project-plus\\codes.ini",
+      "nand": "<dir>\\p1\\brawlback\\nand"
+     },
+     "disc": "<dir>\\p1\\brawl.iso",
+     "video": {
+      "backend": "D3D",
+      "internalResolution": 1,
+      "aspectRatio": 5,
+      "fullscreen": false
+     },
+     "saveReplays": true,
+     "music": true,
+     "delay": null,
+     "release": "v1.0.0"
+    }
+   ],
+   [
+    "error",
+    "Brawlback rendezvous failed: Timed out"
+   ]
+  ],
+  "players": [
+   {
+    "logs": [
+     "Brawlback's Dolphin v1.0.0 takes this launcher's tickets",
+     "Searching Brawlback's queue too (game hash 7a0dfa26de9a, gamecube, no tag)",
+     "Brawlback connection check <id>: 42 ms (limit 150 ms), accepted",
+     "Brawlback match <id> against Player 2: closing our game",
+     "Controls: GameCube port 1 (the adapter) as Brawlback's port 1",
+     "Searching Brawlback's queue too (game hash 7a0dfa26de9a, gamecube, no tag)",
+     "Leaving Brawlback's server (nothing to do there)"
+    ],
+    "states": [
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip"
+       },
+       "latest": null
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "connecting",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "searching",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "checking",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": {
+       "id": "<id>",
+       "opponents": [
+        "Player 2"
+       ],
+       "phase": "closing"
+      },
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": {
+       "id": "<id>",
+       "opponents": [
+        "Player 2"
+       ],
+       "phase": "starting"
+      },
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": {
+       "id": "<id>",
+       "opponents": [
+        "Player 2"
+       ],
+       "phase": "connecting"
+      },
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": "Brawlback rendezvous failed: Timed out"
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "searching",
+      "match": null,
+      "room": null,
+      "error": "Brawlback rendezvous failed: Timed out"
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": "Brawlback rendezvous failed: Timed out"
+     }
+    ]
+   }
+  ],
+  "events": [
+   {
+    "event": "connected",
+    "player": "test-player-2"
+   },
+   {
+    "event": "connected",
+    "player": "test-player-1"
+   },
+   {
+    "event": "availability",
+    "player": "test-player-1",
+    "availability": "away"
+   },
+   {
+    "event": "queue_join",
+    "player": "test-player-1",
+    "game": "project-plus",
+    "game_hash": "7a0dfa26de9a06109ca19adcc053517d141269aed9d851b76ded6699276d3048",
+    "accepted": 2,
+    "rollback_window_override": null
+   },
+   {
+    "event": "queue_join",
+    "player": "test-player-2",
+    "game": "project-plus",
+    "game_hash": "7a0dfa26de9a06109ca19adcc053517d141269aed9d851b76ded6699276d3048",
+    "accepted": 0,
+    "rollback_window_override": null
+   },
+   {
+    "event": "match_probe",
+    "candidate": "<id>",
+    "players": [
+     "test-player-2",
+     "test-player-1"
+    ]
+   },
+   {
+    "event": "match_probe_result",
+    "player": "test-player-1",
+    "accepted": true,
+    "ping_ms": 42
+   },
+   {
+    "event": "match_probe_result",
+    "player": "test-player-2",
+    "accepted": true,
+    "ping_ms": 40
+   },
+   {
+    "event": "match_found",
+    "match": "<id>",
+    "game": "project-plus",
+    "players": [
+     "test-player-2",
+     "test-player-1"
+    ]
+   },
+   {
+    "event": "match_ended",
+    "player": "test-player-1",
+    "match": "<id>"
+   },
+   {
+    "event": "queue_join",
+    "player": "test-player-1",
+    "game": "project-plus",
+    "game_hash": "7a0dfa26de9a06109ca19adcc053517d141269aed9d851b76ded6699276d3048",
+    "accepted": 2,
+    "rollback_window_override": null
+   },
+   {
+    "event": "queue_leave",
+    "player": "test-player-1"
+   },
+   {
+    "event": "disconnected",
+    "player": "test-player-1"
+   }
+  ]
+ },
+ {
+  "name": "a candidate declined when our search is over",
+  "error": null,
+  "notes": [
+   [
+    "ticket asked about",
+    {
+     "schema_version": 1,
+     "mode": "netplay",
+     "match_id": "compatibility-check",
+     "player_id": "one",
+     "seat": 1,
+     "players": [
+      {
+       "player_id": "one",
+       "display_name": "one",
+       "seat": 1,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      },
+      {
+       "player_id": "two",
+       "display_name": "two",
+       "seat": 2,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      }
+     ],
+     "rendezvous_addr": "127.0.0.1:<port>",
+     "rendezvous_token": "check",
+     "expires_at": "<date>",
+     "test_solo": false,
+     "game": "project-plus",
+     "input_delay_mode": "safe",
+     "enable_deep_logging": false,
+     "enable_netplay_replays": false,
+     "enable_random_inputs": false,
+     "remote_ram_match": false,
+     "aspect_ratio": 5,
+     "video_backend": "D3D",
+     "internal_resolution": 1,
+     "frame_boundary": 1,
+     "gecko_codes_path": "",
+     "wii_save_data_bin_path": "",
+     "disable_project_plus_music": false,
+     "brawl_iso_path": "",
+     "project_plus_sd_path": "",
+     "sd_card_path": "<dir>\\p1\\brawlback\\sd.raw",
+     "game_path": "<dir>\\p1\\brawlback\\client\\Dolphin\\User\\Launcher\\Project+ Netplay Launcher.dol",
+     "game_id": "ID-Project+ Netplay Launcher",
+     "game_revision": 0,
+     "game_platform": 2,
+     "status_path": "<dir>\\p1\\brawlback\\tickets/compatibility-check.status.json",
+     "replay_output_path": "<dir>\\p1\\brawlback\\replays",
+     "save_replays": false,
+     "start_fullscreen": false,
+     "gamecube_memory_card_path": "",
+     "wii_nand_path": "<dir>\\p1\\brawlback\\nand",
+     "base_disc_path": "<dir>\\p1\\brawl.iso",
+     "replay_game_name": "Project+",
+     "session_fingerprint": "ca46220a51533bb8cb22707d2ff51800a489cd512081665ec6834c7454ad15fe"
+    }
+   ],
+   [
+    "started",
+    0
+   ]
+  ],
+  "players": [
+   {
+    "logs": [
+     "Brawlback's Dolphin v1.0.0 takes this launcher's tickets",
+     "Searching Brawlback's queue too (game hash 7a0dfa26de9a, gamecube, no tag)",
+     "Brawlback connection check <id>: 42 ms (limit 150 ms), declined",
+     "Leaving Brawlback's server (nothing to do there)"
+    ],
+    "states": [
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip"
+       },
+       "latest": null
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "connecting",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "searching",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "checking",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "searching",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     }
+    ]
+   }
+  ],
+  "events": [
+   {
+    "event": "connected",
+    "player": "test-player-2"
+   },
+   {
+    "event": "connected",
+    "player": "test-player-1"
+   },
+   {
+    "event": "availability",
+    "player": "test-player-1",
+    "availability": "away"
+   },
+   {
+    "event": "queue_join",
+    "player": "test-player-1",
+    "game": "project-plus",
+    "game_hash": "7a0dfa26de9a06109ca19adcc053517d141269aed9d851b76ded6699276d3048",
+    "accepted": 2,
+    "rollback_window_override": null
+   },
+   {
+    "event": "queue_join",
+    "player": "test-player-2",
+    "game": "project-plus",
+    "game_hash": "7a0dfa26de9a06109ca19adcc053517d141269aed9d851b76ded6699276d3048",
+    "accepted": 0,
+    "rollback_window_override": null
+   },
+   {
+    "event": "match_probe",
+    "candidate": "<id>",
+    "players": [
+     "test-player-2",
+     "test-player-1"
+    ]
+   },
+   {
+    "event": "match_probe_result",
+    "player": "test-player-1",
+    "accepted": false,
+    "ping_ms": 42
+   },
+   {
+    "event": "match_probe_result",
+    "player": "test-player-2",
+    "accepted": true,
+    "ping_ms": 40
+   },
+   {
+    "event": "match_declined",
+    "candidate": "<id>"
+   },
+   {
+    "event": "queue_leave",
+    "player": "test-player-1"
+   },
+   {
+    "event": "disconnected",
+    "player": "test-player-1"
+   }
+  ]
+ },
+ {
+  "name": "a match that comes after ours",
+  "error": null,
+  "notes": [
+   [
+    "ticket asked about",
+    {
+     "schema_version": 1,
+     "mode": "netplay",
+     "match_id": "compatibility-check",
+     "player_id": "one",
+     "seat": 1,
+     "players": [
+      {
+       "player_id": "one",
+       "display_name": "one",
+       "seat": 1,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      },
+      {
+       "player_id": "two",
+       "display_name": "two",
+       "seat": 2,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      }
+     ],
+     "rendezvous_addr": "127.0.0.1:<port>",
+     "rendezvous_token": "check",
+     "expires_at": "<date>",
+     "test_solo": false,
+     "game": "project-plus",
+     "input_delay_mode": "safe",
+     "enable_deep_logging": false,
+     "enable_netplay_replays": false,
+     "enable_random_inputs": false,
+     "remote_ram_match": false,
+     "aspect_ratio": 5,
+     "video_backend": "D3D",
+     "internal_resolution": 1,
+     "frame_boundary": 1,
+     "gecko_codes_path": "",
+     "wii_save_data_bin_path": "",
+     "disable_project_plus_music": false,
+     "brawl_iso_path": "",
+     "project_plus_sd_path": "",
+     "sd_card_path": "<dir>\\p1\\brawlback\\sd.raw",
+     "game_path": "<dir>\\p1\\brawlback\\client\\Dolphin\\User\\Launcher\\Project+ Netplay Launcher.dol",
+     "game_id": "ID-Project+ Netplay Launcher",
+     "game_revision": 0,
+     "game_platform": 2,
+     "status_path": "<dir>\\p1\\brawlback\\tickets/compatibility-check.status.json",
+     "replay_output_path": "<dir>\\p1\\brawlback\\replays",
+     "save_replays": false,
+     "start_fullscreen": false,
+     "gamecube_memory_card_path": "",
+     "wii_nand_path": "<dir>\\p1\\brawlback\\nand",
+     "base_disc_path": "<dir>\\p1\\brawl.iso",
+     "replay_game_name": "Project+",
+     "session_fingerprint": "ca46220a51533bb8cb22707d2ff51800a489cd512081665ec6834c7454ad15fe"
+    }
+   ],
+   [
+    "started",
+    0
+   ],
+   [
+    "closed",
+    0
+   ]
+  ],
+  "players": [
+   {
+    "logs": [
+     "Brawlback's Dolphin v1.0.0 takes this launcher's tickets",
+     "Searching Brawlback's queue too (game hash 7a0dfa26de9a, gamecube, no tag)",
+     "Brawlback connection check <id>: 42 ms (limit 150 ms), accepted",
+     "Brawlback match <id> came too late: given up",
+     "Leaving Brawlback's server (nothing to do there)"
+    ],
+    "states": [
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip"
+       },
+       "latest": null
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "connecting",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "searching",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "checking",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     }
+    ]
+   }
+  ],
+  "events": [
+   {
+    "event": "connected",
+    "player": "test-player-2"
+   },
+   {
+    "event": "connected",
+    "player": "test-player-1"
+   },
+   {
+    "event": "availability",
+    "player": "test-player-1",
+    "availability": "away"
+   },
+   {
+    "event": "queue_join",
+    "player": "test-player-1",
+    "game": "project-plus",
+    "game_hash": "7a0dfa26de9a06109ca19adcc053517d141269aed9d851b76ded6699276d3048",
+    "accepted": 2,
+    "rollback_window_override": null
+   },
+   {
+    "event": "queue_join",
+    "player": "test-player-2",
+    "game": "project-plus",
+    "game_hash": "7a0dfa26de9a06109ca19adcc053517d141269aed9d851b76ded6699276d3048",
+    "accepted": 0,
+    "rollback_window_override": null
+   },
+   {
+    "event": "match_probe",
+    "candidate": "<id>",
+    "players": [
+     "test-player-2",
+     "test-player-1"
+    ]
+   },
+   {
+    "event": "match_probe_result",
+    "player": "test-player-1",
+    "accepted": true,
+    "ping_ms": 42
+   },
+   {
+    "event": "match_probe_result",
+    "player": "test-player-2",
+    "accepted": true,
+    "ping_ms": 40
+   },
+   {
+    "event": "match_found",
+    "match": "<id>",
+    "game": "project-plus",
+    "players": [
+     "test-player-2",
+     "test-player-1"
+    ]
+   },
+   {
+    "event": "match_ended",
+    "player": "test-player-1",
+    "match": "<id>"
+   },
+   {
+    "event": "disconnected",
+    "player": "test-player-1"
+   }
+  ]
+ },
+ {
+  "name": "a session the server no longer knows",
+  "error": null,
+  "notes": [
+   [
+    "ticket asked about",
+    {
+     "schema_version": 1,
+     "mode": "netplay",
+     "match_id": "compatibility-check",
+     "player_id": "one",
+     "seat": 1,
+     "players": [
+      {
+       "player_id": "one",
+       "display_name": "one",
+       "seat": 1,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      },
+      {
+       "player_id": "two",
+       "display_name": "two",
+       "seat": 2,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      }
+     ],
+     "rendezvous_addr": "127.0.0.1:<port>",
+     "rendezvous_token": "check",
+     "expires_at": "<date>",
+     "test_solo": false,
+     "game": "project-plus",
+     "input_delay_mode": "safe",
+     "enable_deep_logging": false,
+     "enable_netplay_replays": false,
+     "enable_random_inputs": false,
+     "remote_ram_match": false,
+     "aspect_ratio": 5,
+     "video_backend": "D3D",
+     "internal_resolution": 1,
+     "frame_boundary": 1,
+     "gecko_codes_path": "",
+     "wii_save_data_bin_path": "",
+     "disable_project_plus_music": false,
+     "brawl_iso_path": "",
+     "project_plus_sd_path": "",
+     "sd_card_path": "<dir>\\p1\\brawlback\\sd.raw",
+     "game_path": "<dir>\\p1\\brawlback\\client\\Dolphin\\User\\Launcher\\Project+ Netplay Launcher.dol",
+     "game_id": "ID-Project+ Netplay Launcher",
+     "game_revision": 0,
+     "game_platform": 2,
+     "status_path": "<dir>\\p1\\brawlback\\tickets/compatibility-check.status.json",
+     "replay_output_path": "<dir>\\p1\\brawlback\\replays",
+     "save_replays": false,
+     "start_fullscreen": false,
+     "gamecube_memory_card_path": "",
+     "wii_nand_path": "<dir>\\p1\\brawlback\\nand",
+     "base_disc_path": "<dir>\\p1\\brawl.iso",
+     "replay_game_name": "Project+",
+     "session_fingerprint": "ca46220a51533bb8cb22707d2ff51800a489cd512081665ec6834c7454ad15fe"
+    }
+   ],
+   [
+    "session",
+    null
+   ]
+  ],
+  "players": [
+   {
+    "logs": [
+     "Brawlback's Dolphin v1.0.0 takes this launcher's tickets",
+     "The Brawlback session ended: unauthorized"
+    ],
+    "states": [
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip"
+       },
+       "latest": null
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "connecting",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "signedOut",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": null,
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": "unauthorized"
+     }
+    ]
+   }
+  ],
+  "events": []
+ },
+ {
+  "name": "rooms: listed, refused, joined, left and closed",
+  "error": null,
+  "notes": [
+   [
+    "ticket asked about",
+    {
+     "schema_version": 1,
+     "mode": "netplay",
+     "match_id": "compatibility-check",
+     "player_id": "one",
+     "seat": 1,
+     "players": [
+      {
+       "player_id": "one",
+       "display_name": "one",
+       "seat": 1,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      },
+      {
+       "player_id": "two",
+       "display_name": "two",
+       "seat": 2,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      }
+     ],
+     "rendezvous_addr": "127.0.0.1:<port>",
+     "rendezvous_token": "check",
+     "expires_at": "<date>",
+     "test_solo": false,
+     "game": "project-plus",
+     "input_delay_mode": "safe",
+     "enable_deep_logging": false,
+     "enable_netplay_replays": false,
+     "enable_random_inputs": false,
+     "remote_ram_match": false,
+     "aspect_ratio": 5,
+     "video_backend": "D3D",
+     "internal_resolution": 1,
+     "frame_boundary": 1,
+     "gecko_codes_path": "",
+     "wii_save_data_bin_path": "",
+     "disable_project_plus_music": false,
+     "brawl_iso_path": "",
+     "project_plus_sd_path": "",
+     "sd_card_path": "<dir>\\p1\\brawlback\\sd.raw",
+     "game_path": "<dir>\\p1\\brawlback\\client\\Dolphin\\User\\Launcher\\Project+ Netplay Launcher.dol",
+     "game_id": "ID-Project+ Netplay Launcher",
+     "game_revision": 0,
+     "game_platform": 2,
+     "status_path": "<dir>\\p1\\brawlback\\tickets/compatibility-check.status.json",
+     "replay_output_path": "<dir>\\p1\\brawlback\\replays",
+     "save_replays": false,
+     "start_fullscreen": false,
+     "gamecube_memory_card_path": "",
+     "wii_nand_path": "<dir>\\p1\\brawlback\\nand",
+     "base_disc_path": "<dir>\\p1\\brawl.iso",
+     "replay_game_name": "Project+",
+     "session_fingerprint": "ca46220a51533bb8cb22707d2ff51800a489cd512081665ec6834c7454ad15fe"
+    }
+   ],
+   [
+    "rooms",
+    [
+     {
+      "id": "<id>",
+      "name": "P+ friendlies",
+      "game": "project-plus",
+      "gameName": "Project+",
+      "players": 1,
+      "maxPlayers": 2,
+      "locked": false,
+      "playable": "yes"
+     },
+     {
+      "id": "<id>",
+      "name": "vanilla",
+      "game": "brawl",
+      "gameName": "Super Smash Bros. Brawl",
+      "players": 1,
+      "maxPlayers": 4,
+      "locked": true,
+      "playable": "download"
+     }
+    ]
+   ],
+   [
+    "wrong password",
+    "Incorrect lobby password"
+   ],
+   [
+    "gone",
+    "That room is gone."
+   ],
+   [
+    "room",
+    {
+     "id": "<id>",
+     "name": "P+ friendlies",
+     "game": "project-plus",
+     "gameName": "Project+",
+     "players": 2,
+     "maxPlayers": 2,
+     "locked": false,
+     "playable": "yes",
+     "members": [
+      {
+       "id": "test-player-2",
+       "name": "Player 2",
+       "host": true,
+       "me": false
+      },
+      {
+       "id": "test-player-1",
+       "name": "Player 1",
+       "host": false,
+       "me": true
+      }
+     ]
+    }
+   ],
+   [
+    "again",
+    "Already in a Brawlback room."
+   ],
+   [
+    "error",
+    "The host closed the lobby"
+   ]
+  ],
+  "players": [
+   {
+    "logs": [
+     "Brawlback's Dolphin v1.0.0 takes this launcher's tickets",
+     "Downloading Super Smash Bros. Brawl's SD card from Brawlback's release",
+     "Brawlback's server says: Incorrect lobby password",
+     "Joined the Brawlback room P+ friendlies (Project+)",
+     "Joined the Brawlback room P+ friendlies (Project+)",
+     "Leaving Brawlback's server (nothing to do there)"
+    ],
+    "states": [
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip"
+       },
+       "latest": null
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip"
+       },
+       "latest": null
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "connecting",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip"
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 3,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 3,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": {
+       "kind": "game",
+       "phase": "download"
+      },
+      "enabled": true,
+      "connection": "online",
+      "online": 3,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": {
+       "kind": "game",
+       "phase": "unpack"
+      },
+      "enabled": true,
+      "connection": "online",
+      "online": 3,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 3,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 3,
+      "queue": "idle",
+      "match": null,
+      "room": {
+       "id": "<id>",
+       "name": "P+ friendlies",
+       "game": "project-plus",
+       "gameName": "Project+",
+       "players": 2,
+       "maxPlayers": 2,
+       "locked": false,
+       "playable": "yes",
+       "members": [
+        {
+         "id": "test-player-2",
+         "name": "Player 2",
+         "host": true,
+         "me": false
+        },
+        {
+         "id": "test-player-1",
+         "name": "Player 1",
+         "host": false,
+         "me": true
+        }
+       ]
+      },
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 3,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 3,
+      "queue": "idle",
+      "match": null,
+      "room": {
+       "id": "<id>",
+       "name": "P+ friendlies",
+       "game": "project-plus",
+       "gameName": "Project+",
+       "players": 2,
+       "maxPlayers": 2,
+       "locked": false,
+       "playable": "yes",
+       "members": [
+        {
+         "id": "test-player-2",
+         "name": "Player 2",
+         "host": true,
+         "me": false
+        },
+        {
+         "id": "test-player-1",
+         "name": "Player 1",
+         "host": false,
+         "me": true
+        }
+       ]
+      },
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 3,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": "The host closed the lobby"
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": "The host closed the lobby"
+     }
+    ]
+   }
+  ],
+  "events": [
+   {
+    "event": "connected",
+    "player": "test-player-2"
+   },
+   {
+    "event": "connected",
+    "player": "test-player-3"
+   },
+   {
+    "event": "game_lobby_create",
+    "player": "test-player-2",
+    "lobby": "<id>",
+    "game": "project-plus"
+   },
+   {
+    "event": "game_lobby_create",
+    "player": "test-player-3",
+    "lobby": "<id>",
+    "game": "brawl"
+   },
+   {
+    "event": "connected",
+    "player": "test-player-1"
+   },
+   {
+    "event": "availability",
+    "player": "test-player-1",
+    "availability": "away"
+   },
+   {
+    "event": "game_lobby_join",
+    "player": "test-player-1",
+    "lobby": "<id>"
+   },
+   {
+    "event": "game_lobby_leave",
+    "player": "test-player-1",
+    "lobby": "<id>"
+   },
+   {
+    "event": "game_lobby_join",
+    "player": "test-player-1",
+    "lobby": "<id>"
+   },
+   {
+    "event": "game_lobby_leave",
+    "player": "test-player-2",
+    "lobby": "<id>"
+   },
+   {
+    "event": "game_lobby_closed",
+    "lobby": "<id>"
+   },
+   {
+    "event": "disconnected",
+    "player": "test-player-1"
+   }
+  ]
+ },
+ {
+  "name": "a room's match",
+  "error": null,
+  "notes": [
+   [
+    "ticket asked about",
+    {
+     "schema_version": 1,
+     "mode": "netplay",
+     "match_id": "compatibility-check",
+     "player_id": "one",
+     "seat": 1,
+     "players": [
+      {
+       "player_id": "one",
+       "display_name": "one",
+       "seat": 1,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      },
+      {
+       "player_id": "two",
+       "display_name": "two",
+       "seat": 2,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      }
+     ],
+     "rendezvous_addr": "127.0.0.1:<port>",
+     "rendezvous_token": "check",
+     "expires_at": "<date>",
+     "test_solo": false,
+     "game": "project-plus",
+     "input_delay_mode": "safe",
+     "enable_deep_logging": false,
+     "enable_netplay_replays": false,
+     "enable_random_inputs": false,
+     "remote_ram_match": false,
+     "aspect_ratio": 5,
+     "video_backend": "D3D",
+     "internal_resolution": 1,
+     "frame_boundary": 1,
+     "gecko_codes_path": "",
+     "wii_save_data_bin_path": "",
+     "disable_project_plus_music": false,
+     "brawl_iso_path": "",
+     "project_plus_sd_path": "",
+     "sd_card_path": "<dir>\\p1\\brawlback\\sd.raw",
+     "game_path": "<dir>\\p1\\brawlback\\client\\Dolphin\\User\\Launcher\\Project+ Netplay Launcher.dol",
+     "game_id": "ID-Project+ Netplay Launcher",
+     "game_revision": 0,
+     "game_platform": 2,
+     "status_path": "<dir>\\p1\\brawlback\\tickets/compatibility-check.status.json",
+     "replay_output_path": "<dir>\\p1\\brawlback\\replays",
+     "save_replays": false,
+     "start_fullscreen": false,
+     "gamecube_memory_card_path": "",
+     "wii_nand_path": "<dir>\\p1\\brawlback\\nand",
+     "base_disc_path": "<dir>\\p1\\brawl.iso",
+     "replay_game_name": "Project+",
+     "session_fingerprint": "ca46220a51533bb8cb22707d2ff51800a489cd512081665ec6834c7454ad15fe"
+    }
+   ],
+   [
+    "our game closes",
+    {
+     "patient": false
+    }
+   ],
+   [
+    "Dolphin starts",
+    {
+     "match": {
+      "type": "match_found",
+      "contract_version": 1,
+      "match_id": "<id>",
+      "player_id": "test-player-1",
+      "seat": 2,
+      "players": [
+       {
+        "player_id": "test-player-2",
+        "display_name": "Player 2",
+        "seat": 1,
+        "controller_type": "gamecube",
+        "controller_tag": "",
+        "controller_profile": ""
+       },
+       {
+        "player_id": "test-player-1",
+        "display_name": "Player 1",
+        "seat": 2,
+        "controller_type": "gamecube",
+        "controller_tag": "",
+        "controller_profile": ""
+       }
+      ],
+      "rendezvous_addr": "127.0.0.1:<port>",
+      "rendezvous_token": "<id>",
+      "expires_at": "<date>",
+      "test_solo": false,
+      "game": "project-plus",
+      "input_delay_mode": "safe",
+      "frame_boundary": 1
+     },
+     "game": {
+      "ticket": {
+       "gameId": "ID-Project+ Netplay Launcher",
+       "replayName": "Project+",
+       "cardBytes": 29,
+       "cardSha256": "9ce922ac82de4d96b3190a4da690cd048f6725d4ed37c4ceedbcf834c7d9a39f"
+      },
+      "launcher": "<dir>\\p1\\brawlback\\client\\Dolphin\\User\\Launcher\\Project+ Netplay Launcher.dol",
+      "card": "<dir>\\p1\\brawlback\\sd.raw",
+      "geckoCodesFile": "<dir>\\p1\\brawlback\\client\\GameConfigs\\project-plus\\codes.ini",
+      "nand": "<dir>\\p1\\brawlback\\nand"
+     },
+     "disc": "<dir>\\p1\\brawl.iso",
+     "video": {
+      "backend": "D3D",
+      "internalResolution": 1,
+      "aspectRatio": 5,
+      "fullscreen": false
+     },
+     "saveReplays": true,
+     "music": true,
+     "delay": null,
+     "release": "v1.0.0"
+    }
+   ],
+   [
+    "linked",
+    true
+   ]
+  ],
+  "players": [
+   {
+    "logs": [
+     "Brawlback's Dolphin v1.0.0 takes this launcher's tickets",
+     "Joined the Brawlback room P+ friendlies (Project+)",
+     "Brawlback match <id> against Player 2: closing our game",
+     "Controls: GameCube port 1 (the adapter) as Brawlback's port 1",
+     "Leaving Brawlback's server (nothing to do there)"
+    ],
+    "states": [
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip"
+       },
+       "latest": null
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip"
+       },
+       "latest": null
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "connecting",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip"
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": null,
+      "room": {
+       "id": "<id>",
+       "name": "P+ friendlies",
+       "game": "project-plus",
+       "gameName": "Project+",
+       "players": 2,
+       "maxPlayers": 2,
+       "locked": false,
+       "playable": "yes",
+       "members": [
+        {
+         "id": "test-player-2",
+         "name": "Player 2",
+         "host": true,
+         "me": false
+        },
+        {
+         "id": "test-player-1",
+         "name": "Player 1",
+         "host": false,
+         "me": true
+        }
+       ]
+      },
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": {
+       "id": "<id>",
+       "opponents": [
+        "Player 2"
+       ],
+       "phase": "closing"
+      },
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": {
+       "id": "<id>",
+       "opponents": [
+        "Player 2"
+       ],
+       "phase": "starting"
+      },
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": {
+       "id": "<id>",
+       "opponents": [
+        "Player 2"
+       ],
+       "phase": "playing"
+      },
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 2,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     }
+    ]
+   }
+  ],
+  "events": [
+   {
+    "event": "connected",
+    "player": "test-player-2"
+   },
+   {
+    "event": "game_lobby_create",
+    "player": "test-player-2",
+    "lobby": "<id>",
+    "game": "project-plus"
+   },
+   {
+    "event": "connected",
+    "player": "test-player-1"
+   },
+   {
+    "event": "availability",
+    "player": "test-player-1",
+    "availability": "away"
+   },
+   {
+    "event": "game_lobby_join",
+    "player": "test-player-1",
+    "lobby": "<id>"
+   },
+   {
+    "event": "game_lobby_start",
+    "lobby": "<id>",
+    "game": "project-plus"
+   },
+   {
+    "event": "match_found",
+    "match": "<id>",
+    "game": "project-plus",
+    "players": [
+     "test-player-2",
+     "test-player-1"
+    ]
+   },
+   {
+    "event": "match_ended",
+    "player": "test-player-1",
+    "match": "<id>"
+   },
+   {
+    "event": "disconnected",
+    "player": "test-player-1"
+   }
+  ]
+ },
+ {
+  "name": "an update before a search",
+  "error": null,
+  "notes": [
+   [
+    "ticket asked about",
+    {
+     "schema_version": 1,
+     "mode": "netplay",
+     "match_id": "compatibility-check",
+     "player_id": "one",
+     "seat": 1,
+     "players": [
+      {
+       "player_id": "one",
+       "display_name": "one",
+       "seat": 1,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      },
+      {
+       "player_id": "two",
+       "display_name": "two",
+       "seat": 2,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      }
+     ],
+     "rendezvous_addr": "127.0.0.1:<port>",
+     "rendezvous_token": "check",
+     "expires_at": "<date>",
+     "test_solo": false,
+     "game": "project-plus",
+     "input_delay_mode": "safe",
+     "enable_deep_logging": false,
+     "enable_netplay_replays": false,
+     "enable_random_inputs": false,
+     "remote_ram_match": false,
+     "aspect_ratio": 5,
+     "video_backend": "D3D",
+     "internal_resolution": 1,
+     "frame_boundary": 1,
+     "gecko_codes_path": "",
+     "wii_save_data_bin_path": "",
+     "disable_project_plus_music": false,
+     "brawl_iso_path": "",
+     "project_plus_sd_path": "",
+     "sd_card_path": "<dir>\\p1\\brawlback\\sd.raw",
+     "game_path": "<dir>\\p1\\brawlback\\client\\Dolphin\\User\\Launcher\\Project+ Netplay Launcher.dol",
+     "game_id": "ID-Project+ Netplay Launcher",
+     "game_revision": 0,
+     "game_platform": 2,
+     "status_path": "<dir>\\p1\\brawlback\\tickets/compatibility-check.status.json",
+     "replay_output_path": "<dir>\\p1\\brawlback\\replays",
+     "save_replays": false,
+     "start_fullscreen": false,
+     "gamecube_memory_card_path": "",
+     "wii_nand_path": "<dir>\\p1\\brawlback\\nand",
+     "base_disc_path": "<dir>\\p1\\brawl.iso",
+     "replay_game_name": "Project+",
+     "session_fingerprint": "ca46220a51533bb8cb22707d2ff51800a489cd512081665ec6834c7454ad15fe"
+    }
+   ],
+   [
+    "asked",
+    [
+     "latest",
+     "src-tauri/resources/project-plus-sd.json",
+     "src/app-model.ts",
+     "src-tauri/src/lib.rs"
+    ]
+   ],
+   [
+    "files",
+    [
+     [
+      "Dolphin/Dolphin.exe",
+      26
+     ],
+     [
+      "Dolphin/User/Launcher/Project+ Netplay Launcher.dol",
+      12
+     ],
+     [
+      "GameConfigs/project-plus/codes.ini",
+      38
+     ],
+     [
+      "GameConfigs/project-plus/game.json",
+      454
+     ],
+     [
+      "GameConfigs/vbrawl/codes.ini",
+      38
+     ],
+     [
+      "GameConfigs/vbrawl/game.json",
+      431
+     ],
+     [
+      "GameConfigs/vbrawl/nand/fst.bin",
+      3
+     ]
+    ]
+   ]
+  ],
+  "players": [
+   {
+    "logs": [
+     "Updating Brawlback's Dolphin from v1.0.0 to v2.0.0",
+     "Brawlback's Dolphin v2.0.0 is installed",
+     "Brawlback v2.0.0: server (as known), card (as known)",
+     "Brawlback's Dolphin v2.0.0 takes this launcher's tickets",
+     "Searching Brawlback's queue too (game hash 0da0d59b0fce, gamecube, no tag)",
+     "Leaving Brawlback's server (nothing to do there)"
+    ],
+    "states": [
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip"
+       },
+       "latest": null
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "needsDolphin",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": null,
+       "latest": {
+        "version": "v2.0.0",
+        "downloadBytes": 530
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": {
+       "kind": "update",
+       "phase": "download"
+      },
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v2.0.0",
+        "bytes": 530,
+        "url": "https://github.com/Brawlback-Team/brawlback-client/releases/download/v2.0.0/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v2.0.0",
+        "downloadBytes": 530
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": {
+       "kind": "update",
+       "phase": "download"
+      },
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v2.0.0",
+        "bytes": 530,
+        "url": "https://github.com/Brawlback-Team/brawlback-client/releases/download/v2.0.0/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v2.0.0",
+        "downloadBytes": 530
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v2.0.0",
+        "bytes": 530,
+        "url": "https://github.com/Brawlback-Team/brawlback-client/releases/download/v2.0.0/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v2.0.0",
+        "downloadBytes": 530
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "connecting",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v2.0.0",
+        "bytes": 530,
+        "url": "https://github.com/Brawlback-Team/brawlback-client/releases/download/v2.0.0/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v2.0.0",
+        "downloadBytes": 530
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 1,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v2.0.0",
+        "bytes": 530,
+        "url": "https://github.com/Brawlback-Team/brawlback-client/releases/download/v2.0.0/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v2.0.0",
+        "downloadBytes": 530
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 1,
+      "queue": "searching",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v2.0.0",
+        "bytes": 530,
+        "url": "https://github.com/Brawlback-Team/brawlback-client/releases/download/v2.0.0/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v2.0.0",
+        "downloadBytes": 530
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     }
+    ]
+   }
+  ],
+  "events": [
+   {
+    "event": "connected",
+    "player": "test-player-1"
+   },
+   {
+    "event": "availability",
+    "player": "test-player-1",
+    "availability": "away"
+   },
+   {
+    "event": "queue_join",
+    "player": "test-player-1",
+    "game": "project-plus",
+    "game_hash": "0da0d59b0fce8f247282fa15976fb6661088757b10cc5e262b2bd5c04a328fc5",
+    "accepted": 0,
+    "rollback_window_override": null
+   },
+   {
+    "event": "queue_leave",
+    "player": "test-player-1"
+   },
+   {
+    "event": "disconnected",
+    "player": "test-player-1"
+   }
+  ]
+ },
+ {
+  "name": "GitHub down, then back",
+  "error": null,
+  "notes": [
+   [
+    "ticket asked about",
+    {
+     "schema_version": 1,
+     "mode": "netplay",
+     "match_id": "compatibility-check",
+     "player_id": "one",
+     "seat": 1,
+     "players": [
+      {
+       "player_id": "one",
+       "display_name": "one",
+       "seat": 1,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      },
+      {
+       "player_id": "two",
+       "display_name": "two",
+       "seat": 2,
+       "controller_type": "gamecube",
+       "controller_tag": "",
+       "controller_profile": ""
+      }
+     ],
+     "rendezvous_addr": "127.0.0.1:<port>",
+     "rendezvous_token": "check",
+     "expires_at": "<date>",
+     "test_solo": false,
+     "game": "project-plus",
+     "input_delay_mode": "safe",
+     "enable_deep_logging": false,
+     "enable_netplay_replays": false,
+     "enable_random_inputs": false,
+     "remote_ram_match": false,
+     "aspect_ratio": 5,
+     "video_backend": "D3D",
+     "internal_resolution": 1,
+     "frame_boundary": 1,
+     "gecko_codes_path": "",
+     "wii_save_data_bin_path": "",
+     "disable_project_plus_music": false,
+     "brawl_iso_path": "",
+     "project_plus_sd_path": "",
+     "sd_card_path": "<dir>\\p1\\brawlback\\sd.raw",
+     "game_path": "<dir>\\p1\\brawlback\\client\\Dolphin\\User\\Launcher\\Project+ Netplay Launcher.dol",
+     "game_id": "ID-Project+ Netplay Launcher",
+     "game_revision": 0,
+     "game_platform": 2,
+     "status_path": "<dir>\\p1\\brawlback\\tickets/compatibility-check.status.json",
+     "replay_output_path": "<dir>\\p1\\brawlback\\replays",
+     "save_replays": false,
+     "start_fullscreen": false,
+     "gamecube_memory_card_path": "",
+     "wii_nand_path": "<dir>\\p1\\brawlback\\nand",
+     "base_disc_path": "<dir>\\p1\\brawl.iso",
+     "replay_game_name": "Project+",
+     "session_fingerprint": "ca46220a51533bb8cb22707d2ff51800a489cd512081665ec6834c7454ad15fe"
+    }
+   ],
+   [
+    "joined",
+    false
+   ],
+   [
+    "asked",
+    [
+     "src-tauri/resources/project-plus-sd.json",
+     "src/app-model.ts",
+     "src-tauri/src/lib.rs",
+     "latest"
+    ]
+   ]
+  ],
+  "players": [
+   {
+    "logs": [
+     "getaddrinfo ENOTFOUND github.com",
+     "Brawlback v1.0.0: server (as known), card (as known)",
+     "Brawlback's Dolphin v1.0.0 takes this launcher's tickets",
+     "Leaving Brawlback's server (nothing to do there)",
+     "Searching Brawlback's queue too (game hash 7a0dfa26de9a, gamecube, no tag)",
+     "Leaving Brawlback's server (nothing to do there)"
+    ],
+    "states": [
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip"
+       },
+       "latest": null
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": null
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": null
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "connecting",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": null
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 1,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": null
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "connecting",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 1,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "online",
+      "online": 1,
+      "queue": "searching",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "dev",
+         "ok": true,
+         "reason": ""
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     }
+    ]
+   }
+  ],
+  "events": [
+   {
+    "event": "connected",
+    "player": "test-player-1"
+   },
+   {
+    "event": "availability",
+    "player": "test-player-1",
+    "availability": "away"
+   },
+   {
+    "event": "disconnected",
+    "player": "test-player-1"
+   },
+   {
+    "event": "connected",
+    "player": "test-player-1"
+   },
+   {
+    "event": "availability",
+    "player": "test-player-1",
+    "availability": "away"
+   },
+   {
+    "event": "queue_join",
+    "player": "test-player-1",
+    "game": "project-plus",
+    "game_hash": "7a0dfa26de9a06109ca19adcc053517d141269aed9d851b76ded6699276d3048",
+    "accepted": 2,
+    "rollback_window_override": null
+   },
+   {
+    "event": "queue_leave",
+    "player": "test-player-1"
+   },
+   {
+    "event": "disconnected",
+    "player": "test-player-1"
+   }
+  ]
+ },
+ {
+  "name": "tickets refused",
+  "error": null,
+  "notes": [
+   [
+    "state",
+    {
+     "status": "outdated",
+     "folder": "<dir>\\p1\\brawlback",
+     "account": {
+      "id": "test-player-1",
+      "username": "player1",
+      "displayName": "Player 1",
+      "avatarUrl": null
+     },
+     "dolphin": {
+      "installed": {
+       "version": "v1.0.0",
+       "bytes": 13,
+       "url": "<dir-url>/p1/Brawlback-Windows.zip",
+       "compat": {
+        "launcher": "0.3.0",
+        "ok": false,
+        "reason": "Unknown managed launch field 'x'"
+       }
+      },
+      "latest": {
+       "version": "v1.0.0",
+       "downloadBytes": 0
+      }
+     },
+     "cardReady": true,
+     "cardBytes": 0,
+     "disc": {
+      "status": "listed",
+      "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+     },
+     "job": null,
+     "enabled": true,
+     "connection": "off",
+     "online": null,
+     "queue": "idle",
+     "match": null,
+     "room": null,
+     "error": "Unknown managed launch field 'x'"
+    }
+   ],
+   [
+    "online there",
+    0
+   ]
+  ],
+  "players": [
+   {
+    "logs": [
+     "Brawlback's Dolphin v1.0.0 does not take this launcher's tickets (Unknown managed launch field 'x'): crossplay is off until the launcher follows"
+    ],
+    "states": [
+     {
+      "status": "ready",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip"
+       },
+       "latest": null
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": null
+     },
+     {
+      "status": "outdated",
+      "folder": "<dir>\\p1\\brawlback",
+      "account": {
+       "id": "test-player-1",
+       "username": "player1",
+       "displayName": "Player 1",
+       "avatarUrl": null
+      },
+      "dolphin": {
+       "installed": {
+        "version": "v1.0.0",
+        "bytes": 13,
+        "url": "<dir-url>/p1/Brawlback-Windows.zip",
+        "compat": {
+         "launcher": "0.3.0",
+         "ok": false,
+         "reason": "Unknown managed launch field 'x'"
+        }
+       },
+       "latest": {
+        "version": "v1.0.0",
+        "downloadBytes": 0
+       }
+      },
+      "cardReady": true,
+      "cardBytes": 0,
+      "disc": {
+       "status": "listed",
+       "md5": "52ce7160ced2505ad5e397477d0ea4fe"
+      },
+      "job": null,
+      "enabled": true,
+      "connection": "off",
+      "online": null,
+      "queue": "idle",
+      "match": null,
+      "room": null,
+      "error": "Unknown managed launch field 'x'"
+     }
+    ]
+   }
+  ],
+  "events": []
+ }
+]

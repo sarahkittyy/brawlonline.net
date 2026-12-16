@@ -161,23 +161,25 @@ export const RulesetsPage = React.memo(function RulesetsPage() {
     },
     [backendService, searchFor, pickedGame],
   );
+  // Fresh lists when the page opens, on the refresh button and when the window comes back into focus (rulesets
+  // published from another machine show up without restarting). On focus the public list reads its first page alone
+  // (useCursorPages' refresh), not every page scrolled through (board card, 2026-12-15).
   const pub = useCursorPages<RulesetView>({
     queryKey: [PUBLIC_RULESETS_KEY, searchFor, pickedGame],
     fetchPage: fetchPublic,
     enabled: uid != null,
+    refresh: true,
   });
-
-  // Fresh lists when the page opens, on the refresh button and when the window comes back into focus (rulesets
-  // published from another machine show up without restarting).
   const refreshAll = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: myRulesetsKey(uid) });
     void queryClient.invalidateQueries({ queryKey: [PUBLIC_RULESETS_KEY] });
   }, [queryClient, uid]);
   useEffect(() => {
-    refreshAll();
-    window.addEventListener("focus", refreshAll);
-    return () => window.removeEventListener("focus", refreshAll);
-  }, [refreshAll]);
+    const refreshMine = () => void queryClient.invalidateQueries({ queryKey: myRulesetsKey(uid) });
+    refreshMine();
+    window.addEventListener("focus", refreshMine);
+    return () => window.removeEventListener("focus", refreshMine);
+  }, [queryClient, uid]);
 
   if (!uid) {
     return (

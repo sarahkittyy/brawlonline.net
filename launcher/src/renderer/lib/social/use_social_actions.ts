@@ -20,7 +20,7 @@ export const useSocialActions = () => {
         showInfo(Messages.inviteWaitsForRoom(player.displayName));
         return;
       }
-      const result = await window.electron.social.invite(player.uid);
+      const result = await window.launcher.social.invite(player.uid);
       if (result.ok) {
         showInfo(
           result.kind === "direct"
@@ -39,7 +39,7 @@ export const useSocialActions = () => {
   const setIgnored = useCallback(
     async (player: SocialPlayer, ignored: boolean) => {
       try {
-        await window.electron.social.setIgnored(player.uid, ignored);
+        await window.launcher.social.setIgnored(player.uid, ignored);
       } catch (err) {
         showError(err);
       }

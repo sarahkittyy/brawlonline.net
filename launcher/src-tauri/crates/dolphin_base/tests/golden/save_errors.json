@@ -1,0 +1,605 @@
+{
+ "cases": [
+  {
+   "call": "save",
+   "setup": "none",
+   "result": null,
+   "logged": [],
+   "files": [
+    "Dolphin.ini: [General]\nB = 2\n"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "save",
+   "setup": "read-only",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c1\\Dolphin.ini.<pid>-<n>.tmp' -> '<tmp>\\c1\\Dolphin.ini'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "Dolphin.ini: [General]\nA = 1\n"
+   ],
+   "readOnly": [
+    "Dolphin.ini"
+   ]
+  },
+  {
+   "call": "save",
+   "setup": "folder",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c2\\Dolphin.ini.<pid>-<n>.tmp' -> '<tmp>\\c2\\Dolphin.ini'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "Dolphin.ini/"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "save",
+   "setup": "folder with a file",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c3\\Dolphin.ini.<pid>-<n>.tmp' -> '<tmp>\\c3\\Dolphin.ini'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "Dolphin.ini/",
+    "Dolphin.ini/inside: y"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "save",
+   "setup": "parent missing",
+   "result": null,
+   "logged": [],
+   "files": [
+    "missing/",
+    "missing/Config/",
+    "missing/Config/Dolphin.ini: [General]\nB = 2\n"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "save",
+   "setup": "parent is a file",
+   "error": "Error: EEXIST: file already exists, mkdir '<tmp>\\c5\\file'",
+   "code": "EEXIST",
+   "logged": [],
+   "files": [
+    "file: x"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "save",
+   "setup": "held",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c6\\Dolphin.ini.<pid>-<n>.tmp' -> '<tmp>\\c6\\Dolphin.ini'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "Dolphin.ini: [General]\nA = 1\n"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "save",
+   "setup": "held for writing",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c7\\Dolphin.ini.<pid>-<n>.tmp' -> '<tmp>\\c7\\Dolphin.ini'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "Dolphin.ini: [General]\nA = 1\n"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "addGamePath",
+   "setup": "read-only",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c8\\Dolphin.ini.<pid>-<n>.tmp' -> '<tmp>\\c8\\Dolphin.ini'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "Dolphin.ini: [General]\nA = 1\n"
+   ],
+   "readOnly": [
+    "Dolphin.ini"
+   ]
+  },
+  {
+   "call": "addGamePath",
+   "setup": "folder",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c9\\Dolphin.ini.<pid>-<n>.tmp' -> '<tmp>\\c9\\Dolphin.ini'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "Dolphin.ini/"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "addGamePath",
+   "setup": "parent is a file",
+   "error": "Error: EEXIST: file already exists, mkdir '<tmp>\\c10\\file'",
+   "code": "EEXIST",
+   "logged": [],
+   "files": [
+    "file: x"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "addGamePath",
+   "setup": "held",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c11\\Dolphin.ini.<pid>-<n>.tmp' -> '<tmp>\\c11\\Dolphin.ini'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "Dolphin.ini: [General]\nA = 1\n"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "setDefaultIso",
+   "setup": "read-only",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c12\\Dolphin.ini.<pid>-<n>.tmp' -> '<tmp>\\c12\\Dolphin.ini'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "Dolphin.ini: [General]\nA = 1\n"
+   ],
+   "readOnly": [
+    "Dolphin.ini"
+   ]
+  },
+  {
+   "call": "setDefaultIso",
+   "setup": "folder",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c13\\Dolphin.ini.<pid>-<n>.tmp' -> '<tmp>\\c13\\Dolphin.ini'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "Dolphin.ini/"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "setDefaultIso",
+   "setup": "parent is a file",
+   "error": "Error: EEXIST: file already exists, mkdir '<tmp>\\c14\\file'",
+   "code": "EEXIST",
+   "logged": [],
+   "files": [
+    "file: x"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "setDefaultIso",
+   "setup": "held",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c15\\Dolphin.ini.<pid>-<n>.tmp' -> '<tmp>\\c15\\Dolphin.ini'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "Dolphin.ini: [General]\nA = 1\n"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "setOnlineSettings",
+   "setup": "read-only",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c16\\Dolphin.ini.<pid>-<n>.tmp' -> '<tmp>\\c16\\Dolphin.ini'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "Dolphin.ini: [General]\nA = 1\n"
+   ],
+   "readOnly": [
+    "Dolphin.ini"
+   ]
+  },
+  {
+   "call": "setOnlineSettings",
+   "setup": "folder",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c17\\Dolphin.ini.<pid>-<n>.tmp' -> '<tmp>\\c17\\Dolphin.ini'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "Dolphin.ini/"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "setOnlineSettings",
+   "setup": "parent is a file",
+   "error": "Error: EEXIST: file already exists, mkdir '<tmp>\\c18\\file'",
+   "code": "EEXIST",
+   "logged": [],
+   "files": [
+    "file: x"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "setOnlineSettings",
+   "setup": "held",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c19\\Dolphin.ini.<pid>-<n>.tmp' -> '<tmp>\\c19\\Dolphin.ini'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "Dolphin.ini: [General]\nA = 1\n"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "setChatKey",
+   "setup": "read-only",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c20\\Dolphin.ini.<pid>-<n>.tmp' -> '<tmp>\\c20\\Dolphin.ini'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "Dolphin.ini: [General]\nA = 1\n"
+   ],
+   "readOnly": [
+    "Dolphin.ini"
+   ]
+  },
+  {
+   "call": "setChatKey",
+   "setup": "folder",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c21\\Dolphin.ini.<pid>-<n>.tmp' -> '<tmp>\\c21\\Dolphin.ini'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "Dolphin.ini/"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "setChatKey",
+   "setup": "parent is a file",
+   "error": "Error: EEXIST: file already exists, mkdir '<tmp>\\c22\\file'",
+   "code": "EEXIST",
+   "logged": [],
+   "files": [
+    "file: x"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "setChatKey",
+   "setup": "held",
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c23\\Dolphin.ini.<pid>-<n>.tmp' -> '<tmp>\\c23\\Dolphin.ini'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "Dolphin.ini: [General]\nA = 1\n"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "removeTree",
+   "setup": "none",
+   "result": null,
+   "logged": [],
+   "files": [],
+   "readOnly": []
+  },
+  {
+   "call": "removeTree",
+   "setup": "read-only",
+   "result": null,
+   "logged": [],
+   "files": [],
+   "readOnly": []
+  },
+  {
+   "call": "removeTree",
+   "setup": "held",
+   "error": "Error: EPERM: operation not permitted, lstat '<tmp>\\c26\\tree\\sub\\file'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "tree/",
+    "tree/sub/"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "removeTree",
+   "setup": "held for writing",
+   "error": "Error: EPERM: operation not permitted, lstat '<tmp>\\c27\\tree\\sub\\file'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "tree/",
+    "tree/sub/"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "removeTree",
+   "setup": "parent is a file",
+   "result": null,
+   "logged": [],
+   "files": [
+    "file: x"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "removeTree",
+   "setup": "folder",
+   "result": null,
+   "logged": [],
+   "files": [],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree",
+   "setup": "none",
+   "option": false,
+   "result": null,
+   "logged": [],
+   "files": [
+    "a: video"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree",
+   "setup": "read-only",
+   "option": false,
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c31\\a.part' -> '<tmp>\\c31\\a'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "a: [General]\nA = 1\n",
+    "a.part: video"
+   ],
+   "readOnly": [
+    "a"
+   ]
+  },
+  {
+   "call": "moveTree",
+   "setup": "folder",
+   "option": false,
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c32\\a.part' -> '<tmp>\\c32\\a'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "a/",
+    "a.part: video"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree",
+   "setup": "folder with a file",
+   "option": false,
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c33\\a.part' -> '<tmp>\\c33\\a'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "a/",
+    "a/inside: y",
+    "a.part: video"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree",
+   "setup": "parent missing",
+   "option": false,
+   "error": "Error: ENOENT: no such file or directory, rename '<tmp>\\c34\\a.part' -> '<tmp>\\c34\\missing\\a'",
+   "code": "ENOENT",
+   "logged": [],
+   "files": [
+    "a.part: video"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree",
+   "setup": "held",
+   "option": false,
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c35\\a.part' -> '<tmp>\\c35\\a'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "a: [General]\nA = 1\n",
+    "a.part: video"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree",
+   "setup": "held for writing",
+   "option": false,
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c36\\a.part' -> '<tmp>\\c36\\a'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "a: [General]\nA = 1\n",
+    "a.part: video"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree from missing",
+   "setup": "none",
+   "option": false,
+   "error": "Error: ENOENT: no such file or directory, rename '<tmp>\\c37\\a.part' -> '<tmp>\\c37\\a'",
+   "code": "ENOENT",
+   "logged": [],
+   "files": [],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree folder",
+   "setup": "folder with a file",
+   "option": false,
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c38\\from' -> '<tmp>\\c38\\to'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "from/",
+    "from/sub/",
+    "from/sub/f: moved",
+    "to/",
+    "to/inside: y"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree folder",
+   "setup": "held",
+   "option": false,
+   "error": "Error: EPERM: operation not permitted, rename '<tmp>\\c39\\from' -> '<tmp>\\c39\\to'",
+   "code": "EPERM",
+   "logged": [],
+   "files": [
+    "from/",
+    "from/sub/",
+    "from/sub/f: [General]\nA = 1\n"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree",
+   "setup": "none",
+   "option": true,
+   "result": null,
+   "logged": [],
+   "files": [
+    "a: video"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree",
+   "setup": "read-only",
+   "option": true,
+   "error": "SystemError [ERR_FS_CP_EEXIST]: Target already exists: cp returned EEXIST (\\\\?\\<tmp>\\c41\\a already exists) \\\\?\\<tmp>\\c41\\a",
+   "code": "ERR_FS_CP_EEXIST",
+   "logged": [
+    "Could not move <tmp>\\c41\\a.part to <tmp>\\c41\\a (EPERM: operation not permitted, rename '<tmp>\\c41\\a.part' -> '<tmp>\\c41\\a'): copying it instead"
+   ],
+   "files": [
+    "a.part: video"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree",
+   "setup": "folder",
+   "option": true,
+   "error": "SystemError [ERR_FS_CP_NON_DIR_TO_DIR]: Cannot overwrite directory with non-directory: cp returned ENOTDIR (cannot overwrite directory \\\\?\\<tmp>\\c42\\a with non-directory \\\\?\\<tmp>\\c42\\a.part) \\\\?\\<tmp>\\c42\\a",
+   "code": "ERR_FS_CP_NON_DIR_TO_DIR",
+   "logged": [
+    "Could not move <tmp>\\c42\\a.part to <tmp>\\c42\\a (EPERM: operation not permitted, rename '<tmp>\\c42\\a.part' -> '<tmp>\\c42\\a'): copying it instead"
+   ],
+   "files": [
+    "a.part: video"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree",
+   "setup": "folder with a file",
+   "option": true,
+   "error": "SystemError [ERR_FS_CP_NON_DIR_TO_DIR]: Cannot overwrite directory with non-directory: cp returned ENOTDIR (cannot overwrite directory \\\\?\\<tmp>\\c43\\a with non-directory \\\\?\\<tmp>\\c43\\a.part) \\\\?\\<tmp>\\c43\\a",
+   "code": "ERR_FS_CP_NON_DIR_TO_DIR",
+   "logged": [
+    "Could not move <tmp>\\c43\\a.part to <tmp>\\c43\\a (EPERM: operation not permitted, rename '<tmp>\\c43\\a.part' -> '<tmp>\\c43\\a'): copying it instead"
+   ],
+   "files": [
+    "a.part: video"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree",
+   "setup": "parent missing",
+   "option": true,
+   "error": "Error: ENOENT: no such file or directory, rename '<tmp>\\c44\\a.part' -> '<tmp>\\c44\\missing\\a'",
+   "code": "ENOENT",
+   "logged": [],
+   "files": [
+    "a.part: video"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree",
+   "setup": "held",
+   "option": true,
+   "error": "SystemError [ERR_FS_CP_EEXIST]: Target already exists: cp returned EEXIST (\\\\?\\<tmp>\\c45\\a already exists) \\\\?\\<tmp>\\c45\\a",
+   "code": "ERR_FS_CP_EEXIST",
+   "logged": [
+    "Could not move <tmp>\\c45\\a.part to <tmp>\\c45\\a (EPERM: operation not permitted, rename '<tmp>\\c45\\a.part' -> '<tmp>\\c45\\a'): copying it instead"
+   ],
+   "files": [
+    "a.part: video"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree",
+   "setup": "held for writing",
+   "option": true,
+   "error": "SystemError [ERR_FS_CP_EEXIST]: Target already exists: cp returned EEXIST (\\\\?\\<tmp>\\c46\\a already exists) \\\\?\\<tmp>\\c46\\a",
+   "code": "ERR_FS_CP_EEXIST",
+   "logged": [
+    "Could not move <tmp>\\c46\\a.part to <tmp>\\c46\\a (EPERM: operation not permitted, rename '<tmp>\\c46\\a.part' -> '<tmp>\\c46\\a'): copying it instead"
+   ],
+   "files": [
+    "a.part: video"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree from missing",
+   "setup": "none",
+   "option": true,
+   "error": "Error: ENOENT: no such file or directory, rename '<tmp>\\c47\\a.part' -> '<tmp>\\c47\\a'",
+   "code": "ENOENT",
+   "logged": [],
+   "files": [],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree folder",
+   "setup": "folder with a file",
+   "option": true,
+   "result": null,
+   "logged": [
+    "Could not move <tmp>\\c48\\from to <tmp>\\c48\\to (EPERM: operation not permitted, rename '<tmp>\\c48\\from' -> '<tmp>\\c48\\to'): copying it instead"
+   ],
+   "files": [
+    "to/",
+    "to/inside: y",
+    "to/sub/",
+    "to/sub/f: moved"
+   ],
+   "readOnly": []
+  },
+  {
+   "call": "moveTree folder",
+   "setup": "held",
+   "option": true,
+   "result": null,
+   "logged": [
+    "Could not move <tmp>\\c49\\from to <tmp>\\c49\\to (EPERM: operation not permitted, rename '<tmp>\\c49\\from' -> '<tmp>\\c49\\to'): copying it instead",
+    "Could not delete <tmp>\\c49\\from after copying it: EPERM: operation not permitted, lstat '<tmp>\\c49\\from\\sub\\f'"
+   ],
+   "files": [
+    "from/",
+    "from/sub/",
+    "to/",
+    "to/sub/",
+    "to/sub/f: [General]\nA = 1\n"
+   ],
+   "readOnly": []
+  }
+ ]
+}

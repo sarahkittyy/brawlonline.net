@@ -90,7 +90,7 @@ class AccountsBackendClient implements BackendService {
   constructor(private readonly authService: AuthService, private readonly dolphinService: DolphinService) {}
 
   private get _api() {
-    return window.electron.accounts;
+    return window.launcher.accounts;
   }
 
   private _activeUid(): string {

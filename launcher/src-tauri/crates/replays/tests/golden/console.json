@@ -1,0 +1,161 @@
+{
+ "cases": [
+  {
+   "folder": "missing",
+   "op": "list",
+   "written": [
+    {
+     "stream": "stderr",
+     "text": "Error reading directory <dir>\\missing: [Error: ENOENT: no such file or directory, opendir '<dir>\\missing'] {\n  errno: -4058,\n  code: 'ENOENT',\n  syscall: 'opendir',\n  path: '<dir2>\\\\missing'\n}\n"
+    }
+   ]
+  },
+  {
+   "folder": "missing",
+   "op": "folders",
+   "written": [
+    {
+     "stream": "stderr",
+     "text": "Error reading directory <dir>\\missing: [Error: ENOENT: no such file or directory, opendir '<dir>\\missing'] {\n  errno: -4058,\n  code: 'ENOENT',\n  syscall: 'opendir',\n  path: '<dir2>\\\\missing'\n}\n"
+    }
+   ]
+  },
+  {
+   "folder": "missing",
+   "op": "files",
+   "written": [
+    {
+     "stream": "stderr",
+     "text": "Error reading directory <dir>\\missing: [Error: ENOENT: no such file or directory, opendir '<dir>\\missing'] {\n  errno: -4058,\n  code: 'ENOENT',\n  syscall: 'opendir',\n  path: '<dir2>\\\\missing'\n}\n"
+    }
+   ]
+  },
+  {
+   "folder": "missing",
+   "op": "tree",
+   "written": [
+    {
+     "stream": "stdout",
+     "text": "generating subfolder tree for folder: <dir>\\missing\n"
+    },
+    {
+     "stream": "stderr",
+     "text": "Error reading directory <dir>\\missing: [Error: ENOENT: no such file or directory, opendir '<dir>\\missing'] {\n  errno: -4058,\n  code: 'ENOENT',\n  syscall: 'opendir',\n  path: '<dir2>\\\\missing'\n}\n"
+    }
+   ]
+  },
+  {
+   "folder": "a file.brep",
+   "op": "list",
+   "written": [
+    {
+     "stream": "stderr",
+     "text": "Error reading directory <dir>\\a file.brep: [Error: ENOTDIR: not a directory, opendir '<dir>\\a file.brep'] {\n  errno: -4052,\n  code: 'ENOTDIR',\n  syscall: 'opendir',\n  path: '<dir2>\\\\a file.brep'\n}\n"
+    }
+   ]
+  },
+  {
+   "folder": "a file.brep",
+   "op": "folders",
+   "written": [
+    {
+     "stream": "stderr",
+     "text": "Error reading directory <dir>\\a file.brep: [Error: ENOTDIR: not a directory, opendir '<dir>\\a file.brep'] {\n  errno: -4052,\n  code: 'ENOTDIR',\n  syscall: 'opendir',\n  path: '<dir2>\\\\a file.brep'\n}\n"
+    }
+   ]
+  },
+  {
+   "folder": "a file.brep",
+   "op": "files",
+   "written": [
+    {
+     "stream": "stderr",
+     "text": "Error reading directory <dir>\\a file.brep: [Error: ENOTDIR: not a directory, opendir '<dir>\\a file.brep'] {\n  errno: -4052,\n  code: 'ENOTDIR',\n  syscall: 'opendir',\n  path: '<dir2>\\\\a file.brep'\n}\n"
+    }
+   ]
+  },
+  {
+   "folder": "a file.brep",
+   "op": "tree",
+   "written": [
+    {
+     "stream": "stdout",
+     "text": "generating subfolder tree for folder: <dir>\\a file.brep\n"
+    },
+    {
+     "stream": "stderr",
+     "text": "Error reading directory <dir>\\a file.brep: [Error: ENOTDIR: not a directory, opendir '<dir>\\a file.brep'] {\n  errno: -4052,\n  code: 'ENOTDIR',\n  syscall: 'opendir',\n  path: '<dir2>\\\\a file.brep'\n}\n"
+    }
+   ]
+  },
+  {
+   "folder": "it's \"quoted\"",
+   "op": "list",
+   "written": [
+    {
+     "stream": "stderr",
+     "text": "Error reading directory <dir>\\it's \"quoted\": [Error: ENOENT: no such file or directory, opendir '<dir>\\it's \"quoted\"'] {\n  errno: -4058,\n  code: 'ENOENT',\n  syscall: 'opendir',\n  path: `<dir2>\\\\it's \"quoted\"`\n}\n"
+    }
+   ]
+  },
+  {
+   "folder": "it's \"quoted\"",
+   "op": "folders",
+   "written": [
+    {
+     "stream": "stderr",
+     "text": "Error reading directory <dir>\\it's \"quoted\": [Error: ENOENT: no such file or directory, opendir '<dir>\\it's \"quoted\"'] {\n  errno: -4058,\n  code: 'ENOENT',\n  syscall: 'opendir',\n  path: `<dir2>\\\\it's \"quoted\"`\n}\n"
+    }
+   ]
+  },
+  {
+   "folder": "it's \"quoted\"",
+   "op": "files",
+   "written": [
+    {
+     "stream": "stderr",
+     "text": "Error reading directory <dir>\\it's \"quoted\": [Error: ENOENT: no such file or directory, opendir '<dir>\\it's \"quoted\"'] {\n  errno: -4058,\n  code: 'ENOENT',\n  syscall: 'opendir',\n  path: `<dir2>\\\\it's \"quoted\"`\n}\n"
+    }
+   ]
+  },
+  {
+   "folder": "it's \"quoted\"",
+   "op": "tree",
+   "written": [
+    {
+     "stream": "stdout",
+     "text": "generating subfolder tree for folder: <dir>\\it's \"quoted\"\n"
+    },
+    {
+     "stream": "stderr",
+     "text": "Error reading directory <dir>\\it's \"quoted\": [Error: ENOENT: no such file or directory, opendir '<dir>\\it's \"quoted\"'] {\n  errno: -4058,\n  code: 'ENOENT',\n  syscall: 'opendir',\n  path: `<dir2>\\\\it's \"quoted\"`\n}\n"
+    }
+   ]
+  },
+  {
+   "folder": "ok",
+   "op": "list",
+   "written": []
+  },
+  {
+   "folder": "ok",
+   "op": "folders",
+   "written": []
+  },
+  {
+   "folder": "ok",
+   "op": "files",
+   "written": []
+  },
+  {
+   "folder": "ok",
+   "op": "tree",
+   "written": [
+    {
+     "stream": "stdout",
+     "text": "generating subfolder tree for folder: <dir>\\ok\n"
+    }
+   ]
+  }
+ ]
+}

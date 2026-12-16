@@ -96,7 +96,7 @@ beforeEach(() => {
     reportGlobal: vi.fn(async () => ({ ok: true })),
     loadOlderGlobal: vi.fn(async () => undefined),
   };
-  (window as any).electron = { ...(window as any).electron, social };
+  (window as any).launcher = { ...(window as any).launcher, social };
   useGlobalChatSeen.setState({ seenId: null });
   toasts.showError.mockClear();
 });
@@ -271,7 +271,7 @@ describe("GlobalChat", () => {
     setChat(lines);
     renderChat();
     mainDraws.n = 0;
-    // The main process sends the whole state on every change: the same lines as new objects.
+    // The app sends the whole state on every change: the same lines as new objects.
     act(() => setChat(structuredClone(lines)));
     expect(mainDraws.n).toBe(0);
     // Older lines going in draw only themselves; a changed line is drawn again.

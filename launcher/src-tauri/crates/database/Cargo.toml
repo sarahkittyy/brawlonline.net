@@ -1,0 +1,33 @@
+[package]
+name = "ppo-database"
+description = "The replay database (replays.sqlite): its schema and migrations, the file, game and player repositories, and the replay filters"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-common = { path = "../common" }
+ppo-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+# 0.36 bundles SQLite 3.49.2, the version better-sqlite3 11.10.0 has, which made the players'
+# databases: the same query planner, so the same row order where a query has no ORDER BY.
+rusqlite = { version = "=0.36.0", features = ["bundled"] }
+indexmap = "2"
+# kysely orders migrations of the same time with `localeCompare` (collation.rs). ICU4X 1.4's data
+# is ICU 74's (CLDR 44, Unicode 15.1), the ICU the earlier launchers ordered with; later versions
+# order other texts.
+icu_collator = "~1.4.0"
+icu_locid = "~1.4.0"
+# "sync": the collator is kept for the whole process.
+icu_provider = { version = "~1.4.0", features = ["sync"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Globalization"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+flate2 = "1"

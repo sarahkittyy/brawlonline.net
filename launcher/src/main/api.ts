@@ -1,7 +1,7 @@
 import type { BugReportSent } from "@accounts/types";
 import { AccountsError } from "@accounts/types";
 import type { BrawlLink } from "@common/brawl_link";
-import { ipcRenderer } from "electron";
+import { send } from "tauri/bridge/host";
 
 import {
   ipc_brawlLinkEvent,
@@ -23,10 +23,11 @@ import {
   ipc_showOpenDialog,
   ipc_takeBrawlLinks,
 } from "./ipc";
+import type { OpenDialogOptions } from "./types";
 
 export default {
   onDragStart(filePaths: string[]) {
-    ipcRenderer.send("onDragStart", filePaths);
+    send("onDragStart", filePaths);
   },
   async checkValidIso(path: string) {
     const { result } = await ipc_checkValidIso.renderer!.trigger({ path });
@@ -63,7 +64,7 @@ export default {
     const { result } = await ipc_clearTempFolder.renderer!.trigger({});
     return result;
   },
-  async showOpenDialog(options: Electron.OpenDialogOptions) {
+  async showOpenDialog(options: OpenDialogOptions) {
     const { result } = await ipc_showOpenDialog.renderer!.trigger(options);
     return result;
   },

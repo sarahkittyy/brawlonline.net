@@ -1,0 +1,1266 @@
+{
+  "format": 1,
+  "updated": "2026-12-13T20:20:47Z",
+  "games": [
+    {
+      "id": "rex-raturdays-te",
+      "name": "REX Raturdays TE",
+      "release": "1.2.0 BETA",
+      "disc": "RSBE01",
+      "launcher": {
+        "name": "REX Rauncher (Brawl Online).elf",
+        "file": "rex-raturdays-te/1.2.0-beta/launcher.bin",
+        "bytes": 1602500,
+        "sha256": "cb0bba32f1a5a06c5b4df18542562ad3fd87ca266745853874a99556a658de08"
+      },
+      "card": {
+        "bytes": 5606735872,
+        "chunkBytes": 65536,
+        "packedBytes": 3990879395,
+        "index": {
+          "file": "rex-raturdays-te/1.2.0-beta/card.index",
+          "bytes": 1822237,
+          "sha256": "4c13083573ec1b44d3d7fb68b356aa035d4ac3f0518c9acb1e9be69dd6167042"
+        },
+        "parts": [
+          {
+            "file": "rex-raturdays-te/1.2.0-beta/card.pack.000",
+            "bytes": 1992294400
+          },
+          {
+            "file": "rex-raturdays-te/1.2.0-beta/card.pack.001",
+            "bytes": 1992294400
+          },
+          {
+            "file": "rex-raturdays-te/1.2.0-beta/card.pack.002",
+            "bytes": 6290595
+          }
+        ],
+        "root": "b87286c28d49355a7f064a5ad57c2f741ae286e3bda8aea0da8a4e4ab313a9fd"
+      },
+      "art": {
+        "file": "art/rex-raturdays-te-b110deb1.png",
+        "cover": false
+      },
+      "save": {
+        "file": "rex-raturdays-te/save-c2dcb4143447.bin",
+        "bytes": 154775,
+        "sha256": "c2dcb4143447da0aef43e675001de46ca1ac8fb2569a7486f7d0fb91ca45dabc",
+        "files": [
+          {
+            "name": "advsv0.bin",
+            "bytes": 955744
+          },
+          {
+            "name": "advsv1.bin",
+            "bytes": 955744
+          },
+          {
+            "name": "autosv0.bin",
+            "bytes": 50816
+          },
+          {
+            "name": "autosv1.bin",
+            "bytes": 50816
+          },
+          {
+            "name": "banner.bin",
+            "bytes": 29344
+          },
+          {
+            "name": "collect.vff",
+            "bytes": 14630912
+          },
+          {
+            "name": "filelist.dat",
+            "bytes": 100
+          },
+          {
+            "name": "net0.bin",
+            "bytes": 10272
+          },
+          {
+            "name": "net1.bin",
+            "bytes": 10272
+          },
+          {
+            "name": "wc24pubk.mod",
+            "bytes": 16
+          }
+        ]
+      }
+    },
+    {
+      "id": "project-m-reload",
+      "name": "Project M 3.6 Reload",
+      "release": "Beta 0.2",
+      "disc": "RSBE01",
+      "launcher": {
+        "name": "Project M Reload Netplay Launcher.elf",
+        "bytes": 1602500,
+        "sha256": "036e3aa3abf89b06309918dbfc4de5912270c2ac049e0b10e359ac15905dcb81"
+      },
+      "card": {
+        "bytes": 2097152000,
+        "chunkBytes": 65536,
+        "index": {
+          "file": "project-m-reload/beta-0.2/card.index",
+          "bytes": 750012,
+          "sha256": "30b0b9cb70176941aa5b24c96ad12760094e5e37bd5d5d44975e491ce02b6763"
+        },
+        "root": "aef9c59852c906f9552bf6c2c740379dc053c4cd274890a3710b9d4547e7257a"
+      },
+      "art": {
+        "file": "art/project-m-reload.png",
+        "cover": false
+      },
+      "sources": [
+        {
+          "kind": "zip",
+          "url": "https://github.com/AeonSSB/Project-M-Reload-Dolphin/releases/download/v3.6R_Beta_0.2/Project-M-Reload-Dolphin.Windows.zip",
+          "bytes": 1828035342,
+          "launcher": "Project-M-Reload-Dolphin.Windows/user/Launcher/Project M Reload Netplay Launcher.elf",
+          "card": "Project-M-Reload-Dolphin.Windows/user/Wii/sd.raw",
+          "downloadBytes": 1803947291
+        }
+      ],
+      "save": {
+        "file": "project-m-reload/save-c2dcb4143447.bin",
+        "bytes": 154775,
+        "sha256": "c2dcb4143447da0aef43e675001de46ca1ac8fb2569a7486f7d0fb91ca45dabc",
+        "files": [
+          {
+            "name": "advsv0.bin",
+            "bytes": 955744
+          },
+          {
+            "name": "advsv1.bin",
+            "bytes": 955744
+          },
+          {
+            "name": "autosv0.bin",
+            "bytes": 50816
+          },
+          {
+            "name": "autosv1.bin",
+            "bytes": 50816
+          },
+          {
+            "name": "banner.bin",
+            "bytes": 29344
+          },
+          {
+            "name": "collect.vff",
+            "bytes": 14630912
+          },
+          {
+            "name": "filelist.dat",
+            "bytes": 100
+          },
+          {
+            "name": "net0.bin",
+            "bytes": 10272
+          },
+          {
+            "name": "net1.bin",
+            "bytes": 10272
+          },
+          {
+            "name": "wc24pubk.mod",
+            "bytes": 16
+          }
+        ]
+      }
+    },
+    {
+      "id": "brawl-minus",
+      "name": "Brawl Minus",
+      "release": "v5.1.5-1",
+      "disc": "RSBE01",
+      "launcher": {
+        "name": "Minus Launcher.dol",
+        "bytes": 258464,
+        "sha256": "aa96c0e3d5589fb09663231a41e6368bc8fd1bab6a7bcdfd44f05e7c0ecc0793"
+      },
+      "card": {
+        "bytes": 2147483648,
+        "chunkBytes": 65536,
+        "index": {
+          "file": "brawl-minus/v5.1.5-1/card.index",
+          "bytes": 493699,
+          "sha256": "dc02df955211f65428aa28b604d748abf88a22d31248967c8a518f7e9b7a09fb"
+        },
+        "root": "1135956995f46417b632d3b07d705674bf5f5f7b143cebdbffaed856073519bd"
+      },
+      "art": {
+        "file": "art/brawl-minus.png",
+        "cover": false
+      },
+      "sources": [
+        {
+          "kind": "zip",
+          "url": "https://github.com/MinuseryGames/Minusery-Dolphin/releases/download/v5.1.5-1/Minusery-Dolphin-v5.1.5-1-Windows.zip",
+          "bytes": 1173706699,
+          "launcher": "Brawl Minus v5.1.5-1 Windows Dolphin/User/Launcher/Minus Launcher.dol",
+          "card": "Brawl Minus v5.1.5-1 Windows Dolphin/User/Wii/sd.raw",
+          "downloadBytes": 1010189834
+        }
+      ],
+      "save": {
+        "file": "brawl-minus/save-dc1dffdc0ac0.bin",
+        "bytes": 157937,
+        "sha256": "dc1dffdc0ac0684f61ee732d065d72847b0412713070d20b139c196671125145",
+        "files": [
+          {
+            "name": "advsv0.bin",
+            "bytes": 955744
+          },
+          {
+            "name": "advsv1.bin",
+            "bytes": 955744
+          },
+          {
+            "name": "autosv0.bin",
+            "bytes": 50816
+          },
+          {
+            "name": "autosv1.bin",
+            "bytes": 50816
+          },
+          {
+            "name": "banner.bin",
+            "bytes": 29344
+          },
+          {
+            "name": "collect.vff",
+            "bytes": 14630912
+          },
+          {
+            "name": "filelist.dat",
+            "bytes": 100
+          },
+          {
+            "name": "net0.bin",
+            "bytes": 10272
+          },
+          {
+            "name": "net1.bin",
+            "bytes": 10272
+          },
+          {
+            "name": "wc24pubk.mod",
+            "bytes": 16
+          }
+        ]
+      }
+    },
+    {
+      "id": "project-plus-all-stars",
+      "name": "Project+ All-Stars",
+      "release": "v1.1.6",
+      "disc": "RSBE01",
+      "launcher": {
+        "name": "Project+ All-Stars Netplay Launcher.dol",
+        "bytes": 348128,
+        "sha256": "570688942a0c0854d77f1c94b793707b5f754ff52cd93f400f383e02107e4694"
+      },
+      "card": {
+        "bytes": 2097152000,
+        "chunkBytes": 65536,
+        "index": {
+          "file": "project-plus-all-stars/v1.1.6/card.index",
+          "bytes": 729666,
+          "sha256": "9d44eedf060ff6aa01327bd8e79b012666273e218d893bfd2307efd153a6f80f"
+        },
+        "root": "b6702b28dbe405518266590be05b5115637ad280b9db1fb6f3f0a419c60c7d5d"
+      },
+      "sources": [
+        {
+          "kind": "zip",
+          "url": "https://github.com/ilikepizza107/Project-Plus-All-Stars-Dolphin/releases/download/ASv1.1.6/Project.Plus.All.Stars.v1.1.6.Dolphin.Windows.zip",
+          "bytes": 1793271900,
+          "launcher": "user/Launcher/Project+ All-Stars Netplay Launcher.dol",
+          "card": "user/Wii/sd.raw",
+          "downloadBytes": 1769868605
+        }
+      ],
+      "save": {
+        "file": "project-plus-all-stars/save-c2dcb4143447.bin",
+        "bytes": 154775,
+        "sha256": "c2dcb4143447da0aef43e675001de46ca1ac8fb2569a7486f7d0fb91ca45dabc",
+        "files": [
+          {
+            "name": "advsv0.bin",
+            "bytes": 955744
+          },
+          {
+            "name": "advsv1.bin",
+            "bytes": 955744
+          },
+          {
+            "name": "autosv0.bin",
+            "bytes": 50816
+          },
+          {
+            "name": "autosv1.bin",
+            "bytes": 50816
+          },
+          {
+            "name": "banner.bin",
+            "bytes": 29344
+          },
+          {
+            "name": "collect.vff",
+            "bytes": 14630912
+          },
+          {
+            "name": "filelist.dat",
+            "bytes": 100
+          },
+          {
+            "name": "net0.bin",
+            "bytes": 10272
+          },
+          {
+            "name": "net1.bin",
+            "bytes": 10272
+          },
+          {
+            "name": "wc24pubk.mod",
+            "bytes": 16
+          }
+        ]
+      }
+    },
+    {
+      "id": "cobalt-x",
+      "name": "Cobalt X",
+      "release": "1.35",
+      "disc": "RSBE01",
+      "launcher": {
+        "name": "Cobalt Launcher.dol",
+        "file": "cobalt-x/1.35/launcher.bin",
+        "bytes": 354624,
+        "sha256": "db143a7592a7233664af19492074f560df1f5c2f21fb3fae3c19ab5702377205"
+      },
+      "card": {
+        "bytes": 8589934592,
+        "chunkBytes": 65536,
+        "index": {
+          "file": "cobalt-x/1.35/card.index",
+          "bytes": 3050762,
+          "sha256": "5f9c27ddbebd900424de261dc79d9d3a92f05fd7ed307faf4c5e36c8fc3b131e"
+        },
+        "root": "78dc5d5fba67463fdfba26f3a43643eee017779ad645f5df5f157c485b624077",
+        "files": {
+          "file": "cobalt-x/1.35/card.files",
+          "bytes": 636082,
+          "sha256": "39d58e314a231e883913850feaa0f6b5fa2e7d6fdc2ada6a1d4c2b4e1a5922b9"
+        },
+        "packs": [
+          {
+            "file": "cobalt-x/1.35/files.pack.000",
+            "bytes": 71865544
+          },
+          {
+            "file": "cobalt-x/1.34/files.pack.000",
+            "bytes": 1991603204
+          },
+          {
+            "file": "cobalt-x/1.34/files.pack.001",
+            "bytes": 1992164111
+          },
+          {
+            "file": "cobalt-x/1.34/files.pack.002",
+            "bytes": 1992097697
+          },
+          {
+            "file": "cobalt-x/1.34/files.pack.003",
+            "bytes": 1198046832
+          }
+        ],
+        "download": 7171798288
+      },
+      "releases": [
+        {
+          "release": "1.34",
+          "launcher": {
+            "name": "Cobalt Launcher.dol",
+            "file": "cobalt-x/1.34/launcher.bin",
+            "bytes": 354624,
+            "sha256": "db143a7592a7233664af19492074f560df1f5c2f21fb3fae3c19ab5702377205"
+          },
+          "card": {
+            "bytes": 8589934592,
+            "root": "04001c0626ee3898ded408ccd233d1ea6ed6f9ced966ffae5df811a7a4bb6098",
+            "files": {
+              "file": "cobalt-x/1.34/card.files",
+              "bytes": 635904,
+              "sha256": "2d65eb81ad9f9e98a9f541090750d34da13bf75ae60e9264f43141a784dc08e3"
+            },
+            "download": 7173911844,
+            "packs": [
+              {
+                "file": "cobalt-x/1.34/files.pack.000",
+                "bytes": 1991603204
+              },
+              {
+                "file": "cobalt-x/1.34/files.pack.001",
+                "bytes": 1992164111
+              },
+              {
+                "file": "cobalt-x/1.34/files.pack.002",
+                "bytes": 1992097697
+              },
+              {
+                "file": "cobalt-x/1.34/files.pack.003",
+                "bytes": 1198046832
+              }
+            ]
+          }
+        }
+      ],
+      "art": {
+        "file": "art/cobalt-x-b486e8ac.png",
+        "cover": false
+      },
+      "save": {
+        "file": "cobalt-x/save-b506553eeb27.bin",
+        "bytes": 1071768,
+        "sha256": "b506553eeb271fa98f232c42a57763e98ba8356e41bf541c561d26cebd8bd467",
+        "files": [
+          {
+            "name": "advsv0.bin",
+            "bytes": 955744
+          },
+          {
+            "name": "advsv1.bin",
+            "bytes": 955744
+          },
+          {
+            "name": "autosv0.bin",
+            "bytes": 50816
+          },
+          {
+            "name": "autosv1.bin",
+            "bytes": 50816
+          },
+          {
+            "name": "banner.bin",
+            "bytes": 29344
+          },
+          {
+            "name": "collect.vff",
+            "bytes": 14630912
+          },
+          {
+            "name": "filelist.dat",
+            "bytes": 100
+          },
+          {
+            "name": "net0.bin",
+            "bytes": 10272
+          },
+          {
+            "name": "net1.bin",
+            "bytes": 10272
+          },
+          {
+            "name": "wc24pubk.mod",
+            "bytes": 16
+          }
+        ]
+      }
+    },
+    {
+      "id": "cobalt-x",
+      "name": "Cobalt X",
+      "release": "1.34",
+      "disc": "RSBE01",
+      "launcher": {
+        "name": "Cobalt Launcher.dol",
+        "file": "cobalt-x/1.34/launcher.bin",
+        "bytes": 354624,
+        "sha256": "db143a7592a7233664af19492074f560df1f5c2f21fb3fae3c19ab5702377205"
+      },
+      "card": {
+        "bytes": 8589934592,
+        "chunkBytes": 65536,
+        "packedBytes": 7266024223,
+        "index": {
+          "file": "cobalt-x/1.34/card.index",
+          "bytes": 3050410,
+          "sha256": "b0b26611022be7ba95ca652136958c36206ad2d4ab7bcc84df51c6c2ec1768c5"
+        },
+        "parts": [
+          {
+            "file": "cobalt-x/1.34/card.pack.000",
+            "bytes": 1992294400
+          },
+          {
+            "file": "cobalt-x/1.34/card.pack.001",
+            "bytes": 1992294400
+          },
+          {
+            "file": "cobalt-x/1.34/card.pack.002",
+            "bytes": 1992294400
+          },
+          {
+            "file": "cobalt-x/1.34/card.pack.003",
+            "bytes": 1289141023
+          }
+        ],
+        "root": "04001c0626ee3898ded408ccd233d1ea6ed6f9ced966ffae5df811a7a4bb6098"
+      },
+      "art": {
+        "file": "art/cobalt-x-b486e8ac.png",
+        "cover": false
+      },
+      "sources": [
+        {
+          "kind": "zip",
+          "url": "https://drive.usercontent.google.com/download?id=1RyNZsZ6WK5FJEFzykf6e3zxlJ_U9cya4&export=download&confirm=t",
+          "bytes": 9186142951,
+          "launcher": "user/Launcher/Cobalt Launcher.dol",
+          "card": "SD.raw",
+          "downloadBytes": 7265089121
+        }
+      ],
+      "save": {
+        "file": "cobalt-x/save-b506553eeb27.bin",
+        "bytes": 1071768,
+        "sha256": "b506553eeb271fa98f232c42a57763e98ba8356e41bf541c561d26cebd8bd467",
+        "files": [
+          {
+            "name": "advsv0.bin",
+            "bytes": 955744
+          },
+          {
+            "name": "advsv1.bin",
+            "bytes": 955744
+          },
+          {
+            "name": "autosv0.bin",
+            "bytes": 50816
+          },
+          {
+            "name": "autosv1.bin",
+            "bytes": 50816
+          },
+          {
+            "name": "banner.bin",
+            "bytes": 29344
+          },
+          {
+            "name": "collect.vff",
+            "bytes": 14630912
+          },
+          {
+            "name": "filelist.dat",
+            "bytes": 100
+          },
+          {
+            "name": "net0.bin",
+            "bytes": 10272
+          },
+          {
+            "name": "net1.bin",
+            "bytes": 10272
+          },
+          {
+            "name": "wc24pubk.mod",
+            "bytes": 16
+          }
+        ]
+      }
+    },
+    {
+      "id": "rex",
+      "name": "REX",
+      "release": "0½ Hotfix 1",
+      "disc": "RSBE01",
+      "launcher": {
+        "name": "REX Netplay Launcher.elf",
+        "file": "rex/0-hotfix-1/launcher.bin",
+        "bytes": 1602500,
+        "sha256": "405d964ad21fdd3b7eaadc3043baae763e64a0ff1fe785155162943a3600df38"
+      },
+      "card": {
+        "bytes": 8589934592,
+        "chunkBytes": 65536,
+        "packedBytes": 7349131877,
+        "index": {
+          "file": "rex/0-hotfix-1/card.index",
+          "bytes": 3055470,
+          "sha256": "fc2f72be8ba91d0217f9bde56d8fe129340a841c83855c9403ae67cdd27df443"
+        },
+        "parts": [
+          {
+            "file": "rex/0-hotfix-1/card.pack.000",
+            "bytes": 1992294400
+          },
+          {
+            "file": "rex/0-hotfix-1/card.pack.001",
+            "bytes": 1992294400
+          },
+          {
+            "file": "rex/0-hotfix-1/card.pack.002",
+            "bytes": 1992294400
+          },
+          {
+            "file": "rex/0-hotfix-1/card.pack.003",
+            "bytes": 1372248677
+          }
+        ],
+        "root": "e78976e6b93503c3a312478345d15eea6ce2a52eb4e0ec516306cafaac322a1c"
+      },
+      "art": {
+        "file": "art/rex-28cee4fb.png",
+        "cover": false
+      },
+      "sources": [
+        {
+          "kind": "rar",
+          "url": "https://drive.usercontent.google.com/download?id=1H3Rx4mLDNmPnkg1tAXixdeOA_VZlF549&export=download&confirm=t",
+          "bytes": 8417319411,
+          "launcher": "REX Release 0½ Hotfix 1 - Dolphin/user/Launcher/REX Netplay Launcher.elf",
+          "card": "REX Release 0½ Hotfix 1 - Dolphin/user/Wii/sd.raw",
+          "downloadBytes": 6266339756
+        }
+      ],
+      "save": {
+        "file": "rex/save-c2dcb4143447.bin",
+        "bytes": 154775,
+        "sha256": "c2dcb4143447da0aef43e675001de46ca1ac8fb2569a7486f7d0fb91ca45dabc",
+        "files": [
+          {
+            "name": "advsv0.bin",
+            "bytes": 955744
+          },
+          {
+            "name": "advsv1.bin",
+            "bytes": 955744
+          },
+          {
+            "name": "autosv0.bin",
+            "bytes": 50816
+          },
+          {
+            "name": "autosv1.bin",
+            "bytes": 50816
+          },
+          {
+            "name": "banner.bin",
+            "bytes": 29344
+          },
+          {
+            "name": "collect.vff",
+            "bytes": 14630912
+          },
+          {
+            "name": "filelist.dat",
+            "bytes": 100
+          },
+          {
+            "name": "net0.bin",
+            "bytes": 10272
+          },
+          {
+            "name": "net1.bin",
+            "bytes": 10272
+          },
+          {
+            "name": "wc24pubk.mod",
+            "bytes": 16
+          }
+        ]
+      }
+    },
+    {
+      "id": "vbrawl",
+      "name": "vBrawl",
+      "release": "V4 (0.0.7)",
+      "disc": "RSBE01",
+      "launcher": {
+        "name": "vBrawl Netplay Launcher.dol",
+        "file": "vbrawl/v4-0.0.7/launcher.bin",
+        "bytes": 446688,
+        "sha256": "0eabbd0912c33079cd7a9f5ad05b90c2ff0810b6f529343aa93e873a823ba3de"
+      },
+      "card": {
+        "bytes": 702545920,
+        "chunkBytes": 65536,
+        "index": {
+          "file": "vbrawl/v4-0.0.7/card.index",
+          "bytes": 250359,
+          "sha256": "c23d105713cd4d0c8ed46d224c2e1f8249c48734513d1dfd921afd5adaf91cd4"
+        },
+        "root": "dc70303bd8096605eb21e1749a70efa44b1d1f6800751451f954beb4265c0384"
+      },
+      "art": {
+        "file": "art/vbrawl-8911ff98.png",
+        "cover": true
+      },
+      "sources": [
+        {
+          "kind": "card",
+          "url": "https://github.com/djpvstv/vBrawl/releases/download/v0.0.7/vBrawl_V4.raw",
+          "bytes": 702545920
+        }
+      ],
+      "save": {
+        "file": "vbrawl/save-3e150398171d.bin",
+        "bytes": 157594,
+        "sha256": "3e150398171d7fc8cd177f8515c8ce96bdbd1decd9e1533c14ceb37a75010791",
+        "files": [
+          {
+            "name": "advsv0.bin",
+            "bytes": 955744
+          },
+          {
+            "name": "advsv1.bin",
+            "bytes": 955744
+          },
+          {
+            "name": "autosv0.bin",
+            "bytes": 50816
+          },
+          {
+            "name": "autosv1.bin",
+            "bytes": 50816
+          },
+          {
+            "name": "banner.bin",
+            "bytes": 29344
+          },
+          {
+            "name": "collect.vff",
+            "bytes": 14630912
+          },
+          {
+            "name": "filelist.dat",
+            "bytes": 100
+          },
+          {
+            "name": "net0.bin",
+            "bytes": 10272
+          },
+          {
+            "name": "net1.bin",
+            "bytes": 10272
+          },
+          {
+            "name": "wc24pubk.mod",
+            "bytes": 16
+          }
+        ]
+      }
+    },
+    {
+      "id": "legacy-te",
+      "name": "Legacy TE",
+      "release": "2.5.1",
+      "disc": "RSBE01",
+      "launcher": {
+        "name": "Legacy TE Netplay.elf",
+        "file": "legacy-te/2.5.1/launcher.bin",
+        "bytes": 1919456,
+        "sha256": "4d85d47f71f66f693c3b9091f54d4b72dfef5162abf3f4ae347b86a0a57ecde6"
+      },
+      "card": {
+        "bytes": 2147483648,
+        "chunkBytes": 65536,
+        "packedBytes": 1236775540,
+        "index": {
+          "file": "legacy-te/2.5.1/card.index",
+          "bytes": 642613,
+          "sha256": "94092b0f39eab347892960d42e37b7d4284c6f5c18eea94fc53da90392948472"
+        },
+        "parts": [
+          {
+            "file": "legacy-te/2.5.1/card.pack.000",
+            "bytes": 1236775540
+          }
+        ],
+        "root": "90d782260fda94dad8977b382416aac5c90757f9d1d2075a547956f320cf9593"
+      },
+      "art": {
+        "file": "art/legacy-te-0545e107.png",
+        "cover": false
+      },
+      "save": {
+        "file": "legacy-te/save-c883411622ec.bin",
+        "bytes": 153568,
+        "sha256": "c883411622eccfb43f96620cccdf1b83b69ffc465992e936d258a4b2a59eefa4",
+        "files": [
+          {
+            "name": "advsv0.bin",
+            "bytes": 955744
+          },
+          {
+            "name": "advsv1.bin",
+            "bytes": 955744
+          },
+          {
+            "name": "autosv0.bin",
+            "bytes": 50816
+          },
+          {
+            "name": "autosv1.bin",
+            "bytes": 50816
+          },
+          {
+            "name": "banner.bin",
+            "bytes": 29344
+          },
+          {
+            "name": "collect.vff",
+            "bytes": 14630912
+          },
+          {
+            "name": "filelist.dat",
+            "bytes": 100
+          },
+          {
+            "name": "net0.bin",
+            "bytes": 10272
+          },
+          {
+            "name": "net1.bin",
+            "bytes": 10272
+          },
+          {
+            "name": "wc24pubk.mod",
+            "bytes": 16
+          }
+        ]
+      }
+    },
+    {
+      "id": "combo-mode",
+      "name": "Combo Mode",
+      "release": "1.2.1",
+      "disc": "RSBE01",
+      "launcher": {
+        "name": "Combo Mode Netplay Launcher.elf",
+        "file": "combo-mode/1.2.1/launcher.bin",
+        "bytes": 2049316,
+        "sha256": "dc6b93c0dafd09d90b09d6583dd11bdb96b36f64be3e24106826c91d37141b4f"
+      },
+      "card": {
+        "bytes": 3984588800,
+        "chunkBytes": 65536,
+        "index": {
+          "file": "combo-mode/1.2.1/card.index",
+          "bytes": 1424302,
+          "sha256": "9792a28bab5ebad6f0c40506c694402eeb478ae23d5210c569601b8bfbede4e2"
+        },
+        "root": "00953116a4e25079aeae306c2a34675247de39142fc00fd9c4c5d10bc2ec9491",
+        "files": {
+          "file": "combo-mode/1.2.1/card.files",
+          "bytes": 368569,
+          "sha256": "d5bde80e2a7ec1d022b3eb97989bbd71ac4db30876ab7e1c646c0859a6257565"
+        },
+        "packs": [
+          {
+            "file": "combo-mode/1.2.1/files.pack.000",
+            "bytes": 1991806218
+          },
+          {
+            "file": "combo-mode/1.2.1/files.pack.001",
+            "bytes": 1381924867
+          }
+        ],
+        "download": 3373731085
+      },
+      "art": {
+        "file": "art/combo-mode-6861747e.png",
+        "cover": false
+      }
+    }
+  ],
+  "icons": [
+    {
+      "card": "95fc060927e0d6ae5ab646a3ea893f7e99506a55d6bd6a93045044c3761fe52a",
+      "launcher": "5a8a5364e60aca38f06846bf1ba38dd68a8b3a54f1a4dd0005a2e62a8bcb9048",
+      "file": "art/rex-raturdays-te-b110deb1.png",
+      "cover": false,
+      "name": "REX Raturdays TE"
+    },
+    {
+      "card": "aef9c59852c906f9552bf6c2c740379dc053c4cd274890a3710b9d4547e7257a",
+      "launcher": "036e3aa3abf89b06309918dbfc4de5912270c2ac049e0b10e359ac15905dcb81",
+      "file": "art/project-m-reload.png",
+      "cover": false,
+      "name": "Project M 3.6 Reload"
+    },
+    {
+      "card": "1135956995f46417b632d3b07d705674bf5f5f7b143cebdbffaed856073519bd",
+      "launcher": "aa96c0e3d5589fb09663231a41e6368bc8fd1bab6a7bcdfd44f05e7c0ecc0793",
+      "file": "art/brawl-minus.png",
+      "cover": false,
+      "name": "Brawl Minus"
+    },
+    {
+      "card": "04001c0626ee3898ded408ccd233d1ea6ed6f9ced966ffae5df811a7a4bb6098",
+      "launcher": "db143a7592a7233664af19492074f560df1f5c2f21fb3fae3c19ab5702377205",
+      "file": "art/cobalt-x-b486e8ac.png",
+      "cover": false,
+      "name": "Cobalt X"
+    },
+    {
+      "card": "b87286c28d49355a7f064a5ad57c2f741ae286e3bda8aea0da8a4e4ab313a9fd",
+      "launcher": "cb0bba32f1a5a06c5b4df18542562ad3fd87ca266745853874a99556a658de08",
+      "file": "art/rex-raturdays-te-b110deb1.png",
+      "cover": false,
+      "name": "REX Raturdays TE"
+    },
+    {
+      "launcher": "5a8a5364e60aca38f06846bf1ba38dd68a8b3a54f1a4dd0005a2e62a8bcb9048",
+      "file": "art/rex-28cee4fb.png",
+      "cover": false,
+      "name": "REX"
+    },
+    {
+      "launcher": "405d964ad21fdd3b7eaadc3043baae763e64a0ff1fe785155162943a3600df38",
+      "file": "art/rex-28cee4fb.png",
+      "cover": false,
+      "name": "REX"
+    },
+    {
+      "launcher": "aa96c0e3d5589fb09663231a41e6368bc8fd1bab6a7bcdfd44f05e7c0ecc0793",
+      "file": "art/brawl-minus.png",
+      "cover": false,
+      "name": "Brawl Minus"
+    }
+  ],
+  "ahead": [
+    {
+      "level": 1,
+      "games": [
+        {
+          "id": "cobalt-x",
+          "name": "Cobalt X",
+          "release": "1.35.1",
+          "disc": "RSBE01",
+          "launcher": {
+            "name": "Cobalt Launcher.dol",
+            "file": "cobalt-x/1.35.1/launcher.bin",
+            "bytes": 354624,
+            "sha256": "db143a7592a7233664af19492074f560df1f5c2f21fb3fae3c19ab5702377205"
+          },
+          "card": {
+            "bytes": 8589934592,
+            "chunkBytes": 65536,
+            "index": {
+              "file": "cobalt-x/1.35.1/card.index",
+              "bytes": 3051139,
+              "sha256": "f1bd3414887b15a7a87661b7a7dd0b614767349f214de2d6fc078011f053a1e9"
+            },
+            "root": "8df6def850736d57a4494559809554a1b7e62112f54556a6779f3299989bd4e1",
+            "files": {
+              "file": "cobalt-x/1.35.1/card.files",
+              "bytes": 635285,
+              "sha256": "a28aad30f3a4e1f3e7bc1e38105377b639c75cc1ed0641f1c8525f64a372fe2c"
+            },
+            "packs": [
+              {
+                "file": "cobalt-x/1.35.1/files.pack.000",
+                "bytes": 22657269
+              },
+              {
+                "file": "cobalt-x/1.34/files.pack.000",
+                "bytes": 1991603204
+              },
+              {
+                "file": "cobalt-x/1.35/files.pack.000",
+                "bytes": 71865544
+              },
+              {
+                "file": "cobalt-x/1.34/files.pack.001",
+                "bytes": 1992164111
+              },
+              {
+                "file": "cobalt-x/1.34/files.pack.002",
+                "bytes": 1992097697
+              },
+              {
+                "file": "cobalt-x/1.34/files.pack.003",
+                "bytes": 1198046832
+              }
+            ],
+            "download": 7170275922
+          },
+          "releases": [
+            {
+              "release": "1.35",
+              "launcher": {
+                "name": "Cobalt Launcher.dol",
+                "file": "cobalt-x/1.35/launcher.bin",
+                "bytes": 354624,
+                "sha256": "db143a7592a7233664af19492074f560df1f5c2f21fb3fae3c19ab5702377205"
+              },
+              "card": {
+                "bytes": 8589934592,
+                "root": "78dc5d5fba67463fdfba26f3a43643eee017779ad645f5df5f157c485b624077",
+                "files": {
+                  "file": "cobalt-x/1.35/card.files",
+                  "bytes": 636082,
+                  "sha256": "39d58e314a231e883913850feaa0f6b5fa2e7d6fdc2ada6a1d4c2b4e1a5922b9"
+                },
+                "download": 7171798288,
+                "packs": [
+                  {
+                    "file": "cobalt-x/1.35/files.pack.000",
+                    "bytes": 71865544
+                  },
+                  {
+                    "file": "cobalt-x/1.34/files.pack.000",
+                    "bytes": 1991603204
+                  },
+                  {
+                    "file": "cobalt-x/1.34/files.pack.001",
+                    "bytes": 1992164111
+                  },
+                  {
+                    "file": "cobalt-x/1.34/files.pack.002",
+                    "bytes": 1992097697
+                  },
+                  {
+                    "file": "cobalt-x/1.34/files.pack.003",
+                    "bytes": 1198046832
+                  }
+                ]
+              }
+            },
+            {
+              "release": "1.34",
+              "launcher": {
+                "name": "Cobalt Launcher.dol",
+                "file": "cobalt-x/1.34/launcher.bin",
+                "bytes": 354624,
+                "sha256": "db143a7592a7233664af19492074f560df1f5c2f21fb3fae3c19ab5702377205"
+              },
+              "card": {
+                "bytes": 8589934592,
+                "root": "04001c0626ee3898ded408ccd233d1ea6ed6f9ced966ffae5df811a7a4bb6098",
+                "files": {
+                  "file": "cobalt-x/1.34/card.files",
+                  "bytes": 635904,
+                  "sha256": "2d65eb81ad9f9e98a9f541090750d34da13bf75ae60e9264f43141a784dc08e3"
+                },
+                "download": 7173911844,
+                "packs": [
+                  {
+                    "file": "cobalt-x/1.34/files.pack.000",
+                    "bytes": 1991603204
+                  },
+                  {
+                    "file": "cobalt-x/1.34/files.pack.001",
+                    "bytes": 1992164111
+                  },
+                  {
+                    "file": "cobalt-x/1.34/files.pack.002",
+                    "bytes": 1992097697
+                  },
+                  {
+                    "file": "cobalt-x/1.34/files.pack.003",
+                    "bytes": 1198046832
+                  }
+                ]
+              }
+            }
+          ],
+          "art": {
+            "file": "art/cobalt-x-b486e8ac.png",
+            "cover": false
+          },
+          "save": {
+            "file": "cobalt-x/save-b506553eeb27.bin",
+            "bytes": 1071768,
+            "sha256": "b506553eeb271fa98f232c42a57763e98ba8356e41bf541c561d26cebd8bd467",
+            "files": [
+              {
+                "name": "advsv0.bin",
+                "bytes": 955744
+              },
+              {
+                "name": "advsv1.bin",
+                "bytes": 955744
+              },
+              {
+                "name": "autosv0.bin",
+                "bytes": 50816
+              },
+              {
+                "name": "autosv1.bin",
+                "bytes": 50816
+              },
+              {
+                "name": "banner.bin",
+                "bytes": 29344
+              },
+              {
+                "name": "collect.vff",
+                "bytes": 14630912
+              },
+              {
+                "name": "filelist.dat",
+                "bytes": 100
+              },
+              {
+                "name": "net0.bin",
+                "bytes": 10272
+              },
+              {
+                "name": "net1.bin",
+                "bytes": 10272
+              },
+              {
+                "name": "wc24pubk.mod",
+                "bytes": 16
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "level": 2,
+      "games": [
+        {
+          "id": "rex-raturdays-te",
+          "name": "R+",
+          "release": "-0½",
+          "disc": "RSBE01",
+          "launcher": {
+            "name": "REX Rauncher (Brawl Online).elf",
+            "file": "rex-raturdays-te/0/launcher.bin",
+            "bytes": 1602500,
+            "sha256": "cb0bba32f1a5a06c5b4df18542562ad3fd87ca266745853874a99556a658de08"
+          },
+          "card": {
+            "bytes": 5637144576,
+            "chunkBytes": 65536,
+            "index": {
+              "file": "rex-raturdays-te/0/card.index",
+              "bytes": 1833200,
+              "sha256": "69f7bfbac9980f89d853511411d65320b8214ef0629a0cfea2454b217c304868"
+            },
+            "root": "5b4f398c2a03503d6b95ff3d85897cc4dcc46ac8e25a5f66b49f98655e203692",
+            "files": {
+              "file": "rex-raturdays-te/0/card.files",
+              "bytes": 516126,
+              "sha256": "0440ecb1cb9c9deca9ba21f08fc9011650f2e3793d4e0b1fa1451ff1323058a3"
+            },
+            "packs": [
+              {
+                "file": "rex-raturdays-te/0/files.pack.000",
+                "bytes": 104428896
+              },
+              {
+                "file": "rex-raturdays-te/1.2.0-beta/files.pack.000",
+                "bytes": 1991884214
+              },
+              {
+                "file": "rex-raturdays-te/1.2.0-beta/files.pack.001",
+                "bytes": 1991568243
+              },
+              {
+                "file": "rex-raturdays-te/1.2.0-beta/files.pack.002",
+                "bytes": 251576154
+              }
+            ],
+            "download": 4261509807
+          },
+          "releases": [
+            {
+              "release": "1.2.0 BETA",
+              "launcher": {
+                "name": "REX Rauncher (Brawl Online).elf",
+                "file": "rex-raturdays-te/1.2.0-beta/launcher.bin",
+                "bytes": 1602500,
+                "sha256": "cb0bba32f1a5a06c5b4df18542562ad3fd87ca266745853874a99556a658de08"
+              },
+              "card": {
+                "bytes": 5606735872,
+                "root": "b87286c28d49355a7f064a5ad57c2f741ae286e3bda8aea0da8a4e4ab313a9fd",
+                "files": {
+                  "file": "rex-raturdays-te/1.2.0-beta/card.files",
+                  "bytes": 510975,
+                  "sha256": "1ecde96dc1ca6679b2e6ace977881e6619da0cd0095f56cfa4fa4d514a883a6f"
+                },
+                "download": 4235028611,
+                "packs": [
+                  {
+                    "file": "rex-raturdays-te/1.2.0-beta/files.pack.000",
+                    "bytes": 1991884214
+                  },
+                  {
+                    "file": "rex-raturdays-te/1.2.0-beta/files.pack.001",
+                    "bytes": 1991568243
+                  },
+                  {
+                    "file": "rex-raturdays-te/1.2.0-beta/files.pack.002",
+                    "bytes": 251576154
+                  }
+                ]
+              }
+            }
+          ],
+          "art": {
+            "file": "art/rex-raturdays-te-50fbc2a9.png",
+            "cover": false
+          },
+          "save": {
+            "file": "rex-raturdays-te/save-c2dcb4143447.bin",
+            "bytes": 154775,
+            "sha256": "c2dcb4143447da0aef43e675001de46ca1ac8fb2569a7486f7d0fb91ca45dabc",
+            "files": [
+              {
+                "name": "advsv0.bin",
+                "bytes": 955744
+              },
+              {
+                "name": "advsv1.bin",
+                "bytes": 955744
+              },
+              {
+                "name": "autosv0.bin",
+                "bytes": 50816
+              },
+              {
+                "name": "autosv1.bin",
+                "bytes": 50816
+              },
+              {
+                "name": "banner.bin",
+                "bytes": 29344
+              },
+              {
+                "name": "collect.vff",
+                "bytes": 14630912
+              },
+              {
+                "name": "filelist.dat",
+                "bytes": 100
+              },
+              {
+                "name": "net0.bin",
+                "bytes": 10272
+              },
+              {
+                "name": "net1.bin",
+                "bytes": 10272
+              },
+              {
+                "name": "wc24pubk.mod",
+                "bytes": 16
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

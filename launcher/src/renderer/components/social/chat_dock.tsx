@@ -35,7 +35,7 @@ const STICK_PX = 24;
  */
 function dmReport(uid: string, lines: ChatLine[] | undefined) {
   const theirs = (lines ?? []).filter((l) => !l.own);
-  return theirs.length > 0 ? () => window.electron.social.reportDm(uid, theirs) : undefined;
+  return theirs.length > 0 ? () => window.launcher.social.reportDm(uid, theirs) : undefined;
 }
 
 /**
@@ -307,7 +307,7 @@ const ChatLineText = ({ text }: { text: string }) => (
             if (!window.getSelection()?.isCollapsed) {
               return;
             }
-            window.electron.shell.openExternal(s.url!).catch(() => undefined);
+            window.launcher.shell.openExternal(s.url!).catch(() => undefined);
           }}
         >
           {s.text}
@@ -342,7 +342,7 @@ function useHistory(uid: string, live: ChatLine[] | undefined, viewRef: React.Re
   }, []);
 
   const loadOlder = useCallback(async () => {
-    const history = window.electron.social.history;
+    const history = window.launcher.social.history;
     if (loading.current || cursor.current === null || !history) {
       return;
     }
@@ -476,7 +476,7 @@ const ChatWindowImpl = ({
   useEffect(() => {
     const read = () => {
       if (unread > 0 && document.hasFocus()) {
-        void window.electron.social.markRead(player.uid);
+        void window.launcher.social.markRead(player.uid);
       }
     };
     read();
@@ -498,7 +498,7 @@ const ChatWindowImpl = ({
     }
     setSending(true);
     try {
-      const result = await window.electron.social.sendMessage(player.uid, text);
+      const result = await window.launcher.social.sendMessage(player.uid, text);
       if (result.ok) {
         setDraft("");
       } else {

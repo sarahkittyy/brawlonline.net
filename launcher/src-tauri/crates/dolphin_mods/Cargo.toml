@@ -1,0 +1,59 @@
+[package]
+name = "ppo-dolphin-mods"
+description = "Other Games: what a mod build is (the hashes of its disc, SD card and codes), Gecko code files and game ini sections, Wii and GameCube saves, SD card listings, Dolphin's command lines for a room, the mods manager and its endpoints"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-core.workspace = true
+ppo-ipc.workspace = true
+# js (number and string behaviour, sorts), node_path.
+ppo-common = { path = "../common" }
+# config::ini_file, brawl_disc, game_data, dolphin_tool, netplay_args.
+ppo-dolphin-base = { path = "../dolphin_base" }
+# fat32: SD card images read.
+ppo-brawl-assets = { path = "../brawl_assets" }
+# paths (PLUGIN_FILE_NAME), sd_card, brawl_save, pplus_release.
+ppo-dolphin-install = { path = "../dolphin_install" }
+# The manager's settings (SettingsManager is a ModsSettings).
+ppo-settings = { path = "../settings" }
+# InstalledGame and CatalogNewest, and the GamesMods the games' setup takes.
+ppo-dolphin-games = { path = "../dolphin_games" }
+# The manager's maps in JavaScript's insertion order (hashing, hashProgress).
+indexmap = "2"
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+sha2 = "0.11"
+# createHash("sha1"): WAD identities, disc parts.
+sha1 = "0.11"
+# Wii saves (data.bin): AES-128-CBC with the SD key, the header's MD5; randomUUID.
+aes = "0.8"
+cbc = { version = "0.1", features = ["alloc"] }
+md-5 = "0.11"
+uuid = { version = "1", features = ["v4"] }
+# zlib.inflateRawSync of a room's save pack (room_save.rs): zlib-rs takes and refuses the streams zlib does.
+flate2 = { version = "1", features = ["zlib-rs"] }
+# The zone Date.parse reads local times in (room_files.rs isFreshStatus).
+chrono-tz = "0.10"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+sha1 = "0.11"
+aes = "0.8"
+cbc = { version = "0.1", features = ["alloc"] }
+md-5 = "0.11"
+# The manager's golden masks times, UUIDs and file times as its script does.
+regex = "1"
+
+# The stand-in program put where DolphinTool would be (tests/spawn.rs): ppo-common's node_probe, built
+# here so that this crate's tests have it. Never a real program.
+[[bin]]
+name = "ppo-dolphin-mods-probe"
+path = "../common/node_probe/main.rs"
+test = false
+doctest = false
+bench = false

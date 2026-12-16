@@ -12,7 +12,7 @@
 #                                      equal the active release's; keeps the newest releases only
 #   sudo pp-release website DIR        publish the static website from DIR to /var/www/brawlonline
 #                                      (downloads/ and updates/ there are left alone)
-#   sudo pp-release client DIR         publish launcher builds from DIR: the electron-updater feed
+#   sudo pp-release client DIR         publish launcher builds from DIR: the launcher's update feed
 #                                      in updates/launcher/ and the stable names in downloads/
 #   sudo pp-release pplus DIR          publish the older Project+ releases' files for replays
 #                                      (tools/pplus_packs/make_packs.py's output) to updates/pplus/

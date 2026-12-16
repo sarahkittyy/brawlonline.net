@@ -39,7 +39,7 @@ export const useDolphinActions = (dolphinService: DolphinService) => {
   const launcherIsUpToDate = useCallback(async (): Promise<boolean> => {
     let version: string | null = null;
     try {
-      version = await window.electron.common.requiredAppUpdate();
+      version = await window.launcher.common.requiredAppUpdate();
     } catch (err) {
       log.warn(err);
     }
@@ -154,7 +154,7 @@ export const useDolphinActions = (dolphinService: DolphinService) => {
       return false;
     }
     try {
-      const result = await window.electron.projectPunch.play();
+      const result = await window.launcher.projectPunch.play();
       setDolphinOpened(DolphinLaunchType.NETPLAY);
       if (result.emissaryFallback) {
         // "Play Project+ with: EmissaryRecomp", but Dolphin plays it: never silently, as Play.

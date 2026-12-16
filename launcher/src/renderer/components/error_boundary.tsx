@@ -51,7 +51,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           <WarningIcon />
           <span style={{ paddingLeft: 10 }}>Uh oh... Something went wrong!</span>
         </h2>
-        {window.electron.bootstrap.isDevelopment && this.state.errorInfo != null && (
+        {window.launcher.bootstrap.isDevelopment && this.state.errorInfo != null && (
           <div>
             <Button onClick={() => this.setState({ showStackTrace: !this.state.showStackTrace })} size="small">
               Toggle stack trace

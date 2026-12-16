@@ -1,7 +1,7 @@
 import { QUEUE_RANKED_PAIRED, QUEUE_UNRANKED_PAIRED } from "@dolphin/hand_off_target";
 import type { SearchFound } from "@social/types";
 import log from "electron-log";
-import React, { useCallback, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAccount } from "@/lib/hooks/use_account";
 import { useOnlineGame, useOnlineGameStore } from "@/lib/hooks/use_online_game";
@@ -24,6 +24,14 @@ import { InviteNotifications } from "./invite_notifications";
 import { PlayerMenuHost } from "./player_menu";
 import { SocialMessages as Messages } from "./social.messages";
 
+/** How often a running game is asked whether a search's match is in a game it could not switch to. */
+const SWITCH_POLL_MS = 1000;
+/**
+ * How long it is still asked after the search ends: the match ends the search before the game names the other game,
+ * and EmissaryRecomp first waits up to 50 s for a snapshot made for it (docs/design/game-switch.md §4.7).
+ */
+const SWITCH_WATCH_AFTER_MS = 2 * 60_000;
+
 /**
  * The launcher's chat around the pages: the tab bar at the bottom (it takes its height from the
  * page), the invite pop-ups and the player menu of the names around the pages (PlayerMenuHost). Answers to the player's own invites come here: an accepted Direct
@@ -42,6 +50,8 @@ export const SocialRoot = React.memo(function SocialRoot() {
   const launcherSearch = useLauncherSearch((s) => s.search != null);
   const launcherSearchSince = useLauncherSearch((s) => s.search?.since ?? null);
   const gameQueue = useSocial((s) => s.state.queue != null);
+  const gameSearching = useSocial((s) => s.state.queue?.state === "searching");
+  const streamOnline = useSocial((s) => s.state.status === "online");
   // The launcher search matches acted on, by pair: the stream and GET /v1/me/search may both tell one.
   const handledPairs = useRef(new Set<number>());
 
@@ -95,9 +105,21 @@ export const SocialRoot = React.memo(function SocialRoot() {
 
   // A search of several games whose match is in a game the running one could not switch to by itself (no snapshot of
   // it yet, docs/design/game-switch.md §4.3): that game starts with the paired Play of the mode, the opponent held.
+  // Asked only around a search, the launcher's or the game's own (the social stream tells it), and while the stream
+  // is not there to tell it; it was asked every second all the time (board card, 2026-12-15).
   const switchHandled = useRef<string | null>(null);
+  const searchNow = loggedIn && (launcherSearch || gameSearching || !streamOnline);
+  const [switchWatch, setSwitchWatch] = useState(false);
   useEffect(() => {
-    if (!loggedIn) {
+    if (searchNow) {
+      setSwitchWatch(true);
+      return;
+    }
+    const timer = setTimeout(() => setSwitchWatch(false), SWITCH_WATCH_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [searchNow]);
+  useEffect(() => {
+    if (!loggedIn || !switchWatch) {
       return;
     }
     const timer = setInterval(() => {
@@ -114,9 +136,9 @@ export const SocialRoot = React.memo(function SocialRoot() {
           await handOff(request.mode === "ranked" ? QUEUE_RANKED_PAIRED : QUEUE_UNRANKED_PAIRED);
         })
         .catch((e) => log.warn("Starting the game of a search's match failed", e));
-    }, 1000);
+    }, SWITCH_POLL_MS);
     return () => clearInterval(timer);
-  }, [loggedIn, dolphinService, setGame, handOff]);
+  }, [loggedIn, switchWatch, dolphinService, setGame, handOff]);
 
   // While the launcher searches, it asks the server now and then: a match or an end sent while the social stream was
   // down would be lost. A search the server can't be asked about ends a while after the server's own limit.
@@ -153,7 +175,7 @@ export const SocialRoot = React.memo(function SocialRoot() {
   }, [launcherSearchSince, backendService, onSearchFound]);
 
   useEffect(() => {
-    return window.electron.social.onEvent((event) => {
+    return window.launcher.social.onEvent((event) => {
       if (event.type === "invite-answer") {
         const name = event.player.displayName;
         if (!event.accept) {

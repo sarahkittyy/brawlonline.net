@@ -66,7 +66,7 @@ const drawnStart = (lines: GlobalChatLine[], from: DrawnFrom | null) => {
 
 /**
  * The lines to show (ignored players' left out), each the same object as at the last update while it is unchanged, and
- * the same array while none changed. The social state comes whole from the main process on every change (anyone
+ * the same array while none changed. The social state comes whole from the app on every change (anyone
  * coming online, a room, a queue), so every line is a new object each time; kept, an update that isn't about the chat
  * redraws no line, and older lines going in draw only themselves (bug report #611: with hundreds of lines, each
  * update took 150-250 ms and the chat stuttered as it scrolled).
@@ -244,7 +244,7 @@ const ChatBody = () => {
           setFrom({ key: first.key, at: first.at });
         }
       } else if (more && !loadingOlder) {
-        void window.electron.social.loadOlderGlobal();
+        void window.launcher.social.loadOlderGlobal();
       }
     },
     [start, allLines, more, loadingOlder],
@@ -315,7 +315,7 @@ const ChatBody = () => {
     // The player's own line: the view goes to it.
     stuck.current = true;
     setAtBottom(true);
-    const result = await window.electron.social.sendGlobal(text);
+    const result = await window.launcher.social.sendGlobal(text);
     if (!result.ok) {
       showError(result.message);
     }
@@ -325,7 +325,7 @@ const ChatBody = () => {
   const showErrorNow = useRef(showError);
   showErrorNow.current = showError;
   const onRemove = useCallback(async (line: GlobalChatLine) => {
-    const result = await window.electron.social.deleteGlobal(line.id);
+    const result = await window.launcher.social.deleteGlobal(line.id);
     if (!result.ok) {
       showErrorNow.current(result.message);
     }
@@ -335,7 +335,7 @@ const ChatBody = () => {
     (line: GlobalChatLine, e: React.MouseEvent) => {
       e.preventDefault();
       if (line.author.uid !== you) {
-        const report = () => window.electron.social.reportGlobal(line.id);
+        const report = () => window.launcher.social.reportGlobal(line.id);
         setMenu({ player: line.author, x: e.clientX, y: e.clientY, ...(!line.pending && { report }) });
       }
     },

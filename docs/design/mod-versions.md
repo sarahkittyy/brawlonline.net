@@ -83,7 +83,7 @@ kept by an update; it comes back only through a replay. P+ is the other way roun
 
 ## 4. How it is built
 
-- **Sizes:** `GamesService.onDisk()` (games.ts): each game's folder without `releases/`, the player's own copy's two
+- **Sizes:** `on_disk` (dolphin_games/src/games.rs): each game's folder without `releases/`, the player's own copy's two
   files for an `own` game, each kept release's folder. Project+: `getPPlusVersions` gives `currentCardBytes` (the
   player's card) and `asideCards`; an older release's size is its files no other kept release needs plus its replay
   card (as before) plus its cards put aside. A download that did not finish counts as what is on disk, with Download
@@ -146,14 +146,14 @@ makes Project+ one more game that is here or not:
   hard links to that copy (`<recomp>/UserData/sd.raw`, `playback/UserData/sd.raw`, only when they are the same file:
   a mod's card linked there stays). The row's size is the card plus that copy.
 - **What stays:** what the other games need of P+'s release (its two launcher DOLs, the Brawl save template and the
-  marker, about 17 MB: `pplus_boot_files.ts`), the older releases kept for replays (their own rows), the mods.
+  marker, about 17 MB: `pplus_boot_files.rs`), the older releases kept for replays (their own rows), the mods.
 - **The launcher's look keeps its P+ part.** The look is extracted from the player's disc and P+'s card
-  (`brawl_assets/extract.ts`); the card gives the teal background and its grid, the stock icons of P+'s own
+  (`brawl_assets/src/extract.rs`); the card gives the teal background and its grid, the stock icons of P+'s own
   characters, the stage select and ITEM SWITCH icons, and replaces most of the rest. Before the card goes,
-  `keepSdFiles` runs the extraction against the card with every file it reads recorded, and writes those files (6,
+  `keep_sd_files` runs the extraction against the card with every file it reads recorded, and writes those files (6,
   about 15 MB on v3.2.1) as a card folder, `<userData>/game-assets/pplus-card/Project+/pf/...`, which `SdSource` reads
   as it reads the card. The look's sources are then the disc and that folder, and it extracts the same files (checked:
-  every file and the manifest identical, `integration.test.ts` and a real launcher). With no disc set the sound
+  every file and the manifest identical, brawl_assets' integration tests and a real launcher). With no disc set the sound
   effects' files are not found (their groups come from the disc's sound archive): those sounds would then be Brawl's.
   When the card comes back, the look is extracted from it again.
 - **Start-up no longer gets it:** `<netplay>/pplus/removed.json` is written; while it is there, start-up (and
@@ -162,9 +162,10 @@ makes Project+ one more game that is here or not:
   starts from Play), a P+ replay or spectated game, an older release's replay card (made from the player's card),
   Project Punch (it asks for Play first, as before), Mod Versions' Download. A mod's replay no longer gets P+'s card
   (only the mods' share, as a mod's Play).
-- **Not while it plays:** with the netplay Dolphin or EmissaryRecomp open it says so (`netplayOpenMessage`); replays
+- **Not while it plays:** with the netplay Dolphin or EmissaryRecomp open it says so (`netplay_open_message`); replays
   and spectated games on the card are closed first.
-- Code: `DolphinManager.removeProjectPlus` / `getProjectPlus`, `projectPlusLook` (set by `game_assets/setup.ts`),
-  `pplus_release.ts` `markProjectPlusRemoved`; tests `remove_project_plus.test.ts`, `integration.test.ts` (kept files),
+- Code: `DolphinManager::remove_project_plus` / `get_project_plus`, `ProjectPlusLook` (set at start-up,
+  `app/src/install_modules.rs`), `pplus_release.rs` `mark_project_plus_removed`; tests: ppo-dolphin's
+  `remove_project_plus`, brawl_assets' integration tests (kept files),
   `mod_versions_view.test.tsx`. Real launcher (2026-12-08): `built-4-pplus-here.png` .. `built-7-pplus-downloaded-again.png`
   (before the size fix: a removed Project+ read "1 MB").

@@ -1,3 +1,7 @@
+/**
+ * The page's API, `window.launcher`: each module's calls (its api.ts) and a few helpers, put on the
+ * page's window by the bridge (src/tauri/bridge) before the page's own scripts run.
+ */
 import accountsApi from "@accounts/api";
 import dolphinApi from "@dolphin/api";
 import brawlbackApi from "@dolphin/brawlback/api";
@@ -11,22 +15,21 @@ import settingsApi from "@settings/api";
 import socialApi from "@social/api";
 import discordApi from "@social/discord/api";
 import spectateApi from "@spectate/api";
-import { contextBridge, ipcRenderer, shell, webUtils } from "electron";
-import { pathExists } from "fs-extra";
-import path from "path";
-import { isSubdirectory } from "utils/is_subdirectory";
+import { exposeOnWindow } from "tauri/bridge/expose";
+import { getPathForFile, isSubdirectory, path, pathExists } from "tauri/bridge/files";
+import { sendSync } from "tauri/bridge/host";
+import { shell } from "tauri/bridge/shell";
 
 import commonApi from "./api";
-import type { AppBootstrap } from "./bootstrap";
+import type { AppBootstrap } from "./types";
 
-const bootstrap = ipcRenderer.sendSync("getAppBootstrapSync") as AppBootstrap;
+const bootstrap = sendSync("getAppBootstrapSync") as AppBootstrap;
 
-// Once, at the first start served from app://launcher (app_scheme.ts): the localStorage the file://
-// page kept, written before any page script reads it. Asked for only in the app:// page: the main
-// window's preload also runs once before it, outside app://launcher, and entries taken there were
-// written where the page never sees them.
+// Once, at the first start of a profile that earlier launcher versions kept: the page's
+// localStorage as they left it (src-tauri/app/src/legacy_storage.rs), written before any page
+// script reads it. Asked for only in the app://launcher page, whose storage it is.
 const legacyStorage =
-  location.protocol === "app:" ? (ipcRenderer.sendSync("takeLegacyLocalStorage") as [string, string][] | null) : null;
+  location.protocol === "app:" ? (sendSync("takeLegacyLocalStorage") as [string, string][] | null) : null;
 if (legacyStorage && localStorage.length === 0) {
   for (const [key, value] of legacyStorage) {
     localStorage.setItem(key, value);
@@ -52,11 +55,8 @@ const api = {
   utils: {
     isSubdirectory,
     pathExists: (folder: string) => pathExists(folder),
-    // This is needed since Electron won't return the full file path anymore
-    getFilePath: (file: File): string => {
-      // This returns the absolute path on disk
-      return webUtils.getPathForFile(file);
-    },
+    /** The absolute disk path of a File the player dropped or picked ("" for one not from the disk). */
+    getFilePath: (file: File): string => getPathForFile(file),
   },
   path: {
     join: path.join,
@@ -68,6 +68,6 @@ const api = {
   },
 };
 
-contextBridge.exposeInMainWorld("electron", api);
+exposeOnWindow("launcher", api);
 
 export type API = typeof api;

@@ -68,8 +68,8 @@ const { ServiceProvider } = createServiceProvider({
 /** Three open chats whose windows overlap: hover or click the tabs to bring each one up. */
 export const OverlappingWindows = () => {
   useEffect(() => {
-    (window as any).electron = {
-      ...(window as any).electron,
+    (window as any).launcher = {
+      ...(window as any).launcher,
       social: {
         markRead: async () => {},
         sendMessage: async () => ({ ok: true }),
@@ -100,8 +100,8 @@ const bobHistory: ChatLine[] = Array.from({ length: 1000 }, (_, i) => ({
 
 export const LongHistory = () => {
   useEffect(() => {
-    (window as any).electron = {
-      ...(window as any).electron,
+    (window as any).launcher = {
+      ...(window as any).launcher,
       social: {
         markRead: async () => {},
         sendMessage: async () => ({ ok: true }),

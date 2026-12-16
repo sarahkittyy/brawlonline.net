@@ -1,0 +1,65 @@
+[package]
+name = "ppo-dolphin"
+description = "The launcher's Dolphin core: the running emulator processes and the Dolphin manager that starts, closes, installs and moves them, and its endpoints"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ppo-core.workspace = true
+ppo-ipc.workspace = true
+# Node's path, fs errors, product names, quick chat, input display, online games, test mode.
+ppo-common = { path = "../common" }
+# The shared types and the leaf modules (quit_if_idle, crash_log, setup_progress, repeat_play, spawn_refused, ...).
+ppo-dolphin-base = { path = "../dolphin_base" }
+# Paths, the installation, the bundled Dolphin, moving the game files, Project+'s files.
+ppo-dolphin-install = { path = "../dolphin_install" }
+# The SettingsManager the manager reads and changes.
+ppo-settings = { path = "../settings" }
+# EmissaryRecomp: closing it, whether it is idle, its staged update.
+ppo-emissary = { path = "../emissary" }
+# ModBuild (modBuilds) and KeptRelease (gameReleases), the types of two hooks the manager keeps.
+ppo-dolphin-mods = { path = "../dolphin_mods" }
+ppo-dolphin-games = { path = "../dolphin_games" }
+# readReplayHeader: which release or mod a replay plays on (decideReplayRelease).
+ppo-replays = { path = "../replays" }
+# The traits the other modules' setups take of the Dolphin manager (src/for_others.rs implements them).
+ppo-brawlback = { path = "../brawlback" }
+ppo-main = { path = "../main" }
+ppo-project-punch = { path = "../project_punch" }
+ppo-spectate = { path = "../spectate" }
+ppo-game-assets = { path = "../game_assets" }
+futures.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+# randomUUID (the temporary files' names) and random bytes (the comm file's name).
+uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(windows)'.dependencies]
+# libuv's global job object (a child ends with the launcher) and TerminateProcess (child.kill()).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Environment", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Storage_FileSystem"] }
+
+[target.'cfg(unix)'.dependencies]
+# process.kill(pid, "SIGTERM").
+libc = "0.2"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+tempfile = "3"
+# The golden test scrubs what changes from run to run (UUIDs, times) as the recording did.
+regex = "1"
+# Real FAT cards for the card migration's tests.
+ppo-brawl-assets = { path = "../brawl_assets" }
+# The payload golden is gzipped.
+flate2 = "1"
+
+# The stand-in for Dolphin the tests start: it writes how it was started and exits, crashes, lingers
+# or answers the quit-if-idle request as told (never the real Dolphin in a test).
+[[bin]]
+name = "ppo-dolphin-stand-in"
+path = "stand_in/main.rs"
+test = false
+doctest = false
+bench = false

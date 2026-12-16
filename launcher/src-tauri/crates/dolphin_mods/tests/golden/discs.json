@@ -1,0 +1,1151 @@
+{
+ "headers": [
+  {
+   "text": "{\"country\":\"USA\",\"game_id\":\"SMNE01\",\"internal_name\":\"New SUPER MARIO BROS. Wii\",\"region\":\"NTSC-U\",\"revision\":2,\"title_id\":281476374285893}",
+   "info": {
+    "gameId": "SMNE01",
+    "title": "New SUPER MARIO BROS. Wii",
+    "revision": 2,
+    "platform": "wii",
+    "titleId": "00010000534d4e45"
+   }
+  },
+  {
+   "text": "{\"game_id\":\"GALE01\",\"internal_name\":\"Super Smash Bros Melee\",\"revision\":2}",
+   "info": {
+    "gameId": "GALE01",
+    "title": "Super Smash Bros Melee",
+    "revision": 2,
+    "platform": "gamecube",
+    "titleId": null
+   }
+  },
+  {
+   "text": "Error: Unable to open input file",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\"../x\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "null",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "[]",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "5",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "\"RSBE01\"",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\"RSB\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\"RSBE\"}",
+   "info": {
+    "gameId": "RSBE",
+    "title": "RSBE",
+    "revision": 0,
+    "platform": "gamecube",
+    "titleId": null
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE012\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\"rsbe01\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\"RSBE0_\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\"ＲSBE01\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":5}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"internal_name\":\"  \"}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 0,
+    "platform": "gamecube",
+    "titleId": null
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"internal_name\":\"\\u00a0Brawl\\ufeff\\n\"}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "Brawl",
+    "revision": 0,
+    "platform": "gamecube",
+    "titleId": null
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"internal_name\":5}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 0,
+    "platform": "gamecube",
+    "titleId": null
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"revision\":1.5}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 0,
+    "platform": "gamecube",
+    "titleId": null
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"revision\":-3}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": -3,
+    "platform": "gamecube",
+    "titleId": null
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"revision\":-0}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 0,
+    "platform": "gamecube",
+    "titleId": null
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"revision\":1e300}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 1e+300,
+    "platform": "gamecube",
+    "titleId": null
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"revision\":\"2\"}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 0,
+    "platform": "gamecube",
+    "titleId": null
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"title_id\":\"1\"}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 0,
+    "platform": "gamecube",
+    "titleId": null
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"title_id\":0}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 0,
+    "platform": "wii",
+    "titleId": "0000000000000000"
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"title_id\":1.5}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 0,
+    "platform": "wii",
+    "titleId": null
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"title_id\":9007199254740991}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 0,
+    "platform": "wii",
+    "titleId": "001fffffffffffff"
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"title_id\":9007199254740992}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 0,
+    "platform": "wii",
+    "titleId": null
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"title_id\":-1}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 0,
+    "platform": "wii",
+    "titleId": "00000000000000-1"
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"title_id\":-9007199254740991}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 0,
+    "platform": "wii",
+    "titleId": "0-1fffffffffffff"
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"title_id\":1e400}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 0,
+    "platform": "wii",
+    "titleId": null
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"title_id\":null}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 0,
+    "platform": "gamecube",
+    "titleId": null
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"game_id\":\"GALE01\"}",
+   "info": {
+    "gameId": "GALE01",
+    "title": "GALE01",
+    "revision": 0,
+    "platform": "gamecube",
+    "titleId": null
+   }
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\"} ",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 0,
+    "platform": "gamecube",
+    "titleId": null
+   }
+  },
+  {
+   "text": " \n{\"game_id\":\"RSBE01\"}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 0,
+    "platform": "gamecube",
+    "titleId": null
+   }
+  },
+  {
+   "text": "﻿{\"game_id\":\"RSBE01\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"__proto__\":{\"game_id\":\"RSBE01\"}}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":-7,\"internal_name\":\"x\",\"revision\":-7,\"title_id\":\" Name \"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\"x\",\"internal_name\":\" Name \",\"revision\":2.5,\"title_id\":1,\"region\":281476374285893}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":2.5,\"internal_name\":\"RSBE01\",\"revision\":1,\"title_id\":1,\"region\":{}}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":null,\"internal_name\":null,\"revision\":\"x\",\"title_id\":\" Name \",\"region\":{}}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":2.5,\"internal_name\":0,\"title_id\":true,\"region\":-7}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":null,\"internal_name\":1,\"revision\":null,\"region\":\"SMNE\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\" Name \",\"internal_name\":true,\"revision\":[],\"title_id\":\"x\",\"region\":\"RSBE01\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\"x\",\"internal_name\":-7,\"revision\":\" Name \",\"title_id\":281476374285893,\"region\":\"SMNE\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"internal_name\":\" Name \",\"revision\":1,\"title_id\":\"x\",\"region\":-7}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":1,\"internal_name\":\"SMNE\",\"revision\":\"\",\"title_id\":null,\"region\":\"SMNE\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":281476374285893,\"revision\":true,\"title_id\":1,\"region\":{}}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":true,\"internal_name\":-7,\"revision\":null,\"title_id\":\" Name \",\"region\":1}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":-7,\"internal_name\":\"\",\"title_id\":\"SMNE\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"internal_name\":2.5,\"revision\":-7,\"title_id\":2.5,\"region\":\"RSBE01\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"internal_name\":2.5,\"revision\":\"SMNE\",\"title_id\":\"x\"}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 0,
+    "platform": "gamecube",
+    "titleId": null
+   }
+  },
+  {
+   "text": "{\"game_id\":281476374285893,\"internal_name\":[],\"revision\":\"RSBE01\",\"region\":2.5}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":[],\"internal_name\":281476374285893,\"revision\":true,\"region\":\"RSBE01\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":[],\"internal_name\":281476374285893,\"revision\":\"SMNE\",\"title_id\":[],\"region\":-7}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\" Name \",\"internal_name\":true,\"revision\":\"SMNE\",\"region\":281476374285893}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"internal_name\":\" Name \",\"revision\":[],\"title_id\":[],\"region\":1}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"internal_name\":\"\",\"revision\":{},\"title_id\":\" Name \",\"region\":true}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":2.5,\"internal_name\":[],\"title_id\":[],\"region\":\"SMNE\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":true,\"internal_name\":\"RSBE01\",\"revision\":{},\"title_id\":2.5}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\" Name \",\"internal_name\":\" Name \",\"revision\":\"x\",\"title_id\":\"RSBE01\",\"region\":true}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\"x\",\"internal_name\":1,\"revision\":\"RSBE01\",\"region\":\"\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":281476374285893,\"internal_name\":[],\"revision\":1,\"title_id\":\"x\",\"region\":\" Name \"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":{},\"internal_name\":\"SMNE\",\"revision\":281476374285893,\"title_id\":\"SMNE\",\"region\":1}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":[],\"internal_name\":\"\",\"revision\":\"x\",\"title_id\":2.5}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"internal_name\":2.5,\"revision\":\" Name \",\"title_id\":0,\"region\":[]}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":true,\"internal_name\":\"SMNE\",\"revision\":1,\"region\":true}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\" Name \",\"internal_name\":\"SMNE\",\"revision\":1,\"title_id\":\"\",\"region\":\"SMNE\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\"x\",\"internal_name\":\"x\",\"revision\":\"x\",\"title_id\":281476374285893,\"region\":{}}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\"RSBE01\",\"internal_name\":-7,\"region\":281476374285893}",
+   "info": {
+    "gameId": "RSBE01",
+    "title": "RSBE01",
+    "revision": 0,
+    "platform": "gamecube",
+    "titleId": null
+   }
+  },
+  {
+   "text": "{\"game_id\":0,\"internal_name\":2.5,\"revision\":\" Name \",\"title_id\":0,\"region\":null}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":-7,\"internal_name\":\"SMNE\",\"revision\":null,\"title_id\":[],\"region\":null}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":0,\"internal_name\":281476374285893,\"region\":{}}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":2.5,\"internal_name\":[],\"revision\":{},\"title_id\":\" Name \",\"region\":281476374285893}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"internal_name\":0,\"revision\":true,\"region\":0}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"internal_name\":\"x\",\"revision\":\"\",\"title_id\":\"SMNE\",\"region\":1}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":true,\"internal_name\":2.5,\"revision\":[],\"title_id\":\"SMNE\",\"region\":\"RSBE01\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":{},\"revision\":281476374285893,\"title_id\":\"\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":true,\"internal_name\":{},\"title_id\":281476374285893,\"region\":null}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":-7,\"title_id\":\"RSBE01\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":281476374285893,\"internal_name\":0,\"revision\":{},\"title_id\":[],\"region\":{}}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\"x\",\"revision\":0,\"title_id\":-7,\"region\":{}}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":{},\"internal_name\":\" Name \",\"region\":\"x\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":281476374285893,\"title_id\":\"RSBE01\",\"region\":-7}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":281476374285893,\"internal_name\":\"\",\"revision\":[],\"title_id\":null,\"region\":\"x\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\"\",\"internal_name\":0,\"revision\":-7,\"region\":\" Name \"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"internal_name\":-7,\"revision\":null,\"region\":1}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\"\",\"revision\":1,\"title_id\":\"\",\"region\":-7}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":true,\"internal_name\":0,\"title_id\":-7,\"region\":281476374285893}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"internal_name\":2.5,\"revision\":[],\"title_id\":0,\"region\":0}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":0,\"internal_name\":2.5,\"revision\":true,\"region\":\"RSBE01\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":[],\"internal_name\":\"RSBE01\",\"revision\":\"SMNE\",\"title_id\":\"\",\"region\":{}}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":0,\"internal_name\":-7,\"revision\":{},\"region\":\"RSBE01\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":0,\"internal_name\":true,\"revision\":2.5,\"region\":\"\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":\"\",\"title_id\":281476374285893,\"region\":\"x\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"game_id\":null,\"revision\":281476374285893,\"title_id\":\"x\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  },
+  {
+   "text": "{\"internal_name\":\"SMNE\",\"revision\":-7,\"title_id\":true,\"region\":true}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read."
+  }
+ ],
+ "files": [
+  [
+   "wii.iso",
+   "0000000000000000000000000000000000000000000000005d1c9ea300000000",
+   0
+  ],
+  [
+   "gc.gcm",
+   "00000000000000000000000000000000000000000000000000000000c2339f3d",
+   0
+  ],
+  [
+   "both.iso",
+   "0000000000000000000000000000000000000000000000005d1c9ea3c2339f3d",
+   0
+  ],
+  [
+   "short.iso",
+   "0000000000000000000000000000000000000000000000005d1c9ea3000000",
+   0
+  ],
+  [
+   "empty.iso",
+   "",
+   0
+  ],
+  [
+   "rvz.rvz",
+   "52565a010000000000000000000000000000000000000000000000005d1c9ea300000000",
+   0
+  ],
+  [
+   "Brawl.part0.iso",
+   "0000000000000000000000000000000000000000000000005d1c9ea300000000",
+   0
+  ],
+  [
+   "Brawl.PART12.ISO",
+   "0000000000000000000000000000000000000000000000005d1c9ea300000000",
+   0
+  ],
+  [
+   "Brawl.part.iso",
+   "0000000000000000000000000000000000000000000000005d1c9ea300000000",
+   0
+  ],
+  [
+   "Brawl.partX.iso",
+   "0000000000000000000000000000000000000000000000005d1c9ea300000000",
+   0
+  ],
+  [
+   "Brawl.part0.iso.bak",
+   "0000000000000000000000000000000000000000000000005d1c9ea300000000",
+   0
+  ],
+  [
+   "Brawl.part1.iso2",
+   "0000000000000000000000000000000000000000000000005d1c9ea300000000",
+   0
+  ],
+  [
+   "Brawl.part१.iso",
+   "0000000000000000000000000000000000000000000000005d1c9ea300000000",
+   0
+  ],
+  [
+   "wiiBE.iso",
+   "00000000a39e1c5d000000000000000000000000000000000000000000000000",
+   0
+  ],
+  [
+   "big.iso",
+   "0000000000000000000000000000000000000000000000005d1c9ea300000000",
+   196608
+  ]
+ ],
+ "plain": [
+  {
+   "name": "wii.iso",
+   "plain": true
+  },
+  {
+   "name": "gc.gcm",
+   "plain": true
+  },
+  {
+   "name": "both.iso",
+   "plain": true
+  },
+  {
+   "name": "short.iso",
+   "plain": false
+  },
+  {
+   "name": "empty.iso",
+   "plain": false
+  },
+  {
+   "name": "rvz.rvz",
+   "plain": false
+  },
+  {
+   "name": "Brawl.part0.iso",
+   "plain": false
+  },
+  {
+   "name": "Brawl.PART12.ISO",
+   "plain": false
+  },
+  {
+   "name": "Brawl.part.iso",
+   "plain": true
+  },
+  {
+   "name": "Brawl.partX.iso",
+   "plain": true
+  },
+  {
+   "name": "Brawl.part0.iso.bak",
+   "plain": true
+  },
+  {
+   "name": "Brawl.part1.iso2",
+   "plain": true
+  },
+  {
+   "name": "Brawl.part१.iso",
+   "plain": true
+  },
+  {
+   "name": "wiiBE.iso",
+   "plain": false
+  },
+  {
+   "name": "big.iso",
+   "plain": true
+  },
+  {
+   "name": "folder.iso",
+   "error": "EISDIR: illegal operation on a directory, read",
+   "code": "EISDIR"
+  },
+  {
+   "name": "missing.iso",
+   "error": "ENOENT: no such file or directory, open '<root>\\missing.iso'",
+   "code": "ENOENT"
+  },
+  {
+   "name": "missing.part3.iso",
+   "plain": false
+  }
+ ],
+ "sha1s": [
+  {
+   "out": "9AC7242A5FEEBE1D0A6E2775C21F482C471B2240\n",
+   "hash": "9ac7242a5feebe1d0a6e2775c21f482c471b2240",
+   "calls": [
+    [
+     "tool",
+     "verify",
+     "-u",
+     "<user>",
+     "-i",
+     "C:/Games/My Games (USA)/Brawl.rvz",
+     "-a",
+     "sha1",
+     "1800000"
+    ]
+   ]
+  },
+  {
+   "out": " 9ac7242a5feebe1d0a6e2775c21f482c471b2240 ",
+   "hash": "9ac7242a5feebe1d0a6e2775c21f482c471b2240",
+   "calls": [
+    [
+     "tool",
+     "verify",
+     "-u",
+     "<user>",
+     "-i",
+     "C:/Games/My Games (USA)/Brawl.rvz",
+     "-a",
+     "sha1",
+     "1800000"
+    ]
+   ]
+  },
+  {
+   "out": "Error: no hash",
+   "error": "Could not check the disc: Error: no hash",
+   "calls": [
+    [
+     "tool",
+     "verify",
+     "-u",
+     "<user>",
+     "-i",
+     "C:/Games/My Games (USA)/Brawl.rvz",
+     "-a",
+     "sha1",
+     "1800000"
+    ]
+   ]
+  },
+  {
+   "out": "",
+   "error": "Could not check the disc: ",
+   "calls": [
+    [
+     "tool",
+     "verify",
+     "-u",
+     "<user>",
+     "-i",
+     "C:/Games/My Games (USA)/Brawl.rvz",
+     "-a",
+     "sha1",
+     "1800000"
+    ]
+   ]
+  },
+  {
+   "out": "9ac7242a5feebe1d0a6e2775c21f482c471b224",
+   "error": "Could not check the disc: 9ac7242a5feebe1d0a6e2775c21f482c471b224",
+   "calls": [
+    [
+     "tool",
+     "verify",
+     "-u",
+     "<user>",
+     "-i",
+     "C:/Games/My Games (USA)/Brawl.rvz",
+     "-a",
+     "sha1",
+     "1800000"
+    ]
+   ]
+  },
+  {
+   "out": "9ac7242a5feebe1d0a6e2775c21f482c471b2240x",
+   "error": "Could not check the disc: 9ac7242a5feebe1d0a6e2775c21f482c471b2240x",
+   "calls": [
+    [
+     "tool",
+     "verify",
+     "-u",
+     "<user>",
+     "-i",
+     "C:/Games/My Games (USA)/Brawl.rvz",
+     "-a",
+     "sha1",
+     "1800000"
+    ]
+   ]
+  },
+  {
+   "out": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "error": "Could not check the disc: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "calls": [
+    [
+     "tool",
+     "verify",
+     "-u",
+     "<user>",
+     "-i",
+     "C:/Games/My Games (USA)/Brawl.rvz",
+     "-a",
+     "sha1",
+     "1800000"
+    ]
+   ]
+  },
+  {
+   "out": "﻿9ac7242a5feebe1d0a6e2775c21f482c471b2240",
+   "hash": "9ac7242a5feebe1d0a6e2775c21f482c471b2240",
+   "calls": [
+    [
+     "tool",
+     "verify",
+     "-u",
+     "<user>",
+     "-i",
+     "C:/Games/My Games (USA)/Brawl.rvz",
+     "-a",
+     "sha1",
+     "1800000"
+    ]
+   ]
+  },
+  {
+   "out": "9AC7242A5FEEBE1D0A6E2775C21F482C471B2240\n\n",
+   "hash": "9ac7242a5feebe1d0a6e2775c21f482c471b2240",
+   "calls": [
+    [
+     "tool",
+     "verify",
+     "-u",
+     "<user>",
+     "-i",
+     "C:/Games/My Games (USA)/Brawl.rvz",
+     "-a",
+     "sha1",
+     "1800000"
+    ]
+   ]
+  },
+  {
+   "out": null,
+   "error": "spawn tool ENOENT",
+   "code": "ENOENT"
+  }
+ ],
+ "infos": [
+  {
+   "text": "{\"country\":\"USA\",\"game_id\":\"SMNE01\",\"internal_name\":\"New SUPER MARIO BROS. Wii\",\"region\":\"NTSC-U\",\"revision\":2,\"title_id\":281476374285893}",
+   "info": {
+    "gameId": "SMNE01",
+    "title": "New SUPER MARIO BROS. Wii",
+    "revision": 2,
+    "platform": "wii",
+    "titleId": "00010000534d4e45"
+   },
+   "calls": [
+    [
+     "tool",
+     "header",
+     "-i",
+     "D:\\x y\\disc.wbfs",
+     "-j",
+     "60000"
+    ]
+   ]
+  },
+  {
+   "text": "{\"game_id\":\"GALE01\",\"internal_name\":\"Super Smash Bros Melee\",\"revision\":2}",
+   "info": {
+    "gameId": "GALE01",
+    "title": "Super Smash Bros Melee",
+    "revision": 2,
+    "platform": "gamecube",
+    "titleId": null
+   },
+   "calls": [
+    [
+     "tool",
+     "header",
+     "-i",
+     "D:\\x y\\disc.wbfs",
+     "-j",
+     "60000"
+    ]
+   ]
+  },
+  {
+   "text": "Error: Unable to open input file",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read.",
+   "calls": [
+    [
+     "tool",
+     "header",
+     "-i",
+     "D:\\x y\\disc.wbfs",
+     "-j",
+     "60000"
+    ]
+   ]
+  },
+  {
+   "text": "{\"game_id\":\"../x\"}",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read.",
+   "calls": [
+    [
+     "tool",
+     "header",
+     "-i",
+     "D:\\x y\\disc.wbfs",
+     "-j",
+     "60000"
+    ]
+   ]
+  },
+  {
+   "text": "",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read.",
+   "calls": [
+    [
+     "tool",
+     "header",
+     "-i",
+     "D:\\x y\\disc.wbfs",
+     "-j",
+     "60000"
+    ]
+   ]
+  },
+  {
+   "text": "null",
+   "error": "This file is not a GameCube or Wii disc image Dolphin can read.",
+   "calls": [
+    [
+     "tool",
+     "header",
+     "-i",
+     "D:\\x y\\disc.wbfs",
+     "-j",
+     "60000"
+    ]
+   ]
+  }
+ ],
+ "progress": [
+  {
+   "name": "wii.iso",
+   "hash": "a44f5641eae0fc0c95c148894cfb86243cfa0c5c",
+   "seen": [
+    [
+     0,
+     32
+    ],
+    [
+     32,
+     32
+    ]
+   ],
+   "calls": []
+  },
+  {
+   "name": "big.iso",
+   "hash": "e90adddd388745aee8bd62c527c8ae434d18836f",
+   "seen": [
+    [
+     0,
+     196640
+    ],
+    [
+     196640,
+     196640
+    ]
+   ],
+   "calls": []
+  },
+  {
+   "name": "rvz.rvz",
+   "hash": "0e95949ac585f357e79fcd34b20670b5dca97ac2",
+   "seen": [],
+   "calls": [
+    "verify"
+   ]
+  },
+  {
+   "name": "short.iso",
+   "hash": "0e95949ac585f357e79fcd34b20670b5dca97ac2",
+   "seen": [],
+   "calls": [
+    "verify"
+   ]
+  }
+ ],
+ "identities": [
+  {
+   "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+   "disc": "rev1.iso",
+   "identity": "a56ffa9437ddf80f4e4fa9c9bfddc7094d216483",
+   "calls": [
+    "read tool rev1.iso"
+   ]
+  },
+  {
+   "gameData": "0d79fc54ef81e223b65eb8d4b1854643fc677554",
+   "disc": "x.WAD.iso",
+   "identity": "a56ffa9437ddf80f4e4fa9c9bfddc7094d216483",
+   "calls": [
+    "read tool x.WAD.iso"
+   ]
+  },
+  {
+   "gameData": "e6ae2404f96cff10be1c4dda8559001c3a7dfd34",
+   "disc": "rev1.iso",
+   "identity": "a56ffa9437ddf80f4e4fa9c9bfddc7094d216483",
+   "calls": [
+    "read tool rev1.iso"
+   ]
+  },
+  {
+   "gameData": "e6ae2404f96cff10be1c4dda8559001c3a7dfd34",
+   "disc": "x.WAD.iso",
+   "identity": "a56ffa9437ddf80f4e4fa9c9bfddc7094d216483",
+   "calls": [
+    "read tool x.WAD.iso"
+   ]
+  },
+  {
+   "gameData": "8888888888888888888888888888888888888888",
+   "disc": "rev1.iso",
+   "identity": "8888888888888888888888888888888888888888",
+   "calls": [
+    "read tool rev1.iso"
+   ]
+  },
+  {
+   "gameData": "8888888888888888888888888888888888888888",
+   "disc": "x.WAD.iso",
+   "identity": "8888888888888888888888888888888888888888",
+   "calls": [
+    "read tool x.WAD.iso"
+   ]
+  },
+  {
+   "gameData": null,
+   "disc": "rev1.iso",
+   "identity": "cccccccccccccccccccccccccccccccccccccccc",
+   "calls": [
+    "read tool rev1.iso",
+    "contents tool rev1.iso"
+   ]
+  },
+  {
+   "gameData": null,
+   "disc": "x.WAD.iso",
+   "identity": "cccccccccccccccccccccccccccccccccccccccc",
+   "calls": [
+    "read tool x.WAD.iso",
+    "contents tool x.WAD.iso"
+   ]
+  },
+  {
+   "gameData": "",
+   "disc": "rev1.iso",
+   "identity": "cccccccccccccccccccccccccccccccccccccccc",
+   "calls": [
+    "read tool rev1.iso",
+    "contents tool rev1.iso"
+   ]
+  },
+  {
+   "gameData": "",
+   "disc": "x.WAD.iso",
+   "identity": "cccccccccccccccccccccccccccccccccccccccc",
+   "calls": [
+    "read tool x.WAD.iso",
+    "contents tool x.WAD.iso"
+   ]
+  },
+  {
+   "gameData": "throws",
+   "disc": "a.iso",
+   "error": "DolphinTool gamedata failed",
+   "calls": []
+  },
+  {
+   "gameData": "wad",
+   "disc": "missing.wad",
+   "error": "ENOENT: no such file or directory, open '<root>\\missing.wad'",
+   "calls": []
+  },
+  {
+   "gameData": "wad",
+   "disc": "bad.Wad",
+   "error": "This file is not a Wii WAD Dolphin can read.",
+   "calls": []
+  }
+ ],
+ "brawl": [
+  {
+   "id": null,
+   "brawl": false
+  },
+  {
+   "id": null,
+   "brawl": false
+  },
+  {
+   "id": "",
+   "brawl": false
+  },
+  {
+   "id": "RSB",
+   "brawl": true
+  },
+  {
+   "id": "RSBE01",
+   "brawl": true
+  },
+  {
+   "id": "rsbe01",
+   "brawl": false
+  },
+  {
+   "id": " RSBE01",
+   "brawl": false
+  },
+  {
+   "id": "RSBJ01",
+   "brawl": true
+  },
+  {
+   "id": "RS",
+   "brawl": false
+  }
+ ]
+}

@@ -4,7 +4,7 @@ A replay only plays the way the game happened on the Project+ release it was rec
 changed the codeset, 87 fighter files, stages and sy_core, so a v3.2.0 game run on v3.2.1's card is
 refused at its barrier ("the setup differs") or plays differently (seen: a v3.2.0 Room game whose
 checksums differed from frame 948, in plain playback too). The launcher moved every player's card
-to v3.2.1 (pplus_card_update.ts), so almost every existing replay is from v3.2.0.
+to v3.2.1 (pplus_card_update.rs), so almost every existing replay is from v3.2.0.
 
 The user's decisions (2026-10-20): a small diff hosted by us (unlisted on brawlonline.net), ask
 before every download (a "Don't ask again" option was dropped on the user's review the same day), keep the replay card and make it removable, work whether or not
@@ -44,7 +44,7 @@ stream, with nothing after it, whose bytes have the sha256 it is named by. It ne
 because launchers of every version may still need theirs. It writes the manifests next and
 `index.json` last. The folder is unlisted, not secret.
 
-## 3. On the player's PC (`<netplay>/pplus-versions`, launcher `install/pplus_versions.ts`)
+## 3. On the player's PC (`<netplay>/pplus-versions`, launcher `dolphin_install/src/pplus_versions.rs`)
 
 - **`index.json`, `releases/*.json`**: the hosted lists, kept for offline use. The index is
   fetched again when a release is prepared.

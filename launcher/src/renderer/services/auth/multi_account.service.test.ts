@@ -40,7 +40,7 @@ let me: ReturnType<typeof deferred<AccountsMe>>;
 beforeEach(() => {
   vi.useFakeTimers();
   me = deferred<AccountsMe>();
-  (window as any).electron = {
+  (window as any).launcher = {
     settings: {
       getAppSettingsSync: () => ({ accounts: { activeId: "uid1", list: [stored] } }),
       updateSettings: async () => undefined,
@@ -121,10 +121,10 @@ describe("MultiAccountService start", () => {
 describe("MultiAccountService switching", () => {
   it("switches after the account store froze the accounts it was given (bug #140)", async () => {
     const other = { ...stored, id: "uid2", email: "b@example.com", displayName: "Other" };
-    (window as any).electron.settings.getAppSettingsSync = () => ({
+    (window as any).launcher.settings.getAppSettingsSync = () => ({
       accounts: { activeId: "uid1", list: [stored, other] },
     });
-    (window as any).electron.accounts.me = async (uid: string) => ({ ...record, uid, email: `${uid}@example.com` });
+    (window as any).launcher.accounts.me = async (uid: string) => ({ ...record, uid, email: `${uid}@example.com` });
     const service = createMultiAccountService();
     await service.init();
 

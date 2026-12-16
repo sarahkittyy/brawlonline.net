@@ -28,8 +28,7 @@ def _missing() -> str | None:
     if sys.platform != "win32":
         return "the launcher end-to-end run is written for Windows so far"
     need = {
-        "the built launcher (npm run build)": ROOT / "launcher" / "release" / "app" / "dist" / "main" / "main.js",
-        "Electron (npm install)": ROOT / "launcher" / "node_modules" / "electron" / "dist" / "electron.exe",
+        "the built page (npm run build)": ROOT / "launcher" / "release" / "app" / "dist" / "renderer" / "renderer.js",
         "Dolphin.exe": paths.dolphin_gui(),
         "the plugin (game-code/build.sh)": ROOT / "game-code" / "PPOnline" / "PPOnline.rel",
         "the server binaries": ROOT / "server" / "target" / "debug" / "mm.exe",

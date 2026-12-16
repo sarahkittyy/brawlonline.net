@@ -1,0 +1,8208 @@
+{
+ "dn": [
+  [
+   "CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE",
+   [
+    [
+     [
+      67,
+      78
+     ],
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ]
+    ],
+    [
+     [
+      79
+     ],
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ]
+    ],
+    [
+     [
+      76
+     ],
+     [
+      83,
+      116,
+      111,
+      99,
+      107,
+      104,
+      111,
+      108,
+      109
+     ]
+    ],
+    [
+     [
+      67
+     ],
+     [
+      83,
+      69
+     ]
+    ]
+   ]
+  ],
+  [
+   "",
+   []
+  ],
+  [
+   " ",
+   []
+  ],
+  [
+   "Sarah Ohlin",
+   []
+  ],
+  [
+   "CN=Sarah Ohlin",
+   [
+    [
+     [
+      67,
+      78
+     ],
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ]
+    ]
+   ]
+  ],
+  [
+   "CN=\"Sarah, Ohlin\", O=x",
+   [
+    [
+     [
+      67,
+      78
+     ],
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      44,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ]
+    ],
+    [
+     [
+      79
+     ],
+     [
+      120
+     ]
+    ]
+   ]
+  ],
+  [
+   "CN=a\\,b,O=c",
+   [
+    [
+     [
+      67,
+      78
+     ],
+     [
+      97,
+      44,
+      98
+     ]
+    ],
+    [
+     [
+      79
+     ],
+     [
+      99
+     ]
+    ]
+   ]
+  ],
+  [
+   "CN=a\\2Cb;O=c+D=e",
+   [
+    [
+     [
+      67,
+      78
+     ],
+     [
+      97,
+      44,
+      98
+     ]
+    ],
+    [
+     [
+      79
+     ],
+     [
+      99
+     ]
+    ],
+    [
+     [
+      68
+     ],
+     [
+      101
+     ]
+    ]
+   ]
+  ],
+  [
+   "CN = spaced  out ,  O =  two  words  ",
+   [
+    [
+     [
+      67,
+      78
+     ],
+     [
+      115,
+      112,
+      97,
+      99,
+      101,
+      100,
+      32,
+      32,
+      111,
+      117,
+      116
+     ]
+    ],
+    [
+     [
+      79
+     ],
+     [
+      116,
+      119,
+      111,
+      32,
+      32,
+      119,
+      111,
+      114,
+      100,
+      115
+     ]
+    ]
+   ]
+  ],
+  [
+   "CN=a\\",
+   []
+  ],
+  [
+   "CN=a\\4",
+   []
+  ],
+  [
+   "CN=a\\zz",
+   [
+    [
+     [
+      67,
+      78
+     ],
+     [
+      97,
+      122,
+      122
+     ]
+    ]
+   ]
+  ],
+  [
+   "CN=a\\ b",
+   [
+    [
+     [
+      67,
+      78
+     ],
+     [
+      97,
+      11
+     ]
+    ]
+   ]
+  ],
+  [
+   "CN=a\\-f",
+   [
+    [
+     [
+      67,
+      78
+     ],
+     [
+      97,
+      65521
+     ]
+    ]
+   ]
+  ],
+  [
+   "CN=a\\0x41",
+   [
+    [
+     [
+      67,
+      78
+     ],
+     [
+      97,
+      48,
+      120,
+      52,
+      49
+     ]
+    ]
+   ]
+  ],
+  [
+   "CN=one,CN=two",
+   [
+    [
+     [
+      67,
+      78
+     ],
+     [
+      116,
+      119,
+      111
+     ]
+    ]
+   ]
+  ],
+  [
+   "=novalue",
+   [
+    [
+     [],
+     [
+      110,
+      111,
+      118,
+      97,
+      108,
+      117,
+      101
+     ]
+    ]
+   ]
+  ],
+  [
+   "CN=",
+   [
+    [
+     [
+      67,
+      78
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "CN==x",
+   [
+    [
+     [
+      67,
+      78
+     ],
+     [
+      61,
+      120
+     ]
+    ]
+   ]
+  ],
+  [
+   "CN=\"unclosed, O=y",
+   [
+    [
+     [
+      67,
+      78
+     ],
+     [
+      117,
+      110,
+      99,
+      108,
+      111,
+      115,
+      101,
+      100,
+      44,
+      32,
+      79,
+      61,
+      121
+     ]
+    ]
+   ]
+  ],
+  [
+   "CN=é\\😀x, O=😀",
+   [
+    [
+     [
+      67,
+      78
+     ],
+     [
+      233,
+      55357,
+      56832,
+      120
+     ]
+    ],
+    [
+     [
+      79
+     ],
+     [
+      55357,
+      56832
+     ]
+    ]
+   ]
+  ],
+  [
+   "E=a@b.c, CN=x + OU=y",
+   [
+    [
+     [
+      69
+     ],
+     [
+      97,
+      64,
+      98,
+      46,
+      99
+     ]
+    ],
+    [
+     [
+      67,
+      78
+     ],
+     [
+      120
+     ]
+    ],
+    [
+     [
+      79,
+      85
+     ],
+     [
+      121
+     ]
+    ]
+   ]
+  ],
+  [
+   "4\\2C4CN=\\ ",
+   []
+  ],
+  [
+   "\"fa4+",
+   []
+  ],
+  [
+   " \\2C    xéa😀=",
+   [
+    [
+     [
+      44,
+      32,
+      32,
+      32,
+      32,
+      120,
+      233,
+      97,
+      55357,
+      56832
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "C",
+   []
+  ],
+  [
+   "fSarah Ohlin=4\\2C==x  a\\  ",
+   []
+  ],
+  [
+   "=f",
+   [
+    [
+     [],
+     [
+      102
+     ]
+    ]
+   ]
+  ],
+  [
+   "Of,\\xCN4",
+   []
+  ],
+  [
+   "\\2C\\2C",
+   []
+  ],
+  [
+   "+,fé=x4+;4é ",
+   [
+    [
+     [
+      102,
+      233
+     ],
+     [
+      120,
+      52
+     ]
+    ]
+   ]
+  ],
+  [
+   "\"",
+   []
+  ],
+  [
+   "\\2CCff\\ =f=+=\\",
+   [
+    [
+     [
+      44,
+      67,
+      102,
+      102,
+      32
+     ],
+     [
+      102,
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   ",+;\\2C;4\\2CC=f",
+   [
+    [
+     [
+      52,
+      44,
+      67
+     ],
+     [
+      102
+     ]
+    ]
+   ]
+  ],
+  [
+   "x=",
+   [
+    [
+     [
+      120
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "fCN  ",
+   []
+  ],
+  [
+   "  Sarah OhlinCN ",
+   []
+  ],
+  [
+   "+CN;==+",
+   [
+    [
+     [],
+     [
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   "\"😀éa  ",
+   []
+  ],
+  [
+   ",C",
+   []
+  ],
+  [
+   "f==,\\2C",
+   [
+    [
+     [
+      102
+     ],
+     [
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   "\\\\2Cé",
+   []
+  ],
+  [
+   "  \\2COf😀",
+   []
+  ],
+  [
+   " ",
+   []
+  ],
+  [
+   "a=é=",
+   [
+    [
+     [
+      97
+     ],
+     [
+      233,
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   "😀\\😀=éf;",
+   [
+    [
+     [
+      55357,
+      56832,
+      55357,
+      56832
+     ],
+     [
+      233,
+      102
+     ]
+    ]
+   ]
+  ],
+  [
+   "+éf   \\2C,x a",
+   []
+  ],
+  [
+   " 4Sarah Ohlinffaf",
+   []
+  ],
+  [
+   "4CN\\2CO",
+   []
+  ],
+  [
+   "\\Sarah Ohlin😀=Sarah OhlinO\"\"😀44  ",
+   [
+    [
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      55357,
+      56832
+     ],
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      79,
+      55357,
+      56832,
+      52,
+      52
+     ]
+    ]
+   ]
+  ],
+  [
+   "😀,  ",
+   []
+  ],
+  [
+   "Sarah Ohlin=é=Sarah Ohlin4+==4Sarah Ohlin",
+   [
+    [
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ],
+     [
+      233,
+      61,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      52
+     ]
+    ],
+    [
+     [],
+     [
+      61,
+      52,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ]
+    ]
+   ]
+  ],
+  [
+   "CNfO\\=  f",
+   []
+  ],
+  [
+   ";\\2CCO\\==Sarah OhlinCé,;",
+   [
+    [
+     [
+      44,
+      67,
+      79,
+      61
+     ],
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      67,
+      233
+     ]
+    ]
+   ]
+  ],
+  [
+   ",,\"ax",
+   []
+  ],
+  [
+   "4Oa éé",
+   []
+  ],
+  [
+   "\"ax=\"  f",
+   []
+  ],
+  [
+   "  =😀  Sarah Ohlinx",
+   [
+    [
+     [],
+     [
+      55357,
+      56832,
+      32,
+      32,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      120
+     ]
+    ]
+   ]
+  ],
+  [
+   ";Sarah Ohlin",
+   []
+  ],
+  [
+   "éO=;O\\fO",
+   [
+    [
+     [
+      233,
+      79
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "C4  é=é  CN+é,",
+   [
+    [
+     [
+      67,
+      52,
+      32,
+      32,
+      233
+     ],
+     [
+      233,
+      32,
+      32,
+      67,
+      78
+     ]
+    ]
+   ]
+  ],
+  [
+   "  😀  ;=\\é",
+   [
+    [
+     [],
+     [
+      233
+     ]
+    ]
+   ]
+  ],
+  [
+   "  ",
+   []
+  ],
+  [
+   ";\\\\2Cf, C\\2C",
+   []
+  ],
+  [
+   "\"Of\"",
+   []
+  ],
+  [
+   "\"\\,fCN\\2CC ,😀\\2C",
+   []
+  ],
+  [
+   "4éC",
+   []
+  ],
+  [
+   "Sarah Ohlin=",
+   [
+    [
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "xxSarah Ohliné=OCNfCffé",
+   [
+    [
+     [
+      120,
+      120,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      233
+     ],
+     [
+      79,
+      67,
+      78,
+      102,
+      67,
+      102,
+      102,
+      233
+     ]
+    ]
+   ]
+  ],
+  [
+   "Sarah Ohlin      ",
+   []
+  ],
+  [
+   "OO\\2Céf  CNéSarah Ohlin=",
+   [
+    [
+     [
+      79,
+      79,
+      44,
+      233,
+      102,
+      32,
+      32,
+      67,
+      78,
+      233,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "  =,;  ,Sarah Ohlin+\\2C4",
+   [
+    [
+     [],
+     []
+    ]
+   ]
+  ],
+  [
+   ",😀\\2CC=\"+",
+   [
+    [
+     [
+      55357,
+      56832,
+      44,
+      67
+     ],
+     [
+      43
+     ]
+    ]
+   ]
+  ],
+  [
+   "Sarah Ohlina,😀\\",
+   []
+  ],
+  [
+   "éSarah Ohlin4Oféa\\2C,\",C",
+   []
+  ],
+  [
+   "CaSarah Ohlinf;  ==",
+   [
+    [
+     [],
+     [
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   "CCNx\\a=\"=+=",
+   []
+  ],
+  [
+   "😀CN",
+   []
+  ],
+  [
+   "x\\2C;=x",
+   [
+    [
+     [],
+     [
+      120
+     ]
+    ]
+   ]
+  ],
+  [
+   "C\"xé  ,===x",
+   []
+  ],
+  [
+   ",Sarah Ohlin,,,Sarah Ohlinx;=+O",
+   [
+    [
+     [],
+     []
+    ]
+   ]
+  ],
+  [
+   "xf=4+=\"CNCN",
+   [
+    [
+     [
+      120,
+      102
+     ],
+     [
+      52
+     ]
+    ],
+    [
+     [],
+     [
+      67,
+      78,
+      67,
+      78
+     ]
+    ]
+   ]
+  ],
+  [
+   "Cx4,\\2C=",
+   [
+    [
+     [
+      44
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "=\\2CSarah Ohlin😀CN  a;x😀",
+   [
+    [
+     [],
+     [
+      44,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      55357,
+      56832,
+      67,
+      78,
+      32,
+      32,
+      97
+     ]
+    ]
+   ]
+  ],
+  [
+   "\"4=😀\\2Cxf;f+",
+   []
+  ],
+  [
+   "\\2Cx",
+   []
+  ],
+  [
+   "OO",
+   []
+  ],
+  [
+   "x",
+   []
+  ],
+  [
+   "\"Sarah Ohlin=\\2Cf  =",
+   []
+  ],
+  [
+   "é ",
+   []
+  ],
+  [
+   "f4fC, ;\"C=😀",
+   []
+  ],
+  [
+   "CéCNff\\2Ca=  Ox\\",
+   []
+  ],
+  [
+   "ax",
+   []
+  ],
+  [
+   "éCfO",
+   []
+  ],
+  [
+   "Sarah Ohlin CN😀;é  éCN",
+   []
+  ],
+  [
+   "CfOC4xé\\2C ",
+   []
+  ],
+  [
+   ";😀 =\\2C4=,C4",
+   [
+    [
+     [
+      55357,
+      56832
+     ],
+     [
+      44,
+      52,
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   "é O\\2Cé\\2C,+a;\"😀",
+   []
+  ],
+  [
+   ",C ,\\,4x",
+   []
+  ],
+  [
+   "a;  OCNC=éSarah Ohlin=",
+   [
+    [
+     [
+      79,
+      67,
+      78,
+      67
+     ],
+     [
+      233,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   ",\\2C,  ;a\\Sarah OhlinSarah Ohlin=",
+   [
+    [
+     [
+      97,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "😀é,  CNf",
+   []
+  ],
+  [
+   "Sarah Ohlin    é😀😀x😀\\😀",
+   []
+  ],
+  [
+   "OO\"a+CN",
+   []
+  ],
+  [
+   "Sarah Ohlin;\\+",
+   []
+  ],
+  [
+   "😀",
+   []
+  ],
+  [
+   "😀  =x  CNf",
+   [
+    [
+     [
+      55357,
+      56832
+     ],
+     [
+      120,
+      32,
+      32,
+      67,
+      78,
+      102
+     ]
+    ]
+   ]
+  ],
+  [
+   "\\2C\\",
+   []
+  ],
+  [
+   " 4é  CN",
+   []
+  ],
+  [
+   "  ===",
+   [
+    [
+     [],
+     [
+      61,
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   "4, xCN+O😀;",
+   []
+  ],
+  [
+   "=C",
+   [
+    [
+     [],
+     [
+      67
+     ]
+    ]
+   ]
+  ],
+  [
+   ";,4,😀Sarah Ohlin=;",
+   [
+    [
+     [
+      55357,
+      56832,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "\"+, O",
+   []
+  ],
+  [
+   "😀\\Sarah OhlinC=CN=O",
+   [
+    [
+     [
+      55357,
+      56832,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      67
+     ],
+     [
+      67,
+      78,
+      61,
+      79
+     ]
+    ]
+   ]
+  ],
+  [
+   "=x=\\xC  ;;faSarah Ohlin",
+   [
+    [
+     [],
+     [
+      120,
+      61,
+      120,
+      67
+     ]
+    ]
+   ]
+  ],
+  [
+   "Sarah Ohlin+4é\\éCNSarah Ohlin ;",
+   []
+  ],
+  [
+   "OSarah Ohlinf;=CN  CNC=",
+   [
+    [
+     [],
+     [
+      67,
+      78,
+      32,
+      32,
+      67,
+      78,
+      67,
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   "\"C",
+   []
+  ],
+  [
+   "  éx😀",
+   []
+  ],
+  [
+   " éaOé+😀Sarah Ohlin\"\"",
+   []
+  ],
+  [
+   "=",
+   [
+    [
+     [],
+     []
+    ]
+   ]
+  ],
+  [
+   "😀",
+   []
+  ],
+  [
+   "\\2C  CCSarah OhlinfC=",
+   [
+    [
+     [
+      44,
+      32,
+      32,
+      67,
+      67,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      102,
+      67
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "=CN=é,4+\\2C=é,",
+   [
+    [
+     [],
+     [
+      67,
+      78,
+      61,
+      233
+     ]
+    ],
+    [
+     [
+      44
+     ],
+     [
+      233
+     ]
+    ]
+   ]
+  ],
+  [
+   "  \"CN\\2C\\",
+   []
+  ],
+  [
+   "a;f",
+   []
+  ],
+  [
+   "+é=Sarah Ohlin  😀+C",
+   [
+    [
+     [
+      233
+     ],
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      32,
+      32,
+      55357,
+      56832
+     ]
+    ]
+   ]
+  ],
+  [
+   "éCN=a=\"",
+   [
+    [
+     [
+      233,
+      67,
+      78
+     ],
+     [
+      97,
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   " 😀4\",😀,",
+   []
+  ],
+  [
+   "=xfCN\\f\\a\\",
+   []
+  ],
+  [
+   "+=a\\xO",
+   [
+    [
+     [],
+     [
+      97,
+      120,
+      79
+     ]
+    ]
+   ]
+  ],
+  [
+   "OééfSarah Ohlin4x😀",
+   []
+  ],
+  [
+   "fO\"Sarah Ohlin=f  ,",
+   []
+  ],
+  [
+   "+éCN=éC=  =\\2C\\",
+   []
+  ],
+  [
+   "x",
+   []
+  ],
+  [
+   "\"xCNé4C😀Sarah Ohlin\\=\"",
+   []
+  ],
+  [
+   "CN,+=,f",
+   [
+    [
+     [],
+     []
+    ]
+   ]
+  ],
+  [
+   "éf +",
+   []
+  ],
+  [
+   "+=+O\"\\+f\\2C  ",
+   [
+    [
+     [],
+     []
+    ]
+   ]
+  ],
+  [
+   "  +\\,",
+   []
+  ],
+  [
+   "\"OaCN=;😀+\\2C;C",
+   []
+  ],
+  [
+   "4",
+   []
+  ],
+  [
+   "\"aSarah Ohlin;+O",
+   []
+  ],
+  [
+   "f😀",
+   []
+  ],
+  [
+   "==\\2COf\\2C=",
+   [
+    [
+     [],
+     [
+      61,
+      44,
+      79,
+      102,
+      44,
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   "é",
+   []
+  ],
+  [
+   "OC\\2C+x O",
+   []
+  ],
+  [
+   ",C  😀x\\2C  ,Sarah Ohlin",
+   []
+  ],
+  [
+   ",=Ox4\\2C",
+   [
+    [
+     [],
+     [
+      79,
+      120,
+      52,
+      44
+     ]
+    ]
+   ]
+  ],
+  [
+   "===😀",
+   [
+    [
+     [],
+     [
+      61,
+      61,
+      55357,
+      56832
+     ]
+    ]
+   ]
+  ],
+  [
+   "C",
+   []
+  ],
+  [
+   "  Sarah Ohlin=  a\\=x+",
+   [
+    [
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ],
+     [
+      97,
+      61,
+      120
+     ]
+    ]
+   ]
+  ],
+  [
+   "é4xaO\\2CSarah OhlinCN;+x4",
+   []
+  ],
+  [
+   " fSarah Ohliné\"\\=",
+   []
+  ],
+  [
+   "4😀\\2C\\xO😀4",
+   []
+  ],
+  [
+   "=éé",
+   [
+    [
+     [],
+     [
+      233,
+      233
+     ]
+    ]
+   ]
+  ],
+  [
+   "  =😀  OOé=CN",
+   [
+    [
+     [],
+     [
+      55357,
+      56832,
+      32,
+      32,
+      79,
+      79,
+      233,
+      61,
+      67,
+      78
+     ]
+    ]
+   ]
+  ],
+  [
+   "=Sarah Ohlin=+;",
+   [
+    [
+     [],
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   "xCa",
+   []
+  ],
+  [
+   "\\2C x  \"x, f  Sarah Ohlin4",
+   []
+  ],
+  [
+   ";f\"",
+   []
+  ],
+  [
+   "\\2C=",
+   [
+    [
+     [
+      44
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "aSarah Ohlinx\\Ox+é\"=4  ",
+   []
+  ],
+  [
+   "CNO\\2Cx",
+   []
+  ],
+  [
+   "\\2C+aC  ,=é,4CN\\2C",
+   [
+    [
+     [],
+     [
+      233
+     ]
+    ]
+   ]
+  ],
+  [
+   "é,  O\\\\2CC",
+   []
+  ],
+  [
+   "Sarah Ohlin+=é\\",
+   []
+  ],
+  [
+   ",\\2C😀4,;xfa",
+   []
+  ],
+  [
+   ";a    ",
+   []
+  ],
+  [
+   "é afSarah Ohlin f",
+   []
+  ],
+  [
+   "féCN😀C=\\Sarah Ohlin=",
+   [
+    [
+     [
+      102,
+      233,
+      67,
+      78,
+      55357,
+      56832,
+      67
+     ],
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   "éSarah Ohlin\"",
+   []
+  ],
+  [
+   " CSarah Ohlinfaé+xaé",
+   []
+  ],
+  [
+   ",\\2C\"\\\"\\2Cfx\\;a",
+   []
+  ],
+  [
+   "  \\2C",
+   []
+  ],
+  [
+   ";;a;",
+   []
+  ],
+  [
+   ";,😀😀",
+   []
+  ],
+  [
+   ",=",
+   [
+    [
+     [],
+     []
+    ]
+   ]
+  ],
+  [
+   "+ééC=C",
+   [
+    [
+     [
+      233,
+      233,
+      67
+     ],
+     [
+      67
+     ]
+    ]
+   ]
+  ],
+  [
+   "é\\2CSarah Ohlin  =OCN\"",
+   [
+    [
+     [
+      233,
+      44,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ],
+     [
+      79,
+      67,
+      78
+     ]
+    ]
+   ]
+  ],
+  [
+   "+4,Sarah Ohlin=",
+   [
+    [
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "Ox\\2C+Ca  4=+=\"",
+   [
+    [
+     [
+      67,
+      97,
+      32,
+      32,
+      52
+     ],
+     []
+    ],
+    [
+     [],
+     []
+    ]
+   ]
+  ],
+  [
+   "CNSarah Ohlin,4  4;Sarah Ohliné=",
+   [
+    [
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      233
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "C",
+   []
+  ],
+  [
+   "  ",
+   []
+  ],
+  [
+   "é\\éCCf",
+   []
+  ],
+  [
+   "\"",
+   []
+  ],
+  [
+   "ax=é;CNCN Sarah Ohlinx=",
+   [
+    [
+     [
+      97,
+      120
+     ],
+     [
+      233
+     ]
+    ],
+    [
+     [
+      67,
+      78,
+      67,
+      78,
+      32,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      120
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   ",xCfé",
+   []
+  ],
+  [
+   "CN Sarah Ohlin CN=",
+   [
+    [
+     [
+      67,
+      78,
+      32,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      32,
+      67,
+      78
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "   😀CN;,x  \\;  a",
+   []
+  ],
+  [
+   "\\é",
+   []
+  ],
+  [
+   "  \\2Cx==f=",
+   [
+    [
+     [
+      44,
+      120
+     ],
+     [
+      61,
+      102,
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   "\"\\2Cx😀,+O",
+   []
+  ],
+  [
+   "Sarah OhlinSarah Ohlin ;CN;x a,",
+   []
+  ],
+  [
+   ",",
+   []
+  ],
+  [
+   "f;=CN+\\2C\\x=a😀a",
+   [
+    [
+     [],
+     [
+      67,
+      78
+     ]
+    ],
+    [
+     [
+      44,
+      120
+     ],
+     [
+      97,
+      55357,
+      56832,
+      97
+     ]
+    ]
+   ]
+  ],
+  [
+   "C=éOxSarah Ohlin",
+   [
+    [
+     [
+      67
+     ],
+     [
+      233,
+      79,
+      120,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ]
+    ]
+   ]
+  ],
+  [
+   ";",
+   []
+  ],
+  [
+   "Sarah OhlinSarah Ohlin  f,4 ",
+   []
+  ],
+  [
+   "é  ,C\\2C,,",
+   []
+  ],
+  [
+   ";  O=;",
+   [
+    [
+     [
+      79
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "é;\"4😀  C4ééC",
+   []
+  ],
+  [
+   ";f=,+",
+   [
+    [
+     [
+      102
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   ";\" 😀+=CN",
+   []
+  ],
+  [
+   " x",
+   []
+  ],
+  [
+   ";a4Sarah Ohlin\\4\"éCN",
+   []
+  ],
+  [
+   ",",
+   []
+  ],
+  [
+   "CNOéa+=éax",
+   [
+    [
+     [],
+     [
+      233,
+      97,
+      120
+     ]
+    ]
+   ]
+  ],
+  [
+   "x\\2C+é=4CO==  ",
+   [
+    [
+     [
+      233
+     ],
+     [
+      52,
+      67,
+      79,
+      61,
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   "\\",
+   []
+  ],
+  [
+   "\"  =4,é+",
+   []
+  ],
+  [
+   "Sarah Ohlin;+Sarah Ohlin4\\Ca😀a",
+   []
+  ],
+  [
+   "a",
+   []
+  ],
+  [
+   "O;O+\\2C\\2C  \"Sarah Ohlin",
+   []
+  ],
+  [
+   "  Sarah Ohlinf😀a4=aéC",
+   [
+    [
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      102,
+      55357,
+      56832,
+      97,
+      52
+     ],
+     [
+      97,
+      233,
+      67
+     ]
+    ]
+   ]
+  ],
+  [
+   "😀=  ",
+   [
+    [
+     [
+      55357,
+      56832
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "éCN==xf4",
+   [
+    [
+     [
+      233,
+      67,
+      78
+     ],
+     [
+      61,
+      120,
+      102,
+      52
+     ]
+    ]
+   ]
+  ],
+  [
+   " a+Oa,,,\\2CSarah Ohlin",
+   []
+  ],
+  [
+   "x;Sarah OhlinCN\\;  =f4f",
+   [
+    [
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      67,
+      78,
+      59
+     ],
+     [
+      102,
+      52,
+      102
+     ]
+    ]
+   ]
+  ],
+  [
+   "+",
+   []
+  ],
+  [
+   "  4\\2C=,   ,Sarah Ohlin",
+   [
+    [
+     [
+      52,
+      44
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "Sarah OhlinSarah Ohlin  44\\2CC  \\2C",
+   []
+  ],
+  [
+   "x=\\Sarah Ohlinx==CN",
+   [
+    [
+     [
+      120
+     ],
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      120,
+      61,
+      61,
+      67,
+      78
+     ]
+    ]
+   ]
+  ],
+  [
+   "OO",
+   []
+  ],
+  [
+   ";Sarah OhlinSarah Ohlin  ,",
+   []
+  ],
+  [
+   "a=CN",
+   [
+    [
+     [
+      97
+     ],
+     [
+      67,
+      78
+     ]
+    ]
+   ]
+  ],
+  [
+   "44😀a",
+   []
+  ],
+  [
+   "C=+C;+éf",
+   [
+    [
+     [
+      67
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "éa\\2CCN,  =CNff",
+   [
+    [
+     [],
+     [
+      67,
+      78,
+      102,
+      102
+     ]
+    ]
+   ]
+  ],
+  [
+   ";",
+   []
+  ],
+  [
+   "😀=Sarah Ohliné\\;=;  ,",
+   [
+    [
+     [
+      55357,
+      56832
+     ],
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      233,
+      59,
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   ",😀aSarah Ohlinfa+afé4",
+   []
+  ],
+  [
+   "O",
+   []
+  ],
+  [
+   "=,4=",
+   [
+    [
+     [],
+     []
+    ],
+    [
+     [
+      52
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "  ,=Sarah OhlinO; 4=éé",
+   [
+    [
+     [],
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      79
+     ]
+    ],
+    [
+     [
+      52
+     ],
+     [
+      233,
+      233
+     ]
+    ]
+   ]
+  ],
+  [
+   "xCSarah Ohliné  O +\";",
+   []
+  ],
+  [
+   "C",
+   []
+  ],
+  [
+   " C😀+😀+  ",
+   []
+  ],
+  [
+   "  =C, é  \"",
+   [
+    [
+     [],
+     [
+      67
+     ]
+    ]
+   ]
+  ],
+  [
+   "x  OfCN ",
+   []
+  ],
+  [
+   "Sarah Ohlin ;Sarah Ohlin",
+   []
+  ],
+  [
+   "  \"CN+;é\";  😀",
+   []
+  ],
+  [
+   "é=",
+   [
+    [
+     [
+      233
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   " a",
+   []
+  ],
+  [
+   "x",
+   []
+  ],
+  [
+   "a=O=éx+=+  CN  ",
+   [
+    [
+     [
+      97
+     ],
+     [
+      79,
+      61,
+      233,
+      120
+     ]
+    ],
+    [
+     [],
+     []
+    ]
+   ]
+  ],
+  [
+   "CN",
+   []
+  ],
+  [
+   ";\\\\+;aa,CNSarah OhlinxC",
+   []
+  ],
+  [
+   "a4f=  x; \\2C\"",
+   [
+    [
+     [
+      97,
+      52,
+      102
+     ],
+     [
+      120
+     ]
+    ]
+   ]
+  ],
+  [
+   "😀\"\"😀Sarah Ohlin ==+,,x",
+   [
+    [
+     [
+      55357,
+      56832,
+      55357,
+      56832,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ],
+     [
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   "  O  \"fCfé",
+   []
+  ],
+  [
+   "éa",
+   []
+  ],
+  [
+   "\\😀Cf4,=\\=C=CN",
+   [
+    [
+     [],
+     [
+      61,
+      67,
+      61,
+      67,
+      78
+     ]
+    ]
+   ]
+  ],
+  [
+   "CN😀\\2C4Sarah OhlinCa",
+   []
+  ],
+  [
+   "xO",
+   []
+  ],
+  [
+   "Sarah OhlinaSarah OhlinfSarah Ohlinx😀,==C",
+   [
+    [
+     [],
+     [
+      61,
+      67
+     ]
+    ]
+   ]
+  ],
+  [
+   ";😀ééC  CNa",
+   []
+  ],
+  [
+   "Sarah Ohliné  ffC4+xé",
+   []
+  ],
+  [
+   "=😀O4,C  O \\2C\"Sarah Ohlin",
+   [
+    [
+     [],
+     [
+      55357,
+      56832,
+      79,
+      52
+     ]
+    ]
+   ]
+  ],
+  [
+   "4O\\2COx;\\4,",
+   []
+  ],
+  [
+   "CN+ \\4= ",
+   []
+  ],
+  [
+   "4\\2CSarah Ohlin=",
+   [
+    [
+     [
+      52,
+      44,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "\\   x\\",
+   []
+  ],
+  [
+   "\\2CCNf;O",
+   []
+  ],
+  [
+   "O\\,\\2C;+",
+   []
+  ],
+  [
+   "😀=4a=",
+   [
+    [
+     [
+      55357,
+      56832
+     ],
+     [
+      52,
+      97,
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   "CN  =+a",
+   [
+    [
+     [
+      67,
+      78
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "O,\\\"O=f ",
+   [
+    [
+     [
+      34,
+      79
+     ],
+     [
+      102
+     ]
+    ]
+   ]
+  ],
+  [
+   "=\\2CCN\\2C  ;= x,",
+   [
+    [
+     [],
+     [
+      120
+     ]
+    ]
+   ]
+  ],
+  [
+   "\"é=,😀aCN=éSarah Ohlin=",
+   []
+  ],
+  [
+   "CC;",
+   []
+  ],
+  [
+   ";+a=f",
+   [
+    [
+     [
+      97
+     ],
+     [
+      102
+     ]
+    ]
+   ]
+  ],
+  [
+   "4a",
+   []
+  ],
+  [
+   "é  O; ",
+   []
+  ],
+  [
+   "aC44+OC\"  ",
+   []
+  ],
+  [
+   "OO=x+xCN4,x",
+   [
+    [
+     [
+      79,
+      79
+     ],
+     [
+      120
+     ]
+    ]
+   ]
+  ],
+  [
+   "CSarah Ohliné=;a\\2C",
+   [
+    [
+     [
+      67,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110,
+      233
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "\"+\"C\\2C\\2CCSarah Ohlin; O",
+   []
+  ],
+  [
+   "éCNSarah Ohlin=é,Sarah Ohlin😀",
+   [
+    [
+     [
+      233,
+      67,
+      78,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ],
+     [
+      233
+     ]
+    ]
+   ]
+  ],
+  [
+   ";f\"4=\"😀;,f",
+   []
+  ],
+  [
+   "  Cé,Sarah Ohlina\\;",
+   []
+  ],
+  [
+   "x  ",
+   []
+  ],
+  [
+   "=\"😀,fxSarah Ohlin ",
+   [
+    [
+     [],
+     [
+      55357,
+      56832,
+      44,
+      102,
+      120,
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ]
+    ]
+   ]
+  ],
+  [
+   "CNxO\"😀",
+   []
+  ],
+  [
+   "f4;==O\\2Cf\\é😀\"",
+   [
+    [
+     [],
+     [
+      61,
+      79,
+      44,
+      102,
+      233,
+      55357,
+      56832
+     ]
+    ]
+   ]
+  ],
+  [
+   "\\2CCCaC4C\\2CCN",
+   []
+  ],
+  [
+   "fC4Sarah Ohlin",
+   []
+  ],
+  [
+   "+;=,,😀\"x",
+   [
+    [
+     [],
+     []
+    ]
+   ]
+  ],
+  [
+   "a CCN\"xCCN;;",
+   []
+  ],
+  [
+   "Sarah Ohlin😀",
+   []
+  ],
+  [
+   "   x+",
+   []
+  ],
+  [
+   "Sarah Ohlin4Sarah Ohlina\"a",
+   []
+  ],
+  [
+   "😀\\2CSarah Ohlin\\2CSarah OhlinSarah Ohlin\\2C, fa",
+   []
+  ],
+  [
+   "\\  é,x O",
+   []
+  ],
+  [
+   "aafx",
+   []
+  ],
+  [
+   "aC=\\+CN;Ca\"",
+   [
+    [
+     [
+      97,
+      67
+     ],
+     [
+      12,
+      78
+     ]
+    ]
+   ]
+  ],
+  [
+   "af",
+   []
+  ],
+  [
+   "fO==",
+   [
+    [
+     [
+      102,
+      79
+     ],
+     [
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   "éC; O,=",
+   [
+    [
+     [],
+     []
+    ]
+   ]
+  ],
+  [
+   "=;😀 \\2C\\a",
+   [
+    [
+     [],
+     []
+    ]
+   ]
+  ],
+  [
+   "CO\\\\2C,C😀OC+=\\2C",
+   [
+    [
+     [],
+     [
+      44
+     ]
+    ]
+   ]
+  ],
+  [
+   "\\  éCNC;4 fCN",
+   []
+  ],
+  [
+   "é  😀,Sarah OhlinC",
+   []
+  ],
+  [
+   "a4;x\\2C😀 f=Of😀",
+   [
+    [
+     [
+      120,
+      44,
+      55357,
+      56832,
+      32,
+      102
+     ],
+     [
+      79,
+      102,
+      55357,
+      56832
+     ]
+    ]
+   ]
+  ],
+  [
+   "\\,\"+=",
+   []
+  ],
+  [
+   "==, f\\  =+\\",
+   [
+    [
+     [],
+     [
+      61
+     ]
+    ],
+    [
+     [
+      102,
+      32
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   "fx😀😀+\\\\é+",
+   []
+  ],
+  [
+   "  ;f\\2C= 😀=;C;",
+   [
+    [
+     [
+      102,
+      44
+     ],
+     [
+      55357,
+      56832,
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   "+xOCN x\\\"\\",
+   []
+  ],
+  [
+   "Sarah Ohlin  CN4;Sarah Ohlin4",
+   []
+  ],
+  [
+   "\"=😀+",
+   []
+  ],
+  [
+   ";é,f\\CNCx\\😀CN",
+   []
+  ],
+  [
+   "Sarah Ohlin= ",
+   [
+    [
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ],
+     []
+    ]
+   ]
+  ],
+  [
+   ";4Oé=xOCN;O",
+   [
+    [
+     [
+      52,
+      79,
+      233
+     ],
+     [
+      120,
+      79,
+      67,
+      78
+     ]
+    ]
+   ]
+  ],
+  [
+   "  C  , +\"CN",
+   []
+  ],
+  [
+   "=\\4CN😀O=,xéé",
+   [
+    [
+     [],
+     [
+      76,
+      78,
+      55357,
+      56832,
+      79,
+      61
+     ]
+    ]
+   ]
+  ],
+  [
+   "=é; ",
+   [
+    [
+     [],
+     [
+      233
+     ]
+    ]
+   ]
+  ],
+  [
+   "=Sarah Ohlin",
+   [
+    [
+     [],
+     [
+      83,
+      97,
+      114,
+      97,
+      104,
+      32,
+      79,
+      104,
+      108,
+      105,
+      110
+     ]
+    ]
+   ]
+  ],
+  [
+   "  OO +x",
+   []
+  ],
+  [
+   "  =;CN;\\",
+   [
+    [
+     [],
+     []
+    ]
+   ]
+  ]
+ ],
+ "verify": [
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "sarah ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: sarah ohlin, raw info: {\"Status\":0,\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: sarah ohlin, raw info: {\"Status\":0,\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Someone Else\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Sarah Ohlin, raw info: {\"Status\":0,\"Subject\":\"CN=Someone Else\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Sarah Ohlin, raw info: {\"Status\":0,\"Subject\":\"CN=Someone Else\"}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Someone Else\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":0,\"Subject\":\"CN=Someone Else\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":0,\"Subject\":\"CN=Someone Else\"}"
+   }
+  },
+  {
+   "names": [
+    "Someone",
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Someone Else\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Someone | Sarah Ohlin, raw info: {\"Status\":0,\"Subject\":\"CN=Someone Else\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Someone | Sarah Ohlin, raw info: {\"Status\":0,\"Subject\":\"CN=Someone Else\"}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":2,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Sarah Ohlin, raw info: {\"Status\":2,\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Sarah Ohlin, raw info: {\"Status\":2,\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":2,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":2,\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":2,\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   }
+  },
+  {
+   "names": [],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":2,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: , raw info: {\"Status\":2,\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: , raw info: {\"Status\":2,\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":\"0\",\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Sarah Ohlin, raw info: {\"Status\":\"0\",\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Sarah Ohlin, raw info: {\"Status\":\"0\",\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":\"0\",\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":\"0\",\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":\"0\",\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   }
+  },
+  {
+   "names": [
+    "Someone",
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":\"0\",\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Someone | Sarah Ohlin, raw info: {\"Status\":\"0\",\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Someone | Sarah Ohlin, raw info: {\"Status\":\"0\",\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=US"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=US, raw info: {\"Status\":0,\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=US, raw info: {\"Status\":0,\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\elsewhere.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "error": "LiteralPath of C:\\elsewhere.exe is different than C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\elsewhere.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "error": "LiteralPath of C:\\elsewhere.exe is different than C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   }
+  },
+  {
+   "names": [
+    "O=Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\elsewhere.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "error": "LiteralPath of C:\\elsewhere.exe is different than C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\USERS\\\\P\\\\APPDATA\\\\LOCAL\\\\BRAWL-ONLINE-UPDATER\\\\PENDING\\\\TEMP-BRAWL-ONLINE-SETUP-0.2.26.EXE\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "error": "LiteralPath of C:\\USERS\\P\\APPDATA\\LOCAL\\BRAWL-ONLINE-UPDATER\\PENDING\\TEMP-BRAWL-ONLINE-SETUP-0.2.26.EXE is different than C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\USERS\\\\P\\\\APPDATA\\\\LOCAL\\\\BRAWL-ONLINE-UPDATER\\\\PENDING\\\\TEMP-BRAWL-ONLINE-SETUP-0.2.26.EXE\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "error": "LiteralPath of C:\\USERS\\P\\APPDATA\\LOCAL\\BRAWL-ONLINE-UPDATER\\PENDING\\TEMP-BRAWL-ONLINE-SETUP-0.2.26.EXE is different than C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   }
+  },
+  {
+   "names": [],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\USERS\\\\P\\\\APPDATA\\\\LOCAL\\\\BRAWL-ONLINE-UPDATER\\\\PENDING\\\\TEMP-BRAWL-ONLINE-SETUP-0.2.26.EXE\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "error": "LiteralPath of C:\\USERS\\P\\APPDATA\\LOCAL\\BRAWL-ONLINE-UPDATER\\PENDING\\TEMP-BRAWL-ONLINE-SETUP-0.2.26.EXE is different than C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:/Users/p/AppData/Local/brawl-online-updater/pending/temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:/Users/p/AppData/Local/brawl-online-updater/pending/temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Someone",
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:/Users/p/AppData/Local/brawl-online-updater/pending/temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\.\\\\Local\\\\x\\\\..\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\.\\\\Local\\\\x\\\\..\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    ""
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\.\\\\Local\\\\x\\\\..\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: , raw info: {\"Status\":0,\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: , raw info: {\"Status\":0,\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":5,\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":5,\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":5,\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":null,\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":null,\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":null,\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: , raw info: {\"Status\":0,\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: , raw info: {\"Status\":0,\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":null}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Sarah Ohlin, raw info: {\"Status\":0,\"Subject\":null}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Sarah Ohlin, raw info: {\"Status\":0,\"Subject\":null}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":null}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":0,\"Subject\":null}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":0,\"Subject\":null}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=US"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":null}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=US, raw info: {\"Status\":0,\"Subject\":null}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=US, raw info: {\"Status\":0,\"Subject\":null}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":5}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "error": "seq.trim is not a function"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":5}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "error": "seq.trim is not a function"
+   }
+  },
+  {
+   "names": [
+    "O=Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":5}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "error": "seq.trim is not a function"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Sarah Ohlin, raw info: {\"Status\":0,\"Subject\":\"\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Sarah Ohlin, raw info: {\"Status\":0,\"Subject\":\"\"}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":0,\"Subject\":\"\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":0,\"Subject\":\"\"}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=US"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=US, raw info: {\"Status\":0,\"Subject\":\"\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=US, raw info: {\"Status\":0,\"Subject\":\"\"}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"},\"StatusMessage\":\"Signature verified.\",\"Other\":[1,{\"a\":null}]}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"},\"StatusMessage\":\"Signature verified.\",\"Other\":[1,{\"a\":null}]}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"},\"StatusMessage\":\"Signature verified.\",\"Other\":[1,{\"a\":null}]}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":1,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Other\"},\"StatusMessage\":{\"a\":[1.5,\"x\\n é😀\",true,null],\"b\":1e+21}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Sarah Ohlin, raw info: {\"Status\":1,\"StatusMessage\":{\"a\":[1.5,\"x\\n é😀\",true,null],\"b\":1e+21},\"Subject\":\"CN=Other\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Sarah Ohlin, raw info: {\"Status\":1,\"StatusMessage\":{\"a\":[1.5,\"x\\n é😀\",true,null],\"b\":1e+21},\"Subject\":\"CN=Other\"}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":1,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Other\"},\"StatusMessage\":{\"a\":[1.5,\"x\\n é😀\",true,null],\"b\":1e+21}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":1,\"StatusMessage\":{\"a\":[1.5,\"x\\n é😀\",true,null],\"b\":1e+21},\"Subject\":\"CN=Other\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":1,\"StatusMessage\":{\"a\":[1.5,\"x\\n é😀\",true,null],\"b\":1e+21},\"Subject\":\"CN=Other\"}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=US"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":1,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Other\"},\"StatusMessage\":{\"a\":[1.5,\"x\\n é😀\",true,null],\"b\":1e+21}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=US, raw info: {\"Status\":1,\"StatusMessage\":{\"a\":[1.5,\"x\\n é😀\",true,null],\"b\":1e+21},\"Subject\":\"CN=Other\"}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=US, raw info: {\"Status\":1,\"StatusMessage\":{\"a\":[1.5,\"x\\n é😀\",true,null],\"b\":1e+21},\"Subject\":\"CN=Other\"}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\"}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Sarah Ohlin, raw info: {\"Status\":0}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Sarah Ohlin, raw info: {\"Status\":0}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\"}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":0}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":0}"
+   }
+  },
+  {
+   "names": [
+    ""
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\"}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: , raw info: {\"Status\":0}"
+   ],
+   "outcome": {
+    "result": "publisherNames: , raw info: {\"Status\":0}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":null}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Sarah Ohlin, raw info: {\"Status\":0}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Sarah Ohlin, raw info: {\"Status\":0}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":null}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":0}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":0}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":null}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Sarah Ohlin, raw info: {\"Status\":0}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Sarah Ohlin, raw info: {\"Status\":0}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":\"CN=Sarah Ohlin\"}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Sarah Ohlin, raw info: {\"Status\":0}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Sarah Ohlin, raw info: {\"Status\":0}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":\"CN=Sarah Ohlin\"}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":0}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":0}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=US"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":\"CN=Sarah Ohlin\"}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=US, raw info: {\"Status\":0}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=US, raw info: {\"Status\":0}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":[{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}]}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Sarah Ohlin, raw info: {\"Status\":0}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Sarah Ohlin, raw info: {\"Status\":0}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":[{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}]}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":0}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":0}"
+   }
+  },
+  {
+   "names": [],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":[{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}]}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: , raw info: {\"Status\":0}"
+   ],
+   "outcome": {
+    "result": "publisherNames: , raw info: {\"Status\":0}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Sarah Ohlin, raw info: {\"Status\":0}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Sarah Ohlin, raw info: {\"Status\":0}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":0}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=SE, raw info: {\"Status\":0}"
+   }
+  },
+  {
+   "names": [],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: , raw info: {\"Status\":0}"
+   ],
+   "outcome": {
+    "result": "publisherNames: , raw info: {\"Status\":0}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Sarah Ohlin, raw info: {}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Sarah Ohlin, raw info: {}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=SE, raw info: {}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=SE, raw info: {}"
+   }
+  },
+  {
+   "names": [
+    "Someone",
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Someone | Sarah Ohlin, raw info: {}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Someone | Sarah Ohlin, raw info: {}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "null"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "error": "Cannot read properties of null (reading 'Status')"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "null"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "error": "Cannot read properties of null (reading 'Status')"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "null"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "error": "Cannot read properties of null (reading 'Status')"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "5"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Sarah Ohlin, raw info: {}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Sarah Ohlin, raw info: {}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "5"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=SE, raw info: {}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=SE, raw info: {}"
+   }
+  },
+  {
+   "names": [],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "5"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: , raw info: {}"
+   ],
+   "outcome": {
+    "result": "publisherNames: , raw info: {}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "\"text\""
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Sarah Ohlin, raw info: {}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Sarah Ohlin, raw info: {}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "\"text\""
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=SE, raw info: {}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=SE, raw info: {}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=US"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "\"text\""
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=US, raw info: {}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=US, raw info: {}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "[]"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Sarah Ohlin, raw info: {}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Sarah Ohlin, raw info: {}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "[]"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=SE, raw info: {}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=SE, raw info: {}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "[]"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Sarah Ohlin, raw info: {}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Sarah Ohlin, raw info: {}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "true"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: Sarah Ohlin, raw info: {}"
+   ],
+   "outcome": {
+    "result": "publisherNames: Sarah Ohlin, raw info: {}"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "true"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: CN=Sarah Ohlin, C=SE, raw info: {}"
+   ],
+   "outcome": {
+    "result": "publisherNames: CN=Sarah Ohlin, C=SE, raw info: {}"
+   }
+  },
+  {
+   "names": [
+    "O=Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "true"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn Sign verification failed, installer signed with incorrect certificate: publisherNames: O=Sarah Ohlin, raw info: {}"
+   ],
+   "outcome": {
+    "result": "publisherNames: O=Sarah Ohlin, raw info: {}"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "﻿{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Unexpected token '﻿', \"﻿{\"Status\"\"... is not valid JSON"
+   ],
+   "outcome": {
+    "error": "Unexpected token '﻿', \"﻿{\"Status\"\"... is not valid JSON"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "﻿{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Unexpected token '﻿', \"﻿{\"Status\"\"... is not valid JSON"
+   ],
+   "outcome": {
+    "error": "Unexpected token '﻿', \"﻿{\"Status\"\"... is not valid JSON"
+   }
+  },
+  {
+   "names": [
+    "O=Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "﻿{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Unexpected token '﻿', \"﻿{\"Status\"\"... is not valid JSON"
+   ],
+   "outcome": {
+    "error": "Unexpected token '﻿', \"﻿{\"Status\"\"... is not valid JSON"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}\r\n"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}\r\n"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "O=Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}\r\n"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "Active code page: 65001\r\n{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Unexpected token 'A', \"Active cod\"... is not valid JSON"
+   ],
+   "outcome": {
+    "error": "Unexpected token 'A', \"Active cod\"... is not valid JSON"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "Active code page: 65001\r\n{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Unexpected token 'A', \"Active cod\"... is not valid JSON"
+   ],
+   "outcome": {
+    "error": "Unexpected token 'A', \"Active cod\"... is not valid JSON"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "Active code page: 65001\r\n{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Unexpected token 'A', \"Active cod\"... is not valid JSON"
+   ],
+   "outcome": {
+    "error": "Unexpected token 'A', \"Active cod\"... is not valid JSON"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": ""
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Unexpected end of JSON input"
+   ],
+   "outcome": {
+    "error": "Unexpected end of JSON input"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": ""
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Unexpected end of JSON input"
+   ],
+   "outcome": {
+    "error": "Unexpected end of JSON input"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=US"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": ""
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Unexpected end of JSON input"
+   ],
+   "outcome": {
+    "error": "Unexpected end of JSON input"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   ],
+   "outcome": {
+    "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   ],
+   "outcome": {
+    "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   }
+  },
+  {
+   "names": [],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   ],
+   "outcome": {
+    "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Expected double-quoted property name in JSON at position 12 (line 1 column 13)"
+   ],
+   "outcome": {
+    "error": "Expected double-quoted property name in JSON at position 12 (line 1 column 13)"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Expected double-quoted property name in JSON at position 12 (line 1 column 13)"
+   ],
+   "outcome": {
+    "error": "Expected double-quoted property name in JSON at position 12 (line 1 column 13)"
+   }
+  },
+  {
+   "names": [
+    "O=Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Expected double-quoted property name in JSON at position 12 (line 1 column 13)"
+   ],
+   "outcome": {
+    "error": "Expected double-quoted property name in JSON at position 12 (line 1 column 13)"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppDat"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Unterminated string in JSON at position 40 (line 1 column 41)"
+   ],
+   "outcome": {
+    "error": "Unterminated string in JSON at position 40 (line 1 column 41)"
+   }
+  },
+  {
+   "names": [
+    "CN=Sarah Ohlin, C=SE"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppDat"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Unterminated string in JSON at position 40 (line 1 column 41)"
+   ],
+   "outcome": {
+    "error": "Unterminated string in JSON at position 40 (line 1 column 41)"
+   }
+  },
+  {
+   "names": [
+    "O=Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppDat"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Unterminated string in JSON at position 40 (line 1 column 41)"
+   ],
+   "outcome": {
+    "error": "Unterminated string in JSON at position 40 (line 1 column 41)"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "error": "Command failed: set ..."
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Command failed: set ..."
+   ],
+   "outcome": {
+    "error": "Command failed: set ..."
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "error": "Command failed: set ..."
+   },
+   "test": {
+    "error": "spawn ETIMEDOUT"
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Command failed: set ...",
+    "warn PowerShell does not run (spawn ETIMEDOUT): the update is not checked for its signature, as electron-updater does"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "error": "Command failed: set ..."
+   },
+   "test": {
+    "stderr": "only stderr",
+    "stdout": "x"
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Command failed: set ..."
+   ],
+   "outcome": {
+    "error": "Command failed: set ..."
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stderr": "some error"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Cannot execute Get-AuthenticodeSignature, stderr: some error"
+   ],
+   "outcome": {
+    "error": "Cannot execute Get-AuthenticodeSignature, stderr: some error"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stderr": "some error"
+   },
+   "test": {
+    "error": "spawn ETIMEDOUT"
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Cannot execute Get-AuthenticodeSignature, stderr: some error",
+    "warn PowerShell does not run (spawn ETIMEDOUT): the update is not checked for its signature, as electron-updater does"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stderr": "some error"
+   },
+   "test": {
+    "stderr": "only stderr",
+    "stdout": "x"
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Cannot execute Get-AuthenticodeSignature, stderr: some error"
+   ],
+   "outcome": {
+    "error": "Cannot execute Get-AuthenticodeSignature, stderr: some error"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "error": "Command failed",
+    "stderr": "both"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Command failed"
+   ],
+   "outcome": {
+    "error": "Command failed"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "error": "Command failed",
+    "stderr": "both"
+   },
+   "test": {
+    "error": "spawn ETIMEDOUT"
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Command failed",
+    "warn PowerShell does not run (spawn ETIMEDOUT): the update is not checked for its signature, as electron-updater does"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "error": "Command failed",
+    "stderr": "both"
+   },
+   "test": {
+    "stderr": "only stderr",
+    "stdout": "x"
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Command failed"
+   ],
+   "outcome": {
+    "error": "Command failed"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "not json"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Unexpected token 'o', \"not json\" is not valid JSON"
+   ],
+   "outcome": {
+    "error": "Unexpected token 'o', \"not json\" is not valid JSON"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "not json"
+   },
+   "test": {
+    "error": "spawn ETIMEDOUT"
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Unexpected token 'o', \"not json\" is not valid JSON",
+    "warn PowerShell does not run (spawn ETIMEDOUT): the update is not checked for its signature, as electron-updater does"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "not json"
+   },
+   "test": {
+    "stderr": "only stderr",
+    "stdout": "x"
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Unexpected token 'o', \"not json\" is not valid JSON"
+   ],
+   "outcome": {
+    "error": "Unexpected token 'o', \"not json\" is not valid JSON"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "error": "timed out",
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: timed out"
+   ],
+   "outcome": {
+    "error": "timed out"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "error": "timed out",
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {
+    "error": "spawn ETIMEDOUT"
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: timed out",
+    "warn PowerShell does not run (spawn ETIMEDOUT): the update is not checked for its signature, as electron-updater does"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "error": "timed out",
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {
+    "stderr": "only stderr",
+    "stdout": "x"
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: timed out"
+   ],
+   "outcome": {
+    "error": "timed out"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}",
+    "takesMs": 0
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{",
+    "takesMs": 0
+   },
+   "test": {
+    "takesMs": 30000
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   ],
+   "outcome": {
+    "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}",
+    "takesMs": 49
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{",
+    "takesMs": 49
+   },
+   "test": {
+    "takesMs": 30000
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.0 s: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   ],
+   "outcome": {
+    "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}",
+    "takesMs": 50
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{",
+    "takesMs": 50
+   },
+   "test": {
+    "takesMs": 30000
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 0.1 s: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   ],
+   "outcome": {
+    "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}",
+    "takesMs": 9999
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{",
+    "takesMs": 9999
+   },
+   "test": {
+    "takesMs": 30000
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 10.0 s: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   ],
+   "outcome": {
+    "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}",
+    "takesMs": 10000
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{",
+    "takesMs": 10000
+   },
+   "test": {
+    "takesMs": 30000
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 10.0 s: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   ],
+   "outcome": {
+    "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}",
+    "takesMs": 10001
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check took 10.0 s"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{",
+    "takesMs": 10001
+   },
+   "test": {
+    "takesMs": 30000
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 10.0 s: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   ],
+   "outcome": {
+    "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}",
+    "takesMs": 19449
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check took 19.4 s"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{",
+    "takesMs": 19449
+   },
+   "test": {
+    "takesMs": 30000
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 19.4 s: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   ],
+   "outcome": {
+    "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}",
+    "takesMs": 19450
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check took 19.4 s"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{",
+    "takesMs": 19450
+   },
+   "test": {
+    "takesMs": 30000
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 19.4 s: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   ],
+   "outcome": {
+    "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}",
+    "takesMs": 120000
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check took 120.0 s"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+   "signature": {
+    "stdout": "{",
+    "takesMs": 120000
+   },
+   "test": {
+    "takesMs": 30000
+   },
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ],
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "ConvertTo-Json test"
+     ],
+     30000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe",
+    "warn The update's signature check failed after 120.0 s: Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   ],
+   "outcome": {
+    "error": "Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\it's\\set'up.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\it's\\\\set'up.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\it''s\\set''up.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\it''s\\set''up.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\it's\\set'up.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\it''s\\set''up.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\it''s\\set''up.exe"
+   ],
+   "outcome": {
+    "error": "LiteralPath of C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe is different than C:\\it's\\set'up.exe"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\a\\..\\b\\setup.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\a\\\\..\\\\b\\\\setup.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\a\\..\\b\\setup.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\a\\..\\b\\setup.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:\\a\\..\\b\\setup.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:\\a\\..\\b\\setup.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:\\a\\..\\b\\setup.exe"
+   ],
+   "outcome": {
+    "error": "LiteralPath of C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe is different than C:\\b\\setup.exe"
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:/a/b.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:/a/b.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:/a/b.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:/a/b.exe"
+   ],
+   "outcome": {
+    "result": null
+   }
+  },
+  {
+   "names": [
+    "Sarah Ohlin"
+   ],
+   "file": "C:/a/b.exe",
+   "signature": {
+    "stdout": "{\"Status\":0,\"Path\":\"C:\\\\Users\\\\p\\\\AppData\\\\Local\\\\brawl-online-updater\\\\pending\\\\temp-Brawl-Online-Setup-0.2.26.exe\",\"SignerCertificate\":{\"Subject\":\"CN=Sarah Ohlin, O=Sarah Ohlin, L=Stockholm, C=SE\"}}"
+   },
+   "test": {},
+   "calls": [
+    [
+     "set \"PSModulePath=\" & chcp 65001 >NUL & powershell.exe",
+     [
+      "-NoProfile",
+      "-NonInteractive",
+      "-InputFormat",
+      "None",
+      "-Command",
+      "\"Get-AuthenticodeSignature -LiteralPath 'C:/a/b.exe' | ConvertTo-Json -Compress\""
+     ],
+     120000
+    ]
+   ],
+   "lines": [
+    "info Verifying signature C:/a/b.exe"
+   ],
+   "outcome": {
+    "error": "LiteralPath of C:\\Users\\p\\AppData\\Local\\brawl-online-updater\\pending\\temp-Brawl-Online-Setup-0.2.26.exe is different than C:\\a\\b.exe"
+   }
+  }
+ ]
+}

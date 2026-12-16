@@ -1,0 +1,33 @@
+# The launcher's Rust workspace: the app (app/) and its crates (crates/). See README.md.
+[workspace]
+resolver = "2"
+members = ["app", "crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0"
+publish = false
+
+[workspace.dependencies]
+ppo-core = { path = "crates/core" }
+ppo-ipc = { path = "crates/ipc" }
+anyhow = "1"
+futures = "0.3"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+# preserve_order: an object's keys reach the page in the order they were written, as from JavaScript.
+# float_roundtrip: a number is read to the nearest double, as JSON.parse reads it (without it some
+# long numbers come out one step off and are written back differently).
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "fs", "process", "net"] }
+
+[profile.dev]
+# Debug info for our own crates only: the dependency tree (tauri, windows) is large, and a full
+# debug build of it takes several GB.
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 1

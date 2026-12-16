@@ -18,7 +18,7 @@ import styles from "./replay_game_chips.module.css";
 import { useReplayGamesLibrary } from "./replay_games";
 
 /**
- * The games some recordings were played on (their builds, replay_format.ts `gameBuild`), by mm's id, each once, in
+ * The games some recordings were played on (their builds, the replays crate's replay_format.rs `gameBuild`), by mm's id, each once, in
  * the games table's order (Project+ first). A build no game names has none: its replays are always listed.
  */
 export function replayGamesOf(builds: readonly (string | null | undefined)[]): string[] {

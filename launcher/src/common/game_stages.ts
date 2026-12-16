@@ -346,7 +346,7 @@ const rows = (list: StageRow[]): readonly StageInfo[] => list.map(([id, name, ic
 
 /**
  * Stages a game's card has on its stage select that are not played online, by mm's id: our copy of the card takes them
- * off its stage select's pages (mods/netplay_stages.ts), so they can be neither seen nor picked in the netplay boot
+ * off its stage select's pages (dolphin_mods' netplay_stages.rs), so they can be neither seen nor picked in the netplay boot
  * (online, and offline play there), mm's games table leaves them out of `stageSelect` (no ruleset of it may name
  * them), and the Rulesets page doesn't offer them. Combo Mode's The Pit 0x45, a smaller Final Destination (the user's,
  * 2026-12-13): its first page shows 13, which Combo's stage select lays out as rows of 3, 4, 4 and 2 (its
@@ -381,7 +381,7 @@ const COBALT_1_35_NAMED = new Map(
 /**
  * Cobalt 1.35's stage select is its own default preset, `pf/stage/switch/Switch00.rss` (bug report #606, 2026-12-11):
  * two pages of 27 and 33, the order Cobalt's offline boot shows. Its netplay preset SwitchFF.rss is P+'s file (P+'s
- * three pages in P+'s order), so our card writes Switch00's into it (mods/netplay_stages.ts) and the online stage select
+ * three pages in P+'s order), so our card writes Switch00's into it (dolphin_mods' netplay_stages.rs) and the online stage select
  * and offline play in the netplay boot show Cobalt's own. Same slot table, so the same stages but 0x41 Luigi Circuit,
  * which is on Cobalt's other presets only (Switch02..06): kept for names and icons (COBALT_1_35_OFF), not on the pages.
  */
@@ -539,7 +539,7 @@ export function gameAutoLCancel(game: GameRef): boolean {
 }
 
 /**
- * The game a recording names by its build (replay_format.ts `gameBuild`, "<folder>:<hash>"), by mm's id: Project+
+ * The game a recording names by its build (the replays crate's replay_format.rs `gameBuild`, "<folder>:<hash>"), by mm's id: Project+
  * for no build or P+'s folder; a listed build's id; for another release of a listed mod, the one game of its folder
  * (its stages most likely the same, for names; it plays only on its own release); else null (an unknown mod, or a
  * folder two games share: REX and Raturdays).

@@ -36,4 +36,4 @@ curl -s https://brawlonline.net/v1/launcher      # {"tournamentsUrl":null}
 - `sudo -e` keeps the file's owner and mode (`root:ppserver 0640`). Don't print the whole file anywhere public: it holds the secrets.
 - A value that is not an http(s) URL (a typo like `start.gg/catfight` without `https://`) counts as empty: no trophy. Check the `curl` output after a change.
 - Locally or in staging, set `TOURNAMENTS_URL` in the accounts server's environment (`server/.env`, or the shell that starts it).
-- Code: `server/crates/accounts/src/launcher.rs` (the endpoint), `launcher/src/renderer/lib/hooks/use_tournaments_url.ts` (the launcher's polling), `TournamentsButton` in `launcher/src/renderer/app/header/header.tsx`.
+- Code: `server/crates/accounts/src/launcher.rs` (the endpoint), `launcher/src/renderer/lib/hooks/use_tournaments_url.ts` (the launcher's polling), the trophy button in `launcher/src/renderer/app/shell/sidebar.tsx`.

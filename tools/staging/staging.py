@@ -33,7 +33,7 @@ Everything lives in run/staging/ on this PC (gitignored) and on the Mac in
     run/staging/mail.jsonl    mail the accounts server "sent" (MAILER=file)
     run/staging/src/          a git worktree of the commit being built (own Dolphin build)
     run/staging/cargo-target/ the staging server binaries, built from that commit
-    run/staging/win/app/      the packaged Windows launcher (electron-builder's win-unpacked)
+    run/staging/win/app/      the packaged Windows launcher (packaging/win's win-unpacked folder)
     run/staging/win/profiles/ launcher profiles (PPO_USER_DATA_DIR): settings, logins, Dolphin
     run/staging/pplus/        P+'s release zip, downloaded once for every profile
     run/staging-shared/games/ the downloaded games and mods of every profile of every stage
@@ -121,8 +121,8 @@ SHARED_GAMES = ROOT / "run" / "staging-shared" / "games"
 # feed the stage's launchers install from (PPO_EMISSARY_RELEASES).
 EMISSARY = STAGE / "emissary"
 EMISSARY_RELEASES = EMISSARY / "releases"
-# The launcher's pinned P+ release (PPLUS_RELEASE), in the commit a build is made from.
-PPLUS_RELEASE_TS = Path("launcher") / "src" / "dolphin" / "install" / "pplus_release.ts"
+# The launcher's pinned P+ release (`pplus_release()`), in the commit a build is made from.
+PPLUS_RELEASE_RS = Path("launcher") / "src-tauri" / "crates" / "dolphin_install" / "src" / "pplus_release.rs"
 PG_BIN = ROOT / "run" / "postgres-portable" / "pgsql" / "bin"
 IS_WINDOWS = os.name == "nt"
 EXE = ".exe" if IS_WINDOWS else ""
@@ -165,9 +165,8 @@ MAC_DIR = "code/brawlonline.net/brawl-staging" + (f"-{STAGE_NAME}" if STAGE_NAME
 MAC_HOME = f"$HOME/{MAC_DIR}"
 # The ccache shim from `mac setup`, one for every stage.
 MAC_BIN = "$HOME/code/brawlonline.net/brawl-staging/bin"
-# Its own folder name. The bundle ID stays the real one: Electron's helper apps carry IDs derived
-# from it, and a changed main ID made Electron stop at start-up (EXC_BREAKPOINT in ElectronMain).
-# What keeps a Dock or Finder start on staging is the staging-env.json inside the app.
+# Its own folder name; the bundle ID stays the real one. What keeps a Dock or Finder start on
+# staging is the staging-env.json inside the app.
 MAC_APP = f"{MAC_HOME}/app/Brawl Online Staging.app"
 # EmissaryRecomp built on the Mac for this stage (`emissary build --mac`): its checkout, build and the
 # release feed the Mac's launchers install from (PPO_EMISSARY_RELEASES), as EMISSARY on Windows.
@@ -798,7 +797,7 @@ def account_login(cfg: dict, name: str) -> dict | None:
 
 # Puts a login in a launcher profile (argv: the profile folder, base64 JSON from account_login):
 # Settings' accounts (multi_account.service.ts) list only that account, active, and sessions.json
-# (accounts/session_store.ts) holds its token as `plain:` (the launcher reads those as well as its
+# (accounts/src/session_store.rs) holds its token as `plain:` (the launcher reads those as well as its
 # own keychain-encrypted ones). The rest of Settings is kept. Run by Python on either machine.
 LOGIN_SCRIPT = r"""
 import base64, datetime, json, os, sys
@@ -942,7 +941,7 @@ def emissary_release() -> str | None:
 
 
 def staging_env_json(cfg: dict, profile: str) -> str:
-    """resources/staging-env.json: the launcher applies it at start-up (launcher main.ts), so the
+    """resources/staging-env.json: the launcher applies it at start-up (ppo-platform's staging_env.rs), so the
     staging app keeps its profile and servers even when started from the Dock, Finder or the .exe."""
     env = client_env(cfg, Path("PROFILE"))
     env["PPO_USER_DATA_DIR"] = profile
@@ -961,18 +960,18 @@ def resolve_ref(ref: str) -> str:
 #
 # A profile's first start downloads P+'s release zip (1.9 GB) to <profile>/netplay/pplus/downloads,
 # installs P+ from it and deletes it. The launcher uses a zip it finds there if it verifies
-# (installProjectPlusFiles), so a profile without P+ gets a hard link to the one zip staging keeps:
+# (install_project_plus_files), so a profile without P+ gets a hard link to the one zip staging keeps:
 # after the first, no profile downloads P+ again, and the install is still the launcher's own.
 
 
-def pinned_pplus(ts: str) -> dict | None:
-    """PPLUS_RELEASE's version, url, size and sha256 from pplus_release.ts's text (None if absent)."""
-    m = re.search(r"PPLUS_RELEASE\b[^=]*=\s*\{(.*?)\n\};", ts, re.S)
+def pinned_pplus(rs: str) -> dict | None:
+    """The pinned release's version, url, size and sha256 from pplus_release.rs's text (None if absent)."""
+    m = re.search(r"PPlusRelease\s*\{(.*?)\n\s*\}\)", rs, re.S)
     if not m:
         return None
     rel = {}
     for key in ("version", "url", "size", "sha256"):
-        f = re.search(rf'^\s*{key}:\s*"?([^",\n]+)"?,', m.group(1), re.M)
+        f = re.search(rf'^\s*{key}:\s*"?([^",\n]+?)"?(?:\.to_owned\(\))?,', m.group(1), re.M)
         if not f:
             return None
         rel[key] = f.group(1).strip()
@@ -1019,10 +1018,10 @@ def download_pplus(rel: dict, dest: Path) -> None:
 
 def seed_pplus_win(profile: Path) -> None:
     """Gives a Windows profile without P+ (new, or --fresh) the kept release zip (see above)."""
-    ts = SRC / PPLUS_RELEASE_TS
-    rel = pinned_pplus(ts.read_text(encoding="utf-8")) if ts.exists() else None
+    rs = SRC / PPLUS_RELEASE_RS
+    rel = pinned_pplus(rs.read_text(encoding="utf-8")) if rs.exists() else None
     if not rel:
-        say(f"warning: no PPLUS_RELEASE in {ts}: the launcher downloads P+ itself")
+        say(f"warning: no pinned P+ release in {rs}: the launcher downloads P+ itself")
         return
     try:
         if json.loads((profile / "netplay" / "pplus" / "pplus.json").read_text()).get("version") == rel["version"]:
@@ -1073,7 +1072,7 @@ fi
 """
 
 
-# A launcher keeps the games it downloads (Other Games and the mods, games.ts) in `<netplay>/games/<id>`:
+# A launcher keeps the games it downloads (Other Games and the mods, dolphin_games/src/games.rs) in `<netplay>/games/<id>`:
 # each game's release (installed.json), its launcher, card and save, 1-4 GB each. Every profile of every
 # stage uses one folder for them (SHARED_GAMES; the Mac's MAC_SHARED_GAMES), so a game is downloaded and
 # set up once, not by each new profile or stage. Two launchers that run at once see the same games; a
@@ -1410,7 +1409,9 @@ def win_build(args: argparse.Namespace) -> None:
     # 3. The game plugin.
     run([bash(), "./build.sh"], cwd=SRC / "game-code", log=log)
 
-    # 4. The launcher, packaged like a release (electron-builder's unpacked dir: no installer).
+    # 4. The launcher, packaged like a release (the install folder, no installer): the page, its
+    # bridge and the program, built by launcher/src-tauri/packaging/win/package.mjs. Version 0.1.0,
+    # the tree's own (the bundled Dolphin is 0.1.0-staging.<commit>, the same release).
     launcher = SRC / "launcher"
     lock = hashlib.sha256((launcher / "package-lock.json").read_bytes()).hexdigest()
     marker = launcher / "node_modules" / ".staging-lock"
@@ -1418,14 +1419,14 @@ def win_build(args: argparse.Namespace) -> None:
         run("npm ci --no-audit --no-fund", cwd=launcher, log=log, shell=True)
         marker.write_text(lock)
     run("npm run stage:plugin", cwd=launcher, log=log, shell=True)
-    run("npm run build", cwd=launcher, log=log, shell=True)
     stage_windows_dolphin(build / "Binaries", launcher / "release" / "dolphin", dsrc, sha, log,
                           vc_runtime_dir(build))
     shutil.rmtree(launcher / "release" / "build", ignore_errors=True)
-    run("npx electron-builder build --win dir --publish never", cwd=launcher, log=log, shell=True)
-    unpacked = launcher / "release" / "build" / "win-unpacked"
+    run("node src-tauri/packaging/win/package.mjs --build --folder --version 0.1.0", cwd=launcher, log=log,
+        shell=True, env=dict(os.environ, CARGO_TARGET_DIR=str(CARGO_TARGET)))
+    unpacked = launcher / "release" / "build" / "tauri" / "win-unpacked"
     if not (unpacked / "Brawl Online.exe").exists():
-        die(f"electron-builder made no {unpacked / 'Brawl Online.exe'}")
+        die(f"packaging made no {unpacked / 'Brawl Online.exe'}")
     win_stop(None)
     app = WIN / "app"
     shutil.rmtree(app, ignore_errors=True)
@@ -1916,6 +1917,8 @@ def mac_setup(_args: argparse.Namespace) -> None:
     mac(cfg, f"""mkdir -p {MAC_BIN}
 command -v node >/dev/null || {{ echo 'no Node: install 24 with nvm (nvm install 24)' >&2; exit 1; }}
 echo "node $(node -v)"
+command -v cargo >/dev/null || {{ echo 'no Rust: install it with rustup (https://rustup.rs)' >&2; exit 1; }}
+echo "$(cargo -V)"
 if ! command -v ccache >/dev/null || [ -f {MAC_BIN}/ccache ]; then
   printf '%s' {shlex.quote(CCACHE_SHIM)} > {MAC_BIN}/ccache && chmod +x {MAC_BIN}/ccache
   echo "ccache: pass-through shim in ~/code/brawlonline.net/brawl-staging/bin"
@@ -1985,19 +1988,21 @@ fi
 cd launcher
 lock=$(shasum -a 256 package-lock.json | cut -d' ' -f1)
 if [ "$(cat node_modules/.staging-lock 2>/dev/null)" != "$lock" ]; then
-  npm ci --no-audit --no-fund && node node_modules/electron/install.js && echo "$lock" > node_modules/.staging-lock
+  npm ci --no-audit --no-fund && echo "$lock" > node_modules/.staging-lock
 fi
 PPO_PLUGIN_PATH={h}/PPOnline.rel npm run stage:plugin
-npm run build
 unset MAC_SIGN_IDENTITY
-nice -n 10 ../.github/scripts/package-launcher-macos.sh {h}/out arm64
+# The page, its bridge and the program, as an ad-hoc signed app bundle (src-tauri/packaging/mac).
+rm -rf release/build/tauri-mac
+MACOSX_DEPLOYMENT_TARGET=11.0 CARGO_TARGET_DIR={h}/cache/tauri-target \\
+  nice -n 10 node src-tauri/packaging/mac/package.mjs --build --app-only --version 0.1.0 --out release/build/tauri-mac --arch arm64
 pkill -f '{MAC_PROC}' || true
 LSREG=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 for old in "{h}/app/Brawl Online.app" "{MAC_APP}"; do
   if [ -d "$old" ]; then "$LSREG" -u "$old" 2>/dev/null || true; rm -rf "$old"; fi
 done
 mkdir -p {h}/app
-ditto "release/build/mac-arm64/Brawl Online.app" "{MAC_APP}"
+ditto "release/build/tauri-mac/mac-arm64/Brawl Online.app" "{MAC_APP}"
 # Its staging settings inside it (applied however it is started), then re-signed ad hoc.
 printf '%s' {shlex.quote(staging_env_json(cfg, f"__HOME__/{MAC_DIR}/profiles/a"))}   | sed "s|__HOME__|$HOME|g" > "{MAC_APP}/Contents/Resources/staging-env.json"
 codesign --force --deep --sign - "{MAC_APP}"
@@ -2019,11 +2024,11 @@ def mac_run(args: argparse.Namespace) -> None:
         env["PPO_REMOTE_DEBUGGING_PORT"] = os.environ["PPO_REMOTE_DEBUGGING_PORT"]
     envs = " ".join(f"--env {shlex.quote(f'{k}={v}')}" for k, v in env.items() if k != "PPO_USER_DATA_DIR")
     # The P+ release the Mac's build pins (its src/ is the commit it was built from).
-    ts = subprocess.run([*mac_target(cfg), f'cat "{MAC_HOME}/src/{PPLUS_RELEASE_TS.as_posix()}"'],
+    rs = subprocess.run([*mac_target(cfg), f'cat "{MAC_HOME}/src/{PPLUS_RELEASE_RS.as_posix()}"'],
                         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60).stdout
-    rel = pinned_pplus(ts)
+    rel = pinned_pplus(rs)
     if not rel:
-        say("warning: no PPLUS_RELEASE in the Mac's src/: the launcher downloads P+ itself")
+        say("warning: no pinned P+ release in the Mac's src/: the launcher downloads P+ itself")
     def read(path: str) -> str:
         return subprocess.run([*mac_target(cfg), f'cat "{path}" 2>/dev/null || true'], capture_output=True,
                               text=True, encoding="utf-8", errors="replace", timeout=60).stdout

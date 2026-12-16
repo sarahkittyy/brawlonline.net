@@ -5,7 +5,7 @@
  * the decoders and the asset catalog, and PPLUS_PORTING.md for the rationale.
  */
 
-/** URL scheme the main process serves the asset cache on. */
+/** URL scheme the app serves the asset cache on. */
 export const GAME_ASSET_SCHEME = "game-asset";
 export const GAME_ASSET_BASE_URL = `${GAME_ASSET_SCHEME}://cache/`;
 

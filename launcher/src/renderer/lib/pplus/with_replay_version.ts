@@ -65,7 +65,7 @@ export async function ensureReplayRelease(
     const importFrom = ask.action === "import" ? ask.path : undefined;
     for (;;) {
       showWorking({ release, current, purpose, importing: importFrom != null });
-      const result = await window.electron.dolphin.preparePPlusRelease(release, importFrom, reason);
+      const result = await window.launcher.dolphin.preparePPlusRelease(release, importFrom, reason);
       void refreshPPlusVersions();
       if (result.ok) {
         closeReleaseDialog();

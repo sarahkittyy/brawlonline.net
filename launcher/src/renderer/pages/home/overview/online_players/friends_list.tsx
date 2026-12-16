@@ -389,7 +389,7 @@ const WatchPill = ({ game }: { game: LiveGameEntry }) => {
         onClick={(e) => {
           e.stopPropagation();
           setBusy(true);
-          const watch = () => window.electron.spectate.watch(uid, game.id);
+          const watch = () => window.launcher.spectate.watch(uid, game.id);
           // (a mod's game: its download first when the player hasn't it)
           void (
             game.build

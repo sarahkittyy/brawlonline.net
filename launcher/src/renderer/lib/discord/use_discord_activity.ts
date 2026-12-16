@@ -23,7 +23,7 @@ const LAUNCHER_STARTED_AT = Date.now();
 
 /**
  * Keeps the player's Discord activity (Settings > Social) up to date: built from the social stream
- * (searches, sets, rooms), the Dolphins' state and Spectate, and sent to the main process, which
+ * (searches, sets, rooms), the Dolphins' state and Spectate, and sent to the app, which
  * talks to the Discord app. Off: the activity is cleared.
  */
 export const useDiscordPresence = () => {
@@ -47,7 +47,7 @@ export const useDiscordPresence = () => {
     // again, every few seconds for nothing.
     let last = "";
     const poll = () => {
-      window.electron.discord
+      window.launcher.discord
         .gameState()
         .then((state) => {
           const text = JSON.stringify(state);
@@ -114,7 +114,7 @@ export const useDiscordPresence = () => {
     if (!enabled) {
       if (sent.current !== "") {
         sent.current = "";
-        window.electron.discord.setActivity(null).catch(log.warn);
+        window.launcher.discord.setActivity(null).catch(log.warn);
       }
       return;
     }
@@ -141,7 +141,7 @@ export const useDiscordPresence = () => {
     const json = JSON.stringify(activity);
     if (json !== sent.current) {
       sent.current = json;
-      window.electron.discord.setActivity(activity).catch(log.warn);
+      window.launcher.discord.setActivity(activity).catch(log.warn);
     }
   }, [enabled, game, queue, room, socialRoom, spectate, rank, showPlayers, buttons, user]);
 };

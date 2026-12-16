@@ -21,7 +21,7 @@ vi.mock("@/lib/hooks/use_toasts", () => ({
 let onSocialEvent: ((e: { type: string }) => void) | null = null;
 const sendBugReport = vi.fn(async () => ({ logsSent: true }));
 Object.assign(window, {
-  electron: {
+  launcher: {
     social: {
       onEvent: (fn: (e: { type: string }) => void) => {
         onSocialEvent = fn;

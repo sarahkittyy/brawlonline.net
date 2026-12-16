@@ -1,5 +1,5 @@
 /**
- * Build config for electron renderer process
+ * Build config for the launcher's page
  */
 
 import { EsbuildPlugin } from "esbuild-loader";
@@ -33,7 +33,7 @@ const configuration: webpack.Configuration = {
 
   mode: "production",
 
-  target: ["web", "electron-renderer"],
+  target: "web",
 
   stats: { assets: true },
 
@@ -66,6 +66,10 @@ const configuration: webpack.Configuration = {
             loader: "sass-loader",
             options: {
               api: "modern",
+              // Compressed output (production) starts a file whose CSS has a character past ASCII (user_name's
+              // "\200B") with a byte order mark; in style.css that mark sat before the file's first selector, so
+              // the rule matched nothing (names lost their gap, the flag touched the name).
+              sassOptions: { charset: false },
             },
           },
         ],
@@ -80,6 +84,7 @@ const configuration: webpack.Configuration = {
             loader: "sass-loader",
             options: {
               api: "modern",
+              sassOptions: { charset: false },
             },
           },
         ],
@@ -152,14 +157,6 @@ const configuration: webpack.Configuration = {
       },
       isBrowser: false,
       isDevelopment,
-    }),
-
-    // A blank file:// page whose localStorage the launcher moves to app://launcher once (main/app_scheme.ts).
-    new HtmlWebpackPlugin({
-      filename: "storage.html",
-      templateContent: "<!DOCTYPE html><html><head><meta charset=utf-8></head><body></body></html>",
-      inject: false,
-      minify: false,
     }),
 
     new I18nextAutoKeyEmitPlugin({

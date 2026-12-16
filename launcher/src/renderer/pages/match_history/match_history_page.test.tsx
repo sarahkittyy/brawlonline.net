@@ -9,7 +9,7 @@ import type { MatchHistoryItem } from "@/services/backend/types";
 import { MatchRow } from "./match_history_page";
 import { condenseRoomRuns } from "./room_runs";
 
-// The replays cell reads the replay folders from the settings store, which loads window.electron's settings.
+// The replays cell reads the replay folders from the settings store, which loads window.launcher's settings.
 vi.mock("@/lib/hooks/use_settings", () => {
   const state = { settings: { rootSlpPath: "", extraSlpPaths: [] as string[] } };
   const useSettings = Object.assign((select: (s: typeof state) => unknown) => select(state), { getState: () => state });

@@ -1,6 +1,6 @@
 /**
  * Settings > Clips > Manual Clip Hotkey: the buttons that clip the last 20 seconds when pressed
- * together in game (replays/highlights/lrz_clips.ts finds the presses in the replay's pads, after
+ * together in game (src-tauri/crates/replays/src/highlights/lrz_clips.rs finds the presses in the replay's pads, after
  * the game). L+R+Z until the player sets another.
  *
  * The setting keeps every hotkey the player has set, with when it was set: a replay is searched

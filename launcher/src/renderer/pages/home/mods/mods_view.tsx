@@ -834,7 +834,7 @@ const PublicRoomsBlock = ({
     if (!root || !checkRoomCards) {
       return;
     }
-    // The sizes: each game whose card is not the room's, asked once (the main process compares
+    // The sizes: each game whose card is not the room's, asked once (the app compares
     // them with the room card's listing, as the SD card question at a join does).
     const need = match.choices.filter(
       (b) => b.sdPath && b.parts?.sdCard !== root && checks[cardCheckKey(root, b)] === undefined,

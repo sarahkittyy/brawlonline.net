@@ -1,6 +1,6 @@
 import CloseIcon from "@mui/icons-material/Close";
 import LibraryAddOutlinedIcon from "@mui/icons-material/LibraryAddOutlined";
-import type { OpenDialogOptions } from "electron";
+import type { OpenDialogOptions } from "main/types";
 
 import { MultiPathInputMessages as Messages } from "@/components/multi_path_input/multi_path_input.messages";
 import { useSettings } from "@/lib/hooks/use_settings";
@@ -10,7 +10,7 @@ import { SettingButton, SettingNote, SettingRow } from "../settings_kit";
 import styles from "./extra_replay_folders.module.css";
 import { ReplaySettingsMessages } from "./replay_settings.messages";
 
-const { isSubdirectory } = window.electron.utils;
+const { isSubdirectory } = window.launcher.utils;
 
 type ExtraReplayFoldersProps = {
   updatePaths: (paths: string[]) => void;
@@ -37,7 +37,7 @@ export const ExtraReplayFolders = ({ paths, updatePaths, options }: ExtraReplayF
   };
 
   const onAddClick = async () => {
-    const result = await window.electron.common.showOpenDialog({ properties: ["openFile"], ...options });
+    const result = await window.launcher.common.showOpenDialog({ properties: ["openFile"], ...options });
     if (result.canceled || result.filePaths.length === 0) {
       return;
     }
