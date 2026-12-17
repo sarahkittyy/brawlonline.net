@@ -237,7 +237,22 @@ bundled) ppo_use_bundle=1 ;;
   ;;
 esac
 if [ -n "$ppo_use_bundle" ] && [ -e "$ppo_bundle/$ppo_webkit" ]; then
-  LD_LIBRARY_PATH=$ppo_bundle:$ppo_bundle/gdk-pixbuf-2.0/2.10.0/loaders\${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+  # The copy's fallbacks (FALLBACK): each one's folder, last, only when the system has no such library
+  # (asked before LD_LIBRARY_PATH names the copy, whose libraries grep would load).
+  ppo_fallback=
+  ppo_ldconfig=$(PATH="$PATH:/sbin:/usr/sbin" ldconfig -p 2>/dev/null)
+  for ppo_lib in "$ppo_bundle"/fallback/*; do
+    [ -d "$ppo_lib" ] || continue
+    ppo_name=\${ppo_lib##*/}
+    if printf '%s\\n' "$ppo_ldconfig" | grep -F "$ppo_name (" | grep -q "${LDCONFIG_ARCH}"; then continue; fi
+    ppo_found=
+    for ppo_sys in /lib/${TRIPLET} /usr/lib/${TRIPLET} /lib64 /usr/lib64 /usr/lib; do
+      if [ -e "$ppo_sys/$ppo_name" ]; then ppo_found=1; break; fi
+    done
+    [ -n "$ppo_found" ] || ppo_fallback=$ppo_fallback:$ppo_lib
+  done
+  unset ppo_ldconfig ppo_lib ppo_name ppo_found ppo_sys
+  LD_LIBRARY_PATH=$ppo_bundle:$ppo_bundle/gdk-pixbuf-2.0/2.10.0/loaders\${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}$ppo_fallback
   GIO_MODULE_DIR=$ppo_bundle/gio/modules
   GDK_PIXBUF_MODULE_FILE=$ppo_bundle/gdk-pixbuf-2.0/2.10.0/loaders.cache
   GSETTINGS_SCHEMA_DIR=$ppo_bundle/glib-2.0/schemas\${GSETTINGS_SCHEMA_DIR:+:$GSETTINGS_SCHEMA_DIR}
@@ -253,7 +268,7 @@ if [ -n "$ppo_use_bundle" ] && [ -e "$ppo_bundle/$ppo_webkit" ]; then
 elif [ -n "$ppo_use_bundle" ]; then
   ppo_fail "Brawl Online needs WebKitGTK 4.1 ($ppo_webkit), which this system does not have. Install it with your system's package manager: libwebkit2gtk-4.1-0 (Ubuntu, Debian), webkit2gtk4.1 (Fedora), webkit2gtk-4.1 (Arch)."
 fi
-unset ppo_glibc ppo_webkit ppo_bundle ppo_use_bundle
+unset ppo_glibc ppo_webkit ppo_bundle ppo_use_bundle ppo_fallback
 `;
 }
 
@@ -305,6 +320,12 @@ const EXCLUDED = new Set(
   libsystemd.so.0 libdbus-1.so.3`.split(/\s+/),
 );
 const EXCLUDED_PATTERNS = [/^libxcb-(dri2|dri3|glx|present|sync|xfixes|randr)\.so/, /^libLLVM/, /^libdrm_/, /^libnvidia/, /^libgallium/, /^libEGL_/, /^libGLX_/];
+// Of those, the ones the copy needs (elf: libdw, which GStreamer needs; zstd: libdw and libtiff) that a
+// system can still lack: NixOS's appimage-run has neither (nixpkgs' build-support/appimage library list;
+// "libelf.so.1: cannot open shared object file" at start, launcher 0.2.57). They are copied too, each in
+// fallback/<name>/, a folder the wrapper adds after everything else in LD_LIBRARY_PATH only when the system
+// has no such library (ldconfig, else the usual folders): a system that has one keeps its own for its Mesa.
+const FALLBACK = new Set(["libelf.so.1", "libzstd.so.1"]);
 
 // The GStreamer plugins WebKit plays the page's sounds with (the chat and invite sounds are WAV files,
 // played by <audio>, and Web Audio): playbin and its decoders, the audio sinks (PulseAudio, which
@@ -417,15 +438,23 @@ function bundleWebKit() {
   }
   // The libraries all of them need.
   const libraries = new Map();
+  const fallbacks = new Map();
   for (const root of roots) {
     for (const { name, file } of neededLibraries(root)) {
-      if (!excluded(name) && !libraries.has(name)) {
-        libraries.set(name, file);
+      if (!excluded(name)) {
+        libraries.set(name, libraries.get(name) ?? file);
+      } else if (FALLBACK.has(name)) {
+        fallbacks.set(name, fallbacks.get(name) ?? file);
       }
     }
   }
   for (const [name, file] of libraries) {
     fs.copyFileSync(fs.realpathSync(file), path.join(target, name));
+  }
+  for (const [name, file] of fallbacks) {
+    fs.mkdirSync(path.join(target, "fallback", name), { recursive: true });
+    fs.copyFileSync(fs.realpathSync(file), path.join(target, "fallback", name, name));
+    log(`fallback: ${name}`);
   }
   // The helper programs' folder, rewritten in every copied file that names it.
   const from = Buffer.from(`/usr/lib/${TRIPLET}/webkit2gtk-4.1`);

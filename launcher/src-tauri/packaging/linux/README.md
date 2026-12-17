@@ -65,7 +65,13 @@ The copy is the build machine's WebKitGTK (CI: Ubuntu 24.04) with what it needs,
 system has and must be its own: the AppImage project's excludelist (glibc, libstdc++, GL, EGL, X11,
 libxcb, Wayland's client, ALSA, fontconfig, freetype, harfbuzz, ...) and what the system's Mesa or
 NVIDIA driver loads (LLVM, xcb's DRI, GLX, Present, Sync, XFixes and RandR libraries, zstd, elf,
-the DRM helpers), plus libudev, libsystemd and libdbus-1. Cairo's xcb-render and xcb-shm and
+the DRM helpers), plus libudev, libsystemd and libdbus-1. Of those, the copy needs libelf (libdw, which
+GStreamer needs) and libzstd (libdw, libtiff), which NixOS's `appimage-run` lacks (its library list is
+the excludelist's, which has neither); the launcher stopped there at start ("libelf.so.1: cannot open
+shared object file", 0.2.57). So the two are copied as well, each in `fallback/<name>/`, a folder the
+wrapper adds at the end of `LD_LIBRARY_PATH` only when the system has no such library (`ldconfig -p`,
+else `/lib/<triplet>`, `/usr/lib/<triplet>`, `/lib64`, `/usr/lib64`, `/usr/lib`); elsewhere the system's
+are loaded, as its Mesa wants. Cairo's xcb-render and xcb-shm and
 Wayland's server, cursor and EGL libraries are copied (containers without GTK lacked them). Bare
 containers also lack excludelist libraries every desktop has (libgpg-error, libcom_err, libGLESv2,
 CA certificates); the tests below install them. About 220 MB unpacked, 117 libraries (WebKit 98 MB,
@@ -188,6 +194,12 @@ staging's accounts server where a sign-in was needed:
 - updates from a local feed (`PPO_UPDATES_URL`): an installed 0.2.48 to 0.2.49 (the file name
   kept, its content the feed's; "Auto-update succeeded: version 0.2.49" 5 s later on the same
   profile), and 0.2.51 to 0.2.52 (the new launcher up 0.15 s after "Installing the update").
+
+NixOS (2026-12-17, NixOS-WSL 2611.7.3, nixpkgs' `appimage-run`, test mode with the page probe): 0.2.57
+as released stopped with "libelf.so.1: cannot open shared object file"; 0.2.57's program, page and
+Dolphin packaged with the fallbacks loaded the page (the sign-in page, a WAV decoded) with both
+fallbacks' folders in `LD_LIBRARY_PATH` and their libraries loaded. The same AppImage on Ubuntu 24.04
+with `PPO_WEBKIT=bundled` added neither folder and loaded the system's libelf and libzstd.
 
 Not tried: a Steam Deck, a real GPU (NVIDIA or Mesa), a Wayland desktop, KDE.
 
