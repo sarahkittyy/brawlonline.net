@@ -23,8 +23,9 @@ class GCMemcardDirectory : public MemoryCardBase
 {
 public:
   // A whole-machine session's card (`session`, docs/design/brawl-mods.md §6.5) is written to
-  // `directory` only when the session ends, and only with `write_back` (the player who booted the
-  // game); nothing is written while the game runs, since rollbacks rewrite the card's past.
+  // `directory` only with `write_back` (the player who booted the game): a save the game changed
+  // once the card has had no writes for a second (SessionWriteBack), and the whole card when the
+  // session ends. The card itself never changes for it (its state is the same on every machine).
   // `write_back_directory`: the write-back goes there instead, each save to the file of its name in
   // it (a lobby's host whose card started from a copy of its store's files, room-lobby.md).
   GCMemcardDirectory(std::string directory, ExpansionInterface::Slot slot,
@@ -54,6 +55,14 @@ private:
   s32 DirectoryWrite(u32 dest_address, u32 length, const u8* src_address);
   inline void SyncSaves();
   bool SetUsedBlocks(int save_index);
+  // A session card with write-back, while the session runs: each save the game changed goes to its
+  // file in the store (bug report #780: a session's saves were lost when Dolphin did not end
+  // normally). The saves are copied under the card's lock and written outside it; nothing of the
+  // card's state changes, so its state stays the same as every other player's.
+  void SessionWriteBack();
+  // The file a session save at `index` goes back to: the one it was loaded from (in the write-back
+  // folder when there is one), else the one SessionWriteBack made for it.
+  std::string SessionTarget(size_t index) const;
 
   u32 m_game_id;
   s32 m_last_block;
@@ -75,6 +84,16 @@ private:
   // (the image digest the players vouch with, bug report #128) and a path a peer sent is never
   // used; the paths are put back for the write-back when the session ends.
   std::vector<std::string> m_session_files;
+  // SessionWriteBack's own record, per index of a save it wrote: the file, the save it was (game
+  // code, maker and file name) and a hash of what it holds. The flush thread's alone until the
+  // destructor (after the thread ends) hands the files to the last write-back.
+  struct WrittenSave
+  {
+    std::string file;
+    std::string identity;
+    u64 hash = 0;
+  };
+  std::vector<WrittenSave> m_written;
   Common::Event m_flush_trigger;
   std::mutex m_write_mutex;
   Common::Flag m_exiting;

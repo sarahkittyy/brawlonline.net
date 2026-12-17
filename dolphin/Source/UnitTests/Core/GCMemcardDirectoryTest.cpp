@@ -4,13 +4,16 @@
 // A whole-machine session's GameCube memory card (GCMemcardDirectory with `session`,
 // docs/design/brawl-mods.md §6.5): its state is the same bytes on every player's machine, whatever
 // folder each card is in (the image digest the players vouch with, bug report #128), and the
-// player who booted the game still writes the saves back to the files they came from.
+// player who booted the game still writes the saves back to the files they came from, while the
+// session runs too (bug report #780).
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstring>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -166,4 +169,60 @@ TEST_F(GCMemcardDirectoryTest, HostWritesBackToItsOwnFiles)
   EXPECT_EQ(Common::DoFileSearch(m_joiner, ".gci").size(), 1u);
   ASSERT_TRUE(File::ReadFileToString(joiner_file, saved));
   EXPECT_EQ(static_cast<u8>(saved[Memcard::DENTRY_SIZE]), 0x22);
+}
+
+// Bug report #780: a host's session card went back to its store only when Dolphin ended normally,
+// so a crash or a stuck Stop lost the whole session's saves. A save the game changed now goes back
+// a second after the card's last write, while the session runs; the card's state does not change
+// for it (the same bytes as a joiner's), and a joiner's card writes nothing.
+TEST_F(GCMemcardDirectoryTest, HostWritesBackWhileTheSessionRuns)
+{
+  const std::string store = m_dir + "/Users/host/Saves/0123456789abcdef/GC/";
+  const std::string store_file = WriteSave(m_host, 0x11);  // the store's save
+  const std::string session = m_dir + "/Users/host/GC/Session/";
+  ASSERT_TRUE(File::CreateFullPath(session));
+  const std::string session_file = WriteSave(session, 0x11);  // its copy the session plays
+  const std::string joiner_file = WriteSave(m_joiner, 0x22);
+
+  GCMemcardDirectory host(session, ExpansionInterface::Slot::A, Header(), GameId(), true, true,
+                          store);
+  GCMemcardDirectory joiner(m_joiner, ExpansionInterface::Slot::A, Header(), GameId(), true,
+                            false);
+  LoadState(joiner, SaveState(host));
+
+  // The game writes the save's first block whole (the card flushes after a whole block).
+  std::array<u8, WRITE_SIZE> data;
+  data.fill(0x33);
+  for (u32 off = 0; off < Memcard::BLOCK_SIZE; off += WRITE_SIZE)
+  {
+    host.Write(FIRST_SAVE_ADDRESS + off, WRITE_SIZE, data.data());
+    joiner.Write(FIRST_SAVE_ADDRESS + off, WRITE_SIZE, data.data());
+  }
+  const std::vector<u8> before = SaveState(host);
+
+  std::string saved;
+  for (int i = 0; i < 50; ++i)
+  {
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    if (File::ReadFileToString(store_file, saved) &&
+        saved.size() == Memcard::DENTRY_SIZE + SAVE_BLOCKS * Memcard::BLOCK_SIZE &&
+        static_cast<u8>(saved[Memcard::DENTRY_SIZE]) == 0x33)
+    {
+      break;
+    }
+  }
+  // The store's file has the session's save, the card still running; the session's copy and the
+  // joiner's own file are as they were, and nothing else was written.
+  ASSERT_EQ(saved.size(), Memcard::DENTRY_SIZE + SAVE_BLOCKS * Memcard::BLOCK_SIZE);
+  EXPECT_EQ(static_cast<u8>(saved[Memcard::DENTRY_SIZE]), 0x33);
+  EXPECT_EQ(static_cast<u8>(saved[Memcard::DENTRY_SIZE + Memcard::BLOCK_SIZE]), 0x11);
+  EXPECT_EQ(Common::DoFileSearch(store, ".gci").size(), 1u);
+  EXPECT_EQ(Common::DoFileSearch(store, ".writing").size(), 0u);
+  ASSERT_TRUE(File::ReadFileToString(session_file, saved));
+  EXPECT_EQ(static_cast<u8>(saved[Memcard::DENTRY_SIZE]), 0x11);
+  ASSERT_TRUE(File::ReadFileToString(joiner_file, saved));
+  EXPECT_EQ(static_cast<u8>(saved[Memcard::DENTRY_SIZE]), 0x22);
+
+  EXPECT_EQ(SaveState(host), before);
+  EXPECT_EQ(SaveState(joiner), before);
 }

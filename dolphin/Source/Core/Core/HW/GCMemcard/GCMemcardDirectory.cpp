@@ -13,6 +13,7 @@
 #include <vector>
 
 #include <fmt/format.h>
+#include <xxhash.h>
 
 #include "Common/Assert.h"
 #include "Common/ChunkFile.h"
@@ -270,7 +271,8 @@ GCMemcardDirectory::GCMemcardDirectory(std::string directory, ExpansionInterface
 
 void GCMemcardDirectory::FlushThread()
 {
-  if (m_session || !Config::Get(Config::SESSION_SAVE_DATA_WRITABLE))
+  // A session's card: only the one written back, and then by SessionWriteBack (bug report #780).
+  if (m_session ? !m_session_write_back : !Config::Get(Config::SESSION_SAVE_DATA_WRITABLE))
   {
     return;
   }
@@ -292,7 +294,120 @@ void GCMemcardDirectory::FlushThread()
         return;
     }
 
-    FlushToFile();
+    if (m_session)
+      SessionWriteBack();
+    else
+      FlushToFile();
+  }
+}
+
+// Which save a directory entry is: its game code, maker and file name.
+static std::string SaveIdentity(const Memcard::DEntry& entry)
+{
+  std::string id(reinterpret_cast<const char*>(entry.m_gamecode.data()), entry.m_gamecode.size());
+  id.append(reinterpret_cast<const char*>(entry.m_makercode.data()), entry.m_makercode.size());
+  id.append(reinterpret_cast<const char*>(entry.m_filename.data()), entry.m_filename.size());
+  return id;
+}
+
+std::string GCMemcardDirectory::SessionTarget(size_t index) const
+{
+  if (index < m_session_files.size() && !m_session_files[index].empty())
+  {
+    return m_write_back_directory.empty() ?
+               m_session_files[index] :
+               m_write_back_directory + PathToFileName(m_session_files[index]);
+  }
+  return index < m_written.size() ? m_written[index].file : std::string();
+}
+
+void GCMemcardDirectory::SessionWriteBack()
+{
+  // The saves the game changed (m_dirty: a session card never clears it), copied whole. The flush
+  // comes a second after the card's last write, past any rollback, so what the card holds by then
+  // is the session's own (a write a rollback took back is not in it any more).
+  struct Copy
+  {
+    size_t index;
+    std::string identity;
+    std::string default_name;
+    std::vector<u8> bytes;
+  };
+  std::vector<Copy> copies;
+  {
+    std::unique_lock l(m_write_mutex);
+    const bool shift_jis = m_hdr.IsShiftJIS();
+    for (size_t i = 0; i < m_saves.size(); ++i)
+    {
+      const Memcard::GCIFile& save = m_saves[i];
+      if (!save.m_dirty ||
+          save.m_gci_header.m_gamecode == Memcard::DEntry::UNINITIALIZED_GAMECODE ||
+          save.m_save_data.empty() || save.m_save_data.size() != save.m_gci_header.m_block_count)
+      {
+        continue;
+      }
+      Copy c{i, SaveIdentity(save.m_gci_header),
+             GenerateDefaultGCIFilename(save.m_gci_header, shift_jis), {}};
+      const auto* header = reinterpret_cast<const u8*>(&save.m_gci_header);
+      c.bytes.reserve(Memcard::DENTRY_SIZE + save.m_save_data.size() * Memcard::BLOCK_SIZE);
+      c.bytes.insert(c.bytes.end(), header, header + Memcard::DENTRY_SIZE);
+      for (const Memcard::GCMBlock& block : save.m_save_data)
+        c.bytes.insert(c.bytes.end(), block.m_block.begin(), block.m_block.end());
+      copies.push_back(std::move(c));
+    }
+  }
+
+  const std::string& folder =
+      m_write_back_directory.empty() ? m_save_directory : m_write_back_directory;
+  for (Copy& c : copies)
+  {
+    if (m_written.size() <= c.index)
+      m_written.resize(c.index + 1);
+    WrittenSave& written = m_written[c.index];
+    const u64 hash = XXH3_64bits(c.bytes.data(), c.bytes.size());
+    std::string file;
+    if (c.index < m_session_files.size() && !m_session_files[c.index].empty())
+    {
+      file = SessionTarget(c.index);
+    }
+    else
+    {
+      // A save the session made. Another save at this index before it (deleted since): its file
+      // goes as the last write-back would take a deleted save's, to .deleted.
+      if (!written.file.empty() && written.identity != c.identity)
+      {
+        File::Rename(written.file, written.file + ".deleted");
+        written = {};
+      }
+      file = written.file;
+      if (file.empty())
+      {
+        file = folder + c.default_name;
+        for (int j = 0; File::Exists(file) && j < 10; ++j)
+          file.insert(file.end() - 4, '0');
+      }
+    }
+    if (written.file == file && written.identity == c.identity && written.hash == hash)
+      continue;
+    // Whole or not at all: a Dolphin that stops in the middle leaves the store's file as it was.
+    const std::string temp = file + ".writing";
+    bool ok = false;
+    {
+      File::IOFile out(temp, "wb");
+      ok = out && out.WriteBytes(c.bytes.data(), c.bytes.size()) && out.IsGood();
+    }
+    if (ok && File::Rename(temp, file))
+    {
+      written = {file, c.identity, hash};
+      INFO_LOG_FMT(EXPANSIONINTERFACE, "Memory card {}: wrote {} back while the session runs",
+                   m_card_slot, file);
+    }
+    else
+    {
+      File::Delete(temp, File::IfAbsentBehavior::NoConsoleWarning);
+      ERROR_LOG_FMT(EXPANSIONINTERFACE, "Memory card {}: could not write {} back", m_card_slot,
+                    file);
+    }
   }
 }
 
@@ -314,6 +429,21 @@ GCMemcardDirectory::~GCMemcardDirectory()
       m_saves[i].m_filename = m_write_back_directory.empty() || m_session_files[i].empty() ?
                                   m_session_files[i] :
                                   m_write_back_directory + PathToFileName(m_session_files[i]);
+    }
+    // A save the session made that SessionWriteBack wrote already: the same file again (a deleted
+    // one goes to .deleted from there), not a second file of its name.
+    for (size_t i = m_session_files.size(); i < m_saves.size() && i < m_written.size(); ++i)
+    {
+      if (m_written[i].file.empty())
+        continue;
+      if (m_saves[i].m_gci_header.m_gamecode != Memcard::DEntry::UNINITIALIZED_GAMECODE &&
+          SaveIdentity(m_saves[i].m_gci_header) != m_written[i].identity)
+      {
+        // Another save at its index since: that one's file goes, this one gets its own.
+        File::Rename(m_written[i].file, m_written[i].file + ".deleted");
+        continue;
+      }
+      m_saves[i].m_filename = m_written[i].file;
     }
   }
   if (!m_session || m_session_write_back)
