@@ -20,6 +20,7 @@
 //! A launcher running from a read-only place (the DMG, or App Translocation of a quarantined app
 //! left in Downloads) is refused with Squirrel's words, as Squirrel refuses it.
 
+use ppo_common::fs_stat::PathStat as _;
 use super::rules::CodedError;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -153,7 +154,7 @@ pub fn stage(zip: &Path, cache_dir: &Path, target: &Path) -> Result<Staged, Code
     // Whatever an earlier run left there (a staged update never installed) goes.
     let _ = std::fs::remove_dir_all(&installing);
     let dir = installing.join(format!("update.{}", std::process::id()));
-    std::fs::create_dir_all(&dir).map_err(|e| error(format!("Could not make {}: {e}", dir.display())))?;
+    ppo_common::fs_stat::create_dir_all(&dir).map_err(|e| error(format!("Could not make {}: {e}", dir.display())))?;
     let out = Command::new("/usr/bin/ditto")
         .args(["-x", "-k"])
         .arg(zip)
@@ -167,7 +168,7 @@ pub fn stage(zip: &Path, cache_dir: &Path, target: &Path) -> Result<Staged, Code
         .map_err(|e| error(format!("Could not read {}: {e}", dir.display())))?
         .flatten()
         .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "app") && path.is_dir())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "app") && path.fs_is_dir())
         .collect();
     let [app] = apps.as_slice() else {
         return Err(error(format!("Could not find an application bundle in {} ({} found)", zip.display(), apps.len())));

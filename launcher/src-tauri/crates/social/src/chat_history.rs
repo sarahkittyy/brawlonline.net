@@ -426,7 +426,7 @@ fn chunk_numbers(dir: &Path) -> Vec<u64> {
 
 fn read_player(dir: &Path, players: &Mutex<HashMap<PathBuf, String>>) -> Option<Value> {
     let file = dir.join(PLAYER_FILE);
-    if fs::metadata(&file).ok()?.len() > MAX_PLAYER_BYTES {
+    if ppo_common::fs_stat::metadata(&file).ok()?.len() > MAX_PLAYER_BYTES {
         return None;
     }
     let v: Value = serde_json::from_str(&read_utf8(&file).ok()?).ok()?;
@@ -435,7 +435,7 @@ fn read_player(dir: &Path, players: &Mutex<HashMap<PathBuf, String>>) -> Option<
 }
 
 fn read_chunk(file: &Path) -> Vec<ChatLine> {
-    let Ok(st) = fs::metadata(file) else {
+    let Ok(st) = ppo_common::fs_stat::metadata(file) else {
         return Vec::new();
     };
     if st.len() > MAX_READ_BYTES {
@@ -458,7 +458,7 @@ impl Disk {
                     for n in chunk_numbers(&dir) {
                         let file = dir.join(chunk_name(n));
                         // Else: gone meanwhile.
-                        if let Ok(st) = fs::metadata(&file) {
+                        if let Ok(st) = ppo_common::fs_stat::metadata(&file) {
                             chunks.insert(file.clone(), Chunk { file, bytes: st.len(), newest: mtime_ms(&st) });
                         }
                     }
@@ -484,7 +484,7 @@ impl Disk {
             n += 1;
             file = dir.join(chunk_name(n));
         }
-        fs::create_dir_all(dir)?;
+        ppo_common::fs_stat::create_dir_all(dir)?;
         fs::OpenOptions::new().append(true).create(true).open(&file)?.write_all(data.as_bytes())?;
         self.current.insert(dir.to_path_buf(), n);
         let now = (self.now)();

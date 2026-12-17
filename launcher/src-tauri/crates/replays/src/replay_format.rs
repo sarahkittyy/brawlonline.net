@@ -11,6 +11,7 @@
 //! The indexer stores Slippi's `ParsedFileInfo` shape (GameStartType/MetadataType); ours fills the
 //! fields the browser and the database use.
 
+use ppo_common::fs_stat::PathStat as _;
 use crate::js::{self, Json};
 use ppo_common::js_date;
 use ppo_common::node_error::NodeError as NodeFsError;
@@ -464,12 +465,12 @@ pub fn read_replay_header(full_path: &str) -> Result<ReplayHeaderInfo, ReplayRea
         Ok(file) => file,
         // A folder: Node opens it. On Windows it then has no bytes (not a replay); elsewhere the
         // read fails (below).
-        Err(_) if cfg!(windows) && std::path::Path::new(full_path).is_dir() => {
+        Err(_) if cfg!(windows) && std::path::Path::new(full_path).fs_is_dir() => {
             return Ok(parse_replay_header(&[], &[], 0)?);
         }
         Err(e) => return Err(NodeFsError::from_io(&e, "open", full_path).into()),
     };
-    let size = file.metadata().map_err(|e| NodeFsError::from_io_call(&e, "fstat"))?.len();
+    let size = ppo_common::fs_stat::file_len(&file).map_err(|e| NodeFsError::from_io_call(&e, "fstat"))?;
     if size > MAX_FILE_SIZE {
         return Err(ReplayFormatError("the file is too large to be a replay".into()).into());
     }
@@ -632,7 +633,7 @@ pub fn read_replay_file_info(folder: &str, filename: &str) -> ReplayFileInfo {
     let full_path = node_path::join(&[folder, filename]);
     let mut size_bytes = 0;
     let mut birth_time: Option<String> = None;
-    if let Ok(info) = std::fs::metadata(&full_path) {
+    if let Ok(info) = ppo_common::fs_stat::metadata(&full_path) {
         // (Node rounds the time to a whole millisecond for `birthtime`. Where the file system has no
         // creation time, libuv gives 0: 1970.)
         let created = info.created().map(ppo_common::node_fs::time_ms).unwrap_or(0.0);

@@ -19,7 +19,7 @@ use std::path::Path;
 
 /// `statSync(src).isDirectory() || statSync(src).size < 64 * 1024 * 1024`, false when it throws.
 fn filter(src: &Path) -> bool {
-    fs::metadata(src).is_ok_and(|m| m.is_dir() || m.len() < 64 * 1024 * 1024)
+    ppo_common::fs_stat::metadata(src).is_ok_and(|m| m.is_dir() || m.len() < 64 * 1024 * 1024)
 }
 
 /// The copy, off the runtime's threads.
@@ -38,7 +38,7 @@ pub fn copy_nand_sync(src: &Path, dest: &Path) -> Result<(), NodeError> {
     }
     lstat(src)?;
     if let Some(parent) = dest.parent() {
-        if !parent.as_os_str().is_empty() && fs::metadata(parent).is_err() {
+        if !parent.as_os_str().is_empty() && ppo_common::fs_stat::metadata(parent).is_err() {
             ppo_dolphin_base::node_fs::mkdir_recursive_sync(&parent.to_string_lossy())
                 .map_err(|err| NodeError::with_code(err.code.unwrap_or(""), err.message))?;
         }
@@ -47,7 +47,7 @@ pub fn copy_nand_sync(src: &Path, dest: &Path) -> Result<(), NodeError> {
 }
 
 fn lstat(path: &Path) -> Result<fs::Metadata, NodeError> {
-    fs::symlink_metadata(path).map_err(|err| NodeError::from_io(&err, "lstat", path))
+    ppo_common::fs_stat::symlink_metadata(path).map_err(|err| NodeError::from_io(&err, "lstat", path))
 }
 
 /// `getStatsForCopy` with nothing at `dest`.
@@ -83,7 +83,7 @@ fn copy_item(src: &Path, dest: &Path) -> Result<(), NodeError> {
 /// `chmod(dest, srcStat.mode)`: on Windows libuv's chmod sets or clears the read-only attribute by
 /// the write bit, which libuv's stat gives a file or folder without that attribute.
 fn set_dest_mode(dest: &Path, src_stat: &fs::Metadata) -> Result<(), NodeError> {
-    let mut permissions = fs::metadata(dest).map_err(|err| NodeError::from_io(&err, "chmod", dest))?.permissions();
+    let mut permissions = ppo_common::fs_stat::metadata(dest).map_err(|err| NodeError::from_io(&err, "chmod", dest))?.permissions();
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -136,7 +136,7 @@ fn symlink(target: &str, dest: &Path) -> Result<(), NodeError> {
     const ERROR_INVALID_PARAMETER: i32 = 87;
     let dest_text = dest.to_string_lossy();
     let absolute_target = node_path::resolve(&[&dest_text, "..", target]);
-    let dir = fs::metadata(&absolute_target).is_ok_and(|m| m.is_dir());
+    let dir = ppo_common::fs_stat::metadata(&absolute_target).is_ok_and(|m| m.is_dir());
     let target = if node_path::is_absolute(target) { to_namespaced_path(target) } else { target.replace('/', "\\") };
     let wide = |s: &std::ffi::OsStr| s.encode_wide().chain(Some(0)).collect::<Vec<u16>>();
     let (wide_target, wide_dest) = (wide(std::ffi::OsStr::new(&target)), wide(dest.as_os_str()));

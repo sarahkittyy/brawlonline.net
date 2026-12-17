@@ -412,7 +412,7 @@ pub async fn link_brawl_save(nand: &str, netplay_nand: &str) -> EmissaryResult<b
     let link = brawl_save_dir(nand);
     remove_tree(&link).await?;
     let parent = node_path::dirname(&link);
-    tokio::fs::create_dir_all(&parent).await.map_err(|e| EmissaryError::io(&e, "mkdir", &parent))?;
+    ppo_common::fs_stat::create_dir_all_async(&parent).await.map_err(|e| EmissaryError::io(&e, "mkdir", &parent))?;
     fsx::symlink_junction(&own, &link).await?;
     Ok(true)
 }
@@ -436,7 +436,7 @@ pub async fn unlink_shared(user_data: &str) -> EmissaryResult<()> {
 /// kept), the shader caches when Play's are newer (no pipelines compiled again), and Play's HD
 /// texture packs (a link). prepare_emissary_launch then does the rest, as for Play.
 pub async fn seed_playback_user_data(play_user_data: &str, user_data: &str) -> EmissaryResult<()> {
-    tokio::fs::create_dir_all(user_data).await.map_err(|e| EmissaryError::io(&e, "mkdir", user_data))?;
+    ppo_common::fs_stat::create_dir_all_async(user_data).await.map_err(|e| EmissaryError::io(&e, "mkdir", user_data))?;
     if let Ok(config) = tokio::fs::read(node_path::join(&[play_user_data, "Config.toml"])).await {
         // (Read as UTF-8 text and written back: an invalid byte becomes U+FFFD.)
         let to = node_path::join(&[user_data, "Config.toml"]);
@@ -453,12 +453,12 @@ pub async fn seed_playback_user_data(play_user_data: &str, user_data: &str) -> E
     for name in names {
         let from = node_path::join(&[&cache, &name]);
         let to = node_path::join(&[user_data, "Cache", &name]);
-        let a = tokio::fs::metadata(&from).await.ok();
-        let b = tokio::fs::metadata(&to).await.ok();
+        let a = ppo_common::fs_stat::metadata_async(&from).await.ok();
+        let b = ppo_common::fs_stat::metadata_async(&to).await.ok();
         if let Some(a) = a.filter(|a| a.is_file()) {
             if b.as_ref().is_none_or(|b| fsx::mtime_ms(&a) > fsx::mtime_ms(b)) {
                 let parent = node_path::dirname(&to);
-                tokio::fs::create_dir_all(&parent).await.map_err(|e| EmissaryError::io(&e, "mkdir", &parent))?;
+                ppo_common::fs_stat::create_dir_all_async(&parent).await.map_err(|e| EmissaryError::io(&e, "mkdir", &parent))?;
                 let _ = ppo_common::node_fs::copy_file(&from, &to, 0).await;
             }
         }
@@ -466,7 +466,7 @@ pub async fn seed_playback_user_data(play_user_data: &str, user_data: &str) -> E
     for name in SHARED_FOLDERS {
         let target = node_path::resolve(&[play_user_data, name]);
         let link = node_path::join(&[user_data, name]);
-        if tokio::fs::symlink_metadata(&link).await.is_err() && tokio::fs::metadata(&target).await.is_ok() {
+        if ppo_common::fs_stat::symlink_metadata_async(&link).await.is_err() && ppo_common::fs_stat::metadata_async(&target).await.is_ok() {
             fsx::symlink_junction(&target, &link).await?;
         }
     }
@@ -482,7 +482,7 @@ pub async fn prepare_emissary_launch(
 ) -> EmissaryResult<Vec<(String, String)>> {
     let user_data = input.user_data.as_str();
     let codes = node_path::join(&[user_data, "Codes"]);
-    tokio::fs::create_dir_all(&codes).await.map_err(|e| EmissaryError::io(&e, "mkdir", &codes))?;
+    ppo_common::fs_stat::create_dir_all_async(&codes).await.map_err(|e| EmissaryError::io(&e, "mkdir", &codes))?;
 
     let config = node_path::join(&[user_data, "Config.toml"]);
     let existing = tokio::fs::read(&config).await.map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();

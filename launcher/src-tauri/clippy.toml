@@ -1,0 +1,19 @@
+# std's and tokio's calls that ask a path's metadata fail on some Windows drives with "invalid
+# argument" (os error 87, bug report #790): use ppo_common::fs_stat's, which answer there too.
+disallowed-methods = [
+  { path = "std::fs::metadata", reason = "use ppo_common::fs_stat::metadata" },
+  { path = "std::fs::symlink_metadata", reason = "use ppo_common::fs_stat::symlink_metadata" },
+  { path = "std::fs::create_dir_all", reason = "use ppo_common::fs_stat::create_dir_all" },
+  { path = "std::fs::File::metadata", reason = "use ppo_common::fs_stat::file_len" },
+  { path = "std::path::Path::exists", reason = "use ppo_common::fs_stat::exists" },
+  { path = "std::path::Path::try_exists", reason = "use ppo_common::fs_stat::exists" },
+  { path = "std::path::Path::is_dir", reason = "use ppo_common::fs_stat::is_dir" },
+  { path = "std::path::Path::is_file", reason = "use ppo_common::fs_stat::is_file" },
+  { path = "std::path::Path::metadata", reason = "use ppo_common::fs_stat::metadata" },
+  { path = "std::path::Path::symlink_metadata", reason = "use ppo_common::fs_stat::symlink_metadata" },
+  { path = "tokio::fs::metadata", reason = "use ppo_common::fs_stat::metadata_async" },
+  { path = "tokio::fs::symlink_metadata", reason = "use ppo_common::fs_stat::symlink_metadata_async" },
+  { path = "tokio::fs::create_dir_all", reason = "use ppo_common::fs_stat::create_dir_all_async" },
+  { path = "tokio::fs::try_exists", reason = "use ppo_common::fs_stat::exists_async" },
+  { path = "tokio::fs::File::metadata", reason = "use ppo_common::fs_stat::file_len" },
+]

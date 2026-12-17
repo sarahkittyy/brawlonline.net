@@ -220,7 +220,7 @@ impl Fetch for WithLocalFiles<'_> {
                 .ok()
                 .and_then(|u| u.to_file_path().ok())
                 .ok_or_else(|| InstallError::of(ErrorKind::Type, "The URL must be of scheme file").with_code("ERR_INVALID_URL_SCHEME"))?;
-            let meta = std::fs::metadata(&file).map_err(|err| InstallError::io(&err, "stat", &file))?;
+            let meta = ppo_common::fs_stat::metadata(&file).map_err(|err| InstallError::io(&err, "stat", &file))?;
             let size = meta.len();
             let answer = |status: u16, headers: Vec<(String, String)>, body: Option<Box<dyn Body>>| Response {
                 status,

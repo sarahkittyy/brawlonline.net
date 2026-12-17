@@ -45,7 +45,7 @@ impl BuildPaths {
 }
 
 async fn stat(p: &str) -> Result<std::fs::Metadata, NodeError> {
-    tokio::fs::metadata(p).await.map_err(|e| NodeError::from_io(&e, "stat", p))
+    ppo_common::fs_stat::metadata_async(p).await.map_err(|e| NodeError::from_io(&e, "stat", p))
 }
 
 fn size_mtime(s: &std::fs::Metadata) -> String {

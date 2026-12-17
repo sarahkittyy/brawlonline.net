@@ -1170,7 +1170,7 @@ impl ModsManager {
         let disc_path = text(&build, "discPath").unwrap_or_default().to_owned();
         let disc_size = {
             let p = disc_path.clone();
-            tokio::task::spawn_blocking(move || std::fs::metadata(&p).map(|m| m.len() as f64).map_err(|e| NodeError::from_io(&e, "stat", &p)))
+            tokio::task::spawn_blocking(move || ppo_common::fs_stat::metadata(&p).map(|m| m.len() as f64).map_err(|e| NodeError::from_io(&e, "stat", &p)))
                 .await
                 .map_err(|_| ModsError::new("stat"))??
         };

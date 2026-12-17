@@ -90,11 +90,11 @@ fn tmp_beside(file: &Path) -> std::path::PathBuf {
 /// The identity seed, made if there is none. A file that can't be parsed is kept aside as `.bad`
 /// (as Dolphin does) and a new key made.
 pub fn load_identity_seed(online_dir: &Path) -> io::Result<[u8; 32]> {
-    fs::create_dir_all(online_dir)?;
+    ppo_common::fs_stat::create_dir_all(online_dir)?;
     let file = online_dir.join(IDENTITY_FILE);
     for _attempt in 0..2 {
         let read = (|| -> io::Result<Option<[u8; 32]>> {
-            let st = fs::metadata(&file)?;
+            let st = ppo_common::fs_stat::metadata(&file)?;
             if st.len() <= 256 {
                 if let Some(seed) = parse_seed(&read_utf8(&file)?) {
                     return Ok(Some(seed));
@@ -162,7 +162,7 @@ pub(crate) fn unique_uids<'a>(list: impl IntoIterator<Item = &'a str>) -> Vec<St
 pub fn read_hidden_file(online_dir: &Path, name: &str) -> Option<Vec<String>> {
     let file = online_dir.join(name);
     let read = (|| -> io::Result<Vec<String>> {
-        let st = fs::metadata(&file)?;
+        let st = ppo_common::fs_stat::metadata(&file)?;
         if st.len() > MAX_HIDDEN_FILE_BYTES {
             return Ok(Vec::new());
         }
@@ -237,7 +237,7 @@ pub fn mkdir_recursive(dir: &Path) -> Result<(), NodeError> {
                 }
                 None => return Err(error("EEXIST", &next)),
             },
-            _ => match fs::metadata(&next) {
+            _ => match ppo_common::fs_stat::metadata(&next) {
                 Ok(st) if !st.is_dir() => {
                     return Err(error(if code == "EEXIST" && !paths.is_empty() { "ENOTDIR" } else { "EEXIST" }, &next))
                 }
@@ -307,7 +307,7 @@ pub async fn write_hidden(online_dir: &Path, uids: &[String], name: &str) -> Res
 
 /// The file's modification time and size, to notice the game's changes ("0" when missing).
 pub fn hidden_stamp(online_dir: &Path) -> String {
-    match fs::metadata(online_dir.join(HIDDEN_FILE)) {
+    match ppo_common::fs_stat::metadata(online_dir.join(HIDDEN_FILE)) {
         Ok(st) => {
             let modified = st.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_nanos()).unwrap_or(0);
             format!("{modified}:{}", st.len())

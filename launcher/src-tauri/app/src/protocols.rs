@@ -157,7 +157,7 @@ fn content_type(file: &Path, body: &[u8]) -> &'static str {
 fn serve_file(file: Option<PathBuf>, document: bool) -> Served {
     let Some(file) = file else { return not_found() };
     // A folder fails to read, as it fails to fetch.
-    let (Ok(body), Ok(meta)) = (std::fs::read(&file), std::fs::metadata(&file)) else { return not_found() };
+    let (Ok(body), Ok(meta)) = (std::fs::read(&file), ppo_common::fs_stat::metadata(&file)) else { return not_found() };
     let mut headers = vec![("Content-Type", content_type(&file, &body).to_string())];
     if document && file.extension().is_some_and(|e| e.eq_ignore_ascii_case("html")) {
         // The page's JavaScript stack can then be read when it freezes (ppo_main::hang_watch).

@@ -82,7 +82,7 @@ impl StreamZip {
     /// Opens the archive and reads its list.
     pub fn open(path: &str) -> InstallResult<StreamZip> {
         let file = File::open(path).map_err(|err| InstallError::io(&err, "open", path))?;
-        let file_size = file.metadata().map_err(|err| InstallError::io(&err, "fstat", path))?.len();
+        let file_size = ppo_common::fs_stat::file_len(&file).map_err(|err| InstallError::io(&err, "fstat", path))?;
         // The end record: the last "PK\x05\x06" in what a record and its longest comment can take.
         let tail_length = ((ENDHDR + MAXFILECOMMENT) as u64).min(file_size);
         let tail_start = file_size - tail_length;
@@ -272,7 +272,7 @@ impl StreamZip {
         for dir in &dirs {
             let parts: Vec<&str> = dir.iter().map(String::as_str).collect();
             let dir = node_path::join(&[out_path, &node_path::join(&parts)]);
-            match std::fs::create_dir_all(&dir) {
+            match ppo_common::fs_stat::create_dir_all(&dir) {
                 Ok(()) => {}
                 Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {}
                 Err(err) => return Err(InstallError::io(&err, "mkdir", &dir)),

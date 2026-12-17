@@ -70,7 +70,7 @@ pub struct OnlineGameSetup {
 /// `mkdir(dir, { recursive: true })` then `writeFile(file, text)`.
 async fn write_with_folder(file: &str, text: &str) -> ManagerResult<()> {
     let dir = node_path::dirname(file);
-    tokio::fs::create_dir_all(&dir).await.map_err(|err| InstallError::io(&err, "mkdir", &dir))?;
+    ppo_common::fs_stat::create_dir_all_async(&dir).await.map_err(|err| InstallError::io(&err, "mkdir", &dir))?;
     tokio::fs::write(file, text).await.map_err(|err| InstallError::io(&err, "open", file))
 }
 
@@ -451,7 +451,7 @@ impl DolphinManager {
                 let look = looks.get(id).cloned().unwrap_or_default();
                 let mut art: Option<String> = None;
                 if let Some(url) = look.art.as_deref().filter(|a| !a.is_empty()) {
-                    tokio::fs::create_dir_all(&art_dir).await.map_err(|err| InstallError::io(&err, "mkdir", &art_dir))?;
+                    ppo_common::fs_stat::create_dir_all_async(&art_dir).await.map_err(|err| InstallError::io(&err, "mkdir", &art_dir))?;
                     // (Without the app's image host, no picture is kept.)
                     if let Some(host) = self.0.host.search_game_art_host() {
                         art = match keep_search_game_art(host.as_ref(), url, &art_dir, id).await {
@@ -484,7 +484,7 @@ impl DolphinManager {
                 LOG.warn(format!("{id} is left out of the search: {}", err.message));
             }
         }
-        tokio::fs::create_dir_all(&dir).await.map_err(|err| InstallError::io(&err, "mkdir", &dir))?;
+        ppo_common::fs_stat::create_dir_all_async(&dir).await.map_err(|err| InstallError::io(&err, "mkdir", &dir))?;
         let file = node_path::join(&[&dir, "search-games.json"]);
         let tmp = format!("{file}.tmp");
         let text = serde_json::json!({ "version": 1, "games": games, "onlyThis": false }).to_string();

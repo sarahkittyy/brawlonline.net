@@ -27,12 +27,12 @@ pub fn mtime_ms(meta: &std::fs::Metadata) -> f64 {
 
 /// `fs.promises.stat(p).then(() => true, () => false)`.
 pub async fn exists(p: impl AsRef<Path>) -> bool {
-    tokio::fs::metadata(p).await.is_ok()
+    ppo_common::fs_stat::metadata_async(p).await.is_ok()
 }
 
 /// `fs.promises.lstat(p)` that is a symbolic link (a junction is one to Node on Windows).
 pub async fn is_symlink(p: impl AsRef<Path>) -> bool {
-    tokio::fs::symlink_metadata(p).await.is_ok_and(|m| m.file_type().is_symlink())
+    ppo_common::fs_stat::symlink_metadata_async(p).await.is_ok_and(|m| m.file_type().is_symlink())
 }
 
 /// `fs.promises.unlink(p)` of a link (to a file or a folder: libuv removes a folder's link too), as
@@ -66,7 +66,7 @@ pub async fn symlink(target: &Path, path: &Path) -> Result<(), NodeError> {
     #[cfg(windows)]
     {
         // Node's default type on Windows: a folder link when the target is a folder, else a file link.
-        let is_dir = tokio::fs::metadata(path.parent().unwrap_or(Path::new(".")).join(target)).await.is_ok_and(|m| m.is_dir());
+        let is_dir = ppo_common::fs_stat::metadata_async(path.parent().unwrap_or(Path::new(".")).join(target)).await.is_ok_and(|m| m.is_dir());
         let made = if is_dir { tokio::fs::symlink_dir(target, path).await } else { tokio::fs::symlink_file(target, path).await };
         made.map_err(|e| NodeError::from_io_dest(&e, "symlink", target, path))
     }

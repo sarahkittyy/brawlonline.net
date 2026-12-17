@@ -449,7 +449,7 @@ impl Inner {
         loop {
             let numbered = if n > 1 { format!(" ({n})") } else { String::new() };
             let file = node_path::join(&[&folder, &format!("{name}{numbered}.mp4")]);
-            let exists = tokio::fs::metadata(&file).await.is_ok();
+            let exists = ppo_common::fs_stat::metadata_async(&file).await.is_ok();
             {
                 let mut state = self.lock();
                 if !state.outputs.contains(&file) && !exists {
@@ -541,7 +541,7 @@ impl Inner {
                 remove_output(piece).await;
             }
         }
-        let size = tokio::fs::metadata(&output).await.map_or(0, |s| s.len());
+        let size = ppo_common::fs_stat::metadata_async(&output).await.map_or(0, |s| s.len());
         if size == 0 {
             return Err(DolphinError::new("Dolphin finished without writing the video."));
         }

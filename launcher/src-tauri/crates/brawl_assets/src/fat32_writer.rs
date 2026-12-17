@@ -7,6 +7,7 @@
 //!
 //! The image itself is never loaded: all access is positioned reads and writes on the file.
 //! Only the first FAT (4 MB for P+'s 2 GB card) is held in memory while the volume is open.
+use ppo_common::fs_stat::PathStat as _;
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -168,7 +169,7 @@ impl std::fmt::Debug for Fat32Volume {
 fn open_image(path: &Path, writable: bool) -> Result<File> {
     match OpenOptions::new().read(true).write(writable).open(path) {
         Ok(fh) => Ok(fh),
-        Err(_) if cfg!(windows) && path.is_dir() => {
+        Err(_) if cfg!(windows) && path.fs_is_dir() => {
             Err(Error::node(NodeError::with_code("EISDIR", "EISDIR: illegal operation on a directory, read")))
         }
         Err(e) => Err(Error::io_path(&e, "open", path)),

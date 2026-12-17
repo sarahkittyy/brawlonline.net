@@ -32,7 +32,7 @@ async fn node_rm_rf(dir: &str) -> Result<(), NodeError> {
 
 /// `fs.promises.stat(file)`'s size and `mtimeMs`, or `None`.
 async fn stat_size_mtime(file: &str) -> Option<(u64, f64)> {
-    let meta = tokio::fs::metadata(file).await.ok()?;
+    let meta = ppo_common::fs_stat::metadata_async(file).await.ok()?;
     Some((if meta.is_dir() { 0 } else { meta.len() }, ppo_common::node_fs::mtime_ms(&meta)))
 }
 

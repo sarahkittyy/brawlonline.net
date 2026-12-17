@@ -107,7 +107,7 @@ pub async fn build_card_from_local(
     let bytes = blocks.bytes;
     let block_bytes = blocks.block_bytes;
     let count = bytes.div_ceil(block_bytes);
-    let stat = tokio::fs::metadata(local).await.ok();
+    let stat = ppo_common::fs_stat::metadata_async(local).await.ok();
     if !stat.as_ref().is_some_and(|s| s.is_file() && s.len() == bytes) || blocks.hashes.len() as u64 != count * blocks.hash_bytes as u64 {
         return Ok(None);
     }

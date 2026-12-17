@@ -25,6 +25,8 @@
 //!   is answered `{commandId, state}` (`ended` writes "video" to its `output` first; `error` adds an
 //!   `error` text); with `--status <text>`, every id is answered with that text as it is, each
 //!   `$id` in it replaced by the id.
+// A test's stand-in on the test's own drive: std's metadata calls are fine here (clippy.toml).
+#![allow(clippy::disallowed_methods)]
 
 use std::io::Write;
 use std::path::Path;

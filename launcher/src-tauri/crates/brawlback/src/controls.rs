@@ -72,7 +72,7 @@ async fn read_text(file: &str) -> String {
 }
 
 async fn stat_mtime(file: &str) -> Option<f64> {
-    tokio::fs::metadata(file).await.ok().map(|m| mtime_ms(&m))
+    ppo_common::fs_stat::metadata_async(file).await.ok().map(|m| mtime_ms(&m))
 }
 
 /// The controller the player last picked a character with on our online CSS: our Dolphin keeps each
@@ -303,7 +303,7 @@ pub async fn carry_over_controls(
 ) -> Result<CarriedControls, std::io::Error> {
     let our_config = join(&[our_user, "Config"]);
     let their_config = join(&[their_user, "Config"]);
-    tokio::fs::create_dir_all(&their_config).await?;
+    ppo_common::fs_stat::create_dir_all_async(&their_config).await?;
     let pad = our_pad(our_user, kind).await;
     let dolphin = read_text(&join(&[&our_config, "Dolphin.ini"])).await;
 

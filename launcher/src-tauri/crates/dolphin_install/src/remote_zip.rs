@@ -387,7 +387,7 @@ impl ByteReader {
 async fn already_extracted(file: &str, entry: &ZipEntry) -> bool {
     let (file, size, crc) = (file.to_owned(), entry.size, entry.crc32);
     tokio::task::spawn_blocking(move || {
-        let Ok(meta) = std::fs::metadata(&file) else { return false };
+        let Ok(meta) = ppo_common::fs_stat::metadata(&file) else { return false };
         if !meta.is_file() || meta.len() != size {
             return false;
         }

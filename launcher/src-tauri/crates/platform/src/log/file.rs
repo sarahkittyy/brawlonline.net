@@ -4,6 +4,7 @@
 //! rename is ppo-common's `node_fs::rename_sync`, libuv's (MoveFileExW on Windows): when another
 //! program holds main.old.log open shared for delete, the rename fails and the log keeps its end.
 
+use ppo_common::fs_stat::PathStat as _;
 use super::format::file_line;
 use super::time::local_time;
 use super::Message;
@@ -90,17 +91,17 @@ impl FileTransport {
         // getFile: the registry makes the folder and the file the first time.
         if !state.provided {
             state.provided = true;
-            let made = self.path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| append(&self.path, ""));
+            let made = self.path.parent().map_or(Ok(()), ppo_common::fs_stat::create_dir_all).and_then(|()| append(&self.path, ""));
             if let Err(err) = made {
                 state.null = true;
-                let syscall = if self.path.parent().is_some_and(|dir| !dir.is_dir()) { "mkdir" } else { "open" };
+                let syscall = if self.path.parent().is_some_and(|dir| !dir.fs_is_dir()) { "mkdir" } else { "open" };
                 report(&format!("Can't write to {}", self.path.display()), Some(crate::node_error::message(&err, syscall, &self.path, None)));
             }
         }
 
         // file.size > maxSize (a NullFile's size is 0)
         if !state.null {
-            let initial_size = *state.initial_size.get_or_insert_with(|| std::fs::metadata(&self.path).map(|m| m.len()).unwrap_or(0));
+            let initial_size = *state.initial_size.get_or_insert_with(|| ppo_common::fs_stat::metadata(&self.path).map(|m| m.len()).unwrap_or(0));
             let need_log_rotation = self.max_size > 0 && initial_size + state.bytes_written > self.max_size;
             if need_log_rotation {
                 self.archive(&mut state, report);
@@ -168,7 +169,7 @@ impl FileTransport {
 /// readFileSyncFromEnd: the file's last bytes, read as UTF-8.
 fn read_from_end(path: &Path, bytes_count: u64) -> std::io::Result<String> {
     let mut file = std::fs::File::open(path)?;
-    let size = file.metadata()?.len();
+    let size = ppo_common::fs_stat::file_len(&file)?;
     let read_length = size.min(bytes_count);
     file.seek(SeekFrom::Start(size.saturating_sub(bytes_count)))?;
     let mut buffer = vec![0u8; read_length as usize];

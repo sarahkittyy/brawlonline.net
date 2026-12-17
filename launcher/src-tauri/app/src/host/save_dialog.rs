@@ -76,7 +76,7 @@ mod platform {
             dialog.SetTitle(&HSTRING::from(title))?;
         }
         let default_path = options.default_path.as_str();
-        let is_folder = !default_path.is_empty() && Path::new(default_path).is_dir();
+        let is_folder = !default_path.is_empty() && ppo_common::fs_stat::is_dir(default_path);
         let file_part = if is_folder { String::new() } else { Path::new(default_path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default() };
         dialog.SetFileName(&HSTRING::from(file_part))?;
         let names: Vec<HSTRING> = options.filters.iter().map(|(name, _)| HSTRING::from(name.as_str())).collect();

@@ -6,6 +6,7 @@
 //! file of the feed, the install), `DownloadedUpdateHelper.js` (the `pending` folder) and
 //! `providers/GenericProvider.js` (the feed's request). See README.md, "The update engine".
 
+use ppo_common::fs_stat::PathStat as _;
 pub mod http;
 pub mod install;
 pub mod js_value;
@@ -245,7 +246,7 @@ fn empty_dir(dir: &str) {
             }
         }
         Err(_) => {
-            let _ = std::fs::create_dir_all(dir);
+            let _ = ppo_common::fs_stat::create_dir_all(dir);
         }
     }
 }
@@ -433,7 +434,7 @@ impl AutoUpdater {
         let id = read.unwrap_or_else(|| {
             let id = rules::uuid_v5(&(self.0.env.random_bytes)(4096));
             self.info(&format!("Generated new staging user ID: {id}"));
-            let written = std::fs::create_dir_all(node_path::dirname(&file)).and_then(|_| std::fs::write(&file, id.as_bytes()));
+            let written = ppo_common::fs_stat::create_dir_all(node_path::dirname(&file)).and_then(|_| std::fs::write(&file, id.as_bytes()));
             if let Err(e) = written {
                 self.warn(&format!("Couldn't write out staging user ID: Error: {}", NodeError::from_io(&e, "open", &file).message));
             }
@@ -705,7 +706,7 @@ impl AutoUpdater {
             }
         });
         if let Some(equal) = same_run {
-            return Ok((equal && std::path::Path::new(update_file).exists()).then(|| update_file.to_string()));
+            return Ok((equal && std::path::Path::new(update_file).fs_exists()).then(|| update_file.to_string()));
         }
         let Some(cached) = self.get_valid_cached_update_file(file_info)? else { return Ok(None) };
         self.info(&format!("Update has already been downloaded to {update_file})."));
@@ -716,7 +717,7 @@ impl AutoUpdater {
     fn get_valid_cached_update_file(&self, file_info: &JsValue) -> Result<Option<String>, CodedError> {
         let pending = self.with_helper(|h| h.pending());
         let info_file = node_path::join(&[&pending, "update-info.json"]);
-        if !std::path::Path::new(&info_file).exists() {
+        if !std::path::Path::new(&info_file).fs_exists() {
             return Ok(None);
         }
         let cached = match std::fs::read(&info_file) {
@@ -771,7 +772,7 @@ impl AutoUpdater {
             )));
         };
         let update_file = node_path::join(&[&pending, name]);
-        if !std::path::Path::new(&update_file).exists() {
+        if !std::path::Path::new(&update_file).fs_exists() {
             self.info("Cached update file doesn't exist");
             return Ok(None);
         }
@@ -811,7 +812,7 @@ impl AutoUpdater {
         let version = info.get("version").to_js_string();
         let cache_dir = self.get_or_create_download_helper()?;
         let pending = node_path::join(&[&cache_dir, "pending"]);
-        std::fs::create_dir_all(&pending).map_err(|e| CodedError::from(NodeError::from_io(&e, "mkdir", &pending)))?;
+        ppo_common::fs_stat::create_dir_all(&pending).map_err(|e| CodedError::from(NodeError::from_io(&e, "mkdir", &pending)))?;
         let url_path = decode_uri_component(file.url.path())?;
         let update_file_name = if url_path.to_lowercase().ends_with(&format!(".{}", extension.to_lowercase())) {
             node_path::basename(&url_path)
@@ -991,7 +992,7 @@ impl AutoUpdater {
             // MacUpdater's task: a differential download from the cached update.zip when there is
             // one and it is not disabled (the launcher disables it), else the whole zip.
             let cached = node_path::join(&[&self.with_helper(|h| h.cache_dir.clone()), "update.zip"]);
-            if !std::path::Path::new(&cached).exists() {
+            if !std::path::Path::new(&cached).fs_exists() {
                 self.info("Unable to locate previous update.zip for differential download (is this first install?), falling back to full download");
             }
         } else if self.0.env.platform == "linux" {
@@ -1069,7 +1070,7 @@ impl AutoUpdater {
             // fs-extra's outputJson: JSON.stringify and a line end.
             let info_file = node_path::join(&[&pending, "update-info.json"]);
             let text = json_stringify(&downloaded, "", &|_, _| None).unwrap_or_default() + "\n";
-            std::fs::create_dir_all(&pending)
+            ppo_common::fs_stat::create_dir_all(&pending)
                 .and_then(|_| std::fs::write(&info_file, text))
                 .map_err(|e| CodedError::from(NodeError::from_io(&e, "open", &info_file)))?;
         }
@@ -1087,7 +1088,7 @@ impl AutoUpdater {
         }
         let cache_dir = self.with_helper(|h| h.cache_dir.clone());
         let current = node_path::join(&[&pending, "current.blockmap"]);
-        if std::path::Path::new(&current).exists() {
+        if std::path::Path::new(&current).fs_exists() {
             let blockmap = node_path::join(&[&cache_dir, "current.blockmap"]);
             let _ = ppo_common::node_fs::copy_file_sync(std::path::Path::new(&current), std::path::Path::new(&blockmap), 0);
         }

@@ -1,5 +1,6 @@
 //! Folders, installations, the set-up and the version checks.
 
+use ppo_common::fs_stat::PathStat as _;
 use super::{deferred, error_text, DolphinManager, ManagerResult, LOG};
 use ppo_common::node_path;
 use ppo_common::product::DOLPHIN_ONLINE_DIR;
@@ -83,7 +84,7 @@ impl DolphinManager {
     pub fn get_installation_of(&self, launch_type: Option<DolphinLaunchType>) -> LocalDolphinInstallation {
         let Some(launch_type) = launch_type else {
             let exe_path = self.get_dolphin_executable_path_of(None);
-            let portable = std::path::Path::new(&node_path::join(&[&node_path::dirname(&exe_path), "portable.txt"])).exists();
+            let portable = std::path::Path::new(&node_path::join(&[&node_path::dirname(&exe_path), "portable.txt"])).fs_exists();
             let data_folder = node_path::join(&[&self.user_data(), launch_type_folder(DolphinLaunchType::Playback)]);
             return LocalDolphinInstallation::new(DolphinLaunchType::Playback, &exe_path, &data_folder, None, portable)
                 .with_default_root_slp_path(self.0.settings.defaults().settings.root_slp_path.clone());
@@ -93,7 +94,7 @@ impl DolphinManager {
 
     pub fn get_installation(&self, launch_type: DolphinLaunchType) -> LocalDolphinInstallation {
         let exe_path = self.get_dolphin_executable_path(launch_type);
-        let portable = std::path::Path::new(&node_path::join(&[&node_path::dirname(&exe_path), "portable.txt"])).exists();
+        let portable = std::path::Path::new(&node_path::join(&[&node_path::dirname(&exe_path), "portable.txt"])).fs_exists();
         // Only the netplay User folder is seeded with P+'s files (2 GB SD card). Playback has
         // nothing to play until our replay format exists, so it gets a plain User folder.
         let template = if launch_type == DolphinLaunchType::Netplay { self.with_path_env(default_user_template) } else { None };

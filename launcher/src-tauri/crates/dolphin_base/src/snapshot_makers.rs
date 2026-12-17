@@ -132,7 +132,7 @@ fn mtime_ms(meta: &std::fs::Metadata) -> f64 {
 
 /// A file's size and time, or "none": a change of either makes a new snapshot.
 pub async fn file_stamp(file: &str) -> String {
-    match tokio::fs::metadata(file).await {
+    match ppo_common::fs_stat::metadata_async(file).await {
         Ok(s) => format!("{}@{}", s.len(), number_to_string(math_round(mtime_ms(&s)))),
         Err(_) => "none".to_string(),
     }
@@ -156,7 +156,7 @@ pub async fn folder_stamp(dir: &str) -> String {
         return "none".to_string();
     };
     for name in names {
-        if let Ok(s) = tokio::fs::metadata(node_path::join(&[dir, &name])).await {
+        if let Ok(s) = ppo_common::fs_stat::metadata_async(node_path::join(&[dir, &name])).await {
             newest = newest.max(mtime_ms(&s));
         }
     }

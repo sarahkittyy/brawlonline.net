@@ -8,6 +8,9 @@ publish.workspace = true
 
 [dependencies]
 ppo-ipc.workspace = true
+# The launcher's log (main.log): fs_stat.rs says once a run that it read a path's metadata from its
+# folder's listing.
+ppo-core.workspace = true
 # Node's zlib is zlib: zlib-rs is its port to Rust and takes and refuses the same streams
 # (miniz_oxide is more lenient with damaged ones). node_zlib.rs; the tests read gzipped golden files.
 flate2 = { version = "1", features = ["zlib-rs"] }

@@ -1,5 +1,6 @@
 //! The settings' defaults (`defaultAppSettings`).
 
+use ppo_common::fs_stat::PathStat as _;
 use crate::types::{AccountData, AppSettings, PlayProjectPlusWith, SettingsSchema};
 use ppo_common::input_delay::INPUT_DELAY_NORMAL;
 use ppo_common::input_display::DEFAULT_INPUT_DISPLAY;
@@ -27,8 +28,8 @@ fn get_default_root_slp_path(app: &AppInfo) -> String {
     let current = node_path::join(&[&root, PRODUCT_NAME]);
     // Defaults are not persisted (SettingsManager merges them at read time), so a renamed product
     // would point existing profiles at a new, empty folder. Keep a folder from an earlier name.
-    if !Path::new(&current).exists() {
-        let legacy = LEGACY_PRODUCT_NAMES.iter().map(|name| node_path::join(&[&root, name])).find(|p| Path::new(p).exists());
+    if !Path::new(&current).fs_exists() {
+        let legacy = LEGACY_PRODUCT_NAMES.iter().map(|name| node_path::join(&[&root, name])).find(|p| Path::new(p).fs_exists());
         if let Some(legacy) = legacy {
             return legacy;
         }

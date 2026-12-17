@@ -189,7 +189,7 @@ async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) 
 /// fs-extra's `pathExists`: `fs.access(path)` succeeds.
 async fn path_exists(path: &str) -> bool {
     let path = path.to_string();
-    blocking(move || std::fs::metadata(path).is_ok()).await
+    blocking(move || ppo_common::fs_stat::metadata(path).is_ok()).await
 }
 
 /// A search's folder as the page gave it (setup.rs passes the payload's `folderPath` on as it is).
@@ -622,7 +622,7 @@ impl DatabaseReplayProvider {
         let path = file.to_string();
         let known = self.inner.endings.lock().unwrap().get(file).cloned();
         let read = blocking(move || {
-            let info = std::fs::metadata(&path).ok()?;
+            let info = ppo_common::fs_stat::metadata(&path).ok()?;
             let modified = info.modified().ok()?.duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_nanos());
             let key = format!("{}:{modified}", info.len());
             if let Some((known_key, ending)) = known {

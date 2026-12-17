@@ -700,7 +700,7 @@ fn iso_now() -> String {
 
 /// `fs.promises.mkdir(dir, { recursive: true })`.
 async fn mkdir_p(dir: &str) -> EmissaryResult<()> {
-    tokio::fs::create_dir_all(dir).await.map_err(|e| EmissaryError::io(&e, "mkdir", dir))
+    ppo_common::fs_stat::create_dir_all_async(dir).await.map_err(|e| EmissaryError::io(&e, "mkdir", dir))
 }
 
 /// `fs.promises.writeFile(file, text)`.
@@ -751,7 +751,7 @@ fn download_name(asset_name: &str) -> String {
 
 /// `chmod(file, 0o755)`.
 async fn chmod_755(file: &str) -> EmissaryResult<()> {
-    let meta = tokio::fs::metadata(file).await.map_err(|e| EmissaryError::io(&e, "chmod", file))?;
+    let meta = ppo_common::fs_stat::metadata_async(file).await.map_err(|e| EmissaryError::io(&e, "chmod", file))?;
     let mut perms = meta.permissions();
     #[cfg(unix)]
     {
@@ -1112,7 +1112,7 @@ impl EmissaryRecomp {
         if files.str("iso") != Some(iso.as_str()) {
             return false;
         }
-        let Ok(stat) = tokio::fs::metadata(&iso).await else { return false };
+        let Ok(stat) = ppo_common::fs_stat::metadata_async(&iso).await else { return false };
         if Some(stat.len() as f64) != files.0.get("size").and_then(Value::as_f64) || fsx::mtime_ms(&stat).trunc() != files.num("mtimeMs").trunc() {
             return false;
         }
@@ -1786,7 +1786,7 @@ impl EmissaryRecomp {
             return Ok(false);
         };
         let exe = self.reads_images().await;
-        let stat = tokio::fs::metadata(&iso).await.ok();
+        let stat = ppo_common::fs_stat::metadata_async(&iso).await.ok();
         let (Some(exe), Some(stat)) = (exe, stat) else {
             return Ok(false);
         };
@@ -2025,7 +2025,7 @@ impl EmissaryRecomp {
             candidates.extend(tops.iter().map(|t| join(&[&unpacked, t, name])));
             let mut found = None;
             for candidate in candidates {
-                if tokio::fs::metadata(&candidate).await.is_ok_and(|m| m.is_file()) {
+                if ppo_common::fs_stat::metadata_async(&candidate).await.is_ok_and(|m| m.is_file()) {
                     found = Some(candidate);
                     break;
                 }
@@ -2210,7 +2210,7 @@ impl EmissaryRecomp {
         let Some(iso) = (self.0.opts.iso_path)().filter(|i| !i.is_empty()) else {
             return Err(EmissaryError::emissary("Choose your Brawl disc image in Settings > Game first."));
         };
-        let Ok(stat) = tokio::fs::metadata(&iso).await else {
+        let Ok(stat) = ppo_common::fs_stat::metadata_async(&iso).await else {
             return Err(EmissaryError::emissary(format!("The disc image {iso} was not found.")));
         };
         if self.use_image_for_game_inner(Some(signal)).await? {
@@ -2400,7 +2400,7 @@ pub fn folder_bytes(dir: &str) -> BoxFuture<'_, f64> {
             if t.is_dir() {
                 total += folder_bytes(&p).await;
             } else if t.is_file() {
-                total += tokio::fs::metadata(&p).await.map_or(0.0, |m| m.len() as f64);
+                total += ppo_common::fs_stat::metadata_async(&p).await.map_or(0.0, |m| m.len() as f64);
             }
         }
         total
@@ -2512,7 +2512,7 @@ fn extract_zip(archive: &str, dir: &str) -> EmissaryResult<()> {
         let mut parts: Vec<&str> = vec![dir];
         parts.extend(d.iter().map(String::as_str));
         let at = join(&parts);
-        std::fs::create_dir_all(&at).map_err(|e| EmissaryError::io(&e, "mkdir", &at))?;
+        ppo_common::fs_stat::create_dir_all(&at).map_err(|e| EmissaryError::io(&e, "mkdir", &at))?;
     }
     for e in entries.iter().filter(|e| !e.is_directory) {
         let target = join(&[dir, &e.name]);

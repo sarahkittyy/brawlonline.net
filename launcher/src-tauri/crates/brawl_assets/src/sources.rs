@@ -30,7 +30,7 @@ pub(crate) fn normalize_rel(p: &str) -> String {
 }
 
 fn is_dir(p: &str) -> bool {
-    std::fs::metadata(p).map(|m| m.is_dir()).unwrap_or(false)
+    ppo_common::fs_stat::metadata(p).map(|m| m.is_dir()).unwrap_or(false)
 }
 
 /// `fs.promises.readFile(p)`, with Node's error for what cannot be read.
@@ -175,13 +175,13 @@ fn access(path: &str, readable: bool) -> Result<()> {
     let checked = if readable && !cfg!(windows) {
         std::fs::File::open(path).map(|_| ())
     } else {
-        std::fs::metadata(path).map(|_| ())
+        ppo_common::fs_stat::metadata(path).map(|_| ())
     };
     checked.map_err(|e| Error::io_path(&e, "access", path))
 }
 
 fn mkdir_recursive(dir: &str) -> Result<()> {
-    std::fs::create_dir_all(dir).map_err(|e| Error::io_path(&e, "mkdir", dir))
+    ppo_common::fs_stat::create_dir_all(dir).map_err(|e| Error::io_path(&e, "mkdir", dir))
 }
 
 /// `fs.promises.rm(path, { recursive: true, force: true })`: libuv's calls (ppo-common's `node_fs::rm_blocking`).

@@ -9,6 +9,7 @@
 //! launcher's copy has it, the windows were told, the subscribers ran. The future the call returns
 //! only waits for the Settings file; dropping it does not stop the save.
 
+use ppo_common::fs_stat::PathStat as _;
 use crate::default_settings::default_app_settings;
 use crate::settings_file::{SettingsFile, SettingsError, SettingsStore};
 use crate::ipc::{SettingChanged, SETTING_CHANGED_EVENT};
@@ -200,7 +201,7 @@ impl SettingsManager {
         if let JsValue::Object(root) = &mut restored {
             if let Some(JsValue::Object(settings)) = root.get_mut("settings") {
                 let exists = match settings.get("isoPath") {
-                    Some(JsValue::String(path)) if !path.is_empty() => Path::new(path).exists(),
+                    Some(JsValue::String(path)) if !path.is_empty() => Path::new(path).fs_exists(),
                     Some(other) => !other.truthy(),
                     None => true,
                 };

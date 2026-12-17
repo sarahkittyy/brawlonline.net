@@ -50,6 +50,7 @@ pub mod copy_file;
 pub mod download;
 pub mod fetch_error;
 pub mod file_exists;
+pub mod fs_stat;
 pub mod is_subdirectory;
 pub mod move_tree;
 pub mod remove_tree;

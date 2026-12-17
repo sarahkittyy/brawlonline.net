@@ -164,7 +164,7 @@ async fn copy_file_reading<E: From<NodeError>>(
     read: ReadAt,
 ) -> Result<CopyResult, E> {
     let CopyOptions { mut on_progress, chunk_size, sync_every, clone, before_copy } = options;
-    let stat = tokio::fs::metadata(src).await.map_err(|err| NodeError::from_io(&err, "stat", src))?;
+    let stat = crate::fs_stat::metadata_async(src).await.map_err(|err| NodeError::from_io(&err, "stat", src))?;
     let size = stat.len();
     // The clone and its progress report fail together: a report that fails after a clone is
     // taken as a failed clone, and the bytes are copied over it.
@@ -321,7 +321,7 @@ async fn chunked_copy<E: From<NodeError>>(
         // The reads ended early. If the file shrank, what was copied is all there is; if it is still
         // longer, the copy is short and missing the end (bug report #230: a P+ card whose last 60 MB,
         // where Fox's and Falco's folders are, did not read played Brawl's own Fox and Falco).
-        let now = tokio::fs::metadata(src).await.map_err(|err| NodeError::from_io(&err, "stat", src))?.len();
+        let now = crate::fs_stat::metadata_async(src).await.map_err(|err| NodeError::from_io(&err, "stat", src))?.len();
         if now > done {
             return Err(NodeError::plain(format!(
                 "Copying {} stopped after {done} of its {now} bytes",
@@ -379,7 +379,7 @@ pub async fn hash_file_with_progress<E: From<NodeError>>(
         "sha256" => Hasher::Sha256(sha2::Sha256::new()),
         _ => return Err(NodeError::plain("Digest method not supported").into()),
     };
-    let size = tokio::fs::metadata(file).await.map_err(|err| NodeError::from_io(&err, "stat", file))?.len();
+    let size = crate::fs_stat::metadata_async(file).await.map_err(|err| NodeError::from_io(&err, "stat", file))?.len();
     let mut done: u64 = 0;
     report(&mut on_progress, 0, size)?;
     let input = {

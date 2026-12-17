@@ -109,7 +109,7 @@ pub fn is_plain_disc_image_sync(disc_path: &str) -> Result<bool, NodeError> {
     }
     let mut file = std::fs::File::open(disc_path).map_err(|e| {
         // (libuv opens a folder; reading it fails.)
-        if std::fs::metadata(disc_path).is_ok_and(|m| m.is_dir()) {
+        if ppo_common::fs_stat::metadata(disc_path).is_ok_and(|m| m.is_dir()) {
             NodeError::is_a_directory("read")
         } else {
             NodeError::from_io(&e, "open", disc_path)

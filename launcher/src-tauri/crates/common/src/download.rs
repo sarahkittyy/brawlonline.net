@@ -106,10 +106,10 @@ pub async fn download_with(transport: &dyn Transport, mut options: DownloadOptio
 
         // Make sure the folder exists
         if let Some(folder) = file.parent().filter(|folder| !folder.as_os_str().is_empty()) {
-            tokio::fs::create_dir_all(folder).await.map_err(|err| NodeError::from_io(&err, "mkdir", folder))?;
+            crate::fs_stat::create_dir_all_async(folder).await.map_err(|err| NodeError::from_io(&err, "mkdir", folder))?;
         }
 
-        let have = if options.resume { tokio::fs::metadata(file).await.map_or(0, |s| s.len()) } else { 0 };
+        let have = if options.resume { crate::fs_stat::metadata_async(file).await.map_or(0, |s| s.len()) } else { 0 };
         match attempt(transport, &mut options, have).await {
             Ok(true) => return Ok(()),
             Ok(false) => continue,

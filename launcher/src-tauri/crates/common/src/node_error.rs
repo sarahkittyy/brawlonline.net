@@ -11,6 +11,7 @@
 //! though Windows' error 267 is ENOENT in the table and for `rmdir`). The `NodeError::from_io*`
 //! constructors use it.
 
+use crate::fs_stat::PathStat as _;
 use std::fmt;
 use std::io;
 use std::path::Path;
@@ -44,7 +45,7 @@ impl NodeError {
         let mut code = code_of_call(err, syscall);
         // Windows refuses to open a folder for writing with "access denied"; libuv, which opens
         // folders too, is told the name exists and says what it is.
-        if cfg!(windows) && syscall == "open" && err.raw_os_error() == Some(5) && path.as_ref().is_dir() {
+        if cfg!(windows) && syscall == "open" && err.raw_os_error() == Some(5) && path.as_ref().fs_is_dir() {
             code = "EISDIR";
         }
         let path = path.as_ref().to_string_lossy().into_owned();
@@ -76,7 +77,7 @@ impl NodeError {
     /// with no path. Anything else is `open`'s error.
     pub fn from_io_read_file(err: &io::Error, path: impl AsRef<Path>) -> Self {
         let is_dir = if cfg!(windows) {
-            err.raw_os_error() == Some(5) && path.as_ref().is_dir()
+            err.raw_os_error() == Some(5) && path.as_ref().fs_is_dir()
         } else {
             err.kind() == io::ErrorKind::IsADirectory
         };

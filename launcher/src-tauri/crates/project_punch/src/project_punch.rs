@@ -486,8 +486,8 @@ impl ProjectPunch {
             self.latest(true).await;
         }
         let manifest = self.read_manifest().await;
-        let card_bytes = tokio::fs::metadata(self.card_image()).await.map_or(0.0, |m| m.len() as f64);
-        let source_bytes = tokio::fs::metadata((self.0.opts.source_card)()).await.map_or(0.0, |m| m.len() as f64);
+        let card_bytes = ppo_common::fs_stat::metadata_async(self.card_image()).await.map_or(0.0, |m| m.len() as f64);
+        let source_bytes = ppo_common::fs_stat::metadata_async((self.0.opts.source_card)()).await.map_or(0.0, |m| m.len() as f64);
         let installed = manifest.filter(|_| card_bytes > 0.0);
         let pplus = (self.0.opts.pplus_release)();
         let needs_card = match &installed {
@@ -640,14 +640,14 @@ impl ProjectPunch {
         };
         check()?;
         let root = self.0.opts.root.clone();
-        tokio::fs::create_dir_all(&root).await.map_err(|e| io(&e, "mkdir", &root))?;
+        ppo_common::fs_stat::create_dir_all_async(&root).await.map_err(|e| io(&e, "mkdir", &root))?;
         let zip = self.download(&release, abort).await?;
         check()?;
         let files = read_zip(zip.clone(), release.version.clone()).await?;
         check()?;
 
         let source = (self.0.opts.source_card)();
-        let Ok(source_stat) = tokio::fs::metadata(&source).await else {
+        let Ok(source_stat) = ppo_common::fs_stat::metadata_async(&source).await else {
             return Err(PpError::punch(format!("Project+'s SD card was not found at {source}. Press Play once to get Project+.")));
         };
         let source_size = source_stat.len();
@@ -656,7 +656,7 @@ impl ProjectPunch {
             return Err(PpError::punch(format!("Project+'s SD card is on Project+ {other}, not {pplus_release}. Press Play first.")));
         }
         let before = self.read_manifest().await;
-        let card_size = tokio::fs::metadata(self.card_image()).await.map_or(0, |m| m.len());
+        let card_size = ppo_common::fs_stat::metadata_async(self.card_image()).await.map_or(0, |m| m.len());
         // The manifest goes first: an interrupted card is never taken for a whole one.
         rm_file(&self.manifest_file()).await?;
         let boots_to_training = match &before {
@@ -702,7 +702,7 @@ impl ProjectPunch {
         let safe: String = base.chars().map(|c| if c.is_ascii_alphanumeric() || "_.+-".contains(c) { c } else { '_' }).collect();
         let dir = node_path::join(&[&self.0.opts.root, "download"]);
         let file = node_path::join(&[&dir, &safe]);
-        tokio::fs::create_dir_all(&dir).await.map_err(|e| io(&e, "mkdir", &dir))?;
+        ppo_common::fs_stat::create_dir_all_async(&dir).await.map_err(|e| io(&e, "mkdir", &dir))?;
         let transport = self.transport();
         let headers: [(&'static str, String); 1] = [("User-Agent", USER_AGENT.into())];
         let res = {
@@ -895,12 +895,10 @@ async fn write_file_in_three_calls(file: &str, data: Vec<u8>) -> PpResult<()> {
 
 /// The release's files out of its zip: entries under `Project+/`, our plugin left out.
 async fn read_zip(file: String, version: String) -> PpResult<Written> {
-    // node-stream-zip's open and fstat (the read below reports their failures, as it did).
+    // node-stream-zip's open (the read below reports its failure, as it did; its fstat's answer was
+    // never used).
     let handle = match tokio::fs::File::open(&file).await {
-        Ok(f) => {
-            let _ = f.metadata().await;
-            Some(f.into_std().await)
-        }
+        Ok(f) => Some(f.into_std().await),
         Err(_) => None,
     };
     let read = read_zip_blocking(file, version).await;

@@ -230,7 +230,7 @@ async fn keep_match_log(their_user: &str) -> InstallResult<()> {
     let text = set_ini_values(&read_text(&logger_ini).await, &[("Options", &[("WriteToFile", "True"), ("Verbosity", "4")]), ("Logs", &logs)]);
     write_text(&logger_ini, &text).await?;
     let folder = join(&[their_user, "Logs"]);
-    tokio::fs::create_dir_all(&folder).await.map_err(|e| InstallError::io(&e, "mkdir", &folder))?;
+    ppo_common::fs_stat::create_dir_all_async(&folder).await.map_err(|e| InstallError::io(&e, "mkdir", &folder))?;
     let _ = ppo_common::node_fs::rename(join(&[&folder, "dolphin.log"]), join(&[&folder, "dolphin.prev.log"])).await;
     Ok(())
 }
@@ -321,7 +321,7 @@ pub async fn run_match(opts: RunMatch) -> InstallResult<MatchRun> {
         Some(tokio::fs::read(&game.gecko_codes_file).await.map_err(|e| InstallError::from(ppo_common::node_error::NodeError::from_io_read_file(&e, &game.gecko_codes_file)))?)
     };
     for folder in [files.tickets(), files.replays(), game.nand.clone()] {
-        tokio::fs::create_dir_all(&folder).await.map_err(|e| InstallError::io(&e, "mkdir", &folder))?;
+        ppo_common::fs_stat::create_dir_all_async(&folder).await.map_err(|e| InstallError::io(&e, "mkdir", &folder))?;
     }
     let match_id = m.match_id();
     // One-use files, named so that two matches (or two players on one PC) never share one.

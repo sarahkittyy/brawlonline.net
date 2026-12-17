@@ -642,7 +642,7 @@ impl Multiview {
         let source = path.to_owned();
         detach(async move {
             let copied = async {
-                tokio::fs::create_dir_all(&folder).await?;
+                ppo_common::fs_stat::create_dir_all_async(&folder).await?;
                 tokio::fs::copy(&source, &target).await
             };
             match copied.await {

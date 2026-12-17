@@ -1,5 +1,6 @@
 //! The bundled Dolphin's install and repair.
 
+use ppo_common::fs_stat::PathStat as _;
 use super::{deferred, DolphinManager, ManagerResult, Promise, LOG};
 use futures::FutureExt;
 use ppo_dolphin_base::types::{DolphinLaunchType, DolphinSetupPhase};
@@ -19,7 +20,7 @@ impl DolphinManager {
         // A finished install whose executable has gone since (bug report #91: the disk filled up and
         // things were deleted) is done again, instead of Play failing until the launcher restarts.
         let exe = self.get_dolphin_executable_path(DolphinLaunchType::Netplay);
-        let exe_exists = std::path::Path::new(&exe).exists();
+        let exe_exists = std::path::Path::new(&exe).fs_exists();
         let dest_dir = self.netplay_folder();
         // A packaged launcher's own bundle carries its version; a bundle given by hand may not.
         let launcher_version = (self.0.app.packaged && !self.bundle_given_by_hand()).then(|| self.0.app.version.clone());

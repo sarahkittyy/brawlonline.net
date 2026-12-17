@@ -628,7 +628,7 @@ fn entry_id(ids: &[u32]) -> u32 {
 
 /// Reads and decodes a replay file.
 pub fn read_timeline(full_path: &str) -> Result<Timeline, ReadTimelineError> {
-    let meta = std::fs::metadata(full_path).map_err(|e| ReadTimelineError::Fs(NodeFsError::from_io(&e, "stat", full_path)))?;
+    let meta = ppo_common::fs_stat::metadata(full_path).map_err(|e| ReadTimelineError::Fs(NodeFsError::from_io(&e, "stat", full_path)))?;
     if meta.len() > MAX_FILE_SIZE {
         return Err(ReplayFramesError("the file is too large to be a replay".into()).into());
     }

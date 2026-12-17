@@ -151,7 +151,7 @@ fn write_local_state(path: &Path, prefs: &Map<String, Value>) {
     write_chromium_json(&mut text, &Value::Object(prefs.clone()));
     let _ = (|| -> std::io::Result<()> {
         if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
+            ppo_common::fs_stat::create_dir_all(dir)?;
         }
         let mut tmp = path.as_os_str().to_owned();
         tmp.push(".ppo.tmp");

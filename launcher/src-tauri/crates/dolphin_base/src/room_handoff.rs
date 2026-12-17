@@ -324,7 +324,7 @@ static STATUS_CACHE: std::sync::LazyLock<std::sync::Mutex<std::collections::Hash
 /// `game-status.json`'s object when it is a status (its `state` idle or busy), read again only when its size or
 /// modified time moved since a read made once the file had settled ([`STATUS_SETTLED`]).
 async fn status_object(path: String) -> Option<Map<String, Value>> {
-    let meta = tokio::fs::metadata(&path).await.ok();
+    let meta = ppo_common::fs_stat::metadata_async(&path).await.ok();
     let stat_at = std::time::SystemTime::now();
     let stamp = meta.as_ref().and_then(|m| Some((m.len(), m.modified().ok()?)));
     if let Some((len, modified)) = stamp {

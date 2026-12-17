@@ -33,7 +33,7 @@ impl Handle {
 
     pub async fn size(&self) -> GamesResult<u64> {
         let f = self.0.clone();
-        blocking(move || f.metadata().map(|m| m.len()).map_err(|e| io_call(&e, "fstat"))).await
+        blocking(move || ppo_common::fs_stat::file_len(&f).map_err(|e| io_call(&e, "fstat"))).await
     }
 
     pub async fn truncate(&self, len: u64) -> GamesResult<()> {

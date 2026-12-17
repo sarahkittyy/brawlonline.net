@@ -205,7 +205,7 @@ impl DolphinManager {
             states = versions.states().await;
         }
         // P+'s one card (the plugin written into it), which removeProjectPlus deletes.
-        let current_card_bytes = tokio::fs::metadata(installation.sd_card_image()).await.map_or(0.0, |m| m.len() as f64);
+        let current_card_bytes = ppo_common::fs_stat::metadata_async(installation.sd_card_image()).await.map_or(0.0, |m| m.len() as f64);
         Ok(PPlusVersionStates { current: versions.current_release().to_owned(), states, current_card_bytes: JsNumber(current_card_bytes), aside_cards })
     }
 

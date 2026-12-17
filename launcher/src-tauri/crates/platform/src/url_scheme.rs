@@ -82,7 +82,7 @@ fn register_linux(app_image_path: &str, data_home: &Path, xdg_mime: &dyn Fn(&[St
     let entry = linux_desktop_entry(app_image_path);
     let current = std::fs::read_to_string(&file).ok();
     if current.as_deref() != Some(entry.as_str()) {
-        std::fs::create_dir_all(&dir).map_err(|err| crate::node_error::message(&err, "mkdir", &dir, None))?;
+        ppo_common::fs_stat::create_dir_all(&dir).map_err(|err| crate::node_error::message(&err, "mkdir", &dir, None))?;
         std::fs::write(&file, &entry).map_err(|err| crate::node_error::message(&err, "open", &file, None))?;
         LOG.info(format!("Wrote {} for {app_image_path}", file.display()));
     }

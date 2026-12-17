@@ -44,17 +44,17 @@ pub(crate) async fn readdir_types(dir: &str) -> InstallResult<Vec<Dirent>> {
 
 /// `fs.promises.stat(p)`.
 pub(crate) async fn stat(p: &str) -> InstallResult<Metadata> {
-    tokio::fs::metadata(p).await.map_err(|err| InstallError::io(&err, "stat", p))
+    ppo_common::fs_stat::metadata_async(p).await.map_err(|err| InstallError::io(&err, "stat", p))
 }
 
 /// `fs.promises.lstat(p)`.
 pub(crate) async fn lstat(p: &str) -> InstallResult<Metadata> {
-    tokio::fs::symlink_metadata(p).await.map_err(|err| InstallError::io(&err, "lstat", p))
+    ppo_common::fs_stat::symlink_metadata_async(p).await.map_err(|err| InstallError::io(&err, "lstat", p))
 }
 
 /// `fs.promises.access(p).then(() => true, () => false)` (also fs-extra's `pathExists`).
 pub(crate) async fn exists(p: &str) -> bool {
-    tokio::fs::metadata(p).await.is_ok()
+    ppo_common::fs_stat::metadata_async(p).await.is_ok()
 }
 
 /// `fs.promises.mkdir(dir, { recursive: true })`, as libuv's recursive mkdir fails: a file in the way
@@ -101,7 +101,7 @@ fn mkdir_recursive_sync(path: &str) -> Result<(), ppo_common::node_error::NodeEr
                 }
                 // Something is there, or another error: what is there decides.
                 Err(code) => {
-                    let found = std::fs::metadata(&next);
+                    let found = ppo_common::fs_stat::metadata(&next);
                     if code == "EEXIST" && !paths.is_empty() {
                         match found {
                             Ok(found) if found.is_dir() => {}
@@ -163,7 +163,7 @@ pub(crate) async fn read_file(file: &str) -> InstallResult<Vec<u8>> {
         Ok(data) => Ok(data),
         Err(err) => {
             // A folder opens in Node and fails at the read.
-            if tokio::fs::metadata(file).await.is_ok_and(|meta| meta.is_dir()) {
+            if ppo_common::fs_stat::metadata_async(file).await.is_ok_and(|meta| meta.is_dir()) {
                 return Err(InstallError::new("EISDIR: illegal operation on a directory, read").with_code("EISDIR"));
             }
             Err(InstallError::io(&err, "open", file))
@@ -312,7 +312,7 @@ fn make_link(target: &str, p: &str, kind: LinkKind) -> std::io::Result<()> {
             let resolved = node_path::resolve(&[&node_path::dirname(p), target]);
             // ("Windows symlinks don't tolerate forward slashes.")
             let target = if node_path::is_absolute(target) { target.to_owned() } else { target.replace('/', "\\") };
-            if std::fs::metadata(&resolved).is_ok_and(|m| m.is_dir()) {
+            if ppo_common::fs_stat::metadata(&resolved).is_ok_and(|m| m.is_dir()) {
                 std::os::windows::fs::symlink_dir(target, p)
             } else {
                 std::os::windows::fs::symlink_file(target, p)
@@ -397,7 +397,7 @@ pub(crate) fn copy_tree<'a>(src: &'a str, dest: &'a str, absolute_links: bool) -
     use ppo_dolphin_base::node_path;
     Box::pin(async move {
         let src_stat = lstat(src).await?;
-        let dest_stat = tokio::fs::symlink_metadata(dest).await.ok();
+        let dest_stat = ppo_common::fs_stat::symlink_metadata_async(dest).await.ok();
         if src_stat.is_dir() {
             if dest_stat.is_none() {
                 tokio::fs::create_dir(dest).await.map_err(|err| InstallError::io(&err, "mkdir", dest))?;
@@ -681,7 +681,7 @@ async fn unlink(p: &str) -> InstallResult<()> {
 /// `fs.promises.chmod(p, mode)`: on Windows libuv only sets or clears the read-only flag (by the
 /// owner's write bit).
 pub(crate) async fn chmod_mode(p: &str, mode: u32) -> InstallResult<()> {
-    let mut perms = tokio::fs::metadata(p).await.map_err(|err| InstallError::io(&err, "chmod", p))?.permissions();
+    let mut perms = ppo_common::fs_stat::metadata_async(p).await.map_err(|err| InstallError::io(&err, "chmod", p))?.permissions();
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

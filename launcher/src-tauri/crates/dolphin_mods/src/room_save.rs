@@ -395,7 +395,7 @@ pub fn empty_collect_vff_sync(user_folder: &str, expected: &str) -> Result<Optio
     parts.extend(ppo_dolphin_install::brawl_save::BRAWL_SAVE_DIR);
     parts.push(COLLECT_VFF);
     let file = join(&parts);
-    let Ok(s) = fs::metadata(&file) else { return Ok(None) };
+    let Ok(s) = ppo_common::fs_stat::metadata(&file) else { return Ok(None) };
     if !s.is_file() {
         return Ok(None);
     }

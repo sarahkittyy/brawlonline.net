@@ -2,6 +2,7 @@
 //! redirect, a signal; the answer's status, headers, final URL and body. [`NodeLikeFetch`] is the
 //! launcher's (Node's fetch: `ppo_common::node_fetch`, byte for byte, with its error texts); tests and `PPO_EMISSARY_RELEASES` ([`local_releases_fetch`]) give their own.
 
+use ppo_common::fs_stat::PathStat as _;
 use std::sync::Arc;
 
 use futures::future::BoxFuture;
@@ -188,7 +189,7 @@ async fn release_of(dir: &str, tag: &str) -> serde_json::Value {
     ppo_common::node_fs::sort_as_readdir(&mut names, |n| n);
     let mut assets = Vec::new();
     for name in names {
-        if let Ok(stat) = tokio::fs::metadata(join(&[dir, tag, &name])).await {
+        if let Ok(stat) = ppo_common::fs_stat::metadata_async(join(&[dir, tag, &name])).await {
             if stat.is_file() {
                 assets.push(serde_json::json!({
                     "name": name,
@@ -229,7 +230,7 @@ impl Fetch for LocalReleases {
                     ppo_common::js::sort_by_number(&mut dirs, |a, b| compare_tags(a, b));
                     tag = dirs.pop();
                 }
-                let Some(tag) = tag.filter(|t| is_tag(t, 40) && std::path::Path::new(&join(&[&dir, t])).exists()) else {
+                let Some(tag) = tag.filter(|t| is_tag(t, 40) && std::path::Path::new(&join(&[&dir, t])).fs_exists()) else {
                     return Ok(Response::new(404, Vec::new()));
                 };
                 let body = serde_json::to_vec(&release_of(&dir, &tag).await).unwrap();
@@ -239,7 +240,7 @@ impl Fetch for LocalReleases {
                 let mut parts = rest.split('/');
                 let (tag, name) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
                 let file = join(&[&dir, &basename(tag), &basename(name)]);
-                if !std::path::Path::new(&file).exists() {
+                if !std::path::Path::new(&file).fs_exists() {
                     return Ok(Response::new(404, Vec::new()));
                 }
                 let opened = tokio::fs::File::open(&file).await.map_err(|e| JsError::error(e.to_string()))?;

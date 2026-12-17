@@ -8,7 +8,9 @@ What the launcher's crates share.
   Where the page has the same rules (launcher/src/common/*.ts), the two are kept in step; the golden files
   check every row of the tables.
 - Files and downloads: `copy_file`, `move_tree`, `remove_tree`, `download`, `fetch_error`, `file_exists`,
-  `is_subdirectory`, `write_file_atomic`.
+  `is_subdirectory`, `write_file_atomic`, `fs_stat` (a path's metadata, `exists`, `is_dir`, `is_file`,
+  `create_dir_all` and an open file's length that also answer on Windows drives that refuse std's handle
+  query with os error 87; clippy.toml refuses std's and tokio's versions elsewhere).
 - JavaScript's behaviour where the launcher's results depend on it (the page, the files in the profile and
   the servers read them): `js` (UTF-16 strings, `trim`, default sort, `String(n)`, `toFixed`,
   `Math.round`, timers), `js_sort` (V8's TimSort), `js_date`, `js_json` (`JSON.parse` / `JSON.stringify`

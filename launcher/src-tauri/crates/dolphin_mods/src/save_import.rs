@@ -100,7 +100,7 @@ pub async fn move_save_store(user_folder: &str, from_hash: &str, to_hash: &str) 
 pub fn move_save_store_sync(user_folder: &str, from_hash: &str, to_hash: &str) -> Result<bool, NodeError> {
     let from = save_store_dir(user_folder, from_hash);
     let to = save_store_dir(user_folder, to_hash);
-    let present = |dir: &str| fs::metadata(dir).is_ok();
+    let present = |dir: &str| ppo_common::fs_stat::metadata(dir).is_ok();
     if from == to || !present(&from) || present(&to) {
         return Ok(false);
     }
@@ -248,7 +248,7 @@ pub fn read_data_bin(bin: &[u8]) -> Result<DataBin, NodeError> {
 }
 
 fn is_directory(p: &str) -> bool {
-    fs::metadata(p).map(|m| m.is_dir()).unwrap_or(false)
+    ppo_common::fs_stat::metadata(p).map(|m| m.is_dir()).unwrap_or(false)
 }
 
 fn is_hex8(s: &str) -> bool {
@@ -424,7 +424,7 @@ pub fn same_save_sync(a: &str, b: &str) -> Result<bool, NodeError> {
 }
 
 pub(crate) fn mkdir_p(p: &str) -> Result<(), NodeError> {
-    fs::create_dir_all(p).map_err(|e| NodeError::from_io(&e, "mkdir", p))
+    ppo_common::fs_stat::create_dir_all(p).map_err(|e| NodeError::from_io(&e, "mkdir", p))
 }
 
 /// Copies a save folder's files and folders (no links), refusing what is too big to be a save.
@@ -438,7 +438,7 @@ fn copy_save_tree(from: &str, to: &str, count: &mut (usize, u64)) -> Result<(), 
             copy_save_tree(&src, &dst, count)?;
         } else if is_file {
             count.0 += 1;
-            count.1 += fs::metadata(&src).map_err(|e| NodeError::from_io(&e, "stat", &src))?.len();
+            count.1 += ppo_common::fs_stat::metadata(&src).map_err(|e| NodeError::from_io(&e, "stat", &src))?.len();
             if count.0 > MAX_FILES || count.1 > MAX_BYTES {
                 return Err(NodeError::plain("This folder is too big to be a game's save. Pick the save's own folder."));
             }
@@ -484,7 +484,7 @@ pub fn summarize_save_sync(folder: &str) -> Result<SaveSummary, NodeError> {
                 walk(&p, summary, newest)?;
             } else if is_file {
                 // A file gone between the listing and the stat rejects, as Node's stat does.
-                let s = fs::metadata(&p).map_err(|e| NodeError::from_io(&e, "stat", &p))?;
+                let s = ppo_common::fs_stat::metadata(&p).map_err(|e| NodeError::from_io(&e, "stat", &p))?;
                 summary.files += 1.0;
                 summary.bytes += s.len() as f64;
                 *newest = newest.max(ppo_common::node_fs::mtime_ms(&s));
@@ -535,7 +535,7 @@ pub fn import_save_sync(options: &ImportSaveOptions) -> Result<ImportSaveResult,
     let staging = join(&[&backups, &format!(".import-{}", uuid::Uuid::new_v4())]);
     let staged = join(&[&staging, "data"]);
     let result = (|| -> Result<ImportSaveResult, NodeError> {
-        let info = fs::metadata(source).map_err(|e| NodeError::from_io(&e, "stat", source))?;
+        let info = ppo_common::fs_stat::metadata(source).map_err(|e| NodeError::from_io(&e, "stat", source))?;
         let files = if info.is_file() {
             if info.len() > MAX_BYTES + HEADER_SIZE as u64 {
                 return Err(NodeError::plain(NOT_A_SAVE));

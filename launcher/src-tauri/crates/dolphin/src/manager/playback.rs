@@ -57,7 +57,7 @@ fn render_text(render: &RenderDolphinSettings) -> String {
 /// `mkdir(dirname(file), { recursive: true })` then `writeFile(file, text)`.
 pub(crate) async fn write_file_p(file: &str, text: &str) -> ManagerResult<()> {
     let dir = node_path::dirname(file);
-    tokio::fs::create_dir_all(&dir).await.map_err(|err| InstallError::io(&err, "mkdir", &dir))?;
+    ppo_common::fs_stat::create_dir_all_async(&dir).await.map_err(|err| InstallError::io(&err, "mkdir", &dir))?;
     tokio::fs::write(file, text).await.map_err(|err| InstallError::io(&err, "open", file))
 }
 

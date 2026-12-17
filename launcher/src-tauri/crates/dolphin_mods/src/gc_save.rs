@@ -221,7 +221,7 @@ fn find_save_files(folder: &str) -> Vec<String> {
 }
 
 fn read_save_file(file: &str) -> Result<Vec<GciSave>, NodeError> {
-    let info = fs::metadata(file).map_err(|e| NodeError::from_io(&e, "stat", file))?;
+    let info = ppo_common::fs_stat::metadata(file).map_err(|e| NodeError::from_io(&e, "stat", file))?;
     if info.len() > MAX_CARD_BYTES as u64 {
         return Err(NodeError::plain(format!("{} is too big to be a GameCube save or memory card.", basename(file))));
     }
@@ -242,7 +242,7 @@ pub async fn read_gc_saves(source: &str, game_id: &str) -> Result<Vec<GciSave>, 
 
 pub fn read_gc_saves_sync(source: &str, game_id: &str) -> Result<Vec<GciSave>, NodeError> {
     let code = game_id.to_uppercase();
-    let info = fs::metadata(source).map_err(|e| NodeError::from_io(&e, "stat", source))?;
+    let info = ppo_common::fs_stat::metadata(source).map_err(|e| NodeError::from_io(&e, "stat", source))?;
     let is_dir = info.is_dir();
     let files = if is_dir { find_save_files(source) } else { vec![source.to_owned()] };
     let mut all: Vec<GciSave> = Vec::new();
@@ -308,7 +308,7 @@ pub fn summarize_gc_save_sync(folder: &str) -> Result<SaveSummary, NodeError> {
     let mut summary = SaveSummary { folder: folder.to_owned(), files: 0.0, bytes: 0.0, modified: None };
     let mut newest = 0f64;
     for file in list_files(folder).into_iter().filter(|f| is_gci(f)) {
-        let s = fs::metadata(&file).map_err(|e| NodeError::from_io(&e, "stat", &file))?;
+        let s = ppo_common::fs_stat::metadata(&file).map_err(|e| NodeError::from_io(&e, "stat", &file))?;
         summary.files += 1.0;
         summary.bytes += s.len() as f64;
         newest = newest.max(ppo_common::node_fs::mtime_ms(&s));

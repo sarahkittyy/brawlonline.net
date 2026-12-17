@@ -15,6 +15,7 @@
 //! A closure is the unit that cannot be interleaved: keep one to a single statement or one
 //! transaction, so a long sync does not hold up a page's query.
 
+use ppo_common::fs_stat::PathStat as _;
 use std::sync::mpsc;
 use std::sync::Arc;
 use std::thread;
@@ -173,7 +174,7 @@ pub fn open_connection(source: &str) -> Result<Connection, DatabaseError> {
     if source != ":memory:" && !source.is_empty() {
         let directory = std::path::Path::new(source).parent().filter(|parent| !parent.as_os_str().is_empty());
         if let Some(directory) = directory {
-            if !directory.exists() {
+            if !directory.fs_exists() {
                 return Err(DatabaseError::TypeError("Cannot open database because the directory does not exist".to_string()));
             }
         }

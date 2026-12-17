@@ -146,7 +146,7 @@ pub fn default_path_dirs() -> Vec<String> {
 }
 
 async fn exists(file: &str) -> bool {
-    tokio::fs::metadata(file).await.map(|s| s.is_file()).unwrap_or(false)
+    ppo_common::fs_stat::metadata_async(file).await.map(|s| s.is_file()).unwrap_or(false)
 }
 
 async fn machine_of(file: &str) -> DolphinResult<Option<u16>> {

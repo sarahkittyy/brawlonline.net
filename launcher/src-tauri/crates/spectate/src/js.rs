@@ -558,7 +558,7 @@ pub fn mkdir_recursive_sync(path: &str) -> Result<(), ppo_common::node_error::No
                 }
                 // Something is there, or another error: what is there decides.
                 Err(code) => {
-                    let found = std::fs::metadata(&next);
+                    let found = ppo_common::fs_stat::metadata(&next);
                     if code == "EEXIST" && !paths.is_empty() {
                         match found {
                             Ok(found) if found.is_dir() => {}

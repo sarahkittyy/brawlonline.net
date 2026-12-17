@@ -42,6 +42,7 @@
 //!
 //! SPDX-License-Identifier: GPL-3.0-or-later
 
+use ppo_common::fs_stat::PathStat as _;
 use crate::error::InstallResult;
 use crate::{clock, fsx};
 use ppo_dolphin_base::node_path;
@@ -166,7 +167,7 @@ async fn move_to_backup(dir: &str, backup_root: &str) -> InstallResult<String> {
     let stamp = clock::iso_now().replace([':', '.'], "-");
     let mut backup = node_path::join(&[backup_root, &stamp]);
     let mut n = 1;
-    while std::path::Path::new(&backup).exists() {
+    while std::path::Path::new(&backup).fs_exists() {
         backup = node_path::join(&[backup_root, &format!("{stamp}-{n}")]);
         n += 1;
     }

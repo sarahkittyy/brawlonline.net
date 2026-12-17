@@ -1,6 +1,7 @@
 //! The share of Project+'s files the set-up gets, and the release helpers it stands on (reached by
 //! `install_dolphin` and `configure_dolphin`).
 
+use ppo_common::fs_stat::PathStat as _;
 use super::{deferred, DolphinManager, Inner, ManagerResult, Promise, LOG};
 use futures::future::BoxFuture;
 use futures::FutureExt;
@@ -135,7 +136,7 @@ impl DolphinManager {
                 let mut missing = missing_project_plus_files(&target, Some(&release)).await;
                 // A development build may carry its own template in Sys (Dolphin falls back to it).
                 if missing.iter().any(|m| m == NETPLAY_SAVE_DIR)
-                    && std::path::Path::new(&node_path::join(&[&sys_folder, NETPLAY_SAVE_DIR])).exists()
+                    && std::path::Path::new(&node_path::join(&[&sys_folder, NETPLAY_SAVE_DIR])).fs_exists()
                 {
                     missing.retain(|m| m != NETPLAY_SAVE_DIR);
                 }

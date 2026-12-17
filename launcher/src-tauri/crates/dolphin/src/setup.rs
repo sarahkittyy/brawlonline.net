@@ -819,7 +819,7 @@ pub fn setup(registry: &mut Registry, events: Events, dolphin_manager: DolphinMa
             let code_value = jp::destructure(&p, "code")?;
             let (ruleset_value, is_private) = (jp::prop(&p, "ruleset"), jp::prop(&p, "isPrivate"));
             let online_dir = m.netplay_online_dir();
-            tokio::fs::create_dir_all(&online_dir).await.map_err(|err| ipc_error(InstallError::io(&err, "mkdir", &online_dir)))?;
+            ppo_common::fs_stat::create_dir_all_async(&online_dir).await.map_err(|err| ipc_error(InstallError::io(&err, "mkdir", &online_dir)))?;
             // writeRoomRequest's checks, in its order, on the values as they came.
             let Some(code) = hand_off_code(&code_value)? else {
                 return Err(IpcError::new(format!("Not a room or connect code: {}", jp::string_of(&code_value))));

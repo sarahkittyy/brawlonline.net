@@ -136,7 +136,7 @@ pub async fn verify_iso_detailed(
 ) -> Result<IsoCheck, MainError> {
     let exists = file_exists(iso_path).await;
     Preconditions::check_state(exists, format!("Error verifying ISO: File {iso_path} does not exist"))?;
-    let size = tokio::fs::metadata(iso_path).await.map_err(|err| NodeError::from_io(&err, "stat", &fs_error_path(iso_path)))?.len();
+    let size = ppo_common::fs_stat::metadata_async(iso_path).await.map_err(|err| NodeError::from_io(&err, "stat", &fs_error_path(iso_path)))?.len();
 
     let header = read_iso_header(iso_path).await?;
     let container = disc_container(&header);
@@ -338,7 +338,7 @@ pub async fn verify_iso_cached_at(
     game_data: Option<GameDataFn>,
     now: impl Fn() -> i64,
 ) -> Result<CachedIsoCheck, MainError> {
-    let stat = tokio::fs::metadata(iso_path).await.map_err(|err| NodeError::from_io(&err, "stat", &fs_error_path(iso_path)))?;
+    let stat = ppo_common::fs_stat::metadata_async(iso_path).await.map_err(|err| NodeError::from_io(&err, "stat", &fs_error_path(iso_path)))?;
     let size = stat.len() as f64;
     let mtime = mtime_ms(&stat);
     // (A file that cannot be read or is not JSON: an empty cache.)

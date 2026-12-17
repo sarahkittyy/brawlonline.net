@@ -297,7 +297,7 @@ fn describe_route(route: &Route) -> String {
 }
 
 async fn stat(path: &str) -> Option<std::fs::Metadata> {
-    tokio::fs::metadata(path).await.ok()
+    ppo_common::fs_stat::metadata_async(path).await.ok()
 }
 
 async fn is_file(path: &str) -> bool {
@@ -341,7 +341,7 @@ fn dir_bytes_sync(dir: &str) -> u64 {
         if e.file_type().is_ok_and(|t| t.is_dir()) {
             total += dir_bytes_sync(&p);
         } else {
-            total += std::fs::metadata(&p).map_or(0, |m| m.len());
+            total += ppo_common::fs_stat::metadata(&p).map_or(0, |m| m.len());
         }
     }
     total
@@ -367,7 +367,7 @@ async fn write_file(file: &str, data: impl AsRef<[u8]>) -> GamesResult<()> {
 }
 
 async fn mkdir_p(dir: &str) -> GamesResult<()> {
-    tokio::fs::create_dir_all(dir).await.map_err(|e| crate::error::io(&e, "mkdir", dir))
+    ppo_common::fs_stat::create_dir_all_async(dir).await.map_err(|e| crate::error::io(&e, "mkdir", dir))
 }
 
 /// `rm(path, { recursive: true, force: true })` (a file, or a folder and everything in it), libuv's

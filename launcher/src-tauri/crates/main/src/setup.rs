@@ -442,7 +442,7 @@ pub fn clear_temp_folder(user_data: &str) -> MainResult<()> {
     if let Err(err) = ppo_common::node_fs::rm_blocking(std::path::Path::new(&tmp_dir), options) {
         return Err(MainError { message: err.message, code: Some(err.code) });
     }
-    std::fs::create_dir_all(&tmp_dir).map_err(|err| node_error(err, "mkdir"))
+    ppo_common::fs_stat::create_dir_all(&tmp_dir).map_err(|err| node_error(err, "mkdir"))
 }
 
 /// The network check for a bug report's network.txt; never fails.

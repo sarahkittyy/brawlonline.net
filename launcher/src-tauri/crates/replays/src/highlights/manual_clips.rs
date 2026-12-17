@@ -222,7 +222,7 @@ impl Inner {
                     let now = ppo_common::js::date_now();
                     dest = Some(
                         off_thread(move || {
-                            std::fs::create_dir_all(&folder).map_err(|err| format!("Error: {}", NodeError::from_io(&err, "mkdir", &folder).message))?;
+                            ppo_common::fs_stat::create_dir_all(&folder).map_err(|err| format!("Error: {}", NodeError::from_io(&err, "mkdir", &folder).message))?;
                             Ok(free_name(&folder, &spectated_name(&header.meta, now)))
                         })
                         .await?,
@@ -340,7 +340,7 @@ fn free_name(folder: &str, stem: &str) -> String {
     loop {
         let name = if n > 1 { format!("{stem} ({n}).brep") } else { format!("{stem}.brep") };
         let file = node_path::join(&[folder, &name]);
-        if std::fs::metadata(&file).is_err() {
+        if ppo_common::fs_stat::metadata(&file).is_err() {
             return file;
         }
         n += 1;
@@ -415,13 +415,13 @@ const HEAD_BYTES: usize = 32;
 /// 2026-12-15: the bytes written grew with the square of the game's length).
 fn copy_more(source: &str, dest: &str, copied: i64, seen: Option<u64>, head: &[u8]) -> Result<Option<Look>, String> {
     let write_error = |err: std::io::Error| format!("Error: {}", NodeError::from_io(&err, "open", dest).message);
-    let Ok(size) = std::fs::metadata(source).map(|m| m.len()) else {
+    let Ok(size) = ppo_common::fs_stat::metadata(source).map(|m| m.len()) else {
         return Ok(None);
     };
     if copied > 0 && seen == Some(size) {
         return Ok(Some(Look { whole: WholeLength { length: copied as usize, complete: false }, size, head: head.to_vec() }));
     }
-    if copied > 0 && size >= copied as u64 && std::fs::metadata(dest).is_ok_and(|m| m.len() == copied as u64) {
+    if copied > 0 && size >= copied as u64 && ppo_common::fs_stat::metadata(dest).is_ok_and(|m| m.len() == copied as u64) {
         if let Some((tail, from)) = read_after(source, copied as u64, head) {
             let whole = whole_after(&tail, from, copied as u64);
             if whole.length as i64 > copied {
@@ -460,7 +460,7 @@ fn read_after(source: &str, copied: u64, head: &[u8]) -> Option<(Vec<u8>, u64)> 
     if now != head {
         return None;
     }
-    let size = file.metadata().ok()?.len();
+    let size = ppo_common::fs_stat::file_len(&file).ok()?;
     if size < copied {
         return None;
     }

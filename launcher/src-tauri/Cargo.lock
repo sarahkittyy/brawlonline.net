@@ -3690,6 +3690,7 @@ dependencies = [
  "indexmap",
  "libc",
  "md-5",
+ "ppo-core",
  "ppo-http",
  "ppo-ipc",
  "regex",

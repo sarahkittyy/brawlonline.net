@@ -143,7 +143,7 @@ mod platform {
     /// SEE_MASK_FLAG_NO_UI: Windows shows its error box for a path that is not there.
     pub fn open_path(path: &str) -> String {
         let _com = Com::new();
-        let opened = if std::path::Path::new(path).is_dir() { shell_execute(path, path, Some("explore")) } else { shell_execute(path, &dir_name(path), None) };
+        let opened = if ppo_common::fs_stat::is_dir(path) { shell_execute(path, path, Some("explore")) } else { shell_execute(path, &dir_name(path), None) };
         if opened {
             String::new()
         } else {

@@ -73,7 +73,7 @@ const INSTALLER_LOG_MAX_CHARS: usize = 8000;
 pub fn describe_installer_log(dir: &str) -> String {
     let file = node_path::join(&[dir, &installer_log_file()]);
     let read = || -> Option<String> {
-        let written = ppo_dolphin_base::js::to_iso_string(mtime_date_ms(&std::fs::metadata(&file).ok()?) as i64);
+        let written = ppo_dolphin_base::js::to_iso_string(mtime_date_ms(&ppo_common::fs_stat::metadata(&file).ok()?) as i64);
         // readFileSync(file, "latin1")
         let text: String = std::fs::read(&file).ok()?.into_iter().map(char::from).collect();
         let text = js::trim_end(&text);

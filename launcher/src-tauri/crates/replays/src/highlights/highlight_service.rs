@@ -146,7 +146,7 @@ async fn stat(full_path: &str) -> Result<(f64, f64), NodeFsError> {
     // names that path: `stat 'D:\launcher\x'` for "x"; an empty path stays empty.)
     #[cfg(windows)]
     let full_path = &if full_path.is_empty() { String::new() } else { ppo_common::node_path::resolve(&[full_path]) };
-    let result = tokio::task::spawn_blocking(move || std::fs::metadata(&path)).await;
+    let result = tokio::task::spawn_blocking(move || ppo_common::fs_stat::metadata(&path)).await;
     let metadata = match result {
         Ok(Ok(metadata)) => metadata,
         Ok(Err(err)) => return Err(NodeFsError::from_io(&err, "stat", full_path)),

@@ -11,6 +11,7 @@
 //! [`prepare`] works all of it out from what it is given (and makes the userData and logs folders);
 //! [`start`] does it for this process: it also sets the environment variables and installs the log.
 
+use ppo_common::fs_stat::PathStat as _;
 use crate::app_info::{app_info_from, AppIdentity};
 use crate::flags::{get_config_flags, ConfigFlags};
 use crate::legacy_user_data::{legacy_user_data_names, migrate_legacy_user_data, LegacyUserDataResult};
@@ -108,7 +109,7 @@ pub fn prepare(input: &StartInput, system: System) -> Result<Prepared, TestModeE
     // A staging build (tools/staging) carries its environment in <resources>/staging-env.json.
     let mut staging_env: Vec<(String, String)> = Vec::new();
     let mut staging_env_error = None;
-    if let Some(file) = staging_env_file(packaged, &app.paths.resources).filter(|file| file.exists()) {
+    if let Some(file) = staging_env_file(packaged, &app.paths.resources).filter(|file| file.fs_exists()) {
         let variables = match std::fs::read_to_string(&file) {
             Ok(text) => staging_env_variables(&text, system.env),
             Err(err) => Err(format!("staging-env.json: Error: {}", crate::node_error::message(&err, "open", &file, None))),
@@ -129,11 +130,11 @@ pub fn prepare(input: &StartInput, system: System) -> Result<Prepared, TestModeE
     let mut log_file = None;
     if let Some(dir) = &test_mode.user_data_dir {
         let user_data_dir = resolve(&app.paths.cwd, dir);
-        let _ = std::fs::create_dir_all(&user_data_dir);
+        let _ = ppo_common::fs_stat::create_dir_all(&user_data_dir);
         // The logs too: on macOS they would go to ~/Library/Logs/<product>, shared with the real install.
         let logs_dir = user_data_dir.join("logs");
         // app.setAppLogsPath makes the folder.
-        let _ = std::fs::create_dir_all(&logs_dir);
+        let _ = ppo_common::fs_stat::create_dir_all(&logs_dir);
         log_file = Some(logs_dir.join("main.log"));
         app.paths.user_data = user_data_dir;
         app.paths.logs = logs_dir;
@@ -147,7 +148,7 @@ pub fn prepare(input: &StartInput, system: System) -> Result<Prepared, TestModeE
         // The userData folder is made before the migration looks for it, as installed launchers have
         // always done: so the migration finds the current folder and leaves a legacy one alone (a
         // profile under the old name `PlusOnline` is not carried over).
-        let _ = std::fs::create_dir_all(&app.paths.user_data);
+        let _ = ppo_common::fs_stat::create_dir_all(&app.paths.user_data);
         migrate_legacy_user_data(&app.paths.user_data, &legacy_user_data_names(LEGACY_PRODUCT_NAMES, packaged))
     };
     if let LegacyUserDataResult::Kept { from, .. } = &legacy_user_data {

@@ -302,7 +302,7 @@ impl DolphinManager {
     /// The games folder is a link to one every profile shares (tools/staging: each stage's launchers, with their own
     /// plugins, play at once on one PC): its cards are never written, and each profile plays a copy of its own.
     pub(crate) async fn games_shared(&self) -> bool {
-        tokio::fs::symlink_metadata(self.games_folder()).await.is_ok_and(|m| is_link(&m))
+        ppo_common::fs_stat::symlink_metadata_async(self.games_folder()).await.is_ok_and(|m| is_link(&m))
     }
 
     /// `await this.cardMigration`.

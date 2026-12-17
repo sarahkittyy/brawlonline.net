@@ -1,6 +1,7 @@
 //! Read-only FAT32 (and FAT16) reader for disk images such as Dolphin's virtual SD card (sd.raw).
 //! Supports MBR-partitioned and partitionless ("superfloppy") images and VFAT long file names.
 //! Reads go straight to the file; nothing but small FAT windows is cached.
+use ppo_common::fs_stat::PathStat as _;
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -165,7 +166,7 @@ impl FatImage {
             Ok(fh) => fh,
             // Node opens a folder for reading on every system; it is the first read that fails. Windows does not
             // open one this way.
-            Err(_) if cfg!(windows) && path.is_dir() => {
+            Err(_) if cfg!(windows) && path.fs_is_dir() => {
                 return Err(Error::node(ppo_common::node_error::NodeError::with_code(
                     "EISDIR",
                     "EISDIR: illegal operation on a directory, read",

@@ -27,7 +27,7 @@ fn is_build_store(name: &str) -> bool {
 }
 
 fn is_directory(p: &str) -> bool {
-    fs::metadata(p).map(|m| m.is_dir()).unwrap_or(false)
+    ppo_common::fs_stat::metadata(p).map(|m| m.is_dir()).unwrap_or(false)
 }
 
 /// Deletes every build store in `<user_folder>/Saves` that holds a Brawl save, unless that was done

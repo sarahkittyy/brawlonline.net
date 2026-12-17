@@ -7,6 +7,7 @@
 //!
 //! SPDX-License-Identifier: GPL-3.0-or-later
 
+use ppo_common::fs_stat::PathStat as _;
 use ppo_common::node_error::NodeError;
 use std::path::{Path, PathBuf};
 
@@ -33,11 +34,11 @@ pub struct RealFs;
 
 impl Fs for RealFs {
     fn exists(&self, path: &Path) -> bool {
-        path.exists()
+        path.fs_exists()
     }
 
     fn is_directory(&self, path: &Path) -> bool {
-        std::fs::metadata(path).map(|m| m.is_dir()).unwrap_or(false)
+        ppo_common::fs_stat::metadata(path).map(|m| m.is_dir()).unwrap_or(false)
     }
 
     /// libuv's rename (ppo-common's `node_fs::rename_sync`: MoveFileExW on Windows).

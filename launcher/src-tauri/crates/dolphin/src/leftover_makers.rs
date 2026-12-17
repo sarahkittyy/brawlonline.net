@@ -247,7 +247,7 @@ async fn read_dir_typed(folder: &str) -> Vec<(String, bool)> {
 /// One file of deleteOversizedLogs (`consider`): deleted when it is over `limit` (and, in the player's own folders,
 /// not written in the last minute). The bytes it freed.
 async fn consider(file: &str, own: bool, limit: u64, now: f64, log: &(dyn Fn(&str) + Send + Sync)) -> u64 {
-    let Ok(st) = tokio::fs::metadata(file).await else { return 0 };
+    let Ok(st) = ppo_common::fs_stat::metadata_async(file).await else { return 0 };
     let size = st.len();
     if !st.is_file() || size <= limit || (own && now - mtime_ms(&st) < RECENT_WRITE_MS) {
         return 0;

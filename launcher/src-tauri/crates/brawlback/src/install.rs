@@ -563,7 +563,7 @@ impl BrawlbackFiles {
     }
 
     pub async fn write_state(&self, state: &InstallState) -> InstallResult<()> {
-        tokio::fs::create_dir_all(&self.root).await.map_err(|e| InstallError::io(&e, "mkdir", &self.root))?;
+        ppo_common::fs_stat::create_dir_all_async(&self.root).await.map_err(|e| InstallError::io(&e, "mkdir", &self.root))?;
         let partial = format!("{}.tmp", self.state_file());
         let text = js_json::stringify_pretty(&state.to_js(), 2).unwrap_or_default();
         tokio::fs::write(&partial, text).await.map_err(|e| InstallError::io(&e, "open", &partial))?;
@@ -624,7 +624,7 @@ impl BrawlbackFiles {
 
     /// Dolphin's program, the launcher DOL and the game config are all there.
     pub async fn dolphin_complete(&self) -> bool {
-        let exists = |file: String| async move { tokio::fs::metadata(file).await.is_ok_and(|m| m.is_file()) };
+        let exists = |file: String| async move { ppo_common::fs_stat::metadata_async(file).await.is_ok_and(|m| m.is_file()) };
         exists(self.dolphin()).await && exists(self.launcher()).await && exists(self.game_config()).await
     }
 }
@@ -821,7 +821,7 @@ pub async fn ensure_game_card<'a>(
         return Err(InstallError::new("Brawlback's Dolphin is not installed"));
     };
     let wanted = format!("/GameConfigs/{}/{}", basename(&game.folder), card_file.replace('\\', "/"));
-    let have = tokio::fs::metadata(&file).await.ok();
+    let have = ppo_common::fs_stat::metadata_async(&file).await.ok();
     // An unpacked card is renamed into place only once whole (extractLargeEntry).
     let whole = have.as_ref().is_some_and(|m| m.is_file());
     let mut failure: Option<InstallError> = None;
@@ -854,7 +854,7 @@ pub async fn ensure_game_card<'a>(
 
 /// The card's size and time (`{ size, mtimeMs }`) when it is a file.
 async fn card_stamp(file: &str) -> Option<(f64, f64)> {
-    let meta = tokio::fs::metadata(file).await.ok()?;
+    let meta = ppo_common::fs_stat::metadata_async(file).await.ok()?;
     meta.is_file().then(|| (meta.len() as f64, ppo_common::node_fs::mtime_ms(&meta)))
 }
 
@@ -878,7 +878,7 @@ pub const PPLUS_LATEST_CARD_URL: &str = "https://github.com/Project-Plus-Develop
 /// Downloads `url` to `file`, continuing what an earlier try left there.
 async fn download_resumable(url: &str, file: &str, fetch: &dyn Fetch, signal: Option<&AbortSignal>, on_progress: &(dyn Fn(u64, u64) + Send + Sync)) -> InstallResult<()> {
     use tokio::io::AsyncWriteExt;
-    let mut have = tokio::fs::metadata(file).await.map(|m| m.len()).unwrap_or(0);
+    let mut have = ppo_common::fs_stat::metadata_async(file).await.map(|m| m.len()).unwrap_or(0);
     let range = [("Range", format!("bytes={have}-"))];
     let headers: &[(&str, String)] = if have > 0 { &range } else { &[] };
     let response = fetch.fetch(Request { url, headers, signal }).await?;
@@ -984,7 +984,7 @@ pub async fn ensure_card(files: &BrawlbackFiles, local_card: Option<&str>, opts:
             })
             .await
     };
-    tokio::fs::create_dir_all(&files.root).await.map_err(|e| InstallError::io(&e, "mkdir", &files.root))?;
+    ppo_common::fs_stat::create_dir_all_async(&files.root).await.map_err(|e| InstallError::io(&e, "mkdir", &files.root))?;
     if is_release(files.card()).await? {
         return accept().await;
     }
@@ -1122,7 +1122,7 @@ async fn run_dolphin(exec: &dyn ExecFile, program: &str, args: &[String], signal
 /// hashes the disc its reader reconstructs, so an ISO and an RVZ of one dump give the same value.
 /// Cached by path, size and time (a dual-layer image takes about half a minute to read).
 pub async fn disc_md5(files: &BrawlbackFiles, disc: &str, signal: Option<&AbortSignal>, exec: &dyn ExecFile) -> InstallResult<String> {
-    let meta = tokio::fs::metadata(disc).await.map_err(|e| InstallError::io(&e, "stat", disc))?;
+    let meta = ppo_common::fs_stat::metadata_async(disc).await.map_err(|e| InstallError::io(&e, "stat", disc))?;
     let (size, mtime) = (meta.len() as f64, ppo_common::node_fs::mtime_ms(&meta));
     let is_md5 = |v: &str| v.len() == 32 && v.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b));
     let state = files.read_state().await;

@@ -271,7 +271,7 @@ mod platform {
 
         // `ApplySettings`: the default path's last part is the name typed in, unless it is a folder.
         let default_path = options.default_path.as_deref().unwrap_or_default();
-        let is_folder = !default_path.is_empty() && Path::new(default_path).is_dir();
+        let is_folder = !default_path.is_empty() && ppo_common::fs_stat::is_dir(default_path);
         let file_part = if is_folder {
             String::new()
         } else {

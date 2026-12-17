@@ -4,6 +4,7 @@
 //! keeps its own profile and servers however it is started (the Dock, Finder, the .exe). Releases
 //! never have the file. Only `PPO_*` keys, and a variable already set wins (`run --profile b`).
 
+use ppo_common::fs_stat::PathStat as _;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -43,7 +44,7 @@ pub fn apply_staging_env(packaged: bool, resources_path: &Path) -> Vec<(String, 
     let Some(file) = staging_env_file(packaged, resources_path) else {
         return Vec::new();
     };
-    if !file.exists() {
+    if !file.fs_exists() {
         return Vec::new();
     }
     let variables = match std::fs::read_to_string(&file) {

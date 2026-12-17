@@ -13,6 +13,7 @@
 //! libuv's job silently (JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK) for the job its starter's starter
 //! is in (cargo's, a script runner's): for those `outer_job` is set and their job is `parent's`.
 
+use crate::fs_stat::PathStat as _;
 use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 
@@ -23,7 +24,7 @@ pub const REQUIRED: [&str; 11] =
 /// The probe copied to `dest` (folders made), with its `<exe>.cfg` written from `config`.
 pub fn install(probe: &Path, dest: &Path, config: &[(&str, &str)]) {
     if let Some(parent) = dest.parent() {
-        std::fs::create_dir_all(parent).unwrap();
+        crate::fs_stat::create_dir_all(parent).unwrap();
     }
     // (A probe that was just ended may still hold its file for a moment.)
     let mut tries = 0;
@@ -65,7 +66,7 @@ pub fn take_seen(exe: &Path) -> Value {
 /// Waits (at most a minute) for the probe at `exe` to have written what it saw.
 pub async fn wait_seen(exe: &Path) {
     for _ in 0..2400 {
-        if seen_path(exe).exists() {
+        if seen_path(exe).fs_exists() {
             // (written whole: give the write a moment to end)
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
             return;

@@ -125,9 +125,9 @@ pub fn exists_sync(path: &str) -> bool {
         return false;
     }
     if cfg!(windows) {
-        std::fs::symlink_metadata(path).is_ok()
+        ppo_common::fs_stat::symlink_metadata(path).is_ok()
     } else {
-        std::fs::metadata(path).is_ok()
+        ppo_common::fs_stat::metadata(path).is_ok()
     }
 }
 
@@ -184,20 +184,20 @@ pub fn error_path(path: &str) -> String {
 /// `fs.statSync(path)`, with Node's error (`ENOENT: no such file or directory, stat '...'`). On
 /// Windows libuv says a folder's size is 0 (Windows itself gives some folders a size, System32 one).
 pub fn stat_sync(path: &str) -> Result<Stats, NodeError> {
-    let meta = std::fs::metadata(path).map_err(|e| NodeError::from_io(&e, "stat", &error_path(path)))?;
+    let meta = ppo_common::fs_stat::metadata(path).map_err(|e| NodeError::from_io(&e, "stat", &error_path(path)))?;
     let size = if cfg!(windows) && meta.is_dir() { 0.0 } else { meta.len() as f64 };
     Ok(Stats { size, mtime_ms: meta.modified().map(ms_from_time).unwrap_or(0.0) })
 }
 
 /// `fs.promises.mkdir(dir, { recursive: true })`, with Node's error when something is in the way.
 pub fn mkdir_recursive_sync(dir: &str) -> Result<(), NodeError> {
-    let Err(e) = std::fs::create_dir_all(dir) else {
+    let Err(e) = ppo_common::fs_stat::create_dir_all(dir) else {
         return Ok(());
     };
     // Node names what is in the way: the path itself when that is a file, or the file above it.
     let mut at = Path::new(dir);
     loop {
-        if let Ok(meta) = std::fs::metadata(at) {
+        if let Ok(meta) = ppo_common::fs_stat::metadata(at) {
             if meta.is_file() {
                 let code = if at == Path::new(dir) { "EEXIST" } else { "ENOTDIR" };
                 let message = format!("{code}: {}, mkdir '{}'", description(code), error_path(&at.to_string_lossy()));
@@ -216,7 +216,7 @@ pub fn mkdir_recursive_sync(dir: &str) -> Result<(), NodeError> {
 /// `fs.promises.writeFile(file, data)`.
 pub fn write_file_sync(file: &str, data: &[u8]) -> Result<(), NodeError> {
     std::fs::write(file, data).map_err(|e| {
-        if cfg!(windows) && std::fs::metadata(file).is_ok_and(|m| m.is_dir()) {
+        if cfg!(windows) && ppo_common::fs_stat::metadata(file).is_ok_and(|m| m.is_dir()) {
             let message = format!("EISDIR: {}, open '{}'", description("EISDIR"), error_path(file));
             return NodeError::with_code("EISDIR", message);
         }

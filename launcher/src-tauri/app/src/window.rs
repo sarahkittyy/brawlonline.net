@@ -151,7 +151,7 @@ async fn clear_temp_folder_at_start(host: &Host) {
         // open is left pending or EBUSY (ppo-common's `node_fs::rm`).
         let options = ppo_common::node_fs::RmOptions { recursive: true, force: true, ..Default::default() };
         ppo_common::node_fs::rm(&tmp_dir, options).await.map_err(|err| err.message)?;
-        tokio::fs::create_dir_all(&tmp_dir).await.map_err(|err| ppo_platform::node_error::message(&err, "mkdir", &tmp_dir, None))
+        ppo_common::fs_stat::create_dir_all_async(&tmp_dir).await.map_err(|err| ppo_platform::node_error::message(&err, "mkdir", &tmp_dir, None))
     };
     if let Err(message) = cleared.await {
         // silently fail since this isn't a critical issue

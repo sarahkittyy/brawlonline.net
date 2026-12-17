@@ -25,7 +25,7 @@ pub(crate) fn from_dolphin(err: DolphinError) -> InstallError {
 
 /// `mkdir(dir, { recursive: true })`.
 pub(crate) async fn mkdir_p(dir: &str) -> ManagerResult<()> {
-    tokio::fs::create_dir_all(dir).await.map_err(|err| InstallError::io(&err, "mkdir", dir))
+    ppo_common::fs_stat::create_dir_all_async(dir).await.map_err(|err| InstallError::io(&err, "mkdir", dir))
 }
 
 fn log_info() -> Arc<dyn Fn(&str) + Send + Sync> {

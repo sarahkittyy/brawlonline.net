@@ -106,7 +106,7 @@ impl SettingsFile {
     /// `ensureSettingsFile` / `ensureSettingsFileSync`.
     fn ensure_settings_file(&self, sync: bool) -> Result<(), SettingsError> {
         let file = self.file();
-        match fs::metadata(&file) {
+        match ppo_common::fs_stat::metadata(&file) {
             Ok(_) => Ok(()),
             Err(err) => {
                 let err = NodeError::from_io(&err, "stat", &file);
@@ -121,12 +121,12 @@ impl SettingsFile {
 
     /// `ensureSettingsDir` / `ensureSettingsDirSync`.
     fn ensure_settings_dir(&self, sync: bool) -> Result<(), SettingsError> {
-        match fs::metadata(&self.dir) {
+        match ppo_common::fs_stat::metadata(&self.dir) {
             Ok(_) => Ok(()),
             Err(err) => {
                 let err = NodeError::from_io(&err, "stat", &self.dir);
                 if err.code == "ENOENT" {
-                    fs::create_dir_all(&self.dir).map_err(|err| NodeError::from_io(&err, "mkdir", &self.dir).into())
+                    ppo_common::fs_stat::create_dir_all(&self.dir).map_err(|err| NodeError::from_io(&err, "mkdir", &self.dir).into())
                 } else if sync {
                     // (ensureSettingsDirSync only looks for ENOENT: another failure is left to the write.)
                     Ok(())

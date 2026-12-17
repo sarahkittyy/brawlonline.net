@@ -23,6 +23,7 @@
 //! done (both markers are set), so a damaged profile never stops the launcher from starting. The
 //! answer is given once per run: a later load of the page (or another window) gets `null`.
 
+use ppo_common::fs_stat::PathStat as _;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
@@ -84,7 +85,7 @@ pub async fn start(user_data: &Path, renderer_storage_moved: bool) {
     if PENDING.lock().unwrap().is_some() {
         return;
     }
-    let web_view_moved = marker_path(user_data).exists();
+    let web_view_moved = marker_path(user_data).fs_exists();
     if web_view_moved && renderer_storage_moved {
         return;
     }
@@ -165,7 +166,7 @@ pub fn take(user_data: &Path) -> Value {
     };
     if hand_over.mark_web_view {
         let marker = marker_path(user_data);
-        let written = marker.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&marker, b""));
+        let written = marker.parent().map_or(Ok(()), ppo_common::fs_stat::create_dir_all).and_then(|()| std::fs::write(&marker, b""));
         if let Err(err) = written {
             LOG.warn(format!("Could not mark the localStorage as moved: {err}"));
         }

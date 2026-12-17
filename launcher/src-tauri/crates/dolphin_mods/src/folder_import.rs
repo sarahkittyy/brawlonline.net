@@ -23,7 +23,7 @@ const SD_FILES: [&str; 6] = ["user/Wii/sd.raw", "User/Wii/sd.raw", "User/Load/Wi
 pub const NOTHING_FOUND: &str = "No mod launcher (.dol or .elf) or SD card was found in that folder.";
 
 fn is_file(p: &str) -> bool {
-    std::fs::metadata(p).is_ok_and(|m| m.is_file())
+    ppo_common::fs_stat::metadata(p).is_ok_and(|m| m.is_file())
 }
 
 /// `readdir(dir, { withFileTypes: true })` (none when it fails): each name, a file, a folder (links are neither).

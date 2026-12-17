@@ -278,7 +278,7 @@ fn read_at(file: &mut File, buf: &mut [u8], pos: u64) -> std::io::Result<usize> 
 
 /// The top-level boxes of a file (read in pieces: an mdat can be large).
 fn top_level(file: &mut File) -> DolphinResult<Vec<BoxAt>> {
-    let file_size = file.metadata()?.len();
+    let file_size = ppo_common::fs_stat::file_len(file)?;
     let mut boxes = Vec::new();
     // (One buffer for every header: a header cut short by the file's end is
     // read with the header before it still behind it.)

@@ -82,7 +82,7 @@ pub fn write_file_atomic(filename: &str, data: Option<&[u8]>, sync: bool) -> Res
     let truename = real_name(filename);
     let tmpfile = tmp_name(&truename);
     // Either mode or chown is not explicitly set: default behavior is to copy it from original file.
-    let stats = fs::metadata(&truename).ok();
+    let stats = crate::fs_stat::metadata(&truename).ok();
     let result = write_and_rename(&truename, &tmpfile, data, stats.as_ref());
     // (The asynchronous one always tries to delete the temporary file; after the rename it is not there.)
     if result.is_err() || !sync {
@@ -126,7 +126,7 @@ fn write_and_rename(truename: &str, tmpfile: &str, data: Option<&[u8]>, stats: O
         #[cfg(not(unix))]
         {
             // `fs.chmod(tmpfile, stats.mode)`: on Windows the mode is the read-only attribute.
-            let chmod = fs::metadata(tmpfile).and_then(|meta| {
+            let chmod = crate::fs_stat::metadata(tmpfile).and_then(|meta| {
                 let mut permissions = meta.permissions();
                 permissions.set_readonly(stats.permissions().readonly());
                 fs::set_permissions(tmpfile, permissions)

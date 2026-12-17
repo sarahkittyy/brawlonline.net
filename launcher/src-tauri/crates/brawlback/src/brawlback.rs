@@ -20,6 +20,7 @@
 //! link are handed on one after another by a task of their own, started once the link is the
 //! manager's (so the link is the manager's before any message).
 
+use ppo_common::fs_stat::PathStat as _;
 use crate::auth::{sign_in_with_browser, OpenUrl, SignInError, SignInListener, SignInOptions, SignInResult, WARM_UP_WAIT_MS};
 use crate::controls::{controller_is_held_by_our_game, no_tag, our_pad, our_tag, pad_needs_our_game_to_let_go, ControllerTag, ControllerType, CarryOptions};
 use crate::install::{
@@ -597,7 +598,7 @@ impl Ctx<'_> {
             return;
         };
         let cached = get(&self.st.install.discs, &iso).clone();
-        let stat = std::fs::metadata(&iso).ok();
+        let stat = ppo_common::fs_stat::metadata(&iso).ok();
         self.st.disc = match stat {
             None => Disc { status: BrawlbackDiscStatus::None, md5: None, path: Some(iso) },
             Some(meta)
@@ -1192,8 +1193,8 @@ async fn read_disk(inner: &Arc<Inner>) {
     for (key, game) in &games {
         if let Some(GameCard::File { file }) = &game.config.card {
             let path = join(&[&game.folder, file]);
-            let is_file = tokio::fs::metadata(&path).await.is_ok_and(|m| m.is_file());
-            cards.push((key.clone(), is_file && !std::path::Path::new(&format!("{path}.part")).exists()));
+            let is_file = ppo_common::fs_stat::metadata_async(&path).await.is_ok_and(|m| m.is_file());
+            cards.push((key.clone(), is_file && !std::path::Path::new(&format!("{path}.part")).fs_exists()));
         }
     }
     inner.with(|c| {
@@ -1690,7 +1691,7 @@ async fn match_game(inner: &Arc<Inner>, key: &str) -> Result<MatchGame, Brawlbac
         }
         Some(GameCard::File { file }) => {
             card_file = join(&[folder, file]);
-            card_bytes = Some(tokio::fs::metadata(&card_file).await.map_err(|e| InstallError::io(&e, "stat", &card_file))?.len() as f64);
+            card_bytes = Some(ppo_common::fs_stat::metadata_async(&card_file).await.map_err(|e| InstallError::io(&e, "stat", &card_file))?.len() as f64);
         }
         None => {}
     }

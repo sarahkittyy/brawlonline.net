@@ -134,7 +134,7 @@ pub fn register(registry: &mut Registry) {
     // them (tests/golden/own_channels.json `pathExists`).
     registry.handle_wire("ppo:fs.pathExists", |wire: serde_json::Value| async move {
         Ok(match js_payload::prop(&js_payload::of(&wire), "path") {
-            JsValue::String(path) => tokio::fs::metadata(&path).await.is_ok(),
+            JsValue::String(path) => ppo_common::fs_stat::metadata_async(&path).await.is_ok(),
             _ => false,
         })
     });

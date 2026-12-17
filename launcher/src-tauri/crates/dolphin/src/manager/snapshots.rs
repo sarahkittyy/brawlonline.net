@@ -1,6 +1,7 @@
 //! The game switch snapshots made ahead and on EmissaryRecomp's request. The makers themselves are
 //! dolphin_base's `SnapshotMakers`.
 
+use ppo_common::fs_stat::PathStat as _;
 use super::emissary_launch::{code_folders, from_emissary};
 use super::netplay::now_ms;
 use super::{error_text, DolphinManager, ManagerResult, LOG};
@@ -46,12 +47,12 @@ fn to_dolphin(err: InstallError) -> DolphinError {
 
 /// `existsSync(file)`.
 fn exists_sync(file: &str) -> bool {
-    std::path::Path::new(file).exists()
+    std::path::Path::new(file).fs_exists()
 }
 
 /// `mkdir(dir, { recursive: true })`.
 async fn mkdir_p(dir: &str) -> ManagerResult<()> {
-    tokio::fs::create_dir_all(dir).await.map_err(|err| InstallError::io(&err, "mkdir", dir))
+    ppo_common::fs_stat::create_dir_all_async(dir).await.map_err(|err| InstallError::io(&err, "mkdir", dir))
 }
 
 /// `{ recursive: true, force: true }` of `fs.promises.rm`.

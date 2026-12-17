@@ -33,7 +33,7 @@ pub fn rm_recursive_force_sync(path: &Path) -> Result<(), NodeError> {
 fn rimraf(path: &Path) -> Result<(), NodeError> {
     // SunOS lets the root user unlink directories. Use lstat here to make sure
     // it's not a directory.
-    match fs::symlink_metadata(path) {
+    match crate::fs_stat::symlink_metadata(path) {
         Err(err) => {
             let code = code_of(&err);
             if code == "ENOENT" {
@@ -67,7 +67,7 @@ fn rimraf(path: &Path) -> Result<(), NodeError> {
 
 fn fix_win_eperm(path: &Path, original: NodeError) -> Result<(), NodeError> {
     // chmod(path, 0o666): on Windows, the read-only attribute off.
-    let chmod = fs::metadata(path).and_then(|meta| {
+    let chmod = crate::fs_stat::metadata(path).and_then(|meta| {
         let mut permissions = meta.permissions();
         #[allow(clippy::permissions_set_readonly_false)]
         permissions.set_readonly(false);
@@ -76,7 +76,7 @@ fn fix_win_eperm(path: &Path, original: NodeError) -> Result<(), NodeError> {
     if let Err(err) = chmod {
         return if code_of(&err) == "ENOENT" { Ok(()) } else { Err(original) };
     }
-    match fs::metadata(path) {
+    match crate::fs_stat::metadata(path) {
         Err(err) => {
             if code_of(&err) == "ENOENT" {
                 Ok(())
@@ -137,7 +137,7 @@ fn unlink(path: &Path) -> Result<(), NodeError> {
         const FILE_ATTRIBUTE_READONLY: u32 = 0x1;
         const FILE_ATTRIBUTE_DIRECTORY: u32 = 0x10;
         const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
-        let meta = fs::symlink_metadata(path).map_err(|err| NodeError::from_io(&err, "unlink", path))?;
+        let meta = crate::fs_stat::symlink_metadata(path).map_err(|err| NodeError::from_io(&err, "unlink", path))?;
         let attributes = meta.file_attributes();
         if attributes & FILE_ATTRIBUTE_DIRECTORY != 0 {
             if attributes & FILE_ATTRIBUTE_REPARSE_POINT == 0 {
@@ -1070,8 +1070,8 @@ pub fn cp_recursive_sync(src: &Path, dest: &Path) -> Result<(), NodeError> {
     let dest_stat = check_paths(src, dest)?;
     // checkParentDir
     if let Some(parent) = dest.parent() {
-        if !parent.as_os_str().is_empty() && fs::metadata(parent).is_err() {
-            fs::create_dir_all(parent).map_err(|err| NodeError::from_io(&err, "mkdir", parent))?;
+        if !parent.as_os_str().is_empty() && crate::fs_stat::metadata(parent).is_err() {
+            crate::fs_stat::create_dir_all(parent).map_err(|err| NodeError::from_io(&err, "mkdir", parent))?;
         }
     }
     get_stats_for_copy(dest_stat, src, dest)
@@ -1109,7 +1109,7 @@ fn cp_error(code: &str, prefix: &str, errno_code: &str, message: String, path: S
 }
 
 fn lstat(path: &Path) -> Result<fs::Metadata, NodeError> {
-    fs::symlink_metadata(path).map_err(|err| NodeError::from_io(&err, "lstat", path))
+    crate::fs_stat::symlink_metadata(path).map_err(|err| NodeError::from_io(&err, "lstat", path))
 }
 
 #[cfg(unix)]
@@ -1125,7 +1125,7 @@ fn are_identical(_a: &fs::Metadata, _b: &fs::Metadata) -> bool {
 
 fn check_paths(src: &Path, dest: &Path) -> Result<Option<fs::Metadata>, NodeError> {
     let src_stat = lstat(src)?;
-    let dest_stat = match fs::symlink_metadata(dest) {
+    let dest_stat = match crate::fs_stat::symlink_metadata(dest) {
         Ok(stat) => Some(stat),
         Err(err) if code_of(&err) == "ENOENT" => None,
         Err(err) => return Err(NodeError::from_io(&err, "lstat", dest)),
@@ -1279,7 +1279,7 @@ fn on_link(dest_stat: Option<fs::Metadata>, src: &Path, dest: &Path) -> Result<(
     #[cfg(unix)]
     let made = std::os::unix::fs::symlink(&resolved_src, dest);
     #[cfg(windows)]
-    let made = if fs::metadata(&resolved_src).map(|meta| meta.is_dir()).unwrap_or(false) {
+    let made = if crate::fs_stat::metadata(&resolved_src).map(|meta| meta.is_dir()).unwrap_or(false) {
         std::os::windows::fs::symlink_dir(&resolved_src, dest)
     } else {
         std::os::windows::fs::symlink_file(&resolved_src, dest)

@@ -603,11 +603,11 @@ impl PPlusVersions {
             return false;
         }
         let file = self.blob_path(sha);
-        if std::fs::metadata(&file).is_ok() {
+        if ppo_common::fs_stat::metadata(&file).is_ok() {
             return true;
         }
         let tmp = format!("{file}.{}.{}.tmp", std::process::id(), js::number_to_string(clock::date_now()));
-        std::fs::create_dir_all(node_path::dirname(&file)).is_ok() && std::fs::write(&tmp, data).is_ok() && ppo_common::node_fs::rename_sync(std::path::Path::new(&tmp), std::path::Path::new(&file)).is_ok()
+        ppo_common::fs_stat::create_dir_all(node_path::dirname(&file)).is_ok() && std::fs::write(&tmp, data).is_ok() && ppo_common::node_fs::rename_sync(std::path::Path::new(&tmp), std::path::Path::new(&file)).is_ok()
     }
 
     async fn missing(&self, files: &[ManifestFile]) -> Vec<ManifestFile> {

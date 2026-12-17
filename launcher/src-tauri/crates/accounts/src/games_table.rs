@@ -94,7 +94,7 @@ fn keep(user_data: &Path, json: &str) {
         return;
     }
     let tmp = user_data.join(format!("{CACHE_FILE}.tmp"));
-    let written = std::fs::create_dir_all(user_data)
+    let written = ppo_common::fs_stat::create_dir_all(user_data)
         .and_then(|_| std::fs::write(&tmp, json))
         .and_then(|_| std::fs::rename(&tmp, &path));
     if let Err(e) = written {

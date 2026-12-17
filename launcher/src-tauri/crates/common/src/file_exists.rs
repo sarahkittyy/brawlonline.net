@@ -9,9 +9,9 @@ use std::path::Path;
 pub async fn file_exists(file_path: impl AsRef<Path>) -> bool {
     let path = file_path.as_ref();
     if cfg!(windows) {
-        tokio::fs::symlink_metadata(path).await.is_ok()
+        crate::fs_stat::symlink_metadata_async(path).await.is_ok()
     } else {
-        tokio::fs::metadata(path).await.is_ok()
+        crate::fs_stat::metadata_async(path).await.is_ok()
     }
 }
 

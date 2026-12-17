@@ -73,7 +73,7 @@ pub fn replay_date_in(file: &str, tz: &Tz) -> String {
         // (Always a time a Date holds: `toISOString` does not throw.)
         return js_date::to_iso_string(js_date::local_date(year, month - 1.0, date, hours, minutes, tz)).unwrap_or_else(|| EPOCH.into());
     }
-    let modified = std::fs::metadata(file).and_then(|metadata| metadata.modified());
+    let modified = ppo_common::fs_stat::metadata(file).and_then(|metadata| metadata.modified());
     match modified {
         // (`new Date(mtimeMs)` drops the fraction; a time no Date holds makes `toISOString` throw.)
         Ok(time) => js_date::to_iso_string(ppo_common::node_fs::time_ms(time).trunc()).unwrap_or_else(|| EPOCH.into()),

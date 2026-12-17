@@ -180,8 +180,8 @@ pub fn plan_card_copies_sync(netplay_dir: &str, games_dir: &str) -> Result<Vec<C
                 continue;
             }
         };
-        let src = std::fs::metadata(&source_path).ok();
-        let copy = std::fs::metadata(&image).ok();
+        let src = ppo_common::fs_stat::metadata(&source_path).ok();
+        let copy = ppo_common::fs_stat::metadata(&image).ok();
         let Some(src) = src else {
             out.push(gone(format!("its card {source_path} is gone")));
             continue;

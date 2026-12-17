@@ -578,7 +578,7 @@ impl WeakPlaybackDolphinInstance {
 /// `generateTempCommunicationFile`: `<userData>/temp/playback-comms-<24 hex>.json` (the folder made).
 fn generate_temp_communication_file(user_data: &str) -> String {
     let tmp_dir = node_path::join(&[user_data, "temp"]);
-    let _ = std::fs::create_dir_all(&tmp_dir);
+    let _ = ppo_common::fs_stat::create_dir_all(&tmp_dir);
     let bytes = uuid::Uuid::new_v4().into_bytes();
     let unique_id: String = bytes[..12].iter().map(|b| format!("{b:02x}")).collect();
     node_path::join(&[&tmp_dir, &format!("playback-comms-{unique_id}.json")])

@@ -406,13 +406,13 @@ fn is_greyscale(rgba: &[u8]) -> bool {
 
 /// `fs.promises.mkdir(dir, { recursive: true })`, with Node's error when something is in the way.
 fn mkdir_recursive(dir: &str) -> Result<()> {
-    let Err(e) = std::fs::create_dir_all(dir) else {
+    let Err(e) = ppo_common::fs_stat::create_dir_all(dir) else {
         return Ok(());
     };
     // Node names what is in the way: the path itself when that is a file, or the file above it.
     let mut at = std::path::Path::new(dir);
     loop {
-        if let Ok(meta) = std::fs::metadata(at) {
+        if let Ok(meta) = ppo_common::fs_stat::metadata(at) {
             if meta.is_file() {
                 let code = if at == std::path::Path::new(dir) { "EEXIST" } else { "ENOTDIR" };
                 let message = format!("{code}: {}, mkdir '{}'", description(code), at.to_string_lossy());
@@ -431,7 +431,7 @@ fn mkdir_recursive(dir: &str) -> Result<()> {
 /// `fs.promises.writeFile(full, data)`.
 fn write_whole(full: &str, data: &[u8]) -> Result<()> {
     std::fs::write(full, data).map_err(|e| {
-        if cfg!(windows) && std::fs::metadata(full).is_ok_and(|m| m.is_dir()) {
+        if cfg!(windows) && ppo_common::fs_stat::metadata(full).is_ok_and(|m| m.is_dir()) {
             let message = format!("EISDIR: {}, open '{full}'", description("EISDIR"));
             return Error::node(NodeError::with_code("EISDIR", message));
         }

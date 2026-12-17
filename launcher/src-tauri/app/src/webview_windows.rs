@@ -28,6 +28,7 @@
 //! (`tell_dropped_files`); and the web view's browser process ends only once every controller is
 //! closed and every handler that holds a web view object is removed (`let_go_of_web_views`).
 
+use ppo_common::fs_stat::PathStat as _;
 use crate::host::{AppSettings, Host};
 use crate::protocols::{self, APP_HOST, APP_SCHEME, GAME_ASSET_SCHEME};
 use crate::interface_zoom::{interface_zoom_key, KeyInput};
@@ -323,7 +324,7 @@ pub fn set_window_icon(window: &WebviewWindow, host: &Host) {
 /// sizes are the ball alone). Left as the program's where the assets are not next to the build.
 unsafe fn set_icon(hwnd: HWND, host: &Host) {
     let file = host.env.assets_dir.join("icon.ico");
-    if !file.is_file() {
+    if !file.fs_is_file() {
         return;
     }
     let dpi = GetDpiForWindow(hwnd);

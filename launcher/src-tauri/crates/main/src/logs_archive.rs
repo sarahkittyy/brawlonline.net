@@ -136,7 +136,7 @@ pub fn dolphin_user_files(user_folder: &str, zip_folder: &str) -> Vec<ArchiveFil
 
 /// `(await stat(file).catch(() => null))?.mtimeMs ?? 0`.
 fn mtime_or_zero(file: &str) -> f64 {
-    std::fs::metadata(file).map(|m| mtime_ms(&m)).unwrap_or(0.0)
+    ppo_common::fs_stat::metadata(file).map(|m| mtime_ms(&m)).unwrap_or(0.0)
 }
 
 /// `count` newest entries of `entries`, by modification time.
@@ -163,7 +163,7 @@ pub fn emissary_files(user_data: &str, netplay_user_folder: &str, zip_folder: &s
     let dumps: Vec<String> = dirents(&core_logs).into_iter().map(|(name, _)| name).filter(|name| is_emissary_dump(name)).collect();
     for name in newest(&core_logs, dumps, EMISSARY_RUNS_ARCHIVED) {
         let file = node_path::join(&[&core_logs, &name]);
-        let size = std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
+        let size = ppo_common::fs_stat::metadata(&file).map(|m| m.len()).unwrap_or(0);
         if size > 0 && size <= max_dump_bytes {
             files.push(ArchiveFile { name: format!("{zip_folder}/dumps/{name}"), source: ArchiveSource::Path(file) });
         }
@@ -321,7 +321,7 @@ fn prepare(files: &[ArchiveFile], max_file_bytes: u64, env: &ZipEnv) -> MainResu
             }
             ArchiveSource::Path(path) => path,
         };
-        let Ok(stats) = std::fs::metadata(path) else { continue };
+        let Ok(stats) = ppo_common::fs_stat::metadata(path) else { continue };
         if !stats.is_file() {
             continue;
         }

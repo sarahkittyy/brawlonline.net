@@ -533,7 +533,7 @@ pub(crate) fn same_path(a: Option<&str>, b: Option<&str>) -> bool {
 /// `(await stat(file).catch(() => null))?.isFile()`.
 pub(crate) async fn is_file(file: &str) -> bool {
     let file = file.to_owned();
-    tokio::task::spawn_blocking(move || std::fs::metadata(&file).is_ok_and(|m| m.is_file())).await.unwrap_or(false)
+    tokio::task::spawn_blocking(move || ppo_common::fs_stat::metadata(&file).is_ok_and(|m| m.is_file())).await.unwrap_or(false)
 }
 
 /// A room as `@accounts/types`' `PublicModRoom` has it, for reading its fields (the room itself is
@@ -608,7 +608,7 @@ pub async fn fetch_code_database(
     let file = node_path::join(&[cache_dir, &format!("{game_id}.txt")]);
     let cached_at = {
         let file = file.clone();
-        tokio::task::spawn_blocking(move || std::fs::metadata(&file).ok().map(|m| ppo_common::node_fs::mtime_ms(&m))).await.ok().flatten()
+        tokio::task::spawn_blocking(move || ppo_common::fs_stat::metadata(&file).ok().map(|m| ppo_common::node_fs::mtime_ms(&m))).await.ok().flatten()
     };
     let cached = match cached_at {
         Some(_) => {

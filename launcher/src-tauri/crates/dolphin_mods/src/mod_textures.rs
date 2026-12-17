@@ -28,7 +28,7 @@ pub struct ModTextures {
 }
 
 fn is_dir(p: &str) -> bool {
-    std::fs::metadata(p).is_ok_and(|m| m.is_dir())
+    ppo_common::fs_stat::metadata(p).is_ok_and(|m| m.is_dir())
 }
 
 /// The IDs Dolphin looks for textures under (SConfig::GetGameIDsForTextures): a launcher boot is
