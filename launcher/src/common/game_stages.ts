@@ -406,6 +406,7 @@ const TABLES: Record<string, readonly StageInfo[]> = {
   "pex-1.8": PPLUS_STAGES,
   "cobalt-1.34": rows(COBALT),
   "cobalt-1.35": rows(COBALT_1_35),
+  "cobalt-1.35.2": rows(COBALT_1_35),
   "rex-0.5": rows(REX),
   "rex-raturdays-1.2.0": rows(RATURDAYS),
   // R+ (2026-12-10): Raturdays renamed, its stage table and SwitchFF.rss unchanged.
@@ -423,6 +424,7 @@ const TABLES: Record<string, readonly StageInfo[]> = {
 const PAGE_SIZES: Record<string, readonly number[]> = {
   "cobalt-1.34": [21, 21, 19],
   "cobalt-1.35": COBALT_1_35_PAGES.map((page) => page.length),
+  "cobalt-1.35.2": COBALT_1_35_PAGES.map((page) => page.length),
   "rex-0.5": [37, 37, 37],
   "rex-raturdays-1.2.0": [10, 10],
   rplus: [10, 10],
@@ -434,6 +436,7 @@ const PAGE_SIZES: Record<string, readonly number[]> = {
 /** A game's stages that are not on its stage select's pages: names and icons only (a recording, a ruleset). */
 const OFF_SELECT: Record<string, readonly StageInfo[]> = {
   "cobalt-1.35": rows(COBALT_1_35_OFF),
+  "cobalt-1.35.2": rows(COBALT_1_35_OFF),
   "combo-1.2.1": rows(hidden("combo-1.2.1", COMBO)),
 };
 

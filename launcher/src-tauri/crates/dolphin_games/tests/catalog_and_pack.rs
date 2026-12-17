@@ -197,8 +197,9 @@ mod the_catalog {
         let later = with(&g, json!({ "release": "3" }));
         assert_eq!(release(json!({ "format": 1, "ahead": [{ "level": 1, "games": [next] }], "games": [g] })), "2");
         assert_eq!(release(json!({ "format": 1, "ahead": [{ "level": 2, "games": [next] }], "games": [g] })), "2");
+        assert_eq!(release(json!({ "format": 1, "ahead": [{ "level": 3, "games": [next] }], "games": [g] })), "2");
         // A block for a newer launcher, or one that is not a block, is not read.
-        assert_eq!(release(json!({ "format": 1, "ahead": [{ "level": 3, "games": [later] }, { "games": [next] }, 7], "games": [g] })), "1");
+        assert_eq!(release(json!({ "format": 1, "ahead": [{ "level": 4, "games": [later] }, { "games": [next] }, 7], "games": [g] })), "1");
         // The highest level read comes first, whatever the order of the blocks.
         assert_eq!(release(json!({ "format": 1, "ahead": [{ "level": 1, "games": [later] }, { "level": 2, "games": [next] }], "games": [g] })), "2");
         // It keeps its game's place in `games`; a game only `ahead` has comes last.

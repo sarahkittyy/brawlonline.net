@@ -62,7 +62,7 @@ fn is_the_cores_key_brawl_online_online_game_build_h_tools_gamecode_game_key_py(
 #[test]
 fn are_mms_games_table_without_project_server_config_games_json() {
     let ids: Vec<&str> = plus_family_builds().iter().map(|b| b.id.as_str()).collect();
-    assert_eq!(ids, ["pex-1.8", "cobalt-1.35", "rex-0.5", "rplus", "vbrawl-v4", "combo-1.2.1", "cobalt-1.34", "rex-raturdays-1.2.0"]);
+    assert_eq!(ids, ["pex-1.8", "cobalt-1.35.2", "rex-0.5", "rplus", "vbrawl-v4", "combo-1.2.1", "cobalt-1.35", "cobalt-1.34", "rex-raturdays-1.2.0"]);
     for b in plus_family_builds() {
         assert!(!b.codes.is_empty(), "{}", b.id);
         assert!(b.codes.iter().all(|c| c.len() == 32 && c.bytes().all(|x| x.is_ascii_digit() || (b'a'..=b'f').contains(&x))));

@@ -6,12 +6,12 @@ import { withRenderVersion, withReplayVersion } from "./with_replay_version";
 
 const cobalt: ReplayPlayResult = {
   status: "unplayable",
-  release: "Cobalt 1.35",
+  release: "Cobalt 1.35.2",
   current: "3.2.1",
   mod: true,
-  game: "cobalt-1.35",
+  game: "cobalt-1.35.2",
 };
-const playing: ReplayPlayResult = { status: "playing", release: "mod:cobalt-1.35", skipped: 0 };
+const playing: ReplayPlayResult = { status: "playing", release: "mod:cobalt-1.35.2", skipped: 0 };
 
 /** Answers the dialog's next question with `answer`, and records what it showed. */
 function answerDialog(answers: string[], shown: unknown[]) {

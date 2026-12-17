@@ -19,7 +19,7 @@ const BRAWL_SPECIAL: [&str; 2] = ["vbrawl-v4", "combo-1.2.1"];
 const NO_L_CANCEL: [&str; 2] = ["vbrawl-v4", "combo-1.2.1"];
 const MK_STAGE_CLAUSE: [&str; 1] = ["vbrawl-v4"];
 /// Cobalt's releases (mm's ids): its OTHER 1 is War.
-const COBALT: [&str; 2] = ["cobalt-1.34", "cobalt-1.35"];
+const COBALT: [&str; 3] = ["cobalt-1.34", "cobalt-1.35", "cobalt-1.35.2"];
 const REX: [&str; 3] = ["rex-0.5", "rex-raturdays-1.2.0", "rplus"];
 
 /// (a game the launcher doesn't know counts as Project+ here)

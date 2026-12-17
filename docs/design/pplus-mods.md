@@ -359,6 +359,10 @@ wolfspecial, `0x7B` terry, `0x7C` drmario. Kirby's L-load, Knuckle Joe (`0x5F`),
 list and still plays (`test_cobalt_l_loads_lock_in_with_l_held`). An old Dolphin or recomp core
 that does not pass the list on to the game plays them as before.
 
+Cobalt 1.35.2 (2026-12-17) bans one more, `0x5C` fierce: its card dropped `pf/fighter/fierce/` but
+kept its FighterConfig, and two slots (CSS ids `0x3F` and `0x7D`) still load it with L held
+(`Source/ProjectM/CSS.asm`'s Shield Rewrite Data), so it would crash as knucklesc does.
+
 ### Cobalt's stages (the user's Ranked list, 2026-12-10)
 
 Stage kinds as Cobalt's stage slots number them (launcher `common/game_stages.ts`):

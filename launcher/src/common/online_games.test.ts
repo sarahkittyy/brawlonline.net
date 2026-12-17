@@ -7,7 +7,7 @@ describe("online games (the logo's menu)", () => {
   it("lists Project+ first, then the games mm's table names for the menu", () => {
     expect(ONLINE_GAMES.map((g) => [g.id, g.onlineName])).toEqual([
       ["pplus", PRODUCT_NAME],
-      ["cobalt-1.35", "Cobalt Online"],
+      ["cobalt-1.35.2", "Cobalt Online"],
       ["rex-0.5", "REX Online"],
       ["rplus", "R+ Online"],
       ["vbrawl-v4", "Brawl Online"],
@@ -22,7 +22,7 @@ describe("online games (the logo's menu)", () => {
     expect(rankedGameParam("gone-9.9")).toBeUndefined();
     expect(rankedGameParam("rex-0.5")).toBe("rex-0.5");
     // A new release of a mod plays on its first release's ladder; the retired release is not a game to switch to.
-    expect(rankedGameParam("cobalt-1.35")).toBe("cobalt-1.34");
+    expect(rankedGameParam("cobalt-1.35.2")).toBe("cobalt-1.34");
     expect(onlineGame("cobalt-1.34").id).toBe("pplus");
     // R+ (2026-12-10) is REX Raturdays TE renamed: its Ranked is Raturdays'.
     expect(rankedGameParam("rplus")).toBe("rex-raturdays-1.2.0");
@@ -32,7 +32,7 @@ describe("online games (the logo's menu)", () => {
   it("gives the mods their own colour, their Games download, and the modes mm's table lists (each game's switch)", () => {
     expect(ONLINE_GAMES.map((g) => [g.id, g.themeColor, g.catalogId, g.twos, g.ranked])).toEqual([
       ["pplus", undefined, undefined, true, true],
-      ["cobalt-1.35", "#058eaf", "cobalt-x", true, true],
+      ["cobalt-1.35.2", "#058eaf", "cobalt-x", true, true],
       ["rex-0.5", "#7b55bc", "rex", true, true],
       ["rplus", "#00b0a0", "rex-raturdays-te", true, true],
       ["vbrawl-v4", "#b8343a", "vbrawl", true, true],

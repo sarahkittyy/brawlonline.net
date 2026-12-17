@@ -140,9 +140,9 @@ describe("profiles per game", () => {
     const view = open("me");
     fireEvent.click(await view.findByTestId("profile-edit"));
     expect(view.getByTestId("profile-ranked-game-vbrawl-v4").dataset.primary).toBe("true");
-    fireEvent.click(view.getByTestId("profile-ranked-game-cobalt-1.35"));
+    fireEvent.click(view.getByTestId("profile-ranked-game-cobalt-1.35.2"));
     await waitFor(() => expect(updateProfile).toHaveBeenCalledWith({ primaryGame: "cobalt-1.34" }));
-    await waitFor(() => expect(view.getByTestId("profile-ranked-game-cobalt-1.35").dataset.primary).toBe("true"));
+    await waitFor(() => expect(view.getByTestId("profile-ranked-game-cobalt-1.35.2").dataset.primary).toBe("true"));
     expect(view.getByTestId("profile-ranked-game-vbrawl-v4").dataset.primary).toBeUndefined();
     expect(view.getByTestId("profile-standing").textContent).toBe("Silver 1");
     // Out of edit mode an icon only shows a game.
@@ -174,7 +174,7 @@ describe("profiles per game", () => {
     cleanup();
     card = await hover("cobalt-1.34");
     await waitFor(() => expect(card.textContent).toContain("Silver 1"));
-    expect(card.querySelector('[data-testid="mini-ranked-game-cobalt-1.35"]')).toBeTruthy();
+    expect(card.querySelector('[data-testid="mini-ranked-game-cobalt-1.35.2"]')).toBeTruthy();
     expect(fetchProfile).toHaveBeenLastCalledWith("them", "cobalt-1.34");
   });
 });

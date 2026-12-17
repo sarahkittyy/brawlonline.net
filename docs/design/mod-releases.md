@@ -182,3 +182,33 @@ pplus-mods.md), and the plugin no longer adds a second Sandbag to a stage that m
 **On the site:** the release goes in `ahead` level 2 (`CATALOG_AHEAD_LEVEL` is 2 from this launcher), as Cobalt's
 1.35.1 went in level 1: released launchers keep 1.2.0 BETA, the next one takes R+, and mm learns the keys with the
 same push. Until a player's launcher updates, their 1.2.0 BETA is a retired build to mm.
+
+## 10. Cobalt 1.35.2 (2026-12-17): new keys from one byte, a release for the next launcher
+
+A new Cobalt card (board card, 2026-12-17; `sd.raw`, 8 GiB, card root `83a02b03...`). Nothing on it names a version:
+"1.35.2" is ours, after 1.35.1.
+
+**What changed** (file diff with 1.35.1): 11 files added, 47 removed, 32 changed. `BOOST.GCT` changed by one byte:
+the hold-L table (`Source/ProjectM/CSS.asm`, Shield Rewrite Data) now gives CSS slot `0x67` its own fighter, Zero,
+where it gave `0x80`. That is the offline boot's character select only (`NETPLAY.GCT` is unchanged), but `BOOST.GCT`
+is part of both game keys, so both are new: netplay `ebd84436bb4cfa166beb80d998d6f602`, offline
+`87845816f72b1a5c3dd1c9f816c3bcff`. Besides: fighters (Sora's new specials, Isaac, Kazuya, K. Rool, Sceptile and
+seventeen more), `ft_krystal.rel`, four tracklists and songs. `pf/fighter/fierce/` and `pf/fighter/rogue/` are gone.
+Fierce (`0x5C`) keeps its FighterConfig and is still the hold-L form of CSS slots `0x3F` and `0x7D`, so it joins
+Cobalt's banned characters (pplus-mods.md). The stage select files, the Code Menu files the netplay fix reads
+(`dnet.cmnu`, `data.cmnu`, `MECH_HUB/idx.dat`) and `stageslot` are unchanged, so the stage tables and fixes are 1.35's.
+
+**In the repo:** games.json `cobalt-1.35.2` (the new keys, `"ladder": "cobalt-1.34"`, `0x5C` added to
+`bannedCharacters`, the rest 1.35's) before `cobalt-1.35`, now `"retired": true, "catalogRelease": "1.35.1"` (1.35
+and 1.35.1 share keys; a replay of either maps to 1.35.1, section 6). The launcher's stage, fighter and Special
+tables and the netplay stage select fix take the id. `CATALOG_AHEAD_LEVEL` goes to 3.
+
+**Store:** `games.py publish --id cobalt-x --release 1.35.2` on the staging store: 0.11 GB of new pieces from 1.35.1;
+a first install 7.17 GB. 1.35.1 is kept in `releases` (its card.index pack deleted there).
+
+**On the site:** the release goes in `ahead` level 3, as R+ went in level 2: launchers reading level 1 or 2 keep
+1.35.1, older ones 1.35, the next one takes 1.35.2, and mm learns the keys with the same push. Only the new release's
+own folder goes up (launcher, `card.index`, `card.files`, `files.pack.000`, about 107 MB); the older releases' files
+are on the server. Script: `run/scratch/cobalt-1215/prod/prod_cobalt.py` (`check` is read-only; `files`, `catalog`,
+`all`). It checks the composed catalog with this checkout's parser (a level 3 launcher) and that nothing outside the
+level 3 block changes.

@@ -368,7 +368,7 @@ impl Games {
 mod tests {
     use super::*;
 
-    const COBALT: &str = "Cobalt:ddf5a650825fa98d7a81d83351f091aa";
+    const COBALT: &str = "Cobalt:ebd84436bb4cfa166beb80d998d6f602";
 
     #[test]
     fn the_default_file_has_pplus_and_the_three_mods() {
@@ -379,14 +379,22 @@ mod tests {
         assert_eq!(g.resolve("Project+:bc298983bc1e2e55afc2156e77069341").unwrap().id, "pplus");
         assert_eq!(g.resolve("Project+:00000000000000000000000000000000").unwrap().id, "pplus");
         // The mods by their exact keys: the netplay and the offline launcher's.
-        assert_eq!(g.resolve(COBALT).unwrap().id, "cobalt-1.35");
-        assert_eq!(g.resolve("Cobalt:76f206408cd31b2404112978161fe302").unwrap().id, "cobalt-1.35");
+        assert_eq!(g.resolve(COBALT).unwrap().id, "cobalt-1.35.2");
+        assert_eq!(g.resolve("Cobalt:87845816f72b1a5c3dd1c9f816c3bcff").unwrap().id, "cobalt-1.35.2");
         // Cobalt 1.34 is retired: its keys are an unknown build's, its entry kept for its replays, and 1.35
         // plays on its ladder.
         assert_eq!(g.resolve("Cobalt:fe22b89a8cf4cdaac89bc39227111c9f"), Err(UnknownGame("Cobalt".into())));
         assert_eq!(g.resolve("Cobalt:ee8a6422b0cd2077861a51574b09e742"), Err(UnknownGame("Cobalt".into())));
         assert!(g.get("cobalt-1.34").retired && !g.plays(g.get("cobalt-1.34"), Mode::Unranked));
-        assert_eq!((g.ladder("cobalt-1.35"), g.ladder("cobalt-1.34")), ("cobalt-1.34".into(), "cobalt-1.34".into()));
+        // So is 1.35 (and its refresh 1.35.1, same keys): 1.35.2 changed BOOST.GCT, a key's codeset.
+        assert_eq!(g.resolve("Cobalt:ddf5a650825fa98d7a81d83351f091aa"), Err(UnknownGame("Cobalt".into())));
+        assert_eq!(g.resolve("Cobalt:76f206408cd31b2404112978161fe302"), Err(UnknownGame("Cobalt".into())));
+        assert!(g.get("cobalt-1.35").retired && !g.plays(g.get("cobalt-1.35"), Mode::Unranked));
+        assert_eq!(g.get("cobalt-1.35").catalog_release.as_deref(), Some("1.35.1"));
+        assert_eq!(
+            (g.ladder("cobalt-1.35.2"), g.ladder("cobalt-1.35"), g.ladder("cobalt-1.34")),
+            ("cobalt-1.34".into(), "cobalt-1.34".into(), "cobalt-1.34".into())
+        );
         assert_eq!(g.resolve("P+Ex:812d2df3a26681ce57c335c54e675a8a").unwrap().id, "pex-1.8");
         assert_eq!(g.resolve("Cobalt:00000000000000000000000000000000"), Err(UnknownGame("Cobalt".into())));
         assert_eq!(g.resolve("REX:812d2df3a26681ce57c335c54e675a8a"), Err(UnknownGame("REX".into())));
@@ -400,21 +408,21 @@ mod tests {
         assert_eq!(g.get("rex-0.5").banned_characters, vec![0xA1]);
         assert!(g.get("rplus").banned_characters.is_empty());
         assert_eq!(
-            g.get("cobalt-1.35").banned_characters,
-            vec![0x47, 0x49, 0x4A, 0x4B, 0x4C, 0x54, 0x5A, 0x5E, 0x60, 0x61, 0x6A, 0x71, 0x7A, 0x7B, 0x7C]
+            g.get("cobalt-1.35.2").banned_characters,
+            vec![0x47, 0x49, 0x4A, 0x4B, 0x4C, 0x54, 0x5A, 0x5C, 0x5E, 0x60, 0x61, 0x6A, 0x71, 0x7A, 0x7B, 0x7C]
         );
         // P+Ex's hash under Cobalt's folder is not Cobalt.
         assert!(g.resolve("Cobalt:812d2df3a26681ce57c335c54e675a8a").is_err());
         assert_eq!(g.resolve("nonsense"), Err(UnknownGame("nonsense".into())));
         assert!(g.resolve(&"x".repeat(200)).is_err());
         assert_eq!(g.record_id(g.resolve("").unwrap()), "");
-        assert_eq!(g.record_id(g.resolve(COBALT).unwrap()), "cobalt-1.35");
-        assert_eq!(g.get("cobalt-1.35").name, "Cobalt 1.35");
+        assert_eq!(g.record_id(g.resolve(COBALT).unwrap()), "cobalt-1.35.2");
+        assert_eq!(g.get("cobalt-1.35.2").name, "Cobalt 1.35.2");
         assert_eq!(g.get("cobalt-1.34").name, "Cobalt 1.34");
         // Cobalt's stage select has its own turn line place (the header strip right of "STAGE
         // SELECT", c4a68f336) and Brawl's own cards (the pencil at the plate's right end); P+
         // Ex's art is P+'s.
-        let cobalt = g.get("cobalt-1.35").layout.clone().unwrap();
+        let cobalt = g.get("cobalt-1.35.2").layout.clone().unwrap();
         assert_eq!(cobalt.sss_line, Some([276.0, -359.0, 596.0, -399.0, 0.8]));
         assert_eq!(cobalt.card_plates, Some([-22.6, 14.5, 4.3]));
         // Its bar is P+'s but for the room's ruleset line, a column under the host's lines.
@@ -433,7 +441,7 @@ mod tests {
         assert_eq!(cobalt.css_text.map(|t| t[3]), Some(1.0));
         assert_eq!(g.get("vbrawl-v4").layout.clone().unwrap().css_text.map(|t| t[0]), Some(0.0));
         assert!(rex.css_text.is_none());
-        assert!(g.get("rex-0.5").own_launcher && !g.get("cobalt-1.35").own_launcher);
+        assert!(g.get("rex-0.5").own_launcher && !g.get("cobalt-1.35.2").own_launcher);
         // one plugin for every build (game-code/PPOnline/include/variant.h): an older table's file name is ignored
         let named = r#"{"games": [{"id": "pplus", "name": "P+", "folder": "Project+", "plugin": "rex"}]}"#;
         assert_eq!(Games::parse(named).unwrap().get("").id, "pplus");
@@ -464,7 +472,7 @@ mod tests {
     fn mods_play_direct_unranked_and_rooms() {
         let g = Games::default();
         let (pplus, pex) = (g.get("pplus"), g.get("pex-1.8"));
-        let (cobalt, rex) = (g.get("cobalt-1.35"), g.get("rex-0.5"));
+        let (cobalt, rex) = (g.get("cobalt-1.35.2"), g.get("rex-0.5"));
         // Every game can play every mode (2026-12-07); the table's `modes` are each game's switch (docs/design/every-game.md).
         // Ranked stays off on P+ Ex until it is played there (card 1297); vBrawl V4 has it since 2026-12-08.
         for mode in [Mode::Ranked, Mode::Unranked, Mode::Direct, Mode::Teams, Mode::Twos] {
@@ -491,7 +499,7 @@ mod tests {
     fn a_mod_has_its_own_stages_or_the_shared_ones() {
         let g = Games::default();
         let shared = Rulesets::parse(crate::ruleset::DEFAULT_RULESETS).unwrap();
-        let (pplus, cobalt, pex) = (g.get("pplus"), g.get("cobalt-1.35"), g.get("pex-1.8"));
+        let (pplus, cobalt, pex) = (g.get("pplus"), g.get("cobalt-1.35.2"), g.get("pex-1.8"));
         // P+Ex's stage select is P+'s: the shared lists.
         for mode in [Mode::Unranked, Mode::Direct] {
             assert_eq!(g.rules(pplus, mode, &shared), shared.for_mode(mode));
@@ -556,7 +564,7 @@ mod tests {
                 assert!(r.hazards && r.hazard_stages.is_empty(), "{id} {mode:?}");
             }
         }
-        for id in ["pplus", "cobalt-1.35", "pex-1.8"] {
+        for id in ["pplus", "cobalt-1.35.2", "pex-1.8"] {
             assert_eq!(kind(id), common::rooms::HAZARDS_PER_STAGE, "{id}");
         }
     }

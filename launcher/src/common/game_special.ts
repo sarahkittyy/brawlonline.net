@@ -48,7 +48,7 @@ export function mkStageClause(game: GameRef): boolean {
 
 const MK_STAGE_CLAUSE = new Set(["vbrawl-v4"]);
 /** Cobalt's releases (mm's ids): its OTHER 1 is War. */
-const COBALT = new Set(["cobalt-1.34", "cobalt-1.35"]);
+const COBALT = new Set(["cobalt-1.34", "cobalt-1.35", "cobalt-1.35.2"]);
 
 const tableOf = (game: GameRef) => (game == null || isPPlus(game) ? "pplus" : game);
 

@@ -25,7 +25,7 @@ const SWITCH: &str = "pf/stage/switch/SwitchFF.rss";
 /// The preset whose stage select a game's netplay boot shows, by mm's id; P+'s design files only.
 fn own_select(game: &str) -> Option<&'static str> {
     match game {
-        "cobalt-1.35" => Some("pf/stage/switch/Switch00.rss"),
+        "cobalt-1.35" | "cobalt-1.35.2" => Some("pf/stage/switch/Switch00.rss"),
         _ => None,
     }
 }

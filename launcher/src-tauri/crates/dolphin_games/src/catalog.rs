@@ -16,7 +16,7 @@ use std::collections::HashSet;
 /// The catalog's shape this launcher reads; a catalog with a newer one is read for what is the same.
 pub const CATALOG_FORMAT: u32 = 1;
 /// The newest `ahead` block this launcher reads (docs/design/mod-releases.md section 8).
-pub const CATALOG_AHEAD_LEVEL: f64 = 2.0;
+pub const CATALOG_AHEAD_LEVEL: f64 = 3.0;
 const MAX_AHEAD: usize = 8;
 const MAX_GAMES: usize = 200;
 const MAX_CARD_BYTES: f64 = 64.0 * 1024.0 * 1024.0 * 1024.0;

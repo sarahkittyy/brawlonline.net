@@ -134,7 +134,7 @@ mod tests {
             listed,
             [
                 ("pplus", PRODUCT_NAME),
-                ("cobalt-1.35", "Cobalt Online"),
+                ("cobalt-1.35.2", "Cobalt Online"),
                 ("rex-0.5", "REX Online"),
                 ("rplus", "R+ Online"),
                 ("vbrawl-v4", "Brawl Online"),
@@ -151,8 +151,9 @@ mod tests {
         assert_eq!(ranked_game_param(Some("gone-9.9")), None);
         assert_eq!(ranked_game_param(Some("rex-0.5")), Some("rex-0.5"));
         // A new release of a mod plays on its first release's ladder; the retired release is not a game to switch to.
-        assert_eq!(ranked_game_param(Some("cobalt-1.35")), Some("cobalt-1.34"));
+        assert_eq!(ranked_game_param(Some("cobalt-1.35.2")), Some("cobalt-1.34"));
         assert_eq!(online_game(Some("cobalt-1.34")).id, "pplus");
+        assert_eq!(online_game(Some("cobalt-1.35")).id, "pplus");
         // R+ (2026-12-10) is REX Raturdays TE renamed: its Ranked is Raturdays'.
         assert_eq!(ranked_game_param(Some("rplus")), Some("rex-raturdays-1.2.0"));
         assert_eq!(online_game(Some("rex-raturdays-1.2.0")).id, "pplus");
@@ -166,7 +167,7 @@ mod tests {
             json!(listed),
             json!([
                 ["pplus", null, null, true, true],
-                ["cobalt-1.35", "#058eaf", "cobalt-x", true, true],
+                ["cobalt-1.35.2", "#058eaf", "cobalt-x", true, true],
                 ["rex-0.5", "#7b55bc", "rex", true, true],
                 ["rplus", "#00b0a0", "rex-raturdays-te", true, true],
                 ["vbrawl-v4", "#b8343a", "vbrawl", true, true],

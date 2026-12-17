@@ -132,6 +132,7 @@ const COMBO: Record<number, string> = {
 const EX_FIGHTERS: Record<string, Record<number, string>> = {
   "cobalt-1.34": COBALT,
   "cobalt-1.35": COBALT,
+  "cobalt-1.35.2": COBALT,
   "rex-0.5": REX,
   "rex-raturdays-1.2.0": RATURDAYS,
   rplus: RATURDAYS,

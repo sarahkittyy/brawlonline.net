@@ -7892,7 +7892,7 @@ mod tests {
 
     // ---- The builds of the game (`crate::games`, docs/design/pplus-mods.md §3) ----
 
-    const COBALT: &str = "Cobalt:ddf5a650825fa98d7a81d83351f091aa";
+    const COBALT: &str = "Cobalt:ebd84436bb4cfa166beb80d998d6f602";
     const PEX: &str = "P+Ex:812d2df3a26681ce57c335c54e675a8a";
     const PPLUS: &str = "Project+:bc298983bc1e2e55afc2156e77069341";
 
@@ -7933,10 +7933,10 @@ mod tests {
         };
         // Cobalt's search: its build and its ladder (games.json's `ladder`: its first release's id).
         h.ticket_of(1, &u[0], "", 1, COBALT);
-        assert_eq!(h.e.cfg.games.ladder("cobalt-1.35"), "cobalt-1.34");
+        assert_eq!(h.e.cfg.games.ladder("cobalt-1.35.2"), "cobalt-1.34");
         assert_eq!(
             record(h.input(Input::Disconnected { conn: 1 })),
-            ("cobalt-1.35".to_string(), "cobalt-1.34".to_string())
+            ("cobalt-1.35.2".to_string(), "cobalt-1.34".to_string())
         );
         // P+'s: both empty, as every row before the columns.
         h.ticket_of(2, &u[1], "", 1, PPLUS);
@@ -7959,13 +7959,13 @@ mod tests {
         // Each game's own counts for Home's chips (MmStatus::by_game), P+'s as `pplus`.
         let by = h.e.status(Utc::now()).by_game;
         let searching = |g: &str| by.get(g).map(|c| c.queues.unranked);
-        assert_eq!((searching("pplus"), searching("cobalt-1.35"), searching("pex-1.8")), (Some(1), Some(1), Some(1)));
+        assert_eq!((searching("pplus"), searching("cobalt-1.35.2"), searching("pex-1.8")), (Some(1), Some(1), Some(1)));
         // A second Cobalt player: Cobalt's match, with Cobalt's stages and rules.
         let out = h.ticket_of(4, &u[3], "", 1, COBALT);
         let m = matches(&out);
         assert_eq!(m.len(), 1);
         assert_eq!(pair_of(&m[0]), pair_key(u[1].uid, u[3].uid));
-        assert_eq!(m[0].game, "cobalt-1.35");
+        assert_eq!(m[0].game, "cobalt-1.35.2");
         let cobalt = json!([42, 25, 71, 73, 19, 21, 70, 24, 7, 23, 82, 35, 2, 12, 30, 76, 41, 37, 9, 33, 1, 46, 74, 31, 51, 22, 34, 79, 80]);
         assert_eq!(serde_json::to_value(&m[0].stages).unwrap(), cobalt);
         for g in [&sent(&out, 2)[0], &sent(&out, 4)[1]] {
@@ -8051,7 +8051,7 @@ mod tests {
         assert!(matches(&h.ticket_of(1, &cob[0], "", 0, COBALT)).is_empty());
         let out = h.ticket_of(2, &cob[1], "", 0, COBALT);
         let m = matches(&out);
-        assert_eq!((m.len(), m[0].mode, m[0].game.as_str()), (1, Mode::Ranked, "cobalt-1.35"));
+        assert_eq!((m.len(), m[0].mode, m[0].game.as_str()), (1, Mode::Ranked, "cobalt-1.35.2"));
         let g = &sent(&out, 2)[1];
         assert_eq!(g["starters"], json!([25, 33, 1, 46, 74]));
         for p in g["players"].as_array().unwrap() {
@@ -8077,7 +8077,7 @@ mod tests {
         let out = h.ticket_of(2, &b, "AAAA#1", 2, "");
         assert!(matches(&out).is_empty());
         assert_eq!(sent(&out, 1)[0]["error"], "BB#22 is playing\nProject+.");
-        assert_eq!(sent(&out, 2).last().unwrap()["error"], "AAAA#1 is playing\nCobalt 1.35.");
+        assert_eq!(sent(&out, 2).last().unwrap()["error"], "AAAA#1 is playing\nCobalt 1.35.2.");
         assert!(disconnected(&out, 1) && disconnected(&out, 2));
         // On one build they are matched, with that build's Direct rules.
         h.connect(3, 41003);
@@ -8086,7 +8086,7 @@ mod tests {
         h.ticket_of(3, &a, "BB#22", 2, COBALT);
         let out = h.ticket_of(4, &b, "AAAA#1", 2, COBALT);
         let m = matches(&out);
-        assert_eq!((m.len(), m[0].game.as_str(), m[0].stages.len()), (1, "cobalt-1.35", 29));
+        assert_eq!((m.len(), m[0].game.as_str(), m[0].stages.len()), (1, "cobalt-1.35.2", 29));
         let rules: common::rules::MatchRules = serde_json::from_value(sent(&out, 3)[0]["rules"].clone()).unwrap();
         assert_eq!(rules, common::rules::MatchRules { auto_l_cancel: true, ..Default::default() });
     }
@@ -8104,7 +8104,7 @@ mod tests {
         assert_eq!(sent(&out, 1)[0]["game"], json!("rex-0.5"));
         assert_eq!(sent(&out, 1)[0]["bannedCharacters"], json!([161]));
         let out = h.hello_of(2, &b, COBALT);
-        let cobalt = json!([71, 73, 74, 75, 76, 84, 90, 94, 96, 97, 106, 113, 122, 123, 124]);
+        let cobalt = json!([71, 73, 74, 75, 76, 84, 90, 92, 94, 96, 97, 106, 113, 122, 123, 124]);
         assert_eq!(sent(&out, 2)[0]["bannedCharacters"], cobalt);
     }
 
@@ -8127,9 +8127,9 @@ mod tests {
         let resp = sent(&out, 1)[0].clone();
         assert_eq!(
             (&resp["type"], &resp["gameAlive"], &resp["game"]),
-            (&json!("hello-resp"), &json!(true), &json!("cobalt-1.35"))
+            (&json!("hello-resp"), &json!(true), &json!("cobalt-1.35.2"))
         );
-        let mut want = h.e.cfg.games.get("cobalt-1.35").layout.clone().unwrap();
+        let mut want = h.e.cfg.games.get("cobalt-1.35.2").layout.clone().unwrap();
         assert!(want.sss_line.is_some() && want.auto_l_cancel.is_none(), "{want:?}");
         want.auto_l_cancel = Some([1.0]);
         assert_eq!(serde_json::from_value::<common::rooms::Layout>(resp["layout"].clone()).unwrap(), want);
@@ -8143,13 +8143,13 @@ mod tests {
             Output::FetchRuleset(f) => Some(f.game.clone()),
             _ => None,
         });
-        assert_eq!(asked.as_deref(), Some("cobalt-1.35"));
+        assert_eq!(asked.as_deref(), Some("cobalt-1.35.2"));
         let code = state_of(&out, 1)["code"].as_str().unwrap().to_string();
         // Its default ruleset is Cobalt's: five starters struck 1-2-1, their partners and the
         // counterpicks after game 1.
         let listed = h.e.status(Utc::now()).rooms;
         assert_eq!(listed.len(), 1);
-        assert_eq!((listed[0].game.as_deref(), listed[0].game_name.as_deref()), (Some("cobalt-1.35"), Some("Cobalt 1.35")));
+        assert_eq!((listed[0].game.as_deref(), listed[0].game_name.as_deref()), (Some("cobalt-1.35.2"), Some("Cobalt 1.35.2")));
         // A P+ game can't join; a Cobalt game can.
         let out = h.room(2, json!({"type": "room-join", "code": code}));
         assert_eq!(sent(&out, 2).last().unwrap()["error"], msg::ROOM_OTHER_GAME);
@@ -8178,7 +8178,7 @@ mod tests {
         let direct = common::rules::MatchRules { auto_l_cancel: true, ..Default::default() };
         assert_eq!(resp["rules"], serde_json::to_value(direct).unwrap());
         let rec = matches(&out);
-        assert_eq!((rec.len(), rec[0].game.as_str(), rec[0].mode), (1, "cobalt-1.35", Mode::Teams));
+        assert_eq!((rec.len(), rec[0].game.as_str(), rec[0].mode), (1, "cobalt-1.35.2", Mode::Teams));
     }
 
     /// A search of several games (`docs/design/game-switch.md` §4.2): `games` are the other games it plays.
@@ -8204,7 +8204,7 @@ mod tests {
         assert!(matches(&search_of(&mut h, 1, &u[0], 1, COBALT, &[PPLUS])).is_empty());
         let out = search_of(&mut h, 2, &u[1], 1, COBALT, &[PEX]);
         let m = matches(&out);
-        assert_eq!((m.len(), m[0].game.as_str()), (1, "cobalt-1.35"));
+        assert_eq!((m.len(), m[0].game.as_str()), (1, "cobalt-1.35.2"));
         assert!(play_in(&out, 1).is_none() && play_in(&out, 2).is_none());
         assert!(h.e.reserved.is_empty());
     }
@@ -8254,11 +8254,11 @@ mod tests {
         let out = search_of(&mut h, 2, &u[1], 1, PPLUS, &[COBALT]);
         assert!(matches(&out).is_empty());
         let p = play_in(&out, 2).expect("u1 is told to play in Cobalt");
-        assert_eq!(p, json!({"game": COBALT, "name": "Cobalt 1.35", "opponentName": u[0].display_name,
+        assert_eq!(p, json!({"game": COBALT, "name": "Cobalt 1.35.2", "opponentName": u[0].display_name,
                              "opponentCode": u[0].connect_code}));
         assert!(disconnected(&out, 2));
         assert!(!disconnected(&out, 1), "u0 runs Cobalt: it keeps waiting");
-        assert_eq!(h.e.reserved.get(&u[0].uid).map(|r| (r.partner, r.game.as_str())), Some((u[1].uid, "cobalt-1.35")));
+        assert_eq!(h.e.reserved.get(&u[0].uid).map(|r| (r.partner, r.game.as_str())), Some((u[1].uid, "cobalt-1.35.2")));
         // Not a search given up: no `queue_searches` record for u1's ticket.
         assert!(!out.iter().any(|o| matches!(o, Output::QueueSearch(r) if r.uid == u[1].uid)));
         // A third Cobalt player does not take u0 meanwhile.
@@ -8266,7 +8266,7 @@ mod tests {
         // u1's game switched to Cobalt and searches there: the held pair is made.
         let out = h.ticket_of(4, &u[1], "", 1, COBALT);
         let m = matches(&out);
-        assert_eq!((m.len(), m[0].game.as_str()), (1, "cobalt-1.35"));
+        assert_eq!((m.len(), m[0].game.as_str()), (1, "cobalt-1.35.2"));
         assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[1].uid));
         assert!(h.e.reserved.is_empty());
     }
@@ -8297,7 +8297,7 @@ mod tests {
         h.now += Duration::from_secs(10);
         h.connect(5, 41005);
         let m = matches(&h.ticket_of(5, &u[1], "", 1, COBALT));
-        assert_eq!((m.len(), m[0].game.as_str()), (1, "cobalt-1.35"));
+        assert_eq!((m.len(), m[0].game.as_str()), (1, "cobalt-1.35.2"));
         assert_eq!(pair_of(&m[0]), pair_key(u[0].uid, u[1].uid));
     }
 
@@ -8388,7 +8388,7 @@ mod tests {
         for c in 1..=4 {
             h.connect(c, 41000 + c as u16);
         }
-        const COBALT_OTHER_BOOT: &str = "Cobalt:76f206408cd31b2404112978161fe302";
+        const COBALT_OTHER_BOOT: &str = "Cobalt:87845816f72b1a5c3dd1c9f816c3bcff";
         assert!(matches(&search_of(&mut h, 1, &u[0], 1, PPLUS, &[COBALT])).is_empty());
         let out = search_of(&mut h, 2, &u[1], 1, PEX, &[COBALT_OTHER_BOOT]);
         assert_eq!(play_in(&out, 1).unwrap()["game"], COBALT);
@@ -8396,7 +8396,7 @@ mod tests {
         assert!(disconnected(&out, 1) && disconnected(&out, 2));
         assert!(matches(&h.ticket_of(3, &u[1], "", 1, COBALT_OTHER_BOOT)).is_empty());
         let m = matches(&h.ticket_of(4, &u[0], "", 1, COBALT));
-        assert_eq!((m.len(), m[0].game.as_str()), (1, "cobalt-1.35"));
+        assert_eq!((m.len(), m[0].game.as_str()), (1, "cobalt-1.35.2"));
     }
 
     /// The older search's own game first, then the other's own game, then the older's list.
