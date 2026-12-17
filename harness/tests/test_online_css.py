@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import configparser
 import json
+import os
 import struct
 import time
 from pathlib import Path
@@ -1046,7 +1047,9 @@ START_TAP = [{"buttons": ["START"], "hold": 8}, {"hold": 4}]
 def _brawl_forms_game() -> str:
     import mod_adapt
     key = mod_adapt._game_key() if mod_adapt.active() else None
-    games = json.loads((ROOT / "server" / "config" / "games.json").read_text())["games"]
+    # (the games file mm gets: PPHARNESS_GAMES_FILE names one with a template's key)
+    games_file = os.environ.get("PPHARNESS_GAMES_FILE") or ROOT / "server" / "config" / "games.json"
+    games = json.loads(Path(games_file).read_text(encoding="utf-8"))["games"]
     gid = next((g["id"] for g in games if key and key.split(":")[-1] in g.get("codes", [])), "")
     if not gid.startswith("vbrawl"):
         pytest.skip("Brawl's own character select (vBrawl)")

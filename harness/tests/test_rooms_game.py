@@ -288,6 +288,75 @@ def test_room_two_players_through_the_game(backend: OnlineBackend, dolphin: Call
     _wait(lambda: not room_view(a)["flags"] & ppom.RF_IN, 20, "A out of the room")
 
 
+@pytest.mark.mods_only
+@pytest.mark.slow
+def test_room_loser_picks_stage_keeps_zero_suit_samus(backend: OnlineBackend,
+                                                      dolphin: Callable[..., DolphinInstance],
+                                                      gpu_backend: str) -> None:
+    """Bug report #789: on vBrawl, in a room where the loser picks the stage, Zero Suit Samus (Samus
+    with shield held on START) played as Samus whenever her player was the one to pick. The pick
+    locked in again from the panel, with no shield held any more. Now the lock-in START made stays,
+    with the stage: A loses game 1 and plays game 2 as ZSS on the stage A picked."""
+    from test_online_css import HOLD_L_START, _brawl_forms_game
+    _brawl_forms_game()
+    samus, zss = B.CSS_ID["samus"], 0x04   # (ZSS: CSS id and character kind alike on vBrawl)
+    test = "loser-picks-zss"
+    ua = backend.create_user("zhost", "ZHST")
+    ub = backend.create_user("zjoin", "ZJIN")
+    a = _boot(dolphin, "zss-a", backend, ua, gpu_backend, test, "gameplay", artifacts=ART)
+    b = _boot(dolphin, "zss-b", backend, ub, gpu_backend, test, "gameplay", artifacts=ART)
+    _all(a.to_main_menu, b.to_main_menu)
+    _all(a.to_online_page, b.to_online_page)
+    code = create_room(a)
+    to_join_room(b)
+    B.css_pick_character(a.c, 0, samus)
+    pick(b, right=2)
+    for g in (a, b):
+        B.write_rules(g.c, stocks=1, minutes=2, items_off=True)
+        ppom.allow_test_rules(g.c)
+    type_room_code(b, code)
+    until_view(b, lambda v: v["flags"] & ppom.RF_IN, "B in the room")
+    until_view(a, lambda v: v["slots"][1]["bits"] & ppom.SLOT_TAKEN, "A sees B")
+    _all(lambda: a.steps("wait 60"), lambda: b.steps("wait 60"))
+
+    # Game 1: A as ZSS (shield held on START) loses.
+    game = room_view(a)["game"]
+    a.c.pad_script(0, HOLD_L_START)
+    _wait(lambda: lock_of(a)["ready"], 30, "A locked in")
+    assert (lock_of(a)["css"], lock_of(a)["char_kind"]) == (zss, zss), lock_of(a)
+    b.steps("tap START 8", "wait 10")
+    rep = online_set.play_game([a, b], game, winner=b)
+    assert rep["checksums"]["mismatches"] == 0, rep
+    _wait(lambda: a.scene() == CSS and b.scene() == CSS, 180, "both back on the room's CSS")
+    for g in (a, b):
+        until_view(g, lambda v: v["flags"] & ppom.RF_IN and v["status"] == 0 and v["game"] == game + 1,
+                   "the room waiting for its next game", timeout=60)
+        g.steps("wait 60")
+    v = room_view(a)
+    assert [i for i, s in enumerate(v["slots"]) if s["picks_stage"]] == [0], v
+
+    # Game 2: B readies; A, the loser, holds shield on START again (ZSS), picks the stage.
+    b.steps("tap START 8", "wait 30")
+    _wait(lambda: lock_of(b)["ready"] and lock_of(b)["game"] == game + 1, 30, "B locked in")
+    a.c.pad_script(0, HOLD_L_START)
+    _wait(lambda: lock_of(a)["ready"] and lock_of(a)["stage_pick"] == 0xFFFE, 30, "A locked in to pick")
+    assert (lock_of(a)["css"], lock_of(a)["char_kind"]) == (zss, zss), lock_of(a)
+    _wait(lambda: a.scene() == "scSelStage", 60, "A on the stage select")
+    a.steps("wait 40")
+    a.shot("01-stage-select")
+    stage = online_set.STAGE_PICK
+    B.sss_pick_stage(a.c, B.STAGE_KIND[stage], 0)
+    _wait(lambda: lock_of(a)["stage_pick"] == B.STAGE_KIND[stage], 60, "A locked in with the pick")
+    assert (lock_of(a)["css"], lock_of(a)["char_kind"]) == (zss, zss), ("the pick changed A's character",
+                                                                        lock_of(a))
+    rep = online_set.play_game([a, b], game + 1)
+    assert rep["checksums"]["mismatches"] == 0, rep
+    assert rep["stage"] == B.STAGE_KIND[stage], rep
+    a.shot("02-game-2")
+    setup = B.read_match_setup(a.c.read_mem)
+    assert setup is not None and setup.players[0].character == zss, setup
+
+
 def test_room_panel_shows_random(backend: OnlineBackend, dolphin: Callable[..., DolphinInstance],
                                  gpu_backend: str) -> None:
     """A player ready on Random (the user's, 2026-10-16): the character is drawn at lock-in and

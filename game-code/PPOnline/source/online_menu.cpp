@@ -853,6 +853,22 @@ namespace OnlineMenu {
         OnlineMatch::clearPickedStage();
     }
 
+    // Back from the stage select with the pick (the loser's, Direct's and a room's): the lock-in
+    // START made, with the stage. Not a new lock-in from the panel: no shield is held by then, so
+    // vBrawl's Zero Suit Samus came back as Samus (bug report #789: in a room where the loser
+    // picks, ZSS played as Samus whenever its player was the one to pick; Cobalt's L-loads the
+    // same), and RANDOM drew again. A new lock-in only when that one is gone.
+    static void lockInPick(int game, u16 pick, u16 asl)
+    {
+        const PPOM::LockIn& l = PPOM::g_block.local.lockIn;
+        if (l.ready && l.game == (u8)game && s.lockedGame == game && l.stagePick == PPOM::STAGE_PENDING) {
+            PPOM::setLockInStage(pick, asl);
+            s.lockStage = pick;
+            return;
+        }
+        lockIn(game, pick, asl);
+    }
+
     // Keep the current set's lock-in fallback when leaving for a match or the stage select.
     static void rememberCss()
     {
@@ -3010,7 +3026,7 @@ namespace OnlineMenu {
             } else if (pick != 0xFFFF) {
                 // Back from the stage select: locked in with the stage (ExitSSSUponStageSelect).
                 // The pick is for this game only.
-                lockIn(game, pick, OnlineMatch::pickedAsl());
+                lockInPick(game, pick, OnlineMatch::pickedAsl());
                 OnlineMatch::clearPickedStage();
             } else if (PPOM::g_block.local.remoteReady) {
                 g_onlinePickStage = 1;
@@ -3920,7 +3936,7 @@ namespace OnlineMenu {
         if (pick == OnlineMatch::PICK_CANCELLED) {
             unlock();
         } else if (pick != 0xFFFF) {
-            lockIn(game, pick, OnlineMatch::pickedAsl());
+            lockInPick(game, pick, OnlineMatch::pickedAsl());
             OnlineMatch::clearPickedStage();
             // Not locked in with the pick (no character): unlocked, START again, rather than the
             // stage select again at once.
