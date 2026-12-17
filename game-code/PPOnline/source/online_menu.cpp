@@ -2163,14 +2163,22 @@ namespace OnlineMenu {
         return queueCss() && s.gamesCount > 1 && !searchMatched() && !CodeEntry::active();
     }
     static int roomVisibility(const PPOM::Session& se);
+    // In an invite-only room (rooms.md §1.5): the top window shows nothing.
+    static bool inInviteOnlyRoom()
+    {
+        const PPOM::Session& se = PPOM::g_block.session;
+        return roomCss() && (se.roomFlags & PPOM::RF_IN) && PPOM::g_block.local.room == PPOM::RP_IN &&
+               roomVisibility(se) == 3;
+    }
     static const char* ownText()
     {
         if (roomCss()) {
             // The room's code where Direct shows the player's own: "KFQB Public" / "KFQB Private"
-            // (rooms.md #5, #17). Not in a room, or in an invite-only one (no code to give out,
-            // rooms.md §1.5): the player's own connect code, as Direct.
+            // (rooms.md #5, #17). An invite-only room (rooms.md §1.5): nothing, its code lets nobody
+            // in. Not in a room: the player's own connect code, as Direct.
             const PPOM::Session& se = PPOM::g_block.session;
-            if ((se.roomFlags & PPOM::RF_IN) && PPOM::g_block.local.room == PPOM::RP_IN && roomVisibility(se) != 3) {
+            if (inInviteOnlyRoom()) return "";
+            if ((se.roomFlags & PPOM::RF_IN) && PPOM::g_block.local.room == PPOM::RP_IN) {
                 int n = 0;
                 for (int i = 0; i < 4; i++) {
                     char ch = se.roomCode[i];
@@ -2246,7 +2254,15 @@ namespace OnlineMenu {
             printCssStatus();
         }
         const char* text = ownText();
-        if (!s.cssMsg || !text[0]) return;
+        if (!s.cssMsg) return;
+        if (!text[0]) {
+            // The room became invite only: its code goes (other empty texts keep what is shown).
+            if (s.ownShown && s.ownPrinted[0] && inInviteOnlyRoom()) {
+                s.cssMsg->printf(OWN_WINDOW, "%s", " ");
+                s.ownPrinted[0] = 0;
+            }
+            return;
+        }
         if (s.ownShown) {
             if (ownLook(ownWindow(), text) || strcmp(text, s.ownPrinted) != 0) {
                 s.cssMsg->printf(OWN_WINDOW, "%s", text);
