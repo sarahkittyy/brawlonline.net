@@ -392,6 +392,15 @@ impl DolphinManager {
                 trouble |= !recomp;
             }
         }
+        // A hidden Dolphin boots the game from the Settings disc (its Dolphin.ini's DefaultISO): with none there, it
+        // waits for a disc until the maker's time is up and keeps nothing (bug report #769: a player with no disc image
+        // set ran two 2-minute makers of Project+). Not trouble: the disc is in the fingerprint, so setting one looks
+        // again. EmissaryRecomp's checks its own game files against the disc (prepare_for_snapshot_maker).
+        let dolphin = matches!(self.get_iso_path().await, Ok(Some(iso)) if !iso.is_empty());
+        if !dolphin && !recomp {
+            self.state().snapshot_setup_trouble = trouble;
+            return Ok(Vec::new());
+        }
         let mut targets = Vec::new();
         for id in ids {
             if self.state().netplay_dolphin_instance.is_some() {
@@ -409,7 +418,9 @@ impl DolphinManager {
                         boot: game.boot.clone(),
                         folder: game.folder.clone(),
                     };
-                    targets.push(target(SnapshotEngine::Dolphin));
+                    if dolphin {
+                        targets.push(target(SnapshotEngine::Dolphin));
+                    }
                     if recomp {
                         targets.push(target(SnapshotEngine::Emissary));
                     }

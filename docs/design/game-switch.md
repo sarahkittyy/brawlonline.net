@@ -190,6 +190,10 @@ Nothing calls it outside the harness: the launcher, the plugin and the Qt Dolphi
   maker's own Dolphin.ini has no port on the adapter. A player saw the launcher at 89% CPU and their GameCube
   adapter's light flicker each time a dozen makers ran in a row. The log says why each snapshot was made
   ("the first one", "made again: Brawl save changed", ...; made-from.json beside made.json keeps each part hashed).
+- Since bug report #769 (2026-12-16) no Dolphin maker runs while no Brawl disc image is set in Settings (or the set
+  one is gone): the hidden Dolphin boots the game from that disc (its Dolphin.ini's DefaultISO), so without it it
+  waited for a disc for the maker's whole 2 minutes and kept nothing, each time the fingerprint changed. Nothing is
+  set up for one either (no card job). The disc is in the fingerprint, so setting one starts the makers' look again.
 - The queue box mirrors game-status's search.
 - **Built (2026-12-08):**
   - Play unranked / ranked with several plugin games ticked (every-game.md §6's row) no longer starts the
