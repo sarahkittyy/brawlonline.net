@@ -211,9 +211,22 @@ const DPad = ({
       css={css`
         display: grid;
         grid-template: repeat(3, 34px) / repeat(3, 34px);
-        filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
       `}
     >
+      {/* The cross's shadow: a bar each way under the arms, each with a box-shadow. Not a CSS filter on the pad, which
+          WebKitGTK paints again at every frame of a scroll: Settings scrolled at 18 frames a second with it on Linux
+          (bug report #796), 62 without. */}
+      {["2 / 1 / 3 / 4", "1 / 2 / 4 / 3"].map((area) => (
+        <span
+          key={area}
+          aria-hidden={true}
+          css={css`
+            grid-area: ${area};
+            border-radius: 8px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+          `}
+        />
+      ))}
       <span
         aria-hidden={true}
         css={css`
