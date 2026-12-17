@@ -57,6 +57,9 @@ pub struct Call {
     /// By name, in lower case.
     pub headers: HashMap<String, String>,
     pub raw_body: Vec<u8>,
+    /// The connection it came on, counted from 0 in the order the server accepted them (the order
+    /// the client made them).
+    pub connection: usize,
 }
 
 impl Call {
@@ -133,9 +136,12 @@ impl Server {
             // start returns (a client that finds every instance busy waits for one, as Node's does).
             let mut waiting = ServerOptions::new().first_pipe_instance(true).create(&path).unwrap();
             let _ = listening.send(());
-            while waiting.connect().await.is_ok() {
+            for connection in 0.. {
+                if waiting.connect().await.is_err() {
+                    break;
+                }
                 let next = ServerOptions::new().create(&path).unwrap();
-                tokio::spawn(serve(std::mem::replace(&mut waiting, next), handler.clone(), recorded.clone()));
+                tokio::spawn(serve(std::mem::replace(&mut waiting, next), connection, handler.clone(), recorded.clone()));
             }
         })
         .await;
@@ -151,8 +157,9 @@ impl Server {
         let (calls, stop) = on_own_thread(handler, move |handler, recorded, listening| async move {
             let listener = TcpListener::from_std(listener).unwrap();
             let _ = listening.send(());
-            while let Ok((socket, _)) = listener.accept().await {
-                tokio::spawn(serve(socket, handler.clone(), recorded.clone()));
+            for connection in 0.. {
+                let Ok((socket, _)) = listener.accept().await else { break };
+                tokio::spawn(serve(socket, connection, handler.clone(), recorded.clone()));
             }
         })
         .await;
@@ -226,7 +233,7 @@ where
     (calls, Arc::new(stop))
 }
 
-async fn serve(mut socket: impl AsyncRead + AsyncWrite + Unpin, handler: Handler, calls: Arc<Mutex<Vec<Call>>>) {
+async fn serve(mut socket: impl AsyncRead + AsyncWrite + Unpin, connection: usize, handler: Handler, calls: Arc<Mutex<Vec<Call>>>) {
     let mut buf: Vec<u8> = Vec::new();
     loop {
         let (head_end, length) = loop {
@@ -257,7 +264,7 @@ async fn serve(mut socket: impl AsyncRead + AsyncWrite + Unpin, handler: Handler
             .filter_map(|line| line.split_once(':'))
             .map(|(name, value)| (name.trim().to_ascii_lowercase(), value.trim().to_owned()))
             .collect();
-        let call = Call { method, target, headers, raw_body };
+        let call = Call { method, target, headers, raw_body, connection };
         calls.lock().unwrap().push(call.clone());
         let out = match handler(&call) {
             Reply::Fail => return,

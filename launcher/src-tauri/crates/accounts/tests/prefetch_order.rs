@@ -1,6 +1,7 @@
 //! `AccountsManager::prefetch_at_start`: `publicUser`'s request is started at once and `me`'s after
-//! the session's read, so the server gets the public user's request first: its connection is
-//! accepted first and its request read first, every time.
+//! the session's read, so the public user's connection is made first: the server accepts it first,
+//! every time. (Which of the two requests the server reads first is not checked: they come on two
+//! connections, and the second's can be read first. On CI's Linux runner it was, once in 20 runs.)
 
 mod common;
 
@@ -27,8 +28,9 @@ async fn the_public_user_is_asked_for_before_the_account() {
             assert!(started.elapsed() < Duration::from_secs(60), "the requests did not arrive");
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
-        let calls = server.calls();
-        orders.push(calls[2 * run..].iter().map(|call| call.path().to_owned()).collect::<Vec<_>>());
+        let mut calls = server.calls().split_off(2 * run);
+        calls.sort_by_key(|call| call.connection);
+        orders.push(calls.iter().map(|call| call.path().to_owned()).collect::<Vec<_>>());
     }
     let expected = vec![format!("/user/{UID}"), "/v1/me".to_owned()];
     assert!(orders.iter().all(|order| *order == expected), "{orders:?}");
