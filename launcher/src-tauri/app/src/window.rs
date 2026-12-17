@@ -172,7 +172,13 @@ pub async fn create_window(app: &AppHandle, host: &Arc<Host>) {
     let (on_main, host) = (app.clone(), host.clone());
     let opened = app.run_on_main_thread(move || {
         if let Err(err) = create_main(&on_main, &host, &settings) {
+            // In main.log and in a box, then the launcher ends: before, the reason went only to
+            // stderr, which an installed launcher has nowhere, so the launcher ended with nothing
+            // shown and nothing in main.log (a Windows 10 player whose 0.2.57 reached the server at
+            // start and then ended, every time).
+            LOG.error(format!("The main window did not open: {err:#}"));
             log::error!("The main window did not open: {err:#}");
+            crate::applog::error_box(&format!("{title} could not open its window", title = host.env.app_name()), &window_failure_text(&err));
             on_main.exit(1);
         }
         let _ = made_tx.send(());
@@ -182,6 +188,22 @@ pub async fn create_window(app: &AppHandle, host: &Arc<Host>) {
             let _ = made_rx.await;
         }
         Err(err) => log::error!("The main window did not open: {err}"),
+    }
+}
+
+/// Where the WebView2 runtime is installed from (the installer's box names it too:
+/// packaging/win/installer.nsh).
+const WEBVIEW2_DOWNLOAD: &str = "https://go.microsoft.com/fwlink/p/?LinkId=2124703";
+
+/// The box's text for a main window that did not open: the error, and where WebView2 is installed
+/// from when it is WebView2 that did not start (missing, or removed with Edge though its registry
+/// key says it is there, which the installer's check takes as installed).
+fn window_failure_text(err: &anyhow::Error) -> String {
+    let error = format!("{err:#}");
+    if error.contains("WebView2") {
+        format!("Brawl Online needs the Microsoft Edge WebView2 Runtime. Install it from {WEBVIEW2_DOWNLOAD} and open Brawl Online again.\n\n{error}")
+    } else {
+        error
     }
 }
 
@@ -649,6 +671,15 @@ pub fn restore_and_focus(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_window_that_did_not_open_says_why() {
+        let webview2 = anyhow::anyhow!("0x80070002").context("WebView2 is not installed or did not start");
+        let text = window_failure_text(&webview2);
+        assert!(text.starts_with("Brawl Online needs the Microsoft Edge WebView2 Runtime. Install it from https://go.microsoft.com/fwlink/p/?LinkId=2124703"));
+        assert!(text.ends_with("WebView2 is not installed or did not start: 0x80070002"));
+        assert_eq!(window_failure_text(&anyhow::anyhow!("the window: no monitor")), "the window: no monitor");
+    }
 
     #[test]
     fn a_window_not_yet_configured_has_no_frame() {
