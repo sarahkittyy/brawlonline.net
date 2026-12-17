@@ -30,6 +30,7 @@
 #include "word_buttons.h"
 #include "labels.h"
 #include "layout.h"
+#include "random_filter.h"
 #include "stage_legal.h"
 
 extern "C" {
@@ -523,16 +524,20 @@ namespace OnlineMenu {
         return (c >= 0 && c < 0x20) ? c : 0;
     }
 
+    static int panelPad(const u8* area);
+
     // The gmCharacterKind of a CSS id (the build's table, through the game's own conversion);
     // Random is drawn here, so that the lock-in Dolphin sends is a real character, as Slippi
-    // resolves random before it sends its selections. The draw is from what the build's own RANDOM
-    // draws from (Build::randomCss), not from a list of P+'s: a mod's characters are in it.
+    // resolves random before it sends its selections. The draw is from this controller's random
+    // filter when set, else from what the build's own RANDOM draws from (Build::randomPool), not
+    // from a list of P+'s: a mod's characters are in it.
     // Pokémon Trainer's slot with no Pokémon picked on its card (Brawl's own character select)
     // is the Pokémon the panel drew, as the game plays it (Build::trainerPokemon).
     static int resolveCss(int css)
     {
         if (css != Build::CSS_RANDOM) return Build::trainerPokemon(playerArea(), css);
-        return Build::randomCss();
+        int pad = panelPad(playerArea());
+        return RandomFilter::roll(pad >= 0 ? pad : (int)s.startPad);
     }
     static u8 charKindOf(int css)
     {
@@ -836,7 +841,18 @@ namespace OnlineMenu {
         const bool allStar = roomCss() && allStarOn(se);
         if (allStar) allStarRoster(ex, css, costume);
         saveAllStarTables(allStar);
-        PPOM::writeLockIn(true, (u8)coin, charKindOf(css), (u8)(costume | s.startAlt), stagePick, asl,
+        // In Ranked, Room Sets (Bo3/Bo5/Bo7), and stage-striking rooms, a filtered RANDOM lock-in
+        // reveals the rolled character in LockIn.cssChar so the filter cannot hide a small pool
+        // during stage striking or winner-picks-first counterpicking. An empty filter keeps vanilla
+        // hidden RANDOM.
+        const int pad = panelPad(playerArea());
+        const bool roomCompetitive = roomCss() && se.play.valid &&
+                                     (se.play.setOn || se.play.bestOf > 0 || se.play.stageChoice == PPOM::CHOICE_STRIKE);
+        const bool revealFiltered = coin == Build::CSS_RANDOM &&
+                                    RandomFilter::hasPool(pad >= 0 ? pad : (int)s.startPad) &&
+                                    (s.mode == PPOM::MODE_RANKED || roomCompetitive);
+        const u8 lockCss = (u8)(revealFiltered ? css : coin);
+        PPOM::writeLockIn(true, lockCss, charKindOf(css), (u8)(costume | s.startAlt), stagePick, asl,
                           (u8)game, &pv, s.startPad, &ex);
         if (picked >= 0) rememberPanel(playerArea(), LOCAL_PORT, s.startAlt);
         s.lockedGame = game;
@@ -2602,6 +2618,13 @@ namespace OnlineMenu {
         // change until START locks it in again, as on Slippi).
         if (s.phase == PH_CONNECTED) return lockedForNext() || g_onlineMatchGame != 0;
         return s.phase == PH_SEARCHING || s.phase == PH_CONNECTING || s.phase == PH_ERROR;
+    }
+
+    bool randomFilterBlocked()
+    {
+        if (!g_onlineCss || s.mode < 0) return false;
+        return g_onlineCssLock != 0 || s.playback || s.pingUp || s.lastButtons == 0xFFFFFFFF ||
+               CodeEntry::active() || RoomRules::isOpen();
     }
 
     void install(CoreApi* api)

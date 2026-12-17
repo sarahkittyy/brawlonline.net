@@ -78,6 +78,7 @@ namespace OnlineMenu {
     void tagRecords(const u16* const* names, u8* out, u8* renamed);
     void releaseBorrowedTags();          // empties the records tagRecords named
     bool playsReplay();                  // the online match is a replay (also a spectated game)
+    bool randomFilterBlocked();          // online CSS is locked, in a popup, keypad, or replay
 }
 
 namespace RoomCss {
