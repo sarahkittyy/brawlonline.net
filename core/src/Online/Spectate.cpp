@@ -352,17 +352,25 @@ bool Uploader::OnMessage(const picojson::object& o)
   return true;
 }
 
-std::optional<std::string> Uploader::Unhealthy(Game& g, Clock::time_point now, size_t unacked,
-                                               const Health& health)
+std::optional<std::string> Uploader::Unhealthy(const Game& g, Clock::time_point now,
+                                               size_t unacked, const Health& health) const
 {
   if (unacked > m_options.queue_pause)
     return "queue";
+  if (g.excused)
+    return std::nullopt;
+  return Trouble(g, now, health);
+}
+
+std::optional<std::string> Uploader::Trouble(const Game& g, Clock::time_point now,
+                                             const Health& health) const
+{
   // During the game's first `baseline` its normal is being learned: only the queue counts.
   if (!health.running || g.samples.empty() || !g.baseline_done)
     return std::nullopt;
   // A primary that took the game over is judged on what came after it got the game: the late
-  // frames since then only, and the rollbacks and the ping (averages over about 2 s) once it has
-  // had the game for `window`. What paused the upload it took over came before this player sent
+  // frames since then only, and the rollbacks (an average over about 2 s) once it has had the
+  // game for `window`. What paused the upload it took over came before this player sent
   // anything, and both players' games feel the same hitch and the same link: judged on it, 1,464
   // of prod's 8,689 takeovers on 2026-12-01 paused again within half a second, and a room's
   // watchers froze until someone's 10 clean seconds were over (bug report #423).
@@ -380,18 +388,12 @@ std::optional<std::string> Uploader::Unhealthy(Game& g, Clock::time_point now, s
     return std::nullopt;
   if (health.rollback_avg > g.base_rollbacks + m_options.rollback_margin)
     return "rollback";
-  if (g.base_ping_n > 0 && health.ping_ms > 0 &&
-      health.ping_ms > g.base_ping + m_options.ping_margin_ms)
-  {
-    return "rtt";
-  }
   return std::nullopt;
 }
 
-void Uploader::SendData(Game& g, Clock::time_point now, size_t unacked, double rate, Outgoing* out)
+void Uploader::SendData(Game& g, Clock::time_point now, size_t unacked, double rate,
+                        size_t packet, size_t max_unacked, Outgoing* out)
 {
-  const size_t packet = m_forced ? 1200 : m_options.packet;
-  const size_t max_unacked = m_forced ? (1u << 20) : m_options.max_unacked;
   if (g.refilled != Clock::time_point{})
   {
     const double dt = std::chrono::duration<double>(now - g.refilled).count();
@@ -569,8 +571,44 @@ Outgoing Uploader::Service(Clock::time_point now, bool online, size_t unacked, c
     INFO_LOG_FMT(NETPLAY, "Spectate: offered game {} of {}", g.info.game, g.info.match_id);
   }
 
+  // The late frames and rollbacks a pause found not to be the upload's are let be until they
+  // have been gone for `resume_after`; trouble after that pauses again.
+  const auto trouble = Trouble(g, now, health);
+  if (g.excused)
+  {
+    if (trouble)
+      g.excused_clean = now;
+    else if (now - g.excused_clean >= m_options.resume_after)
+      g.excused = false;
+  }
+  // A paused upload (primary or standby) whose trouble is still there `futile_after` later, with
+  // none of its data sent meanwhile: not the upload's trouble.
+  const auto futile = [&] {
+    if (!g.paused || g.excused || !trouble || unacked > m_options.queue_pause ||
+        now - g.paused_at < m_options.futile_after)
+    {
+      return false;
+    }
+    g.excused = true;
+    g.excused_clean = now;
+    g.paused = false;
+    g.pauses = std::max(0, g.pauses - 1);
+    INFO_LOG_FMT(NETPLAY,
+                 "Spectate: game {}: still {} {:.1f} s into the pause: not the upload's; resuming",
+                 g.info.game, *trouble,
+                 std::chrono::duration<double>(now - g.paused_at).count());
+    return true;
+  };
+
   if (g.role == Role::None && g.standby && !g.ended)
   {
+    if (futile())
+    {
+      g.standby = false;
+      out.json.push_back(Json({{"type", picojson::value("spectate-resume")},
+                               {"slot", picojson::value(static_cast<double>(g.standby_slot))}}));
+      return out;
+    }
     // A standby resumes as a paused primary does, after `resume_after` without any signal; mm
     // then hands it the game back if the upload it went to is paused too, or keeps it for later.
     if (!Unhealthy(g, now, unacked, health))
@@ -609,12 +647,26 @@ Outgoing Uploader::Service(Clock::time_point now, bool online, size_t unacked, c
                              {"reason", picojson::value("other")}}));
     return out;
   }
-  if (reason)
+  // The game is over: what is left of it goes out now, whatever paused it (only the queue and the
+  // round-trip yield below hold it).
+  const bool over = g.ended && !health.running;
+  if (over && g.paused && !reason)
+  {
+    g.paused = false;
+    INFO_LOG_FMT(NETPLAY, "Spectate: game {}: over; sending the rest", g.info.game);
+    out.json.push_back(Json({{"type", picojson::value("spectate-resume")}, {"slot", slot}}));
+  }
+  if (reason && futile())
+  {
+    out.json.push_back(Json({{"type", picojson::value("spectate-resume")}, {"slot", slot}}));
+  }
+  else if (reason)
   {
     g.clean_since = now;
     if (!g.paused)
     {
       g.paused = true;
+      g.paused_at = now;
       ++g.pauses;
       const bool stop = g.pauses >= m_options.max_pauses;
       INFO_LOG_FMT(NETPLAY, "Spectate: game {}: upload {} ({}, pause {})", g.info.game,
@@ -637,7 +689,7 @@ Outgoing Uploader::Service(Clock::time_point now, bool online, size_t unacked, c
   }
   if (m_forced)
   {
-    SendData(g, now, unacked, 16384.0, &out);
+    SendData(g, now, unacked, 16384.0, 1200, 1u << 20, &out);
     return out;
   }
   // During the game's first `baseline` of running (the start is its busiest time, and its normal
@@ -654,7 +706,12 @@ Outgoing Uploader::Service(Clock::time_point now, bool online, size_t unacked, c
     g.refilled = now;
     return out;
   }
-  SendData(g, now, unacked, starting ? g.start_rate : g.rate, &out);
+  if (over)
+    SendData(g, now, unacked, m_options.end_rate, m_options.end_packet, m_options.end_max_unacked,
+             &out);
+  else
+    SendData(g, now, unacked, starting ? g.start_rate : g.rate, m_options.packet,
+             m_options.max_unacked, &out);
   return out;
 }
 
@@ -679,6 +736,7 @@ picojson::object Uploader::Status() const
   o["bytes"] = picojson::value(static_cast<double>(g.bytes));
   o["paused"] = picojson::value(g.paused);
   o["pauses"] = picojson::value(static_cast<double>(g.pauses));
+  o["excused"] = picojson::value(g.excused);
   o["stopped"] = picojson::value(g.stopped);
   o["ended"] = picojson::value(g.ended);
   o["forced"] = picojson::value(m_forced);

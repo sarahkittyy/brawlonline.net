@@ -10,17 +10,32 @@
 // witness: send digests of the frames), and sends through a pacer.
 //
 // Players come first. Nothing here runs on the CPU thread. Upload stops before the game feels
-// anything: when the session's late frames, rollback depth or ping get worse than they were in
-// the game's first 10 s, and while too much upload is still
-// unacknowledged, the primary pauses (spectate-pause; mm hands the game to a witness if there is
-// one) and resumes only after 10 s without any of it; after three pauses it stops for the game.
-// A paused primary mm handed on (a standby) says so too once it has had 10 s without any of it
-// (spectate-resume), so mm can give it the game back when the upload it went to pauses as well.
-// A primary that took the game over counts only the late frames since it got the game, and the
-// rollbacks and the ping only once it has had it for 2 s: the trouble before was not its upload's.
-// A witness sends nothing while unhealthy either. Each game is measured against its own start, so
-// a PC that always shows some late frames (a slower PC, a busy one) is not held to a stranger's
-// normal; the start itself (its hitch at GO) is that normal.
+// anything: when the session's late frames or rollback depth get worse than they were in the
+// game's first 10 s, and while too much upload is still unacknowledged, the primary pauses
+// (spectate-pause; mm hands the game to a witness if there is one) and resumes after 5 s without
+// any of it; after three pauses it stops for the game. A paused primary mm handed on (a standby)
+// says so too once it has had 5 s without any of it (spectate-resume), so mm can give it the game
+// back when the upload it went to pauses as well. A primary that took the game over counts only
+// the late frames since it got the game, and the rollbacks only once it has had it for 2 s: the
+// trouble before was not its upload's. A witness sends nothing while unhealthy either. Each game
+// is measured against its own start, so a PC that always shows some late frames (a slower PC, a
+// busy one) is not held to a stranger's normal; the start itself (its hitch at GO) is that normal.
+//
+// A pause is also a test. When the late frames or the rollbacks are still there `futile_after`
+// (4 s) after the upload paused, with nothing of it sent meanwhile, the trouble is not the
+// upload's (the other player's line, the PC, the route): the upload resumes, that pause does not
+// count towards the three, and those two signals are let be until they have been gone for 5 s.
+// The queue below and the round-trip yield still hold it all the while. The ping between the
+// players pauses nothing: both players' games see the same ping, the other player's line and the
+// route move it, and what this upload adds to this player's uplink shows in its own round trip to
+// mm (the yield). Before (2026-12-17), a ping 20 ms over the game's start paused the primary and
+// then the witness it went to on the same link, and watchers froze for a minute and more: 1,627 of
+// prod's 52,129 streamed games in a day froze 20 s or longer for nobody uploading, and 54% of
+// takeovers after a ping pause paused again within 3 s.
+//
+// Once a game is over (its ENDG went in, the session stopped running), what is left of it goes out
+// at once and faster (`end_rate`, larger packets), whatever paused it: no game is there to protect,
+// and the next game's start drops it (mm closes it as unfinished, its watchers skip its end).
 //
 // Everything is measured against the game's first 10 s of running (`baseline`). During them only
 // a trickle goes out (`start_rate`, about what the game records, so no backlog builds) and only
@@ -83,7 +98,7 @@ struct Health
   bool running = false;     // a network session runs a match
   u64 late_frames = 0;      // displayed frames that ran late (the game felt it)
   double rollback_avg = 0;  // rollback depth in frames, averaged over about 2 s
-  double ping_ms = -1;      // the worst link's average ping (-1: not measured)
+  double ping_ms = -1;      // the worst link's average ping (-1: not measured; logged only)
   double mm_rtt_ms = -1;    // the online connection's latest round trip to mm (-1: none)
   // Outgoing reliable bytes to mm not acknowledged yet, whether on the wire or still queued in
   // ENet (Service's `unacked` is this; kept here for the record).
@@ -119,10 +134,16 @@ struct Options
   // nothing then). A busy 1v1 records about 600 B a second, four players about twice that.
   double start_rate = 1536;
   double rollback_margin = 1.0;          // frames above the normal that pause ("rollback")
-  double ping_margin_ms = 20.0;          // ms above the normal that pause ("rtt")
   double rtt_target_ms = 25.0;           // queueing (mm round trip over its lowest) that holds
-  Clock::duration resume_after = std::chrono::seconds(10);
+  Clock::duration resume_after = std::chrono::seconds(5);
+  // A pause whose trouble is still there this long after it is let go (see above).
+  Clock::duration futile_after = std::chrono::seconds(4);
   int max_pauses = 3;                    // the third pause stops the upload for the game
+  // Once the game is over: the pacer's rate (mm takes 4,096 B/s a game, with a 64 KB burst), the
+  // largest packet and how much may be unacknowledged.
+  double end_rate = 4096;
+  size_t end_packet = 1024;
+  size_t end_max_unacked = 4096;
   Clock::duration digest_every = std::chrono::seconds(5);
   size_t max_digests = 30;
   size_t max_game_bytes = 2u << 20;
@@ -210,8 +231,13 @@ private:
     Clock::time_point next_digest{};
     // Backoff.
     bool paused = false;
+    Clock::time_point paused_at{};
     Clock::time_point clean_since{};
     int pauses = 0;
+    // A pause found the late frames or the rollbacks not to be the upload's: they are let be
+    // until they have been gone for `resume_after` (since `excused_clean`).
+    bool excused = false;
+    Clock::time_point excused_clean{};
     bool stopped = false;
     // A paused primary mm handed on: it sends spectate-resume (for the slot it had) once healthy
     // again, and mm may give it the game back.
@@ -237,9 +263,14 @@ private:
     bool teams = false;
   };
 
-  std::optional<std::string> Unhealthy(Game& g, Clock::time_point now, size_t unacked,
-                                       const Health& health);
-  void SendData(Game& g, Clock::time_point now, size_t unacked, double rate, Outgoing* out);
+  // The game's own trouble (late frames, rollbacks), whatever the upload does.
+  std::optional<std::string> Trouble(const Game& g, Clock::time_point now,
+                                     const Health& health) const;
+  // What holds the upload: the queue, and the trouble unless excused.
+  std::optional<std::string> Unhealthy(const Game& g, Clock::time_point now, size_t unacked,
+                                       const Health& health) const;
+  void SendData(Game& g, Clock::time_point now, size_t unacked, double rate, size_t packet,
+                size_t max_unacked, Outgoing* out);
   void SendDigests(Game& g, Clock::time_point now, Outgoing* out);
   void KeepPlayers(std::span<const u8> raw);
   void ReportEnd(std::span<const u8> raw);

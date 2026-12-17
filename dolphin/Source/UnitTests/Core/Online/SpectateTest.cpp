@@ -383,7 +383,7 @@ TEST(Spectate, NothingPausesWhileTheGamesNormalIsLearned)
     EXPECT_TRUE(t.Tick(100ms).json.empty()) << i;
 }
 
-TEST(Spectate, LateFramesOverTheGamesNormalPauseAndTenCleanSecondsResume)
+TEST(Spectate, LateFramesOverTheGamesNormalPauseAndFiveCleanSecondsResume)
 {
   Rig t;
   t.AddGame(2);
@@ -400,9 +400,9 @@ TEST(Spectate, LateFramesOverTheGamesNormalPauseAndTenCleanSecondsResume)
   EXPECT_EQ(Parse(out.json[0])["reason"].get<std::string>(), "frame");
   EXPECT_EQ(Parse(out.json[0])["slot"].get<double>(), 7.0);
   t.Add(Replay::CHUNK_FRMS, Frames(240, 60), Replay::FLAG_DEFLATE);
-  // The signal looks back 2 s, so it clears about 2 s after the pause; 10 clean seconds later
+  // The signal looks back 2 s, so it clears about 2 s after the pause; 5 clean seconds later
   // the upload resumes.
-  for (int i = 0; i < 110; ++i)
+  for (int i = 0; i < 60; ++i)
   {
     out = t.Tick(100ms);
     EXPECT_TRUE(out.data.empty() && out.json.empty()) << i;
@@ -463,7 +463,7 @@ TEST(Spectate, TheThirdPauseStops)
 
 // Bug report #145: the primary paused, mm handed the game to the witness, which paused too, and
 // the paused primary never told mm it was healthy again: the watchers froze. A standby says so
-// once (for its old slot), after the same 10 clean seconds as a primary, and takes the game back
+// once (for its old slot), after the same 5 clean seconds as a primary, and takes the game back
 // when mm hands it over.
 TEST(Spectate, APausedPrimaryHandedOnSaysWhenItIsHealthyAgain)
 {
@@ -476,14 +476,14 @@ TEST(Spectate, APausedPrimaryHandedOnSaysWhenItIsHealthyAgain)
   t.health.late_frames += 5;
   ASSERT_EQ(Types(t.Tick()), std::vector<std::string>{"spectate-pause"});
   t.Role("none", 0);
-  // Still late: nothing.
-  for (int i = 0; i < 30; ++i)
+  // Still late for a second (not 4 s: that would not be the upload's): nothing.
+  for (int i = 0; i < 10; ++i)
   {
     t.health.late_frames += 5;
     EXPECT_TRUE(t.Tick(100ms).json.empty()) << i;
   }
-  // Clean: the signal clears 2 s later, then 10 s more.
-  for (int i = 0; i < 110; ++i)
+  // Clean: the signal clears 2 s later, then 5 s more.
+  for (int i = 0; i < 60; ++i)
     EXPECT_TRUE(t.Tick(100ms).json.empty()) << i;
   auto out = t.Tick(1500ms);
   ASSERT_EQ(Types(out), std::vector<std::string>{"spectate-resume"});
@@ -511,7 +511,7 @@ TEST(Spectate, APausedPrimaryHandedOnSaysWhenItIsHealthyAgain)
     EXPECT_TRUE(s.Tick(1s).json.empty()) << i;
 }
 
-TEST(Spectate, RollbacksAndPingAboveTheGamesNormalPause)
+TEST(Spectate, RollbacksAboveTheGamesNormalPauseAndThePingDoesNot)
 {
   Rig t;
   t.AddGame(40);
@@ -541,12 +541,144 @@ TEST(Spectate, RollbacksAndPingAboveTheGamesNormalPause)
   u.Role("primary", 7);
   for (int i = 0; i < 110; ++i)
     u.Tick(100ms);
-  u.health.ping_ms = 79;
-  EXPECT_TRUE(u.Tick(100ms).json.empty());
-  u.health.ping_ms = 81;
-  out = u.Tick(100ms);
+  // Both players' games see the same ping, moved by the other player's line and the route: it
+  // pauses nothing (the round-trip yield sees what the upload adds to this player's uplink).
+  u.health.ping_ms = 200;
+  for (int i = 0; i < 100; ++i)
+    EXPECT_TRUE(u.Tick(100ms).json.empty()) << i;
+  EXPECT_FALSE(u.up.Status()["paused"].get<bool>());
+}
+
+namespace
+{
+// A primary past its game's normal (no late frames, rollbacks 1.5) whose rollbacks then go deep
+// and stay so: it pauses for them.
+void PauseForRollbacks(Rig& t, int frame_chunks = 30)
+{
+  // Stored raw (about 8 KB a chunk), so there is always more to send than the pacer lets through.
+  t.Add(Replay::CHUNK_INFO, std::vector<u8>(300, '{'));
+  t.Add(Replay::CHUNK_SETP, std::vector<u8>(700, 's'));
+  for (int i = 0; i < frame_chunks; ++i)
+    t.Add(Replay::CHUNK_FRMS, Frames(120 + 60 * i, 60));
+  t.health.running = true;
+  t.health.rollback_avg = 1.5;
+  t.Tick();
+  t.Role("primary", 7);
+  t.Learn();
+  for (int i = 0; i < 20; ++i)
+    t.Tick(100ms);
+  t.health.rollback_avg = 4;
+  const auto out = t.Tick(100ms);
   ASSERT_EQ(Types(out), std::vector<std::string>{"spectate-pause"});
-  EXPECT_EQ(Parse(out.json[0])["reason"].get<std::string>(), "rtt");
+  EXPECT_EQ(Parse(out.json[0])["reason"].get<std::string>(), "rollback");
+}
+}  // namespace
+
+// 2026-12-17 (a room's set froze for its watchers for over a minute, then skipped to the next
+// game): trouble still there 4 s into a pause, with nothing of the upload sent meanwhile, is not
+// the upload's. It resumes, that pause doesn't count towards the three, and the trouble is let be
+// until it has been gone for 5 s; trouble after that pauses again.
+TEST(Spectate, TroubleThatOutlastsAPauseIsNotTheUploadsAndItResumes)
+{
+  Rig t;
+  PauseForRollbacks(t);
+  for (int i = 0; i < 39; ++i)
+  {
+    const auto out = t.Tick(100ms);
+    EXPECT_TRUE(out.json.empty() && out.data.empty()) << i;
+  }
+  auto out = t.Tick(100ms);
+  ASSERT_EQ(Types(out), std::vector<std::string>{"spectate-resume"});
+  EXPECT_FALSE(out.data.empty());
+  EXPECT_TRUE(t.up.Status()["excused"].get<bool>());
+  EXPECT_EQ(t.up.Status()["pauses"].get<double>(), 0.0);
+  // It goes on through the trouble.
+  size_t sent = 0;
+  for (int i = 0; i < 300; ++i)
+  {
+    out = t.Tick(100ms);
+    EXPECT_TRUE(out.json.empty()) << i;
+    sent += Bytes(out);
+  }
+  EXPECT_GT(sent, 2048u * 20);
+  // The queue still holds it.
+  out = t.Tick(100ms, 9000);
+  ASSERT_EQ(Types(out), std::vector<std::string>{"spectate-pause"});
+  EXPECT_EQ(Parse(out.json[0])["reason"].get<std::string>(), "queue");
+  t.Tick(6s);
+  // The trouble goes for 5 s; when it comes back, the upload pauses for it again.
+  t.health.rollback_avg = 1.5;
+  for (int i = 0; i < 60; ++i)
+    t.Tick(100ms);
+  EXPECT_FALSE(t.up.Status()["excused"].get<bool>());
+  t.health.rollback_avg = 4;
+  out = t.Tick(100ms);
+  ASSERT_EQ(Types(out), std::vector<std::string>{"spectate-pause"});
+  EXPECT_EQ(Parse(out.json[0])["reason"].get<std::string>(), "rollback");
+
+  // A hitch that clears within the 4 s is the ordinary pause (5 clean seconds).
+  Rig u;
+  PauseForRollbacks(u);
+  u.health.rollback_avg = 1.5;
+  for (int i = 0; i < 49; ++i)
+    EXPECT_TRUE(u.Tick(100ms).json.empty()) << i;
+  EXPECT_EQ(Types(u.Tick(200ms)), std::vector<std::string>{"spectate-resume"});
+  EXPECT_FALSE(u.up.Status()["excused"].get<bool>());
+}
+
+// The same for a paused primary mm handed on: it tells mm it may have the game back.
+TEST(Spectate, AStandbyWhoseTroubleOutlastsThePauseSaysItCanUploadAgain)
+{
+  Rig t;
+  PauseForRollbacks(t);
+  t.Role("none", 0);
+  for (int i = 0; i < 39; ++i)
+    EXPECT_TRUE(t.Tick(100ms).json.empty()) << i;
+  auto out = t.Tick(100ms);
+  ASSERT_EQ(Types(out), std::vector<std::string>{"spectate-resume"});
+  EXPECT_EQ(Parse(out.json[0])["slot"].get<double>(), 7.0);
+  for (int i = 0; i < 20; ++i)
+    EXPECT_TRUE(t.Tick(1s).json.empty()) << "once";
+  // Given the game back, it uploads through the trouble.
+  t.Role("primary", 9, 180, false);
+  out = t.Tick(1s);
+  EXPECT_TRUE(out.json.empty());
+  EXPECT_FALSE(Rig::Join(out.data, 9).empty());
+}
+
+// What is left of a paused game goes out once it is over, faster, before the next game's start
+// drops it.
+TEST(Spectate, ThePausedRestOfAGameGoesOutOnceItIsOver)
+{
+  Rig t;
+  PauseForRollbacks(t, 10);
+  const std::string j = R"({"endMethod":"game","winnerPort":1})";
+  t.Add(Replay::CHUNK_ENDG, std::vector<u8>(j.begin(), j.end()));
+  t.up.EndGame(UID);
+  // Still running (the session hasn't stopped yet): still paused.
+  auto out = t.Tick(100ms);
+  EXPECT_EQ(Types(out), std::vector<std::string>{"spectate-end"});
+  EXPECT_TRUE(out.data.empty());
+  t.health.running = false;
+  out = t.Tick(100ms);
+  ASSERT_EQ(Types(out), std::vector<std::string>{"spectate-resume"});
+  EXPECT_FALSE(out.data.empty());
+  size_t largest = 0, bytes = 0;
+  for (int i = 0; i < 600; ++i)
+  {
+    out = t.Tick(100ms);
+    EXPECT_TRUE(out.json.empty()) << i;
+    for (const auto& p : out.data)
+      largest = std::max(largest, p.size());
+    if (i < 100)
+      bytes += Bytes(out);
+  }
+  EXPECT_GT(largest, 512u);
+  EXPECT_LE(largest, 1024u);
+  EXPECT_GT(bytes, 3000u * 10) << "faster than the game's 2 KB/s";
+  EXPECT_LE(bytes, 4096u * 11);
+  EXPECT_EQ(t.up.Status()["sent"].get<double>(), static_cast<double>(t.chunks.size()))
+      << "every chunk, ENDG last";
 }
 
 // Bug report #423: the primary paused on a hitch both players' games felt, and the witness it
